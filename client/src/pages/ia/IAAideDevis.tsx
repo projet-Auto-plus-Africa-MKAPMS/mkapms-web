@@ -1,10 +1,18 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
+import OutilIntelligencePro from "../../components/OutilIntelligencePro";
+
 export default function IAAideDevis() {
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Intelligence Aide au devis</h1></div>
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4"><p className="text-sm text-[#6B7280] text-center">Module Intelligence Aide au devis MKA.P-MS</p></div>
-    </div>
+    <OutilIntelligencePro
+      titre="Aide au devis"
+      Icone={FileText}
+      description="Décrivez le véhicule et l'intervention : l'assistant vous aide à rédiger un devis clair, sans engager de prix au nom de MKA.P-MS."
+      placeholder="Ex. : Révision 90 000 km sur une Clio IV diesel, plaquettes à l'avant…"
+      suggestions={[
+        "Aide-moi à rédiger un devis de révision",
+        "Comment présenter une relance de devis impayé ?",
+        "Quelles mentions légales ajouter à un devis ?",
+      ]}
+    />
   );
 }
