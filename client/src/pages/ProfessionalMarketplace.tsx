@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ArrowRight, BadgeCheck, BriefcaseBusiness, Building2, Clock3, FileText, Factory, Globe2, MapPinned, ShieldCheck, Sparkles, UserRound, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -73,7 +73,7 @@ export default function ProfessionalMarketplace() {
   const skillList = skills.split(",").map((x) => x.trim()).filter(Boolean);
   const urlList = (value: string) => value.split(",").map((x) => x.trim()).filter(Boolean);
 
-  const saveProfile = (event: React.FormEvent) => {
+  const saveProfile = (event: FormEvent) => {
     event.preventDefault();
     save.mutate({
       profileKind: profession === "mechanic" || profession === "sawmill_mechanic" ? "mechanic" : "professional",
