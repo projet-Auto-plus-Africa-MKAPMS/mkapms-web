@@ -56,22 +56,17 @@ export default function AssistantFlottant() {
 
   useEffect(() => () => dicteeRef.current?.stop(), []);
 
-  // Correction PDG (31/10) : un compte connecté qui ouvre AL-HUDHUD·M depuis
-  // n'importe où sur le site doit arriver dans son vrai portail (/intelligence,
-  // menu complet, mémoire, historique) — jamais retomber sur la démo publique
-  // anonyme. Celle-ci (ce panneau + /intelligences) reste inchangée pour les
-  // visiteurs non connectés : aide rapide à la recherche, rien à modifier.
+  // Revu (30/11), à la demande du PDG : le bouton rond de la barre de
+  // recherche doit toujours ouvrir ce panneau d'aide rapide (recherche,
+  // services), connecté ou non — jamais basculer directement vers le
+  // portail complet d'AL-HUDHUD·M. L'accès au portail complet reste
+  // possible, mais comme une action explicite DANS ce panneau (lien
+  // "Portail complet", plus bas) — jamais le comportement par défaut du
+  // bouton.
   useOrdreIntelligences(
-    useCallback(
-      (ordre) => {
-        if (ordre === "ouvrir" && user) {
-          navigate("/intelligence");
-          return;
-        }
-        setOuvert(ordre === "ouvrir");
-      },
-      [user, navigate],
-    ),
+    useCallback((ordre) => {
+      setOuvert(ordre === "ouvrir");
+    }, []),
   );
 
   const assistant = trpc.intelligences.assistant.useMutation({
@@ -214,13 +209,24 @@ export default function AssistantFlottant() {
           </button>
         </div>
         {erreurMicro && <p className="mt-1 text-[11px] font-bold text-red-600">{erreurMicro}</p>}
-        <Link
-          to="/intelligences"
-          onClick={() => setOuvert(false)}
-          className="mt-1 inline-block text-[11px] font-bold text-[#8B7500] hover:underline"
-        >
-          Ouvrir l'assistant en plein écran
-        </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link
+            to="/intelligences"
+            onClick={() => setOuvert(false)}
+            className="text-[11px] font-bold text-[#8B7500] hover:underline"
+          >
+            Ouvrir l'assistant en plein écran
+          </Link>
+          {user && (
+            <Link
+              to="/intelligence"
+              onClick={() => setOuvert(false)}
+              className="text-[11px] font-bold text-[#111] hover:underline"
+            >
+              Portail complet AL-HUDHUD·M →
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
