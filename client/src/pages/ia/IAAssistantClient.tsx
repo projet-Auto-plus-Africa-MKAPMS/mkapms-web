@@ -1,10 +1,18 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
+import OutilIntelligencePro from "../../components/OutilIntelligencePro";
+
 export default function IAAssistantClient() {
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><h1 className="text-xl font-black text-white flex items-center gap-2"><MessageSquare size={20} className="text-[#D4AF37]" /> Intelligence Assistant client</h1></div>
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4"><p className="text-sm text-[#6B7280] text-center">Module Intelligence Assistant client MKA.P-MS</p></div>
-    </div>
+    <OutilIntelligencePro
+      titre="Assistant client"
+      Icone={MessageSquare}
+      description="De l'aide pour répondre à un client, rédiger une relance ou préparer un message — à vous d'envoyer, l'assistant ne contacte personne à votre place."
+      placeholder="Ex. : Un client demande un remboursement, comment lui répondre poliment ?"
+      suggestions={[
+        "Rédige une réponse à un client mécontent",
+        "Comment relancer un client qui n'a pas payé ?",
+        "Aide-moi à présenter un retard de livraison",
+      ]}
+    />
   );
 }
