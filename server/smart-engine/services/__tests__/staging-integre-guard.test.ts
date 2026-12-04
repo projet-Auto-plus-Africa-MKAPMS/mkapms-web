@@ -16,10 +16,11 @@
  * Lancement : npx tsx server/smart-engine/services/__tests__/staging-integre-guard.test.ts
  */
 import assert from "node:assert/strict";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../../../db.js";
 import { smartStaging, smartActionTasks } from "../../schema.js";
 import { createStagingItem, transitionStaging } from "../preproduction.js";
+import { closeActionTask } from "../action-tasks.js";
 
 let ok = 0;
 let total = 0;
@@ -61,6 +62,42 @@ async function main() {
   // Nettoyage.
   await db.delete(smartActionTasks).where(eq(smartActionTasks.sourceId, item.id));
   await db.delete(smartStaging).where(eq(smartStaging.id, item.id));
+
+  // ── Cas 2 : une fois la tâche RÉELLEMENT terminée à la main par un humain
+  // (bouton « Marquer réalisée » du Centre d'Actions, closeActionTask), la
+  // proposition correspondante doit enfin pouvoir être marquée « intégré » —
+  // sinon une correction sans exécuteur automatique (le cas réel) resterait
+  // bloquée pour toujours même après avoir été vérifiée et close par un humain.
+  const item2 = await createStagingItem({
+    type: "correction",
+    title: `__test_integre_guard_manuel__ ${Date.now()}`,
+    description: "Test — jamais une vraie proposition de la plateforme.",
+    metadata: { origin: "test" },
+  });
+  const approuve2 = await transitionStaging(item2.id, "approuve", acteurTest);
+  verif(
+    "3. (cas 2) sans exécuteur, le résultat mémorisé à l'approbation est aussi « manuel_requis »",
+    approuve2?.metadata?.executionStatus === "manuel_requis",
+  );
+
+  const [tache2] = await db
+    .select({ id: smartActionTasks.id })
+    .from(smartActionTasks)
+    .where(and(eq(smartActionTasks.source, "staging"), eq(smartActionTasks.sourceId, item2.id)))
+    .limit(1);
+  verif("3. (cas 2) la tâche traçable du Centre d'Actions existe bien", typeof tache2?.id === "number");
+
+  await closeActionTask(tache2!.id, "termine", acteurTest, "Réalisée manuellement par la direction (test).");
+
+  const integre2 = await transitionStaging(item2.id, "integre", acteurTest);
+  verif(
+    "3. (cas 2) une fois la tâche terminée manuellement, « intégré » est enfin accepté",
+    integre2?.status === "integre",
+  );
+
+  // Nettoyage.
+  await db.delete(smartActionTasks).where(eq(smartActionTasks.sourceId, item2.id));
+  await db.delete(smartStaging).where(eq(smartStaging.id, item2.id));
 
   console.log(`\n${ok}/${total} vérifications réussies.`);
   if (ok !== total) process.exitCode = 1;

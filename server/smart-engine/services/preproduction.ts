@@ -12,8 +12,8 @@
  * gérer la file de propositions dans la table isolée `smart_staging`.
  */
 import { db } from "../../db.js";
-import { desc, eq } from "drizzle-orm";
-import { smartStaging } from "../schema.js";
+import { and, desc, eq } from "drizzle-orm";
+import { smartStaging, smartActionTasks } from "../schema.js";
 import { createActionTask, validateActionTask } from "./action-tasks.js";
 
 export type StagingType = "optimisation" | "correction" | "evolution";
@@ -102,14 +102,33 @@ export async function transitionStaging(
   if (next === "integre") {
     const [current] = await db.select().from(smartStaging).where(eq(smartStaging.id, id)).limit(1);
     const meta = current?.metadata ?? {};
-    const executionStatus = typeof meta.executionStatus === "string" ? meta.executionStatus : null;
-    if (executionStatus !== "termine") {
+    // La tâche traçable créée à l'approbation (Centre d'Actions) a pu être
+    // terminée DEPUIS, manuellement, par un humain (bouton « Marquer
+    // réalisée ») — contrairement à l'instantané figé dans
+    // metadata.executionStatus au moment de l'approbation. On lit donc son
+    // statut en direct : sinon une action sans exécuteur automatique
+    // (bouton cassé, page, moteur…) — la quasi-totalité des corrections
+    // réelles — resterait bloquée ici pour toujours, même après avoir été
+    // réellement close côté Centre d'Actions.
+    const [tache] = await db
+      .select({ status: smartActionTasks.status, failureReason: smartActionTasks.failureReason })
+      .from(smartActionTasks)
+      .where(and(eq(smartActionTasks.source, "staging"), eq(smartActionTasks.sourceId, id)))
+      .orderBy(desc(smartActionTasks.id))
+      .limit(1);
+    const statutReel = tache?.status ?? (typeof meta.executionStatus === "string" ? meta.executionStatus : null);
+    if (statutReel !== "termine") {
       const detail =
-        typeof meta.executionDetail === "string"
+        tache?.failureReason ??
+        (typeof meta.executionDetail === "string"
           ? meta.executionDetail
-          : "Aucune exécution automatique n'a encore réussi pour cette proposition.";
+          : "Aucune exécution automatique n'a encore réussi pour cette proposition.");
+      const suite =
+        statutReel === "manuel_requis"
+          ? "Terminez-la réellement (le code ou l'action concernée), puis cliquez « Marquer réalisée » sur sa tâche dans le Centre d'Actions"
+          : "Corrigez réellement le code (ou l'action), puis relancez l'exécution";
       throw new Error(
-        `Impossible de marquer « intégré » : ${detail} Corrigez réellement le code (ou l'action) puis relancez l'exécution avant de clore cette proposition — sinon rejetez-la.`,
+        `Impossible de marquer « intégré » : ${detail} ${suite} avant de clore cette proposition — sinon rejetez-la.`,
       );
     }
   }
