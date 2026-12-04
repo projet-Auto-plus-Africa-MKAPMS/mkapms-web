@@ -100,9 +100,9 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 512;
+export const MANQUES_TOTAL = 514;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
-  "dependance_non_declaree": 88,
+  "dependance_non_declaree": 90,
   "sans_logique_serveur": 10,
   "ecran_sans_contenu": 340,
   "sans_ecran": 8,
@@ -1960,7 +1960,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "monitoring",
       "resilience",
-      "smart"
+      "smart",
+      "vo_engine"
     ],
     "dependances": [
       "backup",
@@ -1970,7 +1971,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "monitoring",
       "resilience",
-      "smart"
+      "smart",
+      "vo_engine"
     ],
     "integrationsTechniques": [],
     "preuvesDependances": {
@@ -1989,7 +1991,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/OffresIA.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "intelligences": [
-        "client/src/pages/CentreIA.tsx embarque components/IaConfigWarning.tsx (trpc.intelligences)"
+        "client/src/pages/CentreIA.tsx embarque components/IaConfigWarning.tsx (trpc.intelligences)",
+        "client/src/pages/ia/IAAideDevis.tsx embarque components/OutilIntelligencePro.tsx (trpc.intelligences)",
+        "client/src/pages/ia/IAAnalyseMarche.tsx embarque components/OutilIntelligencePro.tsx (trpc.intelligences)"
       ],
       "monitoring": [
         "ai-fabric/service.ts importe monitoring-os/index.ts"
@@ -2000,6 +2004,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart": [
         "ai-fabric/service.ts importe smart-engine/schema.ts",
         "ai-fabric/service.ts importe smart-engine/services/activity-log.ts"
+      ],
+      "vo_engine": [
+        "client/src/pages/ia/IAEstimation.tsx appelle trpc.voEngine"
       ]
     },
     "dependants": [
@@ -2064,8 +2071,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 10
+        "textes": 0,
+        "mots": 0
       },
       {
         "fichier": "client/src/pages/ia/IAAnalyseMarche.tsx",
@@ -2075,8 +2082,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 8
+        "textes": 0,
+        "mots": 0
       },
       {
         "fichier": "client/src/pages/ia/IAAssistantClient.tsx",
@@ -2086,8 +2093,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 8
+        "textes": 0,
+        "mots": 0
       },
       {
         "fichier": "client/src/pages/ia/IADetectionFraude.tsx",
@@ -2097,19 +2104,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 8
+        "textes": 0,
+        "mots": 0
       },
       {
         "fichier": "client/src/pages/ia/IAEstimation.tsx",
         "routes": [
           "/ia/i-a-estimation"
         ],
-        "cliquables": 0,
+        "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 6
+        "textes": 4,
+        "mots": 41
       }
     ],
     "ecransHotes": [],
@@ -2140,8 +2147,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 80,
-    "mots": 560,
+    "textes": 74,
+    "mots": 561,
     "battement": "sonde",
     "manques": [
       {
@@ -2150,27 +2157,31 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/ia/IAAideDevis.tsx (2 texte(s))"
+        "detail": "client/src/pages/ia/IAAideDevis.tsx (0 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/ia/IAAnalyseMarche.tsx (2 texte(s))"
+        "detail": "client/src/pages/ia/IAAnalyseMarche.tsx (0 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/ia/IAAssistantClient.tsx (2 texte(s))"
+        "detail": "client/src/pages/ia/IAAssistantClient.tsx (0 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/ia/IADetectionFraude.tsx (2 texte(s))"
+        "detail": "client/src/pages/ia/IADetectionFraude.tsx (0 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/ia/IAEstimation.tsx (2 texte(s))"
+        "detail": "client/src/pages/ia/IAEstimation.tsx (4 texte(s))"
       },
       {
         "genre": "dependance_non_declaree",
         "detail": "country — client/src/pages/OffresIA.tsx embarque lib/currency.tsx (trpc.currency)"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "vo_engine — client/src/pages/ia/IAEstimation.tsx appelle trpc.voEngine"
       }
     ]
   },
@@ -11218,6 +11229,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "identity",
       "investment",
+      "rd_lab",
       "shop_link",
       "smart",
       "vo_engine"
@@ -11262,11 +11274,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/admin/intelligences",
           "/intelligence"
         ],
-        "cliquables": 24,
+        "cliquables": 25,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 63,
-        "mots": 191
+        "textes": 66,
+        "mots": 216
       }
     ],
     "ecransHotes": [
@@ -11312,6 +11324,41 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "composants": [
           "lib/modeleIa.ts",
           "trpc.intelligences"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/ia/IAAideDevis.tsx",
+        "route": "/ia/i-a-aide-devis",
+        "composants": [
+          "components/OutilIntelligencePro.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/ia/IAAnalyseMarche.tsx",
+        "route": "/ia/i-a-analyse-marche",
+        "composants": [
+          "components/OutilIntelligencePro.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/ia/IAAssistantClient.tsx",
+        "route": "/ia/i-a-assistant-client",
+        "composants": [
+          "components/OutilIntelligencePro.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/ia/IADetectionFraude.tsx",
+        "route": "/ia/i-a-detection-fraude",
+        "composants": [
+          "components/OutilIntelligencePro.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/labs/CentreIntelligenceMarche.tsx",
+        "route": "/labs/centre-intelligence-marche",
+        "composants": [
+          "components/OutilIntelligencePro.tsx"
         ]
       }
     ],
@@ -11497,8 +11544,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 76,
-    "mots": 288,
+    "textes": 79,
+    "mots": 313,
     "battement": "sonde",
     "manques": [
       {
@@ -18249,6 +18296,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "energie_recharge",
+      "intelligences",
       "smart"
     ],
     "dependances": [
@@ -18256,6 +18304,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "energie_recharge",
+      "intelligences",
       "smart"
     ],
     "integrationsTechniques": [],
@@ -18273,6 +18322,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "energie_recharge": [
         "rd-lab/service.ts importe charging-engine/schema.ts"
+      ],
+      "intelligences": [
+        "client/src/pages/labs/CentreIntelligenceMarche.tsx embarque components/OutilIntelligencePro.tsx (trpc.intelligences)"
       ],
       "smart": [
         "rd-lab/service.ts importe smart-engine/services/activity-log.ts"
@@ -18721,11 +18773,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/labs/centre-intelligence-marche"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 8
+        "textes": 1,
+        "mots": 1
       },
       {
         "fichier": "client/src/pages/labs/CentreInvestissementsLabs.tsx",
@@ -19919,8 +19971,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 456,
-    "mots": 1363,
+    "textes": 454,
+    "mots": 1356,
     "battement": "sonde",
     "manques": [
       {
@@ -20029,7 +20081,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/labs/CentreIntelligenceMarche.tsx (3 texte(s))"
+        "detail": "client/src/pages/labs/CentreIntelligenceMarche.tsx (1 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -20446,6 +20498,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/labs/ZonesTechniques.tsx (3 texte(s))"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "intelligences — client/src/pages/labs/CentreIntelligenceMarche.tsx embarque components/OutilIntelligencePro.tsx (trpc.intelligences)"
       }
     ]
   },
@@ -24815,6 +24871,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "ai_fabric",
       "estimation",
       "intelligences"
     ],
@@ -24863,7 +24920,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "mots": 55
       }
     ],
-    "ecransHotes": [],
+    "ecransHotes": [
+      {
+        "fichier": "client/src/pages/ia/IAEstimation.tsx",
+        "route": "/ia/i-a-estimation",
+        "composants": [
+          "trpc.voEngine"
+        ]
+      }
+    ],
     "procedures": [
       "accepterOffre",
       "addDossierItem",

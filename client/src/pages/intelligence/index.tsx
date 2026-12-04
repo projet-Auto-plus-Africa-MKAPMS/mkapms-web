@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  BarChart3, Bot, ChevronLeft, ChevronRight, Code2, FileCheck2, FileText,
+  BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
   Mic, Plug, Search, Settings, ShieldCheck, Sparkles, Wrench, Brain as BrainIcon,
   Workflow, Database, ShoppingCart, Cloud, SlidersHorizontal, Library, Clock3,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { trpc } from "../../lib/trpc";
+import { useInstallPrompt } from "../../lib/useInstallPrompt";
 import { niveauDepuis, NIVEAUX_INTELLIGENCE, type NiveauIntelligence } from "./niveaux";
 import { Conversation } from "./modules/Conversation";
 import { VoixTempsReel } from "./modules/VoixTempsReel";
@@ -163,6 +164,8 @@ export default function MKAPMSIntelligence() {
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const installPrompt = useInstallPrompt();
   const niveau = useMemo(() => niveauDepuis({ role: user?.role ?? null }), [user?.role]);
   // Correction de portail (demande PDG, 30/10) : même portail pour tout compte
   // authentifié — seul le PDG (niveau "pdg", rôle réel super_admin, le même
@@ -239,6 +242,35 @@ export default function MKAPMSIntelligence() {
     </>) : null}
     <h3>Notre travail</h3>
     <nav>{workItems.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
+    {!installPrompt.isStandalone ? (<>
+      <h3>Application</h3>
+      <nav>
+        <button
+          type="button"
+          onClick={() => { if (installPrompt.canPrompt) void installPrompt.install(); else setShowInstallGuide((v) => !v); }}
+        >
+          <Download/><span>Installer AL-HUDHUD·M</span><ChevronRight/>
+        </button>
+      </nav>
+      {showInstallGuide ? (
+        <div className="mx-1 mb-2 rounded-xl border border-[#D4AF37]/30 bg-[#FFFBEA] p-3 text-xs text-[#0f172a]">
+          <p className="mb-2 text-[#0f172a]/70">Ajoutez AL-HUDHUD·M à votre écran d'accueil, avec son propre lien et sa propre icône — une app à part, séparée de MKA.P-MS.</p>
+          {installPrompt.isIOS ? (
+            <ol className="space-y-1.5 text-[#0f172a]/70">
+              <li>1. Appuyez sur le bouton <strong>Partager</strong> (carré avec flèche)</li>
+              <li>2. Faites défiler et appuyez sur <strong>Sur l'écran d'accueil</strong></li>
+              <li>3. Confirmez en appuyant sur <strong>Ajouter</strong></li>
+            </ol>
+          ) : (
+            <ol className="space-y-1.5 text-[#0f172a]/70">
+              <li>1. Cliquez sur les <strong>3 points</strong> (⋮) en haut à droite du navigateur</li>
+              <li>2. Sélectionnez <strong>Installer l'application</strong> ou <strong>Ajouter à l'écran d'accueil</strong></li>
+              <li>3. Confirmez l'installation</li>
+            </ol>
+          )}
+        </div>
+      ) : null}
+    </>) : null}
     {fonctionsTeasees.length > 0 ? (<>
       <h3>Fonctions disponibles dans d’autres comptes</h3>
       <nav>{fonctionsTeasees.map(({label,Icon,detail})=>

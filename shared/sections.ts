@@ -146,11 +146,11 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
     titre: "MKA.P-MS AI",
     entrees: [
       { chemin: "/ia/abonnements", titre: "AL-HOUDOUD·M", vide: false },
-      { chemin: "/ia/i-a-aide-devis", titre: "Intelligence Aide au devis", vide: true },
-      { chemin: "/ia/i-a-analyse-marche", titre: "Intelligence Analyse marché", vide: true },
-      { chemin: "/ia/i-a-assistant-client", titre: "Intelligence Assistant client", vide: true },
-      { chemin: "/ia/i-a-detection-fraude", titre: "Intelligence Détection fraude", vide: true },
-      { chemin: "/ia/i-a-estimation", titre: "Intelligence Estimation", vide: true },
+      { chemin: "/ia/i-a-estimation", titre: "Estimation", vide: false },
+      { chemin: "/ia/i-a-aide-devis", titre: "I a aide devis", vide: false },
+      { chemin: "/ia/i-a-analyse-marche", titre: "I a analyse marche", vide: false },
+      { chemin: "/ia/i-a-assistant-client", titre: "I a assistant client", vide: false },
+      { chemin: "/ia/i-a-detection-fraude", titre: "I a detection fraude", vide: false },
     ],
   },
   {
@@ -190,7 +190,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/labs/centre-export-auto", titre: "Centre export automobile", vide: true },
       { chemin: "/labs/centre-formation-afrique", titre: "Centre formation Afrique", vide: true },
       { chemin: "/labs/centre-innovation", titre: "Centre innovation", vide: true },
-      { chemin: "/labs/centre-intelligence-marche", titre: "Centre intelligence marché", vide: true },
+      { chemin: "/labs/centre-intelligence-marche", titre: "Centre intelligence marche", vide: false },
       { chemin: "/labs/centre-investissements-labs", titre: "Centre investissements", vide: true },
       { chemin: "/labs/centre-opportunites-mondiales", titre: "Centre opportunités mondiales", vide: true },
       { chemin: "/labs/centre-recherche-m-k-a-p-m-s", titre: "Centre recherche", vide: true },
@@ -371,7 +371,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
 ];
 
 export const SECTIONS_ECRANS_TOTAL = 254;
-export const SECTIONS_ECRANS_VIDES = 247;
+export const SECTIONS_ECRANS_VIDES = 241;
 
 /** Section correspondant à un préfixe (`/labs`), ou null. */
 export function sectionParPrefixe(prefixe: string): SectionSommaire | null {
