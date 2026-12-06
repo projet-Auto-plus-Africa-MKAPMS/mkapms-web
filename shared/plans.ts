@@ -21,7 +21,8 @@ export type PlanCategory =
   | "carrosserie"
   | "atelier_pro"
   | "autodata"
-  | "publicite";
+  | "publicite"
+  | "comptable_independant";
 
 export interface PlanQuotas {
   maxAnnonces: number | null; // null = illimité
@@ -592,6 +593,26 @@ export const COMPTABILITE_PLANS: Plan[] = [
   },
 ];
 
+// Comptable indépendant — visibilité sur l'annuaire public (accounting-marketplace),
+// distinct de "comptabilite" (cabinets avec tableau de bord clients/facturation).
+// Fonctionnalité déjà construite et gratuite jusqu'ici (fiche, recherche publique,
+// demandes de mise en relation) : un seul palier, le prix d'un concurrent direct
+// (Compteo SuperPro, annuaire payant sans commission pour comptables indépendants)
+// n'a lui-même qu'un seul prix public — pas de palier supérieur inventé.
+export const COMPTABLE_INDEPENDANT_PLANS: Plan[] = [
+  {
+    code: "comptable_indep_visibilite", label: "Visibilité Comptable Indépendant", audience: "pro", category: "comptable_independant",
+    priceEur: 46.9, recurring: true,
+    features: [
+      "Fiche référencée dans l'annuaire public",
+      "Spécialités, langues et zone d'intervention affichées",
+      "Réception des demandes de mise en relation",
+      "Aucune commission sur les clients obtenus",
+    ],
+    quotas: { maxAnnonces: null, maxPhotos: null, maxVideos: null },
+  },
+];
+
 // Carrosserie Pro — abonnements carrossiers
 export const CARROSSERIE_PLANS: Plan[] = [
   {
@@ -805,6 +826,7 @@ export const ALL_PLANS: Plan[] = [
   ...DEPANNAGE_PLANS,
   ...ENCHERES_PLANS,
   ...COMPTABILITE_PLANS,
+  ...COMPTABLE_INDEPENDANT_PLANS,
   ...CARROSSERIE_PLANS,
   ...ATELIER_PRO_PLANS,
   PACK_ATELIER_AUTODATA,
@@ -827,6 +849,7 @@ export const PLAN_CATEGORY_LABELS: Record<PlanCategory, string> = {
   franchise: "Franchise MKA.P-MS",
   encheres: "Enchères Pro",
   comptabilite: "Comptabilité",
+  comptable_independant: "Comptable Indépendant",
   carrosserie: "Carrosserie Pro",
   atelier_pro: "Atelier Pro",
   autodata: "Catalogue Technique / AutoData",
