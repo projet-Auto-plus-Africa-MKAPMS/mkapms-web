@@ -127,7 +127,10 @@ function eur(v: number) { return v.toLocaleString("fr-FR", { minimumFractionDigi
 function today() { return new Date().toLocaleDateString("fr-FR"); }
 
 // ───── PDF Layout Header ─────
-function PDFHeader({ type, ref: docRef }: { type: string; ref: string }) {
+/* "reference" et non "ref" : React réserve ce nom (refs spéciales des éléments) et l'intercepte avant même
+   que le composant ne le reçoive en props — même en le renommant à la déstructuration, le composant
+   fonction plantait toujours (« Function components cannot have string refs »), à chaque document ouvert. */
+function PDFHeader({ type, reference: docRef }: { type: string; reference: string }) {
   return (
     <div className="flex items-start justify-between mb-5">
       <div className="flex items-start gap-3">
@@ -215,7 +218,7 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
           />
 
           <div className="relative p-4 sm:p-6">
-            <PDFHeader type={doc.type} ref={doc.ref} />
+            <PDFHeader type={doc.type} reference={doc.ref} />
 
             {/* Dates */}
             <div className="flex gap-4 text-[9px] text-[#6B7280] mb-4">
