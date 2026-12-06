@@ -70,7 +70,7 @@ const ADS_CENTER = [
 
 /* ── PUBLICITÉ SERVICES ── */
 const ADS_SERVICES = [
-  { titre: "GARAGE & RÉPARATION", sous: "TROUVEZ UN GARAGE VÉRIFIÉ PRÈS DE CHEZ VOUS", color: "bg-orange-600", to: "/devis" },
+  { titre: "GARAGE & RÉPARATION", sous: "TROUVEZ UN GARAGE VÉRIFIÉ PRÈS DE CHEZ VOUS", color: "bg-orange-600", to: "/garage" },
   { titre: "DÉPANNAGE 24H/24", sous: "ASSISTANCE ROUTIÈRE PARTOUT EN FRANCE", color: "bg-red-600", to: "/depannage" },
   { titre: "LOCATION VÉHICULE", sous: "PARTICULIER, PRO, VTC & TAXI — DÈS 29€/JOUR", color: "bg-blue-600", to: "/louer" },
   { titre: "PIÈCES AUTO", sous: "PIÈCES D'ORIGINE — LIVRAISON EXPRESS", color: "bg-gray-800", to: "/pieces" },
@@ -93,7 +93,7 @@ const HOME_SERVICE_VIDEOS = [
   { src: "/videos/home/home_acheter.mp4", label: "Acheter", sub: "Un véhicule", to: "/acheter", icon: "🚗" },
   { src: "/videos/home/home_vendre.mp4", label: "Vendre", sub: "Mon véhicule", to: "/vendre", icon: "🏷️" },
   { src: "/videos/home/home_louer.mp4", label: "Louer", sub: "Un véhicule", to: "/louer", icon: "🔑" },
-  { src: "/videos/home/home_reparer.mp4", label: "Réparer", sub: "Mon véhicule", to: "/devis", icon: "🔧" },
+  { src: "/videos/home/home_reparer.mp4", label: "Réparer", sub: "Mon véhicule", to: "/garage", icon: "🔧" },
   { src: "/videos/home/home_finance.mp4", label: "Finance+", sub: "Financement auto", to: "/finance", icon: "💳" },
   { src: "/videos/home/home_services.mp4", label: "Services", sub: "Livraison, CT, démarches", to: "/demarches", icon: "⚙️" },
   { src: "/videos/home/home_livraison.mp4", label: "Livraison", sub: "Moto, utilitaire, fourgon", to: "/livraison", icon: "📦" },
@@ -281,9 +281,9 @@ const HOME_MENUS: MegaMenu[] = [
     promo: { title: "Location tout compris", sub: "Particulier, Pro, VTC & Taxi dès 29€/jour", cta: "Découvrir", to: "/louer" },
   },
   {
-    key: "reparer", label: "Réparer", to: "/devis",
+    key: "reparer", label: "Réparer", to: "/garage",
     cols: [{ links: [
-      { label: "Garage & Réparation", to: "/devis" },
+      { label: "Garage & Réparation", to: "/garage" },
       { label: "Contrôle technique", to: "/garage/controle-technique" },
       { label: "Carrosserie / Peinture", to: "/garage/carrosserie-garage" },
       { label: "Dépannage 24h/24", to: "/depannage" },
@@ -293,7 +293,7 @@ const HOME_MENUS: MegaMenu[] = [
       { label: "Livraison", to: "/livraison" },
       { label: "Livraison véhicules & camions", to: "/livraison-vehicule" },
     ] }],
-    promo: { title: "Trouvez un garage vérifié", sub: "Devis en ligne près de chez vous", cta: "Trouver", to: "/devis" },
+    promo: { title: "Trouvez un garage vérifié", sub: "Devis en ligne près de chez vous", cta: "Trouver", to: "/garage" },
   },
   {
     key: "finance", label: "Finance+", to: "/finance",
@@ -317,7 +317,7 @@ const HOME_MENUS: MegaMenu[] = [
         { label: "Comparateur", to: "/comparateur" },
       ] },
       { heading: "Services auto", links: [
-        { label: "Garage & Réparation", to: "/devis" },
+        { label: "Garage & Réparation", to: "/garage" },
         { label: "Contrôle technique", to: "/garage/controle-technique" },
         { label: "Dépannage", to: "/depannage" },
         { label: "Pièces auto", to: "/pieces" },
@@ -761,7 +761,7 @@ export default function Home() {
                 { icon: Search, label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
                 { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
                 { icon: KeyRound, label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
-                { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/devis", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
+                { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/garage", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
                 { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: "/boutique", pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
               ].map((a) => (
                 <Link
@@ -1350,7 +1350,7 @@ export default function Home() {
               {[
                 { icon: Car, label: "Achat / Vente", desc: "Véhicules neufs et d'occasion", to: "/acheter", color: "text-[#D4AF37]" },
                 { icon: KeyRound, label: "Location", desc: "Particulier, Pro, VTC & Taxi", to: "/louer", color: "text-blue-600" },
-                { icon: Wrench, label: "Garage", desc: "Réparation et entretien", to: "/devis", color: "text-orange-600" },
+                { icon: Wrench, label: "Garage", desc: "Réparation et entretien", to: "/garage", color: "text-orange-600" },
                 { icon: Truck, label: "Dépannage", desc: "Assistance 24h/24 7j/7", to: "/depannage", color: "text-red-600" },
                 { icon: ShieldCheck, label: "Contrôle Technique", desc: "Prise en charge et suivi", to: "/garage/controle-technique", color: "text-green-600" },
                 { icon: FileText, label: "Carte Grise", desc: "Démarches administratives", to: "/demarches", color: "text-purple-600" },
@@ -1533,7 +1533,7 @@ export default function Home() {
                     { label: "Acheter", to: "/acheter" },
                     { label: "Vendre", to: "/vendre" },
                     { label: "Louer", to: "/louer" },
-                    { label: "Réparer / Garage", to: "/devis" },
+                    { label: "Réparer / Garage", to: "/garage" },
                     { label: "Finance+", to: "/finance" },
                     { label: "Services", to: "/demarches" },
                   ].map((l) => (
@@ -1684,7 +1684,7 @@ export default function Home() {
                     { label: "Acheter", to: "/acheter" },
                     { label: "Vendre", to: "/vendre" },
                     { label: "Louer", to: "/louer" },
-                    { label: "Réparer / Garage", to: "/devis" },
+                    { label: "Réparer / Garage", to: "/garage" },
                     { label: "Finance+", to: "/finance" },
                     { label: "Services", to: "/demarches" },
                   ].map((l) => (
