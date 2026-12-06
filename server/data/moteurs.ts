@@ -16197,7 +16197,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:476"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:477"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -17706,8 +17706,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 33,
-        "mots": 147
+        "textes": 35,
+        "mots": 153
       },
       {
         "fichier": "client/src/pages/SectionAccueil.tsx",
@@ -17919,8 +17919,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 99,
-    "mots": 491,
+    "textes": 101,
+    "mots": 497,
     "battement": "sonde",
     "manques": [
       {
@@ -24188,7 +24188,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:476"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:477"
       },
       {
         "genre": "ecran_sans_contenu",
