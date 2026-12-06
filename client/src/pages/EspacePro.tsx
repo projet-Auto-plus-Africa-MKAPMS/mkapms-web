@@ -219,7 +219,12 @@ function DocumentsPro({ activity }: { activity: Activity }) {
                 {existing && <StatusBadge status={existing.status} />}
               </div>
               {existing?.fileName && (
-                <p className="mb-2 text-xs text-[#6B7280]">{existing.fileName}</p>
+                <p className="mb-2 text-xs text-[#6B7280]">
+                  {existing.fileName}
+                  {existing.fileUrl && (
+                    <a href={existing.fileUrl} target="_blank" rel="noreferrer" download={existing.fileName} className="ml-2 font-semibold text-[#D4AF37] underline">Voir / télécharger</a>
+                  )}
+                </p>
               )}
               <FileUpload
                 label={existing ? "Remplacer ce document" : "Télécharger ce document"}
@@ -258,6 +263,9 @@ function DocumentsPro({ activity }: { activity: Activity }) {
               <div>
                 <span className="font-medium text-[#111]">{d.label || d.type}</span>
                 {d.fileName && <span className="ml-2 text-xs text-[#6B7280]">{d.fileName}</span>}
+                {d.fileUrl && (
+                  <a href={d.fileUrl} target="_blank" rel="noreferrer" download={d.fileName} className="ml-2 text-xs font-semibold text-[#D4AF37] underline">Voir / télécharger</a>
+                )}
               </div>
               <StatusBadge status={d.status} />
             </div>
