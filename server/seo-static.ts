@@ -96,6 +96,66 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
       "Trouvez un garage automobile de confiance : réparation, entretien, révision, carrosserie. Avis clients, horaires, prestations et devis sur MKA.P-MS.",
     keywords: "garage automobile, réparation auto, entretien voiture, garage près de chez moi",
   },
+  "/garage": {
+    title: "Garage auto en ligne : devis, rendez-vous, réparation",
+    description:
+      "Entretien automobile de bout en bout : devis gratuit en 24h, prise de rendez-vous, réparation, contrôle technique, pneus et diagnostic. Garages vérifiés sur MKA.P-MS.",
+    keywords: "garage en ligne, devis garage, rendez-vous garage, réparation auto, entretien automobile",
+  },
+  "/garage/demande-devis": {
+    title: "Demande de devis garage en ligne",
+    description:
+      "Demandez un devis de réparation ou d'entretien automobile gratuit et comparez les estimations des garages vérifiés près de chez vous.",
+    keywords: "devis garage, devis réparation auto, demande de devis automobile",
+  },
+  "/garage/ordre-reparation": {
+    title: "Réparation automobile : pièces et main-d'œuvre",
+    description:
+      "Faites réparer votre véhicule par des garages vérifiés : pièces adaptées, main-d'œuvre qualifiée, suivi de l'intervention sur MKA.P-MS.",
+    keywords: "réparation auto, réparation voiture, garage réparation, main-d'œuvre auto",
+  },
+  "/garage/controle-technique": {
+    title: "Contrôle technique automobile : prise en charge",
+    description:
+      "Préparez et faites vérifier votre véhicule avant le contrôle technique. Prise en charge et suivi par des garages vérifiés sur MKA.P-MS.",
+    keywords: "contrôle technique, contrôle technique voiture, préparation contrôle technique",
+  },
+  "/garage/carrosserie-garage": {
+    title: "Carrosserie automobile : débosselage et peinture",
+    description:
+      "Réparez la carrosserie de votre véhicule : débosselage, peinture, vitrage. Garages carrossiers vérifiés et devis en ligne sur MKA.P-MS.",
+    keywords: "carrosserie auto, débosselage, peinture carrosserie, réparation carrosserie, vitrage auto",
+  },
+  "/garage/pneumatiques": {
+    title: "Pneus auto : montage, crevaison, géométrie",
+    description:
+      "Montage de pneus, réparation de crevaison et géométrie par des garages vérifiés. Trouvez le bon professionnel près de chez vous sur MKA.P-MS.",
+    keywords: "pneus auto, montage pneu, crevaison, géométrie voiture, changement de pneus",
+  },
+  "/garage/diagnostic-garage": {
+    title: "Diagnostic automobile : identifier une panne",
+    description:
+      "Faites diagnostiquer l'origine d'une panne par un garage vérifié : diagnostic électronique et mécanique, devis clair sur MKA.P-MS.",
+    keywords: "diagnostic auto, diagnostic panne voiture, diagnostic électronique automobile",
+  },
+  "/garage/garage-particulier": {
+    title: "Entretien automobile : révision et maintenance",
+    description:
+      "Entretien courant de votre véhicule : révision, vidange, maintenance régulière par des garages vérifiés près de chez vous sur MKA.P-MS.",
+    keywords: "entretien auto, révision voiture, vidange, maintenance automobile",
+  },
+  "/garage/garage-professionnel": {
+    title: "Entretien et réparation de flottes professionnelles",
+    description:
+      "Un suivi d'entretien et de réparation dédié pour les véhicules d'entreprise : flottes professionnelles, garages vérifiés, devis groupés sur MKA.P-MS.",
+    keywords: "flotte professionnelle, entretien flotte auto, garage entreprise, gestion de flotte véhicules",
+  },
+  "/garage/depannage-garage": {
+    title: "Dépannage automobile via un garage vérifié",
+    description:
+      "Besoin d'assistance pour votre véhicule ? Trouvez un garage vérifié pour un dépannage rapide sur MKA.P-MS.",
+    keywords: "dépannage garage, assistance auto garage, panne voiture garage",
+  },
   "/pieces": {
     title: "Pièces automobiles neuves et d'occasion",
     description:
