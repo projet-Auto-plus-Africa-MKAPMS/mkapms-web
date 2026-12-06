@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import FileUpload from "../components/FileUpload";
+import { PROFILES, type DocType } from "@shared/profiles";
 
 const ACTIVITIES = [
   { value: "vente_pro", label: "Vente Pro", icon: "🚗", desc: "Vendeur automobile professionnel" },
@@ -17,6 +19,33 @@ const ACTIVITIES = [
 ] as const;
 
 type Activity = typeof ACTIVITIES[number]["value"];
+
+/**
+ * Pièces attendues par activité, pour que le dossier pro soit validé. Reprend
+ * les listes déjà définies par profil dans shared/profiles.ts (utilisées par
+ * le parcours d'inscription Vente Pro) plutôt que d'en inventer une autre —
+ * les activités sans profil dédié (dépannage, carte grise, cabinet comptable)
+ * reçoivent le même socle minimal (Kbis, identité, domicile, assurance) que
+ * les autres activités professionnelles.
+ */
+const DEFAULT_PIECES: { docType: DocType; label: string }[] = [
+  { docType: "kbis", label: "KBIS ou équivalent" },
+  { docType: "piece_identite", label: "Pièce d'identité du dirigeant" },
+  { docType: "justificatif_domicile", label: "Justificatif de domicile du dirigeant" },
+  { docType: "autre", label: "Assurance professionnelle" },
+];
+const ACTIVITY_PIECES: Record<Activity, { docType: DocType; label: string }[]> = {
+  vente_pro: PROFILES.pro_vente.documents,
+  location_pro: PROFILES.location.documents,
+  vtc_taxi: PROFILES.vtc_taxi.documents,
+  garage_plus: PROFILES.garage.documents,
+  pieces_auto: PROFILES.pieces.documents,
+  livraison: PROFILES.livraison.documents,
+  depannage: DEFAULT_PIECES,
+  carte_grise: DEFAULT_PIECES,
+  cabinet_comptable: DEFAULT_PIECES,
+  boutique_stock: PROFILES.pieces.documents,
+};
 
 function ChoixActivite({ onSelect }: { onSelect: (a: Activity) => void }) {
   return (
@@ -152,15 +181,78 @@ function DashboardGeneric({ activity, onTabChange }: { activity: string; onTabCh
   );
 }
 
-function DocumentsPro() {
+function DocumentsPro({ activity }: { activity: Activity }) {
   const docs = trpc.pro.listDocuments.useQuery();
+  const upload = trpc.pro.uploadDocument.useMutation({ onSuccess: () => docs.refetch() });
+  const [autreLabel, setAutreLabel] = useState("");
+  const pieces = ACTIVITY_PIECES[activity] ?? DEFAULT_PIECES;
+  const latestByType = new Map(docs.data?.map((d: any) => [d.type, d]));
+
+  function envoyer(docType: DocType, label: string) {
+    return (files: { url: string; originalName: string; size: number; mimeType: string }[]) => {
+      const f = files[0];
+      if (!f) return;
+      upload.mutate({
+        type: docType,
+        label,
+        fileUrl: f.url,
+        fileName: f.originalName,
+        mimeType: f.mimeType,
+        fileSize: f.size,
+      });
+    };
+  }
+
   return (
     <div>
-      <h3 className="mb-3 text-lg font-bold text-[#111]">Mes documents</h3>
-      {!docs.data?.length ? (
-        <p className="text-sm text-[#6B7280]">Aucun document. Uploadez vos documents professionnels pour activer votre compte.</p>
-      ) : (
-        <div className="space-y-2">
+      <h3 className="mb-1 text-lg font-bold text-[#111]">Mes documents</h3>
+      <p className="mb-4 text-sm text-[#6B7280]">
+        Déposez vos pièces (photo ou PDF) pour activer votre compte. Chaque pièce envoyée remplace la précédente du même type.
+      </p>
+      <div className="space-y-3">
+        {pieces.map((p) => {
+          const existing = latestByType.get(p.docType);
+          return (
+            <div key={p.docType + p.label} className="rounded-lg border border-[#E5E7EB] p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-sm font-semibold text-[#111]">{p.label}</span>
+                {existing && <StatusBadge status={existing.status} />}
+              </div>
+              {existing?.fileName && (
+                <p className="mb-2 text-xs text-[#6B7280]">{existing.fileName}</p>
+              )}
+              <FileUpload
+                label={existing ? "Remplacer ce document" : "Télécharger ce document"}
+                accept="image/*,.pdf,.doc,.docx"
+                multiple={false}
+                maxFiles={1}
+                onUploaded={envoyer(p.docType, p.label)}
+              />
+            </div>
+          );
+        })}
+        {/* Pièce libre : toute entreprise internationale n'a pas les mêmes documents obligatoires. */}
+        <div className="rounded-lg border border-dashed border-[#E5E7EB] p-3">
+          <span className="mb-2 block text-sm font-semibold text-[#111]">Autre document</span>
+          <input
+            type="text"
+            value={autreLabel}
+            onChange={(e) => setAutreLabel(e.target.value)}
+            placeholder="Préciser le type de document (ex. licence locale, certificat…)"
+            className="mb-2 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+          />
+          <FileUpload
+            label="Télécharger ce document"
+            accept="image/*,.pdf,.doc,.docx"
+            multiple={false}
+            maxFiles={1}
+            onUploaded={envoyer("autre", autreLabel || "Autre document")}
+          />
+        </div>
+      </div>
+      {!!docs.data?.length && (
+        <div className="mt-4 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#9CA3AF]">Historique des documents envoyés</p>
           {docs.data.map((d: any) => (
             <div key={d.id} className="flex items-center justify-between rounded-lg border border-[#E5E7EB] p-3">
               <div>
@@ -171,6 +263,9 @@ function DocumentsPro() {
             </div>
           ))}
         </div>
+      )}
+      {upload.isError && (
+        <p className="mt-3 text-sm text-red-600">Erreur lors de l'enregistrement du document. Réessayez.</p>
       )}
     </div>
   );
@@ -291,7 +386,7 @@ export default function EspacePro() {
           {!["vente_pro", "location_pro", "vtc_taxi"].includes(activity) && <DashboardGeneric activity={activity} onTabChange={setTab} />}
         </>
       )}
-      {tab === "documents" && <DocumentsPro />}
+      {tab === "documents" && <DocumentsPro activity={activity} />}
     </div>
   );
 }
