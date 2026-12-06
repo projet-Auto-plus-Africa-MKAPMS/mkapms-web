@@ -23,6 +23,7 @@ const TABS: [TabValue, string][] = [
   ["livraison", "Livraison"],
   ["depannage", "Dépannage"],
   ["comptabilite", "Comptabilité"],
+  ["comptable_independant", "Comptable Indépendant"],
   ["franchise", "Franchise"],
   ["publicite", "Publicité"],
 ];
