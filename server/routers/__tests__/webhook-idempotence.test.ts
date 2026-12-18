@@ -14,9 +14,9 @@
 import assert from "node:assert/strict";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../../db.js";
-import { users, rentalApplications } from "../../schema.js";
+import { users, rentalApplications, payments, loyaltyAccounts, loyaltyTransactions } from "../../schema.js";
 import { cgDossiers, cgEtapes } from "../../modules/cartegrise.js";
-import { confirmerPaiementCarteGrise, confirmerCautionLocation } from "../../stripeWebhook.js";
+import { confirmerPaiementCarteGrise, confirmerCautionLocation, handleStripeWebhook } from "../../stripeWebhook.js";
 
 let ok = 0;
 let total = 0;
@@ -38,6 +38,9 @@ async function nettoyer() {
     await db.delete(cgDossiers).where(inArray(cgDossiers.id, ids));
   }
   await db.delete(rentalApplications).where(eq(rentalApplications.userId, CLIENT));
+  await db.delete(loyaltyTransactions).where(eq(loyaltyTransactions.userId, CLIENT));
+  await db.delete(loyaltyAccounts).where(eq(loyaltyAccounts.userId, CLIENT));
+  await db.delete(payments).where(eq(payments.userId, CLIENT));
   await db.delete(users).where(eq(users.id, CLIENT));
 }
 
@@ -68,6 +71,51 @@ async function main() {
 
   const secondAppelCaution = await confirmerCautionLocation(candidature.id, CLIENT);
   verif("4. une redélivrance Stripe du même événement ne confirme plus rien (retour false)", secondAppelCaution === false);
+
+  // ── 5. checkout.session.completed : une redélivrance Stripe (retry réseau, rejeu manuel
+  // depuis le dashboard) ne doit pas réattribuer les points fidélité une seconde fois. ──
+  const [paiement] = await db
+    .insert(payments)
+    .values({ userId: CLIENT, type: "vehicle_boost", amount: "42.00", currency: "EUR", status: "pending" })
+    .returning();
+  const fauxEvenement = {
+    id: `evt_${PREFIX}1`,
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: `cs_${PREFIX}1`,
+        mode: "payment",
+        payment_intent: `pi_${PREFIX}1`,
+        amount_total: 4200,
+        currency: "eur",
+        customer: null,
+        metadata: { payment_id: String(paiement.id), user_id: String(CLIENT), payment_kind: "garage_prestation" },
+      },
+    },
+  };
+  const fauxReq = { headers: {}, body: Buffer.from(JSON.stringify(fauxEvenement)) } as any;
+  function fauxRes() {
+    const r: any = { statusCode: 200, body: null };
+    r.status = (c: number) => { r.statusCode = c; return r; };
+    r.json = (b: unknown) => { r.body = b; return r; };
+    return r;
+  }
+
+  const premiereReponse = fauxRes();
+  await handleStripeWebhook(fauxReq, premiereReponse);
+  const [paiementApresPremier] = await db.select().from(payments).where(eq(payments.id, paiement.id)).limit(1);
+  verif("5. le paiement passe bien à 'paid' après le premier appel", paiementApresPremier.status === "paid");
+  const [compteApresPremier] = await db.select().from(loyaltyAccounts).where(eq(loyaltyAccounts.userId, CLIENT)).limit(1);
+  verif("5. les points fidélité sont crédités une fois (42 points pour 42 €)", compteApresPremier?.points === 42);
+  const transactionsApresPremier = await db.select().from(loyaltyTransactions).where(eq(loyaltyTransactions.userId, CLIENT));
+  verif("5. exactement une transaction de fidélité est enregistrée", transactionsApresPremier.length === 1);
+
+  const secondeReponse = fauxRes();
+  await handleStripeWebhook(fauxReq, secondeReponse);
+  const [compteApresSecond] = await db.select().from(loyaltyAccounts).where(eq(loyaltyAccounts.userId, CLIENT)).limit(1);
+  verif("6. une redélivrance Stripe du même événement ne recrédite pas les points (toujours 42)", compteApresSecond?.points === 42);
+  const transactionsApresSecond = await db.select().from(loyaltyTransactions).where(eq(loyaltyTransactions.userId, CLIENT));
+  verif("6. aucune transaction de fidélité en double n'a été créée par la redélivrance", transactionsApresSecond.length === 1);
 
   await nettoyer();
 
