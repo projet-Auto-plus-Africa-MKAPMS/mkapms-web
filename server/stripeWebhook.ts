@@ -168,6 +168,21 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const userId = m.user_id ? Number(m.user_id) : null;
         const planCode = m.plan_code;
 
+        // Idempotence : Stripe peut redélivrer le même événement (retry réseau,
+        // rejeu manuel depuis le dashboard). Sans ce garde, chaque redélivrance
+        // réattribuerait les points fidélité, recréerait une ligne d'abonnement/
+        // crédit IA, recréditerait le wallet et prolongerait un boost d'annonce
+        // déjà actif — les effets d'un seul paiement payés plusieurs fois. On ne
+        // traite ces effets qu'une seule fois par paiement (déjà 'paid' = ignoré).
+        if (paymentId) {
+          const [dejaPaye] = await db
+            .select({ status: payments.status })
+            .from(payments)
+            .where(eq(payments.id, paymentId))
+            .limit(1);
+          if (dejaPaye?.status === "paid") break;
+        }
+
         if (paymentId) {
           await db
             .update(payments)
