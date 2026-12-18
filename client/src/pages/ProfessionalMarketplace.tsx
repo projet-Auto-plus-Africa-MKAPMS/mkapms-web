@@ -55,7 +55,7 @@ export default function ProfessionalMarketplace() {
   const [currency, setCurrency] = useState("EUR");
   const [rateMin, setRateMin] = useState("");
   const [rateMax, setRateMax] = useState("");
-  const [kind, setKind] = useState("mission");
+  const [kind, setKind] = useState<"mission" | "emploi">("mission");
 
   const utils = trpc.useUtils();
   const profile = trpc.professionalMarketplace.profileMine.useQuery(undefined, { enabled: !!user });
@@ -174,7 +174,7 @@ export default function ProfessionalMarketplace() {
               <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.18em] text-[#a47b16]">Espace donneur d’ordre</p><h2 className="mt-2 text-2xl font-black">Publier une mission ou un recrutement</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500">Décrivez le besoin. La fourchette tarifaire et la durée peuvent être préparées par les moteurs d’estimation, puis validées par un responsable avant publication.</p></div><BriefcaseBusiness className="text-[#b08b27]" size={32} /></div>
               <form className="mt-6 grid gap-4 sm:grid-cols-2" onSubmit={createMission}>
                 <label className="text-sm font-semibold sm:col-span-2">Intitulé de la mission<input required minLength={4} value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" /></label>
-                <label className="text-sm font-semibold">Type<select value={kind} onChange={(e) => setKind(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="mission">Mission / prestation</option><option value="emploi">Emploi durable</option></select></label>
+                <label className="text-sm font-semibold">Type<select value={kind} onChange={(e) => setKind(e.target.value as "mission" | "emploi")} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3"><option value="mission">Mission / prestation</option><option value="emploi">Emploi durable</option></select></label>
                 <label className="text-sm font-semibold">Secteur<select value={sector} onChange={(e) => setSector(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3">{sectors.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                 <label className="text-sm font-semibold">Métier recherché<input required value={profession} onChange={(e) => setProfession(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" /></label>
                 <label className="text-sm font-semibold">Pays (ISO)<input required value={country} onChange={(e) => setCountry(e.target.value.toUpperCase())} maxLength={2} className="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-3" /></label>
