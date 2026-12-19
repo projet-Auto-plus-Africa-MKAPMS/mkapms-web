@@ -65,6 +65,7 @@ import { computeTrustScore, TRUST_LEVEL_LABEL } from "@shared/trust";
 import { computeBadges } from "@shared/badges";
 import { BadgeChip } from "../components/VehicleCard";
 import ShareButton from "../components/ShareButton";
+import MetaSEO from "../components/MetaSEO";
 import AlerteRisqueImport, { useRisqueImport } from "../components/AlerteRisqueImport";
 import CoutTotalEstime from "../components/CoutTotalEstime";
 
@@ -592,6 +593,15 @@ export default function Vehicule({ univers }: { univers?: string }) {
 
     return (
       <div className="pb-20 md:pb-10">
+        {/* Référencement : le nom réel du véhicule doit apparaître dans l'onglet, les résultats
+            de recherche et le lien partagé — jamais un titre générique pour toutes les annonces. */}
+        <MetaSEO
+          title={v.titre}
+          description={`${v.titre}${v.ville ? ` à ${v.ville}` : ""}${v.prix ? ` — ${Number(v.prix).toLocaleString("fr-FR")} €` : ""}. Annonce vérifiée sur MKA.P-MS.`}
+          url={typeof window !== "undefined" ? window.location.href : undefined}
+          image={photos[0]}
+          type="product"
+        />
         {/* DESKTOP (lg+) : disposition 2 colonnes — photo à gauche, cage infos+boutons à droite (comme La Centrale). Mobile/tablette : inchangé (empilé). */}
         <div className="lg:mx-auto lg:w-full lg:max-w-6xl lg:px-4 xl:max-w-[1500px] 2xl:max-w-[1680px] lg:mt-6 lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-6 lg:items-start">
         {/* ── 2. PHOTO VÉHICULE — pleine largeur, bord à bord, comme Pro ── */}
