@@ -4,6 +4,7 @@ import { MapPin, Phone, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { useCurrency } from "../lib/currency";
+import Breadcrumb from "../components/Breadcrumb";
 
 // Catalogue complet organisé par catégorie
 const CATEGORIES_PIECES = [
@@ -701,6 +702,9 @@ export default function Garages() {
 
   return (
     <div className="min-h-screen bg-[#F5F3EF]">
+      <div className="px-4 pt-4 max-w-6xl mx-auto">
+        <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Devis & Garage", url: "/garages" }]} />
+      </div>
 
       {/* ── HERO VIDÉO PREMIUM ── */}
       <div className="relative overflow-hidden bg-[#111]" style={{ height: 320 }}>

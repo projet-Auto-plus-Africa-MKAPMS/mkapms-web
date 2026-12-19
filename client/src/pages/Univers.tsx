@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import MetaSEO from "../components/MetaSEO";
+import Breadcrumb from "../components/Breadcrumb";
 import { trpc } from "../lib/trpc";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -131,6 +132,9 @@ export default function Univers() {
         description="Vente, location, garages, pièces, livraison et services automobiles réunis dans des univers spécialisés."
         url="https://mkapms.com/univers"
       />
+      <div className="px-4 pt-4 max-w-6xl mx-auto">
+        <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Univers", url: "/univers" }]} />
+      </div>
 
       <section className="relative isolate min-h-[440px] overflow-hidden bg-[#07111F] px-5 py-16 text-white sm:px-8 sm:py-24">
         <video

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, BadgeCheck, Check, ChevronDown, CreditCard, Headphones, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import MetaSEO from "../components/MetaSEO";
+import Breadcrumb from "../components/Breadcrumb";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { useCurrency } from "../lib/currency";
@@ -149,6 +150,9 @@ export default function Abonnements() {
         description="Des abonnements transparents pour particuliers et professionnels de l’automobile, sans engagement et avec paiement sécurisé."
         url="https://mkapms.com/abonnements"
       />
+      <div className="px-4 pt-4 max-w-6xl mx-auto">
+        <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Abonnements", url: "/abonnements" }]} />
+      </div>
 
       <section className="relative isolate overflow-hidden bg-[#07111F] px-5 pb-28 pt-16 text-white sm:px-8 sm:pb-36 sm:pt-24">
         <video className="absolute inset-0 -z-20 h-full w-full object-cover opacity-40" autoPlay muted loop playsInline preload="metadata" poster="/pubs/hero5-pro.jpg" aria-hidden="true">

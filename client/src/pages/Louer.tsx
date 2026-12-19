@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import Breadcrumb from "../components/Breadcrumb";
 import {
   Shield, CarFront, Users, Truck, HardHat, Bus, ChevronLeft, ChevronRight, Star, Clock,
   Headphones, CreditCard, Search, MapPin, Calendar, ChevronDown, FileCheck,
@@ -204,6 +205,9 @@ export default function Louer() {
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24 max-w-6xl mx-auto">
+      <div className="px-4 pt-4">
+        <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Louer un véhicule", url: "/louer" }]} />
+      </div>
 
       {/* ═══════════════════════════════════════════════════════════════════
           SECTION 1 — HERO PREMIUM VIDÉO CAROUSEL
