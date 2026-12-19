@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
+import Breadcrumb from "../components/Breadcrumb";
 import {
   ChevronLeft, Search, Truck, Shield, Tag, Gavel, HardHat,
   Calculator, History, ArrowRightLeft, PlusCircle, Building2,
@@ -113,6 +114,9 @@ export default function VenteGenerale() {
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24 max-w-6xl mx-auto">
+      <div className="px-4 pt-4">
+        <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Acheter un véhicule", url: "/acheter" }]} />
+      </div>
 
       {/* ═══════════════════════════════════════════════════════════════════
           SECTION 1 — HERO PREMIUM VIDÉO CAROUSEL

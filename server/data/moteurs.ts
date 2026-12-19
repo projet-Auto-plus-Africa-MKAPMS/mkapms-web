@@ -224,8 +224,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 24,
-        "mots": 167
+        "textes": 26,
+        "mots": 169
       }
     ],
     "ecransHotes": [
@@ -249,8 +249,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 44,
-    "mots": 222,
+    "textes": 46,
+    "mots": 224,
     "battement": "sonde",
     "manques": []
   },
@@ -780,8 +780,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 80,
-        "mots": 287
+        "textes": 82,
+        "mots": 291
       },
       {
         "fichier": "client/src/pages/VenteMinibus.tsx",
@@ -1382,8 +1382,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1624,
-    "mots": 5860,
+    "textes": 1626,
+    "mots": 5864,
     "battement": "sonde",
     "manques": [
       {
@@ -9536,8 +9536,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 20,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 165,
-        "mots": 680
+        "textes": 167,
+        "mots": 684
       },
       {
         "fichier": "client/src/pages/garage/AssistanceRoutiere.tsx",
@@ -10067,8 +10067,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 790,
-    "mots": 2870,
+    "textes": 792,
+    "mots": 2874,
     "battement": "sonde",
     "manques": [
       {
@@ -12812,8 +12812,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 69,
-        "mots": 258
+        "textes": 71,
+        "mots": 262
       },
       {
         "fichier": "client/src/pages/ProduitLocation.tsx",
@@ -13005,8 +13005,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "connecte"
     ],
-    "textes": 805,
-    "mots": 2834,
+    "textes": 807,
+    "mots": 2838,
     "battement": "sonde",
     "manques": [
       {
@@ -15925,8 +15925,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 238
+        "textes": 43,
+        "mots": 240
       },
       {
         "fichier": "client/src/pages/AbonnementsDefinitifs.tsx",
@@ -16191,13 +16191,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 218,
-    "mots": 842,
+    "textes": 220,
+    "mots": 844,
     "battement": "sonde",
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:477"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:481"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -23436,8 +23436,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 238
+        "textes": 43,
+        "mots": 240
       },
       {
         "fichier": "client/src/pages/DossierClient.tsx",
@@ -24182,13 +24182,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1061,
-    "mots": 4141,
+    "textes": 1063,
+    "mots": 4143,
     "battement": "sonde",
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:477"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:481"
       },
       {
         "genre": "ecran_sans_contenu",

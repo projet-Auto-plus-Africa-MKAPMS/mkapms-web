@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import Breadcrumb from "../components/Breadcrumb";
 import {
   MapPin, Phone, Package, Search, Filter, ShoppingCart, ChevronDown, ChevronUp,
   Car, Tag, Truck, CheckCircle, Store, Plus, Minus, X, Warehouse,
@@ -215,6 +216,7 @@ export default function Pieces() {
 
   return (
     <div className="container-page max-w-7xl bg-white py-4 sm:py-6">
+      <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <button type="button" onClick={() => { setTab("catalogue"); setCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
