@@ -20,9 +20,9 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
   "/acheter": {
     title: "Acheter une voiture d'occasion ou neuve",
     description:
-      "Achetez une voiture d'occasion ou neuve en toute confiance : particuliers, professionnels et véhicules officiels MKA.P-MS. Milliers d'annonces vérifiées, filtres par marque, prix, ville.",
+      "Achat de véhicules d'occasion ou neufs en toute confiance : particuliers, professionnels et véhicules officiels MKA.P-MS. Filtrez par ville pour voir les véhicules autour de vous.",
     keywords:
-      "acheter voiture, voiture occasion, voiture neuve, annonces auto, achat véhicule",
+      "acheter voiture, voiture occasion, voiture neuve, annonces auto, achat véhicule, achat de véhicules, achat de véhicules autour de moi, véhicule à vendre autour de moi",
   },
   "/acheter/particulier": {
     title: "Acheter une voiture entre particuliers",
@@ -81,8 +81,8 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
   "/louer": {
     title: "Louer une voiture : courte et longue durée",
     description:
-      "Location de voitures courte et longue durée : citadines, SUV, utilitaires, véhicules de luxe et professionnels. Réservez en ligne sur MKA.P-MS.",
-    keywords: "louer voiture, location auto, location longue durée, LLD, location utilitaire",
+      "Véhicule en location courte ou longue durée : citadines, SUV, utilitaires, véhicules de luxe et professionnels. Trouvez un véhicule en location autour de vous et réservez en ligne.",
+    keywords: "louer voiture, location auto, location longue durée, LLD, location utilitaire, véhicule en location, véhicule en location autour de moi, location de véhicule autour de moi",
   },
   "/vendre": {
     title: "Vendre sa voiture : dépôt d'annonce gratuit",

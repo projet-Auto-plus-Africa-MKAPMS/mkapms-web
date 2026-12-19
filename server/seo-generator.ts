@@ -189,11 +189,11 @@ export const FR_CITIES = [
 function servicePage(s: { slug: string; name: string; desc: string }): SeoPageInput {
   return {
     slug: `service/${s.slug}`,
-    title: `${s.name} — MKA.P-MS`,
-    metaDescription: `${s.desc} Comparez les professionnels, tarifs et avis, et prenez rendez-vous sur MKA.P-MS.`,
+    title: `${s.name} : tarifs, avis et rendez-vous en ligne`,
+    metaDescription: `${s.desc} Comparez les professionnels, les tarifs et les avis, et prenez rendez-vous en ligne.`,
     h1: s.name,
     content:
-      `${s.desc} Sur MKA.P-MS, trouvez des professionnels vérifiés pour « ${s.name.toLowerCase()} », comparez les devis, ` +
+      `${s.desc} Trouvez des professionnels vérifiés pour « ${s.name.toLowerCase()} », comparez les devis, ` +
       `consultez les avis clients et réservez en ligne. Service disponible partout en France et à l'international.`,
     keywords: [s.name.toLowerCase(), `${s.name.toLowerCase()} pas cher`, `${s.name.toLowerCase()} près de chez moi`, `devis ${s.name.toLowerCase()}`],
     pageType: "service",
@@ -205,11 +205,11 @@ function servicePage(s: { slug: string; name: string; desc: string }): SeoPageIn
 function serviceCityPage(s: { slug: string; name: string }, city: string): SeoPageInput {
   return {
     slug: `service/${s.slug}/${slugify(city)}`,
-    title: `${s.name} à ${city} — MKA.P-MS`,
-    metaDescription: `${s.name} à ${city} : professionnels vérifiés, tarifs et avis. Prenez rendez-vous en ligne sur MKA.P-MS.`,
+    title: `${s.name} à ${city} : professionnels vérifiés`,
+    metaDescription: `${s.name} à ${city} : professionnels vérifiés, tarifs et avis. Prenez rendez-vous en ligne.`,
     h1: `${s.name} à ${city}`,
     content:
-      `Besoin de « ${s.name.toLowerCase()} » à ${city} ? MKA.P-MS référence les professionnels de ${city} et alentours : ` +
+      `Besoin de « ${s.name.toLowerCase()} » à ${city} ? Trouvez les professionnels de ${city} et alentours : ` +
       `comparez les devis, consultez les avis et réservez votre intervention près de chez vous.`,
     keywords: [`${s.name.toLowerCase()} ${city.toLowerCase()}`, `${s.name.toLowerCase()} à ${city.toLowerCase()}`, `garage ${city.toLowerCase()}`],
     pageType: "geo_service",
@@ -223,11 +223,11 @@ function serviceCityPage(s: { slug: string; name: string }, city: string): SeoPa
 function piecePage(p: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `piece/${p.slug}`,
-    title: `${p.name} — pièces auto neuves et d'occasion — MKA.P-MS`,
-    metaDescription: `Achetez votre ${p.name.toLowerCase()} au meilleur prix : pièces neuves et d'occasion pour toutes marques sur MKA.P-MS.`,
+    title: `${p.name} : pièces auto neuves et d'occasion`,
+    metaDescription: `Achetez votre ${p.name.toLowerCase()} au meilleur prix : pièces neuves et d'occasion pour toutes marques.`,
     h1: `${p.name} — pièces automobiles`,
     content:
-      `Trouvez la pièce « ${p.name.toLowerCase()} » adaptée à votre véhicule sur MKA.P-MS : pièces neuves et d'occasion, ` +
+      `Trouvez la pièce « ${p.name.toLowerCase()} » adaptée à votre véhicule : pièces neuves et d'occasion, ` +
       `toutes marques, avec garantie et livraison. Comparez les offres des vendeurs professionnels et particuliers.`,
     keywords: [p.name.toLowerCase(), `${p.name.toLowerCase()} pas cher`, `${p.name.toLowerCase()} occasion`, `acheter ${p.name.toLowerCase()}`],
     pageType: "piece",
@@ -239,11 +239,11 @@ function piecePage(p: { slug: string; name: string }): SeoPageInput {
 function locationPage(l: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `location/${l.slug}`,
-    title: `${l.name} — MKA.P-MS`,
-    metaDescription: `${l.name} au meilleur prix : réservez en ligne, retrait rapide et véhicules vérifiés sur MKA.P-MS.`,
+    title: `${l.name} : véhicules vérifiés, réservation en ligne`,
+    metaDescription: `${l.name} au meilleur prix : réservez en ligne, retrait rapide et véhicules vérifiés.`,
     h1: l.name,
     content:
-      `Réservez votre ${l.name.toLowerCase()} sur MKA.P-MS : large choix de véhicules vérifiés, tarifs transparents ` +
+      `Réservez votre ${l.name.toLowerCase()} : large choix de véhicules vérifiés, tarifs transparents ` +
       `et réservation en ligne. Loueurs professionnels et particuliers partout en France.`,
     keywords: [l.name.toLowerCase(), `${l.name.toLowerCase()} pas cher`, "louer voiture", "location auto"],
     pageType: "location",
@@ -255,11 +255,11 @@ function locationPage(l: { slug: string; name: string }): SeoPageInput {
 function paysPage(p: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `pays/${p.slug}`,
-    title: `Automobile en ${p.name} — achat, vente, location — MKA.P-MS`,
-    metaDescription: `Achat, vente, location et entretien de véhicules en ${p.name} sur MKA.P-MS : annonces, garages et services locaux.`,
+    title: `Automobile en ${p.name} : achat, vente, location`,
+    metaDescription: `Achat, vente, location et entretien de véhicules en ${p.name} : annonces, garages et services locaux.`,
     h1: `Automobile en ${p.name}`,
     content:
-      `MKA.P-MS accompagne l'automobile en ${p.name} : achetez, vendez ou louez un véhicule, trouvez un garage ` +
+      `Toute l'automobile en ${p.name} : achetez, vendez ou louez un véhicule, trouvez un garage ` +
       `ou un service automobile local, avec la langue, la devise et les règles adaptées à ${p.name}.`,
     keywords: [`voiture ${p.name.toLowerCase()}`, `annonce auto ${p.name.toLowerCase()}`, `garage ${p.name.toLowerCase()}`],
     pageType: "geo_country",
@@ -272,11 +272,11 @@ function paysPage(p: { slug: string; name: string }): SeoPageInput {
 function marquePage(marque: string, count: number): SeoPageInput {
   return {
     slug: `marque/${slugify(marque)}`,
-    title: `${marque} occasion et neuve — annonces — MKA.P-MS`,
-    metaDescription: `Toutes les annonces ${marque} sur MKA.P-MS : voitures d'occasion et neuves, ${count} véhicules à comparer au meilleur prix.`,
+    title: `${marque} occasion et neuve : annonces`,
+    metaDescription: `Toutes les annonces ${marque} : voitures d'occasion et neuves, ${count} véhicules à comparer au meilleur prix.`,
     h1: `${marque} — voitures d'occasion et neuves`,
     content:
-      `Découvrez ${count} annonce(s) ${marque} sur MKA.P-MS. Comparez les modèles, les prix et les équipements, ` +
+      `Découvrez ${count} annonce(s) ${marque}. Comparez les modèles, les prix et les équipements, ` +
       `puis contactez directement les vendeurs particuliers et professionnels.`,
     keywords: [`${marque.toLowerCase()} occasion`, `acheter ${marque.toLowerCase()}`, `${marque.toLowerCase()} neuve`, `annonce ${marque.toLowerCase()}`],
     pageType: "marque",
@@ -288,11 +288,11 @@ function marquePage(marque: string, count: number): SeoPageInput {
 function modelePage(marque: string, modele: string, count: number): SeoPageInput {
   return {
     slug: `marque/${slugify(marque)}/${slugify(modele)}`,
-    title: `${marque} ${modele} occasion et neuve — MKA.P-MS`,
-    metaDescription: `Annonces ${marque} ${modele} sur MKA.P-MS : ${count} véhicule(s), prix, années et kilométrages comparés.`,
+    title: `${marque} ${modele} occasion et neuve`,
+    metaDescription: `Annonces ${marque} ${modele} : ${count} véhicule(s), prix, années et kilométrages comparés.`,
     h1: `${marque} ${modele}`,
     content:
-      `Retrouvez ${count} annonce(s) ${marque} ${modele} sur MKA.P-MS. Comparez les finitions, les années, ` +
+      `Retrouvez ${count} annonce(s) ${marque} ${modele}. Comparez les finitions, les années, ` +
       `les kilométrages et les prix pour acheter au juste prix.`,
     keywords: [`${marque.toLowerCase()} ${modele.toLowerCase()}`, `${marque.toLowerCase()} ${modele.toLowerCase()} occasion`, `prix ${marque.toLowerCase()} ${modele.toLowerCase()}`],
     pageType: "modele",
@@ -304,11 +304,11 @@ function modelePage(marque: string, modele: string, count: number): SeoPageInput
 function villePage(city: string, count: number): SeoPageInput {
   return {
     slug: `ville/${slugify(city)}`,
-    title: `Voitures à vendre à ${city} — MKA.P-MS`,
-    metaDescription: `Annonces automobiles à ${city} : ${count} véhicule(s) d'occasion et neufs, garages et services locaux sur MKA.P-MS.`,
+    title: `Voitures à vendre à ${city}`,
+    metaDescription: `Annonces automobiles à ${city} : ${count} véhicule(s) d'occasion et neufs, garages et services locaux.`,
     h1: `Automobile à ${city}`,
     content:
-      `Trouvez une voiture à ${city} sur MKA.P-MS : ${count} annonce(s) locales, garages, pièces et services automobiles ` +
+      `Trouvez une voiture à ${city} : ${count} annonce(s) locales, garages, pièces et services automobiles ` +
       `à ${city} et dans ses environs. Achetez, vendez et entretenez votre véhicule près de chez vous.`,
     keywords: [`voiture ${city.toLowerCase()}`, `voiture occasion ${city.toLowerCase()}`, `garage ${city.toLowerCase()}`, `annonce auto ${city.toLowerCase()}`],
     pageType: "geo_ville",
@@ -322,11 +322,11 @@ function villePage(city: string, count: number): SeoPageInput {
 function reparationPage(r: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `reparation/${r.slug}`,
-    title: `${r.name} — prix, garages et rendez-vous — MKA.P-MS`,
-    metaDescription: `${r.name} : trouvez un garage vérifié, comparez les devis et prenez rendez-vous en ligne sur MKA.P-MS.`,
+    title: `${r.name} : prix, garages et rendez-vous`,
+    metaDescription: `${r.name} : trouvez un garage vérifié, comparez les devis et prenez rendez-vous en ligne.`,
     h1: r.name,
     content:
-      `Besoin d'une intervention « ${r.name.toLowerCase()} » ? MKA.P-MS vous met en relation avec des garages ` +
+      `Besoin d'une intervention « ${r.name.toLowerCase()} » ? Mettez-vous en relation avec des garages ` +
       `vérifiés : comparez les devis, consultez les avis clients et réservez votre rendez-vous en ligne, ` +
       `partout en France et à l'international.`,
     keywords: [r.name.toLowerCase(), `prix ${r.name.toLowerCase()}`, `${r.name.toLowerCase()} garage`, `devis ${r.name.toLowerCase()}`],
@@ -340,11 +340,11 @@ function reparationModelePage(r: { slug: string; name: string }, marque: string,
   const vehicule = `${marque} ${modele}`;
   return {
     slug: `reparation/${r.slug}/${slugify(vehicule)}`,
-    title: `${r.name} ${vehicule} — prix et garages — MKA.P-MS`,
-    metaDescription: `${r.name} sur ${vehicule} : tarif indicatif, garages spécialisés et prise de rendez-vous en ligne sur MKA.P-MS.`,
+    title: `${r.name} ${vehicule} : prix et garages`,
+    metaDescription: `${r.name} sur ${vehicule} : tarif indicatif, garages spécialisés et prise de rendez-vous en ligne.`,
     h1: `${r.name} — ${vehicule}`,
     content:
-      `Vous recherchez « ${r.name.toLowerCase()} » pour votre ${vehicule} ? MKA.P-MS référence les garages ` +
+      `Vous recherchez « ${r.name.toLowerCase()} » pour votre ${vehicule} ? Trouvez les garages ` +
       `capables d'intervenir sur ${vehicule} : comparez les devis, vérifiez les avis et réservez près de chez vous.`,
     keywords: [`${r.name.toLowerCase()} ${vehicule.toLowerCase()}`, `prix ${r.name.toLowerCase()} ${modele.toLowerCase()}`, `garage ${modele.toLowerCase()}`],
     pageType: "reparation_modele",
@@ -356,11 +356,11 @@ function reparationModelePage(r: { slug: string; name: string }, marque: string,
 function regionPage(r: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `region/${r.slug}`,
-    title: `Automobile en ${r.name} — achat, vente, location, garages — MKA.P-MS`,
-    metaDescription: `Voitures d'occasion, location, garages et services automobiles en ${r.name} sur MKA.P-MS.`,
+    title: `Automobile en ${r.name} : achat, vente, location, garages`,
+    metaDescription: `Voitures d'occasion, location, garages et services automobiles en ${r.name}.`,
     h1: `Automobile en ${r.name}`,
     content:
-      `MKA.P-MS couvre toute la région ${r.name} : annonces de véhicules, location, garages, pièces et démarches ` +
+      `Toute la région ${r.name} : annonces de véhicules, location, garages, pièces et démarches ` +
       `administratives. Trouvez les meilleures offres et professionnels près de chez vous en ${r.name}.`,
     keywords: [`voiture ${r.name.toLowerCase()}`, `garage ${r.name.toLowerCase()}`, `location voiture ${r.name.toLowerCase()}`],
     pageType: "geo_region",
@@ -373,11 +373,11 @@ function regionPage(r: { slug: string; name: string }): SeoPageInput {
 function paysVillePage(paysSlug: string, paysName: string, city: string): SeoPageInput {
   return {
     slug: `pays/${paysSlug}/${slugify(city)}`,
-    title: `Automobile à ${city} (${paysName}) — MKA.P-MS`,
-    metaDescription: `Achat, vente, location et entretien de véhicules à ${city}, ${paysName}, sur MKA.P-MS : annonces et services locaux.`,
+    title: `Automobile à ${city} (${paysName})`,
+    metaDescription: `Achat, vente, location et entretien de véhicules à ${city}, ${paysName} : annonces et services locaux.`,
     h1: `Automobile à ${city}, ${paysName}`,
     content:
-      `MKA.P-MS à ${city} (${paysName}) : achetez, vendez ou louez un véhicule, trouvez un garage ou un service ` +
+      `À ${city} (${paysName}) : achetez, vendez ou louez un véhicule, trouvez un garage ou un service ` +
       `automobile local. Importation depuis l'Europe, annonces et professionnels adaptés à ${city}.`,
     keywords: [`voiture ${city.toLowerCase()}`, `voiture ${paysName.toLowerCase()}`, `importation voiture ${city.toLowerCase()}`],
     pageType: "geo_city_intl",
