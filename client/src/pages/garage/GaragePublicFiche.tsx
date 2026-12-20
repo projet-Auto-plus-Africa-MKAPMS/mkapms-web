@@ -3,6 +3,7 @@ import { Wrench, MapPin, Phone, Mail, Globe, Clock, Star, ChevronRight, Calendar
 import { trpc } from "../../lib/trpc";
 import MetaSEO, { generateBreadcrumbSchema } from "../../components/MetaSEO";
 import BlocAvis from "../../components/avis/BlocAvis";
+import GarageFicheTrustSection from "../../components/editorial/GarageFicheTrustSection";
 
 /**
  * Fiche publique d'un garage/professionnel (/garages/:slug) — Phase 19.
@@ -178,6 +179,16 @@ export default function GaragePublicFiche() {
           </Link>
         </div>
       </div>
+
+      {/* Fin de page éditoriale (mandat Direction 20/12) — après le service existant, avant le footer */}
+      <GarageFicheTrustSection
+        name={g.name}
+        city={g.city}
+        specialites={specialites}
+        verifie={g.status === "valide"}
+        rating={rating}
+        reviewCount={reviewCount}
+      />
     </div>
   );
 }
