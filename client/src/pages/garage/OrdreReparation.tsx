@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Wrench, Clock, Check, ChevronDown } from "lucide-react";
 import VehicleIdentification from "../../components/VehicleIdentification";
+import OrdreReparationTrustSection from "../../components/editorial/OrdreReparationTrustSection";
 
 const TRAVAUX = [
   { label: "Plaquettes + disques avant", mecanicien: "Ahmed B.", pont: "Pont 2", debut: "10:00", duree: "2h", statut: "termine", ref: "BOS-0986-5443", prix: "285 EUR", details: "Plaquettes avant Bosch + disques ventilés montés. Contrôle usure des plaquettes arrière : OK." },
@@ -78,6 +79,7 @@ export default function OrdreReparation() {
           </div>
         </div>
       )}
+      <OrdreReparationTrustSection />
     </div>
   );
 }

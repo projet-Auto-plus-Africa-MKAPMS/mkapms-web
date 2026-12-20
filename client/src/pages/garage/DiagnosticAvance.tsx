@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Search, AlertTriangle } from "lucide-react";
+import { LocalReachNote, EditorialFaq, EditorialPageEnd } from "../../components/editorial/blocks";
 
 /* ══════════════════════════════════════════════════════════════════════════
    DIAGNOSTIC AVANCÉ (/garage/diagnostic-avance)
@@ -39,6 +40,20 @@ export default function DiagnosticAvance() {
           Demander un diagnostic en garage
         </Link>
       </div>
+
+      <EditorialPageEnd>
+        <LocalReachNote
+          title="Pourquoi MKA.P-MS ne simule pas un diagnostic"
+          paragraph="Un diagnostic électronique fiable exige de lire réellement les calculateurs du véhicule avec un scanner OBD-II branché dessus. Tant qu'aucune intégration matérielle de ce type n'existe sur la plateforme, afficher des codes défaut ou un rapport serait une information inventée — jamais acceptable sur un sujet qui touche à votre sécurité."
+        />
+        <EditorialFaq
+          title="Questions fréquentes"
+          items={[
+            { question: "Comment obtenir un vrai diagnostic aujourd'hui ?", answer: "En demandant un devis : un garage partenaire réalise le diagnostic avec son propre matériel et vous communique le résultat réel, pas une simulation." },
+            { question: "Cette fonctionnalité sera-t-elle un jour disponible directement sur MKA.P-MS ?", answer: "Elle nécessiterait une intégration matérielle (lecture OBD-II) qui n'existe pas encore sur la plateforme ; en l'absence de cette intégration, aucun résultat n'est affiché ici." },
+          ]}
+        />
+      </EditorialPageEnd>
     </div>
   );
 }

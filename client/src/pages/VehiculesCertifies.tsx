@@ -5,6 +5,7 @@ import {
   Camera, Wrench, Car
 } from "lucide-react";
 import ReserverLocationButton from "../components/ReserverLocationButton";
+import { EditorialFaq, EditorialPageEnd } from "../components/editorial/blocks";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VÉHICULES CERTIFIÉS MKA.P-MS
@@ -100,6 +101,17 @@ export default function VehiculesCertifies() {
           ))}
         </div>
       </div>
+
+      <EditorialPageEnd>
+        <EditorialFaq
+          title="Questions fréquentes"
+          items={[
+            { question: "Que garantit exactement le badge « Sélection MKA.P-MS » ?", answer: "Qu'un contrôle multi-points, une vérification d'historique et un entretien à jour ont été réalisés et validés par la Direction avant l'attribution du badge — pas une note ni un classement, un fait vérifié ou non." },
+            { question: "Un véhicule non certifié est-il moins fiable ?", answer: "Pas nécessairement : la certification est une démarche volontaire et supplémentaire. Un véhicule sans badge peut tout de même être en bon état ; la certification apporte simplement une vérification documentée en plus." },
+            { question: "Qui réalise le contrôle multi-points ?", answer: "Un inspecteur MKA.P-MS, dont les photos et constats servent de base à la décision de la Direction — jamais une auto-déclaration du vendeur." },
+          ]}
+        />
+      </EditorialPageEnd>
     </div>
   );
 }

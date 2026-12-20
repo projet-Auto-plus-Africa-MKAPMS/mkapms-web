@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Droplets, Camera } from "lucide-react";
+import EsthetiqueLavageTrustSection from "../../components/editorial/EsthetiqueLavageTrustSection";
 
 const FORMULES = [
   { label: "Intérieur", prix: "25 €", details: "Aspirateur + plastiques + vitres" },
@@ -57,6 +58,7 @@ export default function CentreLavage() {
           <ChoixPhoto libelle="Après" classe="border-green-300 bg-green-50 text-green-700" />
         </div>
       </div>
+      <EsthetiqueLavageTrustSection />
     </div>
   );
 }

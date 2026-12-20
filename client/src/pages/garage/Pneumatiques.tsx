@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Circle, Search, Check, ShoppingCart } from "lucide-react";
+import PneumatiquesTrustSection from "../../components/editorial/PneumatiquesTrustSection";
 const PNEUS = [
   { marque: "Michelin Primacy 4", dim: "225/45 R18", prix: 120, stock: 8, note: 4.8 },
   { marque: "Continental PremiumContact 6", dim: "225/45 R18", prix: 110, stock: 12, note: 4.7 },
@@ -26,6 +27,7 @@ export default function Pneumatiques() {
           {sel && <p className="mt-1.5 text-[9px] text-green-600 font-semibold flex items-center gap-1"><Check size={10} /> Sélectionné : {sel === "montage" ? "Montage + équilibrage" : "Pneu seul"}</p>}
         </div>);
       })}</div>
+      <PneumatiquesTrustSection />
     </div>
   );
 }

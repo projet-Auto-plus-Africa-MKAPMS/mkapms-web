@@ -273,7 +273,26 @@ export default function Vehicule({ univers }: { univers?: string }) {
   }, []);
 
   if (!isDemo && (q.isLoading || (q.isFetching && !q.data))) return <div className="container-page py-16 text-slate-500">Chargement…</div>;
-  if (!isDemo && q.isError) return <div className="container-page py-16 text-center text-slate-500">Erreur de chargement. <button className="underline text-[#B8960C] ml-2" onClick={() => q.refetch()}>Réessayer</button></div>;
+  if (!isDemo && q.isError) {
+    // NOT_FOUND = annonce absente, non publiée, vendue ou expirée : un
+    // "Réessayer" n'y changera jamais rien, mieux vaut le dire honnêtement
+    // (cahier des charges §7.1 : gérer l'indisponibilité honnêtement) et
+    // proposer une vraie suite plutôt qu'un bouton qui retentera la même
+    // chose en boucle. Une vraie erreur réseau/serveur garde le réessai.
+    const indisponible = q.error?.data?.code === "NOT_FOUND";
+    return (
+      <div className="container-page py-16 text-center text-slate-500">
+        {indisponible ? (
+          <>
+            <p>Cette annonce n'est plus disponible (vendue, expirée ou retirée par son vendeur).</p>
+            <Link to="/acheter" className="mt-3 inline-block underline text-[#B8960C]">Voir d'autres véhicules</Link>
+          </>
+        ) : (
+          <>Erreur de chargement. <button className="underline text-[#B8960C] ml-2" onClick={() => q.refetch()}>Réessayer</button></>
+        )}
+      </div>
+    );
+  }
 
   const demoV = isDemo ? DEMO_VEHICLES[annonceId] : null;
   const realV = !isDemo ? q.data : null;
@@ -2901,6 +2920,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
                 { q: "Quels documents sont nécessaires ?", a: "Carte grise, contrôle technique de moins de 6 mois, pièce d'identité du vendeur, certificat de non-gage." },
                 { q: "Comment sécuriser la transaction ?", a: "MKA.P-MS propose le paiement sécurisé Stripe. Les fonds sont protégés jusqu'à la confirmation de l'acheteur." },
                 { q: "Comment vérifier un véhicule ?", a: "Utilisez notre service de vérification d'historique pour consulter les accidents, le kilométrage, les entretiens et plus." },
+                { q: "La garantie est-elle la même chez un particulier et un professionnel ?", a: "Non. Un vendeur professionnel engage une garantie légale de conformité ; un vendeur particulier n'est tenu qu'à la garantie des vices cachés, sans garantie commerciale sauf mention explicite dans l'annonce. Vérifiez toujours le type de vendeur affiché sur la fiche avant d'acheter." },
+                { q: "Dois-je verser un acompte avant la visite ?", a: "Non, jamais avant d'avoir vu le véhicule. Utilisez la messagerie et le paiement sécurisé MKA.P-MS plutôt qu'un virement direct demandé avant toute visite ou essai." },
               ].map((faq) => (
                 <details key={faq.q} className="group rounded-lg border border-slate-100 bg-slate-50">
                   <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[#111] hover:text-[#D4AF37]">{faq.q}</summary>

@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 2965;
+export const CLIQUABLES_TOTAL = 2966;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -704,7 +704,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/vehicule-sur-commande/MesCommandes.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/MesVehiculesEmploye.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/Portail.tsx", total: 3, moteur: 0, liens: 3, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Vehicule.tsx", total: 150, moteur: 1, liens: 10, boutonsLocaux: 106, sansAction: 0, zones: 33 },
+  { fichier: "client/src/pages/Vehicule.tsx", total: 151, moteur: 1, liens: 11, boutonsLocaux: 106, sansAction: 0, zones: 33 },
   { fichier: "client/src/pages/VehiculesCertifies.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Vendre.tsx", total: 49, moteur: 0, liens: 2, boutonsLocaux: 44, sansAction: 0, zones: 3 },
   { fichier: "client/src/pages/vente/AchatExpress.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
@@ -785,7 +785,7 @@ export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 88, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/pages/finance/LOAFinance.tsx", ligne: 11, genre: "bouton", libelle: "Simulation indisponible", motif: "sans_action" },
   { fichier: "client/src/pages/garage/PreparationVenteVO.tsx", ligne: 16, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
-  { fichier: "client/src/pages/LocationLOA.tsx", ligne: 100, genre: "bouton", libelle: "Simulation indisponible", motif: "sans_action" },
+  { fichier: "client/src/pages/LocationLOA.tsx", ligne: 101, genre: "bouton", libelle: "Simulation indisponible", motif: "sans_action" },
   { fichier: "client/src/pages/Validation.tsx", ligne: 177, genre: "bouton", libelle: "0} onClick= >", motif: "sans_action" },
   { fichier: "client/src/pages/vente/CentreControleQualite.tsx", ligne: 20, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
 ];

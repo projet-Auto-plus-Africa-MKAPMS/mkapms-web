@@ -649,7 +649,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3361
+        "ligne": 3382
       }
     ],
     "routes": [
@@ -744,11 +744,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vehicule/:id"
         ],
-        "cliquables": 150,
+        "cliquables": 151,
         "parMoteur": 1,
         "sansAction": 0,
         "textes": 664,
-        "mots": 2769
+        "mots": 2752
       },
       {
         "fichier": "client/src/pages/VenteCamions.tsx",
@@ -1383,7 +1383,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 1626,
-    "mots": 5864,
+    "mots": 5847,
     "battement": "sonde",
     "manques": [
       {
@@ -1490,7 +1490,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/mkapms-officiel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3361
+        "ligne": 3382
       }
     ],
     "routes": [
@@ -1503,11 +1503,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/mkapms-officiel/vehicule/:id"
         ],
-        "cliquables": 150,
+        "cliquables": 151,
         "parMoteur": 1,
         "sansAction": 0,
         "textes": 664,
-        "mots": 2769
+        "mots": 2752
       },
       {
         "fichier": "client/src/pages/VenteMKAPMS.tsx",
@@ -1526,7 +1526,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 716,
-    "mots": 2892,
+    "mots": 2875,
     "battement": "sonde",
     "manques": [
       {
@@ -1637,7 +1637,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/particulier/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3361
+        "ligne": 3382
       }
     ],
     "routes": [
@@ -1650,11 +1650,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/particulier/vehicule/:id"
         ],
-        "cliquables": 150,
+        "cliquables": 151,
         "parMoteur": 1,
         "sansAction": 0,
         "textes": 664,
-        "mots": 2769
+        "mots": 2752
       },
       {
         "fichier": "client/src/pages/VenteParticulier.tsx",
@@ -1673,7 +1673,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 724,
-    "mots": 2895,
+    "mots": 2878,
     "battement": "sonde",
     "manques": [
       {
@@ -1784,7 +1784,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/professionnel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3361
+        "ligne": 3382
       }
     ],
     "routes": [
@@ -1797,11 +1797,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/professionnel/vehicule/:id"
         ],
-        "cliquables": 150,
+        "cliquables": 151,
         "parMoteur": 1,
         "sansAction": 0,
         "textes": 664,
-        "mots": 2769
+        "mots": 2752
       },
       {
         "fichier": "client/src/pages/VentePro.tsx",
@@ -1820,7 +1820,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 718,
-    "mots": 2880,
+    "mots": 2863,
     "battement": "sonde",
     "manques": [
       {
@@ -4523,7 +4523,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 14
+        "ligne": 15
       },
       {
         "code": "demarches_ouvrir_changement_titulaire",
@@ -4531,7 +4531,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 16
+        "ligne": 17
       },
       {
         "code": "demarches_ouvrir_declaration_cession",
@@ -4539,7 +4539,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 18
+        "ligne": 19
       },
       {
         "code": "demarches_ouvrir_duplicata_demarche",
@@ -4547,7 +4547,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 20
+        "ligne": 21
       },
       {
         "code": "demarches_ouvrir_immatriculation_provisoire",
@@ -4555,7 +4555,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 22
+        "ligne": 23
       },
       {
         "code": "demarches_ouvrir_importation_vehicule",
@@ -4563,7 +4563,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 24
+        "ligne": 25
       },
       {
         "code": "demarches_ouvrir_plaques_immatriculation",
@@ -4571,7 +4571,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 30
+        "ligne": 31
       },
       {
         "code": "demarches_ouvrir_succession_vehicule",
@@ -4579,7 +4579,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 26
+        "ligne": 27
       },
       {
         "code": "demarches_ouvrir_ww_garage",
@@ -4587,7 +4587,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 28
+        "ligne": 29
       },
       {
         "code": "demarches_suivre_dossier",
@@ -9426,7 +9426,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "non_branchee",
         "ecran": "/garage/depannage-garage",
         "fichier": "client/src/pages/garage/DepannageGarage.tsx",
-        "ligne": 51
+        "ligne": 52
       },
       {
         "code": "garage_depannage_demande",
@@ -9434,7 +9434,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/garage/depannage-garage",
         "fichier": "client/src/pages/garage/DepannageGarage.tsx",
-        "ligne": 107
+        "ligne": 108
       },
       {
         "code": "garage_depannage_photo",
@@ -9442,7 +9442,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "non_branchee",
         "ecran": "/garage/depannage-garage",
         "fichier": "client/src/pages/garage/DepannageGarage.tsx",
-        "ligne": 99
+        "ligne": 100
       },
       {
         "code": "garage_historique_devis",
@@ -13025,7 +13025,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "bouton_sans_action",
-        "detail": "« Simulation indisponible » client/src/pages/LocationLOA.tsx:100"
+        "detail": "« Simulation indisponible » client/src/pages/LocationLOA.tsx:101"
       },
       {
         "genre": "bouton_declare_absent_ecran",

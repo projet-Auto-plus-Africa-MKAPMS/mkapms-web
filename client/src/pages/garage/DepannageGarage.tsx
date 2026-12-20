@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, AlertTriangle, MapPin, Camera, Phone, Truck } from "lucide-react";
 import { BoutonMoteur } from "../../lib/boutonMoteur";
 import { trpc } from "../../lib/trpc";
+import DepannageTrustSection from "../../components/editorial/DepannageTrustSection";
 
 const PANNES = ["Panne moteur", "Accident", "Crevaison", "Batterie", "Véhicule immobilisé", "Autre"];
 
@@ -132,6 +133,7 @@ export default function DepannageGarage() {
           ))}
         </div>
       </div>
+      <DepannageTrustSection />
     </div>
   );
 }

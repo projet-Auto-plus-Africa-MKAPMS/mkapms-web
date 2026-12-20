@@ -4,6 +4,7 @@ import {
   ChevronLeft, Key, Euro, Calendar, Calculator, Car,
   Check, Shield, ChevronRight, Star, TrendingUp
 } from "lucide-react";
+import LoaTrustSection from "../components/editorial/LoaTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    LOCATION AVEC OPTION D'ACHAT (LOA)
@@ -113,6 +114,8 @@ export default function LocationLOA() {
           ))}
         </ul>
       </div>
+
+      <LoaTrustSection />
     </div>
   );
 }
