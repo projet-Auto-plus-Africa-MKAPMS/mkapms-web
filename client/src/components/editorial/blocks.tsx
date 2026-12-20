@@ -16,10 +16,104 @@
  *    une valeur par défaut qui ressemblerait à un vrai chiffre.
  *  - Toujours positionné par l'appelant après le dernier élément du service
  *    existant et avant le footer — jamais une bannière héro ni un header.
+ *
+ * Thème : chaque famille de service garde sa propre identité visuelle (un
+ * atelier ne doit pas ressembler à un dossier administratif). `theme` est
+ * optionnel partout et vaut par défaut THEME_ATELIER — le rendu des pages
+ * déjà livrées (Garage, Location, Pièces, Enchères…) ne change donc pas.
+ * Nouveau thème : passer un objet `EditorialTheme` (voir THEME_ADMINISTRATIF
+ * plus bas) à chaque bloc d'une même page pour obtenir une identité
+ * cohérente, jamais un thème différent bloc par bloc sur un même écran.
  */
 import type { ElementType, ReactNode } from "react";
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+
+export interface EditorialTheme {
+  key: string;
+  /** Classe de police pour les titres ("" = police par défaut du site). */
+  headingFont: string;
+  titleColor: string;
+  eyebrowColor: string;
+  bodyColor: string;
+  /** Ton plus discret (sous-titres, FAQ, notes) — distinct du corps de texte principal. */
+  bodyColorMuted: string;
+  cardBg: string;
+  cardBorder: string;
+  cardRadius: string;
+  /** Liseré décoratif en haut des cartes "document" (vide = aucun). */
+  cardTopBar: string;
+  badgeBg: string;
+  badgeText: string;
+  badgeRadius: string;
+  iconBg: string;
+  iconText: string;
+  iconShape: string;
+  dividerColor: string;
+  proofIconBg: string;
+  proofIconText: string;
+  noteBg: string;
+  noteBorder: string;
+  /** FAQ numérotée "Art. 1 —" (dossier administratif) plutôt qu'une simple liste. */
+  faqArticleStyle: boolean;
+}
+
+/** Thème par défaut — atelier/mécanique, identique au rendu déjà livré (Garage, Location, Pièces, Enchères). */
+export const THEME_ATELIER: EditorialTheme = {
+  key: "atelier",
+  headingFont: "",
+  titleColor: "text-[#102A43]",
+  eyebrowColor: "text-[#0B6B8F]",
+  bodyColor: "text-[#475569]",
+  bodyColorMuted: "text-[#64748B]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#DCE6EE]",
+  cardRadius: "rounded-2xl",
+  cardTopBar: "",
+  badgeBg: "bg-[#FEF3C7]",
+  badgeText: "text-[#92400E]",
+  badgeRadius: "rounded-full",
+  iconBg: "",
+  iconText: "text-[#0B6B8F]",
+  iconShape: "",
+  dividerColor: "divide-[#F1F5F9]",
+  proofIconBg: "bg-[#E7F6F1]",
+  proofIconText: "text-[#16806A]",
+  noteBg: "bg-[#F8FAFC]",
+  noteBorder: "border-[#DCE6EE]",
+  faqArticleStyle: false,
+};
+
+/**
+ * Thème administratif — démarches officielles (carte grise, titulaire,
+ * cession, succession…) : allure de dossier/formulaire, jamais un sceau ou
+ * un logo d'État imité — uniquement un vocabulaire visuel de document
+ * (papier, liseré, numérotation d'articles), générique et original.
+ */
+export const THEME_ADMINISTRATIF: EditorialTheme = {
+  key: "administratif",
+  headingFont: "font-serif",
+  titleColor: "text-[#1B2432]",
+  eyebrowColor: "text-[#7A2331]",
+  bodyColor: "text-[#4A4F57]",
+  bodyColorMuted: "text-[#6E6657]",
+  cardBg: "bg-[#FBF8F1]",
+  cardBorder: "border-[#D9D2C0]",
+  cardRadius: "rounded-md",
+  cardTopBar: "bg-[#1B2432]",
+  badgeBg: "bg-[#1B2432]",
+  badgeText: "text-[#F2EEE2]",
+  badgeRadius: "rounded-sm",
+  iconBg: "bg-[#7A2331]/10",
+  iconText: "text-[#7A2331]",
+  iconShape: "rounded-sm border border-[#7A2331]/25",
+  dividerColor: "divide-[#E4DDC9]",
+  proofIconBg: "bg-[#1B2432]/5",
+  proofIconText: "text-[#1B2432]",
+  noteBg: "bg-[#FBF8F1]",
+  noteBorder: "border-[#D9D2C0]",
+  faqArticleStyle: true,
+};
 
 export interface EditorialPhoto {
   src: string;
@@ -28,24 +122,31 @@ export interface EditorialPhoto {
 
 /** Titre + paragraphe + une photo réelle (illustrative, pas celle d'un véhicule/garage précis) — module 1 "Pourquoi ce service est important". */
 export function EditorialIntro({
-  eyebrow, title, paragraphs, photo, reverse = false,
+  eyebrow, title, paragraphs, photo, reverse = false, theme = THEME_ATELIER,
 }: {
   eyebrow?: string;
   title: string;
   paragraphs: string[];
   photo: EditorialPhoto;
   reverse?: boolean;
+  theme?: EditorialTheme;
 }) {
   return (
     <section className="grid items-center gap-6 md:grid-cols-2">
       <div className={reverse ? "md:order-2" : ""}>
-        <img src={photo.src} alt={photo.alt} className="aspect-[4/3] w-full rounded-2xl object-cover shadow-sm" loading="lazy" decoding="async" />
+        <img
+          src={photo.src}
+          alt={photo.alt}
+          className={`aspect-[4/3] w-full object-cover shadow-sm ${theme.cardRadius} ${theme.key === "administratif" ? "border border-[#D9D2C0] p-1" : ""}`}
+          loading="lazy"
+          decoding="async"
+        />
       </div>
       <div className={reverse ? "md:order-1" : ""}>
-        {eyebrow && <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#0B6B8F]">{eyebrow}</p>}
-        <h2 className="text-xl font-black leading-tight text-[#102A43] md:text-2xl">{title}</h2>
+        {eyebrow && <p className={`mb-2 text-xs font-bold uppercase tracking-wider ${theme.eyebrowColor}`}>{eyebrow}</p>}
+        <h2 className={`text-xl font-black leading-tight md:text-2xl ${theme.titleColor} ${theme.headingFont}`}>{title}</h2>
         {paragraphs.map((p) => (
-          <p key={p.slice(0, 40)} className="mt-3 text-sm leading-relaxed text-[#475569]">{p}</p>
+          <p key={p.slice(0, 40)} className={`mt-3 text-sm leading-relaxed ${theme.bodyColor}`}>{p}</p>
         ))}
       </div>
     </section>
@@ -64,30 +165,38 @@ export interface DocumentLine {
  * (module 2 "ce que le client peut réellement comparer").
  */
 export function PedagogicalDocument({
-  title, subtitle, lines, badge = "Exemple pédagogique",
+  title, subtitle, lines, badge = "Exemple pédagogique", theme = THEME_ATELIER,
 }: {
   title: string;
   subtitle?: string;
   lines: DocumentLine[];
   badge?: string;
+  theme?: EditorialTheme;
 }) {
   return (
     <section>
-      <div className="mx-auto max-w-xl overflow-hidden rounded-2xl border border-[#DCE6EE] bg-white shadow-sm">
-        <div className="flex items-center justify-between bg-[#F8FAFC] px-5 py-3">
+      <div className={`mx-auto max-w-xl overflow-hidden border shadow-sm ${theme.cardBorder} ${theme.cardBg} ${theme.cardRadius}`}>
+        {theme.cardTopBar && <div className={`h-1.5 w-full ${theme.cardTopBar}`} />}
+        <div className={`flex items-center justify-between px-5 py-3 ${theme.key === "administratif" ? "bg-[#F2EEE2]" : "bg-[#F8FAFC]"}`}>
           <div>
-            <p className="text-sm font-black text-[#102A43]">{title}</p>
-            {subtitle && <p className="text-xs text-[#64748B]">{subtitle}</p>}
+            <p className={`text-sm font-black ${theme.titleColor} ${theme.headingFont}`}>{title}</p>
+            {subtitle && <p className={`text-xs ${theme.bodyColorMuted}`}>{subtitle}</p>}
           </div>
-          <span className="rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#92400E]">{badge}</span>
+          <span className={`px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${theme.badgeBg} ${theme.badgeText} ${theme.badgeRadius}`}>{badge}</span>
         </div>
-        <ul className="divide-y divide-[#F1F5F9]">
+        <ul className={`divide-y ${theme.dividerColor}`}>
           {lines.map((l) => (
             <li key={l.label} className="flex items-start gap-3 px-5 py-3">
-              <l.icon size={16} className="mt-0.5 shrink-0 text-[#0B6B8F]" />
+              {theme.iconShape ? (
+                <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center ${theme.iconShape} ${theme.iconBg}`}>
+                  <l.icon size={15} className={theme.iconText} />
+                </span>
+              ) : (
+                <l.icon size={16} className={`mt-0.5 shrink-0 ${theme.iconText}`} />
+              )}
               <div className="min-w-0">
-                <p className="text-sm font-bold text-[#102A43]">{l.label}</p>
-                <p className="text-xs leading-relaxed text-[#64748B]">{l.detail}</p>
+                <p className={`text-sm font-bold ${theme.titleColor}`}>{l.label}</p>
+                <p className={`text-xs leading-relaxed ${theme.bodyColorMuted}`}>{l.detail}</p>
               </div>
             </li>
           ))}
@@ -104,20 +213,20 @@ export interface SpecialtyItem {
 }
 
 /** Alternance photo + texte — module 3 "panorama visuel des prestations". */
-export function SpecialtyShowcase({ title, intro, items }: { title: string; intro?: string; items: SpecialtyItem[] }) {
+export function SpecialtyShowcase({ title, intro, items, theme = THEME_ATELIER }: { title: string; intro?: string; items: SpecialtyItem[]; theme?: EditorialTheme }) {
   return (
     <section>
       <div className="mx-auto max-w-2xl text-center">
-        <h2 className="text-xl font-black leading-tight text-[#102A43] md:text-2xl">{title}</h2>
-        {intro && <p className="mt-3 text-sm leading-relaxed text-[#64748B]">{intro}</p>}
+        <h2 className={`text-xl font-black leading-tight md:text-2xl ${theme.titleColor} ${theme.headingFont}`}>{title}</h2>
+        {intro && <p className={`mt-3 text-sm leading-relaxed ${theme.bodyColorMuted}`}>{intro}</p>}
       </div>
       <div className="mt-6 space-y-6">
         {items.map((item, i) => (
           <div key={item.title} className={`grid items-center gap-4 md:grid-cols-2 ${i % 2 === 1 ? "md:[&>*:first-child]:order-2" : ""}`}>
-            <img src={item.photo.src} alt={item.photo.alt} className="aspect-[16/10] w-full rounded-xl object-cover" loading="lazy" decoding="async" />
+            <img src={item.photo.src} alt={item.photo.alt} className={`aspect-[16/10] w-full object-cover ${theme.cardRadius}`} loading="lazy" decoding="async" />
             <div>
-              <h3 className="text-base font-black text-[#102A43]">{item.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#475569]">{item.description}</p>
+              <h3 className={`text-base font-black ${theme.titleColor} ${theme.headingFont}`}>{item.title}</h3>
+              <p className={`mt-2 text-sm leading-relaxed ${theme.bodyColor}`}>{item.description}</p>
             </div>
           </div>
         ))}
@@ -134,22 +243,22 @@ export interface ProofStep {
 }
 
 /** Avant / pendant / après — module 4+5 "parcours" et "éléments de confiance vérifiables", jamais une photo de dossier réel. */
-export function TrustProofTimeline({ title, intro, steps }: { title: string; intro?: string; steps: ProofStep[] }) {
+export function TrustProofTimeline({ title, intro, steps, theme = THEME_ATELIER }: { title: string; intro?: string; steps: ProofStep[]; theme?: EditorialTheme }) {
   return (
     <section>
       <div className="mx-auto max-w-2xl text-center">
-        <h2 className="text-xl font-black leading-tight text-[#102A43] md:text-2xl">{title}</h2>
-        {intro && <p className="mt-3 text-sm leading-relaxed text-[#64748B]">{intro}</p>}
+        <h2 className={`text-xl font-black leading-tight md:text-2xl ${theme.titleColor} ${theme.headingFont}`}>{title}</h2>
+        {intro && <p className={`mt-3 text-sm leading-relaxed ${theme.bodyColorMuted}`}>{intro}</p>}
       </div>
       <div className="mt-6 grid gap-4 md:grid-cols-3">
         {steps.map((s) => (
-          <div key={s.phase} className="rounded-2xl border border-[#DCE6EE] bg-white p-5">
-            <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#E7F6F1] text-[#16806A]">
+          <div key={s.phase} className={`border p-5 ${theme.cardBorder} ${theme.cardBg} ${theme.cardRadius}`}>
+            <div className={`mb-3 flex h-10 w-10 items-center justify-center ${theme.iconShape || "rounded-xl"} ${theme.proofIconBg} ${theme.proofIconText}`}>
               <s.icon size={18} />
             </div>
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#0B6B8F]">{s.phase}</p>
-            <p className="mt-1 text-sm font-black text-[#102A43]">{s.title}</p>
-            <p className="mt-2 text-xs leading-relaxed text-[#64748B]">{s.description}</p>
+            <p className={`text-[11px] font-bold uppercase tracking-wide ${theme.eyebrowColor}`}>{s.phase}</p>
+            <p className={`mt-1 text-sm font-black ${theme.titleColor}`}>{s.title}</p>
+            <p className={`mt-2 text-xs leading-relaxed ${theme.bodyColorMuted}`}>{s.description}</p>
           </div>
         ))}
       </div>
@@ -158,11 +267,11 @@ export function TrustProofTimeline({ title, intro, steps }: { title: string; int
 }
 
 /** Module 8 "dimension locale et internationale" — un paragraphe honnête, jamais une liste de pays inventée. */
-export function LocalReachNote({ title, paragraph }: { title: string; paragraph: string }) {
+export function LocalReachNote({ title, paragraph, theme = THEME_ATELIER }: { title: string; paragraph: string; theme?: EditorialTheme }) {
   return (
-    <section className="mx-auto max-w-2xl rounded-2xl border border-[#DCE6EE] bg-[#F8FAFC] p-6 text-center">
-      <h2 className="text-base font-black text-[#102A43] md:text-lg">{title}</h2>
-      <p className="mt-2 text-sm leading-relaxed text-[#64748B]">{paragraph}</p>
+    <section className={`mx-auto max-w-2xl border p-6 text-center ${theme.noteBorder} ${theme.noteBg} ${theme.cardRadius}`}>
+      <h2 className={`text-base font-black md:text-lg ${theme.titleColor} ${theme.headingFont}`}>{title}</h2>
+      <p className={`mt-2 text-sm leading-relaxed ${theme.bodyColorMuted}`}>{paragraph}</p>
     </section>
   );
 }
@@ -173,12 +282,12 @@ export interface FaqItem {
 }
 
 /** Module 9 "questions fréquentes" — jamais dupliqué d'une FAQ déjà présente sur la page. */
-export function EditorialFaq({ title, items }: { title: string; items: FaqItem[] }) {
+export function EditorialFaq({ title, items, theme = THEME_ATELIER }: { title: string; items: FaqItem[]; theme?: EditorialTheme }) {
   const [open, setOpen] = useState<number | null>(null);
   return (
     <section className="mx-auto max-w-2xl">
-      <h2 className="text-center text-xl font-black leading-tight text-[#102A43] md:text-2xl">{title}</h2>
-      <div className="mt-5 divide-y divide-[#E5E7EB] overflow-hidden rounded-2xl border border-[#DCE6EE] bg-white">
+      <h2 className={`text-center text-xl font-black leading-tight md:text-2xl ${theme.titleColor} ${theme.headingFont}`}>{title}</h2>
+      <div className={`mt-5 divide-y overflow-hidden border ${theme.dividerColor} ${theme.cardBorder} ${theme.cardBg} ${theme.cardRadius}`}>
         {items.map((item, i) => {
           const expanded = open === i;
           return (
@@ -189,10 +298,13 @@ export function EditorialFaq({ title, items }: { title: string; items: FaqItem[]
                 aria-expanded={expanded}
                 className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
               >
-                <span className="text-sm font-bold text-[#102A43]">{item.question}</span>
+                <span className={`text-sm font-bold ${theme.titleColor}`}>
+                  {theme.faqArticleStyle && <span className={`mr-2 font-black ${theme.eyebrowColor}`}>Art. {i + 1} —</span>}
+                  {item.question}
+                </span>
                 <ChevronDown size={16} className={`shrink-0 text-[#64748B] transition-transform ${expanded ? "rotate-180" : ""}`} />
               </button>
-              {expanded && <p className="px-5 pb-4 text-sm leading-relaxed text-[#64748B]">{item.answer}</p>}
+              {expanded && <p className={`px-5 pb-4 text-sm leading-relaxed ${theme.bodyColorMuted}`}>{item.answer}</p>}
             </div>
           );
         })}
