@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import ReparationTrustSection from "../components/editorial/ReparationTrustSection";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES DE RÉPARATION
@@ -847,6 +848,9 @@ export default function Devis() {
             ))}
           </section>
         </div>
+
+        {/* Fin de page éditoriale (mandat Direction 20/12) — après le service existant, avant le footer */}
+        <ReparationTrustSection />
       </div>
     );
   }
