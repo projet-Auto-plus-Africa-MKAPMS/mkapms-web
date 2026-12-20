@@ -5,6 +5,7 @@ import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
 import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, Instagram, Youtube, Linkedin } from "lucide-react";
+import CommandDemo from "./CommandDemo";
 
 /* Icône TikTok (absente de lucide-react) — même tracé que client/src/pages/Home.tsx::TikTokIcon. */
 function TikTokIcon({ size = 16 }: { size?: number }) {
@@ -50,6 +51,7 @@ export default function Admin() {
   const { user } = useAuth();
   const enabled = !!user && isAdmin(user.role);
   const direction = !!user && isDirection(user.role);
+  const pdg = user?.role === "super_admin";
 
   const stats = trpc.admin.stats.useQuery(undefined, { enabled });
   const dashboard = trpc.admin.dashboard.useQuery(undefined, { enabled });
@@ -179,6 +181,13 @@ export default function Admin() {
   const setTicketStatus = trpc.support.setStatus.useMutation({ onSuccess: () => utils.admin.ticketsList.invalidate() });
 
   const [staff, setStaff] = useState<{ email: string; name: string; password: string; role: "employee" | "admin"; staffPosition?: PositionAttribuable }>({ email: "", name: "", password: "", role: "employee" });
+  const [libelleDemoCommand, setLibelleDemoCommand] = useState("Revue Google Play — COMMAND");
+  const [identifiantsDemoCommand, setIdentifiantsDemoCommand] = useState<{ email: string; motDePasse: string } | null>(null);
+  const comptesDemoCommand = trpc.admin.comptesDemoCommand.useQuery(undefined, { enabled: direction });
+  const creerCompteDemoCommand = trpc.admin.creerCompteDemoCommand.useMutation({
+    onSuccess: (r) => { setIdentifiantsDemoCommand({ email: r.email, motDePasse: r.motDePasse }); utils.admin.comptesDemoCommand.invalidate(); },
+  });
+  const revoquerCompteDemoCommand = trpc.admin.revoquerCompteDemoCommand.useMutation({ onSuccess: () => utils.admin.comptesDemoCommand.invalidate() });
   const [promo, setPromo] = useState({ code: "", type: "pourcentage" as "pourcentage" | "montant", value: 10 });
   const [certifyId, setCertifyId] = useState("");
   const [partner, setPartner] = useState({ name: "", type: "autre", country: "" });
@@ -207,6 +216,15 @@ export default function Admin() {
   const [refusalReason, setRefusalReason] = useState("");
   const [adminTab, setAdminTab] = useState<"backoffice" | "superadmin" | "direction">("backoffice");
   const navigate = useNavigate();
+
+  // Compte de démonstration pour une revue Google Play (COMMAND) : écran
+  // statique, jamais le vrai back-office. Testé AVANT !enabled — ce compte
+  // reste role="user" (!enabled serait de toute façon vrai pour lui), mais
+  // la priorité explicite documente que c'est un aiguillage voulu, pas un
+  // repli accidentel sur le message d'accès réservé.
+  if (user?.isReviewDemoAccount) {
+    return <CommandDemo />;
+  }
 
   if (!enabled) {
     return (
@@ -1216,6 +1234,48 @@ export default function Admin() {
               ))}
             </div>
           </section>
+
+          {/* Compte de démonstration COMMAND (revue Google Play Console) */}
+          {pdg && (
+            <section className="mt-12 border-t border-slate-200 pt-8">
+              <h2 className="text-lg font-bold text-slate-800">Revue Google Play — compte de démonstration COMMAND <span className="text-xs font-normal text-gold-dark">(PDG)</span></h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Crée un compte sans droit d'administration réel (rôle « Particulier »), qui voit à la place du vrai
+                back-office un écran statique avec des données d'exemple. Aucun dossier, paiement ni compte réel n'y
+                est jamais accessible.
+              </p>
+              <form
+                className="mt-3 flex flex-wrap gap-2"
+                onSubmit={(e) => { e.preventDefault(); creerCompteDemoCommand.mutate({ libelle: libelleDemoCommand }); }}
+              >
+                <input className="input flex-1 min-w-[220px]" placeholder="Libellé du compte" value={libelleDemoCommand} onChange={(e) => setLibelleDemoCommand(e.target.value)} />
+                <button className="btn-primary !text-sm" disabled={creerCompteDemoCommand.isPending}>
+                  {creerCompteDemoCommand.isPending ? "Création…" : "Créer un compte de démonstration"}
+                </button>
+              </form>
+              {creerCompteDemoCommand.error && <p className="mt-2 text-sm text-red-600">{creerCompteDemoCommand.error.message}</p>}
+              {identifiantsDemoCommand && (
+                <div className="mt-3 rounded-xl border border-green-200 bg-green-50 p-3 text-sm">
+                  <p className="font-bold text-green-800">Compte créé — copie ces identifiants maintenant, ils ne seront plus jamais affichés :</p>
+                  <p className="mt-1 font-mono text-xs text-green-900">Email : {identifiantsDemoCommand.email}</p>
+                  <p className="font-mono text-xs text-green-900">Mot de passe : {identifiantsDemoCommand.motDePasse}</p>
+                </div>
+              )}
+              <div className="mt-4 space-y-1">
+                {comptesDemoCommand.data?.map((c) => (
+                  <div key={c.id} className="card flex items-center justify-between p-2 text-sm">
+                    <div>
+                      <span className="text-slate-700 font-medium">{c.name}</span>
+                      <span className="text-slate-400"> — {c.email}</span>
+                      <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 text-amber-700">Démo COMMAND</span>
+                    </div>
+                    <button className="btn-outline !py-1 !text-xs" onClick={() => { if (confirm(`Révoquer l'accès de démonstration ${c.email} ?`)) revoquerCompteDemoCommand.mutate({ userId: c.id }); }}>Révoquer</button>
+                  </div>
+                ))}
+                {comptesDemoCommand.data?.length === 0 && <p className="text-sm text-slate-500">Aucun compte de démonstration actif.</p>}
+              </div>
+            </section>
+          )}
 
           {/* Codes promo */}
           <section className="mt-10">

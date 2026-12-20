@@ -5,6 +5,7 @@ import { TRPCError } from "@trpc/server";
 import { desc, eq, sql, and } from "drizzle-orm";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { POSITIONS_ATTRIBUABLES, isPositionExterne } from "@shared/roles.js";
+import { randomBytes } from "node:crypto";
 import { db } from "../db.js";
 import { hashPassword } from "../auth.js";
 import { logAction } from "../audit.js";
@@ -505,6 +506,63 @@ export const adminRouter = router({
       await logAction(ctx.user.uid, "staff.create", "user", u.id, { email: u.email, role, staffPosition: input.staffPosition ?? null });
       return u;
     }),
+
+  /**
+   * Compte de revue Google Play Console (application COMMAND) : jamais un
+   * compte Administration réel. role="user" imposé (aucun module
+   * back-office via shared/permissions.ts, aucune procédure admin, direction
+   * ou pdg accessible) — la seule chose que ce compte peut
+   * atteindre est l'écran statique de démonstration
+   * (client/src/pages/CommandAdminOuDemo.tsx), rendu à la place du vrai
+   * back-office uniquement parce que isReviewDemoAccount=true, jamais par
+   * un droit de rôle. Mot de passe généré aléatoirement et rendu UNE SEULE
+   * FOIS dans la réponse (jamais journalisé, jamais stocké en clair) :
+   * le PDG le copie immédiatement depuis son propre écran Admin authentifié.
+   * Réservé au PDG (pdgProcedure), comme la création d'un compte
+   * Administration.
+   */
+  creerCompteDemoCommand: pdgProcedure
+    .input(z.object({ libelle: z.string().trim().min(2).max(120).default("Revue Google Play — COMMAND") }))
+    .mutation(async ({ ctx, input }) => {
+      const suffixe = randomBytes(4).toString("hex");
+      const email = `revue-command-${suffixe}@mkapms.local`;
+      const motDePasse = randomBytes(12).toString("base64url");
+      const [u] = await db
+        .insert(users)
+        .values({
+          email,
+          name: input.libelle,
+          passwordHash: await hashPassword(motDePasse),
+          role: "user",
+          accountType: "particulier",
+          isReviewDemoAccount: true,
+          emailVerified: true,
+        })
+        .returning({ id: users.id, email: users.email, createdAt: users.createdAt });
+      await logAction(ctx.user.uid, "command_demo.create", "user", u.id, { email: u.email });
+      return { ...u, motDePasse };
+    }),
+
+  /** Révoque un compte de démonstration COMMAND (jamais un compte réel) — remet isReviewDemoAccount à false et suspend le compte. */
+  revoquerCompteDemoCommand: pdgProcedure
+    .input(z.object({ userId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      const [cible] = await db.select({ id: users.id, isReviewDemoAccount: users.isReviewDemoAccount }).from(users).where(eq(users.id, input.userId)).limit(1);
+      if (!cible || !cible.isReviewDemoAccount) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Ce compte n'est pas un compte de démonstration COMMAND." });
+      }
+      await db.update(users).set({ isReviewDemoAccount: false, status: "suspended" }).where(eq(users.id, input.userId));
+      await logAction(ctx.user.uid, "command_demo.revoke", "user", input.userId);
+      return { ok: true };
+    }),
+
+  /** Liste les comptes de démonstration COMMAND actifs (jamais le mot de passe, jamais rejoué après création). */
+  comptesDemoCommand: directionProcedure.query(() =>
+    db.select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt })
+      .from(users)
+      .where(eq(users.isReviewDemoAccount, true))
+      .orderBy(desc(users.createdAt)),
+  ),
 
   // Attribution (ou retrait) d'un poste sur un compte existant — réservé PDG.
   // Ne change jamais le rôle : un poste est un intitulé, les droits restent

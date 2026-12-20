@@ -24,6 +24,7 @@ export interface SessionUser {
   currency?: string | null;
   emailVerified?: boolean | null;
   reference?: string | null;
+  isReviewDemoAccount?: boolean | null;
 }
 
 interface AuthCtx {

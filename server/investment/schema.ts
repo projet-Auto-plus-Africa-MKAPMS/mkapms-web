@@ -153,6 +153,14 @@ export const investments = pgTable("investments", {
   currency: varchar("currency", { length: 4 }).notNull().default("EUR"),
   payoutSchedule: payoutFrequencyEnum("payout_schedule").notNull().default("mensuel"),
   createdBy: integer("created_by"),
+  /**
+   * Contrat de démonstration (compte de revue Google Play uniquement),
+   * jamais un droit économique réel. Toujours posé avec exclusive=false
+   * (ownership.ts::trouverContratActif/verifierConflit ne regardent que
+   * exclusive=true) : une ligne de démo ne peut donc jamais intercepter une
+   * attribution de revenu réelle ni bloquer un vrai contrat concurrent.
+   */
+  isDemo: boolean("is_demo").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

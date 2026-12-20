@@ -5495,11 +5495,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/comptabilite/investissement"
         ],
-        "cliquables": 11,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 140
+        "textes": 55,
+        "mots": 183
       },
       {
         "fichier": "client/src/pages/comptabilite/Paiements.tsx",
@@ -5601,8 +5601,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 1267,
-    "mots": 2965,
+    "textes": 1269,
+    "mots": 3008,
     "battement": "sonde",
     "manques": [
       {
@@ -6715,6 +6715,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "auditLog",
       "certifyVehicle",
       "communications",
+      "comptesDemoCommand",
       "contactUser",
       "create",
       "createCourse",
@@ -6728,6 +6729,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "createShipment",
       "createStaff",
       "createSupplier",
+      "creerCompteDemoCommand",
       "currency",
       "dashboard",
       "decideDeletion",
@@ -6790,6 +6792,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "requestUserDeletion",
       "reservationsList",
       "revokeKey",
+      "revoquerCompteDemoCommand",
       "search",
       "setStatus",
       "setUserRole",
@@ -11727,6 +11730,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "procedures": [
       "activer",
+      "attacherProfilDemo",
       "confirmerVersement",
       "creerBrouillon",
       "creerPayoutPourPeriode",

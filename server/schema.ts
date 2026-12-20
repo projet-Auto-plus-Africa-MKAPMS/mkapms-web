@@ -1260,6 +1260,16 @@ export const users = pgTable("users", {
    * supprimé perd l'accès immédiatement, pas seulement à la prochaine
    * connexion. */
   status: userStatusEnum("status").notNull().default("active"),
+  /**
+   * Compte de revue Google Play Console (application COMMAND) : jamais un
+   * droit d'accès supplémentaire. Ce compte reste role="user" (aucun module
+   * back-office réel via shared/permissions.ts) ; ce drapeau sert uniquement
+   * à afficher, sur la route /admin/*, un écran de démonstration statique
+   * (client/src/pages/CommandDemo.tsx) à la place du vrai back-office
+   * (client/src/pages/Admin.tsx) — jamais la même page, jamais une vraie
+   * requête admin.* exécutée pour ce compte.
+   */
+  isReviewDemoAccount: boolean("is_review_demo_account").notNull().default(false),
 });
 
 export const vehicleAvailabilitySubscriptions = pgTable("vehicle_availability_subscriptions", {

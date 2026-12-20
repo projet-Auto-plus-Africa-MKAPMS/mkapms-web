@@ -53,6 +53,10 @@ function publicUser(u: typeof users.$inferSelect) {
     currency: u.currency,
     emailVerified: u.emailVerified,
     twoFactorEnabled: safeGet("twoFactorEnabled", false),
+    // Compte de démonstration pour une revue Google Play (COMMAND) — jamais
+    // un droit d'accès, juste un aiguillage client vers un écran statique
+    // (voir server/schema.ts::isReviewDemoAccount).
+    isReviewDemoAccount: safeGet("isReviewDemoAccount", false),
   };
 }
 
