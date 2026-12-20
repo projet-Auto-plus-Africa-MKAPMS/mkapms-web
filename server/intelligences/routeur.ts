@@ -27,7 +27,7 @@ import {
 } from "./provider.js";
 import { registre, spec, type CodeCapacite } from "./capacites.js";
 import { autorise } from "./autonomie.js";
-import { permissionsDuRole, verifier } from "./permissions.js";
+import { permissionsDuMoteur, permissionsDuRole, verifier } from "./permissions.js";
 import { candidatSert, configuration, enregistrer as enregistrerComparaison } from "./shadow.js";
 import { inCapaciteEtat } from "./schema.js";
 import type { Confidentiality } from "../ai-fabric/service.js";
@@ -70,6 +70,13 @@ export interface DemandeCapacite {
   systeme: string;
   /** Rôle de l'utilisateur à l'origine de la demande. */
   role: string | null;
+  /**
+   * Conversation ouverte (côté public et compte client sur /intelligence) : le
+   * rôle n'a pas à porter la permission de la capacité « raisonnement ». Le
+   * moteur appelant, la confidentialité et l'autonomie restent contrôlés, et
+   * les outils restent soumis au rôle réel (outils/politique.ts).
+   */
+  conversationOuverte?: boolean;
   confidentialite?: Confidentiality;
   countryCode?: string | null;
   images?: string[];
@@ -140,6 +147,11 @@ function refus(
   };
 }
 
+/** Seule la conversation (capacité « raisonnement ») peut être ouverte sans permission de rôle. */
+export function roleDispense(demande: Pick<DemandeCapacite, "conversationOuverte" | "capacite">): boolean {
+  return demande.conversationOuverte === true && demande.capacite === "raisonnement";
+}
+
 /**
  * Unique porte d'entrée des capacités. Aucun moteur métier n'a le droit
  * d'appeler `provider.appeler` directement : `scripts/check-providers.mjs`
@@ -164,13 +176,24 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
    * moteur appelant doit avoir le droit de faire. La permission peut exister
    * dans le catalogue sans être attribuée à ce moteur-là.
    */
-  const droit = await verifier({
-    role: demande.role,
-    moteur: demande.moteur.trim(),
-    permission: s.permission,
-  });
-  if (!droit.autorise) {
-    return refus(demande, `« ${s.libelle} » : ${droit.motif}`, s.repliInterne);
+  if (roleDispense(demande)) {
+    const parMoteur = await permissionsDuMoteur(demande.moteur.trim());
+    if (!parMoteur.includes(s.permission)) {
+      return refus(
+        demande,
+        `« ${s.libelle} » : Permission ${s.permission} exigée : le moteur « ${demande.moteur.trim()} » ne l'a pas reçue.`,
+        s.repliInterne,
+      );
+    }
+  } else {
+    const droit = await verifier({
+      role: demande.role,
+      moteur: demande.moteur.trim(),
+      permission: s.permission,
+    });
+    if (!droit.autorise) {
+      return refus(demande, `« ${s.libelle} » : ${droit.motif}`, s.repliInterne);
+    }
   }
 
   const domaine =

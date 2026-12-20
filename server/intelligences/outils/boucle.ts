@@ -68,6 +68,8 @@ export interface EntreeBoucle {
   modelePrefere?: string;
   /** tool_id autorisés à être proposés au modèle pour cet appel — filtre en amont de la politique. */
   outilsProposes: string[];
+  /** Voir DemandeCapacite.conversationOuverte (routeur.ts). */
+  conversationOuverte?: boolean;
   confidentialite?: Confidentiality;
   countryCode?: string | null;
   maxTokens?: number;
@@ -135,6 +137,7 @@ export async function executerAvecOutils(
       capacite: "raisonnement",
       moteur: input.moteur,
       role: input.role,
+      conversationOuverte: input.conversationOuverte,
       systeme: input.systeme,
       message: input.message,
       images: input.images,
