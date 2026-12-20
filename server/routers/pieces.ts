@@ -1,3 +1,4 @@
+import { isAdmin } from "@shared/roles.js";
 import { z } from "zod";
 import { and, desc, eq, ilike, sql, gte, lte, or, isNull, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -23,6 +24,15 @@ import { requestReviewAfterCompletion } from "../reputation-engine/service.js";
 import { emitSafe } from "../event-bus/service.js";
 
 // ===== BOUTIQUE PIÈCES AUTO PRO — Mini-ERP =====
+/** Acheteur, propriétaire de la boutique vendeuse ou back-office. */
+async function assertAccesCommandePieces(user: { uid: number; role: string }, orderId: number) {
+  if (isAdmin(user.role)) return;
+  const [o] = await db.select({ buyerId: partsOrders.buyerId, ownerId: partsShops.ownerId })
+    .from(partsOrders).leftJoin(partsShops, eq(partsShops.id, partsOrders.shopId))
+    .where(eq(partsOrders.id, orderId)).limit(1);
+  if (!o || (o.buyerId !== user.uid && o.ownerId !== user.uid)) throw new TRPCError({ code: "FORBIDDEN", message: "Commande inaccessible" });
+}
+
 export const piecesRouter = router({
   // ── BOUTIQUES ──
   shops: publicProcedure
@@ -773,7 +783,8 @@ export const piecesRouter = router({
 
   orderItems: protectedProcedure
     .input(z.object({ orderId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertAccesCommandePieces(ctx.user, input.orderId);
       return db.select().from(partsOrderItems).where(eq(partsOrderItems.orderId, input.orderId));
     }),
 
@@ -851,7 +862,8 @@ export const piecesRouter = router({
   // ── SUIVI COMMANDE ──
   orderTracking: protectedProcedure
     .input(z.object({ orderId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertAccesCommandePieces(ctx.user, input.orderId);
       return db.select().from(partsOrderTracking)
         .where(eq(partsOrderTracking.orderId, input.orderId))
         .orderBy(desc(partsOrderTracking.createdAt));

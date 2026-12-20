@@ -73,7 +73,7 @@ export const installmentsRouter = router({
       return r;
     }),
 
-  schedule: protectedProcedure.input(z.object({ contractId: z.number() })).query(async ({ input }) => {
+  schedule: adminProcedure.input(z.object({ contractId: z.number() })).query(async ({ input }) => {
     return db.select().from(installmentPayments).where(eq(installmentPayments.contractId, input.contractId)).orderBy(installmentPayments.numero);
   }),
 

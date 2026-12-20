@@ -249,6 +249,6 @@ export const contractOsRouter = router({
     .input(z.object({ days: z.number().int().min(1).max(365).default(30) }).optional())
     .query(({ input }) => expiring(input?.days ?? 30)),
 
-  history: protectedProcedure.input(z.object({ documentId: z.number().int().positive() })).query(({ input }) => history(input.documentId)),
+  history: adminProcedure.input(z.object({ documentId: z.number().int().positive() })).query(({ input }) => history(input.documentId)),
   stats: adminProcedure.query(() => stats()),
 });

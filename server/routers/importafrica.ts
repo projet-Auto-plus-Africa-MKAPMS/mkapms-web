@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { desc, eq } from "drizzle-orm";
-import { router, publicProcedure, protectedProcedure } from "../trpc.js";
+import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { importRequests, importVehicles, importDocuments, importQuotes, customsSteps, warehouses } from "../schema.js";
 
@@ -92,7 +92,7 @@ export const importafricaRouter = router({
   }),
 
   // Suivi (statuts: acheté, préparé, chargé, en transit, port, douane, entrepôt, livré).
-  advance: protectedProcedure
+  advance: adminProcedure
     .input(
       z.object({
         requestId: z.number(),

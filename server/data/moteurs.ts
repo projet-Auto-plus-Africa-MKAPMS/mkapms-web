@@ -10937,6 +10937,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "warehouses"
     ],
     "acces": [
+      "admin",
       "connecte",
       "public"
     ],
@@ -24345,6 +24346,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "depot_vente"
     ],
     "acces": [
+      "admin",
       "connecte"
     ],
     "textes": 72,

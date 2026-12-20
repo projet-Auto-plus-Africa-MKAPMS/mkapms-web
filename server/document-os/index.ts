@@ -692,7 +692,7 @@ export const documentOsRouter = router({
         data: z.string().max(200000).optional(),
       }))
       .mutation(({ ctx, input }) => signDocument(input.id, { name: input.name, data: input.data }, ctx.user.uid)),
-    history: protectedProcedure
+    history: adminProcedure
       .input(z.object({ documentId: z.number().int().positive() }))
       .query(({ input }) => listHistory(input.documentId)),
   }),

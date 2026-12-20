@@ -1,3 +1,5 @@
+import { isAdmin } from "@shared/roles.js";
+import { TRPCError } from "@trpc/server";
 /**
  * Scheduler OS — moteur du temps (Phase 53).
  *
@@ -226,5 +228,10 @@ export const schedulerOsRouter = router({
 
   cancel: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
-    .mutation(({ input }) => cancelTask(input.id)),
+    .mutation(async ({ ctx, input }) => {
+      const [tache] = await db.select({ userId: schedulerTasks.userId }).from(schedulerTasks).where(eq(schedulerTasks.id, input.id)).limit(1);
+      if (!tache) return null;
+      if (tache.userId !== ctx.user.uid && !isAdmin(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Cette tâche ne vous appartient pas" });
+      return cancelTask(input.id);
+    }),
 });

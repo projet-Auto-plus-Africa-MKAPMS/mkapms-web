@@ -1,3 +1,5 @@
+import { isAdmin } from "@shared/roles.js";
+import { TRPCError } from "@trpc/server";
 import { staffDirectory, staffPlanning, saveStaffProfile, addStaffTask, cancelStaffTask, staffProfileInput, staffTaskInput } from "../modules/hr-direction.js";
 // Routers transverses Parties 7-18 : litiges, partenaires, entrepôts, pays,
 // fidélité, coffre-fort numérique, dossier véhicule.
@@ -166,7 +168,11 @@ export const disputesRouter = router({
 
   evidence: protectedProcedure
     .input(z.object({ disputeId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      if (!isAdmin(ctx.user.role)) {
+        const [d] = await db.select({ openedBy: disputes.openedBy, againstUserId: disputes.againstUserId }).from(disputes).where(eq(disputes.id, input.disputeId)).limit(1);
+        if (!d || (d.openedBy !== ctx.user.uid && d.againstUserId !== ctx.user.uid)) throw new TRPCError({ code: "FORBIDDEN", message: "Litige inaccessible" });
+      }
       return db
         .select()
         .from(disputeEvidence)

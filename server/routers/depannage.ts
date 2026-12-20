@@ -1,3 +1,4 @@
+import { isAdmin } from "@shared/roles.js";
 import { z } from "zod";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -15,6 +16,13 @@ async function notifierClient(requestId: number, event: "depannage_devis_recu" |
 }
 
 // Univers Dépannage / Assistance (Plan Partie 2 §8).
+/** Dépanneur titulaire de la fiche prestataire, ou back-office. */
+async function assertPrestataireDepannage(user: { uid: number; role: string }, providerId: number) {
+  if (isAdmin(user.role)) return;
+  const [p] = await db.select({ userId: breakdownProviders.userId }).from(breakdownProviders).where(eq(breakdownProviders.id, providerId)).limit(1);
+  if (!p || p.userId !== user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Cette fiche dépanneur ne vous appartient pas" });
+}
+
 export const depannageRouter = router({
   providers: publicProcedure
     .input(z.object({ country: z.string().optional(), limit: z.number().min(1).max(100).default(30) }).default({}))
@@ -80,7 +88,8 @@ export const depannageRouter = router({
 
   sendQuote: protectedProcedure
     .input(z.object({ requestId: z.number(), providerId: z.number(), montant: z.number().positive(), description: z.string().optional() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertPrestataireDepannage(ctx.user, input.providerId);
       const [q] = await db.insert(breakdownQuotes).values({
         requestId: input.requestId,
         providerId: input.providerId,
@@ -98,7 +107,8 @@ export const depannageRouter = router({
 
   startMission: protectedProcedure
     .input(z.object({ requestId: z.number(), providerId: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertPrestataireDepannage(ctx.user, input.providerId);
       const [m] = await db.insert(breakdownMissions).values({
         requestId: input.requestId,
         providerId: input.providerId,
@@ -115,13 +125,14 @@ export const depannageRouter = router({
   // ne pouvait donner lieu à un avis vérifié (point 48).
   completeMission: protectedProcedure
     .input(z.object({ missionId: z.number(), montantFinal: z.number().positive().optional() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const [mission] = await db
         .select()
         .from(breakdownMissions)
         .where(eq(breakdownMissions.id, input.missionId))
         .limit(1);
       if (!mission) throw new TRPCError({ code: "NOT_FOUND", message: "Mission introuvable" });
+      await assertPrestataireDepannage(ctx.user, mission.providerId);
 
       await db
         .update(breakdownMissions)

@@ -1,3 +1,5 @@
+import { isAdmin } from "@shared/roles.js";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { desc, eq } from "drizzle-orm";
 import { router, protectedProcedure, adminProcedure } from "../trpc.js";
@@ -15,9 +17,10 @@ export const contractsRouter = router({
     return db.select().from(generatedDocuments).where(eq(generatedDocuments.userId, ctx.user.uid)).orderBy(desc(generatedDocuments.createdAt));
   }),
 
-  get: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+  get: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
     const [d] = await db.select().from(generatedDocuments).where(eq(generatedDocuments.id, input.id)).limit(1);
     if (!d) return null;
+    if (d.userId !== ctx.user.uid && !isAdmin(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Ce document ne vous appartient pas" });
     const signatures = await db.select().from(documentSignatures).where(eq(documentSignatures.documentId, d.id));
     return { ...d, signatures };
   }),

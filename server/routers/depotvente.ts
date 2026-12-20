@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { desc, eq } from "drizzle-orm";
-import { router, protectedProcedure } from "../trpc.js";
+import { router, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { depotVente, serviceTracking } from "../schema.js";
@@ -66,7 +66,7 @@ export const depotVenteRouter = router({
     return db.select().from(depotVente).where(eq(depotVente.clientId, ctx.user.uid)).orderBy(desc(depotVente.createdAt));
   }),
 
-  updateStatus: protectedProcedure
+  updateStatus: adminProcedure
     .input(z.object({
       id: z.number(),
       status: z.enum(["demande", "expertise", "accepte", "photos_en_cours", "en_ligne", "negociation", "vendu", "paiement_client", "termine", "refuse", "annule"]),
