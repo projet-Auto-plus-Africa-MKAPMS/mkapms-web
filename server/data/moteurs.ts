@@ -4935,6 +4935,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "cg_packs"
     ],
     "acces": [
+      "admin",
       "connecte",
       "public"
     ],
@@ -5597,7 +5598,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "compta_rapports"
     ],
     "acces": [
-      "connecte"
+      "connecte",
+      "direction"
     ],
     "textes": 1267,
     "mots": 2965,
