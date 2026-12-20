@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Droplets, Check, ChevronRight } from "lucide-react";
+import EsthetiqueLavageTrustSection from "../../components/editorial/EsthetiqueLavageTrustSection";
 const SERVICES = [
   { label: "Lavage extérieur", prix: "15 €", duree: "30 min" },
   { label: "Lavage intérieur", prix: "25 €", duree: "45 min" },
@@ -17,6 +18,7 @@ export default function LavagePreparation() {
           <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{s.label}</h3><p className="text-[10px] text-[#6B7280]">{s.duree}</p></div>
           <span className="text-sm font-bold text-cyan-700">{s.prix}</span><ChevronRight size={14} className="text-red-500" />
         </div>))}</div>
+      <EsthetiqueLavageTrustSection />
     </div>
   );
 }

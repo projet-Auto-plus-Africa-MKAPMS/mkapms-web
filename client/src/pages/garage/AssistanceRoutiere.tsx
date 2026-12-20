@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Phone, Battery, Key, Fuel, Wrench, ChevronRight } from "lucide-react";
+import DepannageTrustSection from "../../components/editorial/DepannageTrustSection";
 const SERVICES = [
   { label: "Batterie / Démarrage", icon: Battery, desc: "Recharge ou remplacement sur place" },
   { label: "Ouverture véhicule", icon: Key, desc: "Clés oubliées ou bloquées" },
@@ -13,6 +14,7 @@ export default function AssistanceRoutiere() {
       <div className="px-4 mt-4 space-y-2">{SERVICES.map(s => { const Icon = s.icon; return (
         <div key={s.label} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50"><Icon size={16} className="text-orange-600" /></div><div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{s.label}</h3><p className="text-[10px] text-[#6B7280]">{s.desc}</p></div><ChevronRight size={14} className="text-red-500" /></div>); })}</div>
       <div className="mx-4 mt-4 rounded-xl bg-orange-600 p-4 text-center"><p className="text-sm font-bold text-white">99 70 70 50 50</p><p className="text-xs text-white/80">24/7 · Intervention rapide</p></div>
+      <DepannageTrustSection />
     </div>
   );
 }
