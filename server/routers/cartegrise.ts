@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { router, protectedProcedure, publicProcedure } from "../trpc.js";
+import { router, protectedProcedure, publicProcedure, adminProcedure } from "../trpc.js";
 import { isAdmin, isPro } from "@shared/roles.js";
 import { DEMARCHES_CATALOGUE, demarcheParCode } from "../modules/cartegrise-catalogue.js";
 import { db } from "../db.js";
@@ -41,6 +41,14 @@ function genRef(type: string): string {
   dossierCounter++;
   const prefix = type === "declaration_achat" ? "DA" : type === "declaration_cession" ? "DC" : type === "carte_grise" ? "CG" : type === "changement_titulaire" ? "CT" : type === "vehicule_etranger" ? "VE" : type === "ww_cpi" ? "WW" : type === "w_garage" ? "WG" : "MK";
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${String(dossierCounter).padStart(3, "0")}`;
+}
+
+/** Back-office MKA.P-MS ou membre de l'agence à laquelle le dossier est confié. */
+async function assertTraiteDossier(user: { uid: number; role: string }, dossierId: number) {
+  const [d] = await db.select({ agenceId: cgDossiers.agenceId }).from(cgDossiers).where(eq(cgDossiers.id, dossierId)).limit(1);
+  if (!d) throw new TRPCError({ code: "NOT_FOUND", message: "Dossier introuvable" });
+  if (isAdmin(user.role) || await estMembreAgence(user.uid, d.agenceId)) return;
+  throw new TRPCError({ code: "FORBIDDEN", message: "Ce dossier n'est pas confié à votre agence" });
 }
 
 async function estMembreAgence(userId: number, agenceId: number | null): Promise<boolean> {
@@ -199,13 +207,16 @@ export const carteGriseRouter = router({
 
   dossiersPourAgence: protectedProcedure
     .input(z.object({ agenceId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      if (!isAdmin(ctx.user.role) && !(await estMembreAgence(ctx.user.uid, input.agenceId))) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Vous n'êtes pas membre de cette agence" });
+      }
       return db.select().from(cgDossiers)
         .where(eq(cgDossiers.agenceId, input.agenceId))
         .orderBy(desc(cgDossiers.dateCreation));
     }),
 
-  allDossiers: protectedProcedure
+  allDossiers: adminProcedure
     .input(z.object({
       status: z.string().optional(),
       type: z.string().optional(),
@@ -261,6 +272,9 @@ export const carteGriseRouter = router({
       motifRefus: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertTraiteDossier(ctx.user, input.dossierId);
+      const [doc] = await db.select({ dossierId: cgDocuments.dossierId }).from(cgDocuments).where(eq(cgDocuments.id, input.documentId)).limit(1);
+      if (!doc || doc.dossierId !== input.dossierId) throw new TRPCError({ code: "NOT_FOUND", message: "Document introuvable dans ce dossier" });
       await db.update(cgDocuments).set({
         status: input.action,
         motifRefus: input.action === "refuse" ? input.motifRefus : null,
@@ -303,6 +317,7 @@ export const carteGriseRouter = router({
       commentaire: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertTraiteDossier(ctx.user, input.id);
       const [dossier] = await db.select().from(cgDossiers).where(eq(cgDossiers.id, input.id)).limit(1);
       if (!dossier) throw new Error("Dossier introuvable");
       const updates: Record<string, unknown> = { status: input.status, updatedAt: new Date() };
@@ -339,7 +354,7 @@ export const carteGriseRouter = router({
     }),
 
   // ── Affecter à une agence ──────────────────────────────────────────────
-  affecterAgence: protectedProcedure
+  affecterAgence: adminProcedure
     .input(z.object({ dossierId: z.number(), agenceId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       await db.update(cgDossiers).set({ agenceId: input.agenceId, status: "envoye_agence", updatedAt: new Date() }).where(eq(cgDossiers.id, input.dossierId));
@@ -387,7 +402,7 @@ export const carteGriseRouter = router({
     return a ?? null;
   }),
 
-  validerAgence: protectedProcedure
+  validerAgence: adminProcedure
     .input(z.object({ agenceId: z.number(), action: z.enum(["validee", "refusee"]) }))
     .mutation(async ({ ctx, input }) => {
       await db.update(cgAgences).set({
@@ -501,7 +516,7 @@ export const carteGriseRouter = router({
     }),
 
   // ── STATS ──────────────────────────────────────────────────────────────
-  stats: protectedProcedure.query(async () => {
+  stats: adminProcedure.query(async () => {
     const all = await db.select().from(cgDossiers);
     const total = all.length;
     const enCours = all.filter((d) => !["termine", "annule", "archive"].includes(d.status)).length;
@@ -512,7 +527,7 @@ export const carteGriseRouter = router({
   }),
 
   // ── AUDIT LOG ──────────────────────────────────────────────────────────
-  auditLog: protectedProcedure
+  auditLog: adminProcedure
     .input(z.object({ dossierId: z.number().optional(), limit: z.number().default(100) }).default({}))
     .query(async ({ input }) => {
       const conds = [];

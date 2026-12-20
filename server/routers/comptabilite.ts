@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { and, between, desc, eq, sql } from "drizzle-orm";
-import { router, protectedProcedure } from "../trpc.js";
+import { TRPCError } from "@trpc/server";
+import { router, protectedProcedure, directionProcedure } from "../trpc.js";
+import { isDirection } from "@shared/roles.js";
 import { db } from "../db.js";
 import {
   comptaEcritures, comptaDocuments, comptaRapports,
@@ -10,7 +12,7 @@ import {
 // ── Comptabilité interne MKA.P-MS ──────────────────────────────────────
 export const comptabiliteRouter = router({
   // Écritures
-  ecritures: protectedProcedure
+  ecritures: directionProcedure
     .input(z.object({
       type: z.string().optional(),
       statut: z.string().optional(),
@@ -28,7 +30,7 @@ export const comptabiliteRouter = router({
         .limit(input.limit);
     }),
 
-  createEcriture: protectedProcedure
+  createEcriture: directionProcedure
     .input(z.object({
       type: z.enum(["achat_vehicule", "vente_vehicule", "facture_fournisseur", "facture_client", "depense", "remboursement", "abonnement", "commission", "salaire", "tva", "transport", "reparation", "piece", "lavage", "autre"]),
       label: z.string().min(1),
@@ -68,7 +70,7 @@ export const comptabiliteRouter = router({
       return e;
     }),
 
-  validerEcriture: protectedProcedure
+  validerEcriture: directionProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       await db.update(comptaEcritures).set({ statut: "valide", validePar: ctx.user.uid, dateValidation: new Date(), updatedAt: new Date() }).where(eq(comptaEcritures.id, input.id));
@@ -76,7 +78,7 @@ export const comptabiliteRouter = router({
     }),
 
   // Documents comptables
-  documents: protectedProcedure
+  documents: directionProcedure
     .input(z.object({ ecritureId: z.number().optional(), vehiculeId: z.number().optional() }).default({}))
     .query(async ({ input }) => {
       const conds = [];
@@ -87,7 +89,7 @@ export const comptabiliteRouter = router({
         .orderBy(desc(comptaDocuments.createdAt));
     }),
 
-  addDocument: protectedProcedure
+  addDocument: directionProcedure
     .input(z.object({
       ecritureId: z.number().optional(),
       vehiculeId: z.number().optional(),
@@ -103,7 +105,7 @@ export const comptabiliteRouter = router({
     }),
 
   // Dashboard stats
-  stats: protectedProcedure.query(async () => {
+  stats: directionProcedure.query(async () => {
     const all = await db.select().from(comptaEcritures);
     const totalDebits = all.filter((e) => e.sens === "debit").reduce((s, e) => s + Number(e.montantTTC), 0);
     const totalCredits = all.filter((e) => e.sens === "credit").reduce((s, e) => s + Number(e.montantTTC), 0);
@@ -114,11 +116,11 @@ export const comptabiliteRouter = router({
   }),
 
   // Rapports
-  rapports: protectedProcedure.query(async () => {
+  rapports: directionProcedure.query(async () => {
     return db.select().from(comptaRapports).orderBy(desc(comptaRapports.createdAt));
   }),
 
-  genererRapport: protectedProcedure
+  genererRapport: directionProcedure
     .input(z.object({
       type: z.enum(["mensuel", "trimestriel"]),
       dateDebut: z.string(),
@@ -157,6 +159,16 @@ export const comptabiliteRouter = router({
     }),
 });
 
+/** Membre du cabinet (ou Direction MKA.P-MS) ; `responsable` exige le rôle expert-comptable. */
+async function assertMembreCabinet(user: { uid: number; role: string }, cabinetId: number, responsable = false) {
+  if (isDirection(user.role)) return;
+  const [m] = await db.select({ role: cabinetMembres.role }).from(cabinetMembres)
+    .where(and(eq(cabinetMembres.cabinetId, cabinetId), eq(cabinetMembres.userId, user.uid))).limit(1);
+  if (!m || (responsable && m.role !== "expert_comptable")) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Accès réservé aux membres de ce cabinet" });
+  }
+}
+
 // ── Cabinets comptables externes ────────────────────────────────────────
 export const cabinetsRouter = router({
   create: protectedProcedure
@@ -192,14 +204,16 @@ export const cabinetsRouter = router({
       userId: z.number(),
       role: z.enum(["expert_comptable", "collaborateur", "assistant", "stagiaire"]).default("collaborateur"),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId, true);
       const [m] = await db.insert(cabinetMembres).values(input).returning();
       return m;
     }),
 
   clients: protectedProcedure
     .input(z.object({ cabinetId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId);
       return db.select().from(cabinetClients).where(eq(cabinetClients.cabinetId, input.cabinetId)).orderBy(desc(cabinetClients.createdAt));
     }),
 
@@ -212,14 +226,16 @@ export const cabinetsRouter = router({
       telephone: z.string().optional(),
       clientUserId: z.number().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId);
       const [c] = await db.insert(cabinetClients).values(input).returning();
       return c;
     }),
 
   dossiers: protectedProcedure
     .input(z.object({ cabinetId: z.number(), clientId: z.number().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId);
       const conds = [eq(cabinetDossiers.cabinetId, input.cabinetId)];
       if (input.clientId) conds.push(eq(cabinetDossiers.clientId, input.clientId));
       return db.select().from(cabinetDossiers).where(and(...conds)).orderBy(desc(cabinetDossiers.createdAt));
@@ -233,6 +249,9 @@ export const cabinetsRouter = router({
       type: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId);
+      const [client] = await db.select({ cabinetId: cabinetClients.cabinetId }).from(cabinetClients).where(eq(cabinetClients.id, input.clientId)).limit(1);
+      if (!client || client.cabinetId !== input.cabinetId) throw new TRPCError({ code: "NOT_FOUND", message: "Client introuvable dans ce cabinet" });
       const [d] = await db.insert(cabinetDossiers).values({ ...input, responsableId: ctx.user.uid }).returning();
       return d;
     }),
@@ -247,6 +266,9 @@ export const cabinetsRouter = router({
       mimeType: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      await assertMembreCabinet(ctx.user, input.cabinetId);
+      const [dossier] = await db.select({ cabinetId: cabinetDossiers.cabinetId }).from(cabinetDossiers).where(eq(cabinetDossiers.id, input.dossierId)).limit(1);
+      if (!dossier || dossier.cabinetId !== input.cabinetId) throw new TRPCError({ code: "NOT_FOUND", message: "Dossier introuvable dans ce cabinet" });
       const [d] = await db.insert(cabinetDocuments).values({ ...input, uploadedBy: ctx.user.uid }).returning();
       return d;
     }),
