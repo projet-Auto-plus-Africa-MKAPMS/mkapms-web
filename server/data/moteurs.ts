@@ -6568,6 +6568,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/Vendre.tsx",
+        "route": "/vendre",
+        "composants": [
+          "trpc.meta"
+        ]
+      },
+      {
         "fichier": "client/src/pages/Univers.tsx",
         "route": "/univers",
         "composants": [
@@ -23203,6 +23210,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/TableauBordProVente.tsx embarque lib/boutonMoteur.tsx (trpc.buttonEngine)"
       ],
       "core": [
+        "client/src/pages/Vendre.tsx appelle trpc.meta",
         "client/src/pages/superadmin/AdminVente.tsx appelle trpc.admin"
       ],
       "country": [
@@ -23481,7 +23489,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 289,
-        "mots": 1544
+        "mots": 1606
       },
       {
         "fichier": "client/src/pages/depot-annonce/AnalyseIA.tsx",
@@ -24183,7 +24191,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 1063,
-    "mots": 4143,
+    "mots": 4205,
     "battement": "sonde",
     "manques": [
       {
