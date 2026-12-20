@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
+import { DEMO_VEHICULES_LOCATION_PARTICULIER } from "../lib/demoVehiculesLocation";
 import {
   ChevronLeft, ChevronRight, Search, MapPin, Calendar, CarFront, Car,
   Shield, Lock, Clock, Headphones, FileCheck, ChevronDown, Star,
@@ -96,24 +97,7 @@ const CATEGORIES = [
   },
 ];
 
-const VEHICULES = [
-  { id: 1, titre: "Renault Clio V", annee: 2024, boite: "Manuelle", carburant: "Essence", places: 5, prixJour: 28, prixSemaine: 168, prixMois: 580, photo: "/categories/loc_citadine.jpg", categorie: "Citadine" },
-  { id: 2, titre: "Peugeot 208 GT", annee: 2024, boite: "Automatique", carburant: "Essence", places: 5, prixJour: 32, prixSemaine: 192, prixMois: 650, photo: "/categories/loc_citadine.jpg", categorie: "Citadine" },
-  { id: 3, titre: "BMW Série 3 320d", annee: 2023, boite: "Automatique", carburant: "Diesel", places: 5, prixJour: 55, prixSemaine: 330, prixMois: 1100, photo: "/categories/loc_berline.jpg", categorie: "Berline" },
-  { id: 4, titre: "Peugeot 3008 GT", annee: 2024, boite: "Automatique", carburant: "Hybride", places: 5, prixJour: 52, prixSemaine: 312, prixMois: 1050, photo: "/categories/loc_suv.jpg", categorie: "SUV" },
-  { id: 5, titre: "Volkswagen Tiguan", annee: 2023, boite: "Automatique", carburant: "Diesel", places: 5, prixJour: 58, prixSemaine: 348, prixMois: 1150, photo: "/categories/loc_suv.jpg", categorie: "SUV" },
-  { id: 6, titre: "Peugeot 508 SW", annee: 2024, boite: "Automatique", carburant: "Hybride", places: 5, prixJour: 48, prixSemaine: 288, prixMois: 950, photo: "/categories/loc_break.jpg", categorie: "Familiale" },
-  { id: 7, titre: "Renault Scenic E-Tech", annee: 2024, boite: "Automatique", carburant: "Électrique", places: 5, prixJour: 55, prixSemaine: 330, prixMois: 1100, photo: "/categories/loc_monospace.jpg", categorie: "Monospace" },
-  { id: 8, titre: "Mercedes Classe C 200", annee: 2023, boite: "Automatique", carburant: "Essence", places: 5, prixJour: 65, prixSemaine: 390, prixMois: 1300, photo: "/categories/vtc_berline_premium.jpg", categorie: "Premium" },
-  { id: 9, titre: "Audi A4 Avant", annee: 2024, boite: "Automatique", carburant: "Diesel", places: 5, prixJour: 62, prixSemaine: 372, prixMois: 1250, photo: "/categories/pro_premium.jpg", categorie: "Premium" },
-  { id: 10, titre: "Toyota Yaris Hybride", annee: 2024, boite: "Automatique", carburant: "Hybride", places: 5, prixJour: 30, prixSemaine: 180, prixMois: 620, photo: "/categories/loc_citadine.jpg", categorie: "Citadine" },
-  { id: 11, titre: "Audi A3 Cabriolet", annee: 2023, boite: "Automatique", carburant: "Essence", places: 4, prixJour: 65, prixSemaine: 390, prixMois: 1300, photo: "/categories/loc_cabriolet.jpg", categorie: "Cabriolet" },
-  { id: 12, titre: "Mini Cabriolet Cooper", annee: 2024, boite: "Manuelle", carburant: "Essence", places: 4, prixJour: 58, prixSemaine: 348, prixMois: 1150, photo: "/categories/loc_cabriolet.jpg", categorie: "Cabriolet" },
-  { id: 13, titre: "Tesla Model 3 Standard", annee: 2024, boite: "Automatique", carburant: "Électrique", places: 5, prixJour: 70, prixSemaine: 420, prixMois: 1400, photo: "/categories/electrique.jpg", categorie: "Électrique" },
-  { id: 14, titre: "Peugeot e-208", annee: 2024, boite: "Automatique", carburant: "Électrique", places: 5, prixJour: 42, prixSemaine: 252, prixMois: 880, photo: "/categories/electrique.jpg", categorie: "Électrique" },
-  { id: 15, titre: "Toyota Yaris Cross Hybride", annee: 2024, boite: "Automatique", carburant: "Hybride", places: 5, prixJour: 38, prixSemaine: 228, prixMois: 800, photo: "/categories/hybride.jpg", categorie: "Hybride" },
-  { id: 16, titre: "Lexus UX 250h", annee: 2023, boite: "Automatique", carburant: "Hybride", places: 5, prixJour: 72, prixSemaine: 432, prixMois: 1450, photo: "/categories/hybride.jpg", categorie: "Hybride" },
-];
+const VEHICULES = DEMO_VEHICULES_LOCATION_PARTICULIER;
 
 const DESTINATIONS = [
   { label: "Vacances", icon: Palmtree, color: "bg-green-100 text-green-700" },

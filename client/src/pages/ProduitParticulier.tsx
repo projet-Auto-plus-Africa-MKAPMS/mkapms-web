@@ -9,6 +9,7 @@ import {
 import { trpc } from "../lib/trpc";
 import ShareButton from "../components/ShareButton";
 import ReserverLocationButton from "../components/ReserverLocationButton";
+import { DEMO_VEHICULES_LOCATION_PARTICULIER } from "../lib/demoVehiculesLocation";
 
 /* ══════════════════════════════════════════════════════════════════════════
    PAGE PRODUIT — LOCATION PARTICULIER
@@ -101,19 +102,49 @@ export default function ProduitParticulier() {
   const nav = useNavigate();
   const { id } = useParams<{ id: string }>();
   const annonceId = id ? Number.parseInt(id, 10) : 0;
+  // Ids >= 8000 : plage réservée aux véhicules de démonstration affichés par
+  // LocationParticulier.tsx (même convention que Vehicule.tsx::isDemo) —
+  // jamais interrogée côté serveur, pour ne plus jamais afficher une vraie
+  // annonce sans rapport sous une carte de démonstration (ticket de
+  // confiance signalé par la Direction, cahier des charges §7.2).
+  const isDemo = annonceId >= 8000;
   // Fetch de la vraie annonce si un id valide est présent dans l'URL.
   // Si aucun id (mode démo /louer/particulier/vehicule/demo) ou id introuvable,
   // on retombe silencieusement sur DEMO_VEHICLE — le design reste identique.
   const remote = trpc.annonces.get.useQuery(
     { id: annonceId },
-    { enabled: annonceId > 0, retry: false },
+    { enabled: annonceId > 0 && !isDemo, retry: false },
   );
 
+  // Carte de démonstration correspondant à l'id cliqué depuis
+  // LocationParticulier.tsx (jamais un générique sans rapport avec la carte
+  // cliquée — ticket de confiance signalé par la Direction, cahier des
+  // charges §7.2 : la carte « Renault Clio V » ouvrait une fiche « Peugeot
+  // 3008 GT » sans rapport). Les champs absents de cette carte légère
+  // (équipements, avis…) restent ceux de DEMO_VEHICLE, par construction.
+  const demoCard = isDemo ? DEMO_VEHICULES_LOCATION_PARTICULIER.find((v) => v.id === annonceId) : undefined;
+  const demoVehicle = useMemo(() => {
+    if (!demoCard) return DEMO_VEHICLE;
+    return {
+      ...DEMO_VEHICLE,
+      titre: demoCard.titre,
+      sousTitre: [demoCard.categorie, demoCard.annee, demoCard.carburant, demoCard.boite].filter(Boolean).join(" | "),
+      prixJour: demoCard.prixJour,
+      prixSemaine: demoCard.prixSemaine,
+      prixMois: demoCard.prixMois,
+      annee: demoCard.annee,
+      carburant: demoCard.carburant,
+      transmission: demoCard.boite,
+      places: demoCard.places,
+      photoCategories: { ...DEMO_VEHICLE.photoCategories, exterieur: [demoCard.photo] },
+    };
+  }, [demoCard]);
+
   // Construction du VEHICLE affiché : priorité à la vraie annonce, fallback démo.
-  // Chaque champ manquant reprend la valeur DEMO_VEHICLE correspondante.
+  // Chaque champ manquant reprend la valeur DEMO_VEHICLE (ou demoVehicle) correspondante.
   const VEHICLE = useMemo(() => {
     const r = remote.data;
-    if (!r) return DEMO_VEHICLE;
+    if (!r) return demoVehicle;
     // Regroupe les photos serveur par catégorie ; celles sans catégorie tombent en "exterieur".
     const cats: Record<string, string[]> = { exterieur: [], interieur: [], sieges: [], tableau_de_bord: [], coffre: [], moteur: [], roues: [], documents: [], autres: [] };
     const rawPhotos = Array.isArray(r.photos) ? r.photos : [];

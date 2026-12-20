@@ -35,13 +35,19 @@ const CATEGORIES = [
   { label: "Pick-up / 4x4", modeles: "Hilux, Ranger, L200, Duster", photo: "/categories/vente_pickup.jpg" },
 ];
 
+// Ids réservés à l'espace "démonstration" (>=8000, même convention que
+// Vehicule.tsx::isDemo) — jamais dans la plage des vrais id d'annonces
+// (annonces.id, auto-incrémenté depuis 1). Avant ce correctif, ces id
+// (1-6) entraient en collision avec de vraies annonces : cliquer sur une
+// carte de démonstration ouvrait la fiche d'un véhicule réel sans rapport
+// (ticket de confiance signalé par la Direction, cahier des charges §7.1).
 const DEMO_ANNONCES = [
-  { id: 1, nom: "Peugeot 208 Style", categorie: "Citadines", annee: 2022, km: 35000, prix: 14500, carburant: "Essence", boite: "Manuelle", region: "Île-de-France", note: 4.5, photo: "https://images.unsplash.com/photo-1604410869154-3c16714cd476?w=400&h=260&fit=crop", vendeur: "Particulier" },
-  { id: 2, nom: "Renault Clio V Intens", categorie: "Citadines", annee: 2023, km: 18000, prix: 16900, carburant: "Essence", boite: "Automatique", region: "Rhône-Alpes", note: 4.7, photo: "https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=400&h=260&fit=crop", vendeur: "Professionnel" },
-  { id: 3, nom: "BMW Série 3 320d", categorie: "Berlines", annee: 2021, km: 62000, prix: 27500, carburant: "Diesel", boite: "Automatique", region: "PACA", note: 4.8, photo: "https://images.unsplash.com/photo-1555215695-3004980ad54e?w=400&h=260&fit=crop", vendeur: "Professionnel" },
-  { id: 4, nom: "Peugeot 3008 GT Hybrid", categorie: "SUV & 4x4", annee: 2023, km: 25000, prix: 32000, carburant: "Hybride", boite: "Automatique", region: "Île-de-France", note: 4.6, photo: "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=400&h=260&fit=crop", vendeur: "Particulier" },
-  { id: 5, nom: "Volkswagen Golf 8 R-Line", categorie: "Citadines", annee: 2022, km: 42000, prix: 24900, carburant: "Essence", boite: "Automatique", region: "Nord", note: 4.4, photo: "https://images.unsplash.com/photo-1549317661-bd32c8ce0afa?w=400&h=260&fit=crop", vendeur: "Professionnel" },
-  { id: 6, nom: "Dacia Sandero Stepway", categorie: "Citadines", annee: 2024, km: 8000, prix: 15500, carburant: "GPL", boite: "Manuelle", region: "Bretagne", note: 4.3, photo: "https://images.unsplash.com/photo-1560958089-b8a1929cea89?w=400&h=260&fit=crop", vendeur: "Particulier" },
+  { id: 8001, nom: "Peugeot 208 Style", categorie: "Citadines", annee: 2022, km: 35000, prix: 14500, carburant: "Essence", boite: "Manuelle", region: "Île-de-France", note: 4.5, photo: "https://images.unsplash.com/photo-1604410869154-3c16714cd476?w=400&h=260&fit=crop", vendeur: "Particulier" },
+  { id: 8002, nom: "Renault Clio V Intens", categorie: "Citadines", annee: 2023, km: 18000, prix: 16900, carburant: "Essence", boite: "Automatique", region: "Rhône-Alpes", note: 4.7, photo: "https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=400&h=260&fit=crop", vendeur: "Professionnel" },
+  { id: 8003, nom: "BMW Série 3 320d", categorie: "Berlines", annee: 2021, km: 62000, prix: 27500, carburant: "Diesel", boite: "Automatique", region: "PACA", note: 4.8, photo: "https://images.unsplash.com/photo-1555215695-3004980ad54e?w=400&h=260&fit=crop", vendeur: "Professionnel" },
+  { id: 8004, nom: "Peugeot 3008 GT Hybrid", categorie: "SUV & 4x4", annee: 2023, km: 25000, prix: 32000, carburant: "Hybride", boite: "Automatique", region: "Île-de-France", note: 4.6, photo: "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?w=400&h=260&fit=crop", vendeur: "Particulier" },
+  { id: 8005, nom: "Volkswagen Golf 8 R-Line", categorie: "Citadines", annee: 2022, km: 42000, prix: 24900, carburant: "Essence", boite: "Automatique", region: "Nord", note: 4.4, photo: "https://images.unsplash.com/photo-1549317661-bd32c8ce0afa?w=400&h=260&fit=crop", vendeur: "Professionnel" },
+  { id: 8006, nom: "Dacia Sandero Stepway", categorie: "Citadines", annee: 2024, km: 8000, prix: 15500, carburant: "GPL", boite: "Manuelle", region: "Bretagne", note: 4.3, photo: "https://images.unsplash.com/photo-1560958089-b8a1929cea89?w=400&h=260&fit=crop", vendeur: "Particulier" },
 ];
 
 const FAQ = [
@@ -250,7 +256,7 @@ export default function VenteParticulier() {
       <div id="annonces-particulier" className="px-4 mt-6">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-base font-bold text-[#111]">Annonces récentes</h2>
-          {realData && (
+          {realData && realAnnonces.length > 0 && (
             <span className="text-[10px] text-[#6B7280]">
               {realData.total} annonce{realData.total > 1 ? "s" : ""}
             </span>
