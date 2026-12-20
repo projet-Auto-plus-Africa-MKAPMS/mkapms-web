@@ -17,7 +17,7 @@
  */
 import { db } from "../db.js";
 import { afCostEntries } from "../ai-fabric/schema.js";
-import { chooseProvider, markProviderUsed, providerStates, type Confidentiality } from "../ai-fabric/service.js";
+import { CONFIDENTIALITY_LEVELS, PROVIDER_CATALOG, chooseProvider, markProviderUsed, providerStates, type Confidentiality } from "../ai-fabric/service.js";
 import { enregistrer as enregistrerAppel } from "./evaluation.js";
 import { MOTIF_PUBLIC_INDISPONIBLE, NOM_PRODUIT, type EtatServicePublic } from "./identite.js";
 
@@ -466,6 +466,24 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
   let providerCode = input.fournisseurImpose ?? null;
   let providerLabel = providerCode;
   let replis: string[] = [];
+
+  /**
+   * Un fournisseur imposé (choix PDG, candidat shadow, repli) ne contourne
+   * jamais le plafond de confidentialité que `chooseProvider` applique au
+   * routage normal.
+   */
+  if (providerCode) {
+    const confidentialite = input.confidentialite ?? "interne";
+    const plafond = PROVIDER_CATALOG.find((p) => p.code === providerCode)?.confidentialityMax;
+    if (plafond && CONFIDENTIALITY_LEVELS.indexOf(plafond) < CONFIDENTIALITY_LEVELS.indexOf(confidentialite)) {
+      return {
+        ...vide,
+        fournisseur: providerCode,
+        motif: `Donnée « ${confidentialite} » refusée pour ${providerCode} : ce fournisseur ne dépasse pas le niveau « ${plafond} ».`,
+        dureeMs: Date.now() - debut,
+      };
+    }
+  }
 
   if (!providerCode) {
     const decision = await chooseProvider({
