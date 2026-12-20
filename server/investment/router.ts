@@ -37,6 +37,55 @@ async function investisseurDeUtilisateur(userId: number) {
 }
 
 export const investmentRouter = router({
+  /**
+   * Compte de revue Google Play Console (application Investisseur) : attache
+   * un profil investisseur + UN contrat fictif à un compte EXISTANT, pour
+   * que le tableau de bord/revenus/versements/assistant/KYC soient tous
+   * accessibles sans que le relecteur n'ait à cliquer « Créer mon profil
+   * investisseur ». Jamais un droit économique réel : le contrat créé est
+   * toujours exclusive=false (ownership.ts ne regarde que exclusive=true),
+   * donc il ne peut jamais intercepter une vraie attribution de revenu ni
+   * bloquer un vrai contrat concurrent sur le même périmètre. Idempotent :
+   * ne duplique jamais si déjà attaché (relance sans risque).
+   */
+  attacherProfilDemo: adminProcedure
+    .input(z.object({ email: z.string().trim().toLowerCase().email() }))
+    .mutation(async ({ ctx, input }) => {
+      const [compte] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.email, input.email)).limit(1);
+      if (!compte) throw new Error(`Aucun compte MKA.P-MS avec l'adresse ${input.email}.`);
+
+      let inv = await investisseurDeUtilisateur(compte.id);
+      let profilCree = false;
+      if (!inv) {
+        [inv] = await db.insert(investors).values({ userId: compte.id, investorType: "PASSIVE_INVESTOR" }).returning();
+        profilCree = true;
+        await logAction(ctx.user.uid, "investment.attacher_profil_demo", "investor", inv.id, { email: compte.email }, clientMeta(ctx.req));
+      }
+
+      const dejaPresents = await db.select({ id: investments.id }).from(investments).where(eq(investments.investorId, inv.id)).limit(1);
+      let contratDemoCree = false;
+      if (dejaPresents.length === 0) {
+        await db.insert(investments).values({
+          investorId: inv.id,
+          universeId: "garage",
+          countryCode: "FR",
+          status: "ACTIVE",
+          exclusive: false,
+          pricingModel: "fixed_price",
+          fixedPrice: "1.00",
+          currency: "EUR",
+          payoutSchedule: "mensuel",
+          startAt: new Date(),
+          isDemo: true,
+          createdBy: ctx.user.uid,
+        });
+        contratDemoCree = true;
+        await logAction(ctx.user.uid, "investment.creer_contrat_demo", "investor", inv.id, { email: compte.email }, clientMeta(ctx.req));
+      }
+
+      return { investorId: inv.id, email: compte.email, nom: compte.name, profilCree, contratDemoCree };
+    }),
+
   /** Onboarding en libre-service : une identité MKA.P-MS existante devient aussi investisseur, sans perdre son rôle de base. */
   devenirInvestisseur: protectedProcedure
     .input(z.object({ investorType: z.enum(["PASSIVE_INVESTOR", "OPERATOR_INVESTOR", "STRATEGIC_PARTNER"]).default("PASSIVE_INVESTOR") }))

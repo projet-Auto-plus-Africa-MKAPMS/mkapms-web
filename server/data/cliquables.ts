@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 2962;
+export const CLIQUABLES_TOTAL = 2965;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -79,7 +79,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/AbonnementsDefinitifs.tsx", total: 6, moteur: 0, liens: 1, boutonsLocaux: 4, sansAction: 0, zones: 1 },
   { fichier: "client/src/pages/AccesPDG.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Acheter.tsx", total: 5, moteur: 0, liens: 1, boutonsLocaux: 4, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Admin.tsx", total: 111, moteur: 0, liens: 28, boutonsLocaux: 78, sansAction: 0, zones: 5 },
+  { fichier: "client/src/pages/Admin.tsx", total: 113, moteur: 0, liens: 28, boutonsLocaux: 80, sansAction: 0, zones: 5 },
   { fichier: "client/src/pages/AssistanceSinistre.tsx", total: 4, moteur: 0, liens: 2, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AssistantIntelligences.tsx", total: 5, moteur: 0, liens: 2, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AtelierPro.tsx", total: 29, moteur: 20, liens: 3, boutonsLocaux: 2, sansAction: 0, zones: 4 },
@@ -143,7 +143,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/comptabilite/CentrePilotage.tsx", total: 26, moteur: 0, liens: 1, boutonsLocaux: 25, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/ComptaAnalytique.tsx", total: 10, moteur: 0, liens: 1, boutonsLocaux: 7, sansAction: 0, zones: 2 },
   { fichier: "client/src/pages/comptabilite/FacturationAvancee.tsx", total: 16, moteur: 0, liens: 1, boutonsLocaux: 13, sansAction: 0, zones: 2 },
-  { fichier: "client/src/pages/comptabilite/InvestissementAdmin.tsx", total: 11, moteur: 0, liens: 0, boutonsLocaux: 10, sansAction: 0, zones: 1 },
+  { fichier: "client/src/pages/comptabilite/InvestissementAdmin.tsx", total: 12, moteur: 0, liens: 0, boutonsLocaux: 11, sansAction: 0, zones: 1 },
   { fichier: "client/src/pages/comptabilite/Paiements.tsx", total: 13, moteur: 0, liens: 1, boutonsLocaux: 10, sansAction: 0, zones: 2 },
   { fichier: "client/src/pages/comptabilite/PublicitesRevenu.tsx", total: 8, moteur: 0, liens: 1, boutonsLocaux: 5, sansAction: 0, zones: 2 },
   { fichier: "client/src/pages/comptabilite/Rapports.tsx", total: 13, moteur: 0, liens: 1, boutonsLocaux: 10, sansAction: 0, zones: 2 },

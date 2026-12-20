@@ -45,6 +45,7 @@ export default function InvestissementAdmin() {
   const [view, setView] = useState<"investisseurs" | "investissements" | "nouveau">("investisseurs");
   const [investorIdFiltre, setInvestorIdFiltre] = useState<number | null>(null);
   const [selectedInvestmentId, setSelectedInvestmentId] = useState<number | null>(null);
+  const [emailDemo, setEmailDemo] = useState("");
 
   const investisseurs = trpc.investment.investisseurs.useQuery();
   const investissements = trpc.investment.investissements.useQuery(
@@ -91,6 +92,10 @@ export default function InvestissementAdmin() {
     onSuccess: () => { investissements.refetch(); setView("investissements"); },
   });
 
+  const attacherProfilDemo = trpc.investment.attacherProfilDemo.useMutation({
+    onSuccess: () => { investisseurs.refetch(); investissements.refetch(); setEmailDemo(""); },
+  });
+
   const investissementSelectionne = (investissements.data ?? []).find((i) => i.id === selectedInvestmentId) ?? null;
   const nbActifs = (investissements.data ?? []).filter((i) => i.status === "ACTIVE").length;
 
@@ -109,6 +114,31 @@ export default function InvestissementAdmin() {
         >
           <RefreshCw size={14} /> Actualiser
         </button>
+      </div>
+
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="text-sm font-bold text-slate-800">Revue Google Play — profil investisseur de démonstration</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Attache un profil investisseur + UN contrat fictif (jamais exclusif, jamais un droit économique réel) à un
+          compte existant, pour que son tableau de bord soit directement accessible sans cliquer « Créer mon profil ».
+        </p>
+        <form
+          className="mt-2 flex flex-wrap gap-2"
+          onSubmit={(e) => { e.preventDefault(); if (emailDemo.trim()) attacherProfilDemo.mutate({ email: emailDemo.trim() }); }}
+        >
+          <input className="input flex-1 min-w-[220px]" type="email" placeholder="Email du compte de revue" value={emailDemo} onChange={(e) => setEmailDemo(e.target.value)} required />
+          <button className="btn-primary !text-sm" disabled={attacherProfilDemo.isPending}>
+            {attacherProfilDemo.isPending ? "…" : "Attacher le profil démo"}
+          </button>
+        </form>
+        {attacherProfilDemo.error && <p className="mt-2 text-sm text-red-600">{attacherProfilDemo.error.message}</p>}
+        {attacherProfilDemo.data && (
+          <p className="mt-2 text-sm text-green-700">
+            {attacherProfilDemo.data.nom} ({attacherProfilDemo.data.email}) —{" "}
+            {attacherProfilDemo.data.profilCree ? "profil investisseur créé" : "profil déjà existant"},{" "}
+            {attacherProfilDemo.data.contratDemoCree ? "contrat de démonstration créé." : "contrat déjà présent (rien ajouté)."}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
@@ -194,7 +224,10 @@ export default function InvestissementAdmin() {
                     <td className="p-3 font-bold">#{i.id}</td>
                     <td className="p-3">{i.universeId}</td>
                     <td className="p-3">{i.countryCode}</td>
-                    <td className="p-3"><span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_COLORS[i.status]}`}>{i.status}</span></td>
+                    <td className="p-3">
+                      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_COLORS[i.status]}`}>{i.status}</span>
+                      {i.isDemo && <span className="ml-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700">DÉMO</span>}
+                    </td>
                     <td className="p-3 text-slate-500">{i.pricingModel === "fixed_price" ? `${i.fixedPrice} ${i.currency}` : i.pricingModel === "revenue_share" ? `${Number(i.revenueShare) * 100}% du revenu` : "Hybride"}</td>
                     <td className="p-3"><span className="text-xs font-bold text-[#D4AF37]">Détail →</span></td>
                   </tr>
@@ -364,6 +397,7 @@ interface Investissement {
   fixedPrice: string | null;
   revenueShare: string | null;
   currency: string;
+  isDemo: boolean;
 }
 
 /**
