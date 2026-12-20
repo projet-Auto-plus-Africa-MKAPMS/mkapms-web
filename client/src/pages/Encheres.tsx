@@ -10,6 +10,7 @@ import { Gavel, Clock, Users, Lock, Loader2, AlertCircle, Plus } from "lucide-re
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import MediaAdSlot from "../components/MediaAdSlot";
+import EncheresTrustSection from "../components/editorial/EncheresTrustSection";
 
 type Audience = "particulier" | "professionnel";
 
@@ -206,6 +207,8 @@ export default function Encheres() {
           <Plus className="w-4 h-4" /> Déposer un véhicule pour le mettre en enchère
         </a>
       )}
+
+      <EncheresTrustSection />
       </div>
     </div>
   );
