@@ -291,6 +291,11 @@ export default function Vendre() {
   // rejeté par le serveur (NaN). Même patron que la recherche « Marque »
   // ci-dessous : recherche par nom/référence, sélection d'un fournisseur réel.
   const fournisseursQuery = trpc.supplierEngine.liste.useQuery(undefined, { enabled: !!vehiculeSurCommande });
+  // Chiffres de la bannière (§10 demande Direction du 20/12/2026) : meta.homeStats existait déjà
+  // (compte réel via count(*) sur annonces/garagesPublics/users) mais n'était consommé nulle part —
+  // remplace les deux chiffres jusqu'ici fabriqués ("+120 000 acheteurs actifs", "4,8/5 satisfaction
+  // vendeurs", sans aucune source) par des totaux réels, jamais une autre valeur inventée à la place.
+  const heroStats = trpc.meta.homeStats.useQuery();
   const [fournisseurSearch, setFournisseurSearch] = useState("");
   const [fournisseurDropdownOpen, setFournisseurDropdownOpen] = useState(false);
   const fournisseurDropdownRef = useRef<HTMLDivElement>(null);
@@ -1076,11 +1081,11 @@ export default function Vendre() {
             {/* Stats */}
             <div className="flex items-center justify-center gap-2 flex-nowrap w-full mt-1">
               {[
-                { val: "+120 000", label: "acheteurs actifs" },
+                { val: heroStats.data ? heroStats.data.membres.toLocaleString("fr-FR") : "...", label: "membres inscrits" },
                 { val: "100%", label: "gratuit particuliers" },
-                { val: "4,8/5", label: "satisfaction vendeurs" },
+                { val: heroStats.data ? heroStats.data.vehicules.toLocaleString("fr-FR") : "...", label: "véhicules en ligne" },
               ].map((s) => (
-                <div key={s.val} className="flex flex-col items-center rounded-xl bg-white/10 backdrop-blur px-3 py-2 border border-white/10 flex-1 min-w-0">
+                <div key={s.label} className="flex flex-col items-center rounded-xl bg-white/10 backdrop-blur px-3 py-2 border border-white/10 flex-1 min-w-0">
                   <span className="text-sm font-black text-[#D4AF37] whitespace-nowrap">{s.val}</span>
                   <span className="text-[9px] text-white/60 mt-0.5 text-center leading-tight">{s.label}</span>
                 </div>
