@@ -1,3 +1,5 @@
+import { isAdmin } from "@shared/roles.js";
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { desc, eq } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
@@ -35,8 +37,9 @@ export const historiqueRouter = router({
     return db.select().from(vehicleReports).where(eq(vehicleReports.userId, ctx.user.uid)).orderBy(desc(vehicleReports.createdAt));
   }),
 
-  report: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
+  report: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
     const [r] = await db.select().from(vehicleReports).where(eq(vehicleReports.id, input.id)).limit(1);
+    if (r && r.userId !== ctx.user.uid && !isAdmin(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Ce rapport ne vous appartient pas" });
     return r ?? null;
   }),
 

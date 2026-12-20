@@ -1,3 +1,4 @@
+import { isAdmin } from "@shared/roles.js";
 import { z } from "zod";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -211,9 +212,15 @@ export const livraisonRouter = router({
       status: z.enum(["creee", "en_recherche", "acceptee", "refusee", "en_cours", "livree", "annulee", "litige"]),
       detail: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const [mission] = await db.select().from(deliveryMissions).where(eq(deliveryMissions.id, input.missionId)).limit(1);
       if (!mission) throw new Error("Mission introuvable");
+      if (!isAdmin(ctx.user.role)) {
+        const [profil] = mission.profileId
+          ? await db.select({ userId: deliveryProfiles.userId }).from(deliveryProfiles).where(eq(deliveryProfiles.id, mission.profileId)).limit(1)
+          : [];
+        if (!profil || profil.userId !== ctx.user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Mission confiée à un autre livreur" });
+      }
       await db.update(deliveryMissions).set({ status: input.status }).where(eq(deliveryMissions.id, input.missionId));
       await db.insert(deliveryTracking).values({
         missionId: input.missionId,

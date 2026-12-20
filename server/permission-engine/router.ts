@@ -15,7 +15,7 @@
  */
 import { z } from "zod";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { router, protectedProcedure, pdgProcedure, publicProcedure, adminProcedure } from "../trpc.js";
+import { router, protectedProcedure, pdgProcedure, publicProcedure, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { permSecurityLog, permTemporaryGrants } from "./schema.js";
 import {
@@ -314,7 +314,7 @@ export const permissionEngineRouter = router({
   }),
 
   delegations: router({
-    create: protectedProcedure
+    create: directionProcedure
       .input(
         z.object({
           fromIdentityId: z.number().int().positive(),
@@ -326,10 +326,10 @@ export const permissionEngineRouter = router({
         }),
       )
       .mutation(({ input }) => createDelegation(input)),
-    list: protectedProcedure
+    list: adminProcedure
       .input(z.object({ identityId: z.number().int().positive(), direction: z.enum(["from", "to", "both"]).default("both") }))
       .query(({ input }) => listDelegations(input.identityId, input.direction)),
-    revoke: protectedProcedure
+    revoke: directionProcedure
       .input(z.object({ id: z.number().int().positive(), reason: z.string().max(64).default("revoked") }))
       .mutation(({ input }) => revokeDelegation(input.id, input.reason)),
   }),
