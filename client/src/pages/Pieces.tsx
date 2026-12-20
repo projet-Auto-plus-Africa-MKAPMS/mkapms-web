@@ -14,6 +14,7 @@ import { PARTS_CATEGORIES, evaluerCompatibilite } from "@shared/partsCategories"
 import { useReportNavigation } from "../lib/redirect";
 import { readPiecesCart, writePiecesCart } from "../lib/piecesCartStore";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
+import PiecesTrustSection from "../components/editorial/PiecesTrustSection";
 
 const CONDITIONS = [
   { value: "neuf", label: "Neuf" },
@@ -719,6 +720,9 @@ export default function Pieces() {
         <button onClick={() => setTab('commandes')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><ShieldCheck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Paiement sécurisé</b><small className="text-slate-500">Commande, facture et statut accessibles</small></span></button>
         <button onClick={() => navigate('/aide')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><CircleHelp className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Besoin d’aide ?</b><small className="text-slate-500">Assistance et informations techniques</small></span></button>
       </section>
+
+      <PiecesTrustSection />
+
       <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-7 text-slate-300 sm:px-8">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
           <div><img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto brightness-0 invert"/><p className="mt-3 text-sm leading-6 text-slate-400">Pièces, services automobiles et suivi de commande au sein de la plateforme principale MKA.P‑MS.</p></div>
