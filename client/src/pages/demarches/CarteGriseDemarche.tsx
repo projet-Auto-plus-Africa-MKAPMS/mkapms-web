@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, FileText, ChevronRight } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { BoutonMoteur } from "../../lib/boutonMoteur";
+import CarteGriseTrustSection from "../../components/editorial/CarteGriseTrustSection";
 
 const CLASSE_CARTE =
   "flex w-full items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-4 text-left active:scale-[0.99]";
@@ -53,6 +54,9 @@ export default function CarteGriseDemarche() {
           </CarteDemarche>
         ))}
       </div>
+
+      {/* Fin de page éditoriale (mandat Direction 20/12) — après le catalogue public, avant le footer */}
+      <CarteGriseTrustSection />
     </div>
   );
 }

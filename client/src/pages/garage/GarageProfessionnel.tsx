@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Building2, Users, Truck, FileText, BarChart3, Clock, ChevronRight, Shield } from "lucide-react";
+import GarageProfessionnelTrustSection from "../../components/editorial/GarageProfessionnelTrustSection";
 
 const FONCTIONS = [
   { label: "Gestion multi-véhicules", desc: "Ajoutez tous vos véhicules de flotte", icon: Truck },
@@ -25,6 +26,7 @@ export default function GarageProfessionnel() {
         </div>
       ); })}</div>
       <div className="px-4 mt-4"><Link to="/garage/demande-devis" className="block w-full rounded-xl bg-blue-800 py-3 text-center text-sm font-bold text-white active:scale-[0.98]">Demander un devis flotte</Link></div>
+      <GarageProfessionnelTrustSection />
     </div>
   );
 }

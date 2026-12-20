@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Shield, AlertTriangle, FileText } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import ControleTechniqueTrustSection from "../../components/editorial/ControleTechniqueTrustSection";
 
 /**
  * Aucune source réelle de statut de contrôle technique officiel n'existe
@@ -70,6 +71,9 @@ export default function ControleTechnique() {
           ))
         )}
       </div>
+
+      {/* Fin de page éditoriale (mandat Direction 20/12) — après le service existant, avant le footer */}
+      <ControleTechniqueTrustSection />
     </div>
   );
 }

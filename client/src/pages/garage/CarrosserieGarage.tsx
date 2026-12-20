@@ -9,6 +9,7 @@ import {
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
 import FileUpload from "../../components/FileUpload";
+import CarrosserieTrustSection from "../../components/editorial/CarrosserieTrustSection";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES DE TRAVAUX CARROSSERIE — Liste exhaustive
@@ -540,6 +541,8 @@ export default function CarrosserieGarage() {
             </div>
           </div>
         </div>
+
+        <CarrosserieTrustSection />
       </div>
     );
   }

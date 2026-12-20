@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Wrench, Check, ChevronRight, Calendar, Euro, Clock } from "lucide-react";
+import GarageParticulierTrustSection from "../../components/editorial/GarageParticulierTrustSection";
 
 const SERVICES = [
   { label: "Révision complète", prix: "À partir de 189 €", delai: "2-3h" },
@@ -33,6 +34,7 @@ export default function GarageParticulier() {
       <div className="px-4 mt-4">
         <Link to="/garage/prise-rendez-vous" className="block w-full rounded-xl bg-[#D4AF37] py-3 text-center text-sm font-bold text-white active:scale-[0.98]">Prendre rendez-vous</Link>
       </div>
+      <GarageParticulierTrustSection />
     </div>
   );
 }
