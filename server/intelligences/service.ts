@@ -722,10 +722,13 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     }
   }
 
+  // Registre des moteurs, alertes, avancement et code : lecture interne réservée
+  // au PDG. Un compte client sur /intelligence ne reçoit que son propre contexte.
+  const estPdg = input.role === "super_admin";
   const contexte =
     input.cote === "direction"
       ? [
-          ...(await contexteDirection(question)),
+          ...(estPdg ? await contexteDirection(question) : []),
           ...(await contexteUtilisateur({
             userId: input.userId,
             role: input.role,
@@ -751,7 +754,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   const message =
     input.cote === "direction"
       ? [
-          `Demande du PDG : ${question}`,
+          estPdg ? `Demande du PDG : ${question}` : `Demande du titulaire du compte : ${question}`,
           "",
           fil ? `Échanges précédents :\n${fil}\n` : "",
           "Contexte de référence (lecture réelle en base) — ne consulte ce bloc que si la demande ci-dessus s'y rapporte ; pour une salutation, un remerciement ou une question de vie courante, ignore-le et réponds normalement :",
@@ -795,7 +798,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     // plus obtenir leurs outils par la conversation. Tout autre rôle reçoit
     // CONSIGNE_COMPTE et la même famille d'outils déjà sûre côté public
     // (OUTILS_PUBLICS, catégorie "vehicules").
-    const estDirection = input.role === "super_admin";
+    const estDirection = estPdg;
     const outilsProposes = estDirection
       ? listerActifsPourMode(input.mode ?? "chat").map((o) => o.toolId)
       : OUTILS_PUBLICS;
@@ -808,6 +811,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       reasoningEffortPrefere: input.effort,
       modelePrefere: input.modele && input.modele !== "auto" ? input.modele : undefined,
       outilsProposes,
+      conversationOuverte: !estDirection && input.role != null,
       confidentialite: "interne",
       countryCode: input.countryCode ?? null,
       // 2000 jetons se sont révélés trop justes en usage réel : sur un
@@ -862,6 +866,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       message,
       images: input.images,
       outilsProposes: OUTILS_PUBLICS,
+      conversationOuverte: true,
       // Côté public la question peut contenir des éléments personnels : le niveau
       // déclaré est plus strict, et la Fabrique Intelligence peut donc refuser un fournisseur.
       confidentialite: "interne",
