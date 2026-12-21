@@ -1,3 +1,4 @@
+import { ProfileSwitch, SearchAccess, serviceGroups } from "./SearchAccess";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -106,12 +107,12 @@ const STATIC_PAGES: SearchResult[] = [
 // ── Onglets ──────────────────────────────────────────────────────────
 const TABS: { id: ResultCategory | "tout"; label: string; icon: typeof Car; to?: string }[] = [
   { id: "tout", label: "Tout", icon: Search },
-  { id: "vehicule", label: "Vehicules", icon: Car, to: "/acheter" },
+  { id: "vehicule", label: "Véhicules", icon: Car, to: "/acheter" },
   { id: "location", label: "Location", icon: Key, to: "/louer" },
   { id: "garage", label: "Garage", icon: Wrench, to: "/garages" },
   { id: "carrosserie", label: "Carrosserie", icon: Paintbrush, to: "/garage/carrosserie-garage" },
-  { id: "pieces", label: "Pieces", icon: Settings, to: "/pieces" },
-  { id: "depannage", label: "Depannage", icon: Truck, to: "/depannage" },
+  { id: "pieces", label: "Pièces", icon: Settings, to: "/pieces" },
+  { id: "depannage", label: "Dépannage", icon: Truck, to: "/depannage" },
   // Pas de page « hub services » : l'onglet filtre la liste des services sur place.
   { id: "services", label: "Services", icon: Building2 },
   { id: "aide", label: "Aide", icon: HelpCircle, to: "/aide" },
@@ -131,7 +132,7 @@ function hasGeoIntent(q: string): boolean {
 }
 
 // ── Search logic ────────────────────────────────────────────────────
-function searchAll(query: string): SearchResult[] {
+function searchAll(query: string, pages: SearchResult[]): SearchResult[] {
   if (!query.trim()) return [];
   const lower = query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const words = lower.split(/\s+/).filter(w => w.length > 1);
@@ -148,7 +149,7 @@ function searchAll(query: string): SearchResult[] {
   const allWords = Array.from(expanded);
 
   // Score each static page
-  const scored = STATIC_PAGES.map(page => {
+  const scored = pages.map(page => {
     const pageText = `${page.titre} ${page.description} ${page.badge || ""}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     let score = 0;
     for (const w of allWords) {
@@ -157,7 +158,7 @@ function searchAll(query: string): SearchResult[] {
     // Exact title match bonus
     if (pageText.startsWith(lower)) score += 50;
     // Priority bonus (lower priority number = better)
-    score += (8 - page.priority) * 2;
+    if (score > 0) score += (8 - page.priority) * 2;
     return { ...page, score };
   })
   .filter(p => p.score > 0)
@@ -179,7 +180,24 @@ export default function RechercheUniverselle() {
   const [assistantMessages, setAssistantMessages] = useState<{ role: "user" | "assistant"; text: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const results = useMemo(() => searchAll(query), [query]);
+
+  const [pro, setPro] = useState(false);
+  const pages = useMemo(() => {
+    const known = new Set(STATIC_PAGES.map(page => page.to));
+    const extra: SearchResult[] = [];
+    serviceGroups(pro).forEach(([title, tiles], index) => {
+      for (const [label, to] of tiles) {
+        if (known.has(to)) continue;
+        extra.push({
+          id: "access-" + to, titre: label, description: title, to, priority: 5,
+          category: index === 1 ? "garage" : index === 0 && !pro ? "vehicule" : "services",
+          icon: index === 1 ? Wrench : index === 0 ? Car : FileText,
+        });
+      }
+    });
+    return [...STATIC_PAGES, ...extra];
+  }, [pro]);
+  const results = useMemo(() => searchAll(query, pages), [query, pages]);
   const geoIntent = hasGeoIntent(query);
 
   // Suggestions automatiques (marques / villes réelles) — Search OS.
@@ -193,7 +211,7 @@ export default function RechercheUniverselle() {
 
   // Sans recherche saisie, un onglet de catégorie liste directement les pages
   // de cette catégorie : sinon le clic n'affichait rien du tout.
-  const source = query.trim() ? results : STATIC_PAGES;
+  const source = query.trim() ? results : pages;
   const filtered = tab === "tout" ? results : source.filter((r) => r.category === tab);
 
   // Group by category for "tout" tab
@@ -209,12 +227,12 @@ export default function RechercheUniverselle() {
 
   // Category config
   const catConfig: Record<string, { label: string; color: string; icon: typeof Car }> = {
-    vehicule: { label: "Vehicules", color: "text-blue-600", icon: Car },
+    vehicule: { label: "Véhicules", color: "text-blue-600", icon: Car },
     location: { label: "Location", color: "text-[#D4AF37]", icon: Key },
     garage: { label: "Garage", color: "text-green-600", icon: Wrench },
     carrosserie: { label: "Carrosserie", color: "text-purple-600", icon: Paintbrush },
-    pieces: { label: "Pieces", color: "text-orange-600", icon: Settings },
-    depannage: { label: "Depannage", color: "text-red-600", icon: Truck },
+    pieces: { label: "Pièces", color: "text-orange-600", icon: Settings },
+    depannage: { label: "Dépannage", color: "text-red-600", icon: Truck },
     services: { label: "Services", color: "text-[#D4AF37]", icon: Building2 },
     aide: { label: "Aide & FAQ", color: "text-slate-600", icon: HelpCircle },
   };
@@ -261,16 +279,17 @@ export default function RechercheUniverselle() {
   }, [initialQ]);
 
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
+    <div className="ms-search min-h-screen pb-24">
       {/* ── Header avec barre de recherche ── */}
-      <div className="bg-[#111] px-4 pt-6 pb-4">
+      <ProfileSwitch pro={pro} select={next => { setPro(next); setTab("tout"); }} />
+      <div className="ms-head">
         <h1 className="text-lg font-black text-white flex items-center gap-2">
           <Search size={18} className="text-[#D4AF37]" /> Recherche MKA.P-MS
         </h1>
         <p className="text-[10px] text-white/50 mt-0.5">Cherchez dans toute la plateforme</p>
 
         {/* Barre de recherche */}
-        <div className="mt-3 relative">
+        <div className="mt-2 relative">
           <div className="flex items-center bg-white rounded-xl overflow-hidden border-2 border-[#D4AF37]/50 focus-within:border-[#D4AF37]">
             <Search size={16} className="ml-3 text-slate-400 shrink-0" />
             <input
@@ -280,7 +299,7 @@ export default function RechercheUniverselle() {
               onChange={(e) => { setQuery(e.target.value); setShowSuggestions(e.target.value.length === 0); }}
               onFocus={() => { if (!query) setShowSuggestions(true); }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              placeholder="Vehicule, garage, piece, service, aide..."
+              aria-label="Rechercher dans toute la plateforme" placeholder="Véhicule, garage, pièce, service, aide…"
               className="flex-1 px-3 py-3 text-sm text-[#111] placeholder-slate-400 outline-none bg-transparent"
             />
             {query && (
@@ -330,7 +349,7 @@ export default function RechercheUniverselle() {
       </div>
 
       {/* ── Onglets ── */}
-      <div className="px-4 mt-3 flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
+      <div className="ms-tabs px-4 mt-3 flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
         {TABS.map((t) => {
           const Icon = t.icon;
           const count =
@@ -339,7 +358,7 @@ export default function RechercheUniverselle() {
               : (query.trim() ? results : []).filter((r) => r.category === t.id).length;
           return (
             <button
-              key={t.id}
+              key={t.id} aria-pressed={tab === t.id}
               onClick={() => {
                 if (t.to && !query) {
                   navigate(t.to);
@@ -358,7 +377,7 @@ export default function RechercheUniverselle() {
       </div>
 
       {/* ── Resultats ── */}
-      <div className="px-4 mt-4">
+      <div className="ms-body px-4 mt-4">
         {query && results.length === 0 && (
           <div className="rounded-xl bg-white border border-slate-200 p-6 text-center">
             <AlertCircle size={32} className="mx-auto text-slate-300" />
@@ -413,37 +432,13 @@ export default function RechercheUniverselle() {
 
         {/* No query — show exploration */}
         {!query && tab === "tout" && (
-          <div className="space-y-4">
-            {/* Quick access */}
-            <div>
-              <h3 className="text-xs font-bold text-[#111] mb-2">Acces rapide</h3>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { label: "Acheter", icon: Car, to: "/acheter", color: "bg-blue-50 text-blue-600 border-blue-200" },
-                  { label: "Louer", icon: Key, to: "/louer", color: "bg-amber-50 text-[#D4AF37] border-amber-200" },
-                  { label: "Garage", icon: Wrench, to: "/garages", color: "bg-green-50 text-green-600 border-green-200" },
-                  { label: "Vendre", icon: Car, to: "/vendre", color: "bg-red-50 text-red-600 border-red-200" },
-                  { label: "Estimation", icon: Star, to: "/acheter/estimation", color: "bg-purple-50 text-purple-600 border-purple-200" },
-                  { label: "Encheres", icon: Gavel, to: "/acheter/encheres", color: "bg-slate-50 text-[#111] border-slate-200" },
-                  { label: "Pieces", icon: Settings, to: "/pieces", color: "bg-orange-50 text-orange-600 border-orange-200" },
-                  { label: "Depannage", icon: Truck, to: "/depannage", color: "bg-red-50 text-red-500 border-red-200" },
-                  { label: "Aide", icon: HelpCircle, to: "/aide", color: "bg-slate-50 text-slate-600 border-slate-200" },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link key={item.label} to={item.to} className={`flex flex-col items-center gap-1 rounded-xl border p-3 text-center transition hover:shadow-md ${item.color}`}>
-                      <Icon size={20} />
-                      <span className="text-[10px] font-bold">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="ms-explore">
+            <SearchAccess key={String(pro)} pro={pro}/>
 
             {/* Assistant shortcut */}
             <button
               onClick={() => setShowAssistant(true)}
-              className="w-full flex items-center gap-3 rounded-xl bg-white border border-[#D4AF37]/30 p-4 hover:shadow-md transition"
+              className="ms-assistant w-full flex items-center gap-3 rounded-xl bg-white border border-[#D4AF37]/30 p-4 hover:shadow-md transition"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D4AF37]/10">
                 <Sparkles size={18} className="text-[#D4AF37]" />
@@ -562,3 +557,4 @@ function ResultCard({ result }: { result: SearchResult }) {
     </Link>
   );
 }
+
