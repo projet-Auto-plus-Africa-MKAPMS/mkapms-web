@@ -14,7 +14,7 @@
 import { isAdmin } from "@shared/roles.js";
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { inActions, inDomaines, inMessages, inSessions, inUsage } from "./schema.js";
+import { inActions, inConversationResume, inDomaines, inMemoireUtilisateur, inMessages, inSessions, inUsage } from "./schema.js";
 import { DOMAINE_DEFAUT, DOMAINES, domaine as specDomaine, type DomaineSpec } from "./domaines.js";
 import {
   COMMANDES,
@@ -539,6 +539,15 @@ export async function renommerConversation(sessionId: number, titre: string): Pr
  * masquage. La propriété a déjà été vérifiée par l'appelant.
  */
 export async function supprimerConversation(sessionId: number): Promise<{ ok: boolean; detail: string }> {
+  // Le résumé et la mémoire privée tirés de cette conversation
+  // (conversation-resume.ts) partent avec elle : rien ne doit en ressortir.
+  const proprietaire = await proprietaireSession(sessionId);
+  if (proprietaire?.userId != null) {
+    await db
+      .delete(inMemoireUtilisateur)
+      .where(and(eq(inMemoireUtilisateur.userId, proprietaire.userId), eq(inMemoireUtilisateur.cle, `conversation-${sessionId}`)));
+  }
+  await db.delete(inConversationResume).where(eq(inConversationResume.sessionId, sessionId));
   await db.delete(inMessages).where(eq(inMessages.sessionId, sessionId));
   await db.delete(inSessions).where(eq(inSessions.id, sessionId));
   return { ok: true, detail: "Conversation et messages supprimés." };
