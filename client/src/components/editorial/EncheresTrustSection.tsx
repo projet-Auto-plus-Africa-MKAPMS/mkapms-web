@@ -5,6 +5,8 @@ import {
   LocalReachNote,
   EditorialFaq,
   EditorialPageEnd,
+  THEME_ENCHERES,
+  PHOTO_ENCHERES_GAVEL,
 } from "./blocks";
 
 export default function EncheresTrustSection() {
@@ -17,12 +19,14 @@ export default function EncheresTrustSection() {
           "Enchérir n'est pas un geste anodin : dès qu'une offre est acceptée par le moteur d'enchères, elle constitue un engagement d'achat, pas un simple test. C'est pour cela que le montant, le prix de départ et le prix de réserve éventuel sont toujours affichés clairement avant de placer une offre.",
           "Un véhicule mis aux enchères est vendu dans l'état décrit par son vendeur — jamais présenté comme neuf ou comme garanti mécaniquement si ce n'est pas le cas.",
         ]}
-        photo={{ src: "/hero/car_hero_3.jpg", alt: "Véhicule proposé aux enchères" }}
+        photo={PHOTO_ENCHERES_GAVEL}
+        theme={THEME_ENCHERES}
       />
 
       <PedagogicalDocument
         title="Ce qu'il faut vérifier avant d'enchérir"
         badge="Repère général"
+        theme={THEME_ENCHERES}
         lines={[
           { icon: Gavel, label: "Une offre est engageante", detail: "Une offre acceptée par le moteur d'enchères vaut engagement d'achat, pas une simple proposition réversible." },
           { icon: Lock, label: "Prix de réserve", detail: "Quand un prix de réserve existe, son montant reste confidentiel — seule son existence est indiquée, jamais la valeur elle-même." },
@@ -34,10 +38,12 @@ export default function EncheresTrustSection() {
       <LocalReachNote
         title="Des lots d'origines diverses, jamais uniformisés"
         paragraph="Reprises clients, stock MKA.P-MS, flottes ou lots professionnels : chaque origine a ses propres conditions de vente et de livraison, précisées dans le dossier du lot avant d'enchérir — jamais une règle générale appliquée à l'aveugle à tous les véhicules."
+        theme={THEME_ENCHERES}
       />
 
       <EditorialFaq
         title="Questions fréquentes"
+        theme={THEME_ENCHERES}
         items={[
           { question: "Puis-je annuler une offre après l'avoir placée ?", answer: "Une offre acceptée par le moteur d'enchères est engageante : elle ne s'annule pas sur un simple changement d'avis, au même titre qu'un engagement d'achat classique." },
           { question: "Que couvre la description du véhicule ?", answer: "Uniquement ce que le vendeur a renseigné et ce qui est vérifiable (photos, état déclaré, documents). Un doute sur un point non précisé doit être posé avant d'enchérir, pas après l'adjudication." },
