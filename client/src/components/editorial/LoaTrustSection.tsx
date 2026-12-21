@@ -6,6 +6,7 @@ import {
   EditorialFaq,
   EditorialPageEnd,
   THEME_ATELIER,
+  PHOTO_LOA_CLES,
   type EditorialTheme,
 } from "./blocks";
 
@@ -19,7 +20,7 @@ export default function LoaTrustSection({ theme = THEME_ATELIER }: { theme?: Edi
           "Dans une location courte ou longue durée classique, le véhicule est toujours rendu : il n'y a jamais d'achat possible. La LOA fonctionne différemment — elle se rapproche d'un crédit auto, avec un apport de départ puis des mensualités, mais avec une différence clé : une option d'achat à un prix fixé dès la signature, à la fin du contrat.",
           "Ce prix de rachat correspond à ce qu'on appelle la valeur résiduelle du véhicule. Il est connu dès le départ, pas négocié à la fin — c'est ce qui permet de comparer sereinement une offre LOA à une autre.",
         ]}
-        photo={{ src: "/hero/car_hero_1.jpg", alt: "Véhicule proposé en location avec option d'achat" }}
+        photo={PHOTO_LOA_CLES}
         theme={theme}
       />
 

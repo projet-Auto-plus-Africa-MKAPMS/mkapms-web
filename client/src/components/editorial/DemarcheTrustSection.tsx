@@ -6,8 +6,13 @@ import {
   EditorialFaq,
   EditorialPageEnd,
   THEME_ADMINISTRATIF,
+  PHOTO_DEMARCHE_CESSION as PHOTO_CESSION,
+  PHOTO_DEMARCHE_DOSSIER as PHOTO_DOSSIER,
+  PHOTO_DEMARCHE_PLAQUE as PHOTO_PLAQUE,
+  PHOTO_DEMARCHE_IMPORT as PHOTO_IMPORT,
   type DocumentLine,
   type FaqItem,
+  type EditorialPhoto,
 } from "./blocks";
 
 export type DemarcheType =
@@ -23,6 +28,7 @@ export type DemarcheType =
 interface DemarcheContent {
   title: string;
   intro: string[];
+  photo: EditorialPhoto;
   lines: DocumentLine[];
   faq: FaqItem[];
 }
@@ -36,6 +42,7 @@ interface DemarcheContent {
 const CONTENU: Record<DemarcheType, DemarcheContent> = {
   "changement-titulaire": {
     title: "Un délai d'un mois, qui concerne l'acheteur",
+    photo: PHOTO_CESSION,
     intro: [
       "Après l'achat d'un véhicule, la carte grise doit être remise au nom du nouveau titulaire dans le délai légal d'un mois.",
       "Cette démarche est distincte de la déclaration de cession que le vendeur doit, de son côté, effectuer dans les 15 jours : faire l'une ne dispense pas l'autre partie de faire la sienne.",
@@ -52,6 +59,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "declaration-cession": {
     title: "15 jours, une obligation qui protège le vendeur",
+    photo: PHOTO_CESSION,
     intro: [
       "Après la vente d'un véhicule, le vendeur dispose de 15 jours pour déclarer la cession. Ce n'est pas une simple formalité administrative : tant qu'elle n'est pas faite, le vendeur reste exposé en cas d'infraction commise par le nouvel acquéreur avec le véhicule.",
       "Cette déclaration ne remplace pas la nouvelle carte grise que l'acheteur doit demander de son côté.",
@@ -68,6 +76,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "duplicata-demarche": {
     title: "La pièce justificative dépend de la raison",
+    photo: PHOTO_DOSSIER,
     intro: [
       "Une carte grise perdue, volée ou devenue illisible n'exige pas la même pièce justificative selon la cause : un vol nécessite un dépôt de plainte, une perte une déclaration sur l'honneur, une détérioration simplement l'original abîmé.",
       "Une fois le duplicata délivré, c'est lui qui fait foi : un original retrouvé par la suite n'a plus de valeur.",
@@ -84,6 +93,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "immatriculation-provisoire": {
     title: "Une immatriculation provisoire, jamais définitive",
+    photo: PHOTO_PLAQUE,
     intro: [
       "L'immatriculation provisoire (plaques dites « WW » ou « W garage ») permet de faire circuler un véhicule le temps d'obtenir sa carte grise définitive — pour une exportation, un transfert avant démarches, ou un passage chez un professionnel.",
       "Sa durée de validité est strictement limitée et non renouvelable : le véhicule doit avoir sa plaque définitive avant l'échéance, sous peine de ne plus pouvoir circuler légalement.",
@@ -100,6 +110,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "importation-vehicule": {
     title: "Un passage fiscal avant la carte grise",
+    photo: PHOTO_IMPORT,
     intro: [
       "Importer un véhicule, qu'il vienne d'un pays de l'Union européenne ou d'ailleurs, exige une étape fiscale avant toute demande de carte grise française — sa nature dépend de l'origine du véhicule et du statut de l'acheteur.",
       "Si le véhicule a déjà été importé puis revendu par un professionnel installé en France, l'acheteur final n'a généralement pas à refaire cette étape fiscale lui-même.",
@@ -116,6 +127,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "changement-adresse": {
     title: "Un mois pour mettre à jour l'adresse",
+    photo: PHOTO_DOSSIER,
     intro: [
       "Un déménagement doit être signalé sur la carte grise dans le délai légal d'un mois — cette démarche se fait uniquement en ligne, les guichets de préfecture ne la traitent plus depuis plusieurs années.",
     ],
@@ -130,6 +142,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "plaques-immatriculation": {
     title: "Une fabrication, pas une démarche d'immatriculation",
+    photo: PHOTO_PLAQUE,
     intro: [
       "Commander des plaques physiques est une étape distincte de l'immatriculation elle-même : elle vient après l'obtention du numéro définitif inscrit sur la carte grise, auprès d'un professionnel habilité à produire des plaques homologuées SIV.",
     ],
@@ -144,6 +157,7 @@ const CONTENU: Record<DemarcheType, DemarcheContent> = {
   },
   "succession-vehicule": {
     title: "Trois mois pour re-immatriculer un véhicule hérité",
+    photo: PHOTO_DOSSIER,
     intro: [
       "Si les héritiers conservent un véhicule faisant partie d'une succession, sa carte grise doit être mise à jour au nom de l'héritier dans un délai de trois mois après le décès.",
       "Si le véhicule n'a pas circulé depuis le décès, il peut être vendu ou cédé sans passer d'abord par cette ré-immatriculation, à condition de joindre une attestation sur l'honneur de non-circulation.",
@@ -168,7 +182,7 @@ export default function DemarcheTrustSection({ type }: { type: DemarcheType }) {
         eyebrow="Démarches administratives"
         title={c.title}
         paragraphs={c.intro}
-        photo={{ src: "/hero/car_hero_2.jpg", alt: "Véhicule concerné par une démarche administrative" }}
+        photo={c.photo}
         theme={THEME_ADMINISTRATIF}
       />
       <PedagogicalDocument

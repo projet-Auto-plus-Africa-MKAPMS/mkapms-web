@@ -6,6 +6,7 @@ import {
   EditorialFaq,
   EditorialPageEnd,
   THEME_SHOWROOM,
+  PHOTO_VENTE_INSPECTION,
   type EditorialTheme,
 } from "./blocks";
 
@@ -19,7 +20,7 @@ export default function VenteTrustSection({ theme = THEME_SHOWROOM }: { theme?: 
           "Toute vente de véhicule d'occasion n'offre pas les mêmes garanties. Un vendeur professionnel doit réparer ou remplacer un défaut qui existait déjà à la vente pendant 2 ans (garantie légale de conformité) — un vendeur particulier n'y est pas tenu : sa vente est généralement définitive, sauf vice caché prouvé, plus difficile à établir.",
           "Avant de vous engager, un contrôle de l'historique du véhicule reste la meilleure protection : kilométrage, sinistres déclarés, contrôles techniques passés. Le service public gratuit Histovec (ministère de l'Intérieur) couvre une partie de cet historique pour les véhicules immatriculés en France — un repère utile à consulter, en plus de toute vérification proposée ici.",
         ]}
-        photo={{ src: "/hero/car_hero_1.jpg", alt: "Véhicule proposé à la vente" }}
+        photo={PHOTO_VENTE_INSPECTION}
         theme={theme}
       />
 

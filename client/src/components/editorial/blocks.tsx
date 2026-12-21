@@ -177,10 +177,58 @@ export const THEME_SHOWROOM: EditorialTheme = {
   faqArticleStyle: false,
 };
 
+/**
+ * Thème entrepôt — pièces détachées : allure logistique (acier + orange
+ * sécurité, puces carrées façon étiquette d'entrepôt, liseré orange en haut
+ * des cartes), jamais un atelier ni une vitrine. Distinct de tous les autres
+ * thèmes par construction : chaque famille doit avoir sa propre identité.
+ */
+export const THEME_ENTREPOT: EditorialTheme = {
+  key: "entrepot",
+  headingFont: "",
+  titleColor: "text-[#1C2B36]",
+  eyebrowColor: "text-[#C2541C]",
+  bodyColor: "text-[#3D4A54]",
+  bodyColorMuted: "text-[#64748B]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#DCE3E8]",
+  cardRadius: "rounded-lg",
+  cardTopBar: "bg-[#C2541C]",
+  badgeBg: "bg-[#1C2B36]",
+  badgeText: "text-[#F5A35C]",
+  badgeRadius: "rounded-sm",
+  iconBg: "bg-[#FFF4EC]",
+  iconText: "text-[#C2541C]",
+  iconShape: "rounded-md border border-[#C2541C]/25",
+  dividerColor: "divide-[#EDF1F3]",
+  proofIconBg: "bg-[#1C2B36]",
+  proofIconText: "text-[#F5A35C]",
+  noteBg: "bg-[#FFF8F3]",
+  noteBorder: "border-[#F3D9C4]",
+  faqArticleStyle: false,
+};
+
 export interface EditorialPhoto {
   src: string;
   alt: string;
 }
+
+/**
+ * Photos réelles par famille visuelle de démarche administrative (jamais la
+ * même image recyclée pour tous les types) : signature de cession,
+ * dossier de documents, plaque d'immatriculation, contexte d'import.
+ * Partagées par DemarcheTrustSection.tsx et CarteGriseTrustSection.tsx.
+ */
+export const PHOTO_DEMARCHE_CESSION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1763729805496-b5dbf7f00c79?w=800&h=600&fit=crop", alt: "Signature d'un contrat de cession de véhicule" };
+export const PHOTO_DEMARCHE_DOSSIER: EditorialPhoto = { src: "https://images.unsplash.com/photo-1583521214690-73421a1829a9?w=800&h=600&fit=crop", alt: "Dossier de documents administratifs classés" };
+export const PHOTO_DEMARCHE_PLAQUE: EditorialPhoto = { src: "https://images.unsplash.com/photo-1682038841141-3a2013f7938c?w=800&h=600&fit=crop", alt: "Plaque d'immatriculation de véhicule" };
+export const PHOTO_DEMARCHE_IMPORT: EditorialPhoto = { src: "https://images.unsplash.com/photo-1774929104311-23cbc0d9c1ca?w=800&h=600&fit=crop", alt: "Véhicules au port, contexte d'importation" };
+
+/** Photos réelles pour les familles Finance+ et Vente/Achat — une par sujet, jamais recyclées entre composants. */
+export const PHOTO_FINANCE_GPS: EditorialPhoto = { src: "https://images.unsplash.com/photo-1634743556192-d19f0c69ff3a?w=800&h=600&fit=crop", alt: "Boîtier de géolocalisation sur le tableau de bord d'un véhicule" };
+export const PHOTO_LOA_CLES: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893512947-8bdc773ceb02?w=800&h=600&fit=crop", alt: "Remise des clés d'un véhicule" };
+export const PHOTO_VENTE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893467393-24bc37e8a117?w=800&h=600&fit=crop", alt: "Acheteur et vendeur inspectant un véhicule ensemble avant l'achat" };
+export const PHOTO_HISTORIQUE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1625047509248-ec889cbff17f?w=800&h=600&fit=crop", alt: "Inspection mécanique d'un moteur de véhicule" };
 
 /** Titre + paragraphe + une photo réelle (illustrative, pas celle d'un véhicule/garage précis) — module 1 "Pourquoi ce service est important". */
 export function EditorialIntro({
