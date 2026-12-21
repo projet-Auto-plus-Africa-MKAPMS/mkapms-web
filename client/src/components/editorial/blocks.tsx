@@ -177,6 +177,37 @@ export const THEME_SHOWROOM: EditorialTheme = {
   faqArticleStyle: false,
 };
 
+/**
+ * Thème entrepôt — pièces détachées : allure logistique (acier + orange
+ * sécurité, puces carrées façon étiquette d'entrepôt, liseré orange en haut
+ * des cartes), jamais un atelier ni une vitrine. Distinct de tous les autres
+ * thèmes par construction : chaque famille doit avoir sa propre identité.
+ */
+export const THEME_ENTREPOT: EditorialTheme = {
+  key: "entrepot",
+  headingFont: "",
+  titleColor: "text-[#1C2B36]",
+  eyebrowColor: "text-[#C2541C]",
+  bodyColor: "text-[#3D4A54]",
+  bodyColorMuted: "text-[#64748B]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#DCE3E8]",
+  cardRadius: "rounded-lg",
+  cardTopBar: "bg-[#C2541C]",
+  badgeBg: "bg-[#1C2B36]",
+  badgeText: "text-[#F5A35C]",
+  badgeRadius: "rounded-sm",
+  iconBg: "bg-[#FFF4EC]",
+  iconText: "text-[#C2541C]",
+  iconShape: "rounded-md border border-[#C2541C]/25",
+  dividerColor: "divide-[#EDF1F3]",
+  proofIconBg: "bg-[#1C2B36]",
+  proofIconText: "text-[#F5A35C]",
+  noteBg: "bg-[#FFF8F3]",
+  noteBorder: "border-[#F3D9C4]",
+  faqArticleStyle: false,
+};
+
 export interface EditorialPhoto {
   src: string;
   alt: string;
