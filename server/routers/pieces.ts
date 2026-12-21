@@ -125,6 +125,8 @@ export const piecesRouter = router({
       z.object({
         shopId: z.number().optional(),
         country: z.string().length(2).optional(),
+        brand: z.string().optional(),
+        brandsOnly: z.boolean().optional(),
         q: z.string().optional(),
         categorie: z.string().optional(),
         sousCategorie: z.string().optional(),
@@ -140,6 +142,18 @@ export const piecesRouter = router({
     )
     .query(async ({ input }) => {
       const conds = [eq(partsCatalog.active, true)];
+      const maker = sql<string>`trim(${partsCatalog.marquePiece})`;
+      if (input.brandsOnly) {
+        const rows = await db.selectDistinct({name:maker}).from(partsCatalog)
+          .innerJoin(partsShops,eq(partsShops.id,partsCatalog.shopId))
+          .where(and(...conds,eq(partsShops.active,true),eq(partsCatalog.condition,"neuf"),
+            input.country ? eq(partsShops.countryCode,input.country) : undefined,
+            sql`${maker} <> ''`));
+        const brands = Array.from(new Map(rows.map(({name})=>[name.toLowerCase(),name])).values())
+          .sort((a,b)=>a.localeCompare(b,"fr"));
+        return {total:brands.length,items:[],brands};
+      }
+      if(input.brand) conds.push(sql`lower(${maker}) = lower(${input.brand.trim()})`);
       if (input.country) {
         const shops = await db.select({ id: partsShops.id }).from(partsShops)
           .where(and(eq(partsShops.active, true), eq(partsShops.countryCode, input.country)));

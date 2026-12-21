@@ -1,3 +1,4 @@
+import PartsGuide from "./PartsGuide";
 import { PartsFinder, Categories } from "./PartsFinder";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -47,6 +48,8 @@ export default function Pieces() {
   const [categorie, setCategorie] = useState("");
   const [sousCategorie, setSousCategorie] = useState("");
   const [condition, setCondition] = useState("");
+  const [brand,setBrand]=useState("");
+  const [photo,setPhoto]=useState(false);
   const [marqueVehicule, setMarqueVehicule] = useState("");
   const [modeleVehicule, setModeleVehicule] = useState("");
   const [anneeVehicule, setAnneeVehicule] = useState("");
@@ -60,7 +63,7 @@ export default function Pieces() {
     setMarqueVehicule(""); setModeleVehicule(""); setAnneeVehicule(""); setEngine("");
   }
   function resetFilters() {
-    clearModel(); setCategorie(""); setSousCategorie(""); setCondition(""); setTypeVehicule("");
+    setBrand(""); clearModel(); setCategorie(""); setSousCategorie(""); setCondition(""); setTypeVehicule("");
   }
   const [showFilters, setShowFilters] = useState(false);
 
@@ -80,6 +83,7 @@ export default function Pieces() {
 
   const { country, setCountry } = useCurrency();
   // Boutiques filtrées sur le pays actif (contenu par pays, structure identique).
+  useEffect(()=>setBrand(""),[country]);
   const shops = trpc.pieces.shops.useQuery({ country: country || undefined, limit: 50 });
   const catalog = trpc.pieces.catalog.useQuery({
     q: q || undefined,
@@ -87,7 +91,8 @@ export default function Pieces() {
     motorisation: engine || undefined,
     categorie: categorie || undefined,
     typeVehicule: typeVehicule || undefined,
-    condition: (condition || undefined) as "neuf" | undefined,
+    condition: (condition==="all" ? undefined : condition || (tab==="catalogue" ? "neuf" : undefined)) as "neuf" | "occasion" | "reconditionne" | "echange_standard" | undefined,
+    brand: tab==="catalogue" ? brand || undefined : undefined,
     marqueVehicule: marqueVehicule || undefined,
     modeleVehicule: modeleVehicule || undefined,
     anneeVehicule: anneeVehicule ? parseInt(anneeVehicule) : undefined,
@@ -409,7 +414,7 @@ export default function Pieces() {
         <>
           <h1 className="pc-title">Catalogue de pièces</h1>
           <div className="pc-front">
-            <PartsFinder key={revision} country={country ?? ""} plate={revision ? "" : searchParams.get("plaque") || ""}
+            <PartsFinder photo={photo} setPhoto={setPhoto} key={revision} country={country ?? ""} plate={revision ? "" : searchParams.get("plaque") || ""}
               vin={revision ? "" : searchParams.get("vin") || ""} query={q}
               initial={{make:marqueVehicule,model:modeleVehicule,year:anneeVehicule,engine}}
               kind={typeVehicule} changeKind={setTypeVehicule}
@@ -444,8 +449,8 @@ export default function Pieces() {
               <div>
                 <label className="label">État</label>
                 <select className="input" value={condition} onChange={e => setCondition(e.target.value)}>
-                  <option value="">Tous</option>
-                  {CONDITIONS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  <option value="">Neuf</option><option value="all">Tous les états</option>
+                  {CONDITIONS.filter(c=>c.value!=="neuf").map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
               </div>
             </div>
@@ -454,10 +459,10 @@ export default function Pieces() {
             </Categories>
             <div className="pc-results" ref={resultsRef} aria-live="polite">
               <strong>{catalog.isError ? "Catalogue momentanément indisponible" : catalog.data ? catalog.data.total + (catalog.data.total > 1 ? " pièces trouvées" : " pièce trouvée") : "Recherche…"}</strong>
-              {(q || categorie || condition || typeVehicule || marqueVehicule) &&
+              {(brand || q || categorie || condition || typeVehicule || marqueVehicule) &&
                 <button onClick={()=>{resetFilters();setQ("");resetFinder(n=>n+1);setShowFilters(false);}}>Réinitialiser</button>}
               {catalog.isError && <button onClick={()=>void catalog.refetch()}>Réessayer</button>}
-              {(q || categorie || marqueVehicule) && <p>{[q,categorie,sousCategorie,marqueVehicule,modeleVehicule,engine,anneeVehicule].filter(Boolean).join(" · ")}</p>}
+              {(brand || condition || q || categorie || marqueVehicule) && <p>{[brand,condition==="all"?"Tous les états":CONDITIONS.find(c=>c.value===condition)?.label,q,categorie,sousCategorie,marqueVehicule,modeleVehicule,engine,anneeVehicule].filter(Boolean).join(" · ")}</p>}
               {marqueVehicule && <p>Vérifiez la référence exacte avant de commander.</p>}
             </div>
           </div>
@@ -656,7 +661,17 @@ export default function Pieces() {
         <button onClick={() => navigate('/aide')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><CircleHelp className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Besoin d’aide ?</b><small className="text-slate-500">Assistance et informations techniques</small></span></button>
       </section>
 
-      <PiecesTrustSection />
+      {tab==="catalogue" ? <PartsGuide country={country||undefined}
+        photo={()=>{
+          setPhoto(true);
+          requestAnimationFrame(()=>document.querySelector(".pc-photo")?.scrollIntoView({block:"center"}));
+        }}
+        filter={(category,manufacturer="",used=false)=>{
+          setQ(""); setBrand(manufacturer); setCondition(used?"occasion":"");
+          setCategorie(category); setSousCategorie(""); setPhoto(false);
+          resetFinder(n=>n+1); setShowFilters(false); revealResults();
+        }}
+      /> : <PiecesTrustSection />}
 
       <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-7 text-slate-300 sm:px-8">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
