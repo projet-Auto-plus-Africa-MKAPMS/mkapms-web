@@ -10371,8 +10371,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 145
+        "textes": 23,
+        "mots": 169
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10817,8 +10817,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 438,
-    "mots": 2175,
+    "textes": 439,
+    "mots": 2199,
     "battement": "pont_os",
     "manques": [
       {
