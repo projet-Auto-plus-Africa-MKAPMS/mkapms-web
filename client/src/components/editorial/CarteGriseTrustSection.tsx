@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import {
   EditorialIntro, PedagogicalDocument, TrustProofTimeline, LocalReachNote,
-  EditorialFaq, EditorialPageEnd, THEME_ADMINISTRATIF,
+  EditorialFaq, EditorialPageEnd, THEME_ADMINISTRATIF, PHOTO_DEMARCHE_DOSSIER,
 } from "./blocks";
 
 export default function CarteGriseTrustSection() {
@@ -35,7 +35,7 @@ export default function CarteGriseTrustSection() {
           "Tant que le certificat d'immatriculation n'est pas à votre nom, vous restez exposé en cas d'infraction, d'amende ou de litige impliquant le véhicule — même si vous n'en êtes plus (ou pas encore) l'utilisateur réel. Un dossier bien préparé évite les refus et les délais supplémentaires.",
           "MKA.P-MS (ou une agence partenaire habilitée SIV) peut vous accompagner pour constituer et transmettre votre dossier, mais ne délivre jamais lui-même le titre : seule l'administration (via le SIV) immatricule officiellement un véhicule.",
         ]}
-        photo={{ src: "/hero/car_hero_1.jpg", alt: "Véhicule dont le dossier d'immatriculation est en cours de traitement" }}
+        photo={PHOTO_DEMARCHE_DOSSIER}
         theme={THEME_ADMINISTRATIF}
       />
 

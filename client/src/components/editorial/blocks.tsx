@@ -213,6 +213,17 @@ export interface EditorialPhoto {
   alt: string;
 }
 
+/**
+ * Photos réelles par famille visuelle de démarche administrative (jamais la
+ * même image recyclée pour tous les types) : signature de cession,
+ * dossier de documents, plaque d'immatriculation, contexte d'import.
+ * Partagées par DemarcheTrustSection.tsx et CarteGriseTrustSection.tsx.
+ */
+export const PHOTO_DEMARCHE_CESSION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1763729805496-b5dbf7f00c79?w=800&h=600&fit=crop", alt: "Signature d'un contrat de cession de véhicule" };
+export const PHOTO_DEMARCHE_DOSSIER: EditorialPhoto = { src: "https://images.unsplash.com/photo-1583521214690-73421a1829a9?w=800&h=600&fit=crop", alt: "Dossier de documents administratifs classés" };
+export const PHOTO_DEMARCHE_PLAQUE: EditorialPhoto = { src: "https://images.unsplash.com/photo-1682038841141-3a2013f7938c?w=800&h=600&fit=crop", alt: "Plaque d'immatriculation de véhicule" };
+export const PHOTO_DEMARCHE_IMPORT: EditorialPhoto = { src: "https://images.unsplash.com/photo-1774929104311-23cbc0d9c1ca?w=800&h=600&fit=crop", alt: "Véhicules au port, contexte d'importation" };
+
 /** Titre + paragraphe + une photo réelle (illustrative, pas celle d'un véhicule/garage précis) — module 1 "Pourquoi ce service est important". */
 export function EditorialIntro({
   eyebrow, title, paragraphs, photo, reverse = false, theme = THEME_ATELIER,
