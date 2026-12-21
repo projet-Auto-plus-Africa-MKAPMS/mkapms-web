@@ -68,6 +68,7 @@ import ShareButton from "../components/ShareButton";
 import MetaSEO from "../components/MetaSEO";
 import AlerteRisqueImport, { useRisqueImport } from "../components/AlerteRisqueImport";
 import CoutTotalEstime from "../components/CoutTotalEstime";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ── Catégories photo pour galerie (tous véhicules) ── */
 type PhotoCategory = "toutes" | "exterieur" | "interieur" | "sieges" | "coffre" | "tableau_de_bord" | "moteur" | "roues" | "documents" | "autres" | "video360" | "video";
@@ -1204,6 +1205,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
             <p className="text-[10px] text-slate-400">Réf. pro : {v.vendeur?.id || "MKA"} | Réf. annonce : {v.reference || v.id}</p>
           </div>
 
+          <VenteTrustSection />
+
         </div>
 
         {/* Barre fixe mobile MKA.P-MS — décollée, disparaît au scroll */}
@@ -1924,6 +1927,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
             <p className="text-xs font-semibold text-[#111] underline cursor-pointer">Vos droits et obligations</p>
             <p className="text-[10px] text-slate-400">Réf. pro : {v.vendeur?.id || "97103"} | Réf. annonce : {v.reference || v.id}</p>
           </div>
+
+          <VenteTrustSection />
         </div>
 
         {/* ===== BARRE FIXE EN BAS : Appeler + Message — MOBILE UNIQUEMENT (desktop = boutons sous la cage) */}
