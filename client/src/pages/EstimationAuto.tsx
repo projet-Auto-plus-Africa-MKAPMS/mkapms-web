@@ -25,6 +25,7 @@ import {
 import VehicleIdentification, { type VehicleData } from "../components/VehicleIdentification";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
+import EstimationRepriseTrustSection from "../components/editorial/EstimationRepriseTrustSection";
 
 const ETATS = [
   { value: "excellent", label: "Excellent" },
@@ -327,6 +328,7 @@ export default function EstimationAuto() {
           )}
         </div>
       )}
+      <EstimationRepriseTrustSection />
     </div>
   );
 }

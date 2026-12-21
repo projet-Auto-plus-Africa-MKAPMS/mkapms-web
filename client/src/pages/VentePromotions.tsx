@@ -4,6 +4,7 @@ import { getAnnonceUrl } from "../lib/annonceUrl";
 import { ChevronLeft, Tag, Heart, Clock } from "lucide-react";
 import SearchLine from "../components/SearchLine";
 import { useVehicleSearch } from "../lib/vehicleSearch";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VENTE PROMOTIONS — Offres limitées, fins de série, déstockage
@@ -203,6 +204,7 @@ export default function VentePromotions() {
           </Link>
         ))}
       </div>
+      <VenteTrustSection />
     </div>
   );
 }

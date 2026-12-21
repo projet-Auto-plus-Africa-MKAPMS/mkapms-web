@@ -6,6 +6,7 @@ import SearchLine from "../components/SearchLine";
 import { useVehicleSearch } from "../lib/vehicleSearch";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VENTE MKA.P-MS OFFICIELLE — Univers Premium
@@ -300,6 +301,7 @@ export default function VenteMKAPMS() {
           ))}
         </div>
       </div>
+      <VenteTrustSection />
     </div>
   );
 }

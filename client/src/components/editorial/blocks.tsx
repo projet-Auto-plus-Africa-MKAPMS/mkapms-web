@@ -146,6 +146,37 @@ export const THEME_FINANCE: EditorialTheme = {
   faqArticleStyle: false,
 };
 
+/**
+ * Thème vitrine — achat/vente de véhicules : allure de showroom premium
+ * (noir + or, cartes très arrondies, badge or plein), jamais un dossier
+ * administratif ni un coffre-fort. Reprend l'accent or (#D4AF37) déjà
+ * utilisé par les pages Vente/Acheter existantes.
+ */
+export const THEME_SHOWROOM: EditorialTheme = {
+  key: "showroom",
+  headingFont: "",
+  titleColor: "text-[#171717]",
+  eyebrowColor: "text-[#B8860B]",
+  bodyColor: "text-[#3F3F46]",
+  bodyColorMuted: "text-[#71717A]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#E5E7EB]",
+  cardRadius: "rounded-3xl",
+  cardTopBar: "",
+  badgeBg: "bg-[#D4AF37]",
+  badgeText: "text-[#171717]",
+  badgeRadius: "rounded-full",
+  iconBg: "",
+  iconText: "text-[#B8860B]",
+  iconShape: "",
+  dividerColor: "divide-[#F1F5F9]",
+  proofIconBg: "bg-[#171717]",
+  proofIconText: "text-[#D4AF37]",
+  noteBg: "bg-[#FFFDF7]",
+  noteBorder: "border-[#F0E6C8]",
+  faqArticleStyle: false,
+};
+
 export interface EditorialPhoto {
   src: string;
   alt: string;

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, ArrowRightLeft, Check, Car } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import EstimationRepriseTrustSection from "../components/editorial/EstimationRepriseTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    REPRISE VÉHICULE (/vendre/reprise) — moteur réel server/vo-engine :
@@ -232,6 +233,7 @@ export default function RepriseVehicule() {
           </div>
         </div>
       )}
+      <EstimationRepriseTrustSection />
     </div>
   );
 }

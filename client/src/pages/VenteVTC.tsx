@@ -4,6 +4,7 @@ import { getAnnonceUrl } from "../lib/annonceUrl";
 import { ChevronLeft, Heart, Calculator } from "lucide-react";
 import SearchLine from "../components/SearchLine";
 import { useVehicleSearch } from "../lib/vehicleSearch";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VENTE VTC & TAXI — Véhicules adaptés avec rentabilité estimée
@@ -247,6 +248,7 @@ export default function VenteVTC() {
           </Link>
         ))}
       </div>
+      <VenteTrustSection />
     </div>
   );
 }
