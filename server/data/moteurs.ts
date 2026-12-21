@@ -24197,8 +24197,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1063,
-    "mots": 4205,
+    "textes": 1047,
+    "mots": 4129,
     "battement": "sonde",
     "manques": [
       {
