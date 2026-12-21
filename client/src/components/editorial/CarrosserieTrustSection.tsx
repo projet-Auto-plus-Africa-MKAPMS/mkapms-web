@@ -1,15 +1,19 @@
 import { Camera, ShieldCheck, Radar, FileText } from "lucide-react";
-import { PedagogicalDocument, EditorialFaq, EditorialPageEnd } from "./blocks";
+import { EditorialIntro, PedagogicalDocument, EditorialFaq, EditorialPageEnd, PHOTO_CARROSSERIE_PAREBRISE } from "./blocks";
 
-/**
- * Ajout modeste : la page carrosserie (mode landing) est déjà dense
- * (hero, parcours, spécialités, bandeau final) — pas de nouvel EditorialIntro
- * pour éviter de dupliquer ce qui existe déjà, uniquement les deux modules
- * qui manquent réellement : le repère pare-brise/ADAS et la FAQ.
- */
 export default function CarrosserieTrustSection() {
   return (
     <EditorialPageEnd>
+      <EditorialIntro
+        eyebrow="Carrosserie"
+        title="Un geste technique, pas une simple pose de vitre"
+        paragraphs={[
+          "Remplacer un pare-brise touche aussi à la sécurité électronique du véhicule : la caméra d'aide à la conduite qui y est souvent fixée doit être recalibrée après l'intervention, pas seulement le verre reposé.",
+          "C'est pourquoi le dossier transmis au carrossier précise l'équipement du véhicule et les photos de l'impact — pour que le devis distingue, dès le départ, une pose simple d'une intervention avec recalibrage ADAS.",
+        ]}
+        photo={PHOTO_CARROSSERIE_PAREBRISE}
+      />
+
       <PedagogicalDocument
         title="Pare-brise et recalibrage ADAS : pourquoi ça compte"
         subtitle="Repère général, valable pour tout véhicule équipé d'aides à la conduite"

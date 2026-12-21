@@ -208,6 +208,36 @@ export const THEME_ENTREPOT: EditorialTheme = {
   faqArticleStyle: false,
 };
 
+/**
+ * Thème salle des ventes — enchères : allure de maison de vente (bordeaux +
+ * or, médaillon doré autour des icônes), jamais un atelier ni une vitrine.
+ * Distinct des autres thèmes : chaque famille garde sa propre identité.
+ */
+export const THEME_ENCHERES: EditorialTheme = {
+  key: "encheres",
+  headingFont: "",
+  titleColor: "text-[#1F1626]",
+  eyebrowColor: "text-[#7C1F4A]",
+  bodyColor: "text-[#453B4D]",
+  bodyColorMuted: "text-[#6B5F73]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#E8DCE3]",
+  cardRadius: "rounded-2xl",
+  cardTopBar: "bg-[#7C1F4A]",
+  badgeBg: "bg-[#7C1F4A]",
+  badgeText: "text-[#F0D78C]",
+  badgeRadius: "rounded-full",
+  iconBg: "bg-white",
+  iconText: "text-[#7C1F4A]",
+  iconShape: "rounded-full border-2 border-[#D4AF37]",
+  dividerColor: "divide-[#F3E8EE]",
+  proofIconBg: "bg-[#7C1F4A]",
+  proofIconText: "text-[#F0D78C]",
+  noteBg: "bg-[#FDF7FA]",
+  noteBorder: "border-[#E8DCE3]",
+  faqArticleStyle: false,
+};
+
 export interface EditorialPhoto {
   src: string;
   alt: string;
@@ -229,6 +259,12 @@ export const PHOTO_FINANCE_GPS: EditorialPhoto = { src: "https://images.unsplash
 export const PHOTO_LOA_CLES: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893512947-8bdc773ceb02?w=800&h=600&fit=crop", alt: "Remise des clés d'un véhicule" };
 export const PHOTO_VENTE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893467393-24bc37e8a117?w=800&h=600&fit=crop", alt: "Acheteur et vendeur inspectant un véhicule ensemble avant l'achat" };
 export const PHOTO_HISTORIQUE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1625047509248-ec889cbff17f?w=800&h=600&fit=crop", alt: "Inspection mécanique d'un moteur de véhicule" };
+
+/** Photo réelle pour Enchères — un marteau de commissaire-priseur, jamais une image de salle d'enchères d'une marque tierce. */
+export const PHOTO_ENCHERES_GAVEL: EditorialPhoto = { src: "https://images.unsplash.com/photo-1769029265788-d7921a103403?w=800&h=600&fit=crop", alt: "Marteau de commissaire-priseur, symbole de l'adjudication" };
+
+/** Photo réelle pour Carrosserie — pose d'un joint d'étanchéité sur un pare-brise, en lien direct avec le repère ADAS de la page. */
+export const PHOTO_CARROSSERIE_PAREBRISE: EditorialPhoto = { src: "https://images.unsplash.com/photo-1795165316908-4b6b9d1d8893?w=800&h=600&fit=crop", alt: "Technicien posant un joint d'étanchéité sur un pare-brise de véhicule" };
 
 /** Titre + paragraphe + une photo réelle (illustrative, pas celle d'un véhicule/garage précis) — module 1 "Pourquoi ce service est important". */
 export function EditorialIntro({
