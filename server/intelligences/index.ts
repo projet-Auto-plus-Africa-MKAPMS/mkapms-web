@@ -285,8 +285,8 @@ function empreinte(valeur: string | undefined): string {
  * Traduit la vérification testable de service.ts (`verifierProprieteConversation`)
  * en refus HTTP tRPC. La règle elle-même vit dans le service, pas ici.
  */
-async function exigerProprieteConversation(sessionId: number, userId: number): Promise<void> {
-  const verdict = await verifierProprieteConversation(sessionId, userId);
+async function exigerProprieteConversation(sessionId: number, userId: number, role: string | null): Promise<void> {
+  const verdict = await verifierProprieteConversation(sessionId, userId, role);
   if (!verdict.ok) {
     throw new TRPCError({
       code: verdict.motif === "Conversation introuvable." ? "NOT_FOUND" : "FORBIDDEN",
@@ -659,7 +659,7 @@ export const intelligencesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const suiviId = input.suiviId;
-      if (input.sessionId) await exigerProprieteConversation(input.sessionId, ctx.user.uid);
+      if (input.sessionId) await exigerProprieteConversation(input.sessionId, ctx.user.uid, ctx.user.role ?? null);
       if (suiviId) ouvrirSuivi(suiviId, ctx.user.uid);
       try {
         const pieces = [...(input.pieces ?? [])];
@@ -722,7 +722,7 @@ export const intelligencesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const userId = ctx.user?.uid ?? 0;
-      if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId);
+      if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
       const suiviId = input.suiviId;
       if (suiviId) ouvrirSuivi(suiviId, userId);
       try {
@@ -752,32 +752,34 @@ export const intelligencesRouter = router({
     langue: z.string().max(16).optional(),
   }).strict()).mutation(async ({ input, ctx }) => {
     const userId = ctx.user?.uid ?? 0;
-    if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId);
+    if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
     return enregistrerEchangeVocal({ ...input, userId });
   }),
 
-  conversations: pdgProcedure
+  conversations: protectedProcedure
     .input(z.object({ cote: z.enum(["direction", "public"]).default("direction") }).optional())
-    .query(({ input, ctx }) => sessions(input?.cote ?? "direction", 40, ctx.user?.uid ?? null)),
+    .query(({ input, ctx }) =>
+      sessions(ctx.user.role === "super_admin" ? (input?.cote ?? "direction") : "direction", 40, ctx.user.uid),
+    ),
 
-  fil: pdgProcedure
+  fil: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive() }))
     .query(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
       return messages(input.sessionId);
     }),
 
-  renommerConversation: pdgProcedure
+  renommerConversation: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive(), titre: z.string().min(1).max(180) }))
     .mutation(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
       return renommerConversation(input.sessionId, input.titre);
     }),
 
-  supprimerConversation: pdgProcedure
+  supprimerConversation: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
       return supprimerConversation(input.sessionId);
     }),
 

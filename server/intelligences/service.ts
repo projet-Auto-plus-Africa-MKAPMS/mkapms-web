@@ -150,9 +150,23 @@ async function contexteUtilisateur(input: {
  * ses filtres dans recherche-globale.ts, et aucune connaissance n'est inventée
  * si la base ne contient rien de pertinent.
  */
+/**
+ * Séparation des mémoires : la base de connaissances « pdg_uniquement » et la
+ * mémoire d'entreprise (memoriserTravail) restent au seul PDG ; un autre
+ * compte ne lit et n'alimente que sa propre mémoire.
+ */
+export function visibilitesConnaissancePour(role: string | null | undefined): string[] {
+  return role === "super_admin" ? ["interne", "pdg_uniquement"] : ["interne"];
+}
+
+export function alimenteMemoireEntreprise(role: string | null | undefined): boolean {
+  return role === "super_admin";
+}
+
 async function contexteMemoire(input: {
   question: string;
   userId?: number | null;
+  role?: string | null;
   sessionId: number;
 }): Promise<string[]> {
   if (!input.userId) return [];
@@ -167,7 +181,7 @@ async function contexteMemoire(input: {
       // Pas de mémoire d'entreprise ici : les conversations et préférences
       // sont strictement privées au compte connecté.
       sources: ["memoire", "conversation", "fichier", "connaissance"],
-      visibiliteConnaissance: ["interne", "pdg_uniquement"],
+      visibiliteConnaissance: visibilitesConnaissancePour(input.role),
       sessionId: input.sessionId,
       limit: 4,
       }),
@@ -473,9 +487,16 @@ export async function proprietaireSession(
 export async function verifierProprieteConversation(
   sessionId: number,
   userId: number,
+  role?: string | null,
 ): Promise<{ ok: boolean; motif: string }> {
   const proprietaire = await proprietaireSession(sessionId);
   if (!proprietaire) return { ok: false, motif: "Conversation introuvable." };
+  // Hors PDG, une conversation sans titulaire (publique, ancienne) n'est
+  // lisible par aucun compte : chaque compte ne voit que les siennes.
+  const strict = role !== undefined && role !== "super_admin";
+  if (strict && proprietaire.userId !== userId) {
+    return { ok: false, motif: "Cette conversation appartient à un autre compte." };
+  }
   if (proprietaire.userId !== null && proprietaire.userId !== userId) {
     return { ok: false, motif: "Cette conversation appartient à un autre compte." };
   }
@@ -741,7 +762,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
             countryCode: input.countryCode,
             sessionId,
           })),
-          ...(await contexteMemoire({ question, userId: input.userId, sessionId })),
+          ...(await contexteMemoire({ question, userId: input.userId, role: input.role, sessionId })),
           ...fichiersJoints,
         ]
       : [];
@@ -973,7 +994,8 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     if (r.ok) void nommerSiPremierEchange(sessionId, input.question, r.texte);
     // Mémoire des travaux : décisions, consignes et tâches réalisées avec le PDG enrichissent la mémoire
     // d'entreprise, sans geste de sa part (fonction « memoire_travail », allumée par défaut, éteignable).
-    if (r.ok) {
+    // Seuls les échanges du PDG l'alimentent : jamais ceux d'un client ou d'un employé.
+    if (r.ok && alimenteMemoireEntreprise(input.role)) {
       void memoriserTravail({
         sessionId,
         question: input.question,
