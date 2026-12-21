@@ -5,6 +5,7 @@ import MetaSEO from "../components/MetaSEO";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
 import { SmartLink, useReportNavigation } from "../lib/redirect";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 const CARROSSERIES = ["Citadine", "Berline", "SUV", "Break", "Monospace", "Cabriolet", "Coupé"];
 const ENERGIES = ["Essence", "Diesel", "Hybride", "Électrique", "GPL"];
@@ -147,6 +148,7 @@ export default function VoitureOccasion() {
           Faire reprendre mon véhicule
         </SmartLink>
       </div>
+      <VenteTrustSection />
     </div>
   );
 }

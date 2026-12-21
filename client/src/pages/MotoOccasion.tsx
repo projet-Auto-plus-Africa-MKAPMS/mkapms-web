@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Search, Bike } from "lucide-react";
 import MetaSEO from "../components/MetaSEO";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 const CATEGORIES = [
   { label: "Roadster", count: 850 }, { label: "Sportive", count: 620 }, { label: "Trail", count: 540 },
@@ -115,6 +116,7 @@ export default function MotoOccasion() {
           <Link key={m} to="/acheter/moto" className="rounded-full border border-[#E5E7EB] bg-white px-3 py-1.5 text-[10px] font-bold text-[#111] active:bg-red-600 active:text-white">{m}</Link>
         ))}</div>
       </div>
+      <VenteTrustSection />
     </div>
   );
 }
