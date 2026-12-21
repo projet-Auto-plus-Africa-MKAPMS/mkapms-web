@@ -11,6 +11,7 @@
  *  - direction (PDG seul) : contexte interne complet, commandes, code ;
  *  - public : assistant automobile, sans aucun accès interne.
  */
+import { isAdmin } from "@shared/roles.js";
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { inActions, inDomaines, inMessages, inSessions, inUsage } from "./schema.js";
@@ -156,7 +157,10 @@ async function contexteUtilisateur(input: {
  * compte ne lit et n'alimente que sa propre mémoire.
  */
 export function visibilitesConnaissancePour(role: string | null | undefined): string[] {
-  return role === "super_admin" ? ["interne", "pdg_uniquement"] : ["interne"];
+  if (role === "super_admin") return ["interne", "pdg_uniquement"];
+  // La base de connaissances est écrite par le PDG pour l'entreprise
+  // (architecture, règles, procédures) : jamais injectée chez un client.
+  return isAdmin(role) ? ["interne"] : [];
 }
 
 export function alimenteMemoireEntreprise(role: string | null | undefined): boolean {
@@ -180,7 +184,9 @@ async function contexteMemoire(input: {
       rechercherGlobale(input.question, input.userId, {
       // Pas de mémoire d'entreprise ici : les conversations et préférences
       // sont strictement privées au compte connecté.
-      sources: ["memoire", "conversation", "fichier", "connaissance"],
+      sources: visibilitesConnaissancePour(input.role).length
+        ? ["memoire", "conversation", "fichier", "connaissance"]
+        : ["memoire", "conversation", "fichier"],
       visibiliteConnaissance: visibilitesConnaissancePour(input.role),
       sessionId: input.sessionId,
       limit: 4,

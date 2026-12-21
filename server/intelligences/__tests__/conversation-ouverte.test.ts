@@ -38,8 +38,11 @@ async function main() {
   }
   // Séparation des mémoires : rien de la mémoire PDG pour un autre compte, et inversement.
   assert.deepEqual(visibilitesConnaissancePour("super_admin"), ["interne", "pdg_uniquement"]);
+  for (const role of ["admin", "employee"]) assert.deepEqual(visibilitesConnaissancePour(role), ["interne"], role);
+  for (const role of ["pro", "garage", "society", "user", "investisseur", null, undefined]) {
+    assert.deepEqual(visibilitesConnaissancePour(role), [], String(role));
+  }
   for (const role of ["admin", "employee", "pro", "garage", "user", null, undefined]) {
-    assert.ok(!visibilitesConnaissancePour(role).includes("pdg_uniquement"), String(role));
     assert.equal(alimenteMemoireEntreprise(role), false, String(role));
   }
   assert.equal(alimenteMemoireEntreprise("super_admin"), true);

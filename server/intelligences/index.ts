@@ -153,6 +153,7 @@ import {
   sessions,
   supprimerConversation,
   verifierProprieteConversation,
+  visibilitesConnaissancePour,
   verifierProprieteConversationPublique,
 } from "./service.js";
 import {
@@ -1570,14 +1571,16 @@ export const intelligencesRouter = router({
         projetId: z.number().int().nullable().optional(),
       }),
     )
-    .query(({ input, ctx }) =>
-      rechercherGlobale(input.q, ctx.user.uid, {
-        sources: input.sources as SourceRecherche[] | undefined,
-        visibiliteConnaissance: ctx.user.role === "super_admin" ? ["interne", "pdg_uniquement"] : ["interne"],
+    .query(({ input, ctx }) => {
+      const visibilites = visibilitesConnaissancePour(ctx.user.role);
+      const demandees = (input.sources ?? ["conversation", "memoire", "fichier", "connaissance"]) as SourceRecherche[];
+      return rechercherGlobale(input.q, ctx.user.uid, {
+        sources: visibilites.length ? demandees : demandees.filter((s) => s !== "connaissance"),
+        visibiliteConnaissance: visibilites,
         sessionId: input.sessionId,
         projetId: input.projetId,
-      }),
-    ),
+      });
+    }),
 
   ragRetrieve: pdgProcedure
     .input(z.object({ q: z.string().min(1).max(300) }))
