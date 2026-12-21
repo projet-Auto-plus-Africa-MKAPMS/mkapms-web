@@ -46,6 +46,34 @@ jobs:
       - name: Build complet (identique à railway.json)
         run: npm run build
 
+  # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
+  # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le
+  # contexte du compte, de l'univers et de la mémoire.
+  univers-ia:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: univers_test
+          POSTGRES_USER: univers_test
+          POSTGRES_PASSWORD: disposable_ci_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U univers_test -d univers_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://univers_test:disposable_ci_fixture@localhost:5432/univers_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run db:migrate
+      - name: Universe Registry complet (Context Engine de l'IA)
+        run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
+
   shop-knowledge:
     runs-on: ubuntu-latest
     services:

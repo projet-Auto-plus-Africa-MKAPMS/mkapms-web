@@ -27,7 +27,7 @@ interface Bulle {
   motif: string;
 }
 
-const ECRANS_DIRECTION = ["/admin", "/superadmin", "/intelligences", "/intelligence", "/comptabilite"];
+export const ECRANS_DIRECTION = ["/admin", "/superadmin", "/intelligences", "/intelligence", "/comptabilite"];
 
 export default function AssistantFlottant() {
   const { pathname } = useLocation();

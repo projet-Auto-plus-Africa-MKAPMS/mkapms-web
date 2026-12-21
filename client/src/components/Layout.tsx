@@ -17,7 +17,8 @@ import {
   Linkedin,
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
-import AssistantFlottant from "./AssistantFlottant";
+import AssistantFlottant, { ECRANS_DIRECTION } from "./AssistantFlottant";
+import BoutonIntelligences from "./BoutonIntelligences";
 import DomainSelector from "./DomainSelector";
 import { Logo } from "./Logo";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
@@ -84,6 +85,9 @@ function Header() {
   // Page d'accueil desktop : le header partagé cède la place au header premium
   // propre à Home (voir Home.tsx). Sur mobile/tablette il reste affiché partout.
   const isHome = pathname === "/";
+  // MKA.P-MS AI joignable depuis toutes les pages publiques et client ; les
+  // écrans de direction ont leur propre côté « direction ».
+  const iaVisible = !ECRANS_DIRECTION.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   return (
     <header
       className={`fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur ${isHome ? "lg:hidden" : ""}`}
@@ -119,6 +123,7 @@ function Header() {
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
           <DomainSelector />
           <CurrencySelect />
+          {iaVisible && <BoutonIntelligences code="entete_intelligences_ouvrir" />}
           <SupportWidget />
           <NotificationsBell />
           <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" className="btn-gold">
@@ -160,6 +165,7 @@ function Header() {
               - Icône invisible sur mkapms.pro et mkapms.site
               - Icône qui apparaît après 2-5s avec réseau lent (l'attente de
                 user est supprimée, l'icône est stable dès le premier rendu). */}
+          {iaVisible && <BoutonIntelligences code="entete_intelligences_ouvrir" />}
           <NotificationsBell />
           <SupportWidget />
           <button
