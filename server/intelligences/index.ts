@@ -767,7 +767,16 @@ export const intelligencesRouter = router({
     .input(z.object({ sessionId: z.number().int().positive() }))
     .query(async ({ input, ctx }) => {
       await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
-      return messages(input.sessionId);
+      const lignes = await messages(input.sessionId);
+      if (ctx.user.role === "super_admin") return lignes;
+      // Hors PDG : le contexte enregistré (connaissances, mémoire injectées,
+      // y compris avant la séparation des mémoires) ne ressort jamais ; seule
+      // la trace des outils appelés reste, pour afficher les étapes.
+      return lignes.map((m) => ({
+        ...m,
+        motif: m.motifPublic,
+        contexte: (m.contexte ?? []).filter((l) => l.startsWith("Outil appelé :")),
+      }));
     }),
 
   renommerConversation: protectedProcedure
