@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import { registre, univers, universDeRoute } from "../registre.js";
 import { rapportCouverture } from "../couverture.js";
-import { MOTEURS } from "../../../data/moteurs.js";
+import { MOTEURS, MOTEURS_TOTAL } from "../../../data/moteurs.js";
 import { resoudreContexte } from "../../contexte/service.js";
 
 let ok = 0;
@@ -29,13 +29,13 @@ function verif(nom: string, condition: boolean) {
 async function main() {
   // ── Universe Registry ──────────────────────────────────────────────
   const u = registre();
-  verif("registre() calcule sans exception (couverture des 94 moteurs vérifiée en interne)", u.length > 0);
+  verif("registre() calcule sans exception (couverture de tous les moteurs vérifiée en interne)", u.length > 0);
   verif("18 univers définis", u.length === 18);
 
   const moteursCouverts = new Set(u.flatMap((x) => x.engineIds));
   verif("tous les moteurs réels du catalogue sont couverts par un univers", MOTEURS.every((m) => moteursCouverts.has(m.moteur)));
   verif("aucun doublon : chaque moteur n'appartient qu'à un seul univers", moteursCouverts.size === MOTEURS.length);
-  verif("MOTEURS_TOTAL du générateur reste 94 (sinon mapping.ts est périmé)", MOTEURS.length === 94);
+  verif("mapping.ts couvre exactement les MOTEURS_TOTAL moteurs du générateur", MOTEURS.length === MOTEURS_TOTAL);
 
   const vtc = univers("vtc_taxi");
   verif("vtc_taxi existe (anomalie réelle : catégorie de facturation sans moteur)", vtc !== null);
@@ -54,14 +54,18 @@ async function main() {
   verif("paiements_finance statut REGISTERED_NOT_CONNECTED (aucun outil paiement réel)", paiements!.statut === "REGISTERED_NOT_CONNECTED");
 
   const infra = univers("plateforme_infrastructure");
-  verif("plateforme_infrastructure regroupe les 37 moteurs techniques", infra!.engineIds.length === 37);
+  verif("plateforme_infrastructure regroupe les 39 moteurs techniques", infra!.engineIds.length === 39);
   verif(
     // LOT IA02F : files.*/knowledge.search/rag.* (mémoire, RAG) sont des
     // capacités transversales réservées à super_admin (server/intelligences/
     // outils/familles/fichiers-rag.ts), légitimement infra — pas des outils
     // métier propres à un univers business.
-    "plateforme_infrastructure n'a que les outils de socle (test + mémoire/RAG transversaux), aucun outil métier",
-    infra!.outilsActifs.every((t) => t.startsWith("test.") || t.startsWith("files.") || t.startsWith("knowledge.") || t.startsWith("rag.")),
+    // Déploiement, santé, modération, recherche web : familles techniques
+    // transversales arrivées après ce lot, légitimement infra elles aussi.
+    "plateforme_infrastructure n'a que les outils de socle (test, mémoire/RAG, exploitation, API externes, recherche), aucun outil métier",
+    infra!.outilsActifs.every((t) =>
+      ["test.", "files.", "knowledge.", "rag.", "railway_deploiement.", "observabilite.", "api_externes.", "recherche."].some((f) => t.startsWith(f)),
+    ),
   );
 
   verif(
@@ -74,7 +78,7 @@ async function main() {
 
   // ── Intelligence Coverage ──────────────────────────────────────────
   const rapport = await rapportCouverture();
-  verif("rapportCouverture couvre 94/94 moteurs", rapport.moteurs.couvertsParUnUnivers === 94 && rapport.moteurs.total === 94);
+  verif("rapportCouverture couvre tous les moteurs", rapport.moteurs.couvertsParUnUnivers === MOTEURS_TOTAL && rapport.moteurs.total === MOTEURS_TOTAL);
   verif(
     "rapportCouverture : la somme des statuts égale le nombre d'univers",
     Object.values(rapport.univers.parStatut).reduce((a, b) => a + b, 0) === rapport.univers.total,

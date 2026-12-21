@@ -135,7 +135,12 @@ async function contexteUtilisateur(input: {
       ...(c.memoireProjetActif.length ? [`Mémoire du projet actif : ${c.memoireProjetActif.join(" | ")}`] : []),
     ];
   } catch (e) {
-    return [`Context Engine illisible : ${e instanceof Error ? e.message : "erreur inconnue"}.`];
+    const motif = e instanceof Error ? e.message : "erreur inconnue";
+    if (input.role !== "super_admin") {
+      console.error("[intelligences] Context Engine illisible :", motif);
+      return ["Contexte du compte momentanément indisponible."];
+    }
+    return [`Context Engine illisible : ${motif}.`];
   }
 }
 

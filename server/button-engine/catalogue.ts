@@ -301,6 +301,12 @@ export const ACTIONS_BOUTONS: readonly ActionBouton[] = [
     ecran: "/",
     genre: "formulaire",
   },
+  {
+    code: "entete_intelligences_ouvrir",
+    libelle: "Ouvrir MKA.P-MS AI (en-tête de toutes les pages)",
+    ecran: "/",
+    genre: "formulaire",
+  },
 
   // ── Livraison de véhicules et camions (Vehicle Delivery Engine) ────────
   // Entrées visibles vers le service : accueil, page livraison colis, location.

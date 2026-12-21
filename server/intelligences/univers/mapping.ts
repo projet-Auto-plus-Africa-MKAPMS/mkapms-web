@@ -265,6 +265,7 @@ export const MOTEUR_VERS_UNIVERS: Record<string, string> = {
   location_particulier: "marketplace_particulier",
   vo_engine: "marketplace_particulier",
   estimation: "marketplace_particulier",
+  product_page_engine: "marketplace_particulier",
 
   // ── Marketplace professionnel ──
   achat_pro: "marketplace_professionnel",
@@ -275,6 +276,7 @@ export const MOTEUR_VERS_UNIVERS: Record<string, string> = {
   vo: "marketplace_professionnel",
   vo_espaces: "marketplace_professionnel",
   vehicle_engine: "marketplace_professionnel",
+  order_engine: "marketplace_professionnel",
 
   // ── Garage & atelier ──
   garage: "garage_atelier",
@@ -332,6 +334,7 @@ export const MOTEUR_VERS_UNIVERS: Record<string, string> = {
   partner_engine: "partenaires_fournisseurs",
   proximity_engine: "partenaires_fournisseurs",
   supplier_engine: "partenaires_fournisseurs",
+  partner_outreach_engine: "partenaires_fournisseurs",
 
   // ── Investisseur ──
   investment: "investisseur",
@@ -348,6 +351,8 @@ export const MOTEUR_VERS_UNIVERS: Record<string, string> = {
   smart: "plateforme_infrastructure",
   permission: "plateforme_infrastructure",
   redirection: "plateforme_infrastructure",
+  frontier_os: "plateforme_infrastructure",
+  shop_link: "plateforme_infrastructure",
   boutons: "plateforme_infrastructure",
   auto_branchement: "plateforme_infrastructure",
   seo: "plateforme_infrastructure",
