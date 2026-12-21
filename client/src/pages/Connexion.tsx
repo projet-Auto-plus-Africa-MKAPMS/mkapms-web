@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth";
 import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
+import { departApplication } from "../lib/appVariant";
 
 declare global {
   interface Window {
@@ -27,10 +28,13 @@ export default function Connexion() {
 
   // Account Routing Engine : chaque compte revient dans son univers, pas
   // systématiquement sur l'espace particulier.
+  const allerAccueil = async (u: Parameters<typeof homePathForSession>[0]) => {
+    navigate((await departApplication()) ?? homePathForSession(u));
+  };
   const loginM = trpc.auth.login.useMutation({
     onSuccess: (r) => {
       login(r.token, r.user as any);
-      navigate(homePathForSession(r.user as any));
+      void allerAccueil(r.user as any);
     },
   });
   const registerM = trpc.auth.register.useMutation({
@@ -43,7 +47,7 @@ export default function Connexion() {
   const googleM = trpc.auth.googleLogin.useMutation({
     onSuccess: (r) => {
       login(r.token, r.user as any);
-      navigate(homePathForSession(r.user as any));
+      void allerAccueil(r.user as any);
     },
   });
   // Applications Android : Google refuse son bouton dans la WebView, la connexion passe par le navigateur du téléphone.
@@ -52,7 +56,7 @@ export default function Connexion() {
   const googleTicketM = trpc.auth.googleTicket.useMutation({
     onSuccess: (r) => {
       login(r.token, r.user as any);
-      navigate(homePathForSession(r.user as any));
+      void allerAccueil(r.user as any);
     },
   });
   const googleTicketCallback = useRef(googleTicketM.mutate);
