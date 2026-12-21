@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import {
   EditorialIntro, PedagogicalDocument, TrustProofTimeline, LocalReachNote,
-  EditorialFaq, EditorialPageEnd,
+  EditorialFaq, EditorialPageEnd, THEME_ADMINISTRATIF,
 } from "./blocks";
 
 export default function CarteGriseTrustSection() {
@@ -36,6 +36,7 @@ export default function CarteGriseTrustSection() {
           "MKA.P-MS (ou une agence partenaire habilitée SIV) peut vous accompagner pour constituer et transmettre votre dossier, mais ne délivre jamais lui-même le titre : seule l'administration (via le SIV) immatricule officiellement un véhicule.",
         ]}
         photo={{ src: "/hero/car_hero_1.jpg", alt: "Véhicule dont le dossier d'immatriculation est en cours de traitement" }}
+        theme={THEME_ADMINISTRATIF}
       />
 
       <PedagogicalDocument
@@ -48,6 +49,7 @@ export default function CarteGriseTrustSection() {
           { icon: Globe2, label: "Taxe CO2 / malus écologique", detail: "S'applique selon les émissions du véhicule (neuf ou importé) — montant fixé par la réglementation en vigueur." },
           { icon: FileCheck2, label: "Taxe de gestion et d'acheminement", detail: "Frais fixes de traitement administratif du dossier et d'envoi du certificat." },
         ]}
+        theme={THEME_ADMINISTRATIF}
       />
 
       <TrustProofTimeline
@@ -58,11 +60,13 @@ export default function CarteGriseTrustSection() {
           { icon: Clock3, phase: "Pendant", title: "Vérification et transmission", description: "Les documents sont vérifiés avant transmission à l'administration ; un document manquant ou non conforme est signalé avant tout envoi, pour éviter un rejet du dossier." },
           { icon: Lock, phase: "Après", title: "Suivi et confidentialité", description: "Le dossier reste suivable à chaque étape jusqu'à réception du titre. Les documents transmis (identité, domicile, véhicule) restent confidentiels et ne sont utilisés que pour cette démarche." },
         ]}
+        theme={THEME_ADMINISTRATIF}
       />
 
       <LocalReachNote
         title="Des règles qui dépendent de votre pays"
         paragraph="Les démarches d'immatriculation, les documents exigés et les taxes applicables sont propres à chaque pays (et, en France, à chaque région). MKA.P-MS adapte l'accompagnement à votre situation déclarée, mais ne remplace jamais l'administration compétente de votre pays de résidence."
+        theme={THEME_ADMINISTRATIF}
       />
 
       <EditorialFaq
@@ -73,6 +77,7 @@ export default function CarteGriseTrustSection() {
           { question: "Mes documents sont-ils transmis à d'autres fins ?", answer: "Non. Les pièces fournies (identité, domicile, véhicule) ne servent qu'au traitement de la démarche demandée." },
           { question: "Et si je suis à l'étranger ou que mon véhicule vient de l'étranger ?", answer: "Les démarches et documents exigés diffèrent selon le pays d'origine du véhicule ou de résidence du titulaire — la démarche « Véhicule importé » du catalogue détaille les cas particuliers plutôt qu'une règle générale qui ne s'appliquerait pas à votre situation." },
         ]}
+        theme={THEME_ADMINISTRATIF}
       />
     </EditorialPageEnd>
   );
