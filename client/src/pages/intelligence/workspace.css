@@ -193,3 +193,19 @@
    jamais confondue avec la réponse du moteur ci-dessus. */
 .alhud-live-conversation [role=log]>.alhud-message[data-role=moi]{max-width:min(88%,900px)!important;margin-left:auto!important}
 .alhud-live-conversation [role=log]>.alhud-message[data-role=moi]>div:first-child{background:#eaf4ff!important;border:1px solid #cfe6fc!important;border-radius:18px!important;padding:12px 16px!important;border-left:3px solid #1683ef!important}
+
+/* Saisie AL-HUDHUD·M (demande PDG 22/12, modèle : cadre Devin) : grand cadre qui
+   s'agrandit avec le texte, fenêtres de réglage toujours dans l'écran, dictée
+   affichée comme un message vocal (onde bleue, chrono, stop, envoi). */
+.alhud-composer{position:relative}
+.alhud-composer-input{min-height:88px!important;padding:10px 12px!important;font-size:16px!important;line-height:1.45}
+.alhud-composer-popover{position:absolute;left:8px;right:8px;bottom:calc(100% + 8px);z-index:30;margin-left:auto;max-width:22rem;max-height:min(60dvh,420px);overflow-y:auto;overscroll-behavior:contain;padding:12px;border:1px solid rgb(0 0 0/.1);border-radius:18px;background:#fff;box-shadow:0 18px 48px rgb(15 23 42/.18)}
+.alhud-attachment-menu{max-width:calc(100vw - 32px)}
+.alhud-recording-wave{flex:1;min-width:0;height:36px;justify-content:flex-start;gap:3px;overflow:hidden;padding:0 4px;background:transparent!important;box-shadow:none!important}
+.alhud-recording-wave span{flex:0 0 3px;height:4px!important;border-radius:2px;background:#1683ef!important;animation:none!important;transform:scaleY(calc(1 + var(--niveau,0) * 5));scale:none!important;transition:transform 90ms linear}
+.alhud-recording-wave span:nth-child(3n){transform:scaleY(calc(1 + var(--niveau,0) * 3))}
+.alhud-recording-wave span:nth-child(4n+1){transform:scaleY(calc(1.5 + var(--niveau,0) * 6))}
+.alhud-recording-wave span:nth-child(5n+2){transform:scaleY(calc(1 + var(--niveau,0) * 4))}
+.alhud-recording-wave.ecriture span{opacity:.45}
+.alhud-recording-time{flex:none;min-width:40px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;color:#4b5563}
+.alhud-composer-action.alhud-composer-stop{background:#fde8e8;color:#e11d48}

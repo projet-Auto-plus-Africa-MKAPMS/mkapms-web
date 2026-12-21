@@ -324,3 +324,108 @@ export function startDictation(
     },
   };
 }
+
+export interface WholeRecording {
+  /** Arrête le micro et rend l'enregistrement complet (null si rien d'audible). */
+  stop: () => Promise<{ blob: Blob; format: RecordedAudioFormat } | null>;
+  /** Arrête le micro et jette l'enregistrement. */
+  cancel: () => void;
+}
+
+export function supportsWholeRecording(): boolean {
+  return typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
+}
+
+/**
+ * Dictée « comme un message vocal » : un seul enregistrement continu tant que
+ * le micro est ouvert, transcrit en une fois à l'arrêt. Contrairement à la
+ * reconnaissance du navigateur, rien ne se perd entre deux pauses.
+ * `onLevel` reçoit le niveau du micro (0 à 1) pour animer l'onde.
+ */
+export async function startWholeRecording(handlers: {
+  onLevel?: (niveau: number) => void;
+  onError: (message: string) => void;
+}): Promise<WholeRecording | null> {
+  if (!supportsWholeRecording()) return null;
+  const mimeType = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm"].find((c) => MediaRecorder.isTypeSupported(c));
+  if (!mimeType) return null;
+
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch {
+    handlers.onError("Micro bloqué : autorisez le microphone dans les réglages du navigateur, puis réessayez.");
+    return null;
+  }
+
+  const format: RecordedAudioFormat = mimeType.includes("mp4") ? "mp4" : "webm";
+  const parts: Blob[] = [];
+  let aParle = false;
+  let audioContext: AudioContext | null = null;
+  let meterTimer: ReturnType<typeof setInterval> | null = null;
+
+  try {
+    const Context = window.AudioContext ?? (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (Context) {
+      audioContext = new Context();
+      if (audioContext.state === "suspended") await audioContext.resume();
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 512;
+      audioContext.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      meterTimer = setInterval(() => {
+        analyser.getByteTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) {
+          const v = (sample - 128) / 128;
+          energy += v * v;
+        }
+        const rms = Math.sqrt(energy / samples.length);
+        if (rms > 0.012) aParle = true;
+        handlers.onLevel?.(Math.min(1, rms * 6));
+      }, 80);
+    } else {
+      aParle = true;
+    }
+  } catch {
+    aParle = true;
+  }
+
+  const liberer = () => {
+    if (meterTimer) clearInterval(meterTimer);
+    stream.getTracks().forEach((t) => t.stop());
+    void audioContext?.close().catch(() => undefined);
+  };
+
+  let recorder: MediaRecorder;
+  try {
+    recorder = new MediaRecorder(stream, { mimeType });
+    recorder.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+    recorder.start(1000);
+  } catch {
+    liberer();
+    handlers.onError("Le microphone n’a pas pu démarrer sur cet appareil.");
+    return null;
+  }
+
+  let termine = false;
+  const arreter = () => new Promise<void>((resolve) => {
+    if (termine || recorder.state === "inactive") { resolve(); return; }
+    termine = true;
+    recorder.onstop = () => resolve();
+    try { recorder.stop(); } catch { resolve(); }
+  });
+
+  return {
+    stop: async () => {
+      await arreter();
+      liberer();
+      const blob = new Blob(parts, { type: mimeType });
+      return aParle && blob.size >= 16 ? { blob, format } : null;
+    },
+    cancel: () => {
+      parts.length = 0;
+      void arreter().then(liberer);
+    },
+  };
+}
