@@ -23492,11 +23492,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vendre"
         ],
-        "cliquables": 49,
+        "cliquables": 46,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 289,
-        "mots": 1606
+        "textes": 273,
+        "mots": 1530
       },
       {
         "fichier": "client/src/pages/depot-annonce/AnalyseIA.tsx",

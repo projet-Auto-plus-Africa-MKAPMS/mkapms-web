@@ -1,3 +1,4 @@
+import SellerGuide from "./SellerGuide";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
@@ -1119,113 +1120,11 @@ export default function Vendre() {
           </div>
         </div>
 
-        {/* ── DEUX CARTES : Déposer / Estimer ── */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto -mt-6 relative z-10">
-          <div className="grid md:grid-cols-2 gap-4 md:gap-6">
-            {/* Carte Déposer */}
-            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-lg">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4AF37]/10">
-                  <Upload size={22} className="text-[#D4AF37]" />
-                </div>
-                <h2 className="text-lg font-extrabold text-[#111]">DÉPOSER MON ANNONCE</h2>
-              </div>
-              <p className="text-sm text-[#6B7280] mb-4">
-                Déposez gratuitement votre annonce et vendez votre véhicule rapidement.
-              </p>
-              <ul className="space-y-2 mb-5">
-                {["4 photos gratuites incluses", "Publication rapide", "Visibilité maximale", "Messagerie sécurisée"].map((t) => (
-                  <li key={t} className="flex items-center gap-2 text-sm text-[#374151]">
-                    <CheckCircle size={14} className="text-green-500 shrink-0" /> {t}
-                  </li>
-                ))}
-              </ul>
-              <button
-                className="w-full rounded-xl bg-[#D4AF37] py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#C5A028] transition"
-                onClick={() => {
-                  if (!user) { navigate("/connexion"); return; }
-                  setMode("deposit");
-                  setStep(1);
-                }}
-              >
-                Déposer mon annonce gratuite
-                <span className="block text-[10px] font-normal mt-0.5 text-white/70">Particuliers · 4 photos incluses</span>
-              </button>
-            </div>
-
-            {/* Carte Estimer */}
-            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-lg">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4AF37]/10">
-                  <Car size={22} className="text-[#D4AF37]" />
-                </div>
-                <h2 className="text-lg font-extrabold text-[#111]">ESTIMER MON VÉHICULE</h2>
-              </div>
-              <p className="text-sm text-[#6B7280] mb-4">
-                Obtenez une estimation gratuite de la valeur de votre véhicule.
-              </p>
-              <ul className="space-y-2 mb-5">
-                {["Estimation précise et gratuite", "Basée sur le marché actuel", "Sans engagement"].map((t) => (
-                  <li key={t} className="flex items-center gap-2 text-sm text-[#374151]">
-                    <CheckCircle size={14} className="text-green-500 shrink-0" /> {t}
-                  </li>
-                ))}
-              </ul>
-              <button
-                className="w-full rounded-xl border-2 border-[#D4AF37] py-3.5 text-sm font-bold text-[#D4AF37] hover:bg-[#FFFBEB] transition"
-                onClick={() => {
-                  if (!user) { navigate("/connexion"); return; }
-                  setMode("deposit");
-                  setStep(1);
-                }}
-              >
-                Estimer mon véhicule
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* ── COMMENT ÇA MARCHE ? ── */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto mt-10">
-          <h2 className="text-xl font-extrabold text-[#111] text-center mb-6">COMMENT ÇA MARCHE ?</h2>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { num: 1, title: "Déposez votre annonce", desc: "Remplissez les informations et ajoutez jusqu'à 4 photos gratuites.", color: "#D4AF37" },
-              { num: 2, title: "Nous vérifions", desc: "Votre annonce est vérifiée et mise en ligne rapidement.", color: "#D4AF37" },
-              { num: 3, title: "Recevez des offres", desc: "Les acheteurs vous contactent directement via la plateforme.", color: "#D4AF37" },
-              { num: 4, title: "Vendez en sécurité", desc: "Finalisez la vente en toute simplicité et en toute sécurité.", color: "#D4AF37" },
-            ].map((s) => (
-              <div key={s.num} className="text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full text-white font-bold text-lg" style={{ backgroundColor: s.color }}>{s.num}</div>
-                <h3 className="mt-3 text-sm font-bold text-[#111]">{s.title}</h3>
-                <p className="mt-1 text-xs text-[#6B7280] leading-relaxed">{s.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ── CTA FINAL ── */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto mt-10 mb-10">
-          <div className="rounded-2xl bg-[#111] p-6 md:p-8 text-center">
-            <h2 className="text-lg md:text-xl font-extrabold text-white">
-              PRÊT À VENDRE VOTRE VÉHICULE ?
-            </h2>
-            <p className="mt-2 text-sm text-white/60 max-w-md mx-auto">
-              Rejoignez la marketplace automobile la plus fiable et sécurisée.
-            </p>
-            <button
-              className="mt-5 rounded-xl bg-[#D4AF37] px-8 py-3.5 text-sm font-bold text-white shadow-lg hover:bg-[#C5A028] transition"
-              onClick={() => {
-                if (!user) { navigate("/connexion"); return; }
-                setMode("deposit");
-                setStep(1);
-              }}
-            >
-              Déposer mon annonce gratuite
-              <span className="block text-[10px] font-normal mt-0.5 text-white/70">Particuliers · 4 photos incluses</span>
-            </button>
-          </div>
-        </div>
+        <SellerGuide onDeposit={() => {
+          if (!user) { navigate("/connexion"); return; }
+          setMode("deposit");
+          setStep(1);
+        }} />
       </div>
     );
   }
