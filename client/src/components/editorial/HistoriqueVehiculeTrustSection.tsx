@@ -6,6 +6,7 @@ import {
   EditorialFaq,
   EditorialPageEnd,
   THEME_SHOWROOM,
+  PHOTO_HISTORIQUE_INSPECTION,
   type EditorialTheme,
 } from "./blocks";
 
@@ -19,7 +20,7 @@ export default function HistoriqueVehiculeTrustSection({ theme = THEME_SHOWROOM 
           "Un rapport d'historique s'appuie sur ce qui a été déclaré ou enregistré : contrôles techniques passés, sinistres remontés aux assureurs, kilométrages relevés. Un sinistre réparé en dehors de ces circuits, ou jamais déclaré, n'apparaît dans aucun rapport — d'où l'intérêt de toujours compléter ce type de vérification par un examen physique du véhicule.",
           "Le vol et le gage ne font partie d'aucun champ vérifié par ce rapport aujourd'hui : une demande reste en attente de traitement jusqu'à son établissement, jamais affichée comme un résultat déjà disponible. Le service public gratuit Histovec (ministère de l'Intérieur) reste la référence officielle pour un véhicule immatriculé en France, à consulter en complément.",
         ]}
-        photo={{ src: "/hero/car_hero_3.jpg", alt: "Vérification de l'historique d'un véhicule" }}
+        photo={PHOTO_HISTORIQUE_INSPECTION}
         theme={theme}
       />
 

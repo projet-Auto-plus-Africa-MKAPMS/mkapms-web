@@ -224,6 +224,12 @@ export const PHOTO_DEMARCHE_DOSSIER: EditorialPhoto = { src: "https://images.uns
 export const PHOTO_DEMARCHE_PLAQUE: EditorialPhoto = { src: "https://images.unsplash.com/photo-1682038841141-3a2013f7938c?w=800&h=600&fit=crop", alt: "Plaque d'immatriculation de véhicule" };
 export const PHOTO_DEMARCHE_IMPORT: EditorialPhoto = { src: "https://images.unsplash.com/photo-1774929104311-23cbc0d9c1ca?w=800&h=600&fit=crop", alt: "Véhicules au port, contexte d'importation" };
 
+/** Photos réelles pour les familles Finance+ et Vente/Achat — une par sujet, jamais recyclées entre composants. */
+export const PHOTO_FINANCE_GPS: EditorialPhoto = { src: "https://images.unsplash.com/photo-1634743556192-d19f0c69ff3a?w=800&h=600&fit=crop", alt: "Boîtier de géolocalisation sur le tableau de bord d'un véhicule" };
+export const PHOTO_LOA_CLES: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893512947-8bdc773ceb02?w=800&h=600&fit=crop", alt: "Remise des clés d'un véhicule" };
+export const PHOTO_VENTE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1727893467393-24bc37e8a117?w=800&h=600&fit=crop", alt: "Acheteur et vendeur inspectant un véhicule ensemble avant l'achat" };
+export const PHOTO_HISTORIQUE_INSPECTION: EditorialPhoto = { src: "https://images.unsplash.com/photo-1625047509248-ec889cbff17f?w=800&h=600&fit=crop", alt: "Inspection mécanique d'un moteur de véhicule" };
+
 /** Titre + paragraphe + une photo réelle (illustrative, pas celle d'un véhicule/garage précis) — module 1 "Pourquoi ce service est important". */
 export function EditorialIntro({
   eyebrow, title, paragraphs, photo, reverse = false, theme = THEME_ATELIER,

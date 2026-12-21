@@ -7,6 +7,7 @@ import {
   EditorialFaq,
   EditorialPageEnd,
   THEME_FINANCE,
+  PHOTO_FINANCE_GPS,
   type EditorialTheme,
 } from "./blocks";
 
@@ -20,7 +21,7 @@ export default function GarantieSecuriteTrustSection({ theme = THEME_FINANCE }: 
           "La garantie sécurité ne s'applique qu'aux contrats qui la prévoient explicitement — une LOA ou un paiement fractionné avec engagement de plusieurs échéances. Elle ne s'active jamais silencieusement sur une location courte, un achat comptant ou une visite.",
           "Son rôle est précis : permettre de localiser le véhicule financé en cas de défaut de paiement caractérisé, pour protéger le financement en cours — pas de suivre les déplacements quotidiens de la personne qui conduit. La localisation d'un véhicule lié à un contrat est une donnée encadrée par le RGPD dès lors qu'elle peut être rattachée à une personne identifiée : c'est pourquoi cette fonction est annoncée ici clairement, plutôt que d'être une mention discrète au bas d'un contrat.",
         ]}
-        photo={{ src: "/hero/car_hero_2.jpg", alt: "Véhicule financé par un contrat avec garantie de sécurité" }}
+        photo={PHOTO_FINANCE_GPS}
         theme={theme}
       />
 
