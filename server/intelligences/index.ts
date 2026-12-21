@@ -427,6 +427,7 @@ export const intelligencesRouter = router({
         // ne débloque aucun outil derrière (politique.ts), seule la vision
         // (lecture d'image) fonctionne pour lui.
         images: z.array(z.string().max(8_000_000)).max(4).optional(),
+        photoPiece: z.boolean().optional(),
       }),
     )
     .mutation(({ input, ctx }) =>
@@ -441,6 +442,8 @@ export const intelligencesRouter = router({
         langue: input.langue ?? "fr",
         countryCode: input.countryCode ?? null,
         images: input.images,
+        photoPiece: input.photoPiece === true && input.images?.length === 1 &&
+          /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(input.images[0]),
       }),
     ),
 

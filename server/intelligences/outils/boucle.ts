@@ -62,6 +62,7 @@ export interface EntreeBoucle {
   message: string;
   /** Images en data URI jointes au message d'origine (voir provider.ts) — jamais réattachées après le premier tour, l'historique les porte ensuite. */
   images?: string[];
+  photoPiece?: boolean;
   /** Préférence PDG d'intensité de réflexion (voir provider.ts, reasoningEffortPrefere). */
   reasoningEffortPrefere?: string;
   /** Choix manuel explicite de modèle (voir provider.ts, MODELES_SELECTIONNABLES/modelePrefere). Absent = automatique. */
@@ -141,7 +142,9 @@ export async function executerAvecOutils(
       systeme: input.systeme,
       message: input.message,
       images: input.images,
-      historique,
+      // Pour la photo du catalogue, laisser l’adaptateur construire le message
+      // multimodal. L’historique initial brut ne contient que le texte.
+      historique: input.photoPiece && input.images?.length && iteration === 1 ? undefined : historique,
       outils: outils.length > 0 ? outils : undefined,
       sortieStructuree: input.sortieStructuree,
       confidentialite: input.confidentialite,

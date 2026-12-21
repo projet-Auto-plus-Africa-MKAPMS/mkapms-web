@@ -400,6 +400,7 @@ export interface DemandeInput {
   langue?: string | null;
   /** Photos/documents joints en data URI — voir provider.ts pour la limite réelle (4). */
   images?: string[];
+  photoPiece?: boolean;
   /** Fichiers privés déjà déposés dans le RAG, explicitement joints à ce tour. */
   fichierIds?: number[];
   /**
@@ -865,7 +866,8 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
         .join("\n\n"),
       message,
       images: input.images,
-      outilsProposes: OUTILS_PUBLICS,
+      photoPiece: input.photoPiece,
+      outilsProposes: input.photoPiece ? [] : OUTILS_PUBLICS,
       conversationOuverte: true,
       // Côté public la question peut contenir des éléments personnels : le niveau
       // déclaré est plus strict, et la Fabrique Intelligence peut donc refuser un fournisseur.
