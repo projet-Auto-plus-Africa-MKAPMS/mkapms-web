@@ -8981,7 +8981,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "bouton_sans_action",
-        "detail": "« Simulation indisponible » client/src/pages/finance/LOAFinance.tsx:11"
+        "detail": "« Simulation indisponible » client/src/pages/finance/LOAFinance.tsx:13"
       },
       {
         "genre": "dependance_non_declaree",

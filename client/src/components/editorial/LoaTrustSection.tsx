@@ -5,9 +5,11 @@ import {
   LocalReachNote,
   EditorialFaq,
   EditorialPageEnd,
+  THEME_ATELIER,
+  type EditorialTheme,
 } from "./blocks";
 
-export default function LoaTrustSection() {
+export default function LoaTrustSection({ theme = THEME_ATELIER }: { theme?: EditorialTheme } = {}) {
   return (
     <EditorialPageEnd>
       <EditorialIntro
@@ -18,6 +20,7 @@ export default function LoaTrustSection() {
           "Ce prix de rachat correspond à ce qu'on appelle la valeur résiduelle du véhicule. Il est connu dès le départ, pas négocié à la fin — c'est ce qui permet de comparer sereinement une offre LOA à une autre.",
         ]}
         photo={{ src: "/hero/car_hero_1.jpg", alt: "Véhicule proposé en location avec option d'achat" }}
+        theme={theme}
       />
 
       <PedagogicalDocument
@@ -30,11 +33,13 @@ export default function LoaTrustSection() {
           { icon: TrendingDown, label: "Valeur résiduelle", detail: "Le prix de rachat en fin de LOA. Plus l'apport et les mensualités sont élevés, plus cette valeur résiduelle est basse — et inversement." },
           { icon: FileText, label: "Kilométrage contractuel", detail: "Un forfait annuel fixé au contrat : le dépasser a un coût, prévu dès la signature, jamais découvert après coup." },
         ]}
+        theme={theme}
       />
 
       <LocalReachNote
         title="Simulation personnalisée : pas encore disponible en ligne"
         paragraph="Le calcul d'une mensualité LOA dépend de l'apport, de la durée, du kilométrage annuel et du véhicule choisi. MKA.P-MS ne propose pas encore de simulateur personnalisé chiffrant une offre réelle : les exemples affichés sur cette page sont indicatifs et non contractuels. Contactez-nous pour obtenir une offre réelle, établie pour votre situation."
+        theme={theme}
       />
 
       <EditorialFaq
@@ -45,6 +50,7 @@ export default function LoaTrustSection() {
           { question: "Que se passe-t-il si je dépasse le kilométrage prévu ?", answer: "Un coût au kilomètre supplémentaire s'applique, précisé dans le contrat dès la signature — jamais improvisé à la restitution." },
           { question: "Puis-je résilier avant la fin du contrat ?", answer: "Une résiliation anticipée reste possible sous conditions, généralement avec une indemnité : à vérifier précisément dans les conditions de l'offre réelle proposée." },
         ]}
+        theme={theme}
       />
     </EditorialPageEnd>
   );
