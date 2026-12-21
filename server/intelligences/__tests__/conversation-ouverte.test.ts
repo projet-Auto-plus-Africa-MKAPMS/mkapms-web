@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { roleDispense, type DemandeCapacite } from "../routeur.js";
 import { executerAvecOutils, type JournaliserFn, type RouterFn } from "../outils/boucle.js";
+import { alimenteMemoireEntreprise, visibilitesConnaissancePour } from "../service.js";
 
 const JOURNAL_MUET: JournaliserFn = async () => {};
 
@@ -35,6 +36,16 @@ async function main() {
     assert.equal(recues.at(-1)?.conversationOuverte, ouverte);
     assert.equal(recues.at(-1)?.role, "user");
   }
+  // Séparation des mémoires : rien de la mémoire PDG pour un autre compte, et inversement.
+  assert.deepEqual(visibilitesConnaissancePour("super_admin"), ["interne", "pdg_uniquement"]);
+  for (const role of ["admin", "employee"]) assert.deepEqual(visibilitesConnaissancePour(role), ["interne"], role);
+  for (const role of ["pro", "garage", "society", "user", "investisseur", null, undefined]) {
+    assert.deepEqual(visibilitesConnaissancePour(role), [], String(role));
+  }
+  for (const role of ["admin", "employee", "pro", "garage", "user", null, undefined]) {
+    assert.equal(alimenteMemoireEntreprise(role), false, String(role));
+  }
+  assert.equal(alimenteMemoireEntreprise("super_admin"), true);
   console.log("conversation-ouverte : OK");
 }
 

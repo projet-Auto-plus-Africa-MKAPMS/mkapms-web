@@ -153,6 +153,7 @@ import {
   sessions,
   supprimerConversation,
   verifierProprieteConversation,
+  visibilitesConnaissancePour,
   verifierProprieteConversationPublique,
 } from "./service.js";
 import {
@@ -285,8 +286,8 @@ function empreinte(valeur: string | undefined): string {
  * Traduit la vérification testable de service.ts (`verifierProprieteConversation`)
  * en refus HTTP tRPC. La règle elle-même vit dans le service, pas ici.
  */
-async function exigerProprieteConversation(sessionId: number, userId: number): Promise<void> {
-  const verdict = await verifierProprieteConversation(sessionId, userId);
+async function exigerProprieteConversation(sessionId: number, userId: number, role: string | null): Promise<void> {
+  const verdict = await verifierProprieteConversation(sessionId, userId, role);
   if (!verdict.ok) {
     throw new TRPCError({
       code: verdict.motif === "Conversation introuvable." ? "NOT_FOUND" : "FORBIDDEN",
@@ -659,7 +660,7 @@ export const intelligencesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const suiviId = input.suiviId;
-      if (input.sessionId) await exigerProprieteConversation(input.sessionId, ctx.user.uid);
+      if (input.sessionId) await exigerProprieteConversation(input.sessionId, ctx.user.uid, ctx.user.role ?? null);
       if (suiviId) ouvrirSuivi(suiviId, ctx.user.uid);
       try {
         const pieces = [...(input.pieces ?? [])];
@@ -722,7 +723,7 @@ export const intelligencesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const userId = ctx.user?.uid ?? 0;
-      if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId);
+      if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
       const suiviId = input.suiviId;
       if (suiviId) ouvrirSuivi(suiviId, userId);
       try {
@@ -752,32 +753,43 @@ export const intelligencesRouter = router({
     langue: z.string().max(16).optional(),
   }).strict()).mutation(async ({ input, ctx }) => {
     const userId = ctx.user?.uid ?? 0;
-    if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId);
+    if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
     return enregistrerEchangeVocal({ ...input, userId });
   }),
 
-  conversations: pdgProcedure
+  conversations: protectedProcedure
     .input(z.object({ cote: z.enum(["direction", "public"]).default("direction") }).optional())
-    .query(({ input, ctx }) => sessions(input?.cote ?? "direction", 40, ctx.user?.uid ?? null)),
+    .query(({ input, ctx }) =>
+      sessions(ctx.user.role === "super_admin" ? (input?.cote ?? "direction") : "direction", 40, ctx.user.uid),
+    ),
 
-  fil: pdgProcedure
+  fil: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive() }))
     .query(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
-      return messages(input.sessionId);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
+      const lignes = await messages(input.sessionId);
+      if (ctx.user.role === "super_admin") return lignes;
+      // Hors PDG : le contexte enregistré (connaissances, mémoire injectées,
+      // y compris avant la séparation des mémoires) ne ressort jamais ; seule
+      // la trace des outils appelés reste, pour afficher les étapes.
+      return lignes.map((m) => ({
+        ...m,
+        motif: m.motifPublic,
+        contexte: (m.contexte ?? []).filter((l) => l.startsWith("Outil appelé :")),
+      }));
     }),
 
-  renommerConversation: pdgProcedure
+  renommerConversation: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive(), titre: z.string().min(1).max(180) }))
     .mutation(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
       return renommerConversation(input.sessionId, input.titre);
     }),
 
-  supprimerConversation: pdgProcedure
+  supprimerConversation: protectedProcedure
     .input(z.object({ sessionId: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
-      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0);
+      await exigerProprieteConversation(input.sessionId, ctx.user?.uid ?? 0, ctx.user?.role ?? null);
       return supprimerConversation(input.sessionId);
     }),
 
@@ -1568,14 +1580,16 @@ export const intelligencesRouter = router({
         projetId: z.number().int().nullable().optional(),
       }),
     )
-    .query(({ input, ctx }) =>
-      rechercherGlobale(input.q, ctx.user.uid, {
-        sources: input.sources as SourceRecherche[] | undefined,
-        visibiliteConnaissance: ctx.user.role === "super_admin" ? ["interne", "pdg_uniquement"] : ["interne"],
+    .query(({ input, ctx }) => {
+      const visibilites = visibilitesConnaissancePour(ctx.user.role);
+      const demandees = (input.sources ?? ["conversation", "memoire", "fichier", "connaissance"]) as SourceRecherche[];
+      return rechercherGlobale(input.q, ctx.user.uid, {
+        sources: visibilites.length ? demandees : demandees.filter((s) => s !== "connaissance"),
+        visibiliteConnaissance: visibilites,
         sessionId: input.sessionId,
         projetId: input.projetId,
-      }),
-    ),
+      });
+    }),
 
   ragRetrieve: pdgProcedure
     .input(z.object({ q: z.string().min(1).max(300) }))

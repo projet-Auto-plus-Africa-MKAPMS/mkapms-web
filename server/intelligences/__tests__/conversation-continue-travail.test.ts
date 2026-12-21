@@ -22,7 +22,7 @@ test("routeur : la conversation reçue est vérifiée (propriétaire) puis trans
   const routeur = lire("server/intelligences/index.ts");
   const mission = routeur.slice(routeur.indexOf("lancerMission:"), routeur.indexOf("progressionMission: pdgProcedure"));
   assert.match(mission, /sessionId: z\.number\(\)\.int\(\)\.positive\(\)\.nullable\(\)\.optional\(\)/);
-  assert.match(mission, /exigerProprieteConversation\(input\.sessionId, ctx\.user\.uid\)/);
+  assert.match(mission, /exigerProprieteConversation\(input\.sessionId, ctx\.user\.uid, ctx\.user\.role \?\? null\)/);
   assert.match(mission, /sessionId: input\.sessionId \?\? null/);
 });
 
