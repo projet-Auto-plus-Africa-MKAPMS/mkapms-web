@@ -1,3 +1,4 @@
+import SearchGuide from "./SearchGuide";
 import { ProfileSwitch, SearchAccess, serviceGroups } from "./SearchAccess";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
@@ -64,7 +65,7 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "s-depot", titre: "Deposer une annonce", description: "Publier votre vehicule a la vente sur MKA.P-MS", category: "services", to: "/vendre", icon: Car, priority: 3 },
   { id: "s-estim", titre: "Estimer mon vehicule", description: "Estimation gratuite de la valeur de votre vehicule", category: "services", to: "/acheter/estimation", icon: Star, priority: 3 },
   { id: "s-cg", titre: "Carte grise", description: "Faire votre carte grise en ligne — demarches simplifiees", category: "services", to: "/carte-grise", icon: FileText, priority: 3 },
-  { id: "s-devis", titre: "Demander un devis garage", description: "Devis gratuit pour reparation, entretien, revision", category: "garage", to: "/devis", icon: Wrench, priority: 3 },
+  { id: "s-devis", titre: "Demander un devis garage", description: "Devis gratuit pour reparation, entretien, revision", category: "garage", to: "/garage/demande-devis", icon: Wrench, priority: 3 },
   { id: "s-depannage", titre: "Depannage & Remorquage", description: "Assistance 24h/24 — depannage route et autoroute", category: "depannage", to: "/depannage", icon: Truck, priority: 3 },
   { id: "s-livraison", titre: "Livraison vehicule", description: "Transport et livraison de votre vehicule partout en France", category: "services", to: "/livraison", icon: Truck, priority: 3 },
   { id: "s-finance", titre: "Finance+ — Financement auto", description: "Credit auto, leasing, LOA — simulation gratuite", category: "services", to: "/finance", icon: Building2, priority: 3 },
@@ -82,7 +83,7 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "u-encheres", titre: "Encheres Pro", description: "Ventes aux encheres professionnelles — lots de vehicules", category: "vehicule", to: "/acheter/encheres", icon: Gavel, priority: 4 },
   { id: "u-moto", titre: "Motos & Scooters", description: "Motos, scooters et quads d'occasion", category: "vehicule", to: "/moto-occasion", icon: Car, priority: 6 },
   { id: "u-minibus", titre: "Minibus a vendre", description: "Pour groupes, familles, associations et transport collectif", category: "vehicule", to: "/acheter/minibus", icon: Truck, badge: "MINIBUS", badgeColor: "bg-purple-600", priority: 5 },
-  { id: "u-camions-engins", titre: "Camions & Engins de chantier", description: "Poids lourds, bennes, pelleteuses, grues, chariots elevateurs", category: "vehicule", to: "/acheter/camions-engins", icon: Truck, badge: "ENGINS", badgeColor: "bg-gray-700", priority: 5 },
+  { id: "u-camions-engins", titre: "Engins et machines de chantier", description: "Engins agricoles, miniers, pelleteuses, grues, chariots elevateurs", category: "vehicule", to: "/acheter/camions-engins", icon: Truck, badge: "ENGINS", badgeColor: "bg-gray-700", priority: 5 },
   // Univers Location
   { id: "l-voiture", titre: "Location voiture", description: "Louez une voiture — particulier, pro, courte ou longue duree", category: "location", to: "/louer", icon: Key, priority: 3 },
   { id: "l-vtc", titre: "Location VTC & Taxi", description: "Vehicules de transport avec chauffeur", category: "location", to: "/louer/vtc-taxi", icon: Key, priority: 4 },
@@ -92,7 +93,7 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "g-domicile", titre: "Mécanicien à domicile", description: "Demandez une intervention mécanique à domicile selon la disponibilité locale", category: "garage", to: "/garage/demande-devis?service=mecanicien-domicile", icon: Home, priority: 4 },
   { id: "g-carrosserie", titre: "Carrosserie", description: "Carrossiers : peinture, debosselage, reparation tole", category: "carrosserie", to: "/garage/carrosserie-garage", icon: Paintbrush, priority: 3 },
   { id: "g-pieces", titre: "Pieces detachees", description: "Pieces auto neuves et d'occasion — livraison rapide", category: "pieces", to: "/pieces", icon: Settings, priority: 3 },
-  { id: "g-ct", titre: "Controle technique", description: "Centres de controle technique pres de chez vous", category: "garage", to: "/garages", icon: Shield, priority: 3 },
+  { id: "g-ct", titre: "Controle technique", description: "Centres de controle technique pres de chez vous", category: "garage", to: "/garage/controle-technique", icon: Shield, priority: 3 },
   // Electric+
   { id: "e-electric", titre: "Electric+ — Bornes de recharge", description: "Trouvez les bornes de recharge electrique proches", category: "services", to: "/labs/energy-recharge", icon: Zap, priority: 5 },
   // Aide / FAQ
@@ -449,6 +450,7 @@ export default function RechercheUniverselle() {
               </div>
               <ChevronRight size={16} className="text-slate-400" />
             </button>
+            <SearchGuide pro={pro}/>
           </div>
         )}
       </div>

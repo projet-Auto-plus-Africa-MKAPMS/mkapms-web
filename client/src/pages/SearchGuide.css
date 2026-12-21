@@ -1,0 +1,49 @@
+.ms-guide {
+  max-width: 760px;
+  margin: 30px auto 0;
+  color: #39445b;
+  font-size: clamp(14px, 3.65vw, 17px);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ms-guide :is(h3,h4,dt,blockquote,strong) { color: var(--ink); font-weight: 750; }
+.ms-guide h2 {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  color:#805800;
+  font-weight:750;
+  font-size:.88em;
+  text-transform:uppercase;
+  letter-spacing:.045em;
+}
+.ms-guide h2::before { content:""; background:#c49b22; width:30px; height:3px; border-radius:4px; }
+.ms-guide h3 { font-size:1.75em; line-height:1.16; letter-spacing:-.03em; margin:9px 0 16px; }
+.ms-guide h4 { font-size:1.25em; line-height:1.16; letter-spacing:-.02em; margin-bottom:6px; }
+.ms-guide section + section { margin-top:26px; border-top:1px solid #d5dce7; padding-top:16px; }
+.ms-guide .guide-pair {
+  display:grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  align-items:center;
+  gap:10px;
+  margin-block:14px;
+}
+.ms-guide img { display:block; width:100%; height:auto; }
+.ms-guide .guide-left { grid-template-columns:minmax(0, 51fr) minmax(0, 49fr); }
+.ms-guide :is(p,.guide-profiles) + .guide-left { border-top:1px solid #d5dce7; padding-top:18px; margin-top:20px; }
+.ms-guide .guide-profiles > div { display:grid; grid-template-columns: 6.7em 1fr; gap:.6em; margin:8px 0; }
+.ms-guide .guide-categories > div { padding:9px 0; border-top:1px solid #dae0e9; }
+.ms-guide .guide-categories { border-bottom:1px solid #dae0e9; }
+.ms-guide dt { font-size:1.08em; }
+.ms-guide aside { border-inline-start:3px solid #bf941d; padding-inline-start:12px; }
+.ms-guide blockquote { font-style:italic; margin-bottom:5px; }
+@media (max-width:359px) {
+  .ms-guide .guide-pair { display:flex; flex-direction:column; align-items:stretch; }
+  .ms-guide img { order:-1; max-width:215px; margin:auto; }
+  .ms-guide .guide-profiles > div { display:block; }
+}
+@media (min-width:700px) {
+  .ms-guide .guide-pair { gap:28px; margin-block:24px; }
+  .ms-guide img { max-width:305px; margin:auto; }
+  .ms-guide h4 { font-size:1.4em; }
+}
