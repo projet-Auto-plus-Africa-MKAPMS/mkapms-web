@@ -127,6 +127,8 @@ export const piecesRouter = router({
         country: z.string().length(2).optional(),
         q: z.string().optional(),
         categorie: z.string().optional(),
+        sousCategorie: z.string().optional(),
+        motorisation: z.string().optional(),
         condition: z.enum(["neuf", "occasion", "reconditionne", "echange_standard"]).optional(),
         typeVehicule: z.enum(["voiture", "utilitaire", "moto", "agricole", "engin_chantier", "bateau", "electrique"]).optional(),
         marqueVehicule: z.string().optional(),
@@ -147,10 +149,18 @@ export const piecesRouter = router({
       }
       if (input.shopId) conds.push(eq(partsCatalog.shopId, input.shopId));
       if (input.categorie) conds.push(eq(partsCatalog.categorie, input.categorie));
+      if (input.sousCategorie) conds.push(eq(partsCatalog.sousCategorie, input.sousCategorie));
       if (input.condition) conds.push(eq(partsCatalog.condition, input.condition));
       if (input.typeVehicule) conds.push(eq(partsCatalog.typeVehicule, input.typeVehicule));
       if (input.q) {
+        // Les références sont souvent écrites avec ou sans espaces et tirets.
+        const ref = input.q.replace(/[ ._/-]/g, "").toUpperCase();
+        const matchRef = /^[A-Z0-9]{3,48}$/.test(ref) && /[0-9]/.test(ref)
+          ? [partsCatalog.referenceInterne, partsCatalog.referenceOem, partsCatalog.referenceEquipementier, partsCatalog.codeBarre]
+              .map(column => sql`upper(regexp_replace(${column}, '[ ._/-]', '', 'g')) = ${ref}`)
+          : [];
         conds.push(or(
+          ...matchRef,
           ilike(partsCatalog.nom, `%${input.q}%`),
           ilike(partsCatalog.referenceInterne, `%${input.q}%`),
           ilike(partsCatalog.referenceOem, `%${input.q}%`),
@@ -160,8 +170,9 @@ export const piecesRouter = router({
       }
 
       // Vehicle compatibility filter
-      if (input.marqueVehicule || input.modeleVehicule || input.anneeVehicule) {
+      if (input.marqueVehicule || input.modeleVehicule || input.anneeVehicule || input.motorisation) {
         const compatConds = [];
+        if (input.motorisation) compatConds.push(ilike(partsCompatibility.moteur, `%${input.motorisation}%`));
         if (input.marqueVehicule) compatConds.push(ilike(partsCompatibility.marque, `%${input.marqueVehicule}%`));
         if (input.modeleVehicule) compatConds.push(ilike(partsCompatibility.modele, `%${input.modeleVehicule}%`));
         if (input.anneeVehicule) {

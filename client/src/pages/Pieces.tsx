@@ -1,3 +1,4 @@
+import { PartsFinder, Categories } from "./PartsFinder";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb";
@@ -49,11 +50,20 @@ export default function Pieces() {
   const [marqueVehicule, setMarqueVehicule] = useState("");
   const [modeleVehicule, setModeleVehicule] = useState("");
   const [anneeVehicule, setAnneeVehicule] = useState("");
-  const [identification, setIdentification] = useState<"immatriculation" | "vin" | "modele">("immatriculation");
-  const [immatriculation, setImmatriculation] = useState(() => searchParams.get("plaque") ?? "");
-  const [vin, setVin] = useState(() => searchParams.get("vin") ?? "");
+  const [engine, setEngine] = useState("");
+  const [revision, resetFinder] = useState(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  function revealResults() {
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({block:"start"}));
+  }
+  function clearModel() {
+    setMarqueVehicule(""); setModeleVehicule(""); setAnneeVehicule(""); setEngine("");
+  }
+  function resetFilters() {
+    clearModel(); setCategorie(""); setSousCategorie(""); setCondition(""); setTypeVehicule("");
+  }
   const [showFilters, setShowFilters] = useState(false);
-  const [showVehicleSearch, setShowVehicleSearch] = useState(false);
+
   const [cart, setCart] = useState<CartItem[]>(() => readPiecesCart());
   const [showCart, setShowCart] = useState(() => searchParams.get("panier") === "1");
   const [tab, setTab] = useState<"catalogue" | "boutiques" | "commandes" | "suivi">(() => {
@@ -73,6 +83,8 @@ export default function Pieces() {
   const shops = trpc.pieces.shops.useQuery({ country: country || undefined, limit: 50 });
   const catalog = trpc.pieces.catalog.useQuery({
     q: q || undefined,
+    sousCategorie: sousCategorie || undefined,
+    motorisation: engine || undefined,
     categorie: categorie || undefined,
     typeVehicule: typeVehicule || undefined,
     condition: (condition || undefined) as "neuf" | undefined,
@@ -211,17 +223,13 @@ export default function Pieces() {
   };
 
   const selectedCat = PARTS_CATEGORIES.find(c => c.label === categorie);
-  // Les visuels de catégorie viennent des vraies pièces chargées dans le
-  // catalogue. On ne remplace jamais une pièce par un dessin décoratif.
-  const imageCategorie = (label: string) => catalog.data?.items.find((piece) => piece.categorie === label && piece.photoUrl)?.photoUrl ?? undefined;
-
   return (
-    <div className="container-page max-w-7xl bg-white py-4 sm:py-6">
-      <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />
+    <div className={"container-page max-w-7xl bg-white py-4 sm:py-6" + (tab === "catalogue" ? " pc-home" : "")}>
+      {tab !== "catalogue" && <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />}
       {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <button type="button" onClick={() => { setTab("catalogue"); setCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
-          <img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto object-contain sm:h-11" />
+      <div className="pc-country flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+        <button type="button" onClick={() => { setTab("catalogue"); setCategorie(""); setSousCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
+          {tab === "catalogue" ? "Pièces auto" : <img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto object-contain sm:h-11" />}
         </button>
         <div className="flex items-center gap-2">
           <label className="sr-only" htmlFor="pieces-country">Pays du catalogue et des boutiques</label>
@@ -242,14 +250,14 @@ export default function Pieces() {
       </div>
 
       {/* Tabs */}
-      <div className="mt-3 flex gap-1 overflow-x-auto rounded-lg border border-slate-100 bg-slate-50 p-1">
+      <div className="pc-tabs mt-3 flex gap-1 overflow-x-auto rounded-lg border border-slate-100 bg-slate-50 p-1">
         {([
           { key: "catalogue", icon: Package, label: "Catalogue" },
           { key: "boutiques", icon: Store, label: "Boutique" },
           { key: "commandes", icon: ClipboardList, label: "Mes commandes" },
           { key: "suivi", icon: Bell, label: "Suivi" },
         ] as const).map(t => (
-          <button key={t.key} onClick={() => {
+          <button key={t.key} aria-pressed={tab === t.key} onClick={() => {
             if ((t.key === "commandes" || t.key === "suivi") && !user) {
               signaler("piece_connexion_requise", `/connexion?next=/pieces?onglet=${t.key}`);
               navigate(`/connexion?next=/pieces?onglet=${t.key}`);
@@ -399,56 +407,23 @@ export default function Pieces() {
       {/* CATALOGUE TAB */}
       {tab === "catalogue" && (
         <>
-          <section className="mt-6">
-            <div className="flex flex-wrap items-end justify-between gap-2">
-              <div><h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Catalogue de pièces</h1><p className="mt-1 text-sm text-slate-500">Pièces pour tous les véhicules roulants : route, chantier, agricole, nautique et électrique.</p></div>
-              {typeVehicule ? <button type="button" onClick={() => setTypeVehicule("")} className="text-sm font-bold text-[#0d7391] hover:underline">Voir tous les véhicules</button> : null}
-            </div>
-            <div className="mt-4 -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-3 [scrollbar-width:thin]">
-              {VEHICLES.map(v => <button key={v.label} onClick={() => setTypeVehicule(v.type === typeVehicule ? "" : v.type)} className={`group w-36 shrink-0 snap-start overflow-hidden rounded-xl border bg-white text-center shadow-sm transition sm:w-40 ${typeVehicule === v.type ? "border-[#0d7391] ring-2 ring-[#0d7391]/15" : "border-slate-200 hover:border-[#0d7391]/50"}`}>
-                {v.image ? <img src={v.image} alt="" className="h-24 w-full object-cover sm:h-28" /> : <div className="grid h-24 place-items-center bg-sky-50 text-4xl sm:h-28" aria-hidden="true">{v.icon}</div>}
-                <span className="flex min-h-12 items-center justify-center gap-1 px-2 py-2 text-sm font-bold text-slate-800">{v.label}</span>
-              </button>)}
-            </div>
-            <p className="text-xs font-medium text-slate-500">Glissez horizontalement pour choisir voiture, camion, moto, bateau, engin ou véhicule électrique.</p>
-          </section>
-
-          <section className="mx-auto mt-6 max-w-6xl overflow-hidden rounded-2xl border border-[#d4af37]/40 bg-[#fffdf7] shadow-sm">
-            <div className="flex items-center gap-3 bg-[#f7f2e5] px-5 py-5 sm:px-7"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-[#0d7391] shadow-sm"><Car size={23}/></span><div><h2 className="text-xl font-extrabold text-slate-950">Identifier mon véhicule</h2><p className="mt-1 text-sm text-slate-500">Plaque, VIN ou modèle : trouvez les pièces compatibles avant de commander.</p></div></div>
-            <div className="grid grid-cols-3 border-y border-slate-200 bg-white text-sm font-bold sm:text-base">
-              {([['immatriculation', 'Immatriculation', Car], ['vin', 'VIN / châssis', Barcode], ['modele', 'Par modèle', Wrench]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setIdentification(key)} className={`flex min-h-16 items-center justify-center gap-2 px-3 py-3 ${identification===key ? 'bg-[#426f95] text-white' : 'text-slate-600 hover:bg-slate-50'}`}><Icon size={18}/><span className="hidden sm:inline">{label}</span><span className="sm:hidden">{key==='immatriculation'?'Plaque':key==='vin'?'VIN':'Modèle'}</span></button>)}
-            </div>
-            <div className="grid gap-3 p-5 sm:p-6 lg:grid-cols-[.7fr_1fr_1.45fr_auto] lg:items-end">
-              <label className="grid gap-1.5 text-sm font-bold text-slate-700"><span>Pays</span><select aria-label="Pays de l'immatriculation" className="input min-h-12 !py-3" value={country ?? ""} onChange={(event) => setCountry(event.target.value)}><option value="">Sélectionner un pays</option>{WORLD_COUNTRIES.map((item) => <option key={item.code} value={item.code}>{item.flag} {item.name}</option>)}</select></label>
-              {identification === 'immatriculation' && <label className="grid gap-1.5 text-sm font-bold text-slate-700"><span>Plaque d’immatriculation</span><input className="input min-h-12 !py-3" value={immatriculation} onChange={e=>setImmatriculation(e.target.value.toUpperCase())} placeholder="AA-123-AA" /></label>}
-              {identification === 'vin' && <label className="grid gap-1.5 text-sm font-bold text-slate-700 lg:col-span-2"><span>Numéro VIN / châssis</span><input className="input min-h-12 !py-3" value={vin} onChange={e=>setVin(e.target.value.toUpperCase())} placeholder="Saisir le numéro VIN complet" /></label>}
-              {identification === 'modele' && <><label className="grid gap-1.5 text-sm font-bold text-slate-700"><span>Marque</span><input className="input min-h-12 !py-3" value={marqueVehicule} onChange={e=>setMarqueVehicule(e.target.value)} placeholder="Ex. Peugeot"/></label><label className="grid gap-1.5 text-sm font-bold text-slate-700"><span>Modèle et motorisation</span><input className="input min-h-12 !py-3" value={modeleVehicule} onChange={e=>setModeleVehicule(e.target.value)} placeholder="Ex. 308 · 1.5 BlueHDi"/></label></>}
-              {identification === 'immatriculation' && <label className="grid gap-1.5 text-sm font-bold text-slate-700"><span>VIN / châssis <small className="font-medium text-slate-400">(facultatif)</small></span><input className="input min-h-12 !py-3" value={vin} onChange={e=>setVin(e.target.value.toUpperCase())} placeholder="Compléter avec le VIN" /></label>}
-              <button onClick={() => { setShowVehicleSearch(true); void catalog.refetch(); }} className="btn-gold min-h-12 whitespace-nowrap !px-6 !py-3"><Search size={18} className="mr-2 inline"/>Trouver les pièces</button>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-t border-slate-100 px-5 py-4 text-sm sm:px-7"><button onClick={() => { setIdentification('modele'); setShowVehicleSearch(true); }} className="font-bold text-[#0d7391] hover:underline"><Wrench size={17} className="mr-1.5 inline"/>Choisir par marque, modèle et motorisation</button><span className="font-medium text-slate-500">{country ? `Catalogue et boutiques : ${countryName(country)} · ` : ""}🛥️ Bateau : moteur ou numéro de série</span></div>
-          </section>
-
-          {/* Search bar */}
-          <div className="mt-5 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-            <div className="relative min-w-0">
-              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                className="input pl-10"
-                placeholder="Rechercher par nom, référence OEM, code-barres, mot-clé (ex: plaquette, amortisseur, bougie)…"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && catalog.refetch()}
-              />
-            </div>
-            <button onClick={() => catalog.refetch()} className="btn-gold min-h-12 whitespace-nowrap px-6">
-              <Search size={16} /> Rechercher
-            </button>
-            <button onClick={() => setShowFilters(!showFilters)} className="btn-outline min-h-12 whitespace-nowrap px-5">
-              <Filter size={16} /> Filtres {showFilters ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-          </div>
-
+          <h1 className="pc-title">Catalogue de pièces</h1>
+          <div className="pc-front">
+            <PartsFinder key={revision} country={country ?? ""} plate={revision ? "" : searchParams.get("plaque") || ""}
+              vin={revision ? "" : searchParams.get("vin") || ""} query={q}
+              initial={{make:marqueVehicule,model:modeleVehicule,year:anneeVehicule,engine}}
+              kind={typeVehicule} changeKind={setTypeVehicule}
+              onSearch={(term,direct)=>{
+                if (direct) resetFilters();
+                setQ(term);
+                if (term) revealResults();
+              }}
+              onModel={model=>{
+                setMarqueVehicule(model.make); setModeleVehicule(model.model);
+                setAnneeVehicule(model.year); setEngine(model.engine); revealResults();
+              }}/>
+            <Categories active={categorie} open={showFilters} toggle={()=>setShowFilters(!showFilters)}
+              select={label=>{setCategorie(label);setSousCategorie("");if(label)revealResults();}}>
           {/* Filters with full categories */}
           {showFilters && (
             <div className="mt-3 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 md:grid-cols-3">
@@ -476,56 +451,16 @@ export default function Pieces() {
             </div>
           )}
 
-          {/* Grille des catégories (Architecture 3 — sélecteur visuel de la maquette homepage Pièces) */}
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {PARTS_CATEGORIES.map(c => (
-              <button
-                key={c.code}
-                onClick={() => { setCategorie(c.label === categorie ? "" : c.label); setSousCategorie(""); }}
-                className={`group overflow-hidden rounded-xl border-2 bg-white text-left transition ${categorie === c.label ? "border-gold bg-gold-soft text-gold-dark" : "border-slate-200 text-slate-700 hover:border-gold/40"}`}
-              >
-                {imageCategorie(c.label) ? <img src={imageCategorie(c.label)} alt="" className="h-24 w-full object-contain bg-slate-50 p-2" /> : <div className="grid h-24 place-items-center bg-slate-50 text-[#0d7391]"><Package size={34}/></div>}
-                <span className="block px-3 py-3 text-sm font-bold leading-tight">{c.label}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Vehicle compatibility search */}
-          {showVehicleSearch && (
-            <div className="mt-3 rounded-lg border-2 border-gold/30 bg-gold-soft/20 p-4">
-              <h3 className="mb-3 flex items-center gap-2 font-bold text-noir">
-                <Car size={18} className="text-gold-dark" /> Recherche par véhicule
-              </h3>
-              <div className="grid gap-3 md:grid-cols-3">
-                <div>
-                  <label className="label">Marque</label>
-                  <input className="input" placeholder="Ex : Renault, Peugeot…" value={marqueVehicule} onChange={e => setMarqueVehicule(e.target.value)} />
-                </div>
-                <div>
-                  <label className="label">Modèle</label>
-                  <input className="input" placeholder="Ex : Clio, 308…" value={modeleVehicule} onChange={e => setModeleVehicule(e.target.value)} />
-                </div>
-                <div>
-                  <label className="label">Année</label>
-                  <input className="input" type="number" placeholder="Ex : 2020" value={anneeVehicule} onChange={e => setAnneeVehicule(e.target.value)} />
-                </div>
-              </div>
-              <p className="mt-2 text-xs text-slate-400">Le système propose automatiquement « Compatible avec ce véhicule ».</p>
+            </Categories>
+            <div className="pc-results" ref={resultsRef} aria-live="polite">
+              <strong>{catalog.isError ? "Catalogue momentanément indisponible" : catalog.data ? catalog.data.total + (catalog.data.total > 1 ? " pièces trouvées" : " pièce trouvée") : "Recherche…"}</strong>
+              {(q || categorie || condition || typeVehicule || marqueVehicule) &&
+                <button onClick={()=>{resetFilters();setQ("");resetFinder(n=>n+1);setShowFilters(false);}}>Réinitialiser</button>}
+              {catalog.isError && <button onClick={()=>void catalog.refetch()}>Réessayer</button>}
+              {(q || categorie || marqueVehicule) && <p>{[q,categorie,sousCategorie,marqueVehicule,modeleVehicule,engine,anneeVehicule].filter(Boolean).join(" · ")}</p>}
+              {marqueVehicule && <p>Vérifiez la référence exacte avant de commander.</p>}
             </div>
-          )}
-
-          {/* Results count */}
-          <div className="mt-6 flex items-center justify-between">
-            <p className="text-sm text-slate-500">
-              {catalog.data ? `${catalog.data.total} pièce${catalog.data.total > 1 ? "s" : ""} trouvée${catalog.data.total > 1 ? "s" : ""}` : "Chargement…"}
-            </p>
-            {(marqueVehicule || modeleVehicule || anneeVehicule) && (
-              <span className="badge-premium text-xs">
-                <CheckCircle size={12} className="mr-1 inline" /> Compatible {marqueVehicule} {modeleVehicule} {anneeVehicule}
-              </span>
-            )}
           </div>
-
           {/* Catalog grid */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {catalog.data?.items.map((p) => (
