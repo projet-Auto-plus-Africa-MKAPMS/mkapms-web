@@ -4,6 +4,7 @@ import { getAnnonceUrl } from "../lib/annonceUrl";
 import { ChevronLeft, Truck, Heart } from "lucide-react";
 import SearchLine from "../components/SearchLine";
 import { useVehicleSearch } from "../lib/vehicleSearch";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VENTE UTILITAIRES — Kangoo, Berlingo, Trafic, Master, Boxer, etc.
@@ -233,6 +234,7 @@ export default function VenteUtilitaires() {
           ))}
         </div>
       </div>
+      <VenteTrustSection />
     </div>
   );
 }

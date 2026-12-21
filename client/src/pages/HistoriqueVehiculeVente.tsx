@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, History, Search, Car, FileText, Clock, Check, X } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import HistoriqueVehiculeTrustSection from "../components/editorial/HistoriqueVehiculeTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    HISTORIQUE VÉHICULE (/acheter/historique-vehicule)
@@ -152,6 +153,7 @@ export default function HistoriqueVehiculeVente() {
           </div>
         </div>
       )}
+      <HistoriqueVehiculeTrustSection />
     </div>
   );
 }

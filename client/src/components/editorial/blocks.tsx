@@ -115,6 +115,68 @@ export const THEME_ADMINISTRATIF: EditorialTheme = {
   faqArticleStyle: true,
 };
 
+/**
+ * Thème finance — garanties, dépôts, paiement fractionné : allure de relevé/
+ * coffre-fort (graphite + or), jamais un dossier administratif ni un atelier.
+ * Reprend l'accent noir/or déjà utilisé par les pages Finance+ existantes
+ * (ex. en-têtes GarantieSecurite.tsx, AcompteFinance.tsx).
+ */
+export const THEME_FINANCE: EditorialTheme = {
+  key: "finance",
+  headingFont: "",
+  titleColor: "text-[#15181D]",
+  eyebrowColor: "text-[#8A6D1A]",
+  bodyColor: "text-[#374151]",
+  bodyColorMuted: "text-[#6B7280]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#E5E7EB]",
+  cardRadius: "rounded-xl",
+  cardTopBar: "bg-[#15181D]",
+  badgeBg: "bg-[#15181D]",
+  badgeText: "text-[#D4AF37]",
+  badgeRadius: "rounded-full",
+  iconBg: "bg-[#15181D]",
+  iconText: "text-[#D4AF37]",
+  iconShape: "rounded-full",
+  dividerColor: "divide-[#F1F5F9]",
+  proofIconBg: "bg-[#15181D]",
+  proofIconText: "text-[#D4AF37]",
+  noteBg: "bg-[#FFFBEB]",
+  noteBorder: "border-[#FDE68A]",
+  faqArticleStyle: false,
+};
+
+/**
+ * Thème vitrine — achat/vente de véhicules : allure de showroom premium
+ * (noir + or, cartes très arrondies, badge or plein), jamais un dossier
+ * administratif ni un coffre-fort. Reprend l'accent or (#D4AF37) déjà
+ * utilisé par les pages Vente/Acheter existantes.
+ */
+export const THEME_SHOWROOM: EditorialTheme = {
+  key: "showroom",
+  headingFont: "",
+  titleColor: "text-[#171717]",
+  eyebrowColor: "text-[#B8860B]",
+  bodyColor: "text-[#3F3F46]",
+  bodyColorMuted: "text-[#71717A]",
+  cardBg: "bg-white",
+  cardBorder: "border-[#E5E7EB]",
+  cardRadius: "rounded-3xl",
+  cardTopBar: "",
+  badgeBg: "bg-[#D4AF37]",
+  badgeText: "text-[#171717]",
+  badgeRadius: "rounded-full",
+  iconBg: "",
+  iconText: "text-[#B8860B]",
+  iconShape: "",
+  dividerColor: "divide-[#F1F5F9]",
+  proofIconBg: "bg-[#171717]",
+  proofIconText: "text-[#D4AF37]",
+  noteBg: "bg-[#FFFDF7]",
+  noteBorder: "border-[#F0E6C8]",
+  faqArticleStyle: false,
+};
+
 export interface EditorialPhoto {
   src: string;
   alt: string;

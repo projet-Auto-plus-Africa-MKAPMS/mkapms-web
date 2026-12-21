@@ -4,6 +4,7 @@ import { getAnnonceUrl } from "../lib/annonceUrl";
 import { ChevronLeft, Truck, Heart } from "lucide-react";
 import SearchLine from "../components/SearchLine";
 import { useVehicleSearch } from "../lib/vehicleSearch";
+import VenteTrustSection from "../components/editorial/VenteTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
    VENTE CAMIONS — Poids lourds, bennes, frigorifiques, porteurs, etc.
@@ -254,6 +255,7 @@ export default function VenteCamions() {
           ))}
         </div>
       </div>
+      <VenteTrustSection />
     </div>
   );
 }
