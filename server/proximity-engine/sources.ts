@@ -109,7 +109,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "controle_technique",
     label: "Contrôle technique",
     univers: "controle_technique",
-    path: "/services/controle-technique",
+    path: "/garage/controle-technique",
     source: null,
     missingReason:
       "Aucun annuaire de centres de contrôle technique n'existe en base : le service est vendable mais pas encore localisable.",

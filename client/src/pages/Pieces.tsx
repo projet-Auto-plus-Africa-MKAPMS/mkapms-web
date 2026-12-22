@@ -250,7 +250,7 @@ export default function Pieces() {
             <option value="">Monde</option>
             {WORLD_COUNTRIES.map((item) => <option key={item.code} value={item.code}>{item.flag} {item.name}</option>)}
           </select>
-          <button onClick={() => setShowCart(!showCart)} className="btn-gold relative flex items-center gap-2 !px-3 !py-2 text-sm">
+          <button onClick={() => { if (showCart) setShowCart(false); else void go("/pieces?panier=1", () => setShowCart(true)); }} className="btn-gold relative flex items-center gap-2 !px-3 !py-2 text-sm">
             <ShoppingCart size={18} />
             Panier
             {cartCount > 0 && (
@@ -470,7 +470,7 @@ export default function Pieces() {
           {/* Catalog grid */}
           <div className="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {catalog.data?.items.map((p) => (
-              <div key={p.id} className="card group cursor-pointer p-4 transition hover:border-gold/40 hover:shadow-md" onClick={() => navigate(`/pieces/produit/${p.id}`)}>
+              <div key={p.id} className="card group cursor-pointer p-4 transition hover:border-gold/40 hover:shadow-md" onClick={() => { const url = `/pieces/produit/${p.id}`; signaler("piece_produit", url); navigate(url); }}>
                 <div className="grid h-32 w-full place-items-center rounded-lg bg-slate-100 text-slate-400">
                   {p.photoUrl ? <img src={p.photoUrl} alt={p.nom} className="h-full w-full rounded-lg object-cover" /> : <Package size={32} />}
                 </div>

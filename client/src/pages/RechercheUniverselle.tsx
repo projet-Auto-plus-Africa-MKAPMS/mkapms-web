@@ -129,7 +129,7 @@ const SUGGESTIONS = [
 
 // ── Detect "pres de moi" intent ──────────────────────────────────────
 function hasGeoIntent(q: string): boolean {
-  const lower = q.toLowerCase();
+  const lower = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return ["pres de moi", "autour de moi", "proche", "le plus proche", "a proximite", "nearby"].some(k => lower.includes(k));
 }
 
@@ -345,7 +345,7 @@ export default function RechercheUniverselle() {
         {/* Geo intent indicator */}
         {geoIntent && (
           <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#D4AF37]">
-            <Navigation size={12} /> Geolocalisation activee — resultats proches de vous
+            <Navigation size={12} /> Proximité — choisissez un service pour continuer
           </div>
         )}
       </div>
