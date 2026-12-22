@@ -58,7 +58,7 @@ export const STORE_REEL: StoreMissions = {
     // Une mission d'origine n'a qu'UNE reprise (index unique) : une requête concurrente ne peut pas la reprendre aussi.
     const [m] = await db
       .insert(inMissions)
-      .values({ objectif: v.objectif.slice(0, 4000), domaine: v.domaine, cote: "direction", actorId: v.actorId, repriseDe: v.repriseDe ?? null })
+      .values({ objectif: v.objectif.slice(0, 8000), domaine: v.domaine, cote: "direction", actorId: v.actorId, repriseDe: v.repriseDe ?? null })
       .onConflictDoNothing()
       .returning({ id: inMissions.id });
     if (!m) throw new Error("reprise_deja_en_cours");

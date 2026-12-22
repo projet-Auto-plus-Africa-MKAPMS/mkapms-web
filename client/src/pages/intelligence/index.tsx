@@ -311,6 +311,7 @@ export default function MKAPMSIntelligence() {
           searchQuery={moduleSearch}
           historySlot={menuOpen ? historySlot : null}
           onHistoryAction={()=>setMenuOpen(false)}
+          dicteeServeur={estDirection}
         >{module === "parametres"
           ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={estDirection} />
           : module !== "conversation" && module !== "accueil" && module !== "developpeur"

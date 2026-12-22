@@ -100,14 +100,14 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 515;
+export const MANQUES_TOTAL = 514;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "dependance_non_declaree": 90,
   "sans_logique_serveur": 10,
   "ecran_sans_contenu": 340,
   "sans_ecran": 8,
   "dependance_sans_preuve": 48,
-  "bouton_declare_absent_ecran": 7,
+  "bouton_declare_absent_ecran": 6,
   "emission_dynamique": 2,
   "bouton_sans_action": 5,
   "evenement_hors_catalogue": 3,
@@ -6453,14 +6453,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "ecran": "/",
         "fichier": "",
         "ligne": 0
-      },
-      {
-        "code": "entete_intelligences_ouvrir",
-        "libelle": "Ouvrir MKA.P-MS AI (en-tête de toutes les pages)",
-        "genre": "formulaire",
-        "ecran": "/",
-        "fichier": "",
-        "ligne": 0
       }
     ],
     "routes": [
@@ -6482,8 +6474,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 27,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 214,
-        "mots": 1528
+        "textes": 215,
+        "mots": 1537
       },
       {
         "fichier": "client/src/pages/EngineRegistry/ControlCenter.tsx",
@@ -6950,17 +6942,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 590,
-    "mots": 3109,
+    "textes": 591,
+    "mots": 3118,
     "battement": "contrat",
     "manques": [
       {
         "genre": "bouton_declare_absent_ecran",
         "detail": "accueil_intelligences_ouvrir déclaré pour / mais aucun écran ne l'utilise"
-      },
-      {
-        "genre": "bouton_declare_absent_ecran",
-        "detail": "entete_intelligences_ouvrir déclaré pour / mais aucun écran ne l'utilise"
       },
       {
         "genre": "bouton_declare_absent_ecran",
