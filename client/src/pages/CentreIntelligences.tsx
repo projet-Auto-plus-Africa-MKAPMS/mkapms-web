@@ -48,6 +48,7 @@ import { type Intensite, NIVEAUX_INTENSITE, intensiteValide, CLE_INTENSITE_STOCK
 import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleReponseDiffere } from "../lib/modeleIa";
 import { readVoicePreferences, writeVoicePreferences, recognitionLanguage } from "../lib/voicePreferences";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
+import { useMenuDansEcran } from "../lib/menuDansEcran";
 
 type Onglet =
   | "medias"
@@ -225,6 +226,8 @@ export default function CentreIntelligences() {
     setModeleChoisi((v) => modeleValide(v, modeles.data!.map((m) => m.id)));
   }, [modeles.data]);
   const [modeleMenuOuvert, setModeleMenuOuvert] = useState(false);
+  const barreSaisie = useRef<HTMLDivElement>(null);
+  useMenuDansEcran(barreSaisie, intensiteMenuOuvert || modeleMenuOuvert);
   const [dernierModeleUtilise, setDernierModeleUtilise] = useState<{ id: string | null; choix: string } | null>(null);
   function choisirModele(valeur: string) {
     setModeleChoisi(valeur);
@@ -1123,8 +1126,8 @@ export default function CentreIntelligences() {
                       <Paperclip className="h-4 w-4" />
                     </button>
                   </div>
-                  <div className="absolute bottom-2 right-2 flex items-center gap-1">
-                    <div className="relative">
+                  <div ref={barreSaisie} className="absolute bottom-2 right-2 flex items-center gap-1">
+                    <div>
                       <button
                         type="button"
                         onClick={() => setIntensiteMenuOuvert((v) => !v)}
@@ -1141,7 +1144,7 @@ export default function CentreIntelligences() {
                             onClick={() => setIntensiteMenuOuvert(false)}
                             className="fixed inset-0 z-10 cursor-default"
                           />
-                          <div className="absolute bottom-full right-0 z-20 mb-2 w-60 rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
+                          <div data-menu-ecran className="absolute bottom-full right-0 z-20 w-60 max-w-[calc(100vw-3.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
                             <div className="flex items-center justify-between">
                               <p className="text-[11px] font-black uppercase tracking-wide text-black/40">
                                 Intensité de réflexion
@@ -1176,7 +1179,7 @@ export default function CentreIntelligences() {
                         </>
                       ) : null}
                     </div>
-                    <div className="relative">
+                    <div>
                       <button
                         type="button"
                         onClick={() => setModeleMenuOuvert((v) => !v)}
@@ -1193,7 +1196,7 @@ export default function CentreIntelligences() {
                             onClick={() => setModeleMenuOuvert(false)}
                             className="fixed inset-0 z-10 cursor-default"
                           />
-                          <div className="absolute bottom-full right-0 z-20 mb-2 w-64 rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
+                          <div data-menu-ecran className="absolute bottom-full right-0 z-20 w-64 max-w-[calc(100vw-3.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
                             <div className="flex items-center justify-between">
                               <p className="text-[11px] font-black uppercase tracking-wide text-black/40">Modèle</p>
                               <button type="button" onClick={() => setModeleMenuOuvert(false)} className="rounded-full p-1 hover:bg-black/5">

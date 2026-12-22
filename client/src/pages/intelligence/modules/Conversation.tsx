@@ -79,7 +79,10 @@ import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleRe
 import { REALTIME_VOICES, REALTIME_VOICE_GROUPS, VOICE_LANGUAGES, addDictationHistory, noiseReductionFor, recognitionLanguage, useVoicePreferences, type RealtimeVoiceName, type VoiceLanguage, type VoicePreferences } from "../../../lib/voicePreferences";
 import { modeleTranscriptionMemorise, startRealtimeVoice, type RealtimeVoiceControl, type RealtimeVoiceState } from "../../../lib/realtimeVoice";
 import { prefersRecordedDictation, speechRecognitionConstructor, startDictation } from "../../../lib/speech";
+import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
+import { useMenuDansEcran } from "../../../lib/menuDansEcran";
 
+import { OndeDictee } from "./OndeDictee";
 import { MissionSteps, ProgressiveReply, WaitingReply, type EtapeTravail } from "./ReplyPresentation";
 import { libelleOutil, statutAppelOutil } from "@shared/libelles-outils";
 
@@ -143,6 +146,9 @@ function blobEnBase64(blob: Blob): Promise<string> {
   });
 }
 
+/** Longueur maximale d'un message, identique côté serveur (demander, lancerMission). */
+const LONGUEUR_MAX_MESSAGE = 8000;
+
 function idBulle(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -191,8 +197,10 @@ function causeVocale(erreur: unknown): CauseVocale {
   return { type: "autre", texte: "La session vocale n’a pas pu démarrer." };
 }
 
-export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction }: {
+export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction, dicteeServeur = false }: {
   navigation?: ReactNode; active?: boolean; mode?: "chat" | "travail"; onActivate?: () => void; onChooseModule?: (key: string) => void; children?: ReactNode; searchQuery?: string;
+  /** Compte autorisé à la transcription serveur (PDG) : la dictée enregistre tout le message puis l'écrit en une fois. */
+  dicteeServeur?: boolean;
   /** Emplacement du menu principal où la liste des conversations est rendue (mobile et ordinateur). */
   historySlot?: HTMLElement | null;
   /** Appelé après une action sur la liste rendue dans le menu principal (le menu se referme). */
@@ -250,8 +258,17 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const [transcriptionVocale, setTranscriptionVocale] = useState("");
   const [voicePreferences, saveVoicePreferences] = useVoicePreferences();
   const orbe = useRef<HTMLDivElement>(null);
-  const vagueDictee = useRef<HTMLDivElement>(null);
   const niveauLisse = useRef(0);
+  const enregistrement = useRef<EnregistrementDictee | null>(null);
+  /** Moteur de la dictée en cours : enregistrement complet (PDG) ou dictée directe du navigateur / temps réel. */
+  const modeDictee = useRef<"enregistree" | "directe" | null>(null);
+  const [transcriptionEnCours, setTranscriptionEnCours] = useState(false);
+  /** Enregistrements que le service n'a pas pu transcrire : gardés jusqu'à « Réessayer » ou au prochain envoi. */
+  const audiosEnEchec = useRef<{ audio: AudioDictee; envoyerApres: boolean; conversation: number | null }[]>([]);
+  const [transcriptionsEnEchec, setTranscriptionsEnEchec] = useState(0);
+  const envoiImpossible = useRef(false);
+  const recepteurNiveau = useRef<((niveau: number) => void) | null>(null);
+  const carteSaisie = useRef<HTMLDivElement>(null);
   const conversationVocaleRef = useRef(false);
   const missionVocaleRef = useRef(false);
   const missionDraftKeyRef = useRef("new");
@@ -275,7 +292,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   /** Annule la connexion vocale en cours de mise en place : « stop » coupe le micro tout de suite, même avant qu'elle soit établie. */
   const dicteeAnnulation = useRef<AbortController | null>(null);
   const vocalAnnulation = useRef<AbortController | null>(null);
-  const [etatDictee, setEtatDictee] = useState<"connexion" | "ecoute" | "parole" | "ecriture" | "direct">("connexion");
+  const [etatDictee, setEtatDictee] = useState<"connexion" | "ecoute" | "parole" | "ecriture" | "direct" | "enregistrement">("connexion");
   const [diagVocal, setDiagVocal] = useState("");
   const [desktop, setDesktop] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 768px)").matches);
   const [recentsOuverts, setRecentsOuverts] = useState(desktop);
@@ -285,6 +302,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       mounted.current = false;
       drafts.current.clear();
       sent.current = null;
+      enregistrement.current?.annuler();
       dictation.current?.stop();
       realtimeVocal.current?.close();
       if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -305,13 +323,21 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       dialog.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
     } else if ((!panneauOuvert || desktop) && dialog.open) dialog.close();
   }, [panneauOuvert, desktop]);
-  /** La zone de saisie grandit avec le texte dicté ou tapé, jusqu'à une hauteur maximale gérée en CSS (overflow ensuite). */
+  /**
+   * La zone de saisie grandit avec le texte dicté ou tapé, jusqu'à une hauteur maximale gérée en CSS.
+   * La hauteur mesurée est celle du texte seul : la hauteur minimale (compacte au repos, grande au
+   * focus) reste celle du CSS, sinon la case resterait ouverte en grand après l'envoi.
+   */
   useEffect(() => {
     const el = zoneSaisie.current;
     if (!el) return;
+    el.style.setProperty("min-height", "0px", "important");
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    const hauteurTexte = el.scrollHeight;
+    el.style.removeProperty("min-height");
+    el.style.height = `${hauteurTexte}px`;
   }, [question]);
+  useMenuDansEcran(carteSaisie, menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
   function saveDraft() { drafts.current.set(String(sessionId ?? "new"), question); }
   const normalise = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
@@ -495,6 +521,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   const historyUnavailable = !!sessionId && (filServeur.isFetching || filServeur.isError || sessionChargee.current !== sessionId);
   const busy = demander.isPending || mission.isPending || supprimer.isPending || deposerFichier.isPending || sendLock.current;
+  useEffect(() => { envoiImpossible.current = busy || historyUnavailable; });
   function nouvelleConversation() {
     if (busy) return;
     arreterConversationVocale();
@@ -521,6 +548,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
 
   async function arreterDictee() {
+    if (modeDictee.current === "enregistree") { await terminerDicteeEnregistree(false); return; }
+    modeDictee.current = null;
     const courante = dictation.current;
     if (!courante) dicteeGeneration.current += 1;
     // Connexion encore en cours : on la coupe (et le micro avec) sans attendre qu'elle aboutisse.
@@ -649,6 +678,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     const generation = ++dicteeGeneration.current;
     const annulation = new AbortController();
     dicteeAnnulation.current = annulation;
+    modeDictee.current = "directe";
     setNotice("");
     setDiagVocal("");
     setEtatDictee("connexion");
@@ -701,12 +731,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         onDiagnostic: setDiagVocal,
         onState: (etat) => { if (generation === dicteeGeneration.current) setEtatDictee(etat === "connexion" ? "connexion" : etat === "reflexion" ? "ecriture" : "ecoute"); },
         onSpeech: (parle) => { if (parle && generation === dicteeGeneration.current) setEtatDictee("parole"); },
-        onLevel: ({ micro }) => {
-          const element = vagueDictee.current;
-          if (!element) return;
-          niveauLisse.current = niveauLisse.current * 0.7 + micro * 0.3;
-          element.style.setProperty("--niveau", niveauLisse.current.toFixed(3));
-        },
+        onLevel: ({ micro }) => recepteurNiveau.current?.(Math.min(1, micro * 2)),
         exchangeSdp: async (sdp) => (await creerSessionVocale.mutateAsync({ sdp, mode: "dictee", langue: recognitionLanguage(voicePreferences), voix: voicePreferences.realtimeVoice, reductionBruit: noiseReductionFor(voicePreferences), modeleTranscription: modeleTranscriptionMemorise() })).sdp,
         onPreroll: ({ blob, format }) => {
           void (async () => {
@@ -794,19 +819,126 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   /** Annule : arrête la dictée et efface ce qu'elle a écrit, revient au texte d'avant. */
   function annulerDictee() {
+    const enregistree = modeDictee.current === "enregistree" || transcriptionEnCours;
+    modeDictee.current = null;
     dicteeGeneration.current += 1;
     dicteeAnnulation.current?.abort();
     dicteeAnnulation.current = null;
+    enregistrement.current?.annuler();
+    enregistrement.current = null;
     void dictation.current?.stop();
     dictation.current = null;
     setEcoute(false);
-    setQuestion(texteAvantDictee.current);
+    setTranscriptionEnCours(false);
+    // La dictée enregistrée n'écrit rien avant l'arrêt : le texte tapé pendant ce temps reste intact.
+    if (!enregistree) setQuestion(texteAvantDictee.current);
   }
 
   /** Arrête la dictée et envoie immédiatement ce qui a été dicté, sans repasser par la relecture. */
   async function envoyerDicteeMaintenant() {
+    if (modeDictee.current === "enregistree") { await terminerDicteeEnregistree(true); return; }
     await arreterDictee();
     envoyer(questionRef.current);
+  }
+
+  /**
+   * Dictée enregistrée (PDG) : tout le message est gardé dans un seul fichier pendant qu'on parle,
+   * puis transcrit en une fois à l'arrêt ou à l'envoi — rien de ce qui a été dit n'est perdu, même
+   * sans pause avant d'appuyer sur stop.
+   */
+  async function basculerDicteeEnregistree() {
+    if (conversationVocaleRef.current) arreterConversationVocale();
+    if (transcriptionEnCours) return;
+    if (modeDictee.current === "enregistree") { await terminerDicteeEnregistree(false); return; }
+    const generation = ++dicteeGeneration.current;
+    modeDictee.current = "enregistree";
+    setNotice("");
+    setDiagVocal("");
+    setEtatDictee("connexion");
+    setEcoute(true);
+    try {
+      const courant = await demarrerEnregistrementDictee({
+        onNiveau: (niveau) => recepteurNiveau.current?.(niveau),
+        onFin: (raison) => {
+          if (generation !== dicteeGeneration.current) return;
+          void terminerDicteeEnregistree(false, raison === "limite"
+            ? "Durée maximale d’un message dicté atteinte (8 minutes) : ce que vous avez dit est écrit. Appuyez de nouveau sur le micro pour continuer."
+            : "Le micro a été coupé par l’appareil (appel, veille…) : ce que vous aviez dit est écrit. Appuyez de nouveau sur le micro pour continuer.");
+        },
+      });
+      if (generation !== dicteeGeneration.current) { courant.annuler(); return; }
+      enregistrement.current = courant;
+      setEtatDictee("enregistrement");
+    } catch (erreur) {
+      if (generation !== dicteeGeneration.current) return;
+      modeDictee.current = null;
+      setEcoute(false);
+      if (erreur instanceof Error && erreur.message === "DICTEE_NON_PRISE_EN_CHARGE") { await basculerDictee(); return; }
+      setNotice(`Le micro n’a pas pu démarrer. ${causeVocale(erreur).texte}`);
+    }
+  }
+
+  /** `information` : pourquoi la dictée s'est arrêtée sans que la personne l'ait demandé. */
+  async function terminerDicteeEnregistree(envoyerApres: boolean, information = "") {
+    const courant = enregistrement.current;
+    enregistrement.current = null;
+    modeDictee.current = null;
+    setEcoute(false);
+    // Arrêt demandé avant que le micro soit ouvert : la mise en route est abandonnée.
+    if (!courant) { dicteeGeneration.current += 1; return; }
+    const generation = dicteeGeneration.current;
+    setTranscriptionEnCours(true);
+    const audio = await courant.terminer();
+    if (generation !== dicteeGeneration.current || !mounted.current) return;
+    if (!audio) {
+      setTranscriptionEnCours(false);
+      setNotice("Aucun son n’a été enregistré : vérifiez le micro, puis réessayez.");
+      return;
+    }
+    await transcrireEnregistrement(audio, envoyerApres, information);
+  }
+
+  async function transcrireEnregistrement(audio: AudioDictee, envoyerApres: boolean, information = "") {
+    const generation = dicteeGeneration.current;
+    const conversation = sessionIdRef.current;
+    setTranscriptionEnCours(true);
+    try {
+      const base64 = await blobEnBase64(audio.blob);
+      const { texte } = await transcrireDebut.mutateAsync({ audio: { format: audio.format, base64 }, langue: recognitionLanguage(voicePreferences) });
+      if (generation !== dicteeGeneration.current || !mounted.current) return;
+      const complet = [questionRef.current.trim(), texte.trim()].filter(Boolean).join(" ");
+      const prochain = complet.slice(0, LONGUEUR_MAX_MESSAGE);
+      questionRef.current = prochain;
+      setQuestion(prochain);
+      drafts.current.set(String(sessionIdRef.current ?? "new"), prochain);
+      addDictationHistory(texte, "dictation");
+      // Trop long pour un seul message : rien ne part sans que la personne voie que la fin manque.
+      if (complet.length > prochain.length) { setNotice("Message trop long : la zone s’arrête à 8 000 caractères, la fin de la dictée n’y est pas. Envoyez cette partie, puis dictez la suite."); return; }
+      setNotice(information);
+      // Conversation changée ou autre envoi parti entre-temps : le texte attend dans la zone, il ne part pas ailleurs.
+      if (envoyerApres && conversation === sessionIdRef.current && !envoiImpossible.current) envoyer(prochain);
+    } catch (erreur) {
+      if (generation !== dicteeGeneration.current || !mounted.current) return;
+      if (erreur instanceof Error && erreur.message === "Aucune parole détectée.") {
+        setNotice("Aucune parole n’a été reconnue dans l’enregistrement. Parlez un peu plus près du micro, puis réessayez.");
+      } else {
+        audiosEnEchec.current.push({ audio, envoyerApres, conversation });
+        setTranscriptionsEnEchec(audiosEnEchec.current.length);
+        setNotice(`La transcription n’a pas abouti${erreur instanceof Error && erreur.message ? ` (${erreur.message})` : ""}. Votre enregistrement est conservé : appuyez sur « Réessayer ».`);
+      }
+    } finally {
+      if (generation === dicteeGeneration.current && mounted.current) setTranscriptionEnCours(false);
+    }
+  }
+
+  async function reessayerTranscription() {
+    if (transcriptionEnCours) return;
+    const echecs = audiosEnEchec.current;
+    audiosEnEchec.current = [];
+    setTranscriptionsEnEchec(0);
+    for (const { audio, envoyerApres, conversation } of echecs) {
+      await transcrireEnregistrement(audio, envoyerApres && echecs.length === 1 && conversation === sessionIdRef.current);
+    }
   }
 
   /** Rester appuyé sur le micro ramène directement aux paramètres (voix & production) — jamais de suppression, juste un autre chemin. */
@@ -822,7 +954,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
   function clicMicro() {
     if (appuiLongDeclenche.current) { appuiLongDeclenche.current = false; return; }
-    void basculerDictee();
+    void (dicteeServeur && dicteeEnregistreePossible() ? basculerDicteeEnregistree() : basculerDictee());
   }
 
   function envoyer(texte?: string, action: "composer" | "regenerate" = "composer", vocal = false) {
@@ -833,6 +965,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       return;
     }
     if (!vocal && conversationVocaleRef.current) arreterConversationVocale();
+    audiosEnEchec.current = [];
+    setTranscriptionsEnEchec(0);
     suitLeFil.current = true; setRetourAuBas(false);
     setFil(f => f.map(b => ({ ...b, progressive: false })));
     const key = String(sessionId ?? "new");
@@ -1299,32 +1433,33 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
         {retourAuBas ? <button type="button" className="alhud-scroll-bottom" onClick={allerAuBas} aria-label="Aller à la dernière réponse"><ArrowDown className="h-4 w-4" /></button> : null}
         <div className="alhud-composer-wrap border-t border-black/5 p-3">
-          {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
-            {pieces.map((piece) => <span key={piece.cle}>
-              {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
-              <b>{piece.nom}</b>
-              <button type="button" onClick={() => setPieces((actuelles) => actuelles.filter((p) => p.cle !== piece.cle))} aria-label={`Retirer ${piece.nom}`}><X className="h-3.5 w-3.5" /></button>
-            </span>)}
-          </div> : null}
           {ecoute ? <p className="px-2 pb-1 text-[11px] text-black/60" data-testid="etat-dictee">
             {{
-              connexion: "Connexion sécurisée… (le bouton stop coupe le micro tout de suite)",
+              connexion: "Ouverture du micro… (le bouton stop le coupe tout de suite)",
               ecoute: "Micro actif — parlez, le texte s’écrit ici à chaque courte pause",
               parole: "Je vous entends… le texte s’écrit dès que vous marquez une courte pause",
               ecriture: "Écriture du texte…",
               direct: "Micro actif — le texte s’écrit en direct pendant que vous parlez",
+              enregistrement: "Je vous écoute — ■ écrit le texte, ↑ l’envoie directement",
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
           </p> : null}
-          <div className="alhud-composer flex items-end gap-2">
-            {!ecoute && <div className="relative">
+          <div ref={carteSaisie} className={`alhud-composer flex items-end gap-2${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
+            {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
+              {pieces.map((piece) => <span key={piece.cle}>
+                {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+                <b>{piece.nom}</b>
+                <button type="button" onClick={() => setPieces((actuelles) => actuelles.filter((p) => p.cle !== piece.cle))} aria-label={`Retirer ${piece.nom}`}><X className="h-3.5 w-3.5" /></button>
+              </span>)}
+            </div> : null}
+            {!ecoute && !transcriptionEnCours && <div>
               <button type="button" className="alhud-composer-action" onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe"><Paperclip className="h-5 w-5" /></button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />
               {menuPiecesOuvert ? <>
                 <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu des pièces jointes" onClick={() => setMenuPiecesOuvert(false)} />
-                <div className="alhud-attachment-menu" role="menu">
+                <div data-menu-ecran className="alhud-attachment-menu" role="menu">
                   <button type="button" role="menuitem" onClick={() => cameraInput.current?.click()}><Camera />Caméra</button>
                   <button type="button" role="menuitem" onClick={() => photosInput.current?.click()}><ImageIcon />Photos</button>
                   <button type="button" role="menuitem" onClick={() => fichiersInput.current?.click()} disabled={deposerFichier.isPending}><FileText />Fichiers</button>
@@ -1354,52 +1489,47 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   envoyer();
                 }
               }}
-              // Une seule ligne au repos (vide, pas de dictée) : la case reste fermée, seuls les
-              // boutons (vocal, envoi…) restent ouverts — demande Direction 26/10, capture ChatGPT
-              // à l'appui. Elle grandit déjà avec le texte tapé ou dicté via l'effet ci-dessus
-              // (hauteur recalculée sur `scrollHeight`) ; ce réglage ne fixe que le repli au repos.
+              // Compacte au repos, grande dès qu'on la touche, puis elle grandit avec le texte
+              // (hauteurs minimales dans workspace.css, hauteur du texte via l'effet ci-dessus).
               rows={1}
-              maxLength={8000}
+              maxLength={LONGUEUR_MAX_MESSAGE}
               placeholder={mode === "travail" ? "Donner un ordre à l’Agent développeur" : "Demander à AL-HUDHUD·M"}
               className="alhud-composer-input flex-1 rounded-xl border-0 p-2 text-sm outline-none"
             />
-            {ecoute ? (
-              <>
+            {ecoute || transcriptionEnCours ? (
+              <div className="alhud-dictee-barre" role="group" aria-label="Dictée">
                 <button type="button" className="alhud-composer-action" onClick={annulerDictee} aria-label="Annuler la dictée" title="Annuler">
                   <X className="h-5 w-5" />
                 </button>
-                <div ref={vagueDictee} className={`alhud-recording-wave ${etatDictee}`} role="status" aria-label="Dictée en cours"><span /><span /><span /><span /><span /></div>
-                <button type="button" className="alhud-composer-action" onClick={arreterDictee} aria-label="Arrêter la dictée (garder le texte)" title="Arrêter">
-                  <Square className="h-4 w-4" />
+                <OndeDictee phase={transcriptionEnCours ? "ecriture" : etatDictee === "connexion" ? "ouverture" : "ecoute"} recepteur={recepteurNiveau} />
+                <button type="button" className="alhud-dictee-stop" onClick={() => void arreterDictee()} disabled={transcriptionEnCours} aria-label="Arrêter la dictée (garder le texte)" title="Arrêter">
+                  <Square className="h-3.5 w-3.5" fill="currentColor" />
                 </button>
                 <button
                   type="button"
-                  onClick={envoyerDicteeMaintenant}
-                  disabled={busy || historyUnavailable || question.trim().length < 2}
+                  onClick={() => void envoyerDicteeMaintenant()}
+                  disabled={busy || historyUnavailable || transcriptionEnCours || etatDictee === "connexion" || (modeDictee.current !== "enregistree" && question.trim().length < 2)}
                   aria-label="Arrêter la dictée et envoyer"
                   title="Envoyer"
                   className="alhud-composer-send grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"
                 >
                   <ArrowUp className="h-4 w-4" />
                 </button>
-              </>
+              </div>
             ) : (
               <>
-                <button
-                  type="button"
-                  className="alhud-composer-action"
-                  onClick={clicMicro}
-                  onPointerDown={debutAppuiLong}
-                  onPointerUp={finAppuiLong}
-                  onPointerLeave={finAppuiLong}
-                  aria-pressed={ecoute}
-                  aria-label="Dicter (rester appuyé pour les paramètres voix)"
-                  title="Dicter — clic pour démarrer/arrêter, rester appuyé pour les paramètres voix"
-                >
-                  <Mic className="h-5 w-5" />
-                </button>
-                <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button>
-                <div className="relative">
+                {derniereQuestion && !busy && !historyUnavailable && (
+                  <button
+                    type="button"
+                    onClick={regenerer}
+                    aria-label="Régénérer la dernière réponse"
+                    title="Régénérer la dernière réponse"
+                    className="alhud-composer-regenerate grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 text-black/60 hover:bg-black/5"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                  </button>
+                )}
+                <div className="alhud-composer-droite">
                   <button
                     type="button"
                     className="alhud-composer-action"
@@ -1417,7 +1547,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                         onClick={() => setIntensiteMenuOuvert(false)}
                         className="fixed inset-0 z-10 cursor-default"
                       />
-                      <div className="absolute bottom-full right-0 z-20 mb-2 w-60 rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
+                      <div data-menu-ecran className="alhud-composer-popover rounded-2xl border border-black/10 bg-white p-3 shadow-xl" role="dialog" aria-label="Intensité de réflexion">
                         <div className="flex items-center justify-between">
                           <p className="text-[11px] font-black uppercase tracking-wide text-black/40">
                             Intensité de réflexion
@@ -1445,14 +1575,14 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                           ))}
                         </div>
                         <p className="mt-2 text-[10px] leading-snug text-black/45">
-                          Un seul moteur est configuré : ce réglage ne le change pas, il le fait
-                          réfléchir plus ou moins longtemps avant de répondre.
+                          Ce réglage ne change pas de modèle : il fait réfléchir le modèle choisi
+                          plus ou moins longtemps avant de répondre.
                         </p>
                       </div>
                     </>
                   ) : null}
                 </div>
-                <div className="relative">
+                <div>
                   <button
                     type="button"
                     className="alhud-composer-action"
@@ -1470,7 +1600,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                         onClick={() => setModeleMenuOuvert(false)}
                         className="fixed inset-0 z-10 cursor-default"
                       />
-                      <div className="absolute bottom-full right-0 z-20 mb-2 w-64 rounded-2xl border border-black/10 bg-white p-3 shadow-xl">
+                      <div data-menu-ecran className="alhud-composer-popover rounded-2xl border border-black/10 bg-white p-3 shadow-xl" role="dialog" aria-label="Choix du modèle">
                         <div className="flex items-center justify-between">
                           <p className="text-[11px] font-black uppercase tracking-wide text-black/40">Modèle</p>
                           <button type="button" onClick={() => setModeleMenuOuvert(false)} className="rounded-full p-1 hover:bg-black/5">
@@ -1505,17 +1635,20 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     </>
                   ) : null}
                 </div>
-                {derniereQuestion && !busy && !historyUnavailable && (
-                  <button
-                    type="button"
-                    onClick={regenerer}
-                    aria-label="Régénérer la dernière réponse"
-                    title="Régénérer la dernière réponse"
-                    className="alhud-composer-regenerate grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 text-black/60 hover:bg-black/5"
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="alhud-composer-action"
+                  onClick={clicMicro}
+                  onPointerDown={debutAppuiLong}
+                  onPointerUp={finAppuiLong}
+                  onPointerLeave={finAppuiLong}
+                  aria-pressed={ecoute}
+                  aria-label="Dicter (rester appuyé pour les paramètres voix)"
+                  title="Dicter — clic pour démarrer/arrêter, rester appuyé pour les paramètres voix"
+                >
+                  <Mic className="h-5 w-5" />
+                </button>
+                <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button>
                 <button
                   type="button"
                   onClick={() => envoyer()}
@@ -1537,6 +1670,11 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             </p>
           ) : null}
           <p role="status" className="text-xs text-black/60">{notice}</p>
+          {transcriptionsEnEchec > 0 && !ecoute && !transcriptionEnCours ? (
+            <button type="button" className="alhud-dictee-reessayer" onClick={() => void reessayerTranscription()}>
+              <RotateCcw className="h-3.5 w-3.5" /> Réessayer la transcription
+            </button>
+          ) : null}
         </div>
         </div>
       </div>

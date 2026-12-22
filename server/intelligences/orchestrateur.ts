@@ -924,7 +924,7 @@ async function travailOutille(input: OrchestrerInput, objectif: string, domaine:
   const debut = Date.now();
   const [ligne] = await db
     .insert(inMissions)
-    .values({ objectif: objectif.slice(0, 4000), domaine, cote: "direction", actorId: input.actorId ?? null })
+    .values({ objectif: objectif.slice(0, 8000), domaine, cote: "direction", actorId: input.actorId ?? null })
     .returning({ id: inMissions.id });
 
   const etapes: Etape[] = [];

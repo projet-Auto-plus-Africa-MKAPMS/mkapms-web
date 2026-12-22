@@ -38,10 +38,10 @@ export function TranscriptionAudio(){
   <h2 className="text-xl font-semibold">Transcrire un enregistrement</h2>
   <p>Ajoutez un fichier ou enregistrez jusqu’à une minute. Écoutez-le, puis lancez la transcription. Aucun envoi pendant l’enregistrement.</p>
   <p className="text-sm text-gray-500">Uniquement du contenu public autorisé, sans secret ni donnée personnelle. Le texte reste privé, sans ajout à la mémoire IA. Le fichier audio n’est pas conservé sur notre serveur.</p>
-  <input aria-label="Fichier audio à transcrire" type="file" accept=".mp3,.wav,.webm,.m4a,.mp4" disabled={starting||recording||mutation.isPending} onChange={e=>void fichier(e.target.files?.[0])}/>
+  <input aria-label="Fichier audio à transcrire" className="block w-full" type="file" accept=".mp3,.wav,.webm,.m4a,.mp4" disabled={starting||recording||mutation.isPending} onChange={e=>void fichier(e.target.files?.[0])}/>
   <button type="button" className="rounded border p-3" disabled={mutation.isPending||starting} onClick={()=>recording?arreter():void enregistrer()}>{recording?'Arrêter le microphone':'Enregistrer au microphone'}</button>
   {recording&&<p role="status">Microphone actif — arrêt automatique après une minute.</p>}
-  {audio&&<div><p>{nom}</p><audio controls src={`data:${{mp3:'audio/mpeg',wav:'audio/wav',webm:'audio/webm',mp4:'audio/mp4'}[audio.format]};base64,${audio.base64}`}/></div>}
+  {audio&&<div><p className="break-words">{nom}</p><audio controls className="w-full" src={`data:${{mp3:'audio/mpeg',wav:'audio/wav',webm:'audio/webm',mp4:'audio/mp4'}[audio.format]};base64,${audio.base64}`}/></div>}
   <label className="flex gap-2"><input type="checkbox" checked={droits} onChange={e=>setDroits(e.target.checked)}/>Je confirme les droits et l’envoi de cet enregistrement au service IA.</label>
   <button type="button" className="rounded bg-amber-600 p-3 text-white disabled:opacity-50" disabled={!audio||!droits||starting||recording||mutation.isPending} onClick={()=>{if(!audio)return;request.current??=crypto.randomUUID();setErreur('');mutation.mutate({requestId:request.current,operation:'transcription',texte:'Transcription audio',audio,droitsConfirmes:true});}}>{mutation.isPending?'Transcription en cours…':'Transcrire'}</button>
   <p className="text-xs">Quota partagé avec les images et voix : 20 productions par 24 heures. Relisez le texte avant de l’utiliser.</p>

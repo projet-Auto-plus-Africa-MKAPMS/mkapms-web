@@ -372,7 +372,8 @@ export const intelligencesRouter = router({
       }
       const texte = Buffer.from(resultat.media.base64, "base64").toString("utf8").trim();
       if (!texte) throw new TRPCError({ code: "BAD_REQUEST", message: "Aucune parole détectée." });
-      return { texte: texte.slice(0, 4_000) };
+      // Même plafond que la zone de saisie (8 000 caractères) : un message dicté d'un seul tenant n'est jamais tronqué avant elle.
+      return { texte: texte.slice(0, 8_000) };
     }),
 
   mediaProduire: pdgProcedure.input(productionsMedia.demandeMedia)
@@ -634,7 +635,7 @@ export const intelligencesRouter = router({
   lancerMission: pdgProcedure
     .input(
       z.object({
-        objectif: z.string().min(2).max(4000),
+        objectif: z.string().min(2).max(8000),
         countryCode: z.string().max(8).nullable().optional(),
         pieces: z
           .array(
