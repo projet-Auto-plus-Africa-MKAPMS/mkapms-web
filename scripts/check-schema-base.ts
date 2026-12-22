@@ -9,10 +9,14 @@
  * payées (statut « confirme » refusé) et tous les avis clients (colonne « visibility »
  * absente) avant la migration 0180.
  */
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { is, SQL } from "drizzle-orm";
 import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { pool } from "../server/db.js";
-import * as schema from "../server/schema.js";
+
+const SERVEUR = fileURLToPath(new URL("../server", import.meta.url));
 
 interface ColonneBase {
   cle: string;
@@ -20,6 +24,16 @@ interface ColonneBase {
   longueur: number | null;
   defaut: string | null;
   valeurs: string[] | null;
+}
+
+/** Toutes les tables du code : server/schema.ts n'en réexporte qu'une partie, chaque moteur isolé garde les siennes. */
+async function tablesDuCode(): Promise<PgTable[]> {
+  const fichiers = readdirSync(SERVEUR, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".ts") && !f.includes("__tests__"))
+    .map((f) => join(SERVEUR, f))
+    .filter((f) => readFileSync(f, "utf8").includes("pgTable("));
+  const modules = await Promise.all(fichiers.map((f) => import(pathToFileURL(f).href) as Promise<object>));
+  return modules.flatMap((m) => Object.values(m)).filter((v): v is PgTable => is(v, PgTable));
 }
 
 /** « 'pending'::character varying » → « pending ». */
@@ -40,8 +54,7 @@ async function main() {
   const ecarts: string[] = [];
   const tables = new Set<string>();
 
-  for (const table of Object.values(schema)) {
-    if (!is(table, PgTable)) continue;
+  for (const table of await tablesDuCode()) {
     const { name, columns, schema: espace } = getTableConfig(table);
     if (tables.has(name) || (espace && espace !== "public")) continue;
     tables.add(name);
