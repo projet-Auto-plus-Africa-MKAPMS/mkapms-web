@@ -951,6 +951,10 @@ export default function Parametres() {
   const [subPage, setSubPage] = useState<SubPage>(null);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
+  // Chaque sous-page s'ouvre en haut : sur téléphone, on arrivait sinon directement au pied de page.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [subPage]);
 
   const isPro = user?.accountType === "professionnel" || user?.role === "admin" || user?.role === "superadmin";
   const twoFactorEnabled = !!(user as any)?.twoFactorEnabled;

@@ -10383,7 +10383,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1044
+        "mots": 1046
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -10438,7 +10438,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 92,
-        "mots": 580
+        "mots": 570
       },
       {
         "fichier": "client/src/pages/SuppressionCompte.tsx",
@@ -10446,11 +10446,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/suppression-compte",
           "/utilisateurs/suppression-compte"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 21,
-        "mots": 215
+        "textes": 22,
+        "mots": 218
       },
       {
         "fichier": "client/src/pages/Validation.tsx",
@@ -10848,8 +10848,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 470,
-    "mots": 2919,
+    "textes": 471,
+    "mots": 2914,
     "battement": "pont_os",
     "manques": [
       {
