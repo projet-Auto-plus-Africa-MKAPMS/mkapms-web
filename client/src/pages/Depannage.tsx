@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import { lirePosition, margePosition, positionExacte, type PositionAppareil } from "../lib/position";
 
 const TYPES_PANNE = [
   { id: "moteur", label: "Panne moteur", icon: Wrench, desc: "Le moteur ne démarre pas ou cale" },
@@ -46,8 +47,15 @@ export default function Depannage() {
   const [useGPS, setUseGPS] = useState(true);
   const [adresse, setAdresse] = useState("");
   const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsResult, setGpsResult] = useState("");
-  const [gpsCoords, setGpsCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsErreur, setGpsErreur] = useState("");
+  const [position, setPosition] = useState<PositionAppareil | null>(null);
+  // Position approximative (application Android, ordinateur, iPhone sans position exacte) : elle
+  // ne suffit pas au dépanneur, l'endroit exact est demandé en plus.
+  const lieuDemande = !useGPS || (position !== null && !positionExacte(position));
+  const localisation = [
+    useGPS && position ? `${position.lat.toFixed(4)}, ${position.lng.toFixed(4)} (${margePosition(position)})` : null,
+    lieuDemande ? adresse.trim() : null,
+  ].filter(Boolean).join(" — ");
   // Step 3 — Véhicule
   const [plaque, setPlaque] = useState("");
   const [marque, setMarque] = useState("");
@@ -73,24 +81,15 @@ export default function Depannage() {
 
   const handleGPS = () => {
     setGpsLoading(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-          setGpsResult(`${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`);
-          setGpsLoading(false);
-        },
-        () => {
-          setGpsResult("Position non disponible — saisissez manuellement");
-          setUseGPS(false);
-          setGpsLoading(false);
-        }
-      );
-    } else {
-      setGpsResult("GPS non supporté");
-      setUseGPS(false);
-      setGpsLoading(false);
-    }
+    setGpsErreur("");
+    lirePosition()
+      .then(setPosition)
+      .catch((e: Error) => {
+        setPosition(null);
+        setGpsErreur(`${e.message} : indiquez l'adresse ou le lieu ci-dessous.`);
+        setUseGPS(false);
+      })
+      .finally(() => setGpsLoading(false));
   };
 
   const handleSubmit = () => {
@@ -109,9 +108,9 @@ export default function Depannage() {
         typePanne: TYPES_PANNE.find((t) => t.id === typePanne)?.label,
         description: descriptionParts.join(" ") || undefined,
         vehicule: vehicule || undefined,
-        adresse: !useGPS && adresse ? adresse : undefined,
-        lat: useGPS && gpsCoords ? gpsCoords.lat : undefined,
-        lng: useGPS && gpsCoords ? gpsCoords.lng : undefined,
+        adresse: lieuDemande && adresse.trim() ? adresse.trim() : undefined,
+        lat: useGPS && position ? position.lat : undefined,
+        lng: useGPS && position ? position.lng : undefined,
       },
       {
         onSuccess: (r) => {
@@ -125,7 +124,7 @@ export default function Depannage() {
 
   const canNext = () => {
     if (step === 0) return !!typePanne;
-    if (step === 1) return useGPS ? !!gpsResult : !!adresse;
+    if (step === 1) return (!useGPS || position !== null) && (!lieuDemande || !!adresse.trim());
     if (step === 2) return !!plaque && !!marque;
     if (step === 3) return true; // photos optional
     if (step === 4) return !!paiement;
@@ -283,19 +282,21 @@ export default function Depannage() {
                   </div>
                   {useGPS && (
                     <div>
-                      {!gpsResult && !gpsLoading && (
+                      {!position && !gpsLoading && (
                         <button type="button" onClick={handleGPS} className="w-full rounded-lg bg-[#111] py-2.5 text-sm font-bold text-white">
                           Activer ma position
                         </button>
                       )}
                       {gpsLoading && <p className="text-sm text-[#D4AF37] text-center animate-pulse">Détection de votre position…</p>}
-                      {gpsResult && <p className="text-sm text-green-600 font-semibold flex items-center gap-1"><MapPin size={14} /> {gpsResult}</p>}
+                      {!gpsLoading && position && <p className="text-sm text-green-600 font-semibold flex items-center gap-1"><MapPin size={14} className="shrink-0" /> Position trouvée {margePosition(position)}</p>}
                     </div>
                   )}
-                  {!useGPS && (
+                  {!useGPS && gpsErreur && <p role="alert" className="text-xs text-amber-700">{gpsErreur}</p>}
+                  {!gpsLoading && lieuDemande && (
                     <div>
-                      <label className="text-xs font-semibold text-slate-700">Adresse ou lieu</label>
-                      <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37]"
+                      <label htmlFor="depannage-lieu" className="text-xs font-semibold text-slate-700">{useGPS ? "Endroit exact *" : "Adresse ou lieu *"}</label>
+                      {useGPS && <p className="mt-0.5 text-xs text-slate-500">Votre position est approximative : précisez la rue, la sortie, la borne ou un repère visible pour que le dépanneur vous trouve.</p>}
+                      <input id="depannage-lieu" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37]"
                         placeholder="Ex: 14 Rue du Petit, 95270 Belloy-en-France" value={adresse} onChange={(e) => setAdresse(e.target.value)} />
                     </div>
                   )}
@@ -389,7 +390,7 @@ export default function Depannage() {
                 <h2 className="text-sm font-bold text-[#111]">Récapitulatif</h2>
                 <div className="mt-3 rounded-xl border border-[#D4AF37]/20 bg-[#FEFCE8] p-4 space-y-2">
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Type de panne</span><span className="font-bold text-[#111]">{TYPES_PANNE.find((t) => t.id === typePanne)?.label}</span></div>
-                  <div className="flex justify-between text-xs"><span className="text-slate-500">Localisation</span><span className="font-bold text-[#111]">{useGPS ? gpsResult : adresse}</span></div>
+                  <div className="flex justify-between text-xs"><span className="text-slate-500">Localisation</span><span className="ml-3 min-w-0 break-words text-right font-bold text-[#111]">{localisation}</span></div>
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Véhicule</span><span className="font-bold text-[#111]">{plaque} — {marque} {modele}</span></div>
                   {couleur && <div className="flex justify-between text-xs"><span className="text-slate-500">Couleur</span><span className="font-bold text-[#111]">{couleur}</span></div>}
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Photos</span><span className="font-bold text-[#111]">{photos.length > 0 ? `${photos.length} photo(s)` : "Aucune"}</span></div>

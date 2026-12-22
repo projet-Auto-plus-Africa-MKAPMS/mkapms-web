@@ -7801,8 +7801,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 85
+        "textes": 23,
+        "mots": 89
       },
       {
         "fichier": "client/src/pages/Depannage.tsx",
@@ -7813,7 +7813,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 71,
-        "mots": 354
+        "mots": 410
       },
       {
         "fichier": "client/src/pages/superadmin/AdminDepannage.tsx",
@@ -7864,8 +7864,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 103,
-    "mots": 462,
+    "textes": 104,
+    "mots": 522,
     "battement": "sonde",
     "manques": []
   },

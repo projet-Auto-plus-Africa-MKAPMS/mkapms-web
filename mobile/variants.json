@@ -6,6 +6,11 @@
     "distribution": "publique",
     "appLinksHost": "www.mkapms.fr",
     "appLinksHostAlt": "mkapms.fr",
+    "autorisations": [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.ACCESS_COARSE_LOCATION"
+    ],
     "description": "Plateforme complète : acheter, vendre, louer, réparer — particuliers et professionnels."
   },
   "pro": {
@@ -15,6 +20,10 @@
     "distribution": "publique",
     "appLinksHost": "interne.invalid",
     "appLinksHostAlt": "interne.invalid",
+    "autorisations": [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE"
+    ],
     "description": "Espace professionnel : garages, vendeurs VO, concessionnaires, loueurs, VTC/taxi, flottes, pièces, contrôle technique, carrosserie, dépannage, transport, comptables, partenaires. Les liens du site sont ouverts par l'application grand public : une seule application capte https://www.mkapms.fr, sinon Android demanderait laquelle utiliser à chaque clic."
   },
   "command": {
@@ -24,6 +33,10 @@
     "distribution": "interne",
     "appLinksHost": "interne.invalid",
     "appLinksHostAlt": "interne.invalid",
+    "autorisations": [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE"
+    ],
     "description": "Application interne PDG et Direction : moteurs, alertes, pays, paiements, système intelligent. Diffusion interne uniquement — jamais en accès public. Aucun lien public n'est capté : le domaine « interne.invalid » n'existe pas et ne peut pas être vérifié, l'application n'ouvre donc jamais un lien du site."
   },
   "intelligence": {
@@ -33,6 +46,10 @@
     "distribution": "publique",
     "appLinksHost": "interne.invalid",
     "appLinksHostAlt": "interne.invalid",
+    "autorisations": [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE"
+    ],
     "description": "Application dédiée au produit MKA.P-MS AI (conversation, voix, images, documents, recherche, mémoire, projets, agents, outils, code, automatisations, intégrations) — distincte de l'assistant intégré (AssistantIntelligences.tsx) qui reste dans la plateforme principale. Même moteur Intelligence derrière les deux, aucun doublon. Comme pour « pro » et « command », aucun lien public n'est capté par cette application : seule l'application grand public ouvre https://www.mkapms.fr, pour qu'Android n'ait jamais à demander laquelle utiliser."
   },
   "investor": {
@@ -42,6 +59,10 @@
     "distribution": "restreinte",
     "appLinksHost": "interne.invalid",
     "appLinksHostAlt": "interne.invalid",
+    "autorisations": [
+      "android.permission.INTERNET",
+      "android.permission.ACCESS_NETWORK_STATE"
+    ],
     "description": "Application dédiée aux investisseurs : droit économique temporaire sur un univers + pays + durée (server/investment/), jamais une propriété de MKA.P-MS. Distincte du « Mode Investisseurs » interne masqué (investorRouter, /investisseurs/*), qui reste un tableau de bord de croissance pour investisseurs en capital, sans rapport. /investissement n'a pas encore d'écran (moteurs construits avant l'interface, lot suivant) : la variante build déjà, l'écran arrive dans le lot d'interface. Comme pour « pro », « command » et « intelligence », aucun lien public n'est capté par cette application."
   }
 }

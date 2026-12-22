@@ -23,18 +23,16 @@ drawable/splash.png (ou l'équivalent utilisé par le plugin SplashScreen)
 
 ## Permissions Android
 
-L'application Investisseur hérite aujourd'hui des permissions déclarées dans
-`android/app/src/main/AndroidManifest.xml`, partagées par les 5 applications
-(`INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION`,
-`ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS`). Aucune de ces permissions
-n'est aujourd'hui utilisée par l'espace Investisseur lui-même (aucune
-fonction de localisation) — mais aucun mécanisme de retrait de permission
-par variante n'existe encore dans ce projet (aucune des 5 applications n'a
-son propre `AndroidManifest.xml` de flavor). Ce serait un changement natif
-plus large (fusion de manifestes par flavor), volontairement hors de ce lot
-pour ne pas modifier le comportement des 4 autres applications au passage —
-à traiter dans un lot dédié « permissions par variante » si la direction le
-demande.
+L'application Investisseur n'a que les deux autorisations communes (`INTERNET`,
+`ACCESS_NETWORK_STATE`, dans `android/app/src/main/AndroidManifest.xml`) :
+aucune localisation, aucune notification. La liste attendue est dans
+`mobile/variants.json` (« autorisations ») et
+`scripts/check-android-permissions.mjs` refuse tout écart, y compris dans le
+paquet construit.
+
+Pour ajouter une autorisation à cette application seulement : créer
+`android/app/src/investor/AndroidManifest.xml` (même mécanisme que
+`android/app/src/grandpublic/AndroidManifest.xml`) et compléter la liste.
 
 ## Deep links
 
@@ -53,3 +51,5 @@ par flavor dans ce dépôt). `google-services.json` n'est présent nulle part
 dans ce projet : le plugin est installé mais Firebase n'est configuré pour
 aucune des 5 applications, Investisseur inclus — voir HANDOFF DEVAN
 correspondant si la direction veut activer les notifications push réelles.
+Les autorisations que cette bibliothèque ajoute sont donc retirées dans
+`android/app/src/main/AndroidManifest.xml` ; les rétablir ce jour-là.
