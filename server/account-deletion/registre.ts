@@ -68,6 +68,9 @@ const de =
       sql` OR `,
     );
 
+/** Demandes du compte, et celles envoyées avec son adresse sans être connecté. */
+const demandes: Lignes = ({ id, email }) => sql`user_id = ${id} OR (user_id IS NULL AND lower(contact_email) = lower(${email}))`;
+
 /** Lignes rattachées à une ligne parente du compte (pièce → dossier, message → conversation). */
 const dans =
   (colonne: string, table: string, lignes: Lignes): Lignes =>
@@ -152,7 +155,7 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("outreach_contacts", ({ email }) => sql`lower(email) = lower(${email})`),
   supprimer("app_feedback", de("user_id")),
   supprimer("suggestions", de("user_id")),
-  supprimer("support_tickets", de("user_id")),
+  supprimer("support_tickets", demandes),
   supprimer("change_requests", de("user_id")),
 
   // Pièces d'identité et documents
@@ -244,13 +247,13 @@ export const REGLES_ACTIVITE: readonly Regle[] = [
   supprimer("vo_estimations", de("user_id")),
   vider("vo_reprise_requests", de("user_id"), { city: null, contact_phone: null, message: null }),
   supprimer("vd_devis", de("user_id")),
-  supprimer("devis_garage_requests", de("user_id")),
-  supprimer("insurance_quote_requests", de("user_id")),
+  supprimer("devis_garage_requests", demandes),
+  supprimer("insurance_quote_requests", demandes),
   supprimer("financement_requests", de("client_id")),
   supprimer("accountant_requests", de("user_id")),
-  supprimer("partner_applications", de("user_id")),
+  supprimer("partner_applications", demandes),
   vider("partner_leads", de("user_id"), { user_id: null, city: null, detail: null }),
-  vider("pub_requests", de("user_id"), {
+  vider("pub_requests", demandes, {
     description: null,
     contact_name: null,
     contact_email: null,

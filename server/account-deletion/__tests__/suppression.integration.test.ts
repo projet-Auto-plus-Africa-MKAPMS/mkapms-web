@@ -35,7 +35,7 @@ const IDENTIFIE =
 /** Gardées volontairement : un produit n'est pas une personne, et la fiche d'un chauffeur appartient à son employeur. */
 const HORS_SUJET = new Set(["parts_catalog", "drivers"]);
 
-const NUMERO = { titulaire: 900_001, temoin: 900_002, equipe: 900_003, pdg: 900_004, lien: 900_005, occupe: 900_006 } as const;
+const NUMERO = { titulaire: 900_001, temoin: 900_002, equipe: 900_003, pdg: 900_004, lien: 900_005, occupe: 900_006, anonyme: 900_007, voisin: 900_008 } as const;
 type Role = keyof typeof NUMERO;
 const adresse = (qui: Role) => `${qui}@essai.invalid`;
 const marque = (qui: Role) => `SECRET-${qui}`;
@@ -226,6 +226,15 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
     assert.ok(ratees.length < restantes.length, `lignes d'essai impossibles : ${JSON.stringify(ratees.slice(0, 8))}`);
     restantes = ratees;
   }
+  // Demandes envoyées sans être connecté : seule l'adresse les rattache à quelqu'un.
+  const sansConnexion = [...tables]
+    .filter(([, colonnes]) => ["user_id", "contact_email"].every((nom) => colonnes.some((c) => c.nom === nom)))
+    .filter(([, colonnes]) => !colonnes.find((c) => c.nom === "user_id")!.obligatoire)
+    .map(([nom]) => nom);
+  for (const t of sansConnexion) {
+    await remplir(t, "anonyme", { user_id: null, contact_email: adresse("titulaire") });
+    await remplir(t, "voisin", { user_id: null, contact_email: adresse("temoin") });
+  }
   const avant = new Map<string, unknown>();
   for (const t of concernees) avant.set(t, await lire(t, "temoin"));
 
@@ -237,6 +246,7 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   assert.equal(effets.moyensDePaiementEffaces, true);
 
   for (const t of concernees) assert.deepEqual(await lire(t, "temoin"), avant.get(t), `« ${t} » d'un autre compte a changé`);
+  for (const t of sansConnexion) assert.equal((await lire(t, "voisin"))?.contact_email, adresse("temoin"), `« ${t} » d'une autre adresse a changé`);
 
   const supprimees = new Set(regles.filter((r) => r.sort === "supprimer").map((r) => r.table));
   const videes = new Set(regles.filter((r) => r.sort === "vider").map((r) => r.table));
