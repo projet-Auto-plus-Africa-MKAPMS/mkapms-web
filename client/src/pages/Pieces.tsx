@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb";
 import {
-  MapPin, Phone, Package, Search, Filter, ShoppingCart, ChevronDown, ChevronUp,
+  Package, Search, Filter, ShoppingCart, ChevronDown, ChevronUp,
   Car, Tag, Truck, CheckCircle, Store, Plus, Minus, X, Warehouse,
   Clock, MapPinned, Bell, ClipboardList, CreditCard, XCircle, HelpCircle,
   Heart, Barcode, Wrench, CircleHelp, ShieldCheck,
@@ -15,7 +15,7 @@ import { useCurrency } from "../lib/currency";
 import { PARTS_CATEGORIES, evaluerCompatibilite } from "@shared/partsCategories";
 import { useReportNavigation } from "../lib/redirect";
 import { readPiecesCart, writePiecesCart } from "../lib/piecesCartStore";
-import { WORLD_COUNTRIES, countryName } from "@shared/countries";
+import { WORLD_COUNTRIES } from "@shared/countries";
 import PiecesTrustSection from "../components/editorial/PiecesTrustSection";
 
 const CONDITIONS = [
@@ -28,13 +28,6 @@ const CONDITIONS = [
 const LIVRAISON_LABELS: Record<string, string> = {
   moto: "🏍️ Moto", scooter: "🛵 Scooter", utilitaire: "🚐 Utilitaire", fourgon: "🚛 Fourgon", camion: "🚚 Camion",
 };
-const VEHICLES = [
-  { label: "Voiture", icon: "🚗", type: "voiture", image: "/categories/vente_sportive.jpg" }, { label: "Utilitaire", icon: "🚐", type: "utilitaire", image: "/categories/utilitaire.jpg" },
-  { label: "Camion", icon: "🚚", type: "utilitaire", image: "/categories/camion_fourgon.jpg" }, { label: "Moto", icon: "🏍️", type: "moto", image: "/categories/moto_touring.jpg" },
-  { label: "Scooter", icon: "🛵", type: "moto", image: "/categories/moto_scooter.jpg" }, { label: "Tracteur", icon: "🚜", type: "agricole", image: "/categories/engin_tracteur.jpg" },
-  { label: "Engin de chantier", icon: "🏗️", type: "engin_chantier", image: "/categories/engin_minipelle.jpg" }, { label: "Bateau", icon: "🛥️", type: "bateau", image: undefined },
-  { label: "Électrique", icon: "⚡", type: "electrique", image: "/categories/pro_electrique_vente.jpg" },
-] as const;
 
 type CartItem = { catalogId: number; nom: string; prixHt: number; currency: string; quantite: number; shopId: number };
 
@@ -71,7 +64,7 @@ export default function Pieces() {
   const [showCart, setShowCart] = useState(() => searchParams.get("panier") === "1");
   const [tab, setTab] = useState<"catalogue" | "boutiques" | "commandes" | "suivi">(() => {
     const requested = searchParams.get("onglet");
-    if (requested === "boutique") return "boutiques";
+    if (requested === "boutique" || requested === "boutiques") return "boutiques";
     if (requested === "commandes" || requested === "suivi") return requested;
     return "catalogue";
   });
@@ -82,9 +75,7 @@ export default function Pieces() {
   const [selectedLivraison, setSelectedLivraison] = useState("");
 
   const { country, setCountry } = useCurrency();
-  // Boutiques filtrées sur le pays actif (contenu par pays, structure identique).
   useEffect(()=>setBrand(""),[country]);
-  const shops = trpc.pieces.shops.useQuery({ country: country || undefined, limit: 50 });
   const catalog = trpc.pieces.catalog.useQuery({
     q: q || undefined,
     sousCategorie: sousCategorie || undefined,
@@ -98,7 +89,7 @@ export default function Pieces() {
     anneeVehicule: anneeVehicule ? parseInt(anneeVehicule) : undefined,
     country: country || undefined,
     limit: 40,
-  });
+  }, { enabled: tab !== "boutiques" });
   const partDetail = trpc.pieces.part.useQuery({ id: selectedPart ?? 0 }, { enabled: selectedPart !== null });
   // Le JSX historique ci-dessous est désactivé au profit de la route dédiée.
   // L'assertion évite que TypeScript analyse comme exécutable ce bloc `false &&`.
@@ -229,10 +220,10 @@ export default function Pieces() {
 
   const selectedCat = PARTS_CATEGORIES.find(c => c.label === categorie);
   return (
-    <div className={"container-page max-w-7xl bg-white py-4 sm:py-6" + (tab === "catalogue" ? " pc-home" : "")}>
-      {tab !== "catalogue" && <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />}
+    <div className={"container-page max-w-7xl bg-white py-4 sm:py-6" + (tab === "catalogue" || tab === "boutiques" ? " pc-home" : "")}>
+      {tab !== "catalogue" && tab !== "boutiques" && <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />}
       {/* Header */}
-      <div className="pc-country flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      {tab !== "boutiques" && <div className="pc-country flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <button type="button" onClick={() => { setTab("catalogue"); setCategorie(""); setSousCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
           {tab === "catalogue" ? "Pièces auto" : <img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto object-contain sm:h-11" />}
         </button>
@@ -252,7 +243,7 @@ export default function Pieces() {
             )}
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Tabs */}
       <div className="pc-tabs mt-3 flex gap-1 overflow-x-auto rounded-lg border border-slate-100 bg-slate-50 p-1">
@@ -504,46 +495,18 @@ export default function Pieces() {
         </>
       )}
 
-      {/* BOUTIQUES TAB */}
       {tab === "boutiques" && (
-        <>
-          <section className="mt-5">
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl">Boutique de pièces</h1>
-            <p className="mt-1 text-sm text-slate-500">Pièces automobiles, moto et véhicules spécialisés.</p>
-            <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
-              <div className="relative min-w-[240px] flex-1"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input className="input !py-2 pl-10" value={q} onChange={e=>setQ(e.target.value)} onKeyDown={e=>e.key==='Enter'&&catalog.refetch()} placeholder="Pièce, référence OEM, marque ou dimensions"/></div><button onClick={()=>catalog.refetch()} className="btn-gold !py-2"><Search size={18}/></button>
-            </div>
-            <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-8">{VEHICLES.map(v=><button key={v.label} onClick={()=>{setTypeVehicule(v.type);setTab('catalogue');}} className="rounded-lg border border-slate-200 bg-white px-1 py-2 text-xs font-bold text-slate-700 hover:border-[#0d7391]"><span className="block text-lg">{v.icon}</span>{v.label}</button>)}</div>
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1"><button onClick={()=>{setCategorie('');setTab('catalogue');}} className="min-w-max rounded-lg bg-[#0d7391] px-4 py-2 text-sm font-bold text-white"><Wrench size={16} className="mr-1 inline"/>Toutes les pièces</button><button onClick={()=>{setQ('promotion');void catalog.refetch();}} className="min-w-max rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700"><Tag size={16} className="mr-1 inline"/>Promotions</button><button onClick={()=>{setQ('');setTab('catalogue');}} className="min-w-max rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700">✨ Nouveautés</button><button onClick={()=>setTab('catalogue')} className="min-w-max rounded-lg bg-slate-100 px-4 py-2 text-sm font-bold text-slate-700"><Warehouse size={16} className="mr-1 inline"/>En stock</button></div>
-          </section>
-          <section className="mt-6"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold text-slate-900">🏷️ Promotions sur les pièces</h2><button onClick={()=>setTab('catalogue')} className="text-sm font-bold text-[#0d7391]">Tout voir ›</button></div>
-          <div className="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">{catalog.data?.items.slice(0,8).map((p)=><article key={p.id} className="w-64 shrink-0 snap-start rounded-xl border border-slate-200 bg-white p-3 shadow-sm"><div className="relative grid h-28 place-items-center overflow-hidden rounded-lg bg-slate-50">{p.photoUrl?<img src={p.photoUrl} alt={p.nom} className="h-full w-full object-contain"/>:<Package size={36} className="text-slate-300"/>}<span className="absolute left-2 top-2 rounded bg-[#bd6c1a] px-2 py-1 text-xs font-black text-white">-10 %</span><Heart size={17} className="absolute right-2 top-2 text-[#0d7391]"/></div><h3 className="mt-2 line-clamp-2 text-sm font-extrabold text-slate-900">{p.nom}</h3><p className="mt-1 text-xs text-slate-500">Réf. OEM {p.referenceOem ?? p.referenceInterne}</p><div className="mt-2 flex items-center justify-between"><p className="text-lg font-black text-slate-900">{Number(p.prixTtc??p.prixHt).toLocaleString('fr-FR')} €</p><button onClick={()=>navigate(`/pieces/produit/${p.id}`)} className="btn-gold !px-3 !py-2 text-xs">Voir les détails</button></div></article>)}</div></section>
-          <section className="mt-6"><div className="flex items-center justify-between"><h2 className="text-xl font-extrabold text-slate-900">✨ Nouveautés</h2><button onClick={()=>setTab('catalogue')} className="text-sm font-bold text-[#0d7391]">Tout voir ›</button></div><div className="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">{catalog.data?.items.slice(0,8).map((p)=><button key={p.id} onClick={()=>navigate(`/pieces/produit/${p.id}`)} className="w-48 shrink-0 snap-start rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm hover:border-[#0d7391]"><div className="grid h-20 place-items-center rounded-lg bg-slate-50">{p.photoUrl?<img src={p.photoUrl} alt="" className="h-full w-full object-contain"/>:<Package className="text-slate-300"/>}</div><p className="mt-2 line-clamp-2 text-sm font-bold">{p.nom}</p><p className="mt-1 font-extrabold text-slate-900">{Number(p.prixHt).toLocaleString('fr-FR')} €</p><span className="mt-1 block text-xs font-bold text-emerald-600">● En stock</span></button>)}</div></section>
-          <p className="mt-5 rounded-lg bg-[#edf5fa] p-3 text-xs text-slate-600"><CircleHelp size={16} className="mr-1 inline text-[#0d7391]"/>Comparez la référence, les dimensions et le montage avant de commander. Une pièce peut convenir à plusieurs véhicules.</p>
-          <h2 className="mt-7 text-lg font-bold text-slate-800"><Store size={20} className="mr-1.5 inline text-gold-dark" /> Boutiques partenaires</h2>
-          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {shops.data?.items.map((s) => (
-              <div key={s.id} className="card p-5 transition hover:border-gold/40 hover:shadow-md">
-                <div className="flex items-start gap-3">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-gold-soft text-gold-dark"><Store size={22} /></div>
-                  <div>
-                    <h3 className="font-bold text-slate-900">{s.nom}</h3>
-                    <p className="text-xs uppercase tracking-wide text-gold-dark">{(s.type ?? "").replace(/_/g, " ")}</p>
-                  </div>
-                </div>
-                {s.description && <p className="mt-3 line-clamp-2 text-sm text-slate-500">{s.description}</p>}
-                <div className="mt-3 space-y-1 text-sm text-slate-500">
-                  {s.ville && <p className="flex items-center gap-1.5"><MapPin size={14} className="text-gold-dark" /> {s.ville}{s.codePostal ? `, ${s.codePostal}` : ""}</p>}
-                  {s.telephone && <p className="flex items-center gap-1.5"><Phone size={14} className="text-gold-dark" /> {s.telephone}</p>}
-                </div>
-                <button className="btn-outline mt-4 w-full text-sm" onClick={() => setTab("catalogue")}>Voir le catalogue →</button>
-              </div>
-            ))}
-            {shops.data && shops.data.items.length === 0 && (
-              <div className="col-span-full py-16 text-center"><Store size={48} className="mx-auto text-slate-300" /><p className="mt-3 text-slate-500">Aucune boutique pour le moment.</p></div>
-            )}
-          </div>
-        </>
+        <section aria-labelledby="pieces-stores" className="mx-auto my-6 max-w-2xl rounded-2xl bg-slate-950 px-5 py-9 text-center text-white sm:my-10 sm:py-14">
+          <Store aria-hidden="true" size={40} className="mx-auto text-[#edca70]" />
+          <h1 id="pieces-stores" className="mt-4 text-2xl font-bold text-white sm:text-3xl">Boutiques de pièces</h1>
+          <p id="pieces-pro-info" className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-200">
+            Vous vendez des pièces ? Commencez votre dossier dans l’espace Pro.
+          </p>
+          <a href="/pro/demarrer" aria-describedby="pieces-pro-info"
+            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#edca70] px-2 py-3 text-sm font-bold text-slate-950 hover:bg-[#ffdc83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:px-8">
+            <Plus aria-hidden="true" size={20} /> Ajouter ma boutique
+          </a>
+        </section>
       )}
 
       {/* MES COMMANDES TAB */}
@@ -655,11 +618,11 @@ export default function Pieces() {
         </>
       )}
 
-      <section className="mt-10 grid gap-2 border-y border-slate-100 py-4 sm:grid-cols-3">
+      {tab !== "boutiques" && <section className="mt-10 grid gap-2 border-y border-slate-100 py-4 sm:grid-cols-3">
         <button onClick={() => navigate('/livraison')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><Truck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Livraison suivie</b><small className="text-slate-500">Choix du mode et suivi après commande</small></span></button>
         <button onClick={() => setTab('commandes')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><ShieldCheck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Paiement sécurisé</b><small className="text-slate-500">Commande, facture et statut accessibles</small></span></button>
         <button onClick={() => navigate('/aide')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><CircleHelp className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Besoin d’aide ?</b><small className="text-slate-500">Assistance et informations techniques</small></span></button>
-      </section>
+      </section>}
 
       {tab==="catalogue" ? <PartsGuide country={country||undefined}
         photo={()=>{
@@ -671,13 +634,13 @@ export default function Pieces() {
           setCategorie(category); setSousCategorie(""); setPhoto(false);
           resetFinder(n=>n+1); setShowFilters(false); revealResults();
         }}
-      /> : <PiecesTrustSection />}
+      /> : tab !== "boutiques" && <PiecesTrustSection />}
 
       <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-7 text-slate-300 sm:px-8">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
           <div><img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto brightness-0 invert"/><p className="mt-3 text-sm leading-6 text-slate-400">Pièces, services automobiles et suivi de commande au sein de la plateforme principale MKA.P‑MS.</p></div>
           <div><h2 className="font-bold text-white">Mes achats</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>setTab('commandes')} className="text-left hover:text-white">Mes commandes</button><button onClick={()=>setTab('suivi')} className="text-left hover:text-white">Suivi de mes services</button><button onClick={()=>setShowCart(true)} className="text-left hover:text-white">Mon panier</button><button onClick={()=>navigate('/pieces/retours-pieces')} className="text-left hover:text-white">Retours et garanties</button></div></div>
-          <div><h2 className="font-bold text-white">Pièces & services</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>setTab('catalogue')} className="text-left hover:text-white">Catalogue de pièces</button><button onClick={()=>setTab('boutiques')} className="text-left hover:text-white">Boutiques partenaires</button><button onClick={()=>navigate('/livraison')} className="text-left hover:text-white">Livraison</button><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Aide et compatibilité</button></div></div>
+          <div><h2 className="font-bold text-white">Pièces & services</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>setTab('catalogue')} className="text-left hover:text-white">Catalogue de pièces</button><button onClick={()=>{setTab('boutiques'); window.scrollTo(0,0);}} className="text-left hover:text-white">Boutiques partenaires</button><button onClick={()=>navigate('/livraison')} className="text-left hover:text-white">Livraison</button><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Aide et compatibilité</button></div></div>
           <div><h2 className="font-bold text-white">MKA.P‑MS</h2><div className="mt-3 grid gap-2 text-sm"><a href="https://www.mkapms.fr" className="hover:text-white">Plateforme principale</a><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Contact et assistance</button><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Informations légales</button><button onClick={()=>navigate('/confidentialite')} className="text-left hover:text-white">Confidentialité</button></div></div>
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-500"><span>© {new Date().getFullYear()} MKA.P‑MS · Plateforme principale</span><span>Les références, dimensions et compatibilités doivent être vérifiées avant montage.</span></div>
