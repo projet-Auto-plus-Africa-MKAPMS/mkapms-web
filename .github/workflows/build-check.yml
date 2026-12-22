@@ -71,6 +71,11 @@ jobs:
           node-version: '22'
       - run: npm ci
       - run: npm run db:migrate
+      # Un statut ou une colonne ajoutés dans le code sans migration passent le build
+      # et échouent en production : commandes de pièces payées jamais confirmées,
+      # avis clients illisibles (corrigés par la migration 0180).
+      - name: La base issue des migrations accepte ce que le code écrit
+        run: npm run check:schema-base
       - name: Universe Registry complet (Context Engine de l'IA)
         run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
 
