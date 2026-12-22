@@ -38,7 +38,7 @@ empreinte SHA-256 avant/après).
 - **Package exact** : voir tableau ci-dessus. Aucune collision entre les 5 (vérifié par lecture directe de `mobile/variants.json`).
 - **versionCode / versionName** : calculés depuis `package.json` (`major*10000+minor*100+patch`), jamais saisis à la main.
 - **Target API** : `android/variables.gradle`, source unique pour les 5 flavors.
-- **Déclaration des permissions réellement utilisées** : `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION`, `POST_NOTIFICATIONS` — partagées par les 5 applications (`android/app/src/main/AndroidManifest.xml`), aucun mécanisme de retrait par variante construit encore (voir `android/app/src/investor/res/README.md`).
+- **Permissions, application par application** (depuis la version 1.7.8 / 10708) : liste `autorisations` de `mobile/variants.json`. `INTERNET` et `ACCESS_NETWORK_STATE` pour les cinq ; `ACCESS_COARSE_LOCATION` (position approximative) pour `grandpublic` seulement. Plus de position précise ni de notifications : aucune déclaration de localisation à remplir pour PRO, COMMAND, AI et Investisseur. `scripts/check-android-permissions.mjs` bloque la livraison du site et la construction d'un paquet qui s'en écarterait, y compris à cause d'une bibliothèque. Les paquets 1.7.7 (10707) embarquaient encore la position précise dans les cinq applications.
 - **Deep links** : seule `grandpublic` capte `https://www.mkapms.fr` ; les 4 autres (dont `investor`) utilisent `interne.invalid`, donc n'ouvrent aucun lien public — choix déjà correct pour Investisseur.
 - **Nom court des applications** : voir tableau (`appName` de `mobile/variants.json`).
 

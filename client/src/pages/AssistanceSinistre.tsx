@@ -7,6 +7,7 @@ import {
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import FileUpload from "../components/FileUpload";
+import { lirePosition, margePosition, positionExacte, type PositionAppareil } from "../lib/position";
 
 /* ══════════════════════════════════════════════════════════════════════════
    ASSISTANCE & SINISTRE (contexte location, /louer/assistance)
@@ -38,8 +39,12 @@ export default function AssistanceSinistre() {
   const [selected, setSelected] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState<{ url: string }[]>([]);
-  const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [gps, setGps] = useState<PositionAppareil | null>(null);
   const [gpsLabel, setGpsLabel] = useState("Position non détectée");
+  const [lieu, setLieu] = useState("");
+  // Sans coordonnées exactes (position refusée, approximative ou non détectée), un dépanneur ne
+  // retrouve pas le véhicule : l'endroit exact devient obligatoire.
+  const lieuObligatoire = !gps || !positionExacte(gps);
   const [envoye, setEnvoye] = useState(false);
 
   const mesRequetes = trpc.depannage.myRequests.useQuery(undefined, { enabled: !!user });
@@ -48,26 +53,26 @@ export default function AssistanceSinistre() {
       setEnvoye(true);
       setSelected(null);
       setDescription("");
+      setLieu("");
       setPhotos([]);
       mesRequetes.refetch();
     },
   });
 
   const detecterPosition = () => {
-    if (!navigator.geolocation) { setGpsLabel("GPS non supporté"); return; }
     setGpsLabel("Détection…");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsLabel("Position actuelle détectée"); },
-      () => setGpsLabel("Position non disponible"),
-    );
+    lirePosition()
+      .then((p) => { setGps(p); setGpsLabel(`Position détectée ${margePosition(p)}`); })
+      .catch((e: Error) => { setGps(null); setGpsLabel(e.message); });
   };
 
   const envoyer = () => {
-    if (!user || !selected) return;
+    if (!user || !selected || (lieuObligatoire && !lieu.trim())) return;
     createRequest.mutate({
       typePanne: URGENCES.find((u) => u.id === selected)?.label,
       description: description || undefined,
       urgent: selected === "accident" || selected === "immobilise",
+      adresse: lieu.trim() || undefined,
       lat: gps?.lat,
       lng: gps?.lng,
       photos: photos.length > 0 ? photos.map((p) => p.url) : undefined,
@@ -133,10 +138,21 @@ export default function AssistanceSinistre() {
           <div>
             <label className="text-xs text-[#6B7280]">Position GPS</label>
             <div className="mt-1 flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2.5 bg-[#FAFAF8]">
-              <MapPin size={14} className="text-red-500" />
-              <span className="text-sm text-[#111]">{gpsLabel}</span>
+              <MapPin size={14} className="shrink-0 text-red-500" />
+              <span className="min-w-0 text-sm text-[#111]">{gpsLabel}</span>
               <button onClick={detecterPosition} className="ml-auto text-xs font-semibold text-[#D4AF37]">Détecter</button>
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="assistance-lieu" className="text-xs text-[#6B7280]">Endroit exact du véhicule {lieuObligatoire ? "*" : "(facultatif)"}</label>
+            <input
+              id="assistance-lieu"
+              className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm"
+              placeholder="Rue, sortie, borne ou repère visible"
+              value={lieu}
+              onChange={(e) => setLieu(e.target.value)}
+            />
           </div>
 
           <div>
@@ -159,7 +175,7 @@ export default function AssistanceSinistre() {
 
           <button
             onClick={envoyer}
-            disabled={createRequest.isPending}
+            disabled={createRequest.isPending || (lieuObligatoire && !lieu.trim())}
             className="w-full rounded-xl bg-red-600 py-3.5 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-md disabled:opacity-50"
           >
             <AlertTriangle size={16} /> {createRequest.isPending ? "Envoi…" : "Envoyer la demande d'assistance"}

@@ -83,6 +83,8 @@ for (const nom of aConstruire) {
     { MOBILE_APP_VARIANT: nom },
     join(racine, "android"),
   );
+  // Un paquet qui embarque une autorisation non déclarée n'est jamais livré dans mobile/dist/.
+  lancer("node", ["scripts/check-android-permissions.mjs", "--fusionnes", nom]);
 
   for (const [source, cible] of [
     [`android/app/build/outputs/bundle/${nom}Release/app-${nom}-release.aab`, `${v.appId}.aab`],

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -52,19 +53,28 @@
         </provider>
     </application>
 
-    <!-- Permissions -->
+    <!-- Autorisations communes aux cinq applications : le strict nécessaire pour afficher
+         la plateforme. Une autorisation propre à une application se déclare dans
+         src/<variante>/AndroidManifest.xml ET dans la liste « autorisations » de
+         mobile/variants.json ; scripts/check-android-permissions.mjs refuse tout écart,
+         y compris dans le manifeste fusionné des paquets construits. -->
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Services « près de moi » (garages, dépannage, bornes) : localisation demandée
-         à l'usage, jamais au démarrage. -->
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Aucune position ici. L'application principale déclare la position approximative dans
+         src/grandpublic/AndroidManifest.xml. Jamais de position précise ni en arrière-plan :
+         Google Play exige pour chacune une déclaration motivée, et aucun écran n'en a besoin
+         (le site demande l'endroit exact quand la position est approximative). -->
 
-    <!-- Notifications de la plateforme (annonces, réservations, paiements). -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Notifications push : la bibliothèque Firebase ajoute ces trois autorisations, mais
+         Firebase n'est pas configuré (aucun google-services.json) et le site n'appelle pas
+         le module natif. Le jour où les notifications push sont réellement activées,
+         supprimer ces trois lignes et compléter mobile/variants.json : la vérification
+         automatique le rappelle dès qu'un google-services.json est présent. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" tools:node="remove" />
 
-    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>
