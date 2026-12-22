@@ -3,7 +3,7 @@
  * Les annuaires Garage, Comptabilité et Pièces gardent leurs pages et moteurs
  * propres : cet écran ne fait que guider le visiteur vers le bon portail.
  */
-import { Link } from "react-router-dom";
+import { Link, useSearchParams, Navigate } from "react-router-dom";
 import { ArrowRight, Building2, CheckCircle2, Clock3, MapPin, Navigation, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { trpc } from "../lib/trpc";
 
@@ -19,7 +19,12 @@ const SERVICE_STYLES: Record<string, { icon: React.ReactNode; description: strin
 };
 
 export default function PresDeMoi() {
+  const [params] = useSearchParams();
   const services = trpc.proximity.services.useQuery();
+  const selected = services.data?.find(s => s.code === params.get("service"));
+  if (selected && /^\/(?![\/\\])/.test(selected.path) && !selected.path.startsWith("/pres-de-moi")) {
+    return <Navigate replace to={selected.path} />;
+  }
 
   return <main className="min-h-screen overflow-hidden bg-[#F5F7FB] pb-14 text-[#111827]">
     <section className="relative isolate overflow-hidden bg-[#101824] px-4 pb-28 pt-9 text-white sm:px-6 sm:pb-32 sm:pt-12">

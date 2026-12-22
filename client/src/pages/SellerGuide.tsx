@@ -1,3 +1,4 @@
+import { useServiceNavigation } from "../lib/serviceNavigation";
 import { Link } from "react-router-dom";
 import { Car, ClipboardCheck, MapPin, Wrench, Gauge, MessageCircle, Calendar } from "lucide-react";
 import "./SellerGuide.css";
@@ -16,6 +17,7 @@ function Tip({ icon: Icon, title, text }: { icon: typeof Car; title?: string; te
 }
 
 export default function SellerGuide({ onDeposit }: { onDeposit: () => void }) {
+  const { go, follow } = useServiceNavigation("/vendre");
   return <div className="seller-guide">
     <section>
       <div>
@@ -24,7 +26,7 @@ export default function SellerGuide({ onDeposit }: { onDeposit: () => void }) {
         <img className="sg-wide" src="/seller/capture.webp" width="965" height="587" alt="Véhicule entier cadré à l’horizontale sur un téléphone" />
       </div>
       <div>
-        <button type="button" className="sg-action" onClick={onDeposit}>Déposer mon annonce gratuitement</button>
+        <button type="button" className="sg-action" onClick={() => void go("/vendre?depot=1", onDeposit)}>Déposer mon annonce gratuitement</button>
         <p className="sg-note">Particuliers · 4 photos incluses</p>
         <h3 className="sg-rule">Avant de commencer</h3>
         <Tip icon={Car} title="Caractéristiques" text="Version, année, kilométrage et équipements." />
@@ -53,7 +55,7 @@ export default function SellerGuide({ onDeposit }: { onDeposit: () => void }) {
         <h3>Comment lire ces écarts ?</h3>
         <p>Comparez d’abord la même version et la même année. Vérifiez ensuite le kilométrage, les équipements et les frais à prévoir.</p>
         <p className="sg-aside">Le prix affiché peut différer du prix de vente final.</p>
-        <Link className="sg-action" to="/acheter/estimation">Estimer mon véhicule</Link>
+        <Link className="sg-action" to="/acheter/estimation" onClick={event => follow(event, "/acheter/estimation")}>Estimer mon véhicule</Link>
         <p className="sg-note">Gratuit et sans engagement</p>
       </div>
     </section>

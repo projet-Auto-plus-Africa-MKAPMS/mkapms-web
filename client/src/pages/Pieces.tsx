@@ -1,3 +1,4 @@
+import { useServiceNavigation } from "../lib/serviceNavigation";
 import PartsGuide from "./PartsGuide";
 import { PartsFinder, Categories } from "./PartsFinder";
 import { useEffect, useRef, useState } from "react";
@@ -32,7 +33,8 @@ const LIVRAISON_LABELS: Record<string, string> = {
 type CartItem = { catalogId: number; nom: string; prixHt: number; currency: string; quantite: number; shopId: number };
 
 export default function Pieces() {
-  const { user } = useAuth();
+  const { user, isSessionLoading } = useAuth();
+  const { go, follow } = useServiceNavigation("/pieces");
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const signaler = useReportNavigation();
@@ -62,12 +64,27 @@ export default function Pieces() {
 
   const [cart, setCart] = useState<CartItem[]>(() => readPiecesCart());
   const [showCart, setShowCart] = useState(() => searchParams.get("panier") === "1");
-  const [tab, setTab] = useState<"catalogue" | "boutiques" | "commandes" | "suivi">(() => {
-    const requested = searchParams.get("onglet");
-    if (requested === "boutique" || requested === "boutiques") return "boutiques";
-    if (requested === "commandes" || requested === "suivi") return requested;
-    return "catalogue";
-  });
+  const requested = searchParams.get("onglet");
+  const tab = requested === "boutique" || requested === "boutiques" ? "boutiques"
+    : requested === "commandes" || requested === "suivi" ? requested : "catalogue";
+  const privateTab = tab === "commandes" || tab === "suivi";
+  function openTab(key: "catalogue" | "boutiques" | "commandes" | "suivi") {
+    const target = key === "catalogue" ? "/pieces" : "/pieces?onglet=" + (key === "boutiques" ? "boutique" : key);
+    void go(target, () => {
+      setShowCart(false);
+      if ((key === "commandes" || key === "suivi") && !user && !isSessionLoading) {
+        const login = "/connexion?next=" + encodeURIComponent(target);
+        signaler("piece_connexion_requise", login);
+        navigate(login);
+      } else navigate(target);
+      window.scrollTo(0, 0);
+    });
+  }
+  useEffect(() => {
+    if (privateTab && !user && !isSessionLoading) {
+      navigate("/connexion?next=" + encodeURIComponent("/pieces?onglet=" + tab), { replace: true });
+    }
+  }, [privateTab, tab, user, isSessionLoading, navigate]);
   // Conservé pour la compatibilité du composant historique ; les fiches utilisent désormais une route dédiée.
   const [selectedPart, setSelectedPart] = useState<number | null>(null);
   // Delivery options
@@ -89,7 +106,7 @@ export default function Pieces() {
     anneeVehicule: anneeVehicule ? parseInt(anneeVehicule) : undefined,
     country: country || undefined,
     limit: 40,
-  }, { enabled: tab !== "boutiques" });
+  }, { enabled: tab === "catalogue" });
   const partDetail = trpc.pieces.part.useQuery({ id: selectedPart ?? 0 }, { enabled: selectedPart !== null });
   // Le JSX historique ci-dessous est désactivé au profit de la route dédiée.
   // L'assertion évite que TypeScript analyse comme exécutable ce bloc `false &&`.
@@ -109,10 +126,10 @@ export default function Pieces() {
   );
 
   // My orders
-  const myOrders = trpc.pieces.myOrders.useQuery(undefined, { enabled: tab === "commandes" });
+  const myOrders = trpc.pieces.myOrders.useQuery(undefined, { enabled: !!user && tab === "commandes" });
 
   // Service tracking
-  const myTracking = trpc.pieces.myServiceTracking.useQuery({}, { enabled: tab === "suivi" });
+  const myTracking = trpc.pieces.myServiceTracking.useQuery({}, { enabled: !!user && tab === "suivi" });
 
   const createOrder = trpc.pieces.createOrder.useMutation();
   const payOrder = trpc.pieces.payOrder.useMutation();
@@ -188,8 +205,8 @@ export default function Pieces() {
   const handleOrder = async () => {
     if (cart.length === 0) return;
     if (!user) {
-      signaler("piece_connexion_requise", "/connexion?next=/pieces");
-      navigate("/connexion?next=/pieces");
+      signaler("piece_connexion_requise", "/connexion?next=%2Fpieces%3Fpanier%3D1");
+      navigate("/connexion?next=%2Fpieces%3Fpanier%3D1");
       return;
     }
     if (!idempotencyKeyRef.current) {
@@ -224,7 +241,7 @@ export default function Pieces() {
       {tab !== "catalogue" && tab !== "boutiques" && <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Pièces Auto", url: "/pieces" }]} />}
       {/* Header */}
       {tab !== "boutiques" && <div className="pc-country flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
-        <button type="button" onClick={() => { setTab("catalogue"); setCategorie(""); setSousCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
+        <button type="button" onClick={() => { openTab("catalogue"); setCategorie(""); setSousCategorie(""); }} className="shrink-0" aria-label="Accueil pièces">
           {tab === "catalogue" ? "Pièces auto" : <img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto object-contain sm:h-11" />}
         </button>
         <div className="flex items-center gap-2">
@@ -253,14 +270,7 @@ export default function Pieces() {
           { key: "commandes", icon: ClipboardList, label: "Mes commandes" },
           { key: "suivi", icon: Bell, label: "Suivi" },
         ] as const).map(t => (
-          <button key={t.key} aria-pressed={tab === t.key} onClick={() => {
-            if ((t.key === "commandes" || t.key === "suivi") && !user) {
-              signaler("piece_connexion_requise", `/connexion?next=/pieces?onglet=${t.key}`);
-              navigate(`/connexion?next=/pieces?onglet=${t.key}`);
-              return;
-            }
-            setTab(t.key);
-          }} className={`flex min-w-max flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-4 py-2.5 text-sm font-bold transition ${tab === t.key ? "bg-[#0d7391] text-white shadow" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}>
+          <button key={t.key} aria-pressed={tab === t.key} onClick={() => openTab(t.key)} className={`flex min-w-max flex-1 shrink-0 items-center justify-center gap-1.5 rounded-md px-4 py-2.5 text-sm font-bold transition ${tab === t.key ? "bg-[#0d7391] text-white shadow" : "text-slate-600 hover:bg-white hover:text-slate-900"}`}>
             <t.icon size={16} /> {t.label}
           </button>
         ))}
@@ -502,18 +512,20 @@ export default function Pieces() {
           <p id="pieces-pro-info" className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-200">
             Vous vendez des pièces ? Commencez votre dossier dans l’espace Pro.
           </p>
-          <a href="/pro/demarrer" aria-describedby="pieces-pro-info"
+          <a href="/pro/demarrer" onClick={event => follow(event, "/pro/demarrer")} aria-describedby="pieces-pro-info"
             className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#edca70] px-2 py-3 text-sm font-bold text-slate-950 hover:bg-[#ffdc83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:px-8">
             <Plus aria-hidden="true" size={20} /> Ajouter ma boutique
           </a>
         </section>
       )}
 
+      {privateTab && !user && <p role="status" className="p-6">Vérification de la connexion…</p>}
       {/* MES COMMANDES TAB */}
       {tab === "commandes" && user && (
         <>
           <h2 className="mt-6 text-lg font-bold text-slate-800"><ClipboardList size={20} className="mr-1.5 inline text-gold-dark" /> Mes Commandes</h2>
           <div className="mt-4 space-y-3">
+            {myOrders.isError && <p role="alert">Impossible de charger vos commandes. <button onClick={() => void myOrders.refetch()}>Réessayer</button></p>}
             {myOrders.data?.map(o => {
               const statusColors: Record<string, string> = {
                 panier: "bg-slate-100 text-slate-600",
@@ -579,6 +591,7 @@ export default function Pieces() {
           <h2 className="mt-6 text-lg font-bold text-slate-800"><Bell size={20} className="mr-1.5 inline text-gold-dark" /> Suivi de vos services</h2>
           <p className="mt-1 text-sm text-slate-500">Suivez en temps réel tous vos services : commandes pièces, garage, livraisons, devis.</p>
           <div className="mt-4 space-y-4">
+            {myTracking.isError && <p role="alert">Suivi indisponible. <button onClick={() => void myTracking.refetch()}>Réessayer</button></p>}
             {myTracking.data?.map((svc, i) => {
               const typeLabels: Record<string, string> = {
                 commande_pieces: "📦 Commande pièces",
@@ -619,9 +632,9 @@ export default function Pieces() {
       )}
 
       {tab !== "boutiques" && <section className="mt-10 grid gap-2 border-y border-slate-100 py-4 sm:grid-cols-3">
-        <button onClick={() => navigate('/livraison')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><Truck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Livraison suivie</b><small className="text-slate-500">Choix du mode et suivi après commande</small></span></button>
-        <button onClick={() => setTab('commandes')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><ShieldCheck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Paiement sécurisé</b><small className="text-slate-500">Commande, facture et statut accessibles</small></span></button>
-        <button onClick={() => navigate('/aide')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><CircleHelp className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Besoin d’aide ?</b><small className="text-slate-500">Assistance et informations techniques</small></span></button>
+        <button onClick={() => void go('/livraison')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><Truck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Livraison suivie</b><small className="text-slate-500">Choix du mode et suivi après commande</small></span></button>
+        <button onClick={() => openTab('commandes')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><ShieldCheck className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Paiement sécurisé</b><small className="text-slate-500">Commande, facture et statut accessibles</small></span></button>
+        <button onClick={() => void go('/aide')} className="flex items-center gap-3 rounded-lg p-3 text-left hover:bg-slate-50"><CircleHelp className="text-[#0d7391]"/><span><b className="block text-sm text-slate-900">Besoin d’aide ?</b><small className="text-slate-500">Assistance et informations techniques</small></span></button>
       </section>}
 
       {tab==="catalogue" ? <PartsGuide country={country||undefined}
@@ -639,9 +652,9 @@ export default function Pieces() {
       <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-7 text-slate-300 sm:px-8">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">
           <div><img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-9 w-auto brightness-0 invert"/><p className="mt-3 text-sm leading-6 text-slate-400">Pièces, services automobiles et suivi de commande au sein de la plateforme principale MKA.P‑MS.</p></div>
-          <div><h2 className="font-bold text-white">Mes achats</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>setTab('commandes')} className="text-left hover:text-white">Mes commandes</button><button onClick={()=>setTab('suivi')} className="text-left hover:text-white">Suivi de mes services</button><button onClick={()=>setShowCart(true)} className="text-left hover:text-white">Mon panier</button><button onClick={()=>navigate('/pieces/retours-pieces')} className="text-left hover:text-white">Retours et garanties</button></div></div>
-          <div><h2 className="font-bold text-white">Pièces & services</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>setTab('catalogue')} className="text-left hover:text-white">Catalogue de pièces</button><button onClick={()=>{setTab('boutiques'); window.scrollTo(0,0);}} className="text-left hover:text-white">Boutiques partenaires</button><button onClick={()=>navigate('/livraison')} className="text-left hover:text-white">Livraison</button><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Aide et compatibilité</button></div></div>
-          <div><h2 className="font-bold text-white">MKA.P‑MS</h2><div className="mt-3 grid gap-2 text-sm"><a href="https://www.mkapms.fr" className="hover:text-white">Plateforme principale</a><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Contact et assistance</button><button onClick={()=>navigate('/aide')} className="text-left hover:text-white">Informations légales</button><button onClick={()=>navigate('/confidentialite')} className="text-left hover:text-white">Confidentialité</button></div></div>
+          <div><h2 className="font-bold text-white">Mes achats</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>openTab('commandes')} className="text-left hover:text-white">Mes commandes</button><button onClick={()=>openTab('suivi')} className="text-left hover:text-white">Suivi de mes services</button><button onClick={()=>void go("/pieces?panier=1", () => { setShowCart(true); window.scrollTo(0,0); })} className="text-left hover:text-white">Mon panier</button><button onClick={()=>void go('/pieces/retours-pieces')} className="text-left hover:text-white">Retours et garanties</button></div></div>
+          <div><h2 className="font-bold text-white">Pièces & services</h2><div className="mt-3 grid gap-2 text-sm"><button onClick={()=>openTab('catalogue')} className="text-left hover:text-white">Catalogue de pièces</button><button onClick={()=>{openTab('boutiques');}} className="text-left hover:text-white">Boutiques partenaires</button><button onClick={()=>void go('/livraison')} className="text-left hover:text-white">Livraison</button><button onClick={()=>void go('/aide')} className="text-left hover:text-white">Aide et compatibilité</button></div></div>
+          <div><h2 className="font-bold text-white">MKA.P‑MS</h2><div className="mt-3 grid gap-2 text-sm"><a href="/" className="hover:text-white">Plateforme principale</a><button onClick={()=>void go('/aide')} className="text-left hover:text-white">Contact et assistance</button><button onClick={()=>void go('/aide#mentions')} className="text-left hover:text-white">Informations légales</button><button onClick={()=>void go('/confidentialite')} className="text-left hover:text-white">Confidentialité</button></div></div>
         </div>
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-xs text-slate-500"><span>© {new Date().getFullYear()} MKA.P‑MS · Plateforme principale</span><span>Les références, dimensions et compatibilités doivent être vérifiées avant montage.</span></div>
       </footer>

@@ -1,3 +1,4 @@
+import { resumeService } from "@shared/serviceNavigation";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -28,8 +29,9 @@ export default function Connexion() {
 
   // Account Routing Engine : chaque compte revient dans son univers, pas
   // systématiquement sur l'espace particulier.
+  const resume = resumeService(searchParams.get("next"));
   const allerAccueil = async (u: Parameters<typeof homePathForSession>[0]) => {
-    navigate((await departApplication()) ?? homePathForSession(u));
+    navigate((await departApplication()) ?? resume ?? homePathForSession(u));
   };
   const loginM = trpc.auth.login.useMutation({
     onSuccess: (r) => {
@@ -41,7 +43,7 @@ export default function Connexion() {
     onSuccess: (r) => {
       login(r.token, r.user as any);
       const prof = getProfile(r.profileType);
-      navigate(prof?.needsValidation ? "/compte/validation" : homePathForSession(r.user as any));
+      navigate(prof?.needsValidation ? "/compte/validation" : (resume ?? homePathForSession(r.user as any)));
     },
   });
   const googleM = trpc.auth.googleLogin.useMutation({

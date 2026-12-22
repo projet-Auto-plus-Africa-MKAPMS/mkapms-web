@@ -100,11 +100,11 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 514;
+export const MANQUES_TOTAL = 513;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "dependance_non_declaree": 90,
   "sans_logique_serveur": 10,
-  "ecran_sans_contenu": 340,
+  "ecran_sans_contenu": 339,
   "sans_ecran": 8,
   "dependance_sans_preuve": 48,
   "bouton_declare_absent_ecran": 6,
@@ -10382,7 +10382,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 23,
-        "mots": 169
+        "mots": 173
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10837,7 +10837,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 471,
-    "mots": 2914,
+    "mots": 2918,
     "battement": "pont_os",
     "manques": [
       {
@@ -17019,11 +17019,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/retours-pieces"
         ],
-        "cliquables": 1,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 2
+        "textes": 7,
+        "mots": 50
       },
       {
         "fichier": "client/src/pages/pieces/StatistiquesPieces.tsx",
@@ -17132,8 +17132,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 181,
-    "mots": 494,
+    "textes": 186,
+    "mots": 542,
     "battement": "sonde",
     "manques": [
       {
@@ -17179,10 +17179,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/pieces/RechercheIntelligentePieces.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/pieces/RetoursPieces.tsx (2 texte(s))"
       },
       {
         "genre": "dependance_non_declaree",

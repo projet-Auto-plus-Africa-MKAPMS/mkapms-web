@@ -1,3 +1,4 @@
+import { serviceNavigation } from "../../shared/serviceNavigation.js";
 /**
  * Catalogue des redirections par défaut de MKA.P-MS.
  *
@@ -80,6 +81,9 @@ export const OBSERVED_KEYS: ObservedKey[] = [
 ];
 
 export const DEFAULT_REDIRECT_RULES: DefaultRule[] = [
+  ...serviceNavigation.map<DefaultRule>(([code, , target, label]) => ({
+    key: "bouton_" + code, label, kind: "button", target, priority: 90,
+  })),
   { key: "bouton_location_devis_flotte", label: "Location — candidature flotte", kind: "button", target: "/louer/pro/candidature", priority: 90 },
   // ── Univers principaux ────────────────────────────────────────────────
   { key: "univers_acheter", label: "Univers — Acheter", kind: "route", target: "/acheter", priority: 100 },

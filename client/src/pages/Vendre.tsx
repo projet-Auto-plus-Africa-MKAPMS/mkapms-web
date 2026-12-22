@@ -1121,7 +1121,7 @@ export default function Vendre() {
         </div>
 
         <SellerGuide onDeposit={() => {
-          if (!user) { navigate("/connexion"); return; }
+          if (!user) { navigate("/connexion?next=%2Fvendre%3Fdepot%3D1"); return; }
           setMode("deposit");
           setStep(1);
         }} />

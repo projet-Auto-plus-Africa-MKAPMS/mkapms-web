@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft, RotateCcw, Check, Clock } from "lucide-react";
-const RETOURS = [
-  { ref: "RET-001", article: "Disque frein Valeo", raison: "Non conforme", statut: "rembourse" },
-  { ref: "RET-002", article: "Ampoule LED H7", raison: "Défectueux", statut: "en_cours" },
-];
+import { useServiceNavigation } from "../../lib/serviceNavigation";
+
 export default function RetoursPieces() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/pieces" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Pièces</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><RotateCcw size={20} className="text-[#D4AF37]" /> Retours</h1></div>
-      <div className="px-4 mt-4 space-y-2">{RETOURS.map(r => (
-        <div key={r.ref} className="rounded-xl bg-white border border-[#E5E7EB] p-4"><div className="flex justify-between"><h3 className="text-sm font-bold text-[#111]">{r.article}</h3><span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${r.statut === "rembourse" ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-600"}`}>{r.statut === "rembourse" ? "Remboursé" : "En cours"}</span></div><p className="text-[9px] text-[#6B7280]">{r.ref} · {r.raison}</p></div>))}</div>
-    </div>
-  );
+  const { follow } = useServiceNavigation("/pieces");
+  return <section className="container-page mx-auto max-w-xl px-4 py-8">
+    <Link to="/pieces" onClick={e => follow(e, "/pieces")}>← Pièces</Link>
+    <h1 className="my-4 text-2xl font-bold">Retours et garanties</h1>
+    <p>Retrouvez la référence de votre commande et le nom du vendeur avant de demander un retour.</p>
+    <p className="my-4">Indiquez la pièce concernée et le motif de votre demande. Conservez les photos de la pièce et de son emballage.</p>
+    <Link className="block rounded-xl bg-slate-950 p-4 text-center font-bold text-white" to="/pieces?onglet=commandes" onClick={e => follow(e, "/pieces?onglet=commandes")}>Mes commandes</Link>
+    <Link className="block py-4 text-center underline" to="/aide#cgv" onClick={e => follow(e, "/aide#cgv")}>Conditions de vente</Link>
+    <Link className="block py-3 text-center underline" to="/aide#mentions" onClick={e => follow(e, "/aide#mentions")}>Coordonnées de la plateforme</Link>
+  </section>;
 }
