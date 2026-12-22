@@ -1,3 +1,5 @@
+import { useServiceNavigation } from "../lib/serviceNavigation";
+import { pendingServices } from "@shared/serviceNavigation";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Briefcase, LayoutGrid, User } from "lucide-react";
@@ -69,7 +71,8 @@ const business: Group[] = [
 ];
 
 export function serviceGroups(pro: boolean) {
-  return pro ? business : personal;
+  return (pro ? business : personal).map(([title, tiles]): Group =>
+    [title, tiles.filter(([, path]) => !pendingServices.has(path))]);
 }
 
 export function ProfileSwitch({ pro, select }: { pro: boolean; select: (next: boolean) => void }) {
@@ -81,6 +84,7 @@ export function ProfileSwitch({ pro, select }: { pro: boolean; select: (next: bo
 
 function ServiceRow({ group: [title, tiles], expanded }: { group: Group; expanded: boolean }) {
   const track = useRef<HTMLDivElement>(null);
+  const { follow } = useServiceNavigation("/recherche-universelle");
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const row = track.current;
@@ -102,7 +106,7 @@ function ServiceRow({ group: [title, tiles], expanded }: { group: Group; expande
   return <section className="ms-row">
     <h3>{title}{!expanded && <span aria-hidden="true"><span ref={marker}/></span>}</h3>
     <div key={String(expanded)} ref={track} role="group" aria-label={title} className={expanded ? "ms-all" : "ms-rail"}>
-      {tiles.map(([label, to, id]) => <Link className="ms-tile" key={to} to={to}>
+      {tiles.map(([label, to, id]) => <Link className="ms-tile" key={to} to={to} onClick={event => follow(event, to)}>
         <span aria-hidden="true" style={{ backgroundPosition: (id % 6) * 20 + "% " + Math.floor(id / 6) * 25 + "%" }}/>
         {label}
       </Link>)}
@@ -111,6 +115,8 @@ function ServiceRow({ group: [title, tiles], expanded }: { group: Group; expande
 }
 
 export function SearchAccess({ pro }: { pro: boolean }) {
+  const unavailable = (pro ? business : personal).flatMap(([, tiles]) =>
+    tiles.filter(([, path]) => pendingServices.has(path)).map(([label]) => label));
   const [expanded, setExpanded] = useState(false);
   return <div className="ms-access">
     <div className="ms-title">
@@ -120,5 +126,8 @@ export function SearchAccess({ pro }: { pro: boolean }) {
       </button>
     </div>
     {serviceGroups(pro).map(group => <ServiceRow key={group[0]} group={group} expanded={expanded}/>)}
+    {expanded && unavailable.length > 0 && <p className="px-4 py-3 text-sm text-slate-600">
+      En préparation — {unavailable.join(", ")}
+    </p>}
   </div>;
 }

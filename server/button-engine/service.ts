@@ -9,13 +9,24 @@
  * inconnue, et une action déclarée sans exécution serveur est rendue
  * `non_branchee` avec le manque nommé.
  */
-import { ACTIONS_BOUTONS, actionParCode, type ActionBouton, type GenreAction } from "./catalogue.js";
+import { ACTIONS_BOUTONS, actionParCode as baseAction, type ActionBouton, type GenreAction } from "./catalogue.js";
 import { resolveKey, reportOutcome } from "../redirection-engine/service.js";
 import { isRoutablePath } from "../data/client-routes.js";
 import { BOUTONS_SANS_ACTION } from "../data/boutons-sans-action.js";
 import { emitSafe } from "../event-bus/service.js";
 import { heartbeat } from "../engine-registry/service.js";
 import { construireDiagnosticBouton, type DiagnosticBouton } from "./diagnostic.js";
+
+import { serviceNavigation } from "../../shared/serviceNavigation.js";
+
+const serviceActions = new Map<string, ActionBouton>();
+for (const [code, ecran, cible, libelle] of serviceNavigation) {
+  serviceActions.set(code, { code, ecran, cible, libelle, genre: "navigation",
+    cleRedirection: "bouton_" + code, dependances: ["redirection"] });
+}
+function actionParCode(code: string) {
+  return baseAction(code) ?? serviceActions.get(code);
+}
 
 export interface ActionResolue {
   moteur?: string;
@@ -210,7 +221,7 @@ export function inventaire(): InventaireBoutons {
     manque: a.manque ?? null,
   });
 
-  for (const action of ACTIONS_BOUTONS) {
+  for (const action of [...ACTIONS_BOUTONS, ...serviceActions.values()]) {
     parGenre[action.genre] += 1;
     if (action.genre === "non_branchee") nonBranchees.push(ligne(action));
     if (

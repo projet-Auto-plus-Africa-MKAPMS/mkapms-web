@@ -1,7 +1,8 @@
+import { useServiceNavigation } from "../lib/serviceNavigation";
 import SearchGuide from "./SearchGuide";
 import { ProfileSwitch, SearchAccess, serviceGroups } from "./SearchAccess";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import {
   Search, X, MapPin, Car, Wrench, Key, Gavel, Settings, Truck,
@@ -128,7 +129,7 @@ const SUGGESTIONS = [
 
 // ── Detect "pres de moi" intent ──────────────────────────────────────
 function hasGeoIntent(q: string): boolean {
-  const lower = q.toLowerCase();
+  const lower = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   return ["pres de moi", "autour de moi", "proche", "le plus proche", "a proximite", "nearby"].some(k => lower.includes(k));
 }
 
@@ -170,7 +171,7 @@ function searchAll(query: string, pages: SearchResult[]): SearchResult[] {
 
 // ── Composant principal ─────────────────────────────────────────────
 export default function RechercheUniverselle() {
-  const navigate = useNavigate();
+  const { go } = useServiceNavigation("/recherche-universelle");
   const [params] = useSearchParams();
   const initialQ = params.get("q") || "";
   const [query, setQuery] = useState(initialQ);
@@ -344,7 +345,7 @@ export default function RechercheUniverselle() {
         {/* Geo intent indicator */}
         {geoIntent && (
           <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#D4AF37]">
-            <Navigation size={12} /> Geolocalisation activee — resultats proches de vous
+            <Navigation size={12} /> Proximité — choisissez un service pour continuer
           </div>
         )}
       </div>
@@ -362,7 +363,7 @@ export default function RechercheUniverselle() {
               key={t.id} aria-pressed={tab === t.id}
               onClick={() => {
                 if (t.to && !query) {
-                  navigate(t.to);
+                  void go(t.to);
                 } else {
                   setTab(t.id);
                 }
@@ -528,10 +529,11 @@ export default function RechercheUniverselle() {
 
 // ── ResultCard component ────────────────────────────────────────────
 function ResultCard({ result }: { result: SearchResult }) {
+  const { follow } = useServiceNavigation("/recherche-universelle");
   const Icon = result.icon;
   return (
     <Link
-      to={result.to}
+      to={result.to} onClick={event => follow(event, result.to)}
       className="flex items-center gap-3 rounded-xl bg-white border border-slate-200 p-3 hover:border-[#D4AF37]/40 hover:shadow-md transition group"
     >
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-50 group-hover:bg-[#D4AF37]/10 transition">
