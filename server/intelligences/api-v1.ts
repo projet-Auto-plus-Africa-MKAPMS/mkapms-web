@@ -14,7 +14,7 @@ import { Router, type Request, type Response } from "express";
 import { shopAnalysis } from "./shop-analysis.js";
 import { shopKnowledge } from "./shop-knowledge.js";
 import { interrogerPortier } from "../shop-link/portier.js";
-import { verifyToken } from "../auth.js";
+import { sessionActive } from "../auth.js";
 import { CAPACITES, registre, resume, type CodeCapacite } from "./capacites.js";
 import { router as routerCapacite } from "./routeur.js";
 import { orchestrer } from "./orchestrateur.js";
@@ -26,13 +26,13 @@ import {
   enregistrer as enregistrerAppelCle,
 } from "./developpeur.js";
 
-function role(req: Request): { role: string | null; uid: number | null } {
+async function role(req: Request): Promise<{ role: string | null; uid: number | null }> {
   const header = req.headers.authorization;
   const bearer = header?.startsWith("Bearer ") ? header.slice(7) : null;
   const token = bearer || ((req as Request & { cookies?: Record<string, string> }).cookies?.token ?? null);
-  if (!token) return { role: null, uid: null };
-  const payload = verifyToken(token);
-  return payload ? { role: payload.role, uid: payload.uid } : { role: null, uid: null };
+  // Base injoignable : aucune session n'est reconnue, et le serveur reste debout.
+  const session = await sessionActive(token).catch(() => null);
+  return { role: session?.role ?? null, uid: session?.uid ?? null };
 }
 
 export const apiV1 = Router();
@@ -78,7 +78,7 @@ async function acces(req: Request, capacite: string): Promise<Acces> {
       motif: verdict.motif,
     };
   }
-  const session = role(req);
+  const session = await role(req);
   return {
     role: session.role,
     uid: session.uid,
@@ -94,7 +94,7 @@ apiV1.get("/intelligences/contrat", (_req: Request, res: Response) => {
 
 /** Contrat : ce que l'API sait faire, avec l'état constaté de chaque capacité. */
 apiV1.get("/intelligences/capacites", async (req: Request, res: Response) => {
-  const { role: r } = role(req);
+  const { role: r } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
   const [liste, r2] = await Promise.all([registre(), resume()]);
   return res.json({
@@ -272,7 +272,7 @@ for (const [verbe, capacite] of Object.entries(ALIAS)) {
  * d'autorisation, un rapport. L'appelant n'orchestre rien lui-même.
  */
 apiV1.post("/agent/run", async (req: Request, res: Response) => {
-  const { role: r, uid } = role(req);
+  const { role: r, uid } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
 
   const body = req.body as {
@@ -310,7 +310,7 @@ apiV1.post("/agent/run", async (req: Request, res: Response) => {
 
 /** Curseur d'autonomie en lecture : l'appelant sait ce qui est ouvert. */
 apiV1.get("/intelligences/autonomie", async (req: Request, res: Response) => {
-  const { role: r } = role(req);
+  const { role: r } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
   return res.json({ ok: true, version: "v1", domaines: await etatAutonomie() });
 });

@@ -57,6 +57,14 @@ export const env = {
   RAILWAY_PROJECT_ID: get("RAILWAY_PROJECT_ID"),
   RAILWAY_SERVICE_ID: get("RAILWAY_SERVICE_ID"),
   RAILWAY_ENVIRONMENT_ID: get("RAILWAY_ENVIRONMENT_ID"),
+  // ─── Durées de conservation (server/account-deletion/conservation.ts) ─
+  // En jours. Vide = rien n'est effacé automatiquement, et la politique de
+  // confidentialité l'indique. Ex. : CONSERVATION_PIECES_JOURS=30.
+  CONSERVATION_PIECES_JOURS: get("CONSERVATION_PIECES_JOURS"),
+  CONSERVATION_JOURNAUX_JOURS: get("CONSERVATION_JOURNAUX_JOURS"),
+  // « oui » une fois l'entraînement des modèles refusé dans le compte de chaque
+  // prestataire d'IA : la politique de confidentialité peut alors l'affirmer.
+  IA_ENTRAINEMENT_REFUSE: get("IA_ENTRAINEMENT_REFUSE"),
   // ─── Application Android (Play Store) ────────────────────────────
   // Identifiant du paquet et empreintes SHA-256 du certificat de signature,
   // séparées par une virgule. Tant que l'empreinte n'est pas fournie,

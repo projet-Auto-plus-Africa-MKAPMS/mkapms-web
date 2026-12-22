@@ -17,7 +17,7 @@ const PILIERS = [
     icon: FileCheck2,
     titre: "Vérification des documents",
     texte:
-      "Les professionnels sont validés (SIRET/KBIS/RIB, identité) avant de pouvoir vendre ou louer. Documents chiffrés, supprimés 30 j après la fin du contrat.",
+      "Les professionnels sont validés (SIRET/KBIS/RIB, identité) avant de pouvoir vendre ou louer. Leurs pièces ne sont visibles que par l'équipe MKA.P-MS.",
   },
   {
     icon: ShieldCheck,
@@ -35,7 +35,7 @@ const PILIERS = [
     icon: CreditCard,
     titre: "Paiements sécurisés",
     texte:
-      "Tous les paiements passent par Stripe (PCI-DSS Level 1). Aucune donnée bancaire n'est stockée sur nos serveurs.",
+      "Tous les paiements passent par Stripe (PCI-DSS Level 1). Aucun numéro de carte n'est stocké sur nos serveurs.",
   },
   {
     icon: RefreshCcw,

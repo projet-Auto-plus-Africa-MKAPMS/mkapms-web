@@ -1,187 +1,364 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
 
 /**
  * Politique de confidentialité publique — exigée par Google Play et Apple pour
- * chaque application, et par la réglementation de chaque pays où la plateforme
- * est ouverte. Elle décrit ce que les applications MKA.P-MS font réellement :
+ * chacune des cinq applications, et par la réglementation des pays où la
+ * plateforme est ouverte.
+ *
+ * Elle décrit ce que le site, les applications et le serveur font réellement :
  * aucune donnée annoncée qui n'est pas collectée, aucune collecte non annoncée.
+ * Les durées et l'usage par les prestataires d'IA viennent du serveur, donc des
+ * réglages appliqués. Une collecte ou un destinataire ajouté au code s'ajoute ici.
  */
+const MISE_A_JOUR = "22 décembre 2026";
 
-/** Autorité de protection des données selon le pays, quand elle est connue. */
-const AUTORITES: Record<string, { nom: string; regime: string }> = {
-  FR: { nom: "CNIL (France)", regime: "RGPD (UE 2016/679) et loi Informatique et Libertés" },
-  BE: { nom: "APD (Belgique)", regime: "RGPD (UE 2016/679)" },
-  ES: { nom: "AEPD (Espagne)", regime: "RGPD (UE 2016/679)" },
-  DE: { nom: "BfDI (Allemagne)", regime: "RGPD (UE 2016/679)" },
-  IT: { nom: "Garante (Italie)", regime: "RGPD (UE 2016/679)" },
-  GB: { nom: "ICO (Royaume-Uni)", regime: "UK GDPR et Data Protection Act 2018" },
-  CA: { nom: "Commissariat à la protection de la vie privée (Canada)", regime: "LPRPDE / PIPEDA" },
-  SN: { nom: "Commission de protection des données personnelles (Sénégal)", regime: "loi n° 2008-12" },
-  CI: { nom: "ARTCI (Côte d'Ivoire)", regime: "loi n° 2013-450" },
-  MA: { nom: "CNDP (Maroc)", regime: "loi n° 09-08" },
-  TN: { nom: "INPDP (Tunisie)", regime: "loi n° 2004-63" },
+/** Texte de loi et autorité à saisir, dans chaque pays ouvert où ils ont été vérifiés. */
+const RGPD = "RGPD (UE 2016/679)";
+const LOI_NATIONALE = "loi nationale sur les données personnelles";
+const AUTORITES: Record<string, { pays: string; nom: string; regime: string }> = {
+  FR: { pays: "France", nom: "CNIL", regime: `${RGPD} et loi Informatique et Libertés` },
+  BE: { pays: "Belgique", nom: "APD", regime: RGPD },
+  DE: { pays: "Allemagne", nom: "BfDI", regime: RGPD },
+  ES: { pays: "Espagne", nom: "AEPD", regime: RGPD },
+  IT: { pays: "Italie", nom: "Garante per la protezione dei dati personali", regime: RGPD },
+  LU: { pays: "Luxembourg", nom: "CNPD", regime: RGPD },
+  PT: { pays: "Portugal", nom: "CNPD", regime: RGPD },
+  CH: { pays: "Suisse", nom: "PFPDT", regime: "loi fédérale sur la protection des données (LPD)" },
+  GB: { pays: "Royaume-Uni", nom: "ICO", regime: "UK GDPR et Data Protection Act 2018" },
+  CA: { pays: "Canada", nom: "Commissariat à la protection de la vie privée", regime: "LPRPDE / PIPEDA" },
+  MA: { pays: "Maroc", nom: "CNDP", regime: "loi n° 09-08" },
+  TN: { pays: "Tunisie", nom: "INPDP", regime: "loi n° 2004-63" },
+  DZ: { pays: "Algérie", nom: "ANPDP", regime: "loi n° 18-07" },
+  SN: { pays: "Sénégal", nom: "CDP", regime: "loi n° 2008-12" },
+  CI: { pays: "Côte d'Ivoire", nom: "ARTCI", regime: "loi n° 2013-450" },
+  ML: { pays: "Mali", nom: "APDP", regime: LOI_NATIONALE },
+  BF: { pays: "Burkina Faso", nom: "CIL", regime: LOI_NATIONALE },
 };
 
-const DONNEES = [
+const SOMMAIRE = [
+  ["donnees", "Vos données"],
+  ["applications", "Par application"],
+  ["destinataires", "Qui les reçoit"],
+  ["droits", "Vos droits"],
+  ["suppression", "Suppression"],
+  ["responsable", "Nous contacter"],
+] as const;
+
+const APPLICATIONS = [
   {
-    titre: "Compte",
-    contenu:
-      "Nom, adresse e-mail, téléphone, pays, langue, type de compte (particulier, professionnel, employé). Nécessaires pour créer le compte, vous identifier et vous contacter.",
+    nom: "MKA.P-MS",
+    texte:
+      "Acheter, vendre, louer, faire réparer. Elle utilise les données ci-dessus selon les services que vous choisissez. Depuis la version 1.7.8, c'est la seule qui peut demander la position sur Android : approximative et facultative.",
   },
   {
-    titre: "Annonces, véhicules et services",
-    contenu:
-      "Textes, caractéristiques, photos et vidéos que vous publiez, ainsi que la ville et le pays de l'annonce. Ces contenus sont publics par nature : c'est leur but.",
+    nom: "MKA.P-MS PRO",
+    texte:
+      "Compte professionnel : identité et pièces de l'entreprise, RIB, annonces, clients, rendez-vous et factures. Les fiches clients que vous y saisissez sont sous votre responsabilité ; nous les gardons pour vous.",
   },
   {
-    titre: "Documents de vérification",
-    contenu:
-      "Pièce d'identité, extrait d'immatriculation, permis ou justificatifs, uniquement lorsque la vérification d'un professionnel ou d'un contrat l'exige. Accessibles à la seule équipe de validation et supprimés au terme prévu.",
+    nom: "MKA.P-MS AI",
+    texte: "AL-HUDHUD·M : vos conversations, les fichiers joints, ce que vous lui demandez de retenir et vos crédits.",
   },
   {
-    titre: "Localisation",
-    contenu:
-      "Demandée uniquement lorsque vous utilisez une fonction « près de moi » (garages, dépannage, bornes de recharge). Jamais au lancement de l'application, jamais en arrière-plan, jamais conservée pour du profilage publicitaire.",
+    nom: "MKA.P-MS Investisseur",
+    texte: "Votre candidature, vos contrats, vos revenus et vos versements, vos pièces d'identité.",
   },
   {
-    titre: "Notifications",
-    contenu:
-      "Identifiant d'appareil nécessaire pour vous envoyer les notifications que vous avez acceptées (annonce, réservation, message, paiement). Refuser les notifications n'empêche pas d'utiliser l'application.",
-  },
-  {
-    titre: "Paiements",
-    contenu:
-      "Les paiements sont traités par le prestataire de paiement : les numéros de carte ne transitent pas par MKA.P-MS et ne sont jamais stockés chez nous. Nous conservons le montant, la devise, la date, le statut et la facture, obligations comptables et fiscales obligent.",
-  },
-  {
-    titre: "Usage de la plateforme",
-    contenu:
-      "Pages consultées, recherches effectuées, erreurs rencontrées. Servent à faire fonctionner, sécuriser et améliorer la plateforme. Aucune revente de données à des tiers.",
+    nom: "MKA.P-MS COMMAND",
+    texte:
+      "Réservée à l'équipe MKA.P-MS. Chaque personne voit ce que son rôle permet, et ses actions sensibles sont inscrites dans un journal.",
   },
 ];
 
-const PARTAGE = [
-  "Prestataire de paiement, pour encaisser et facturer.",
-  "Hébergeur et base de données, pour faire fonctionner le service.",
-  "Service d'envoi d'e-mails et de notifications, pour vous joindre.",
-  "Professionnel concerné, uniquement pour la demande que vous lui adressez (réservation, devis, dépannage).",
-  "Autorités, uniquement sur demande légale du pays concerné.",
+const DESTINATAIRES = [
+  ["Railway (États-Unis)", "héberge le site et sa base de données."],
+  ["Stripe (Irlande, États-Unis)", "encaisse les paiements par carte et les abonnements."],
+  ["Google (Irlande, États-Unis)", "connexion « Continuer avec Google », cartes et polices d'écriture."],
+  ["Prestataires d'intelligence artificielle (États-Unis, France)", "produisent les réponses d'AL-HUDHUD·M."],
+  ["Service d'envoi d'e-mails", "achemine les messages que nous vous adressons."],
+  ["Service de données d'immatriculation", "reçoit la plaque ou le numéro de châssis pour décrire le véhicule."],
+  ["La personne ou le professionnel concerné", "reçoit votre message, votre réservation, votre devis ou votre dossier, rien d'autre."],
+  ["Autorités", "seulement quand la loi l'impose."],
 ];
+
+function Donnee({ titre, base, duree, children }: { titre: string; base: string; duree?: string; children: ReactNode }) {
+  return (
+    <div className="card p-5">
+      <h3 className="font-semibold text-slate-800">{titre}</h3>
+      <div className="mt-1 space-y-2 text-sm text-slate-600">{children}</div>
+      <p className="mt-3 text-xs text-slate-500"><b>Base légale :</b> {base}.</p>
+      {duree ? <p className="mt-1 text-xs text-slate-500"><b>Durée :</b> {duree}</p> : null}
+    </div>
+  );
+}
+
+function Section({ id, titre, children }: { id: string; titre: string; children: ReactNode }) {
+  return (
+    <section id={id} className="mt-10 scroll-mt-24">
+      <h2 className="text-xl font-bold text-slate-800">{titre}</h2>
+      <div className="mt-3 space-y-3 text-sm text-slate-600">{children}</div>
+    </section>
+  );
+}
 
 export default function Confidentialite() {
-  const legal = trpc.meta.legal.useQuery();
+  const legal = trpc.meta.legal.useQuery().data;
+  const reglages = trpc.suppressionCompte.conditions.useQuery().data;
   const { country } = useCurrency();
-  // Le régime applicable suit le pays de l'utilisateur : la loi française n'est
-  // pas appliquée par défaut au reste du monde.
   const autorite = country ? AUTORITES[country] : undefined;
 
   return (
     <div className="container-page py-10">
       <h1 className="text-3xl font-extrabold text-slate-900">Politique de confidentialité</h1>
       <p className="mt-2 text-sm text-slate-600">
-        Applicable à la plateforme MKA.P-MS et à ses applications mobiles MKA.P-MS, MKA.P-MS PRO et
-        MKA.P-MS COMMAND.
+        Pour la plateforme MKA.P-MS et ses cinq applications : MKA.P-MS, MKA.P-MS PRO, MKA.P-MS AI, MKA.P-MS
+        Investisseur et MKA.P-MS COMMAND. Mise à jour le {MISE_A_JOUR}.
       </p>
 
-      <section className="mt-8">
-        <h2 className="text-xl font-bold text-slate-800">Responsable du traitement</h2>
-        {legal.data && (
-          <div className="card mt-3 grid gap-2 p-5 text-sm text-slate-600 md:grid-cols-2">
-            <p><b>Raison sociale :</b> {legal.data.raisonSociale}</p>
-            <p><b>Forme :</b> {legal.data.forme}</p>
-            <p><b>Siège :</b> {legal.data.siege}</p>
-            <p><b>SIREN :</b> {legal.data.siren}</p>
-            <p><b>SIRET :</b> {legal.data.siret}</p>
-            <p><b>TVA :</b> {legal.data.tva}</p>
-            <p><b>Responsable :</b> {legal.data.directeur}</p>
-            <p><b>Contact :</b> {legal.data.email} · {legal.data.telephone}</p>
-          </div>
-        )}
-      </section>
+      <ul className="card mt-6 list-disc space-y-1 py-5 pl-9 pr-5 text-sm text-slate-700">
+        <li>Vos données ne sont ni vendues ni louées. Aucun réseau publicitaire ne les reçoit.</li>
+        <li>Votre position n'est demandée que si vous touchez le bouton de localisation, jamais en arrière-plan.</li>
+        <li>Les pièces d'identité de votre dossier ne sont pas envoyées à une intelligence artificielle.</li>
+        <li>Vous pouvez supprimer vous-même votre compte et vos données.</li>
+      </ul>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Données collectées et pourquoi</h2>
-        <div className="mt-4 space-y-3">
-          {DONNEES.map((d) => (
-            <div key={d.titre} className="card p-4">
-              <h3 className="font-semibold text-slate-800">{d.titre}</h3>
-              <p className="mt-1 text-sm text-slate-600">{d.contenu}</p>
-            </div>
-          ))}
+      <nav aria-label="Sommaire" className="mt-6 flex flex-wrap gap-2">
+        {SOMMAIRE.map(([id, titre]) => (
+          <Link key={id} to={`#${id}`} className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:border-slate-400">
+            {titre}
+          </Link>
+        ))}
+      </nav>
+
+      <section id="donnees" className="mt-10 scroll-mt-24">
+        <h2 className="text-xl font-bold text-slate-800">Vos données : lesquelles, pourquoi, combien de temps</h2>
+        <div className="mt-4 grid gap-3 lg:grid-cols-2">
+          <Donnee titre="Compte" base="contrat" duree="tant que votre compte existe.">
+            <p>
+              Nom, e-mail et mot de passe sont nécessaires. Téléphone, adresse et photo sont facultatifs. Un compte
+              professionnel ajoute l'identité de l'entreprise.
+            </p>
+            <p>
+              Avec « Continuer avec Google », Google nous transmet votre nom, votre e-mail, votre photo et un
+              identifiant, jamais votre mot de passe.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Annonces et véhicules" base="contrat" duree="en ligne 30 jours, renouvelables ; dans votre compte tant qu'il existe.">
+            <p>
+              Une annonce est publique : textes, photos, prix, ville, nom et téléphone de contact (celui de votre compte
+              si vous n'en indiquez pas). Les visiteurs ne reçoivent ni la plaque, ni le numéro de châssis, ni votre
+              e-mail, ni votre position exacte.
+            </p>
+            <p>
+              La plaque ou le numéro de châssis est envoyé à un service de données d'immatriculation, pour remplir la
+              fiche à votre place.
+            </p>
+          </Donnee>
+
+          <Donnee
+            titre="Pièces d'identité et justificatifs"
+            base="contrat, et lutte contre la fraude (intérêt légitime)"
+            duree={
+              reglages &&
+              `${reglages.durees.pieces} Celles d'une location ou d'une immatriculation conclue restent avec le dossier.`
+            }
+          >
+            <p>
+              Pièce d'identité, permis, justificatif de domicile, Kbis, RIB, carte grise ou contrôle technique, selon
+              votre démarche. Elles servent à vérifier un professionnel, un locataire, un investisseur ou un dossier
+              d'immatriculation.
+            </p>
+            <p>
+              Elles sont accessibles à l'équipe MKA.P-MS et, pour une immatriculation, à l'agence qui suit votre dossier.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Position" base="votre accord, retirable à tout moment dans les réglages de l'appareil" duree="gardée avec la demande, effacée avec votre compte.">
+            <p>
+              Dans la recherche, la distance est calculée sur votre appareil : votre position ne nous est pas envoyée.
+            </p>
+            <p>
+              Pour un dépannage ou une assistance, la position, l'adresse et les photos sont enregistrées avec votre
+              demande, pour que l'aide vous trouve. Vous pouvez refuser et écrire l'adresse.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Messages, avis et demandes d'aide" base="contrat, et sécurité des échanges (intérêt légitime)" duree="tant que votre compte existe. L'autre personne garde les messages reçus.">
+            <p>
+              Votre interlocuteur lit vos messages ; notre équipe peut les consulter pour traiter un signalement ou un
+              litige. Vos avis sont publics, et peuvent être analysés automatiquement pour écarter injures et arnaques.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Paiements et factures" base="contrat, et obligations comptables" duree="factures et paiements : 10 ans, comme la loi française l'impose. IBAN : tant que votre compte existe.">
+            <p>
+              Le numéro de carte est saisi chez Stripe : nous ne le voyons pas et ne le gardons pas. Nous gardons le
+              montant, la date, l'état du paiement et la facture.
+            </p>
+            <p>Si vous devez recevoir de l'argent, nous gardons votre IBAN pour faire le virement.</p>
+          </Donnee>
+
+          <Donnee titre="AL-HUDHUD·M, l'assistant d'intelligence artificielle" base="contrat" duree="jusqu'à ce que vous effaciez la conversation, ou votre compte.">
+            <p>
+              Pour répondre, votre question, les derniers messages, ce que vous lui avez demandé de retenir et les
+              fichiers joints sont envoyés à des prestataires d'intelligence artificielle établis aux États-Unis et en
+              France. Ils peuvent les garder jusqu'à 30 jours pour repérer les abus. {reglages?.entrainementIa}
+            </p>
+            <p>N'y écrivez ni mot de passe, ni numéro de carte, ni information médicale.</p>
+            <p>
+              La dictée est faite par votre navigateur (Google ou Apple, selon l'appareil) : nous recevons le texte, pas
+              votre voix.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Investissement" base="contrat, et obligations légales" duree="contrats et versements : le temps imposé par la loi. Pièces : comme ci-dessus.">
+            <p>
+              Votre candidature (coordonnées, profil, montant et durée envisagés), vos contrats, vos revenus et vos
+              versements.
+            </p>
+            <p>
+              L'assistant de cet espace reçoit votre question, l'activité, le pays, l'état et les dates de vos contrats,
+              vos totaux et le prochain versement. Ni votre nom ni vos pièces ne lui sont transmis.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Utilisation du site et sécurité" base="sécurité et amélioration du service (intérêt légitime)" duree={reglages?.durees.journaux}>
+            <p>
+              Pages ouvertes, durée de la visite, type d'appareil, provenance, recherches et erreurs, rattachées à votre
+              compte quand vous êtes connecté. Adresse IP et navigateur, pour les connexions et les actions sensibles.
+            </p>
+            <p>La mesure est faite sur nos serveurs : aucun outil d'analyse extérieur.</p>
+          </Donnee>
+
+          <Donnee titre="E-mails" base="contrat ; votre accord pour la lettre d'information" duree="tant que votre compte existe, ou jusqu'à votre désinscription.">
+            <p>
+              Nous vous écrivons par e-mail et dans votre compte ; aujourd'hui, ni SMS ni notification push. La lettre
+              d'information part seulement si vous vous y inscrivez, avec un lien pour l'arrêter dans chaque envoi.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Cookies et stockage du navigateur" base="nécessaire au fonctionnement du site">
+            <p>
+              Un seul cookie, pour votre langue. Votre navigateur garde aussi votre connexion, votre pays, votre devise,
+              votre panier, vos brouillons et vos réglages : vous pouvez tout effacer dans ses paramètres. Aucun cookie
+              publicitaire.
+            </p>
+          </Donnee>
+
+          <Donnee titre="Contenus chargés depuis d'autres sites" base="affichage des pages (intérêt légitime)">
+            <p>
+              Cartes (Google Maps, OpenStreetMap), polices et connexion Google, photos d'illustration (Unsplash),
+              recherche de ville (service public français). Votre appareil les charge directement : ces sites reçoivent
+              votre adresse IP.
+            </p>
+          </Donnee>
         </div>
       </section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Avec qui les données sont partagées</h2>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-          {PARTAGE.map((p) => <li key={p}>{p}</li>)}
+      <Section id="applications" titre="Par application">
+        <p>Un seul compte sert dans les cinq applications. Chacune affiche le même site, sur l'espace qui lui correspond.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {APPLICATIONS.map((a) => (
+            <div key={a.nom} className="card p-5">
+              <h3 className="font-semibold text-slate-800">{a.nom}</h3>
+              <p className="mt-1">{a.texte}</p>
+            </div>
+          ))}
+        </div>
+        <p>
+          Aucune ne lit vos contacts, vos SMS ou votre galerie. L'appareil photo s'ouvre seulement quand vous choisissez
+          de prendre une photo.
+        </p>
+      </Section>
+
+      <Section id="destinataires" titre="Qui reçoit des données">
+        <ul className="list-disc space-y-1 pl-5">
+          {DESTINATAIRES.map(([qui, role]) => (
+            <li key={qui}><b>{qui} :</b> {role}</li>
+          ))}
         </ul>
-        <p className="mt-3 text-sm text-slate-600">
-          Vos données ne sont ni vendues, ni louées, ni cédées à des courtiers de données.
+        <p>
+          Des données peuvent donc être traitées aux États-Unis. Les contrats de ces prestataires prévoient des garanties
+          pour ces transferts, comme les clauses types de la Commission européenne. Écrivez-nous pour en avoir le détail.
         </p>
-      </section>
+      </Section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Durées de conservation</h2>
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-          <li>Compte : tant qu'il est ouvert, puis supprimé sur demande.</li>
-          <li>Annonces : jusqu'à leur retrait, leur vente ou leur expiration.</li>
-          <li>Documents de vérification : supprimés 30 jours après la fin du contrat ou du dossier.</li>
-          <li>Factures et pièces comptables : conservées le temps imposé par la loi du pays.</li>
-          <li>Localisation : utilisée sur le moment pour la recherche, non conservée comme historique.</li>
-        </ul>
-      </section>
+      <Section id="droits" titre="Vos droits">
+        <p>
+          Vous pouvez demander à voir vos données, les corriger, les effacer, les recevoir dans un fichier, limiter leur
+          usage ou vous y opposer, et retirer un accord donné. Vous pouvez aussi dire ce qu'elles deviendront après votre
+          décès. Écrivez à <b className="break-words">{legal?.email}</b> : réponse sous un mois, gratuitement.
+        </p>
+        <p>
+          Aucune décision importante n'est prise par une machine seule : vérifications de compte, litiges et demandes
+          d'investissement sont décidés par une personne.
+        </p>
+        <p>
+          MKA.P-MS est établie en France : le RGPD protège tous ses utilisateurs, où qu'ils vivent, en plus de la loi de
+          leur pays.{" "}
+          {autorite ? (
+            <>
+              {autorite.pays} : <b>{autorite.regime}</b>. Autorité à saisir en cas de désaccord : <b>{autorite.nom}</b>.
+            </>
+          ) : (
+            <>
+              En cas de désaccord, vous pouvez saisir la <b>CNIL</b> (France) ou l'autorité de votre pays.
+            </>
+          )}
+        </p>
+        <details className="card p-5">
+          <summary className="cursor-pointer font-semibold text-slate-800">Lois et autorités, pays par pays</summary>
+          <ul className="mt-3 space-y-1">
+            {Object.values(AUTORITES).map((a) => (
+              <li key={a.pays}><b>{a.pays} :</b> {a.nom}, {a.regime}.</li>
+            ))}
+          </ul>
+        </details>
+      </Section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Vos droits</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Vous pouvez demander l'accès à vos données, leur rectification, leur suppression, leur
-          portabilité, ainsi que la limitation ou l'opposition à un traitement, et retirer un
-          consentement (localisation, notifications) à tout moment depuis les réglages de votre
-          appareil ou de votre compte. La suppression du compte entraîne la suppression des données
-          qui ne sont pas légalement obligatoires à conserver.
+      <Section id="suppression" titre="Supprimer votre compte et vos données">
+        <p>
+          Dans l'application ou sur le site : <b>Compte → Paramètres → Supprimer mon compte</b>. Sans accès à votre
+          compte, utilisez la page{" "}
+          <Link to="/suppression-compte" className="font-semibold text-blue-700 underline">Supprimer mon compte</Link>, sans
+          installation ni connexion.
         </p>
-        <p className="mt-3 text-sm text-slate-600">
-          Demande à adresser à <b>{legal.data?.email}</b>. Réponse sous 30 jours.
-        </p>
-        <p className="mt-3 text-sm text-slate-600">
-          {autorite
-            ? <>Régime applicable dans votre pays : <b>{autorite.regime}</b>. Vous pouvez saisir l'autorité compétente : <b>{autorite.nom}</b>.</>
-            : <>Votre pays n'est pas encore rattaché à une autorité de contrôle dans notre référentiel : la loi applicable est celle de votre pays de résidence, et nous répondons à toute demande adressée au contact ci-dessus. Nous ne prétendons pas appliquer une autre législation à votre place.</>}
-        </p>
-      </section>
+        {reglages ? (
+          <>
+            <p>Sont gardés, et seulement pour ces raisons :</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {reglages.conserve.map((c) => (
+                <li key={c.element}><b>{c.element}.</b> {c.raison}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </Section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Mineurs</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          La plateforme n'est pas destinée aux personnes de moins de 18 ans et ne collecte pas
-          sciemment leurs données.
+      <Section id="securite" titre="Sécurité et mineurs">
+        <p>
+          Les échanges avec le site sont chiffrés (HTTPS). Les mots de passe sont transformés de façon irréversible :
+          personne ne peut les lire. Un compte suspendu ou supprimé perd l'accès aussitôt.
         </p>
-      </section>
+        <p>La plateforme est réservée aux personnes majeures.</p>
+      </Section>
 
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Sécurité</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Accès chiffré (HTTPS), mots de passe stockés sous forme chiffrée irréversible, documents
-          sensibles chiffrés, accès limité par rôle, journal des accès administratifs, sauvegardes
-          régulières.
-        </p>
-      </section>
-
-      <section className="mt-10">
-        <h2 className="text-xl font-bold text-slate-800">Suppression du compte et des données</h2>
-        <p className="mt-2 text-sm text-slate-600">
-          Depuis l'application : Compte → Paramètres, ou par simple demande à{" "}
-          <b>{legal.data?.email}</b>. La demande est traitée sans qu'il soit nécessaire de réinstaller
-          ou de recréer un compte. Sans accès à votre compte, utilisez la page{" "}
-          <Link to="/suppression-compte" className="font-semibold text-blue-700 underline">
-            Supprimer mon compte
-          </Link>{" "}
-          : elle indique aussi précisément ce qui est effacé et ce que la loi nous impose de conserver.
-        </p>
-      </section>
+      <Section id="responsable" titre="Responsable du traitement">
+        {legal ? (
+          <div className="card grid gap-2 p-5 md:grid-cols-2">
+            <p><b>Société :</b> {legal.raisonSociale}, {legal.forme}</p>
+            <p><b>Représentant :</b> {legal.directeur}</p>
+            <p><b>Siège :</b> {legal.siege}</p>
+            <p><b>SIREN :</b> {legal.siren}</p>
+            <p className="break-words"><b>E-mail :</b> {legal.email}</p>
+            <p><b>Téléphone :</b> {legal.telephone}</p>
+          </div>
+        ) : null}
+      </Section>
     </div>
   );
 }

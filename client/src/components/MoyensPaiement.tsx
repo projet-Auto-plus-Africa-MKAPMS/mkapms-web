@@ -57,8 +57,8 @@ export default function MoyensPaiement({ countryCode, currency, service }: Moyen
           <p className="mt-3 flex items-start gap-2 text-xs text-slate-500">
             <ShieldCheck size={14} className="mt-0.5 shrink-0 text-emerald-600" />
             Le numéro de carte est saisi sur la page sécurisée de
-            {providerLabel ? ` ${providerLabel}` : " notre prestataire"} : MKA.P-MS ne
-            voit ni ne conserve vos données bancaires.
+            {providerLabel ? ` ${providerLabel}` : " notre prestataire"} : MKA.P-MS ne le
+            voit pas et ne le conserve pas.
           </p>
         </>
       )}

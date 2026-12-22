@@ -101,7 +101,7 @@ export const supportRouter = router({
     },
     {
       q: "Les paiements sont-ils sécurisés ?",
-      a: "Tous les paiements transitent par Stripe (certifié PCI-DSS Level 1). Aucune donnée bancaire n'est stockée sur nos serveurs.",
+      a: "Tous les paiements transitent par Stripe (certifié PCI-DSS Level 1). Aucun numéro de carte n'est stocké sur nos serveurs.",
     },
   ]),
 });

@@ -51,16 +51,10 @@ function dismiss(key: string): void {
   } catch {}
 }
 
-/**
- * Détecte le pays de l'utilisateur via l'API de géolocalisation IP (légère, sans clé).
- * Retourne le code pays ISO 2 ou null si indisponible.
- */
+/** Pays de l'appareil (table chargée seulement quand elle sert). Rien n'est envoyé. */
 async function detectCountryCode(): Promise<string | null> {
   try {
-    const res = await fetch("https://ipapi.co/json/", { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.country_code || null;
+    return (await import("../lib/paysAppareil")).paysAppareil();
   } catch {
     return null;
   }

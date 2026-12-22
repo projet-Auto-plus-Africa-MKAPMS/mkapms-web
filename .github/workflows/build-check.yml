@@ -78,6 +78,10 @@ jobs:
         run: npm run check:schema-base
       - name: Universe Registry complet (Context Engine de l'IA)
         run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
+      # Une table qui désigne une personne et que la suppression de compte ignore
+      # est une donnée personnelle gardée sans le dire : la livraison s'arrête ici.
+      - name: Suppression de compte (rien d'oublié, rien de touché chez les autres)
+        run: npm run test:suppression-compte
 
   shop-knowledge:
     runs-on: ubuntu-latest

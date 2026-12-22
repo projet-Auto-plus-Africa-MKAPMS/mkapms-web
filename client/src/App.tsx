@@ -18,11 +18,32 @@ import CountrySelectModal from "./components/CountrySelectModal";
 import SmartRouter from "./components/SmartRouter";
 import SmartTracker from "./components/SmartTracker";
 
+/** Haut de la page à chaque changement d'écran, ou section visée par l'adresse (« /aide#cgv »). */
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
+  useEffect(() => {
+    if (!hash) return;
+    // La section n'existe qu'une fois la page chargée, puis descend quand le contenu au-dessus arrive :
+    // on la suit quelques secondes, et on s'arrête dès que la personne prend la main.
+    const suivi = new ResizeObserver(() => document.getElementById(hash.slice(1))?.scrollIntoView());
+    suivi.observe(document.body);
+    const fin = new AbortController();
+    const arreter = () => {
+      suivi.disconnect();
+      fin.abort();
+    };
+    const delai = window.setTimeout(arreter, 4000);
+    for (const geste of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      window.addEventListener(geste, arreter, { passive: true, signal: fin.signal });
+    }
+    return () => {
+      window.clearTimeout(delai);
+      arreter();
+    };
+  }, [hash, key]);
   return null;
 }
 

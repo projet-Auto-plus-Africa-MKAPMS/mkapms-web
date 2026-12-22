@@ -21,7 +21,7 @@ import {
 } from "./site-verification/index.js";
 import { appRouter } from "./router.js";
 import { createContext } from "./trpc.js";
-import { verifyToken } from "./auth.js";
+import { sessionActive } from "./auth.js";
 import { googleApplicationRouter } from "./auth-google.js";
 import { handleStripeWebhook } from "./stripeWebhook.js";
 import { getStripe } from "./lib/stripe.js";
@@ -181,7 +181,8 @@ app.post("/api/upload", (req, res) => {
       return res.status(400).json({ error: msg });
     }
     const token = req.headers.authorization?.replace("Bearer ", "") || req.cookies?.token;
-    if (!token || !verifyToken(token)) {
+    // Base injoignable : aucune session n'est reconnue, et le serveur reste debout.
+    if (!(await sessionActive(token).catch(() => null))) {
       return res.status(401).json({ error: "Connexion requise — veuillez vous reconnecter" });
     }
     const files = req.files as Express.Multer.File[];
@@ -612,6 +613,20 @@ async function bootstrap() {
       }
     }
     void smartAutoWork();
+    // Durées de conservation choisies par la direction : au démarrage, puis chaque jour.
+    async function conservation() {
+      try {
+        const { appliquerConservation } = await import("./account-deletion/conservation.js");
+        const b = await appliquerConservation();
+        if (b.pieces + b.journaux > 0) {
+          console.log(`[conservation] ${b.pieces} pièce(s) effacée(s), ${b.journaux} journal(aux) anonymisé(s)`);
+        }
+      } catch (err) {
+        console.error("[conservation] échec:", (err as Error).message);
+      }
+    }
+    void conservation();
+    setInterval(() => void conservation(), 24 * 60 * 60 * 1000);
     // Point critique (demande direction) : un scan toutes les 6 h laissait un
     // bouton/redirection cassé visible bien trop longtemps avant sa première
     // tentative de réparation automatique. Les cas les plus fréquents (clic

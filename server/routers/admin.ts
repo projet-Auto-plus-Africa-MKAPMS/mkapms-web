@@ -2,13 +2,14 @@ import { notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { deciderKyc } from "../modules/kyc-decision.js";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, sql, and } from "drizzle-orm";
+import { desc, eq, ne, sql, and } from "drizzle-orm";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { POSITIONS_ATTRIBUABLES, isPositionExterne } from "@shared/roles.js";
 import { randomBytes } from "node:crypto";
 import { db } from "../db.js";
 import { hashPassword } from "../auth.js";
 import { logAction } from "../audit.js";
+import { executerSuppression } from "../account-deletion/service.js";
 import { ingest as ingestVisibility } from "../visibility-os/index.js";
 import {
   users,
@@ -53,7 +54,7 @@ function assertPeutModererCible(actorRole: string, target: { role: string; accou
 // Back-office (§10)
 export const adminRouter = router({
   stats: adminProcedure.query(async () => {
-    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users);
+    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(ne(users.status, "deleted"));
     const [a] = await db.select({ c: sql<number>`count(*)::int` }).from(annonces);
     const [g] = await db.select({ c: sql<number>`count(*)::int` }).from(garagesPublics);
     const [s] = await db.select({ c: sql<number>`count(*)::int` }).from(subscriptions);
@@ -204,8 +205,9 @@ export const adminRouter = router({
         const q = `%${input.search.toLowerCase()}%`;
         conds.push(dsql`(lower(${users.name}) like ${q} or lower(${users.email}) like ${q})`);
       }
-      if (input.status) conds.push(eq(users.status, input.status));
-      const where = conds.length ? and(...conds) : undefined;
+      // Un compte supprimé n'est plus qu'un numéro qui tient les factures : il n'a rien à faire dans la liste.
+      conds.push(input.status ? eq(users.status, input.status) : ne(users.status, "deleted"));
+      const where = and(...conds);
 
       const rows = await db
         .select({
@@ -249,8 +251,11 @@ export const adminRouter = router({
     const debutMois = new Date();
     debutMois.setDate(1);
     debutMois.setHours(0, 0, 0, 0);
-    const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(users);
-    const [pros] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.accountType} = 'professionnel'`);
+    const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(ne(users.status, "deleted"));
+    const [pros] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(users)
+      .where(and(eq(users.accountType, "professionnel"), ne(users.status, "deleted")));
     const [nouveaux] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.createdAt} >= ${debutMois}`);
     const [suspendus] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.status, "suspended"));
     return { total: total?.n ?? 0, pros: pros?.n ?? 0, nouveauxCeMois: nouveaux?.n ?? 0, suspendus: suspendus?.n ?? 0 };
@@ -606,8 +611,7 @@ export const adminRouter = router({
       if (!target) throw new Error("Compte introuvable");
       assertPeutModererCible(ctx.user.role, target);
 
-      await db.delete(users).where(eq(users.id, input.userId));
-      await logAction(ctx.user.uid, "account.delete", "user", input.userId, { targetRole: target.role });
+      await executerSuppression(input.userId, ctx.user.uid);
       return { ok: true };
     }),
 
@@ -722,7 +726,7 @@ export const adminRouter = router({
       }
       if (input.approve) {
         if (req.targetUserId !== ctx.user.uid) {
-          await db.delete(users).where(eq(users.id, req.targetUserId));
+          await executerSuppression(req.targetUserId, ctx.user.uid);
         }
         await logAction(ctx.user.uid, "account.delete_approved", "user", req.targetUserId, { requestId: req.id });
       } else {

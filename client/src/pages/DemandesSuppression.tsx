@@ -6,10 +6,10 @@ import { trpc } from "../lib/trpc";
 /**
  * File des demandes de suppression de compte, côté direction.
  *
- * Une demande venue du formulaire public n'est jamais exécutée automatiquement :
- * une adresse e-mail n'est pas une preuve d'identité, et supprimer le compte
- * d'un tiers sur cette seule base serait une faille. C'est ici que la décision
- * est prise, datée et attribuée.
+ * Une demande venue du formulaire public envoie un lien à l'adresse du compte :
+ * ouvert, il prouve l'identité et la suppression se fait seule. Restent ici les
+ * demandes sans réponse, celles d'une personne qui n'a plus son adresse, et celles
+ * qu'une commande ou un contrat en cours empêche encore.
  */
 export default function DemandesSuppression() {
   const demandes = trpc.suppressionCompte.demandes.useQuery();
@@ -37,8 +37,9 @@ export default function DemandesSuppression() {
       <div className="mx-4 mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
         <ShieldAlert size={16} className="mt-0.5 shrink-0 text-amber-700" />
         <p className="text-xs text-amber-900">
-          Vérifiez l&apos;identité du demandeur avant d&apos;effectuer. La suppression efface l&apos;identité du
-          compte, retire les annonces et ferme les conversations : elle n&apos;est pas réversible.
+          Un lien de confirmation part tout seul à l&apos;adresse du compte : si la personne l&apos;ouvre, la
+          suppression se fait sans vous. N&apos;agissez ici que si elle n&apos;a plus accès à cette adresse, après
+          avoir vérifié son identité. Une suppression n&apos;est pas réversible.
         </p>
       </div>
 

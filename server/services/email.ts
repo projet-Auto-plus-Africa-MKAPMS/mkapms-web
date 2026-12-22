@@ -185,6 +185,39 @@ export function emailCampagne(message: string, unsubscribeUrl: string): string {
     `;
 }
 
+/** Lien de confirmation d'une demande de suppression faite sans être connecté. */
+export function emailConfirmerSuppression(lien: string): { subject: string; html: string } {
+  return {
+    subject: "Confirmez la suppression de votre compte — MKA.P-MS",
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+        ${emailHeader()}
+        <p>Bonjour,</p>
+        <p>Vous avez demandé la suppression du compte MKA.P-MS lié à cette adresse. Rien n'est encore supprimé.</p>
+        <p style="text-align:center;margin:24px 0;"><a href="${lien}" style="background:#dc2626;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;display:inline-block;">Confirmer la suppression</a></p>
+        <p>Ce lien est valable 7 jours. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre compte reste intact.</p>
+        ${emailFooter()}
+      </div>
+    `,
+  };
+}
+
+/** Dernier message envoyé à l'ancienne adresse, juste après l'effacement. */
+export function emailCompteSupprime(): { subject: string; html: string } {
+  return {
+    subject: "Votre compte est supprimé — MKA.P-MS",
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
+        ${emailHeader()}
+        <p>Bonjour,</p>
+        <p>Votre compte MKA.P-MS et les données qui n'ont pas à être conservées par la loi sont supprimés. Vos abonnements sont résiliés.</p>
+        <p>Cette adresse n'est plus enregistrée chez nous : vous ne recevrez plus de message de notre part.</p>
+        ${emailFooter()}
+      </div>
+    `,
+  };
+}
+
 export function emailErreur(action: string, details: string): { subject: string; html: string } {
   return {
     subject: `Erreur lors de "${action}" — MKA.P-MS`,
