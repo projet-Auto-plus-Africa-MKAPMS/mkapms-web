@@ -1326,7 +1326,7 @@ export default function Vendre() {
               {/* Sécurité */}
               <div className="mt-5 flex items-center gap-2 text-[#9CA3AF]">
                 <Shield size={14} />
-                <p className="text-[10px]">Vos données sont sécurisées et confidentielles. Nous ne stockons aucune information sans votre accord.</p>
+                <p className="text-[10px]">La plaque et le numéro de châssis servent à remplir votre annonce. Les visiteurs ne les voient pas.</p>
               </div>
             </div>
 

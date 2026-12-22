@@ -1,7 +1,10 @@
 import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import { OAuth2Client } from "google-auth-library";
+import { eq } from "drizzle-orm";
+import { db } from "./db.js";
 import { env } from "./env.js";
+import { users } from "./schema.js";
 
 export interface JwtPayload {
   uid: number;
@@ -21,6 +24,22 @@ export function verifyToken(token: string): JwtPayload | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Compte derrière un jeton, relu en base à chaque requête : suspendu ou supprimé,
+ * il perd l'accès aussitôt, même avec un jeton encore valable 30 jours.
+ */
+export async function sessionActive(token: string | null | undefined): Promise<(JwtPayload & { coffreAcces: boolean }) | null> {
+  const payload = token ? verifyToken(token) : null;
+  if (!payload) return null;
+  const [compte] = await db
+    .select({ status: users.status, coffreAcces: users.coffreAcces })
+    .from(users)
+    .where(eq(users.id, payload.uid))
+    .limit(1);
+  if (compte?.status !== "active") return null;
+  return { uid: payload.uid, role: payload.role, email: payload.email, coffreAcces: compte.coffreAcces };
 }
 
 export async function hashPassword(plain: string): Promise<string> {

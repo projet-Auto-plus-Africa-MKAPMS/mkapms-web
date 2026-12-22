@@ -130,6 +130,7 @@ export const NOTIFICATION_TRIGGERS: Record<string, TriggerDef> = {
   depot_vente_enregistre: { category: "annonces", channels: ["email", "inapp"], inappType: "depot_vente", title: "Dépôt-vente #DV-{{id}} enregistré", body: "Votre demande de dépôt-vente pour {{vehicule}} a été reçue. Nous vous contacterons pour l'expertise." },
   depot_vente_statut: { category: "annonces", channels: ["email", "inapp"], inappType: "depot_vente", title: "Dépôt-vente #DV-{{id}} — {{statut}}", body: "{{detail}}" },
   // ── Système / admin ─────────────────────────────────────────────────────
+  suppression_compte_demandee: { category: "systeme", channels: ["email", "inapp"], inappType: "systeme", title: "Suppression de compte demandée — n° {{reference}}", body: "Un lien de confirmation part à l'adresse du compte. Sans confirmation, vérifiez l'identité du demandeur : la réponse est due sous 30 jours.", adminAlert: true },
   erreur_importante: { category: "systeme", channels: ["email", "inapp"], inappType: "systeme", title: "Erreur importante", body: "{{message}}", adminAlert: true },
   partenaire_candidature_recue: { category: "systeme", channels: ["inapp"], inappType: "systeme", title: "Nouvelle candidature partenaire — {{metier}}", body: "{{societe}} ({{zone}}) attend une décision.", adminAlert: true },
   rapport_quotidien: { category: "systeme", channels: ["email", "inapp"], inappType: "systeme", title: "Rapport quotidien du {{date}}", body: "{{resume}}", adminAlert: true },

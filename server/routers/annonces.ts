@@ -1,4 +1,5 @@
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
+import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
 import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -348,7 +349,7 @@ export const annoncesRouter = router({
 
       return {
         total: count,
-        items: rows.map((r) => ({ ...r, photoPrincipale: photoMap.get(r.id) ?? null })),
+        items: rows.map((r) => ({ ...pourLePublic(r), photoPrincipale: photoMap.get(r.id) ?? null })),
       };
     }),
 
@@ -469,7 +470,7 @@ export const annoncesRouter = router({
       };
 
       return {
-        ...a,
+        ...(isOwner || isAdmin ? a : pourLePublic(a)),
         vehiculeSurCommandeLabel,
         vehiculeSurCommandeLocation: vehiculeSurCommandeDetails?.vehicleLocation ?? null,
         vehiculeSurCommandePrepDetails: vehiculeSurCommandeDetails?.deliveryPrepDetails ?? null,

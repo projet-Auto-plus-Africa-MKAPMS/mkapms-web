@@ -24,11 +24,8 @@ type SubPage =
   | "cookies"
   | "coaching"
   | "faq"
-  | "cgu"
-  | "mentions"
   | "classement"
   | "charte-cookies"
-  | "politique-confidentialite"
   | "password"
   | "voice";
 
@@ -590,13 +587,14 @@ function CoachingPage({ onBack }: { onBack: () => void }) {
 // ─── Sous-page : FAQ ──────────────────────────────────────────────────────────
 function FAQPage({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
+  const contact = trpc.meta.legal.useQuery().data?.email ?? "l'adresse indiquée dans les mentions légales";
 
   const faqs = [
     { q: "Comment déposer une annonce ?", a: "Cliquez sur 'Publier' en bas de l'écran, choisissez votre catégorie (vente, location, pièces…), remplissez les informations et publiez. Votre annonce sera visible immédiatement après validation." },
     { q: "Comment contacter un vendeur ?", a: "Sur la page d'une annonce, cliquez sur 'Contacter' ou 'Envoyer un message'. Vous pouvez aussi appeler directement si le vendeur a activé l'affichage de son numéro." },
     { q: "Comment fonctionne l'abonnement Pro ?", a: "L'abonnement Pro vous donne accès à des fonctionnalités avancées : annonces en vedette, statistiques détaillées, badge vérifié, accès au wallet et bien plus. Rendez-vous dans 'Abonnements' pour voir les offres." },
     { q: "Comment récupérer mon argent (Wallet) ?", a: "Dans l'onglet Wallet de votre compte, vous pouvez programmer un virement automatique (hebdomadaire ou mensuel) ou effectuer un virement manuel à tout moment vers votre compte bancaire." },
-    { q: "Mon compte a été suspendu, que faire ?", a: "Contactez notre support via la messagerie ou par email à support@mkapms.co en indiquant votre identifiant. Notre équipe traitera votre demande sous 24h." },
+    { q: "Mon compte a été suspendu, que faire ?", a: `Contactez notre support via la messagerie ou par email à ${contact} en indiquant votre identifiant. Notre équipe traitera votre demande sous 24h.` },
     { q: "Comment signaler une annonce frauduleuse ?", a: "Sur la page de l'annonce, appuyez sur les 3 points (⋮) puis 'Signaler'. Précisez le motif et notre équipe de modération interviendra rapidement." },
     { q: "Puis-je utiliser MKA.P-MS depuis l'étranger ?", a: "Oui, la plateforme est accessible partout dans le monde. Les annonces peuvent être filtrées par pays et ville. Les paiements sont disponibles dans plusieurs devises." },
     { q: "Comment vérifier mon compte ?", a: "Après votre inscription, un email de vérification vous est envoyé. Cliquez sur le lien dans cet email. Une fois vérifié, un badge vert apparaît sur votre profil." },
@@ -627,62 +625,8 @@ function FAQPage({ onBack }: { onBack: () => void }) {
           <MessageSquare size={18} className="text-amber-600 shrink-0 mt-0.5" />
           <div>
             <p className="text-sm font-bold text-amber-800">Vous n'avez pas trouvé votre réponse ?</p>
-            <p className="text-xs text-amber-600 mt-1">Contactez notre support directement via la messagerie de la plateforme ou à <strong>support@mkapms.co</strong></p>
+            <p className="text-xs text-amber-600 mt-1">Contactez notre support directement via la messagerie de la plateforme ou à <strong className="break-words">{contact}</strong></p>
           </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Sous-page : CGU ──────────────────────────────────────────────────────────
-function CGUPage({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Conditions générales d'utilisation" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-5 space-y-4">
-        <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
-          <p className="text-xs text-slate-400">Dernière mise à jour : Juillet 2026</p>
-          {[
-            { t: "1. Objet", c: "Les présentes conditions générales d'utilisation régissent l'accès et l'utilisation de la plateforme MKA.P-MS, marketplace automobile accessible via les domaines mkapms.co, mkapms.fr, mkapms.pro et mkapms.site." },
-            { t: "2. Inscription et compte", c: "L'inscription est gratuite. L'utilisateur s'engage à fournir des informations exactes et à maintenir la confidentialité de ses identifiants. Tout compte créé avec de fausses informations pourra être suspendu." },
-            { t: "3. Dépôt d'annonces", c: "Les annonces doivent être conformes à la réalité. Toute annonce frauduleuse, trompeuse ou illégale sera supprimée et pourra entraîner la suspension du compte. MKA.P-MS se réserve le droit de modérer tout contenu." },
-            { t: "4. Transactions et paiements", c: "MKA.P-MS facilite la mise en relation entre acheteurs et vendeurs. Les transactions financières sont sécurisées via Stripe. MKA.P-MS prélève une commission sur chaque transaction réalisée via la plateforme." },
-            { t: "5. Wallet et virements", c: "Les fonds disponibles dans le wallet peuvent être virés vers un compte bancaire à tout moment. Des frais de virement peuvent s'appliquer pour les virements instantanés. Les virements programmés sont gratuits." },
-            { t: "6. Responsabilité", c: "MKA.P-MS ne peut être tenu responsable des transactions effectuées entre utilisateurs en dehors de la plateforme. Nous recommandons d'utiliser les outils de paiement intégrés pour bénéficier de la protection acheteur." },
-            { t: "7. Données personnelles", c: "Vos données sont traitées conformément au RGPD. Vous disposez d'un droit d'accès, de rectification et de suppression de vos données. Consultez notre politique de confidentialité pour plus d'informations." },
-          ].map(({ t, c }) => (
-            <div key={t}>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">{t}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{c}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Sous-page : Mentions légales ─────────────────────────────────────────────
-function MentionsPage({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Mentions légales" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-5">
-        <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
-          <p className="text-xs text-slate-400">Dernière mise à jour : Juillet 2026</p>
-          {[
-            { t: "Éditeur de la plateforme", c: "MKA.P-MS — Marketplace Automobile Plateforme\nSite web : www.mkapms.co\nContact : contact@mkapms.co" },
-            { t: "Hébergement", c: "Railway Corp.\nSan Francisco, CA, USA\nwww.railway.com" },
-            { t: "Directeur de la publication", c: "Le Directeur Général de MKA.P-MS" },
-            { t: "Propriété intellectuelle", c: "Tous les contenus présents sur la plateforme MKA.P-MS (textes, images, logos, vidéos) sont protégés par le droit d'auteur. Toute reproduction sans autorisation est interdite." },
-            { t: "Cookies", c: "La plateforme utilise des cookies techniques nécessaires au fonctionnement et des cookies analytiques pour améliorer l'expérience utilisateur. Vous pouvez gérer vos préférences dans les paramètres." },
-          ].map(({ t, c }) => (
-            <div key={t}>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">{t}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">{c}</p>
-            </div>
-          ))}
         </div>
       </div>
     </div>
@@ -712,33 +656,6 @@ function ClassementPage({ onBack }: { onBack: () => void }) {
                 <p className="text-sm font-bold text-slate-800">{title}</p>
                 <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{desc}</p>
               </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Sous-page : Politique de confidentialité ─────────────────────────────────
-function PolitiquePage({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Politique de confidentialité" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-5">
-        <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
-          <p className="text-xs text-slate-400">Conforme au RGPD — Juillet 2026</p>
-          {[
-            { t: "Données collectées", c: "Nous collectons les informations que vous nous fournissez lors de votre inscription (nom, email, téléphone), ainsi que les données d'utilisation de la plateforme (annonces, recherches, messages)." },
-            { t: "Utilisation des données", c: "Vos données sont utilisées pour : gérer votre compte, afficher vos annonces, vous envoyer des notifications, améliorer nos services et prévenir la fraude." },
-            { t: "Partage des données", c: "Nous ne vendons jamais vos données. Elles peuvent être partagées avec nos prestataires techniques (hébergement, paiement) dans le strict cadre de nos services." },
-            { t: "Vos droits", c: "Conformément au RGPD, vous avez le droit d'accéder à vos données, de les rectifier, de les supprimer, de vous opposer à leur traitement et de les exporter. Contactez-nous à privacy@mkapms.co." },
-            { t: "Conservation", c: "Vos données sont conservées pendant la durée de votre compte. Après suppression du compte, les données sont effacées sous 30 jours, sauf obligations légales." },
-            { t: "Sécurité", c: "Nous utilisons le chiffrement SSL/TLS, le hachage des mots de passe et des audits de sécurité réguliers pour protéger vos données." },
-          ].map(({ t, c }) => (
-            <div key={t}>
-              <h3 className="text-sm font-bold text-slate-800 mb-1">{t}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{c}</p>
             </div>
           ))}
         </div>
@@ -791,8 +708,12 @@ function CharteCookiesPage({ onBack }: { onBack: () => void }) {
     <div className="min-h-screen bg-slate-50 pb-20">
       <SubPageHeader title="Gestion des cookies" onBack={onBack} />
       <div className="max-w-2xl mx-auto px-4 pt-5 space-y-4">
-        <p className="text-sm text-slate-600">Nous utilisons des cookies pour améliorer votre expérience. Gérez vos préférences ci-dessous.</p>
-        <p className="text-xs text-slate-500">La mesure d'audience interne de la plateforme reste anonyme et ne dépose pas de cookie publicitaire.</p>
+        <p className="text-sm text-slate-600">Le site garde sur votre appareil ce dont il a besoin : connexion, langue, pays, panier, brouillons. Gérez le reste ci-dessous.</p>
+        <p className="text-xs text-slate-500">
+          La mesure d'audience est interne : les pages ouvertes sont comptées sur nos serveurs, et rattachées à votre compte
+          quand vous êtes connecté. Aucun cookie publicitaire.{" "}
+          <Link to="/confidentialite" className="font-semibold text-blue-700 underline">En savoir plus</Link>
+        </p>
         <SettingsCard>
           {[
             { key: "essential" as const, label: "Cookies essentiels", sub: "Nécessaires au fonctionnement du site (connexion, panier). Ne peuvent pas être désactivés.", disabled: true },
@@ -893,12 +814,14 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   const conditions = trpc.suppressionCompte.conditions.useQuery();
+  const engagements = trpc.suppressionCompte.mesEngagements.useQuery();
   const supprimer = trpc.suppressionCompte.supprimerMonCompte.useMutation({
     onSuccess: () => {
       logout();
       navigate("/");
     },
   });
+  const enCours = engagements.data ?? [];
 
   function handleDelete() {
     if (confirmText !== "SUPPRIMER") return;
@@ -910,53 +833,86 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-red-600">Supprimer mon compte</h2>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 transition"><X size={18} /></button>
+      <div role="dialog" aria-modal="true" aria-labelledby="titre-suppression" className="flex max-h-[90dvh] w-full max-w-md flex-col gap-4 rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between">
+          <h2 id="titre-suppression" className="text-base font-bold text-red-600">Supprimer mon compte</h2>
+          <button onClick={onClose} aria-label="Fermer" className="p-2 rounded-full hover:bg-slate-100 transition"><X size={18} /></button>
         </div>
         {step === "warn" ? (
           <>
-            <div className="flex items-start gap-3 bg-red-50 rounded-2xl p-4">
-              <AlertTriangle size={20} className="text-red-500 shrink-0 mt-0.5" />
-              <div className="text-sm text-red-700 space-y-1">
-                <p className="font-bold">Cette action est irréversible.</p>
-                <ul className="list-disc pl-4 space-y-0.5">
-                  {(conditions.data?.supprime ?? []).map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
+            <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
+              {enCours.length > 0 && (
+                <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+                  <p className="font-bold">À terminer d'abord</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                    {enCours.map((e) => (
+                      <li key={e.libelle}>{e.libelle} ({e.nombre})</li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-xs">La suppression sera possible dès que ce sera réglé.</p>
+                </div>
+              )}
+              <div className="flex items-start gap-3 bg-red-50 rounded-2xl p-4">
+                <AlertTriangle size={20} className="text-red-500 shrink-0 mt-0.5" />
+                <div className="text-sm text-red-700 space-y-1">
+                  <p className="font-bold">Cette action est irréversible.</p>
+                  <ul className="list-disc pl-4 space-y-0.5">
+                    {(conditions.data?.supprime ?? []).map((s) => (
+                      <li key={s}>{s}</li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-            </div>
-            {(conditions.data?.conserve ?? []).length > 0 && (
-              <div className="bg-amber-50 rounded-2xl p-4 space-y-2">
-                <p className="text-sm font-bold text-amber-800">Ce que la loi nous impose de conserver</p>
-                {(conditions.data?.conserve ?? []).map((c) => (
-                  <div key={c.element}>
-                    <p className="text-xs font-semibold text-amber-900">{c.element}</p>
-                    <p className="text-xs text-amber-800">{c.raison}</p>
+              {conditions.data && (
+                <>
+                  <div className="bg-amber-50 rounded-2xl p-4 space-y-2">
+                    <p className="text-sm font-bold text-amber-800">Ce qui est conservé, et pourquoi</p>
+                    {conditions.data.conserve.map((c) => (
+                      <div key={c.element}>
+                        <p className="text-xs font-semibold text-amber-900">{c.element}</p>
+                        <p className="text-xs text-amber-800">{c.raison}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
-            <div className="flex gap-3">
+                  <div className="rounded-2xl bg-slate-50 p-4 text-xs text-slate-600">
+                    <p className="text-sm font-bold text-slate-800">À savoir</p>
+                    <ul className="mt-1 list-disc space-y-1 pl-4">
+                      {conditions.data.aSavoir.map((s) => (
+                        <li key={s}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="flex shrink-0 gap-3">
               <button onClick={onClose} className="flex-1 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Annuler</button>
-              <button onClick={() => setStep("confirm")} className="flex-1 py-3 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition">Continuer</button>
+              <button
+                onClick={() => setStep("confirm")}
+                disabled={engagements.isLoading || enCours.length > 0}
+                className="flex-1 py-3 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition disabled:opacity-40"
+              >
+                Continuer
+              </button>
             </div>
           </>
         ) : (
-          <>
-            <p className="text-sm text-slate-600">Pour confirmer, tapez <strong>SUPPRIMER</strong> ci-dessous :</p>
-            <input className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-400" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="SUPPRIMER" />
-            <input
-              type="password"
-              autoComplete="current-password"
-              className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-400"
-              value={motDePasse}
-              onChange={(e) => setMotDePasse(e.target.value)}
-              placeholder="Votre mot de passe"
-            />
-            {supprimer.error ? <p className="text-sm text-red-600">{supprimer.error.message}</p> : null}
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain">
+            <p className="text-sm text-slate-600">Pour confirmer, tapez <strong>SUPPRIMER</strong> ci-dessous&nbsp;:</p>
+            <input aria-label="Tapez SUPPRIMER" autoCapitalize="characters" autoComplete="off" className="w-full border border-slate-200 rounded-xl px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-400" value={confirmText} onChange={(e) => setConfirmText(e.target.value.trim().toUpperCase())} placeholder="SUPPRIMER" />
+            <div>
+              <input
+                type="password"
+                aria-label="Votre mot de passe"
+                autoComplete="current-password"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-inset focus:ring-red-400"
+                value={motDePasse}
+                onChange={(e) => setMotDePasse(e.target.value)}
+                placeholder="Votre mot de passe"
+              />
+              <p className="mt-1 text-xs text-slate-500">Vous vous connectez toujours avec Google ? Laissez le mot de passe vide.</p>
+            </div>
+            {supprimer.error ? <p role="alert" className="text-sm text-red-600">{supprimer.error.message}</p> : null}
             <div className="flex gap-3">
               <button onClick={onClose} className="flex-1 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Annuler</button>
               <button
@@ -967,7 +923,7 @@ function DeleteAccountModal({ onClose }: { onClose: () => void }) {
                 {supprimer.isPending ? "Suppression…" : "Supprimer définitivement"}
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -1005,10 +961,7 @@ export default function Parametres() {
   if (subPage === "confidentialite") return <ConfidentialitePage onBack={() => setSubPage(null)} />;
   if (subPage === "coaching") return <CoachingPage onBack={() => setSubPage(null)} />;
   if (subPage === "faq") return <FAQPage onBack={() => setSubPage(null)} />;
-  if (subPage === "cgu") return <CGUPage onBack={() => setSubPage(null)} />;
-  if (subPage === "mentions") return <MentionsPage onBack={() => setSubPage(null)} />;
   if (subPage === "classement") return <ClassementPage onBack={() => setSubPage(null)} />;
-  if (subPage === "politique-confidentialite") return <PolitiquePage onBack={() => setSubPage(null)} />;
   if (subPage === "charte-cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
   if (subPage === "cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
   if (subPage === "voice") return <VoicePage onBack={() => setSubPage(null)} />;
@@ -1217,14 +1170,14 @@ export default function Parametres() {
             label="Conditions générales d'utilisation"
             iconBg="bg-slate-100"
             iconColor="text-slate-500"
-            onClick={() => setSubPage("cgu")}
+            to="/aide#cgv"
           />
           <SettingsItem
             icon={FileText}
             label="Mentions légales"
             iconBg="bg-slate-100"
             iconColor="text-slate-500"
-            onClick={() => setSubPage("mentions")}
+            to="/aide#mentions"
           />
           <SettingsItem
             icon={Info}
@@ -1246,7 +1199,7 @@ export default function Parametres() {
             label="Politique de confidentialité"
             iconBg="bg-slate-100"
             iconColor="text-slate-500"
-            onClick={() => setSubPage("politique-confidentialite")}
+            to="/confidentialite"
           />
         </SettingsCard>
 
@@ -1269,7 +1222,7 @@ export default function Parametres() {
           <SettingsItem
             icon={Trash2}
             label="Supprimer mon compte"
-            sublabel="Action irréversible — toutes vos données seront supprimées"
+            sublabel="Action irréversible — vos données personnelles sont effacées"
             danger
             onClick={() => setShowDeleteAccount(true)}
           />

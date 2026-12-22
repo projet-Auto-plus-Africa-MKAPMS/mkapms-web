@@ -1,8 +1,10 @@
+import { Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 
 export default function Aide() {
   const faq = trpc.support.faq.useQuery();
   const legal = trpc.meta.legal.useQuery();
+  const durees = trpc.suppressionCompte.conditions.useQuery().data?.durees;
 
   return (
     <div className="container-page py-10">
@@ -20,7 +22,7 @@ export default function Aide() {
         </div>
       </section>
 
-      <section id="cgv" className="mt-12">
+      <section id="cgv" className="mt-12 scroll-mt-24">
         <h2 className="text-xl font-bold text-slate-800">CGV / CGU</h2>
         <p className="mt-2 text-sm text-slate-600">
           Les conditions générales de vente et d'utilisation régissent l'usage de la plateforme,
@@ -30,17 +32,20 @@ export default function Aide() {
         </p>
       </section>
 
-      <section id="rgpd" className="mt-10">
+      <section id="rgpd" className="mt-10 scroll-mt-24">
         <h2 className="text-xl font-bold text-slate-800">Politique de confidentialité (RGPD)</h2>
         <p className="mt-2 text-sm text-slate-600">
-          Vos données sont stockées de manière sécurisée et centralisée. Les documents sensibles
-          (pièce d'identité, permis, justificatifs) sont chiffrés, accessibles uniquement à l'équipe
-          de validation, et automatiquement supprimés 30 jours après la fin du contrat. Vous disposez
-          d'un droit d'accès, de rectification et de suppression de vos données.
+          Vos pièces (identité, permis, justificatifs) ne sont visibles que par l'équipe MKA.P-MS.{" "}
+          {durees ? `Elles sont ${durees.pieces} ` : null}
+          Vous pouvez consulter, corriger ou faire effacer vos données.
+        </p>
+        <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-blue-700 underline">
+          <Link to="/confidentialite">Lire la politique de confidentialité</Link>
+          <Link to="/suppression-compte">Supprimer mon compte</Link>
         </p>
       </section>
 
-      <section id="mentions" className="mt-10">
+      <section id="mentions" className="mt-10 scroll-mt-24">
         <h2 className="text-xl font-bold text-slate-800">Mentions légales</h2>
         {legal.data && (
           <div className="card mt-3 grid gap-2 p-5 text-sm text-slate-600 md:grid-cols-2">

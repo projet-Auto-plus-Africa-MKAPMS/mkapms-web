@@ -116,16 +116,12 @@ function applyLanguage(langCode: string): void {
   document.cookie = `mkapms_lang=${encodeURIComponent(langCode)};path=/;max-age=${60 * 60 * 24 * 365};samesite=lax`;
 }
 
+/** Pays de l'appareil, sinon celui de sa langue (« fr-SN »). Rien n'est envoyé. */
 async function detectCountryCode(): Promise<string | null> {
-  try {
-    const response = await fetch("https://ipapi.co/country_code/", { signal: AbortSignal.timeout(3500) });
-    if (!response.ok) return null;
-    const code = (await response.text()).trim().toUpperCase();
-    return /^[A-Z]{2}$/.test(code) ? code : null;
-  } catch {
-    const region = navigator.language?.split("-")[1]?.toUpperCase();
-    return region && /^[A-Z]{2}$/.test(region) ? region : null;
-  }
+  const pays = await import("../lib/paysAppareil").then((m) => m.paysAppareil()).catch(() => null);
+  if (pays) return pays;
+  const region = navigator.language?.split("-")[1]?.toUpperCase();
+  return region && /^[A-Z]{2}$/.test(region) ? region : null;
 }
 
 interface Props {

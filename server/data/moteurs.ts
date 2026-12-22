@@ -141,6 +141,7 @@ export const FICHIERS_SANS_MOTEUR: readonly string[] = [
   "ia-commerce/router.ts",
   "ia-commerce/schema.ts",
   "ia-commerce/service.ts",
+  "modules/annonce-publique.ts",
   "probe-paths-guard.ts",
   "professional-marketplace/index.ts",
   "professional-marketplace/schema.ts",
@@ -6634,6 +6635,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/Parametres.tsx",
+        "route": "/parametres",
+        "composants": [
+          "trpc.meta"
+        ]
+      },
+      {
         "fichier": "client/src/pages/Admin.tsx",
         "route": "/admin/*",
         "composants": [
@@ -10138,7 +10146,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "suppressionCompte",
       "preferencesUtilisateur"
     ],
-    "fichiersServeur": 16,
+    "fichiersServeur": 19,
     "dependancesDeclarees": [
       "account_routing",
       "achat",
@@ -10214,9 +10222,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/auth.ts importe audit.ts"
       ],
       "core": [
-        "account-deletion/index.ts importe trpc.ts",
-        "account-deletion/index.ts importe db.ts",
-        "account-deletion/index.ts importe schema.ts"
+        "account-deletion/conservation.ts importe db.ts",
+        "account-deletion/conservation.ts importe env.ts",
+        "account-deletion/engagements.ts importe db.ts"
       ],
       "country": [
         "client/src/pages/Confidentialite.tsx embarque lib/currency.tsx (trpc.currency)",
@@ -10242,11 +10250,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/utilisateurs/TableauBordPerso.tsx appelle trpc.messages"
       ],
       "notification": [
-        "identity-os/complete.ts importe services/email.ts",
-        "identity-os/complete.ts envoie un email",
-        "client/src/pages/Parametres.tsx appelle trpc.notificationOs"
+        "account-deletion/service.ts importe notification-os/triggers.ts",
+        "account-deletion/service.ts importe services/email.ts",
+        "account-deletion/service.ts envoie un email"
       ],
       "payment": [
+        "account-deletion/service.ts importe lib/stripe.ts",
+        "account-deletion/service.ts déclenche un paiement",
         "client/src/pages/utilisateurs/AbonnementsUtilisateur.tsx appelle trpc.abonnements"
       ],
       "pieces": [
@@ -10372,8 +10382,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 54,
-        "mots": 414
+        "textes": 82,
+        "mots": 1044
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -10395,7 +10405,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 12,
-        "mots": 70
+        "mots": 89
       },
       {
         "fichier": "client/src/pages/MonEspace.tsx",
@@ -10424,11 +10434,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/parametres"
         ],
-        "cliquables": 22,
+        "cliquables": 23,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 95,
-        "mots": 588
+        "textes": 92,
+        "mots": 580
       },
       {
         "fichier": "client/src/pages/SuppressionCompte.tsx",
@@ -10436,22 +10446,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/suppression-compte",
           "/utilisateurs/suppression-compte"
         ],
-        "cliquables": 1,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 15,
-        "mots": 125
+        "textes": 21,
+        "mots": 215
       },
       {
         "fichier": "client/src/pages/Validation.tsx",
         "routes": [
           "/compte/validation"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 1,
         "textes": 12,
-        "mots": 73
+        "mots": 62
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -10744,6 +10754,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/Aide.tsx",
+        "route": "/aide",
+        "composants": [
+          "trpc.suppressionCompte"
+        ]
+      },
+      {
         "fichier": "client/src/pages/InscriptionProVO.tsx",
         "route": "/inscription-pro-vo",
         "composants": [
@@ -10770,6 +10787,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "archive",
       "changePassword",
       "conditions",
+      "confirmerPublique",
       "controlCenterFeed",
       "create",
       "dashboard",
@@ -10788,6 +10806,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "login",
       "logout",
       "me",
+      "mesEngagements",
       "meta",
       "myProfile",
       "oauthGoogle",
@@ -10829,8 +10848,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 439,
-    "mots": 2199,
+    "textes": 470,
+    "mots": 2919,
     "battement": "pont_os",
     "manques": [
       {
@@ -10839,7 +10858,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "bouton_sans_action",
-        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:177"
+        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:178"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -22706,11 +22725,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/aide"
         ],
-        "cliquables": 0,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 18,
-        "mots": 125
+        "textes": 19,
+        "mots": 86
       },
       {
         "fichier": "client/src/pages/superadmin/AdminLitiges.tsx",
@@ -22808,8 +22827,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 41,
-    "mots": 201,
+    "textes": 42,
+    "mots": 162,
     "battement": "pont_os",
     "manques": []
   },
@@ -23508,7 +23527,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 273,
-        "mots": 1530
+        "mots": 1534
       },
       {
         "fichier": "client/src/pages/depot-annonce/AnalyseIA.tsx",
@@ -24210,7 +24229,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 1047,
-    "mots": 4129,
+    "mots": 4133,
     "battement": "sonde",
     "manques": [
       {

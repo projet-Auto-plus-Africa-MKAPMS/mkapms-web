@@ -24,6 +24,7 @@ export default function Validation() {
   const { user } = useAuth();
   const utils = trpc.useUtils();
   const myProfile = trpc.kyc.myProfile.useQuery(undefined, { enabled: !!user });
+  const durees = trpc.suppressionCompte.conditions.useQuery().data?.durees;
   const submit = trpc.kyc.submitDocuments.useMutation({
     onSuccess: () => utils.kyc.myProfile.invalidate(),
   });
@@ -181,8 +182,10 @@ export default function Validation() {
           >
             {submit.isPending ? "Envoi…" : "Envoyer pour validation"}
           </button>
-          <p className="mt-3 text-xs text-slate-400">
-            Vos documents sont chiffrés et supprimés 30 jours après la fin de contrat (RGPD).
+          <p className="mt-3 text-xs text-slate-500">
+            Vos pièces servent à vérifier votre compte. Seule l'équipe MKA.P-MS peut les ouvrir.{" "}
+            {durees ? `Elles sont ${durees.pieces} ` : null}
+            <Link to="/confidentialite" className="font-semibold text-blue-700 underline">Politique de confidentialité</Link>
           </p>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { favoris, annonces, annoncePhotos } from "../schema.js";
+import { pourLePublic } from "../modules/annonce-publique.js";
 
 /** Les deux commandes utilisent la même transaction ; set est rejouable. */
 async function modifierFavori(userId: number, annonceId: number, desired?: boolean) {
@@ -52,7 +53,7 @@ export const favorisRouter = router({
       if (p.annonceId != null && !photoMap.has(p.annonceId)) photoMap.set(p.annonceId, p.url);
     }
     return rows.map((r) => ({
-      annonce: { ...r.annonce, photoPrincipale: photoMap.get(r.annonce.id) ?? null },
+      annonce: { ...pourLePublic(r.annonce), photoPrincipale: photoMap.get(r.annonce.id) ?? null },
     }));
   }),
 });
