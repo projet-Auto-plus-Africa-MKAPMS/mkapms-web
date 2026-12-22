@@ -28,6 +28,7 @@
     "gen:sections": "node scripts/gen-sections.mjs",
     "check:moteurs": "node scripts/gen-moteurs.mjs --check",
     "check:migrations": "node scripts/check-migrations.mjs",
+    "check:schema-base": "tsx scripts/check-schema-base.ts",
     "check:android-appids": "node scripts/check-android-appids.mjs",
     "gen:moteurs": "node scripts/gen-moteurs.mjs",
     "build:graph": "node scripts/code-graph.mjs",
