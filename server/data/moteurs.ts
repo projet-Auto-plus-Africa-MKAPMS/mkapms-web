@@ -6710,6 +6710,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "composants": [
           "trpc.meta"
         ]
+      },
+      {
+        "fichier": "client/src/pages/partenaires/PartenairesGenerale.tsx",
+        "route": "/partenaires",
+        "composants": [
+          "components/FooterPro.tsx"
+        ]
       }
     ],
     "procedures": [
@@ -15236,13 +15243,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "partner-engine/service.ts déclenche notifyEvent"
       ],
       "pro_portal": [
-        "client/src/pages/partenaires/InscriptionPartenaire.tsx appelle trpc.proPortal"
+        "client/src/pages/partenaires/InscriptionPartenaire.tsx appelle trpc.proPortal",
+        "client/src/pages/partenaires/PartenairesGenerale.tsx appelle trpc.proPortal"
       ],
       "smart": [
         "partner-engine/service.ts importe smart-engine/schema.ts"
       ],
       "visibility": [
-        "partner-engine/service.ts importe visibility-os/index.ts"
+        "partner-engine/service.ts importe visibility-os/index.ts",
+        "client/src/pages/partenaires/PartenairesGenerale.tsx embarque components/FooterPro.tsx (trpc.visibilityOs)"
       ]
     },
     "dependants": [
@@ -15362,11 +15371,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/partenaires"
         ],
-        "cliquables": 0,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 18
+        "textes": 41,
+        "mots": 193
       },
       {
         "fichier": "client/src/pages/partenaires/StatistiquesPartenaires.tsx",
@@ -15445,8 +15454,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 64,
-    "mots": 234,
+    "textes": 94,
+    "mots": 409,
     "battement": "sonde",
     "manques": [
       {
@@ -17870,6 +17879,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/partenaires/InscriptionPartenaire.tsx",
         "route": "/partenaires/inscription-partenaire",
+        "composants": [
+          "trpc.proPortal"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/partenaires/PartenairesGenerale.tsx",
+        "route": "/partenaires",
         "composants": [
           "trpc.proPortal"
         ]
@@ -24688,6 +24704,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "route": "/admin/*",
         "composants": [
           "trpc.visibilityOs"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/partenaires/PartenairesGenerale.tsx",
+        "route": "/partenaires",
+        "composants": [
+          "components/FooterPro.tsx"
         ]
       }
     ],
