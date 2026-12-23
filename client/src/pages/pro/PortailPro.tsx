@@ -10,7 +10,7 @@
  * retoucher cette page.
  */
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
   Briefcase, Globe, Layers, ShoppingCart, Check, ChevronLeft, ChevronRight,
   AlertCircle, Lock, FileText, Loader2,
@@ -74,15 +74,25 @@ export default function PortailPro() {
 
   // Reprise du parcours abandonné.
   const draft = trpc.proPortal.draft.useQuery({ sessionKey });
+  const offer = useLocation().state?.offer;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
-    if (restored || !draft.data) return;
+    if (restored || !offer || !countries.data || !professions.data) return;
+    if (countries.data.some(c=>c.code===offer.country) && professions.data.some(p=>p.code===offer.job)) {
+      setProfession(offer.job);
+      setCountry(offer.country);
+      setStep("besoins");
+    }
+    setRestored(true);
+  }, [offer, countries.data, professions.data, restored]);
+  useEffect(() => {
+    if (offer || restored || !draft.data) return;
     setRestored(true);
     if (draft.data.professionCode) setProfession(draft.data.professionCode);
     if (draft.data.countryCode) setCountry(draft.data.countryCode);
     if (draft.data.moduleCodes?.length) setSelected(draft.data.moduleCodes);
     if (draft.data.step) setStep(draft.data.step as Step);
-  }, [draft.data, restored]);
+  }, [draft.data, restored, offer]);
 
   // Pré-cochage des services recommandés au premier passage sur l'étape.
   const [prefilled, setPrefilled] = useState(false);

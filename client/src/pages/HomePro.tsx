@@ -1,399 +1,136 @@
-/**
- * MKA.P-MS — Landing page mkapms.pro
- * Plateforme B2B Professionnelle
- * Même DB · Même Core Engine · Orientation professionnelle
- */
-import { Link, useNavigate } from "react-router-dom";
+import { useState, useEffect, type ReactNode } from "react";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { ArrowRight, Briefcase, Globe, Plus, ChevronRight, Calendar, FileText, Camera, Tag, MessagesSquare, Package, Wrench, Warehouse, Calculator, Wallet, Ship, Headphones, MapPin, ArrowUpDown } from "lucide-react";
+import { useServiceNavigation } from "../lib/serviceNavigation";
 import { getAnnonceUrl } from "../lib/annonceUrl";
-import {
-  Building2, Briefcase, Truck, Wrench, CreditCard, Settings,
-  BarChart3, Users, Globe, Shield, Award, ChevronRight,
-  Zap, Package, FileText, Phone, Star, CheckCircle,
-  Car, Factory, Network, Handshake, TrendingUp, Lock
-} from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
 import { useDomain } from "../lib/domain";
-import { getPlansByCategory } from "@shared/plans";
 import HeaderPro from "../components/HeaderPro";
 import FooterPro from "../components/FooterPro";
 import MetaSEO from "../components/MetaSEO";
+import Offer from "./pro/ProOffer";
+import "./HomePro.css";
 
-/* ── GRANDES CATÉGORIES B2B (plan de présentation du portail) ── */
-const B2B_CATEGORIES = [
-  {
-    icon: Building2,
-    label: "Professionnels",
-    sub: "Garages, concessionnaires, vendeurs, loueurs, pièces, contrôle technique, VTC & taxis",
-    to: "/espace-pro",
-  },
-  {
-    icon: TrendingUp,
-    label: "Investisseurs",
-    sub: "Opportunités par univers et pays, contrats, suivi des revenus",
-    to: "/investissement",
-  },
-  {
-    icon: Handshake,
-    label: "Partenaires",
-    sub: "Constructeurs, grossistes, fournisseurs, réseaux, prestataires technologiques",
-    to: "/partenaires",
-  },
-  {
-    icon: Truck,
-    label: "Transport & Livraison",
-    sub: "Transporteurs routiers, livraison de véhicules, missions et suivi",
-    to: "/espace-transporteur",
-  },
-];
+const photos = (id:string) => "/b2b-pro/"+id+".webp";
+const partner = "/partenaires/inscription-partenaire";
+const paths = {
+  atelier:"/b2b?metier=atelier", vente:"/b2b?metier=vente", transport:"/b2b?metier=transport",
+  partenaires:"/b2b?metier=partenaires", pieces:partner+"?profil=pieces-automobiles", import:"/import-africa"
+};
+const entries = [
+ ["vente","Publier mes véhicules","Préparer une annonce et gérer mon stock."],
+ ["atelier","Organiser mon atelier","Du premier rendez-vous à la facture."],
+ ["transport","Proposer mes services de transport","Définir mes trajets et mes capacités."],
+ ["pieces","Ouvrir ma boutique de pièces","Présenter mon activité de vendeur de pièces."],
+ ["import","Importer des véhicules","Choisir le transport et préparer le dossier."],
+ ["partenaires","Rejoindre le réseau de partenaires","Découvrir les conditions et les justificatifs."]
+] as const;
+function Jump({to,children,kind=""}:{to:string;children:ReactNode;kind?:string}){
+ const {follow}=useServiceNavigation("/b2b");
+ return <a className={kind} href={to} onClick={e=>follow(e,to)}>{children}</a>
+}
+function Hero({id,label,title,desc,children}:{id:string;label:string;title:string;desc:string;children?:ReactNode}){
+ return <section className="bpHero" style={{backgroundImage:"linear-gradient(90deg, #04172beb, #051a2ca1 48%, #00122318),url("+photos(id)+")"}}><div className="bpWrap"><small>{label}</small><h1>{title}</h1><p>{desc}</p>{children}</div></section>
+}
+function FAQ({rows}:{rows:string[][]}){
+ return <>{rows.map(([q,a])=><details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</>
+}
+function Account({to,label,login}:{to:string;label:string;login:string}){
+ const {user}=useAuth();
+ return <div className="bpEnd"><Jump to={to} kind="bpGold">{label}<ArrowRight/></Jump>{!user&&<Jump kind="bpLine" to={"/connexion?next="+encodeURIComponent(login)}>Se connecter</Jump>}</div>
+}
+function Listings(){
+ const {country,format}=useCurrency();
+ const {data}=trpc.annonces.list.useQuery({categorieAnnonce:"professionnelle",pays:country??undefined,limit:8});
+ if(!data?.items.length)return null;
+ return <section className="bpWrap"><h2>Annonces pro</h2><div className="bpStrip">{data.items.map((a:any)=><Jump key={a.id} to={getAnnonceUrl(a.id,a.categorieAnnonce,a.vendeurType)}>{a.photoPrincipale&&<img loading="lazy" src={a.photoPrincipale} alt=""/>}<b>{a.titre}</b>{a.prix?format(Number(a.prix)):"Prix sur demande"}</Jump>)}</div><Jump kind="bpLine" to="/acheter?categorie=professionnelle">Voir toutes les annonces pro →</Jump></section>
+}
+function Directory(){
+ const {user}=useAuth();
+ return <>
+ <Hero id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>
+ <section className="bpWrap" id="metiers"><small>Accès métiers</small><h2>Que souhaitez-vous faire ?</h2><p>Explorez chaque service avant de vous inscrire.</p>
+ <div className="bpGrid">{entries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
+ </section>
+ <div className="bpTint"><section className="bpWrap"><small>Outils professionnels</small><h2>Les services B2B</h2><div className="bpGrid">
+ {([[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",user?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
+ </div><h3>En préparation</h3><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/></section></div>
+ <section className="bpWrap bpSplit"><img loading="lazy" src={photos("port")} alt="Terminal de transport automobile"/><div><small>Réseau international</small><h2>Investisseurs et partenaires</h2><p>Découvrez les conditions de candidature selon votre activité et votre pays.</p><Jump kind="bpLine" to="/investissement/devenir-investisseur">Devenir investisseur →</Jump><Jump kind="bpLine" to={paths.partenaires}>Découvrir les partenariats →</Jump></div></section>
+ <Listings/>
+ <div id="offres"><Hero id="offres" label="Abonnements pro" title="Une offre à votre mesure" desc="Comparez les services et les tarifs avant de créer un compte."/></div>
+ <Offer/>
+ <section className="bpWrap"><small>Aide au choix</small><h2>Questions fréquentes</h2>
+ <FAQ rows={[["Que puis-je voir sans compte ?","Explorez les métiers et comparez les offres. Connectez-vous pour publier une annonce ou consulter vos dossiers."],["Quels justificatifs préparer ?","Sélectionnez votre pays et votre métier. La liste dépend de votre activité et des conditions locales."],["Comment changer de formule ?","Consultez les abonnements et vérifiez les conditions de votre offre actuelle avant tout changement."],["Puis-je exercer plusieurs métiers ?","Comparez les services pour chaque activité. Vérifiez avec un conseiller les autorisations nécessaires pour les réunir sur votre compte."]]}/>
+ <Jump kind="bpLine" to="/aide"><Headphones/>Contacter un conseiller →</Jump></section>
+ <div className="bpPort"><h2>Votre espace professionnel</h2><Account to={user?"/espace-pro":"/connexion?tab=register&next=%2Fpro%2Fdemarrer"} label={user?"Ouvrir mon espace":"Créer mon compte pro"} login="/espace-pro"/></div></>
+}
 
-/* ── SERVICES B2B ── */
-const PRO_SERVICES = [
-  {
-    icon: Building2,
-    label: "Garage+",
-    sub: "Gestion complète atelier",
-    to: "/garage-plus",
-    color: "bg-[#D4AF37]",
-  },
-  {
-    icon: Wrench,
-    label: "Atelier Pro",
-    sub: "Ordres de réparation",
-    to: "/atelier-pro",
-    color: "bg-[#111]",
-  },
-  {
-    icon: BarChart3,
-    label: "Comptabilité",
-    sub: "Facturation & TVA",
-    to: "/comptabilite",
-    color: "bg-emerald-700",
-  },
-  {
-    icon: CreditCard,
-    label: "Finance+",
-    sub: "LOA, crédit, paiement pro",
-    to: "/finance",
-    color: "bg-blue-700",
-  },
-  {
-    icon: Truck,
-    label: "Gestion Flotte",
-    sub: "Parc & conducteurs",
-    to: "/entreprises/gestion-parc",
-    color: "bg-orange-600",
-  },
-  {
-    icon: Network,
-    label: "Marketplace B2B",
-    sub: "Import · Export · Gros",
-    to: "/labs/place-marche-b2-b",
-    color: "bg-purple-700",
-  },
-  {
-    icon: Globe,
-    label: "Import Afrique",
-    sub: "Véhicules & pièces",
-    to: "/import-africa",
-    color: "bg-green-700",
-  },
-  {
-    icon: Settings,
-    label: "API MKA.P-MS",
-    sub: "Intégration & webhooks",
-    to: "/labs/data-cloud-auto",
-    color: "bg-slate-700",
-  },
-];
-
-/* ── CHIFFRES CLÉS ── */
-const PRO_STATS = [
-  { value: "+12 000", label: "Professionnels inscrits" },
-  { value: "+85 000", label: "Véhicules en stock" },
-  { value: "47 pays", label: "Réseau international" },
-  { value: "4,9/5", label: "Satisfaction clients" },
-];
-
-export default function HomePro() {
-  const { user } = useAuth();
-  const navigate = useNavigate();
-  const { country, format: formatPrice } = useCurrency();
-  const domain = useDomain();
-  const proPlans = getPlansByCategory("pro_vente");
-  const { data: proAnnonces } = trpc.annonces.list.useQuery({ categorieAnnonce: "professionnelle", pays: country ?? undefined, limit: 8 });
-
-  return (
-    <div className="bg-[#0A0A0A] min-h-screen text-white">
-      <MetaSEO title={domain.seoTitle} description={domain.seoDescription} url="https://mkapms.pro/" />
-      <HeaderPro />
-
-      {/* ═══════════════════════════════════════════════════════════════
-          HERO B2B — FOND SOMBRE PREMIUM
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0A0A0A] via-[#111] to-[#1A1A1A] border-b border-[#D4AF37]/20">
-        {/* Grille décorative */}
-        <div className="absolute inset-0 opacity-5"
-          style={{ backgroundImage: "linear-gradient(#D4AF37 1px, transparent 1px), linear-gradient(90deg, #D4AF37 1px, transparent 1px)", backgroundSize: "40px 40px" }}
-        />
-        <div className="relative z-10 max-w-6xl mx-auto px-4 py-16 md:py-24 lg:py-32">
-          <div className="max-w-3xl">
-            {/* Badge domaine */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-1.5 mb-6">
-              <Building2 size={14} className="text-[#D4AF37]" />
-              <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">MKA.P-MS PRO — PLATEFORME B2B</span>
-            </div>
-
-            <h1 className="text-3xl md:text-5xl lg:text-6xl font-black uppercase leading-tight">
-              LA PLATEFORME<br />
-              <span className="text-[#D4AF37]">AUTOMOBILE B2B</span><br />
-              DE RÉFÉRENCE
-            </h1>
-
-            <p className="mt-4 text-base md:text-lg text-white/70 max-w-xl">
-              Flottes, concessionnaires, importateurs, exportateurs, franchises et partenaires.
-              Un seul outil pour gérer l'ensemble de votre activité automobile.
-            </p>
-
-            {/* CTA */}
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                to="/pro/demarrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-[#111] hover:bg-[#C9A227] transition"
-              >
-                <Briefcase size={16} />
-                Composer mon offre professionnelle
-              </Link>
-              <Link
-                to="/abonnements"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-6 py-3 text-sm font-bold text-[#D4AF37] hover:bg-[#D4AF37]/20 transition"
-              >
-                <Star size={16} />
-                Découvrir les abonnements Pro
-              </Link>
-              <Link
-                to="/devis"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-sm font-bold text-white hover:bg-white/10 transition"
-              >
-                <FileText size={16} />
-                Demander un devis
-              </Link>
-            </div>
-
-            {/* Stats */}
-            <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-4">
-              {PRO_STATS.map((s) => (
-                <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-4 text-center">
-                  <p className="text-xl md:text-2xl font-black text-[#D4AF37]">{s.value}</p>
-                  <p className="text-[10px] text-white/50 mt-0.5">{s.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          GRANDES CATÉGORIES B2B
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="max-w-6xl mx-auto px-4 py-12">
-        <div className="mb-6 text-center">
-          <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">UN ÉCOSYSTÈME, QUATRE PARCOURS</p>
-          <h2 className="text-xl md:text-2xl font-black uppercase text-white mt-0.5">Choisissez votre activité</h2>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {B2B_CATEGORIES.map((c) => (
-            <Link
-              key={c.to}
-              to={c.to}
-              className="group rounded-2xl border border-white/10 bg-white/5 p-5 hover:border-[#D4AF37]/50 hover:bg-white/10 transition"
-            >
-              <div className="w-11 h-11 rounded-xl bg-[#D4AF37]/15 flex items-center justify-center mb-4">
-                <c.icon size={20} className="text-[#D4AF37]" />
-              </div>
-              <p className="text-base font-black text-white group-hover:text-[#D4AF37] transition">{c.label}</p>
-              <p className="text-xs text-white/50 mt-1.5 leading-relaxed">{c.sub}</p>
-              <span className="mt-4 flex items-center gap-1 text-xs font-semibold text-[#D4AF37]">
-                Découvrir <ChevronRight size={13} />
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          SERVICES B2B
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="max-w-6xl mx-auto px-4 py-12">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">OUTILS PROFESSIONNELS</p>
-            <h2 className="text-xl md:text-2xl font-black uppercase text-white mt-0.5">Vos services B2B</h2>
-          </div>
-          <Link to="/espace-pro" className="flex items-center gap-1 text-xs text-[#D4AF37] hover:underline">
-            Tout voir <ChevronRight size={14} />
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {PRO_SERVICES.map((s) => (
-            <Link
-              key={s.to}
-              to={s.to}
-              className="group rounded-xl border border-white/10 bg-white/5 p-4 hover:border-[#D4AF37]/50 hover:bg-white/10 transition"
-            >
-              <div className={`w-10 h-10 rounded-lg ${s.color} flex items-center justify-center mb-3`}>
-                <s.icon size={18} className="text-white" />
-              </div>
-              <p className="text-sm font-bold text-white group-hover:text-[#D4AF37] transition">{s.label}</p>
-              <p className="text-[10px] text-white/50 mt-0.5">{s.sub}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          ABONNEMENTS PRO
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="bg-[#111] border-y border-white/5 py-12">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="text-center mb-8">
-            <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">ABONNEMENTS</p>
-            <h2 className="text-xl md:text-2xl font-black uppercase text-white mt-0.5">Choisissez votre formule</h2>
-            <p className="text-sm text-white/50 mt-1">Sans engagement · Résiliable à tout moment</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {proPlans.map((plan) => (
-              <div
-                key={plan.code}
-                className={`rounded-2xl border-2 ${plan.highlight ? "border-[#D4AF37] bg-[#D4AF37]/5" : "border-white/10 bg-white/5"} p-6 relative`}
-              >
-                {plan.highlight && (
-                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-[#D4AF37] px-4 py-0.5 text-[10px] font-black text-[#111] uppercase">
-                    LE PLUS POPULAIRE
-                  </span>
-                )}
-                <h3 className="text-lg font-black text-white">{plan.label}</h3>
-                <p className="text-2xl font-black text-[#D4AF37] mt-2">
-                  {plan.priceEur !== null ? <>{formatPrice(plan.priceEur)}<span className="text-xs font-normal text-white/50">/mois</span></> : "Sur devis"}
-                  {plan.commissionPct ? <span className="text-xs text-white/50"> + {plan.commissionPct}% commission</span> : null}
-                </p>
-                <ul className="mt-4 space-y-2">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-xs text-white/70">
-                      <CheckCircle size={12} className="text-[#D4AF37] shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  to="/abonnements"
-                  className="mt-6 block text-center rounded-xl bg-[#D4AF37] py-2.5 text-sm font-bold text-[#111] hover:bg-[#C9A227] transition"
-                >
-                  Commencer
-                </Link>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-center text-[11px] text-white/30">
-            Tarifs à titre indicatif, détaillés et confirmés sur la page Abonnements.
-          </p>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          ANNONCES PROFESSIONNELLES
-          ═══════════════════════════════════════════════════════════════ */}
-      {proAnnonces && proAnnonces.items.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 py-12">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">STOCK PROFESSIONNEL</p>
-              <h2 className="text-xl md:text-2xl font-black uppercase text-white mt-0.5">Annonces Pro</h2>
-            </div>
-            <Link to="/acheter?categorie=professionnelle" className="flex items-center gap-1 text-xs text-[#D4AF37] hover:underline">
-              Voir tout <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {proAnnonces.items.map((a: any) => (
-              <Link
-                key={a.id}
-                to={getAnnonceUrl(a.id, a.categorieAnnonce, a.vendeurType)}
-                className="shrink-0 w-[220px] rounded-xl border border-white/10 bg-white/5 overflow-hidden hover:border-[#D4AF37]/50 transition group"
-              >
-                <div className="h-[130px] relative overflow-hidden">
-                  <img
-                    src={a.photoPrincipale || "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop"}
-                    alt={a.titre}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    loading="lazy"
-                  />
-                  <span className="absolute top-2 left-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-[#111] uppercase">PRO</span>
-                </div>
-                <div className="p-3">
-                  <p className="text-sm font-bold text-white truncate">{a.titre}</p>
-                  <p className="text-[10px] text-white/40 mt-0.5">{a.marque} · {a.annee}</p>
-                  <p className="text-base font-black text-[#D4AF37] mt-1">
-                    {a.prix ? formatPrice(Number(a.prix)) : "Prix sur demande"}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ═══════════════════════════════════════════════════════════════
-          ACCÈS RAPIDE PRO
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="bg-[#111] border-t border-white/5 py-10">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {[
-              { icon: Car, label: "Déposer une annonce", to: "/depot-annonce", color: "text-[#D4AF37]" },
-              { icon: Users, label: "Espace Pro", to: "/espace-pro", color: "text-blue-400" },
-              { icon: TrendingUp, label: "Tableau de bord", to: "/vente/resume-vendeur", color: "text-green-400" },
-              { icon: Handshake, label: "Devenir partenaire", to: "/partenaires/inscription-partenaire", color: "text-purple-400" },
-            ].map((item) => (
-              <Link
-                key={item.to}
-                to={item.to}
-                className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4 hover:border-[#D4AF37]/30 hover:bg-white/10 transition"
-              >
-                <item.icon size={20} className={item.color} />
-                <span className="text-sm font-semibold text-white">{item.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          FOOTER PRO — CONFIANCE
-          ═══════════════════════════════════════════════════════════════ */}
-      <section className="border-t border-white/5 py-8">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex flex-wrap justify-center gap-6 text-xs text-white/40">
-            {[
-              { icon: Shield, label: "Données sécurisées" },
-              { icon: Lock, label: "RGPD conforme" },
-              { icon: Award, label: "Certifié ISO 27001" },
-              { icon: Phone, label: "Support dédié B2B" },
-            ].map((item) => (
-              <div key={item.label} className="flex items-center gap-1.5">
-                <item.icon size={12} className="text-[#D4AF37]" />
-                <span>{item.label}</span>
-              </div>
-            ))}
-          </div>
-          <p className="text-center text-[10px] text-white/20 mt-4">
-            mkapms.pro — Plateforme B2B professionnelle · Même base de données · Même Core Engine que mkapms.fr et mkapms.site
-          </p>
-        </div>
-      </section>
-
-      <FooterPro />
-    </div>
-  );
+function Atelier(){
+ const {user}=useAuth();
+ const [tab,set]=useState(0);
+ return <><Hero id="atelier" label="Atelier Pro" title="Une journée à l’atelier" desc="Du rendez-vous à la remise des clés."/>
+ <section className="bpWrap"><div className="bpTabs">{["Planning","Ordres de réparation","Factures"].map((t,i)=><button key={t} aria-pressed={tab===i} onClick={()=>set(i)}>{t}</button>)}</div>
+ <small>Exemple</small><h2>{["Le planning en pratique","L’ordre de réparation","La facture détaillée"][tab]}</h2>
+ {tab===0?<div className="bpTimes">{[["08:30","Réception","Terminée"],["10:00","Diagnostic","En cours"],["15:30","Restitution","Prévue"]].map(([time,job,status])=><div key={job}><b>{time}</b>{job}<strong>{status}</strong></div>)}</div>:<p>{tab===1?"Notez le kilométrage, les symptômes et les travaux autorisés. Ajoutez les observations du client et la date de restitution prévue.":"Listez les pièces effectivement montées, les heures de main-d’œuvre et les taxes applicables. Vérifiez le montant avec le devis accepté."}</p>}
+ <div className="bpSplit"><img src={photos("frein")} alt="Frein en cours de révision"/><div><h2>Du devis à la facture</h2><p>Détaillez les pièces et la main-d’œuvre. Conservez l’accord du client avec le dossier.</p></div></div>
+ <FAQ rows={[["Que contient un ordre de réparation ?","Le véhicule, la demande du client, les opérations autorisées, les délais et l’accord du client."],["Comment préparer la restitution ?","Vérifiez les travaux, expliquez les contrôles effectués et remettez la facture avec les prochaines échéances."]]}/></section>
+ <Account to={user?"/atelier-pro":"/pro/demarrer"} label={user?"Ouvrir mon atelier":"Créer mon espace atelier"} login="/atelier-pro"/></>
+}
+function Vente(){
+ const [pic,set]=useState(0);
+ const images=["auto","interieur","tableau","coffre"];
+ return <><section className="bpWrap"><small>Vente automobile</small><h1>Votre vitrine de véhicules</h1><p>Préparez vos annonces et suivez les demandes.</p>
+ <div className="bpGallery"><img src={photos(images[pic])} alt={["Extérieur","Sièges","Tableau de bord","Coffre"][pic]}/><span><Camera size={16}/> {pic+1} / 4</span></div>
+ <div className="bpThumb">{images.map((img,i)=><button key={img} aria-label={"Photo "+(i+1)} aria-pressed={i===pic} onClick={()=>set(i)}><img alt="" src={photos(img)}/></button>)}</div>
+ <small>Exemple</small><h2>Préparer une annonce</h2>
+ {([[FileText,"Fiche du véhicule","Année, kilométrage et équipements","Vérifiez la version et la motorisation sur les documents du véhicule."],[Camera,"Photos et état","Montrez aussi les défauts visibles.","Photographiez les quatre côtés, l’intérieur, le compteur et le coffre à la lumière du jour."],[Tag,"Prix et disponibilité","Indiquez le tarif et le lieu de retrait.","Précisez la devise, les frais éventuels et la date de disponibilité."]] as const).map(([Icon,q,s,a])=><details key={q}><summary><Icon/><span><b>{q}</b>{s}</span><Plus/></summary><p>{a}</p></details>)}
+ <Jump kind="bpLine" to="/acheter/estimation">Estimer un véhicule →</Jump>
+ <h2>Après la publication</h2><div className="bpChoices">{([[MessagesSquare,"Messages","/messagerie"],[Calendar,"Rendez-vous","/vente/reservations"],[Package,"Stock","/vente/stock"]] as const).map(([Icon,t,url])=><Jump to={url} key={url}><Icon/>{t}</Jump>)}</div></section>
+ <Listings/><Account to="/depot-annonce" label="Publier mes véhicules" login="/vente/resume-vendeur"/></>
+}
+function Transport(){
+ const {user}=useAuth();
+ const [from,start]=useState(""),[to,end]=useState(""),[truck,select]=useState(""),[error,alert]=useState("");
+ const {go}=useServiceNavigation("/b2b");
+ const navigate=useNavigate();
+ return <><Hero id="transport" label="Transport & livraison" title="Proposez vos trajets" desc="Indiquez vos destinations et la place disponible."/>
+ <form onSubmit={e=>{
+ e.preventDefault();
+ if(!from.trim()||!to.trim()||from.trim().toLowerCase()===to.trim().toLowerCase()){alert("Précisez deux lieux différents.");return}
+ const fields=new FormData(e.currentTarget);
+ const path=partner+"?profil=transporteur";
+ const trajet=[from.trim()+" → "+to.trim(),truck,"Capacité : "+fields.get("capacity"),"Départ : "+fields.get("date")].join(" · ");
+ void go(path,()=>navigate(path,{state:{trajet}}));
+ }}>
+ <section className="bpWrap"><div className="bpTrip">
+ <label><MapPin/> Départ<input required maxLength={70} value={from} placeholder="Pays, ville" onChange={e=>start(e.target.value)}/></label>
+ <button type="button" aria-label="Inverser le trajet" onClick={()=>{start(to);end(from)}}><ArrowUpDown/></button>
+ <label><MapPin/> Arrivée<input required maxLength={70} value={to} placeholder="Pays, ville" onChange={e=>end(e.target.value)}/></label></div>
+ <h2>Votre moyen de transport</h2><div className="bpChoices">{[["fourgon","Fourgon"],["plateau","Plateau"],["camion","Porte-voitures"]].map(([img,t])=><label key={img}><img src={photos(img)} alt=""/><input required name="truck" type="radio" checked={truck===t} onChange={()=>select(t)}/> {t}</label>)}</div>
+ <div className="bpFields"><label>Capacité<input name="capacity" required maxLength={40} pattern=".*\S.*" placeholder="Poids ou places"/></label><label>Date de départ<input name="date" required type="date" min={new Date().toLocaleDateString("sv-SE")}/></label></div>
+ <h2>Comment se déroule une mission ?</h2><ol><li>Étudiez la demande et le trajet.</li><li>Confirmez le tarif et la prise en charge.</li><li>Remettez le véhicule et la preuve de livraison.</li></ol>
+ <p>Votre trajet sera repris dans votre candidature. Vous pourrez le modifier avant l’envoi. Aucune mission n’est attribuée à cette étape.</p>{error&&<p role="alert">{error}</p>}</section>
+ <div className="bpEnd"><button className="bpGold" type="submit">Proposer mes services <ArrowRight/></button><Jump kind="bpLine" to={user?"/espace-transporteur":"/connexion?next=%2Fespace-transporteur"}>{user?"Mon espace transporteur":"Se connecter"}</Jump></div></form></>
+}
+function Partners(){
+ return <><Hero id="partenaires" label="Partenaires" title="Rejoindre le réseau" desc="Présentez votre entreprise et les services que vous proposez."/>
+ <section className="bpWrap"><h2>Votre activité</h2><div className="bpPartners">{[["garage","Garage","service-automobile"],["pieces","Pièces et fournitures","pieces-automobiles"],["controle","Contrôle technique","controle"],["depannage","Dépannage","depannage"]].map(([img,t,p])=><Jump key={p} to={partner+"?profil="+p}><img src={photos(img)} alt=""/><b>{t} ›</b></Jump>)}</div>
+ <Jump kind="bpLine" to="/partenaires">Voir tous les métiers →</Jump></section>
+ <section className="bpTint"><div className="bpWrap"><h2>Préparer votre dossier</h2><p>Les justificatifs dépendent du métier et du pays. Voici des exemples à préparer selon votre situation.</p>
+ <ol><li>Identité du représentant</li><li>Immatriculation de l’entreprise</li><li>Assurances et autorisations selon l’activité</li></ol>
+ <FAQ rows={[["Que se passe-t-il après l’envoi ?","La candidature est soumise à examen. L’inscription ne vaut pas validation du partenariat."],["Comment décrire ma zone d’intervention ?","Précisez votre pays, votre ville et le rayon que vous pouvez couvrir. Ajoutez vos contraintes dans le message."]]}/></div></section>
+ <Account to={partner} label="Commencer ma candidature" login="/espace-pro"/></>
+}
+export default function HomePro(){
+ const domain=useDomain();
+ const [params]=useSearchParams();
+ const {hash,key}=useLocation();
+ const id=params.get("metier");
+ const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
+ useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
+ return <div className="bpSite"><MetaSEO title={title?title+" | MKA.P-MS":domain.seoTitle} description={domain.seoDescription} url={title?"https://www.mkapms.pro/b2b?metier="+id:"https://www.mkapms.pro/"}/><HeaderPro/>
+ <main className="bp">{title&&<Jump kind="bpBack" to="/b2b#metiers">← Tous les métiers</Jump>}<Page/></main><FooterPro/></div>
 }
