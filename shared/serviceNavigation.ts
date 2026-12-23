@@ -87,6 +87,42 @@ export const serviceNavigation = [
   ["pieces_aide_cgv","/pieces","/aide#cgv","Conditions de vente"],
   ["pieces_confidentialite","/pieces","/confidentialite","Confidentialité"],
   ["pieces_retours","/pieces","/pieces/retours-pieces","Retours et garanties"],
+  ["b2b_b_b_0","/b2b","/b2b?metier=atelier","Atelier Pro"],
+  ["b2b_b_b_1","/b2b","/b2b?metier=transport","Transport"],
+  ["b2b_b_b_2","/b2b","/b2b?metier=vente","Vente"],
+  ["b2b_b_b_3","/b2b","/b2b?metier=partenaires","Partenaires"],
+  ["b2b_partenaires_inscription_partenaire_4","/b2b","/partenaires/inscription-partenaire?profil=service-automobile","Candidature service-automobile"],
+  ["b2b_partenaires_inscription_partenaire_5","/b2b","/partenaires/inscription-partenaire?profil=controle","Candidature controle"],
+  ["b2b_partenaires_inscription_partenaire_6","/b2b","/partenaires/inscription-partenaire?profil=depannage","Candidature depannage"],
+  ["b2b_partenaires_inscription_partenaire_7","/b2b","/partenaires/inscription-partenaire?profil=transporteur","Candidature transporteur"],
+  ["b2b_partenaires_inscription_partenaire_8","/b2b","/partenaires/inscription-partenaire?profil=pieces-automobiles","Candidature pieces-automobiles"],
+  ["b2b_connexion_9","/b2b","/connexion?next=%2Fespace-pro","Connexion espace-pro"],
+  ["b2b_connexion_10","/b2b","/connexion?next=%2Fespace-transporteur","Connexion espace-transporteur"],
+  ["b2b_connexion_11","/b2b","/connexion?next=%2Fatelier-pro","Connexion atelier-pro"],
+  ["b2b_connexion_12","/b2b","/connexion?next=%2Fvente%2Fresume-vendeur","Connexion vente/resume-vendeur"],
+  ["b2b_connexion_13","/b2b","/connexion?next=%2Fpro%2Fdemarrer","Connexion pro/demarrer"],
+  ["b2b_connexion_14","/b2b","/connexion?tab=register&next=%2Fpro%2Fdemarrer","connexion"],
+  ["b2b_b_b_metiers_15","/b2b","/b2b#metiers","b2b#metiers"],
+  ["b2b_aide_16","/b2b","/aide","aide"],
+  ["b2b_garage_plus_17","/b2b","/garage-plus","garage-plus"],
+  ["b2b_comptabilite_18","/b2b","/comptabilite","comptabilite"],
+  ["b2b_finance_19","/b2b","/finance","finance"],
+  ["b2b_import_africa_20","/b2b","/import-africa","import-africa"],
+  ["b2b_investissement_devenir_investisseur_21","/b2b","/investissement/devenir-investisseur","investissement/devenir-investisseur"],
+  ["b2b_partenaires_22","/b2b","/partenaires","partenaires"],
+  ["b2b_partenaires_inscription_partenaire_23","/b2b","/partenaires/inscription-partenaire","partenaires/inscription-partenaire"],
+  ["b2b_abonnements_24","/b2b","/abonnements","abonnements"],
+  ["b2b_depot_annonce_25","/b2b","/depot-annonce","depot-annonce"],
+  ["b2b_acheter_estimation_26","/b2b","/acheter/estimation","acheter/estimation"],
+  ["b2b_messagerie_27","/b2b","/messagerie","messagerie"],
+  ["b2b_vente_stock_28","/b2b","/vente/stock","vente/stock"],
+  ["b2b_vente_reservations_29","/b2b","/vente/reservations","vente/reservations"],
+  ["b2b_acheter_30","/b2b","/acheter?categorie=professionnelle","acheter"],
+  ["b2b_espace_pro_31","/b2b","/espace-pro","espace-pro"],
+  ["b2b_espace_transporteur_32","/b2b","/espace-transporteur","espace-transporteur"],
+  ["b2b_atelier_pro_33","/b2b","/atelier-pro","atelier-pro"],
+  ["b2b_vente_resume_vendeur_34","/b2b","/vente/resume-vendeur","vente/resume-vendeur"],
+  ["b2b_pro_demarrer_35","/b2b","/pro/demarrer","pro/demarrer"],
 ] as const;
 
 export const pendingServices = new Set<string>([
@@ -105,7 +141,7 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 export function resumeService(next: string | null) {
   return next && resume.has(next) ? next : undefined;
 }

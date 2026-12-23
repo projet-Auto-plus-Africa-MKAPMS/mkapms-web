@@ -6,7 +6,7 @@
  * Chaque rubrique pointe vers une page réellement construite — pas de menu
  * déroulant fictif tant que le contenu de ces sous-menus n'existe pas.
  */
-import { Link, NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeftRight, Building2, Handshake, Truck, Star, HelpCircle } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "../lib/auth";
@@ -14,15 +14,16 @@ import { useCurrency } from "../lib/currency";
 import { CurrencySelect, NotificationsBell } from "./Layout";
 
 const B2B_NAV = [
-  { to: "/espace-pro", label: "Professionnels", icon: Building2 },
-  { to: "/investissement", label: "Investisseurs", icon: Star },
-  { to: "/partenaires", label: "Partenaires", icon: Handshake },
-  { to: "/espace-transporteur", label: "Transport & Livraison", icon: Truck },
-  { to: "/abonnements", label: "Abonnements", icon: Star },
+  { to: "/b2b#metiers", label: "Tous les métiers", icon: Building2 },
+  { to: "/investissement/devenir-investisseur", label: "Investisseurs", icon: Star },
+  { to: "/b2b?metier=partenaires", label: "Partenaires", icon: Handshake },
+  { to: "/b2b?metier=transport", label: "Transport & Livraison", icon: Truck },
+  { to: "/b2b#offres", label: "Abonnements", icon: Star },
   { to: "/aide", label: "Aide", icon: HelpCircle },
 ];
 
 export default function HeaderPro() {
+  const location = useLocation();
   const { user, logout } = useAuth();
   const { country } = useCurrency();
 
@@ -54,7 +55,7 @@ export default function HeaderPro() {
               </Link>
             )}
             <Link
-              to="/"
+              to="https://www.mkapms.site/"
               className="hidden items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 lg:flex"
             >
               <ArrowLeftRight size={13} />
@@ -67,21 +68,21 @@ export default function HeaderPro() {
       {/* Ligne 2 : navigation B2B */}
       <nav className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 scrollbar-hide" aria-label="Navigation B2B">
         {B2B_NAV.map((item) => (
-          <NavLink
+          <Link
             key={item.to}
             to={item.to}
-            className={({ isActive }) =>
+            className={
               `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                isActive ? "bg-[#D4AF37] text-[#111]" : "text-white/70 hover:bg-white/10 hover:text-white"
+                location.pathname+location.search+location.hash === item.to ? "bg-[#D4AF37] text-[#111]" : "text-white/70 hover:bg-white/10 hover:text-white"
               }`
             }
           >
             <item.icon size={13} />
             {item.label}
-          </NavLink>
+          </Link>
         ))}
         <Link
-          to="/"
+          to="https://www.mkapms.site/"
           className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10 lg:hidden"
         >
           <ArrowLeftRight size={13} />

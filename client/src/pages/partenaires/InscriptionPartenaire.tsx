@@ -9,7 +9,7 @@
  * l'écran le dit clairement plutôt que d'afficher un « bienvenue partenaire ».
  */
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Handshake, Check, Loader2 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 
@@ -18,6 +18,8 @@ export default function InscriptionPartenaire() {
   const profile = searchParams.get("profil") ?? "";
   const profileProfession: Record<string, string> = {
     "fournisseur": "pieces",
+    "controle": "controle_technique",
+    "depannage": "depannage",
     "transporteur": "transport_livraison",
     "vendeur-vehicules": "vendeur",
     "pieces-automobiles": "pieces",
@@ -39,7 +41,8 @@ export default function InscriptionPartenaire() {
   const [contactName, setContactName] = useState("");
   const [contactEmail, setContactEmail] = useState("");
   const [contactPhone, setContactPhone] = useState("");
-  const [message, setMessage] = useState("");
+  const trajet = useLocation().state?.trajet;
+  const [message, setMessage] = useState(profile === "transporteur" && typeof trajet === "string" ? trajet.slice(0,250) : "");
   const hasContact = contactEmail.trim().length >= 5 || contactPhone.trim().length >= 6;
 
   useEffect(() => {

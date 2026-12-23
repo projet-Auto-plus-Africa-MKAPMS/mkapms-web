@@ -38,8 +38,7 @@ export default function FooterPro() {
         <div className="mb-8 flex flex-col items-start gap-2">
           <Logo variant="closed" size={32} withWordmark />
           <p className="max-w-sm text-sm text-white/50">
-            Le portail B2B de MKA.P-MS — même base de données, mêmes moteurs que mkapms.fr et mkapms.site,
-            pensé pour les professionnels, investisseurs, partenaires et transporteurs.
+            Des services pour les professionnels de l’automobile, les transporteurs, les partenaires et les investisseurs.
           </p>
         </div>
 
@@ -47,7 +46,7 @@ export default function FooterPro() {
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#D4AF37]">MKA.P-MS</h4>
             <ul className="space-y-2 text-sm text-white/60">
-              <li><Link to="/" className="hover:text-white">Plateforme principale</Link></li>
+              <li><Link to="https://www.mkapms.site/" className="hover:text-white">Plateforme principale</Link></li>
               <li><Link to="/b2b" className="hover:text-white">Portail B2B</Link></li>
               <li><Link to="/aide" className="hover:text-white">Contact</Link></li>
             </ul>
@@ -58,13 +57,13 @@ export default function FooterPro() {
               <li><Link to="/espace-pro" className="hover:text-white">Espace Pro</Link></li>
               <li><Link to="/pro/demarrer" className="hover:text-white">Démarrer mon offre</Link></li>
               <li><Link to="/abonnements" className="hover:text-white">Abonnements</Link></li>
-              <li><Link to="/depot-annonce" className="hover:text-white">Déposer une annonce</Link></li>
+              <li><Link to="/b2b?metier=vente" className="hover:text-white">Déposer une annonce</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Investisseurs</h4>
             <ul className="space-y-2 text-sm text-white/60">
-              <li><Link to="/investissement" className="hover:text-white">Opportunités</Link></li>
+              <li><Link to="/investissement/devenir-investisseur" className="hover:text-white">Opportunités</Link></li>
               <li><Link to="/investissement/devenir-investisseur" className="hover:text-white">Devenir investisseur</Link></li>
               <li><Link to="/investisseurs/espace-investisseurs" className="hover:text-white">Espace investisseur</Link></li>
             </ul>
@@ -72,9 +71,9 @@ export default function FooterPro() {
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Partenaires</h4>
             <ul className="space-y-2 text-sm text-white/60">
-              <li><Link to="/partenaires" className="hover:text-white">Devenir partenaire</Link></li>
+              <li><Link to="/b2b?metier=partenaires" className="hover:text-white">Devenir partenaire</Link></li>
               <li><Link to="/partenaires/inscription-partenaire" className="hover:text-white">Candidature</Link></li>
-              <li><Link to="/espace-transporteur" className="hover:text-white">Transport & Livraison</Link></li>
+              <li><Link to="/b2b?metier=transport" className="hover:text-white">Transport & Livraison</Link></li>
               <li><Link to="/espace-fournisseur" className="hover:text-white">Espace fournisseur</Link></li>
             </ul>
           </div>
