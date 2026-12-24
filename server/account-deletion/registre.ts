@@ -272,6 +272,7 @@ export const REGLES_ACTIVITE: readonly Regle[] = [
 
   // Position et adresses des interventions, livraisons et courses
   vider("breakdown_requests", de("client_id"), {
+    country_code: null,
     description: null,
     vehicule: null,
     lat: null,
@@ -518,6 +519,7 @@ export const CONSERVEES: Record<Raison, readonly string[]> = {
   ],
   interlocuteur: ["message_offers", "message_threads", "messages", "review_history", "reviews"],
   securite: [
+    "controle_technique_centers", // preuve de vérification direction, identité publique du centre conservée
     "dispute_evidence",
     "disputes",
     "message_reports",

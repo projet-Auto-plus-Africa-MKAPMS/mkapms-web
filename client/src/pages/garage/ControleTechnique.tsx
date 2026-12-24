@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, Shield, AlertTriangle, FileText } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
+import ControleTechniqueAnnuaire from "./ControleTechniqueAnnuaire";
 import ControleTechniqueTrustSection from "../../components/editorial/ControleTechniqueTrustSection";
 
 /**
@@ -50,6 +51,8 @@ export default function ControleTechnique() {
         </Link>
         <p className="mt-2 text-xs text-center text-slate-600">Créneau, centre habilité et prix à confirmer. Aucun engagement automatique.</p>
       </div>
+
+      <ControleTechniqueAnnuaire />
 
       <div className="px-4 mt-4 max-w-4xl mx-auto">
         <h3 className="text-sm font-bold text-[#111] mb-2">Vos demandes de contrôle technique</h3>

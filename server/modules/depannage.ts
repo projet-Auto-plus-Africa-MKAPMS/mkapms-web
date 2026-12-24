@@ -41,6 +41,7 @@ export const breakdownProviders = pgTable("breakdown_providers", {
 export const breakdownRequests = pgTable("breakdown_requests", {
   id: serial("id").primaryKey(),
   clientId: integer("client_id").notNull(),
+  countryCode: varchar("country_code", { length: 4 }),
   providerId: integer("provider_id"),
   status: breakdownStatusEnum("status").notNull().default("demande"),
   typePanne: varchar("type_panne", { length: 128 }),

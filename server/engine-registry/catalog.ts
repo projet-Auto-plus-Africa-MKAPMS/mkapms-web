@@ -570,7 +570,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     category: "service",
     dependencies: ["core", "identity", "scheduler", "notification", "payment", "achat"],
     description:
-      "Aucun registre officiel de contrôle technique accessible aujourd'hui : le statut CT n'est jamais affiché comme connu. Prise de RDV réelle (devisRouter) et historique des demandes réellement envoyées ; centres agréés, résultats officiels et rappels d'échéance restent à construire (Phase 2, dépend d'un accès externe).",
+      "Aucun registre officiel de contrôle technique accessible aujourd'hui : le statut CT n'est jamais affiché comme connu. Prise de RDV réelle (devisRouter) et historique des demandes réellement envoyées ; annuaire des centres vérifiés par la direction. Les résultats officiels et rappels d'échéance restent à connecter.",
     state: "staging",
   },
   {

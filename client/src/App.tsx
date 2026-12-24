@@ -421,6 +421,8 @@ const AdminCampagnesEmail = lazy(() => import("./pages/superadmin/AdminCampagnes
 const MoteurBoutons = lazy(() => import("./pages/superadmin/MoteurBoutons"));
 const AdminComptesPro = lazy(() => import("./pages/superadmin/AdminComptesPro"));
 const AdminDemarches = lazy(() => import("./pages/superadmin/AdminDemarches"));
+const AdminControleTechnique = lazy(() => import("./pages/superadmin/AdminControleTechnique"));
+const AdminHistoriqueVehicules = lazy(() => import("./pages/superadmin/AdminHistoriqueVehicules"));
 const AdminDepannage = lazy(() => import("./pages/superadmin/AdminDepannage"));
 const AdminEmployes = lazy(() => import("./pages/superadmin/AdminEmployes"));
 const AdminFraude = lazy(() => import("./pages/superadmin/AdminFraude"));
@@ -1289,6 +1291,8 @@ export default function App() {
             <Route path="/superadmin/moteur-boutons" element={<P module="back_office" name="Super Admin"><MoteurBoutons /></P>} />
             <Route path="/superadmin/admin-comptes-pro" element={<P module="back_office" name="Super Admin"><AdminComptesPro /></P>} />
             <Route path="/superadmin/admin-demarches" element={<P module="back_office" name="Super Admin"><AdminDemarches /></P>} />
+            <Route path="/superadmin/admin-controle-technique" element={<P module="back_office" name="Super Admin"><AdminControleTechnique /></P>} />
+            <Route path="/superadmin/admin-historique-vehicules" element={<P module="back_office" name="Super Admin"><AdminHistoriqueVehicules /></P>} />
             <Route path="/superadmin/admin-depannage" element={<P module="back_office" name="Super Admin"><AdminDepannage /></P>} />
             <Route path="/superadmin/admin-employes" element={<P module="back_office" name="Super Admin"><AdminEmployes /></P>} />
             <Route path="/superadmin/admin-fraude" element={<P module="back_office" name="Super Admin"><AdminFraude /></P>} />

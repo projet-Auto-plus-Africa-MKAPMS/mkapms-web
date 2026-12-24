@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useCurrency } from "../lib/currency";
 import DepannageTrustSection from "../components/editorial/DepannageTrustSection";
 import {
@@ -50,7 +50,17 @@ const STATUT_AFFICHAGE: Record<string, { label: string; desc: string; color: str
 export default function Depannage() {
   const { user } = useAuth();
   const { country } = useCurrency();
-  const [mode, setMode] = useState<"home" | "demande" | "suivi">("home");
+  const countries=trpc.controleTechnique.countries.useQuery();
+  const [selectedCountry,setSelectedCountry]=useState("");
+  const requestCountry=selectedCountry || country || "";
+  const countryValid=!!countries.data?.some(c=>c.code===requestCountry);
+  const [pro,setPro]=useState({nom:"",kbis:"",assurance:"",zone:""});
+  const [proMessage,setProMessage]=useState("");
+  const register=trpc.depannage.registerProvider.useMutation({onSuccess:()=>setProMessage("Candidature enregistrée. Elle n’est pas publique avant vérification."),onError:e=>setProMessage(e.message)});
+  const [params,setParams]=useSearchParams();
+  const deepId=Number(params.get("request"));
+  const validDeepId=Number.isSafeInteger(deepId)&&deepId>0?deepId:null;
+  const [mode, setMode] = useState<"home" | "demande" | "suivi">(validDeepId?"suivi":"home");
   const [step, setStep] = useState(0);
 
   // Step 1 — Type
@@ -81,18 +91,18 @@ export default function Depannage() {
   // Step 5 — Paiement (préférence transmise au dépanneur ; le paiement réel se fait au moment du devis, voir payQuote)
   const [paiement, setPaiement] = useState("");
   // Suivi — id de la demande réellement créée côté serveur
-  const [requestId, setRequestId] = useState<number | null>(null);
+  const [requestId, setRequestId] = useState<number | null>(validDeepId);
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
-  const providers = trpc.depannage.providers.useQuery({country:country || undefined});
+  const providers = trpc.depannage.providers.useQuery({country:requestCountry || undefined},{enabled:countryValid});
   const myRequests = trpc.depannage.myRequests.useQuery(undefined, { enabled: !!user, refetchInterval: mode === "suivi" ? 8000 : false });
   const demandeActuelle = myRequests.data?.find((r) => r.id === requestId) ?? null;
-  const quotes = trpc.depannage.quotes.useQuery({ requestId: requestId ?? 0 }, { enabled: !!requestId, refetchInterval: mode === "suivi" ? 8000 : false });
+  const quotes = trpc.depannage.quotes.useQuery({ requestId: requestId ?? 0 }, { enabled: !!user && !!requestId, refetchInterval: mode === "suivi" ? 8000 : false });
   const createRequest = trpc.depannage.createRequest.useMutation();
-  const payQuote = trpc.depannage.payQuote.useMutation({
-    onSuccess: (r) => { if (r.url) window.location.href = r.url; },
-  });
+  const refreshSuivi = () => { void quotes.refetch(); void myRequests.refetch(); };
+  const acceptQuote = trpc.depannage.acceptQuote.useMutation({onSuccess:refreshSuivi,onError:e=>showToast(e.message)});
+  const cancelRequest = trpc.depannage.cancelRequest.useMutation({onSuccess:refreshSuivi,onError:e=>showToast(e.message)});
 
   const handleGPS = () => {
     setGpsLoading(true);
@@ -122,6 +132,7 @@ export default function Depannage() {
     ].filter(Boolean);
     createRequest.mutate(
       {
+        countryCode: requestCountry,
         typePanne: TYPES_PANNE.find((t) => t.id === typePanne)?.label,
         urgent,
         description: descriptionParts.join(" ") || undefined,
@@ -144,7 +155,7 @@ export default function Depannage() {
 
   const canNext = () => {
     if (step === 0) return !!typePanne;
-    if (step === 1) return (!useGPS || position !== null) && (!lieuDemande || !!adresse.trim());
+    if (step === 1) return countryValid && (!useGPS || position !== null) && (!lieuDemande || !!adresse.trim());
     if (step === 2) return !!plaque && !!marque;
     if (step === 3) return true; // photos optional
     if (step === 4) return !!paiement;
@@ -167,7 +178,8 @@ export default function Depannage() {
 
           {myRequests.isLoading && <p className="mt-6 text-sm text-slate-500 text-center">Chargement…</p>}
 
-          {!myRequests.isLoading && !demandeActuelle && (
+          {!user && <p className="mt-4"><Link className="underline font-bold" to={`/connexion?next=${encodeURIComponent("/depannage?request="+requestId)}`}>Connectez-vous pour suivre votre demande.</Link></p>}
+          {user && !myRequests.isLoading && !demandeActuelle && (
             <p className="mt-6 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500 text-center">
               Demande introuvable. Elle a peut-être été annulée.
             </p>
@@ -198,15 +210,15 @@ export default function Depannage() {
                         <p className="text-sm font-bold text-[#111]">{Number(q.montant).toFixed(2)} {q.currency}</p>
                         {q.accepte ? (
                           <span className="rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-bold text-green-700">Accepté</span>
-                        ) : (
+                        ) : demandeActuelle.status==="devis_envoye" && demandeActuelle.countryCode ? (
                           <button
-                            onClick={() => payQuote.mutate({ quoteId: q.id })}
-                            disabled={payQuote.isPending}
+                            onClick={() => { if(window.confirm("Accepter ce devis sans débit ? Les modalités de règlement restent à confirmer avec le professionnel.")) acceptQuote.mutate({ quoteId: q.id }); }}
+                            disabled={acceptQuote.isPending}
                             className="rounded-lg bg-[#111] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                           >
-                            {payQuote.isPending ? "…" : "Payer ce devis"}
+                            {acceptQuote.isPending ? "…" : "Accepter sans paiement"}
                           </button>
-                        )}
+                        ) : null}
                       </div>
                       {q.description && <p className="mt-1 text-xs text-slate-500">{q.description}</p>}
                     </div>
@@ -214,6 +226,8 @@ export default function Depannage() {
                 </div>
               )}
 
+              {demandeActuelle.countryCode && ["demande","en_recherche","devis_envoye"].includes(demandeActuelle.status) && <button className="mt-4 rounded-lg border border-red-200 text-red-800 px-4 py-2 text-sm" disabled={cancelRequest.isPending} onClick={()=>{if(window.confirm("Annuler cette demande sans intervention acceptée ?")) cancelRequest.mutate({requestId:demandeActuelle.id});}}>Annuler ma demande</button>}
+              <p className="mt-4 text-xs text-slate-600">Aucun débit via ce parcours. Les modalités de règlement sont à convenir avec le professionnel. Pour une ancienne demande ou un paiement déjà effectué, contactez l’assistance.</p>
               {/* Intervention terminée : renvoi vers le vrai système d'avis, jamais un formulaire dupliqué */}
               {demandeActuelle.status === "terminee" && (
                 <div className="mt-6 rounded-xl border border-green-200 bg-green-50 p-5 text-center">
@@ -228,7 +242,7 @@ export default function Depannage() {
             </>
           )}
 
-          <button onClick={() => { setMode("home"); setStep(0); setRequestId(null); }} className="mt-6 w-full rounded-lg border border-slate-200 py-2 text-sm font-semibold text-slate-600">
+          <button onClick={() => { setMode("home"); setStep(0); setRequestId(null); setParams({}); }} className="mt-6 w-full rounded-lg border border-slate-200 py-2 text-sm font-semibold text-slate-600">
             Retour à l'accueil dépannage
           </button>
         </div>
@@ -289,6 +303,7 @@ export default function Depannage() {
             {step === 1 && (
               <div>
                 <h2 className="text-sm font-bold text-[#111]">Où êtes-vous ?</h2>
+                <label className="mt-3 block text-sm font-bold">Pays de la panne *<select className="mt-1 w-full rounded-lg border p-3" value={countryValid?requestCountry:""} onChange={e=>setSelectedCountry(e.target.value)}><option value="">Choisir un pays</option>{countries.data?.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
                 <div className="mt-3 space-y-3">
                   <div className="flex gap-2">
                     <button type="button" onClick={() => { setUseGPS(true); handleGPS(); }}
@@ -386,7 +401,7 @@ export default function Depannage() {
                 <h2 className="text-sm font-bold text-[#111]">Préférence de paiement</h2><p className="mt-1 text-xs text-slate-600">Il ne s’agit pas d’un paiement. Les modalités et le prix seront à confirmer après réception d’un devis.</p>
                 <div className="mt-3 space-y-2">
                   {[
-                    { id: "cb", label: "Carte bancaire", desc: "Paiement en ligne si un devis compatible est reçu", icon: CreditCard },
+                    { id: "cb", label: "Carte bancaire", desc: "Modalités de règlement à convenir avec le professionnel", icon: CreditCard },
                     { id: "especes", label: "Espèces", desc: "À convenir avec le professionnel", icon: CreditCard },
                     { id: "apres", label: "Après intervention", desc: "Si autorisé par le dépanneur", icon: Clock },
                   ].map((p) => {
@@ -492,16 +507,21 @@ export default function Depannage() {
       {/* Dépanneurs partenaires — données réelles (server/routers/depannage.ts::providers), jamais une liste inventée */}
       <div className="mt-8">
         <h2 className="text-lg font-bold text-[#111]">Dépanneurs partenaires</h2>
+        <label className="block mt-2 text-sm font-bold">Pays de recherche<select className="mt-1 w-full rounded-lg border p-3" value={countryValid?requestCountry:""} onChange={e=>setSelectedCountry(e.target.value)}><option value="">Choisir un pays</option>{countries.data?.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         <p className="mt-1 text-xs text-slate-500">Professionnels référencés selon le pays sélectionné. Leur disponibilité et la zone exacte restent à confirmer.</p>
+        <details className="mt-3 rounded-xl border bg-white p-3"><summary className="font-bold cursor-pointer">Je suis professionnel du dépannage</summary>{user?<form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();register.mutate({...pro,countryCode:requestCountry});}}>
+          <p className="text-xs text-slate-600">Candidature soumise à vérification. Les justificatifs restent privés.</p>
+          {([{key:"nom",label:"Nom de l’entreprise",max:160},{key:"kbis",label:"Identifiant d’enregistrement professionnel",max:64},{key:"assurance",label:"Référence d’assurance professionnelle",max:96},{key:"zone",label:"Zone couverte",max:400}] as const).map(f=><label key={f.key} className="block text-xs font-bold">{f.label}<input required maxLength={f.max} className="block mt-1 w-full rounded-lg border p-2" value={pro[f.key]} onChange={e=>setPro(old=>({...old,[f.key]:e.target.value}))}/></label>)}
+          <button type="submit" className="w-full rounded-lg bg-[#12273b] p-3 font-bold text-white disabled:opacity-50" disabled={!countryValid||register.isPending||register.isSuccess}>Enregistrer ma candidature</button>{proMessage&&<p role="status" className="text-sm">{proMessage}</p>}</form>:<p className="mt-2 text-sm">Connectez-vous pour présenter votre entreprise.</p>}</details>
         {providers.isLoading && <p className="mt-4 text-sm text-slate-500">Chargement…</p>}
         {providers.isError&&<p role="alert" className="mt-3 text-sm text-red-800">Impossible de vérifier le réseau pour le moment.</p>}
-        {!providers.isLoading && !providers.isError && (providers.data?.length ?? 0) === 0 && (
+        {countryValid && !providers.isLoading && !providers.isError && (providers.data?.length ?? 0) === 0 && (
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
             Aucun professionnel référencé dans cette liste pour le moment. Vous pouvez enregistrer une demande, mais aucune intervention n’est garantie. En situation urgente, contactez votre assistance habituelle ou un professionnel local.
           </p>
         )}
         <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {(providers.data ?? []).map((d) => (
+          {(countryValid ? providers.data ?? [] : []).map((d) => (
             <div key={d.id} className="rounded-xl border border-slate-200 bg-white p-4">
               <div className="flex items-start justify-between">
                 <div>

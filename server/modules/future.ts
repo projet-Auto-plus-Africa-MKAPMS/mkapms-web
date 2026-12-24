@@ -117,6 +117,9 @@ export const controleTechniqueCenters = pgTable("controle_technique_centers", {
   horaires: text("horaires"),
   telephone: varchar("telephone", { length: 32 }),
   rating: numeric("rating", { precision: 3, scale: 2 }).default("0"),
+  verificationReference: varchar("verification_reference", { length: 240 }),
+  verifiedAt: timestamp("verified_at"),
+  verifiedBy: integer("verified_by"),
   active: boolean("active").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
