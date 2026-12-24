@@ -789,7 +789,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "support",
     label: "Support OS",
     category: "transversal",
-    dependencies: ["core","identity","notification","audit","payment","smart"],
+    dependencies: ["core","identity","notification","audit","payment","smart","country"],
     description: "Tickets, priorités, file et suivi centralisés ; litiges.",
     state: "active",
   },

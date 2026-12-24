@@ -6693,13 +6693,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
-        "fichier": "client/src/pages/Parametres.tsx",
-        "route": "/parametres",
-        "composants": [
-          "trpc.meta"
-        ]
-      },
-      {
         "fichier": "client/src/pages/Admin.tsx",
         "route": "/admin/*",
         "composants": [
@@ -7151,6 +7144,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "seo",
       "smart",
       "supplier_engine",
+      "support",
       "vehicle_engine",
       "vente",
       "vente_pro",
@@ -7616,6 +7610,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/Abonnements.tsx",
         "route": "/abonnements",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/Aide.tsx",
+        "route": "/aide",
         "composants": [
           "lib/currency.tsx"
         ]
@@ -10562,11 +10563,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/parametres"
         ],
-        "cliquables": 23,
+        "cliquables": 22,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 92,
-        "mots": 570
+        "textes": 89,
+        "mots": 545
       },
       {
         "fichier": "client/src/pages/SuppressionCompte.tsx",
@@ -10662,11 +10663,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/utilisateurs/centre-support-utilisateur"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 7,
-        "mots": 14
+        "textes": 9,
+        "mots": 37
       },
       {
         "fichier": "client/src/pages/utilisateurs/CompteParticulier.tsx",
@@ -10882,13 +10883,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
-        "fichier": "client/src/pages/Aide.tsx",
-        "route": "/aide",
-        "composants": [
-          "trpc.suppressionCompte"
-        ]
-      },
-      {
         "fichier": "client/src/pages/InscriptionProVO.tsx",
         "route": "/inscription-pro-vo",
         "composants": [
@@ -10976,8 +10970,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 472,
-    "mots": 2924,
+    "textes": 471,
+    "mots": 2922,
     "battement": "pont_os",
     "manques": [
       {
@@ -22790,6 +22784,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDeclarees": [
       "audit",
       "core",
+      "country",
       "identity",
       "notification",
       "payment",
@@ -22798,6 +22793,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDetectees": [
       "audit",
       "core",
+      "country",
       "identity",
       "notification",
       "payment",
@@ -22806,6 +22802,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependances": [
       "audit",
       "core",
+      "country",
       "identity",
       "notification",
       "payment",
@@ -22823,6 +22820,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/support.ts importe trpc.ts",
         "routers/support.ts importe db.ts",
         "routers/support.ts importe schema.ts"
+      ],
+      "country": [
+        "client/src/pages/Aide.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "identity": [
         "routers/support.ts exige une session Identity (procédure protégée)",
@@ -22865,11 +22865,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/aide"
         ],
-        "cliquables": 2,
+        "cliquables": 14,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 19,
-        "mots": 86
+        "textes": 91,
+        "mots": 642
       },
       {
         "fichier": "client/src/pages/superadmin/AdminLitiges.tsx",
@@ -22887,11 +22887,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-support"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 8,
-        "mots": 24
+        "textes": 16,
+        "mots": 64
       },
       {
         "fichier": "client/src/pages/superadmin/CentreTickets.tsx",
@@ -22967,8 +22967,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 42,
-    "mots": 162,
+    "textes": 122,
+    "mots": 758,
     "battement": "pont_os",
     "manques": []
   },

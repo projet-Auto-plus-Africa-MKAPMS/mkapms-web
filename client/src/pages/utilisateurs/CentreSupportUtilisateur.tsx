@@ -19,7 +19,6 @@ export default function CentreSupportUtilisateur() {
   const [sujet, setSujet] = useState("");
   const [message, setMessage] = useState("");
   const mesTickets = trpc.support.myTickets.useQuery(undefined, { enabled: !!user });
-  const faq = trpc.support.faq.useQuery();
   const submit = trpc.support.submit.useMutation({
     onSuccess: () => { setSujet(""); setMessage(""); mesTickets.refetch(); },
   });
@@ -49,12 +48,14 @@ export default function CentreSupportUtilisateur() {
           <input
             type="text"
             placeholder="Sujet"
+            maxLength={255}
             value={sujet}
             onChange={(e) => setSujet(e.target.value)}
             className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm"
           />
           <textarea
             placeholder="Votre message…"
+            maxLength={6000}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm resize-none h-24"
@@ -97,16 +98,10 @@ export default function CentreSupportUtilisateur() {
         </div>
       )}
 
-      <div className="px-4 mt-6">
-        <h2 className="text-sm font-bold text-[#111]">Questions fréquentes</h2>
-        <div className="mt-2 space-y-2">
-          {(faq.data ?? []).map((f, i) => (
-            <div key={i} className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-              <h3 className="text-sm font-bold text-[#111]">{f.q}</h3>
-              <p className="text-xs text-[#6B7280] mt-1">{f.a}</p>
-            </div>
-          ))}
-        </div>
+      <div className="mx-4 mt-6 rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="font-bold text-slate-900">Centre d’aide international</h2>
+        <p className="mt-2 text-sm text-slate-600">Recherchez une réponse, choisissez votre pays et votre service ou déposez une réclamation avec les informations utiles.</p>
+        <Link to="/aide" className="mt-3 inline-block font-bold text-amber-800 underline">Ouvrir les guides et l’assistance</Link>
       </div>
     </div>
   );

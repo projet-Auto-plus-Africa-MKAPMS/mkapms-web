@@ -27,7 +27,7 @@ export async function queue(limit = 100) {
     .select()
     .from(supportTickets)
     .where(inArray(supportTickets.status, [...OPEN_STATUSES]))
-    .orderBy(desc(supportTickets.createdAt))
+    .orderBy(sql`case ${supportTickets.priority} when 'critique' then 0 when 'elevee' then 1 when 'normale' then 2 when 'faible' then 3 else 2 end`, supportTickets.createdAt, supportTickets.id)
     .limit(limit);
   return rows.sort((a, b) => {
     const pr = (PRIORITY_RANK[a.priority] ?? 2) - (PRIORITY_RANK[b.priority] ?? 2);

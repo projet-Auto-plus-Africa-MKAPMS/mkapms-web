@@ -51,6 +51,7 @@ export default function AdminSupport() {
         ))}
       </div>
 
+      {queueQ.isError && <p role="alert" className="p-4 text-sm text-red-700">Impossible de charger les dossiers. <button className="underline" onClick={()=>queueQ.refetch()}>Réessayer</button></p>}
       {queueQ.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
       <div className="px-4 mt-4 space-y-2">
@@ -74,7 +75,12 @@ export default function AdminSupport() {
               </button>
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
-                  <p className="text-[10px] text-[#6B7280] mb-2">{t.message}</p>
+                  <p className="mb-2 text-xs font-bold text-slate-700">Dossier n°{t.id} · {t.userId ? "Compte connecté" : "Demande sans compte"}</p>
+                  <p className="mb-2 break-words text-xs text-slate-700">Contact : {t.contactEmail}</p>
+                  {!t.userId && <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Ce demandeur n'a pas de compte rattaché. Une réponse enregistrée ici ne lui est pas envoyée automatiquement : <a className="font-bold underline" href={`mailto:${t.contactEmail}?subject=${encodeURIComponent("MKA.P-MS - Dossier n°"+t.id)}`}>ouvrir une réponse par e-mail</a> si nécessaire.</p>}
+                  <p className="mb-2 whitespace-pre-wrap break-words text-xs text-slate-700">{t.message}</p>
+                  {t.response && <p className="mb-3 whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-2 text-xs"><b>Dernière réponse enregistrée :</b> {t.response}</p>}
+                  {respond.error && <p role="alert" className="text-xs text-red-700">La réponse n'a pas été confirmée. Réessayez.</p>}
                   <textarea
                     value={reponse}
                     onChange={(e) => setReponses((r) => ({ ...r, [t.id]: e.target.value }))}
@@ -91,8 +97,8 @@ export default function AdminSupport() {
                       Répondre
                     </button>
                     <button
-                      onClick={() => respond.mutate({ id: t.id, response: reponse || "Résolu.", status: "resolu" })}
-                      disabled={respond.isPending}
+                      onClick={() => respond.mutate({ id: t.id, response: reponse, status: "resolu" })}
+                      disabled={respond.isPending || reponse.trim().length < 1}
                       className="flex-1 rounded-lg bg-green-500 py-1.5 text-[9px] font-bold text-white disabled:opacity-50"
                     >
                       Résoudre
@@ -110,7 +116,7 @@ export default function AdminSupport() {
             </div>
           );
         })}
-        {!queueQ.isLoading && tickets.length === 0 && (
+        {!queueQ.isLoading && !queueQ.isError && tickets.length === 0 && (
           <p className="text-sm text-[#6B7280] text-center py-8">Aucun ticket ouvert.</p>
         )}
       </div>

@@ -35,10 +35,10 @@ export const metaRouter = router({
 
   // Identité légale (footer / mentions)
   legal: publicProcedure.query(() => ({
-    raisonSociale: "MKA.P-MS — Auto Plus Africa",
-    forme: "SASU",
+    raisonSociale: "MKA.P-MS",
+    forme: "SAS",
     capital: "2 500 €",
-    siege: "14 Rue du petit Viarmes, 95270 Belloy-en-France, France",
+    siege: "21 rue Pierre Joly, 95100 Argenteuil, France",
     siren: "932 217 896",
     siret: "932 217 896 00012",
     tva: "FR43932217896",

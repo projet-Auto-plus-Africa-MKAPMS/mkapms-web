@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { HELP_ARTICLES, HELP_TOPICS, HELP_REQUEST_KINDS, HELP_KIND_LABEL } from "@shared/help-center.js";
+import { WORLD_COUNTRIES, countryName } from "@shared/countries.js";
+import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
@@ -11,21 +14,38 @@ export const supportRouter = router({
   submit: publicProcedure
     .input(
       z.object({
-        contactNom: z.string().min(1),
-        contactEmail: z.string().email(),
-        sujet: z.string().min(1),
-        message: z.string().min(1),
+        contactNom: z.string().trim().min(1).max(128),
+        contactEmail: z.string().trim().email().max(255),
+        sujet: z.string().trim().min(1).max(255),
+        message: z.string().trim().min(1).max(6000),
+        contexte: z.object({
+          topic: z.string().refine(v => HELP_TOPICS.some(t => t.id === v)),
+          kind: z.enum(HELP_REQUEST_KINDS),
+          country: z.string().refine(v => v === "" || WORLD_COUNTRIES.some(c => c.code === v)),
+          reference: z.string().trim().max(120).optional(),
+        }).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const details = input.contexte;
+      const topic = details && HELP_TOPICS.find(t => t.id === details.topic);
+      const sujet = details && topic ? `[${HELP_KIND_LABEL[details.kind]} · ${topic.title}] ${input.sujet}`.slice(0,255) : input.sujet;
+      const message = details ? [
+        `Motif : ${HELP_KIND_LABEL[details.kind]}`,
+        `Service : ${topic?.title}`,
+        `Pays concerné : ${countryName(details.country) || "Non précisé"}`,
+        details.reference ? `Référence : ${details.reference}` : "",
+        "", input.message,
+      ].filter((line, i) => line || i === 4).join("\n") : input.message;
       const [t] = await db
         .insert(supportTickets)
         .values({
           userId: ctx.user?.uid ?? null,
           contactNom: input.contactNom,
-          contactEmail: input.contactEmail,
-          sujet: input.sujet,
-          message: input.message,
+          contactEmail: ctx.user?.email ?? input.contactEmail,
+          sujet,
+          message,
+          priority: details?.kind === "securite" ? "elevee" : "normale",
           status: "ouvert",
         })
         .returning();
@@ -45,8 +65,8 @@ export const supportRouter = router({
   respond: adminProcedure
     .input(
       z.object({
-        id: z.number(),
-        response: z.string().min(1),
+        id: z.number().int().positive(),
+        response: z.string().trim().min(1).max(12000),
         status: z.enum(["ouvert", "en_cours", "resolu", "ferme"]).default("resolu"),
       }),
     )
@@ -62,12 +82,13 @@ export const supportRouter = router({
         })
         .where(eq(supportTickets.id, input.id))
         .returning();
-      if (t?.userId) {
+      if (!t) throw new TRPCError({ code:"NOT_FOUND", message:"Dossier introuvable" });
+      if (t.userId) {
         await notifyEvent({
           userId: t.userId,
           event: "support_reponse",
           vars: { sujet: t.sujet, extrait: input.response.slice(0, 80) },
-          url: "/compte",
+          url: "/aide#mes-demandes",
         });
       }
       await logAction(ctx.user.uid, "support.respond", "support_ticket", input.id, { status: input.status }, clientMeta(ctx.req));
@@ -86,22 +107,6 @@ export const supportRouter = router({
       return { ok: true };
     }),
 
-  faq: publicProcedure.query(() => [
-    {
-      q: "La plateforme est-elle gratuite pour les particuliers ?",
-      a: "Oui. Le dépôt d'annonce est gratuit avec jusqu'à 4 photos. Des options de mise en avant (Boost) sont disponibles à l'unité.",
-    },
-    {
-      q: "Comment fonctionne la réservation avec acompte ?",
-      a: "Vous bloquez le véhicule 24 h en versant un acompte (250, 500, 1 000 ou 1 500 €) via paiement sécurisé Stripe, le temps de finaliser l'achat.",
-    },
-    {
-      q: "Quels sont les délais de location ?",
-      a: "Particulier : 24 h après paiement. VTC et Professionnel/Utilitaire : 48 h. Taxi : disponible le jour même.",
-    },
-    {
-      q: "Les paiements sont-ils sécurisés ?",
-      a: "Tous les paiements transitent par Stripe (certifié PCI-DSS Level 1). Aucun numéro de carte n'est stocké sur nos serveurs.",
-    },
-  ]),
+  // Contrat historique conservé pour les clients existants, source unique.
+  faq: publicProcedure.query(() => HELP_ARTICLES.map(({ q, a }) => ({ q, a }))),
 });
