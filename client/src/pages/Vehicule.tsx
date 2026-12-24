@@ -259,6 +259,11 @@ export default function Vehicule({ univers }: { univers?: string }) {
     onError: () => navigate("/messagerie"),
   });
 
+  // Même moteur de messagerie, avec un brouillon non envoyé pour l'essai officiel.
+  const officialContact = trpc.messages.openThread.useMutation({
+    onError: (e) => alert(e.message),
+  });
+
   const [showReport, setShowReport] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reportSent, setReportSent] = useState(false);
@@ -853,34 +858,30 @@ export default function Vehicule({ univers }: { univers?: string }) {
             </div>
           </div>
 
-          {/* ── FINANCEMENT MKA.P-MS — même système que Pro ── */}
+          {/* ── FINANCEMENT MKA.P-MS — fiche officielle uniquement ── */}
           {financementVisible && (
-          <div className="border-t-2 border-b-2 border-[#111]/40 py-5" style={{boxShadow: '0 -2px 8px rgba(212,175,55,0.15), 0 2px 8px rgba(212,175,55,0.15)'}}>
-            <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#111]"><CreditCard size={18} className="text-red-500" /> Financement</h2>
-            <div className="mt-3 rounded-xl border border-slate-200 p-5">
-              {paiementPlusieursFoisVisible && (
-                <div className="flex gap-2 mb-3">
-                  <span onClick={() => setProFinanceTab('paiement')} className={`rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer transition ${proFinanceTab === 'paiement' ? 'border-b-2 border-[#D4AF37] text-[#D4AF37]' : 'text-slate-400 hover:text-[#111]'}`}>Paiement en plusieurs fois</span>
-                  <span onClick={() => setProFinanceTab('loa')} className={`rounded-full px-4 py-1.5 text-xs font-bold cursor-pointer transition ${proFinanceTab === 'loa' ? 'border-b-2 border-[#D4AF37] text-[#D4AF37]' : 'text-slate-400 hover:text-[#111]'}`}>LOA</span>
+            <section id="financement-vehicule-officiel" className="official-highlights official-commerce" aria-label="Financement du véhicule officiel">
+              <article className="oh-card" data-testid="official-financing">
+                <header className="oh-section-head">
+                  <span className="oh-heading-icon"><CreditCard size={17} /></span>
+                  <h2>Financement</h2>
+                  <span className="oh-history-tag">Sur étude</span>
+                </header>
+                <div className="oc-finance-options" role="group" aria-label="Mode de financement">
+                  <button type="button" aria-pressed={proFinanceTab === "paiement"} onClick={() => setProFinanceTab("paiement")}>Paiement en plusieurs fois</button>
+                  <button type="button" aria-pressed={proFinanceTab === "loa"} onClick={() => setProFinanceTab("loa")}>LOA</button>
                 </div>
-              )}
-              {paiementPlusieursFoisVisible && proFinanceTab === 'paiement' ? (
-                <>
-                  <p className="text-center text-xl font-extrabold text-[#111]">Dès {Math.round(Number(v.prix) / 60)} €<span className="text-sm font-normal text-slate-500">/mois</span></p>
-                  <p className="text-center text-[10px] text-slate-400 mt-1">Sur 60 mois • Sans apport</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-center text-xl font-extrabold text-[#111]">Dès {Math.round(Number(v.prix) / 48)} €<span className="text-sm font-normal text-slate-500">/mois</span></p>
-                  <p className="text-center text-[10px] text-slate-400 mt-1">LOA sur 48 mois • Apport 10%</p>
-                </>
-              )}
-              <div className="mt-3 flex items-center justify-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-1 text-[10px] font-bold text-green-700">● Disponible</span>
-              </div>
-              <button className="mt-4 w-full rounded-xl bg-[#111] py-3 text-sm font-bold text-white" onClick={() => requireLogin(() => navigate(`/vente/negociation/${annonceId}`))}>Faire une offre au vendeur</button>
-            </div>
-          </div>
+                <p className="oc-finance-note">
+                  {proFinanceTab === "paiement"
+                    ? "Échelonnement du paiement selon les modalités confirmées."
+                    : "Location avec option d’achat : conditions et éligibilité à confirmer."}
+                </p>
+                <p className="oc-disclaimer">Aucune mensualité ni acceptation de financement garantie.</p>
+                <button type="button" className="oc-primary" onClick={() => requireLogin(() => navigate(`/vente/negociation/${annonceId}`))}>
+                  Faire une offre au vendeur <ChevronRight size={16} />
+                </button>
+              </article>
+            </section>
           )}
 
           {/* ── 10–13. Stock officiel : qualité, état, historique et services ── */}
@@ -958,70 +959,52 @@ export default function Vehicule({ univers }: { univers?: string }) {
             )}
           </div>
 
-          {/* ── VENDEUR + LOCALISATION — réduit, même plaque premium que Pro ── */}
-          <div className="rounded-xl border-2 border-[#111] overflow-hidden" style={{boxShadow: '0 0 14px rgba(212,175,55,0.25), 0 2px 12px rgba(0,0,0,0.08)'}}>
-            {/* Vendeur en haut */}
-            <div className="p-4">
-              <h2 className="text-base font-bold text-noir">Vendeur</h2>
-              <div className="mt-2 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D4AF37]/10 border border-[#D4AF37]/30">
-                  <Store size={18} className="text-[#D4AF37]" />
-                </div>
+          {/* ── VENDEUR + LOCALISATION — fiche officielle uniquement ── */}
+          <section id="vendeur-vehicule-officiel" className="official-highlights official-commerce" aria-label="Vendeur et localisation du véhicule officiel">
+            <article className="oh-card" data-testid="official-seller">
+              <header className="oc-seller-head">
+                <span className="oh-heading-icon"><Store size={19} /></span>
                 <div>
-                  <p className="text-sm font-bold text-noir">MKA.P-MS</p>
-                  <p className="text-[11px] text-slate-500">Société certifiée</p>
-                  <div className="mt-0.5 flex items-center gap-1">
-                    <Star size={12} className="fill-[#D4AF37] text-[#D4AF37]" />
-                    <span className="text-xs font-bold text-noir">4,8</span>
-                    <span className="text-[10px] text-slate-400">(128 avis)</span>
-                  </div>
+                  <p className="oh-eyebrow">Vendeur · Officiel</p>
+                  <h2>MKA.P-MS</h2>
                 </div>
-              </div>
-              <div className="mt-3 flex items-center gap-4">
-                <div className="flex items-center gap-1">
-                  <ShieldCheck size={14} className="text-emerald-600" />
-                  <span className="text-xs text-slate-600">Paiement sécurisé</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <TrendingUp size={14} className="text-emerald-600" />
-                  <span className="text-xs text-slate-600">Réponse en 1h</span>
-                </div>
-              </div>
-              <button className="mt-3 w-full rounded-xl bg-[#111] py-2.5 text-sm font-bold text-white" onClick={() => requireLogin(() => {
-                // Redirige vers la messagerie avec le lien produit + message
-                // pré-rempli. Robuste : encodeURIComponent.
-                // Véhicule sur commande (demande Direction 26/10) : pas encore
-                // en stock physique, donc pas d'essai routier possible — le
-                // bouton devient une simple prise de contact.
-                const link = `${window.location.origin}${window.location.pathname}`;
+                {(() => {
+                  const count = Number(v.vendeur?.reviewCount);
+                  const rating = Number(v.vendeur?.rating);
+                  return !isDemo && Number.isInteger(count) && count > 0 && Number.isFinite(rating) && rating >= 1 && rating <= 5
+                    ? <span className="oc-rating"><Star size={13} /> {rating.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}/5 <small>({count} avis)</small></span>
+                    : <span className="oh-history-tag">Avis non renseignés</span>;
+                })()}
+              </header>
+              <p className="oc-finance-note">Échangez directement avec notre équipe.</p>
+              <button type="button" className="oc-primary" disabled={officialContact.isPending} onClick={() => requireLogin(() => {
+                if (isOwnerOrAdmin || isDemo) {
+                  navigate("/messagerie");
+                  return;
+                }
                 const surCommande = v.ownership === "partenaire";
-                const sujet = surCommande ? "Question sur ce véhicule" : "Demander un essai";
+                const titre = v.titre || `${v.marque ?? ""} ${v.modele ?? ""}`.trim();
                 const msg = surCommande
-                  ? `Bonjour, j'ai une question sur ce véhicule sur commande : ${v.titre || `${v.marque ?? ""} ${v.modele ?? ""}`.trim()} (Réf. ${v.reference || v.id}).\n\nLien de l'annonce : ${link}`
-                  : `Bonjour, je souhaite demander un essai pour votre véhicule : ${v.titre || `${v.marque ?? ""} ${v.modele ?? ""}`.trim()} (Réf. ${v.reference || v.id}).\n\nLien de l'annonce : ${link}\n\nMerci de me confirmer vos disponibilités pour organiser un essai routier.`;
-                navigate(`/compte/messages?to=${v.vendeurId ?? ""}&annonce=${v.id}&subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(msg)}`);
-              })}>{v.ownership === "partenaire" ? "Poser une question" : "Demander un essai routier"}</button>
-            </div>
-            {/* Localisation — carte réduite */}
-            <div className="border-t border-slate-100">
-              <div className="flex items-center gap-2 px-4 pt-2 pb-1">
-                <MapPin size={14} className="text-red-500" />
-                <h3 className="text-xs font-bold text-noir">Localisation</h3>
+                  ? `Bonjour, j'ai une question sur ce véhicule sur commande : ${titre} (Réf. ${v.reference || v.id}).`
+                  : `Bonjour, je souhaite demander un essai pour ce véhicule : ${titre} (Réf. ${v.reference || v.id}). Merci de me confirmer vos disponibilités.`;
+                officialContact.mutate({ annonceId }, {
+                  onSuccess: (r) => navigate(`/messagerie?thread=${r.threadId}`, {
+                    state: { officialVehicleDraft: msg, threadId: r.threadId },
+                  }),
+                });
+              })}>{v.ownership === "partenaire" ? "Poser une question" : "Demander un essai routier"} <ChevronRight size={16} /></button>
+              <div className="oc-location">
+                <span className="oh-heading-icon"><MapPin size={16} /></span>
+                <div>
+                  <small>Localisation déclarée</small>
+                  <strong>{[v.ville, v.codePostal].filter(Boolean).join(" · ") || "Non renseignée"}</strong>
+                </div>
+                {(v.ville || v.codePostal) && (
+                  <a className="oh-text-link oc-map-link" href={`https://maps.google.com/?q=${encodeURIComponent([v.ville, v.codePostal, v.pays].filter(Boolean).join(" "))}`} target="_blank" rel="noopener noreferrer">Carte <ChevronRight size={14} /></a>
+                )}
               </div>
-              <div className="relative h-16 w-full bg-slate-100 cursor-pointer" onClick={() => window.open(`https://maps.google.com/?q=${encodeURIComponent(v.ville || "Belloy-en-France 95270")}`, "_blank")}>
-                <iframe
-                  title="Localisation véhicule"
-                  src={`https://maps.google.com/maps?q=${encodeURIComponent(v.ville || "Belloy-en-France 95270")}&output=embed&z=13`}
-                  className="h-full w-full pointer-events-none"
-                  loading="lazy"
-                />
-              </div>
-              <div className="px-4 py-1.5">
-                <p className="text-xs font-bold text-noir">{v.ville || "Belloy-en-France"}</p>
-                <p className="text-[10px] text-slate-500">95270</p>
-              </div>
-            </div>
-          </div>
+            </article>
+          </section>
 
           {/* ── ALLER PLUS LOIN ── */}
           <div className="border-t-2 border-[#111]/40 pt-4" style={{boxShadow: '0 -2px 8px rgba(212,175,55,0.15)'}}>

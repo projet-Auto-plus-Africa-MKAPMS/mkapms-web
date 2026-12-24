@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   MessageSquare, Search, Send, ChevronLeft, CheckCheck, Check, Loader2, ChevronRight,
   HandCoins, ThumbsUp, ThumbsDown, Repeat,
@@ -39,7 +39,14 @@ export default function Messagerie() {
   const selectedId = threadParam ? Number(threadParam) : null;
 
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState("");
+  // Le brouillon d'essai officiel appartient au fil ouvert, et n'est jamais envoyé automatiquement.
+  const location = useLocation();
+  const draft = location.state as { officialVehicleDraft?: unknown; threadId?: unknown } | null;
+  const [message, setMessage] = useState(() =>
+    draft?.threadId === selectedId && typeof draft.officialVehicleDraft === "string"
+      ? draft.officialVehicleDraft.slice(0, 1000)
+      : "",
+  );
   const [offerForm, setOfferForm] = useState(false);
   const [offerAmount, setOfferAmount] = useState("");
   const [counterFor, setCounterFor] = useState<number | null>(null);
@@ -83,7 +90,10 @@ export default function Messagerie() {
   }, [selectedId]);
 
   const openThread = (id: number) => setParams({ thread: String(id) });
-  const backToList = () => setParams({});
+  const backToList = () => {
+    if (draft?.threadId === selectedId && typeof draft.officialVehicleDraft === "string") setMessage("");
+    setParams({});
+  };
 
   function sendMessage() {
     const content = message.trim();
