@@ -69,6 +69,7 @@ import MetaSEO from "../components/MetaSEO";
 import AlerteRisqueImport, { useRisqueImport } from "../components/AlerteRisqueImport";
 import CoutTotalEstime from "../components/CoutTotalEstime";
 import VenteTrustSection from "../components/editorial/VenteTrustSection";
+import OfficialVehicleHighlights from "../components/OfficialVehicleHighlights";
 
 /* ── Catégories photo pour galerie (tous véhicules) ── */
 type PhotoCategory = "toutes" | "exterieur" | "interieur" | "sieges" | "coffre" | "tableau_de_bord" | "moteur" | "roues" | "documents" | "autres" | "video360" | "video";
@@ -882,115 +883,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
           </div>
           )}
 
-          {/* ── 10. VÉHICULE CERTIFIÉ MKA.P-MS — compact, fond premium clair, style plaque vitrée ── */}
-          <div className="overflow-hidden rounded-xl border-2 border-[#111] bg-gradient-to-br from-white to-[#FFFDF5]" style={{boxShadow: '0 0 14px rgba(212,175,55,0.25), 0 2px 12px rgba(0,0,0,0.08)'}}>
-            <div className="px-4 pt-3 pb-1">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={18} className="text-[#D4AF37]" />
-                <h2 className="text-base font-extrabold text-[#111]">Véhicule certifié MKA.P-MS</h2>
-              </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">Chaque véhicule est contrôlé avant sa mise en vente.</p>
-            </div>
-            <div className="grid grid-cols-4 gap-2 px-3 pb-3 md:grid-cols-8">
-              {[
-                { icon: Wrench, label: "Contrôle mécanique", sub: "120 points", to: "/services" },
-                { icon: History, label: "Historique", sub: "vérifié", to: "/historique" },
-                { icon: TrendingUp, label: "Essai routier", sub: "effectué", to: "/services" },
-                { icon: BarChart3, label: "Kilométrage", sub: "certifié", to: "/services" },
-                { icon: FileText, label: "Rapport", sub: "disponible", to: "/historique" },
-                { icon: Truck, label: "Livraison", sub: "possible", to: "/services" },
-                { icon: Shield, label: "Garantie", sub: "disponible", to: "/services" },
-                { icon: Award, label: "Assistance", sub: "administrative", to: "/services" },
-              ].map((item) => (
-                <Link key={item.label} to={item.to} className="flex flex-col items-center text-center transition hover:scale-105">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10">
-                    <item.icon size={18} strokeWidth={2.5} className="text-[#D4AF37]" />
-                  </div>
-                  <p className="mt-1 text-[10px] font-bold leading-tight text-[#111]">{item.label}</p>
-                  <p className="text-[9px] font-medium text-[#D4AF37]">{item.sub}</p>
-                </Link>
-              ))}
-            </div>
-          </div>
-
-          {/* ── 11-12. ÉTAT DU VÉHICULE + HISTORIQUE COMPLET ── */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {/* 11. État du véhicule — compact, contour foncé plaque */}
-            {(() => {
-              const battPct = v.etatBatterie ?? (v.carburant === "electrique" || v.carburant === "hybride" || v.carburant === "hybride_rechargeable" ? 95 : null);
-              const battType = v.typeBatterie || (v.carburant === "electrique" ? "electrique" : v.carburant === "hybride" || v.carburant === "hybride_rechargeable" ? "hybride" : "thermique");
-              const battLabel = battType === "electrique" ? "Batterie 100% électrique" : battType === "hybride" || battType === "hybride_rechargeable" ? "Batterie hybride" : "Moteur thermique";
-              const battBars = battPct != null ? Math.round(battPct / 5) : 0;
-              const battColor = battPct != null && battPct >= 80 ? "emerald" : battPct != null && battPct >= 50 ? "yellow" : "red";
-              const battState = battPct != null && battPct >= 80 ? "Excellent état" : battPct != null && battPct >= 50 ? "Bon état" : battPct != null ? "À surveiller" : "";
-              return (
-                <div className="overflow-hidden rounded-xl border-2 border-[#111]" style={{boxShadow: '0 0 10px rgba(212,175,55,0.15), 0 2px 6px rgba(0,0,0,0.06)'}}>
-                  <div className="bg-gradient-to-br from-emerald-50 to-white p-3 text-center">
-                    <h3 className="flex items-center justify-center gap-2 text-sm font-bold text-noir"><Battery size={16} strokeWidth={2.5} /> État du véhicule</h3>
-                    <p className="mt-1 text-xs font-medium text-slate-500">{battLabel}</p>
-                    {battPct != null ? (
-                      <>
-                        <p className={`mt-0.5 text-3xl font-extrabold text-${battColor}-600`}>{battPct} %</p>
-                        <p className={`text-xs font-bold text-${battColor}-600`}>{battState}</p>
-                        <div className="mx-auto mt-2 flex max-w-[160px] gap-0.5">
-                          {Array.from({ length: 20 }).map((_, i) => (
-                            <div key={i} className={`h-2 flex-1 rounded-sm ${i < battBars ? `bg-${battColor}-500` : "bg-slate-200"}`} />
-                          ))}
-                        </div>
-                      </>
-                    ) : (
-                      <p className="mt-1 text-sm text-slate-400">Non renseigné</p>
-                    )}
-                    {(battType === "electrique" || battType === "hybride" || battType === "hybride_rechargeable") && (
-                      <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-600"><ShieldCheck size={12} strokeWidth={2.5} /> Garantie batterie disponible</p>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* 12. Historique complet — traits haut/bas foncés, ouverts gauche/droite */}
-            <div className="border-t-2 border-b-2 border-[#111]/40 overflow-hidden" style={{boxShadow: '0 -2px 8px rgba(212,175,55,0.15), 0 2px 8px rgba(212,175,55,0.15)'}}>
-              <div className="bg-gradient-to-br from-slate-50 to-white p-4">
-                <h3 className="text-lg font-bold text-noir">Historique complet</h3>
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  {["Kilométrage", "Vol", "Gage", "Entretien", "Importation", "Contrôle technique", "Propriétaires", "Sinistres"].map((item) => (
-                    <div key={item} className="flex items-center gap-2 text-sm font-medium text-noir">
-                      <ShieldCheck size={14} strokeWidth={2.5} className="text-emerald-600" /> {item}
-                    </div>
-                  ))}
-                </div>
-                <Link to="/historique" className="mt-4 block w-full rounded-xl bg-[#111] py-3 text-center text-sm font-bold text-white hover:bg-[#333] transition">Voir le rapport complet</Link>
-                <p className="mt-1.5 text-center text-xs text-slate-400">À partir de 2,99 €</p>
-              </div>
-            </div>
-          </div>
-
-          {/* ── 13. SERVICES DISPONIBLES — traits haut/bas foncés, ouverts gauche/droite ── */}
-          <div className="border-t-2 border-b-2 border-[#111]/40 py-5" style={{boxShadow: '0 -2px 8px rgba(212,175,55,0.15), 0 2px 8px rgba(212,175,55,0.15)'}}>
-            <h2 className="mb-4 text-center text-lg font-bold text-noir">Services disponibles</h2>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-              {[
-                { icon: Wrench, label: "Devis garage", to: "/garages" },
-                { icon: Truck, label: "Livraison", to: "/services" },
-                { icon: FileCheck, label: "Carte grise", to: "/carte-grise" },
-                { icon: Search, label: "Contrôle avant achat", to: "/services" },
-                { icon: Wrench, label: "Dépannage", to: "/services" },
-                { icon: Shield, label: "Garantie", to: "/services" },
-                { icon: TrendingUp, label: "Reprise", to: "/services" },
-                { icon: CreditCard, label: "Financement", to: "/finance" },
-                { icon: Award, label: "Expertise", to: "/services" },
-              ].map((svc) => (
-                <Link key={svc.label} to={svc.to} className="flex shrink-0 flex-col items-center text-center transition hover:scale-105" style={{ width: "80px" }}>
-                  <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/5 shadow-sm">
-                    <svc.icon size={24} strokeWidth={2} className="text-[#D4AF37]" />
-                  </div>
-                  <p className="mt-1.5 text-xs font-semibold leading-tight text-noir">{svc.label}</p>
-                </Link>
-              ))}
-            </div>
-            <Link to="/services" className="mt-4 block text-center text-sm font-bold text-[#D4AF37]">Voir tous nos services →</Link>
-          </div>
+          {/* ── 10–13. Stock officiel : qualité, état, historique et services ── */}
+          <OfficialVehicleHighlights vehicle={v} isDemo={isDemo} financingVisible={financementVisible} />
 
           {/* ── SECTION PRIX — même système que Pro/Particulier ── */}
           <div className="border-t border-slate-100 pt-4">
