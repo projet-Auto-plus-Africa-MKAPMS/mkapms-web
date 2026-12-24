@@ -11,15 +11,12 @@ import {
   X,
   Bell,
   Settings,
-  Facebook,
-  Instagram,
-  Youtube,
-  Linkedin,
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
 import DomainSelector from "./DomainSelector";
 import { Logo } from "./Logo";
+import MarketplaceFooter from "./MarketplaceFooter";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -310,108 +307,9 @@ export function NotificationsBell() {
   );
 }
 
-/* Icône TikTok (absente de lucide-react) — même style que les autres réseaux. */
-function TikTokIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M16.5 3c.3 2 1.5 3.6 3.5 3.9v2.6c-1.2.1-2.4-.2-3.5-.8v5.9c0 3.2-2.6 5.4-5.5 5.4S5.5 17.8 5.5 14.9 8 9.6 10.9 9.9v2.7c-.4-.1-.8-.2-1.2-.1-1.2.1-2.1 1.1-2 2.3.1 1.2 1.1 2.1 2.3 2 1.2-.1 2-1 2-2.2V3h2.5z" />
-    </svg>
-  );
-}
-
-/** Icône par famille de canal social configurée côté PDG (aucune marque codée en dur ailleurs). */
-const ICONE_RESEAU_LAYOUT: Record<string, React.ElementType> = {
-  video_court: TikTokIcon,
-  video_long: Youtube,
-  photo: Instagram,
-  general: Facebook,
-  pro: Linkedin,
-};
-
 function Footer() {
-  const location = useLocation();
-  const { data: legal } = trpc.meta.legal.useQuery();
-  const { data: reseauxData } = trpc.visibilityOs.reseauxPublics.useQuery(undefined, { staleTime: 300_000 });
-  const reseaux = reseauxData ?? [];
-
-  // Pas de footer Layout sur la page d'accueil (elle a son propre footer)
-  if (location.pathname === "/") return null;
-
-  return (
-    <footer className="mt-16 border-t border-slate-200 bg-white">
-      <div className="container-page pt-10 pb-4 md:pt-12 md:pb-5">
-        {/* Logo + description */}
-        <div className="mb-6 text-center">
-          <div className="flex flex-col items-center">
-            {/* Logo FERMÉ (état membre) + nom officiel + slogan officiel (images charte exactes) */}
-            <Logo variant="closed" size={44} withWordmark withSlogan />
-          </div>
-          <p className="mt-3 mx-auto max-w-md text-sm text-slate-500 text-center">
-            La marketplace automobile de référence. Achat, location et entretien — une seule
-            plateforme, pensée pour votre confiance.
-          </p>
-          {reseaux.length > 0 && (
-            <div className="mt-4 flex justify-center gap-2.5">
-              {reseaux.map((r) => {
-                const Ic = ICONE_RESEAU_LAYOUT[r.connector] ?? Facebook;
-                return (
-                  <a
-                    key={r.channelKey}
-                    href={r.url}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    aria-label={r.label}
-                    className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-500 hover:bg-[#D4AF37] hover:text-white transition"
-                  >
-                    <Ic size={16} />
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Plateforme + Aide & légal côte à côte */}
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-4 text-center md:text-left">
-          <div>
-            <h4 className="mb-3 text-sm font-bold text-slate-800">Plateforme</h4>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li><SmartLink redirKey="nav_acheter" fallback="/acheter">Acheter</SmartLink></li>
-              <li><SmartLink redirKey="nav_louer" fallback="/louer">Louer</SmartLink></li>
-              <li><SmartLink redirKey="nav_devis" fallback="/devis">Devis Garage</SmartLink></li>
-              <li><SmartLink redirKey="nav_garages" fallback="/garages">Réseau de garages</SmartLink></li>
-              <li><SmartLink redirKey="bouton_abonnements" fallback="/abonnements">Abonnements</SmartLink></li>
-              <li><SmartLink redirKey="bouton_mission" fallback="/mission">Notre Mission</SmartLink></li>
-            </ul>
-          </div>
-          <div>
-            <h4 className="mb-3 text-sm font-bold text-slate-800">Aide & légal</h4>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li><SmartLink redirKey="bouton_aide" fallback="/aide">Centre d'aide / FAQ</SmartLink></li>
-              <li><SmartLink redirKey="bouton_confiance" fallback="/confiance">Centre de confiance</SmartLink></li>
-              <li><Link to="/aide#cgv">CGV / CGU</Link></li>
-              <li><Link to="/aide#rgpd">Confidentialité (RGPD)</Link></li>
-              <li><Link to="/confidentialite">Politique de confidentialité</Link></li>
-              <li><Link to="/suppression-compte">Supprimer mon compte</Link></li>
-              <li><Link to="/aide#mentions">Mentions légales</Link></li>
-            </ul>
-          </div>
-          <div className="col-span-2 mt-2 md:col-span-2 md:mt-0 text-center md:text-left">
-            <h4 className="mb-3 text-sm font-bold text-slate-800">Contact</h4>
-            <ul className="space-y-2 text-sm text-slate-500">
-              <li>{legal?.telephone}</li>
-              <li>{legal?.email}</li>
-              <li>{legal?.siege}</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-      <div className="border-t border-slate-100 pt-3 pb-4 text-center text-xs text-slate-400">
-        © {new Date().getFullYear()} {legal?.raisonSociale} — {legal?.forme}, capital{" "}
-        {legal?.capital}. SIREN {legal?.siren} · TVA {legal?.tva}.
-      </div>
-    </footer>
-  );
+  const { pathname } = useLocation();
+  return pathname === "/" ? null : <MarketplaceFooter />;
 }
 
 function BottomNav() {

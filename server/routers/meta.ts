@@ -46,6 +46,7 @@ export const metaRouter = router({
     ape: "4520A",
     telephone: "+33 7 62 44 51 42",
     email: "mka.garageauto@gmail.com",
+    supportEmail: "mkapms.ptf@gmail.com",
     whatsapp: "+33 7 62 44 51 42",
     directeur: "M. KAS Mohamed, Président",
   })),

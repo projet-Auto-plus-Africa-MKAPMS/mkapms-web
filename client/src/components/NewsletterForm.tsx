@@ -5,6 +5,7 @@ import { trpc } from "../lib/trpc";
 interface Props {
   /** Où le formulaire est affiché — utile pour savoir d'où viennent les inscrits. */
   source?: string;
+  country?: string;
   inputClassName: string;
   buttonClassName: string;
   placeholder?: string;
@@ -16,6 +17,7 @@ interface Props {
  */
 export default function NewsletterForm({
   source = "footer",
+  country,
   inputClassName,
   buttonClassName,
   placeholder = "Votre adresse email",
@@ -34,12 +36,12 @@ export default function NewsletterForm({
       setErreur("Indiquez votre adresse email.");
       return;
     }
-    abonner.mutate({ email: email.trim(), source });
+    abonner.mutate({ email: email.trim(), source, pays: country });
   }
 
   if (abonner.isSuccess) {
     return (
-      <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+      <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
         <Check size={14} /> Inscription confirmée
       </p>
     );
@@ -50,6 +52,11 @@ export default function NewsletterForm({
       <div className="flex gap-1">
         <input
           type="email"
+          required
+          aria-label="Adresse e-mail pour la lettre MKA.P-MS"
+          autoComplete="email"
+          name="email"
+          maxLength={190}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={placeholder}
@@ -59,7 +66,7 @@ export default function NewsletterForm({
           {abonner.isPending ? "…" : "S'abonner"}
         </button>
       </div>
-      {erreur && <p className="mt-1 text-[11px] font-semibold text-red-400">{erreur}</p>}
+      {erreur && <p role="alert" className="mt-1 text-[11px] font-semibold text-red-400">{erreur}</p>}
     </form>
   );
 }

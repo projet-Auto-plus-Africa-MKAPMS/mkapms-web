@@ -116,6 +116,22 @@ function applyLanguage(langCode: string): void {
   document.cookie = `mkapms_lang=${encodeURIComponent(langCode)};path=/;max-age=${60 * 60 * 24 * 365};samesite=lax`;
 }
 
+/** Point d'entrée commun du choix explicite : le pied de page et la modale
+ * conservent le même pays au prochain chargement, contrairement à un simple
+ * changement de devise. */
+export function selectCountryManually(code: string, setCountry: (code: string) => void): boolean {
+  const country = COUNTRIES.find(c => c.code === code);
+  if (!country) return false;
+  storeCountrySelection({
+    countryCode: country.code, countryName: country.name, flag: country.flag,
+    lang: country.lang, langCode: country.langCode, currency: country.currency,
+    region: country.region, source: "manual",
+  });
+  setCountry(country.code);
+  applyLanguage(country.langCode);
+  return true;
+}
+
 /** Pays de l'appareil, sinon celui de sa langue (« fr-SN »). Rien n'est envoyé. */
 async function detectCountryCode(): Promise<string | null> {
   const pays = await import("../lib/paysAppareil").then((m) => m.paysAppareil()).catch(() => null);
@@ -172,19 +188,7 @@ export default function CountrySelectModal({ onClose }: Props) {
   }, [isSite, setCountry]);
 
   function handleSelect(country: CountryConfig) {
-    const sel: CountrySelection = {
-      countryCode: country.code,
-      countryName: country.name,
-      flag: country.flag,
-      lang: country.lang,
-      langCode: country.langCode,
-      currency: country.currency,
-      region: country.region,
-      source: "manual",
-    };
-    storeCountrySelection(sel);
-    setCountry(country.code);
-    applyLanguage(country.langCode);
+    selectCountryManually(country.code, setCountry);
     setVisible(false);
     onClose?.();
   }

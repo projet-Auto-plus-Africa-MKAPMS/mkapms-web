@@ -9,7 +9,7 @@ import {
   Briefcase, Building2, Stethoscope, BadgeCheck, CarFront, Bus, HardHat,
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
   BookOpen, Cog, Play, Bell, MessageSquare, Wallet, User,
-  Facebook, Instagram, Youtube, Linkedin, QrCode, RefreshCw, ThumbsUp,
+  QrCode, RefreshCw, ThumbsUp,
   SlidersHorizontal, ChevronUp, ShoppingBag
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -23,16 +23,7 @@ import { useCurrency } from "../lib/currency";
 import { Logo } from "../components/Logo";
 import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
-import NewsletterForm from "../components/NewsletterForm";
-
-/* Icône TikTok (absente de lucide-react) — même style que les autres réseaux. */
-function TikTokIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-      <path d="M16.5 3c.3 2 1.5 3.6 3.5 3.9v2.6c-1.2.1-2.4-.2-3.5-.8v5.9c0 3.2-2.6 5.4-5.5 5.4S5.5 17.8 5.5 14.9 8 9.6 10.9 9.9v2.7c-.4-.1-.8-.2-1.2-.1-1.2.1-2.1 1.1-2 2.3.1 1.2 1.1 2.1 2.3 2 1.2-.1 2-1 2-2.2V3h2.5z" />
-    </svg>
-  );
-}
+import MarketplaceFooter from "../components/MarketplaceFooter";
 
 /* ══════════════════════════════════════════════════════════════════════════
    PAGE D'ACCUEIL MKA.P-MS — VERSION DÉFINITIVE V1
@@ -120,15 +111,6 @@ const CATEGORIES_FILTRE = [
   { v: "moto", l: "Moto" }, { v: "scooter", l: "Scooter" }, { v: "quad", l: "Quad" }, { v: "luxe", l: "Luxe" },
 ];
 const CARBURANTS_FILTRE = ["essence", "diesel", "hybride", "electrique", "gpl", "ethanol"];
-
-/** Icône par famille de canal social configurée côté PDG (aucune marque codée en dur ailleurs). */
-const ICONE_RESEAU: Record<string, React.ElementType> = {
-  video_court: TikTokIcon,
-  video_long: Youtube,
-  photo: Instagram,
-  general: Facebook,
-  pro: Linkedin,
-};
 
 /* ── COMPOSANT SCROLL HORIZONTAL ── */
 function HScroll({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -638,8 +620,6 @@ export default function Home() {
   const { data: particuliers } = trpc.annonces.list.useQuery({ categorieAnnonce: "particulier", type: "vente", pays, limit: 10 });
   const { data: professionnelles } = trpc.annonces.list.useQuery({ categorieAnnonce: "professionnelle", pays, limit: 10 });
   const { data: motos } = trpc.annonces.list.useQuery({ famille: "moto", pays, limit: 10 });
-  const { data: reseauxData } = trpc.visibilityOs.reseauxPublics.useQuery(undefined, { staleTime: 300_000 });
-  const reseaux = reseauxData ?? [];
 
   const realOfficielles = (officielles?.items ?? []).map((a: any) => ({ ...a, badge: "MKA.P-MS OFFICIEL" }));
   const realBoostees = (boostees?.items ?? []).map((a: any) => ({ ...a, badge: "ELITE", type: "BOOSTÉ" }));
@@ -1465,264 +1445,7 @@ export default function Home() {
             </div>
           </section>
 
-          {/* ═══════════════════════════════════════════════════════════════
-              BANDE DE GARANTIES — DESKTOP UNIQUEMENT (conforme à la maquette)
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="hidden lg:block bg-[#F5F3EF] border-t border-[#E5E7EB]">
-            <div className="mx-auto max-w-[1680px] px-8 py-6 grid grid-cols-5 gap-6">
-              {[
-                { icon: Lock, t: "Paiement sécurisé", s: "Transactions 100% protégées" },
-                { icon: ThumbsUp, t: "Satisfait ou remboursé", s: "Jusqu'à 14 jours" },
-                { icon: Headphones, t: "Support client 7J/7", s: "Toujours à votre écoute" },
-                { icon: ShieldCheck, t: "Garantie incluse", s: "Jusqu'à 60 mois offerte" },
-                { icon: BadgeCheck, t: "Professionnels certifiés", s: "Partenaires de confiance" },
-              ].map((g) => (
-                <div key={g.t} className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white border border-[#D4AF37]/30">
-                    <g.icon size={18} className="text-[#D4AF37]" />
-                  </div>
-                  <div>
-                    <p className="text-[13px] font-bold text-[#111] leading-tight">{g.t}</p>
-                    <p className="text-[11px] text-[#6B7280] leading-tight">{g.s}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              FOOTER PREMIUM — DESKTOP UNIQUEMENT (conforme à la maquette validée)
-              ═══════════════════════════════════════════════════════════════ */}
-          <footer className="hidden lg:block bg-[#111] text-white">
-            <div className="mx-auto max-w-[1680px] px-8 py-12">
-              <div className="grid grid-cols-12 gap-8">
-                {/* Marque + slogan + réseaux sociaux */}
-                <div className="col-span-4">
-                  <div className="mb-3">
-                    <Logo variant="closed" size={44} withWordmark />
-                  </div>
-                  <p className="text-[12px] uppercase tracking-wider text-[#D4AF37] font-bold">La marketplace automobile de confiance</p>
-                  <p className="mt-2 text-[13px] text-white/60 leading-relaxed max-w-sm">
-                    Achetez, vendez, louez, réparez et entretenez votre véhicule en toute confiance, partout, à tout moment.
-                  </p>
-                  {reseaux.length > 0 && (
-                    <div className="mt-4 flex gap-2.5">
-                      {reseaux.map((r) => {
-                        const Ic = ICONE_RESEAU[r.connector] ?? Facebook;
-                        return (
-                          <a
-                            key={r.channelKey}
-                            href={r.url}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            aria-label={r.label}
-                            className="grid h-9 w-9 place-items-center rounded-full bg-white/10 text-white/70 hover:bg-[#D4AF37] hover:text-white transition"
-                          >
-                            <Ic size={16} />
-                          </a>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Explorer */}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-[#D4AF37] font-bold mb-3">Explorer</p>
-                  {[
-                    { label: "Acheter", to: "/acheter" },
-                    { label: "Vendre", to: "/vendre" },
-                    { label: "Louer", to: "/louer" },
-                    { label: "Réparer / Garage", to: "/devis" },
-                    { label: "Finance+", to: "/finance" },
-                    { label: "Services", to: "/demarches" },
-                  ].map((l) => (
-                    <Link key={l.label} to={l.to} className="block text-[13px] text-white/60 hover:text-white py-1">{l.label}</Link>
-                  ))}
-                </div>
-
-                {/* Aide & support */}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-[#D4AF37] font-bold mb-3">Aide &amp; Support</p>
-                  {[
-                    { label: "Centre d'aide", to: "/aide" },
-                    { label: "FAQ", to: "/aide" },
-                    { label: "Contact", to: "/aide" },
-                    { label: "Conditions générales", to: "/aide" },
-                    { label: "Politique de confidentialité", to: "/aide" },
-                  ].map((l) => (
-                    <Link key={l.label} to={l.to} className="block text-[13px] text-white/60 hover:text-white py-1">{l.label}</Link>
-                  ))}
-                </div>
-
-                {/* Compte */}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-[#D4AF37] font-bold mb-3">Compte</p>
-                  {[
-                    { label: "Mon compte", to: "/compte" },
-                    { label: "Mes annonces", to: "/compte" },
-                    { label: "Mes réservations", to: "/compte" },
-                    { label: "Mes paiements", to: "/compte" },
-                    { label: "Mes favoris", to: "/favoris" },
-                  ].map((l) => (
-                    <Link key={l.label} to={l.to} className="block text-[13px] text-white/60 hover:text-white py-1">{l.label}</Link>
-                  ))}
-                </div>
-
-                {/* Téléchargez l'application */}
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wider text-[#D4AF37] font-bold mb-3">Téléchargez l'application</p>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 cursor-pointer hover:bg-white/20 transition">
-                      <Play size={16} className="text-white/70" />
-                      <div>
-                        <p className="text-[8px] text-white/50 uppercase">Disponible sur</p>
-                        <p className="text-[13px] font-bold">App Store</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 cursor-pointer hover:bg-white/20 transition">
-                      <Play size={16} className="text-white/70" />
-                      <div>
-                        <p className="text-[8px] text-white/50 uppercase">Disponible sur</p>
-                        <p className="text-[13px] font-bold">Google Play</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 pt-1">
-                      <QrCode size={40} className="text-white/70" />
-                      <p className="text-[10px] text-white/40 leading-tight">Scannez pour<br/>télécharger l'app</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Newsletter */}
-              <div className="mt-10 rounded-2xl bg-white/[0.04] border border-white/10 px-6 py-5 flex items-center justify-between gap-6">
-                <div>
-                  <p className="text-[14px] font-bold text-white">Restez informé</p>
-                  <p className="text-[12px] text-white/50">Recevez nos meilleures offres et nouveautés</p>
-                </div>
-                <div className="w-full max-w-md">
-                  <NewsletterForm
-                    source="footer_desktop"
-                    inputClassName="flex-1 rounded-lg bg-white/10 border border-white/20 px-4 py-2.5 text-[13px] text-white placeholder-white/40 outline-none focus:border-[#D4AF37]"
-                    buttonClassName="rounded-lg bg-[#D4AF37] px-5 py-2.5 text-[13px] font-bold text-white hover:bg-[#c9a430] transition disabled:opacity-60"
-                  />
-                </div>
-              </div>
-
-              {/* Bande des pays */}
-              <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center gap-x-5 gap-y-2">
-                {[
-                  { f: "🇫🇷", n: "France" }, { f: "🇧🇪", n: "Belgique" }, { f: "🇨🇭", n: "Suisse" },
-                  { f: "🇲🇦", n: "Maroc" }, { f: "🇩🇿", n: "Algérie" }, { f: "🇨🇦", n: "Canada" },
-                  { f: "🇸🇳", n: "Sénégal" }, { f: "🇨🇮", n: "Côte d'Ivoire" }, { f: "🇨🇲", n: "Cameroun" },
-                ].map((c) => (
-                  <span key={c.n} className="flex items-center gap-1.5 text-[12px] text-white/60">
-                    <span className="text-base leading-none">{c.f}</span> {c.n}
-                  </span>
-                ))}
-                <Link to="/international/multi-pays" className="flex items-center gap-1.5 text-[12px] font-semibold text-[#D4AF37] hover:underline">
-                  <Globe size={14} /> Tous les pays
-                </Link>
-              </div>
-
-              {/* Copyright */}
-              <div className="mt-6 flex items-center justify-between text-[11px] text-white/40">
-                <p>La plateforme s'adapte automatiquement à votre pays, langue et devise.</p>
-                <p>© {new Date().getFullYear()} MKA.P-MS — Tous droits réservés.</p>
-              </div>
-            </div>
-          </footer>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 16 — FOOTER MOBILE/TABLETTE (inchangé)
-              ═══════════════════════════════════════════════════════════════ */}
-          <footer className="lg:hidden bg-[#111] text-white">
-            <div className="max-w-5xl xl:max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 py-8 md:py-12">
-              <div className="grid grid-cols-2 md:grid-cols-5 gap-6">
-                {/* Newsletter */}
-                <div className="col-span-2 md:col-span-1">
-                  <p className="text-[10px] uppercase tracking-wider text-[#D4AF37] font-bold">RESTEZ INFORMÉ</p>
-                  <p className="text-xs text-white/60 mt-1">Recevez nos meilleures offres</p>
-                  <div className="mt-2">
-                    <NewsletterForm
-                      source="footer_mobile"
-                      placeholder="Votre email"
-                      inputClassName="flex-1 rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-xs text-white placeholder-white/40 outline-none"
-                      buttonClassName="rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-bold text-white disabled:opacity-60"
-                    />
-                  </div>
-                </div>
-                {/* Logo — Version FERMÉE (Version 1 – Terre / Unité) : bloc interne du footer */}
-                <div>
-                  <img src="/logo-closed.png" alt="MKA.P-MS" className="h-10 w-auto mb-1" draggable={false} />
-                  <p className="text-[9px] text-white/50 uppercase tracking-wider mt-0.5">LA MARKETPLACE AUTOMOBILE</p>
-                  {reseaux.length > 0 && (
-                    <div className="flex gap-2 mt-3">
-                      {reseaux.map((r) => {
-                        const Ic = ICONE_RESEAU[r.connector] ?? Facebook;
-                        return (
-                          <a
-                            key={r.channelKey}
-                            href={r.url}
-                            target="_blank"
-                            rel="noreferrer noopener"
-                            aria-label={r.label}
-                            className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white/60 hover:bg-[#D4AF37]/20 hover:text-white transition"
-                          >
-                            <Ic size={14} />
-                          </a>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-                {/* Explorer */}
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-[#D4AF37] font-bold mb-2">EXPLORER</p>
-                  {[
-                    { label: "Acheter", to: "/acheter" },
-                    { label: "Vendre", to: "/vendre" },
-                    { label: "Louer", to: "/louer" },
-                    { label: "Réparer / Garage", to: "/devis" },
-                    { label: "Finance+", to: "/finance" },
-                    { label: "Services", to: "/demarches" },
-                  ].map((l) => (
-                    <Link key={l.label} to={l.to} className="block text-xs text-white/60 hover:text-white py-0.5">{l.label}</Link>
-                  ))}
-                </div>
-                {/* Aide */}
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-[#D4AF37] font-bold mb-2">AIDE & SUPPORT</p>
-                  {[
-                    { label: "Centre d'aide", to: "/aide" },
-                    { label: "Contact", to: "/aide" },
-                    { label: "Conditions générales", to: "/aide" },
-                    { label: "Politique de confidentialité", to: "/aide" },
-                  ].map((l) => (
-                    <Link key={l.label} to={l.to} className="block text-xs text-white/60 hover:text-white py-0.5">{l.label}</Link>
-                  ))}
-                </div>
-                {/* App */}
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-[#D4AF37] font-bold mb-2">TÉLÉCHARGEZ L'APPLICATION</p>
-                  <div className="space-y-2">
-                    <div className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white/80 cursor-pointer hover:bg-white/20 transition">
-                      <p className="text-[8px] text-white/50">Disponible sur</p>
-                      <p className="font-bold">App Store</p>
-                    </div>
-                    <div className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white/80 cursor-pointer hover:bg-white/20 transition">
-                      <p className="text-[8px] text-white/50">DISPONIBLE SUR</p>
-                      <p className="font-bold">Google Play</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="mt-8 pt-4 border-t border-white/10 text-center">
-                <p className="text-[10px] text-white/40">© {new Date().getFullYear()} MKA.P-MS — Tous droits réservés.</p>
-              </div>
-            </div>
-          </footer>
+          <MarketplaceFooter home />
 
         </main>
 
