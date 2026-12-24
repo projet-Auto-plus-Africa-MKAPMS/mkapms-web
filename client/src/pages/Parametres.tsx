@@ -23,7 +23,6 @@ type SubPage =
   | "confidentialite"
   | "cookies"
   | "coaching"
-  | "faq"
   | "classement"
   | "charte-cookies"
   | "password"
@@ -584,55 +583,6 @@ function CoachingPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-// ─── Sous-page : FAQ ──────────────────────────────────────────────────────────
-function FAQPage({ onBack }: { onBack: () => void }) {
-  const [open, setOpen] = useState<number | null>(null);
-  const contact = trpc.meta.legal.useQuery().data?.email ?? "l'adresse indiquée dans les mentions légales";
-
-  const faqs = [
-    { q: "Comment déposer une annonce ?", a: "Cliquez sur 'Publier' en bas de l'écran, choisissez votre catégorie (vente, location, pièces…), remplissez les informations et publiez. Votre annonce sera visible immédiatement après validation." },
-    { q: "Comment contacter un vendeur ?", a: "Sur la page d'une annonce, cliquez sur 'Contacter' ou 'Envoyer un message'. Vous pouvez aussi appeler directement si le vendeur a activé l'affichage de son numéro." },
-    { q: "Comment fonctionne l'abonnement Pro ?", a: "L'abonnement Pro vous donne accès à des fonctionnalités avancées : annonces en vedette, statistiques détaillées, badge vérifié, accès au wallet et bien plus. Rendez-vous dans 'Abonnements' pour voir les offres." },
-    { q: "Comment récupérer mon argent (Wallet) ?", a: "Dans l'onglet Wallet de votre compte, vous pouvez programmer un virement automatique (hebdomadaire ou mensuel) ou effectuer un virement manuel à tout moment vers votre compte bancaire." },
-    { q: "Mon compte a été suspendu, que faire ?", a: `Contactez notre support via la messagerie ou par email à ${contact} en indiquant votre identifiant. Notre équipe traitera votre demande sous 24h.` },
-    { q: "Comment signaler une annonce frauduleuse ?", a: "Sur la page de l'annonce, appuyez sur les 3 points (⋮) puis 'Signaler'. Précisez le motif et notre équipe de modération interviendra rapidement." },
-    { q: "Puis-je utiliser MKA.P-MS depuis l'étranger ?", a: "Oui, la plateforme est accessible partout dans le monde. Les annonces peuvent être filtrées par pays et ville. Les paiements sont disponibles dans plusieurs devises." },
-    { q: "Comment vérifier mon compte ?", a: "Après votre inscription, un email de vérification vous est envoyé. Cliquez sur le lien dans cet email. Une fois vérifié, un badge vert apparaît sur votre profil." },
-  ];
-
-  return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Centre d'aide / FAQ" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-5 space-y-3">
-        {faqs.map((f, i) => (
-          <div key={i} className="bg-white rounded-2xl shadow-sm overflow-hidden">
-            <button
-              onClick={() => setOpen(open === i ? null : i)}
-              className="w-full flex items-center justify-between px-4 py-3.5 text-left"
-            >
-              <span className="text-sm font-semibold text-slate-800 pr-4">{f.q}</span>
-              {open === i ? <ChevronUp size={16} className="shrink-0 text-slate-400" /> : <ChevronDown size={16} className="shrink-0 text-slate-400" />}
-            </button>
-            {open === i && (
-              <div className="px-4 pb-4">
-                <p className="text-sm text-slate-600 leading-relaxed">{f.a}</p>
-              </div>
-            )}
-          </div>
-        ))}
-
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-          <MessageSquare size={18} className="text-amber-600 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm font-bold text-amber-800">Vous n'avez pas trouvé votre réponse ?</p>
-            <p className="text-xs text-amber-600 mt-1">Contactez notre support directement via la messagerie de la plateforme ou à <strong className="break-words">{contact}</strong></p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─── Sous-page : Classement ───────────────────────────────────────────────────
 function ClassementPage({ onBack }: { onBack: () => void }) {
   return (
@@ -964,7 +914,6 @@ export default function Parametres() {
   if (subPage === "notifications") return <NotificationsPage onBack={() => setSubPage(null)} />;
   if (subPage === "confidentialite") return <ConfidentialitePage onBack={() => setSubPage(null)} />;
   if (subPage === "coaching") return <CoachingPage onBack={() => setSubPage(null)} />;
-  if (subPage === "faq") return <FAQPage onBack={() => setSubPage(null)} />;
   if (subPage === "classement") return <ClassementPage onBack={() => setSubPage(null)} />;
   if (subPage === "charte-cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
   if (subPage === "cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
@@ -1162,7 +1111,7 @@ export default function Parametres() {
             sublabel="Réponses aux questions fréquentes"
             iconBg="bg-sky-50"
             iconColor="text-sky-600"
-            onClick={() => setSubPage("faq")}
+            to="/aide"
           />
         </SettingsCard>
 

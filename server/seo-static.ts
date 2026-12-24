@@ -17,6 +17,11 @@ export interface StaticSeo {
 
 /** Clé = chemin exact (sans query). */
 export const STATIC_SEO: Record<string, StaticSeo> = {
+  "/aide": {
+    title: "Centre d’aide automobile international : assistance, guides et réclamations",
+    description: "Trouvez les réponses sur les annonces, locations, garages, pièces, démarches, dépannage, paiements et sécurité. Contactez l’assistance MKA.P-MS et suivez votre dossier.",
+    keywords: "centre aide automobile, support client automobile, assistance, réclamation automobile, suivi demande, aide compte, paiement, pièces, démarches, garage",
+  },
   "/demarches": {title:"Démarches automobiles : immatriculation, cession, importation",description:"Préparez vos démarches automobiles par pays, du changement de titulaire au duplicata ou à l’importation. Suivez vos demandes enregistrées sur MKA.P-MS.",keywords:"démarches automobile, certificat immatriculation, carte grise, cession, duplicata, véhicule importé"},
   "/demarches/duplicata-demarche": {title:"Duplicata du certificat d’immatriculation",description:"Perte, vol ou détérioration : choisissez la juridiction et préparez une demande de remplacement du titre."},
   "/demarches/w-w-garage": {title:"Certificat W garage et autorisation professionnelle",description:"Préparez une demande de certificat W garage en France ou d’orientation vers une autorisation professionnelle automobile dans le pays concerné."},

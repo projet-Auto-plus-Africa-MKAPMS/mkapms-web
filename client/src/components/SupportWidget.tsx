@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { Mail, X, Send } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -62,7 +63,7 @@ export default function SupportWidget() {
                 </span>
                 <div>
                   <p className="text-sm font-bold text-slate-800">Contacter MKA.P-MS</p>
-                  <p className="text-[11px] text-slate-400">Notre équipe vous répond rapidement</p>
+                  <p className="text-[11px] text-slate-500">Assistance et suivi des demandes</p>
                 </div>
               </div>
               <button
@@ -75,6 +76,7 @@ export default function SupportWidget() {
             </div>
 
             <div className="flex-1 overflow-auto px-4 py-3">
+              <Link to="/aide" onClick={()=>setOpen(false)} className="mb-4 block rounded-lg bg-slate-50 p-3 text-sm font-bold text-slate-800 underline">Ouvrir le centre d’aide complet</Link>
               {user && myTickets.data && myTickets.data.length > 0 && (
                 <div className="mb-4 space-y-3">
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-400">
@@ -141,9 +143,10 @@ export default function SupportWidget() {
                 />
                 {sent && (
                   <p className="rounded-lg bg-green-50 px-3 py-2 text-xs font-medium text-green-700">
-                    Message envoyé ! Notre équipe vous répondra rapidement.
+                    Demande enregistrée. Retrouvez les demandes de votre compte dans le centre d’aide.
                   </p>
                 )}
+                {submit.isError && <p role="alert" className="text-xs text-red-700">Enregistrement non confirmé. Vérifiez le message et réessayez.</p>}
                 <button
                   type="submit"
                   disabled={submit.isPending}
