@@ -1,273 +1,132 @@
-/**
- * « Devenir partenaire MKA.P-MS » (point 36) — vraie entrée commerciale.
- *
- * La page était un module vide alors qu'elle est liée depuis l'accueil et le
- * portail Pro. Elle enregistre maintenant une candidature réelle : métier,
- * pays, ville, zone d'intervention, services couverts et contact.
- *
- * Rien n'est accordé automatiquement : la candidature part en examen, et
- * l'écran le dit clairement plutôt que d'afficher un « bienvenue partenaire ».
+/** Candidature publique : un moteur unique, un dossier adapté au métier.
+ * Les détails métier sont persistés dans partner_applications.details.
+ * Le dépôt reste distinct de l'activation d'un partenariat.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
-import { ChevronLeft, Handshake, Check, Loader2 } from "lucide-react";
+import { ChevronLeft, Handshake, Check, Loader2, ClipboardList, MapPin, ArrowRight } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { PARTNER_JOURNEYS, partnerJourney } from "@shared/partner-journeys";
+import PartnerPhotoCredits from "./PartnerPhotoCredits";
+
+const fieldClass = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-[#07182c]";
+const sectionClass = "rounded-xl bg-white border border-slate-200 p-4 md:p-6";
+const labelClass = "block text-sm font-semibold text-[#07182c] mb-1.5";
 
 export default function InscriptionPartenaire() {
-  const [searchParams] = useSearchParams();
-  const profile = searchParams.get("profil") ?? "";
-  const profileProfession: Record<string, string> = {
-    "fournisseur": "pieces",
-    "controle": "controle_technique",
-    "depannage": "depannage",
-    "transporteur": "transport_livraison",
-    "vendeur-vehicules": "vendeur",
-    "pieces-automobiles": "pieces",
-    "service-automobile": "garage",
-    "location-mobilite": "loueur",
-  };
-  const professions = trpc.proPortal.professions.useQuery(undefined);
-  const countries = trpc.proPortal.countries.useQuery();
-  const services = trpc.partnerEngine.services.useQuery();
-  const apply = trpc.partnerEngine.candidater.useMutation();
+ const [params] = useSearchParams();
+ const initial = params.get("metier") || params.get("profil") || "";
+ const paramsKey = initial;
+ const trajet = useLocation().state?.trajet;
+ return <PartnerApplication key={paramsKey} initial={initial} trajet={typeof trajet==="string"?trajet:undefined}/>;
+}
 
-  const [companyName, setCompanyName] = useState("");
-  const [profession, setProfession] = useState("");
-  const [countryCode, setCountryCode] = useState("");
+function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
+ const professions = trpc.proPortal.professions.useQuery(undefined);
+ const countries = trpc.proPortal.countries.useQuery();
+ const services = trpc.partnerEngine.services.useQuery();
+ const apply = trpc.partnerEngine.candidater.useMutation();
+ const [profession,setProfession] = useState(partnerJourney(initial)?.code ?? (initial==="orientation"?"":initial));
+ const journey = partnerJourney(profession);
+ const validProfession = PARTNER_JOURNEYS.some(j=>j.code===profession) || !!professions.data?.some(p=>p.code===profession);
+ const extraProfessions = (professions.data??[]).filter(p=>!PARTNER_JOURNEYS.some(j=>j.code===p.code));
+ const [companyName,setCompanyName] = useState("");
+ const [countryCode,setCountryCode] = useState("");
+ const [city,setCity] = useState("");
+ const [zoneRadiusKm,setZoneRadiusKm] = useState(30);
+ const [selected,setSelected] = useState<string[]>([]);
+ const [activities,setActivities] = useState<string[]>([]);
+ const [answers,setAnswers] = useState<Record<string,string>>({});
+ const [contactName,setContactName] = useState("");
+ const [contactEmail,setContactEmail] = useState("");
+ const [contactPhone,setContactPhone] = useState("");
+ const [message,setMessage] = useState("");
+ const requirements=trpc.proPortal.requirements.useQuery({professionCode:profession,countryCode},{enabled:!!countryCode&&!!professions.data?.some(p=>p.code===profession)});
+ const serviceList=(services.data??[]).filter(s=>profession&&s.professions.includes(profession));
+ const hasContact=contactEmail.trim().length>=5||contactPhone.trim().length>=6;
+ const canSubmit=companyName.trim().length>=2&&validProfession&&!!countries.data?.some(c=>c.code===countryCode)&&hasContact&&(!journey||activities.length>0)&&(!journey?.local||city.trim().length>=2)&&!apply.isPending;
+ function changeProfession(code:string) {
+   setProfession(code);setSelected([]);setActivities([]);setAnswers({});
+ }
+ function toggle<T>(value:T,list:T[],setter:(v:T[])=>void){setter(list.includes(value)?list.filter(x=>x!==value):[...list,value]);}
+ function submit(e:React.FormEvent<HTMLFormElement>) {
+   e.preventDefault();
+   if(!canSubmit)return;
+   const details = journey?{
+     parcours:journey.profile, activitesDeclarees:activities,
+     ...Object.fromEntries(journey.questions.map(([key])=>[key,(answers[key]??(key==="trajets"&&profession==="transport_livraison"?trajet?.slice(0,500):"")??"").trim()]).filter(([,v])=>v)),
+   }:undefined;
+   apply.mutate({
+     companyName:companyName.trim(), profession,countryCode,city:city.trim()||undefined,
+     zoneRadiusKm:journey?.local||!journey?zoneRadiusKm:undefined,
+     services:selected.filter(code=>serviceList.some(s=>s.code===code)),
+     contactName:contactName.trim()||undefined,contactEmail:contactEmail.trim()||undefined,
+     contactPhone:contactPhone.trim()||undefined,message:message.trim()||undefined,details,
+   });
+ }
+ if(apply.data) return <div className="min-h-screen bg-[#F5F3EF] pb-24"><div className="bg-[#07182c] px-4 py-8"><h1 className="text-xl font-black text-white flex items-center gap-2"><Handshake size={22} className="text-[#edc16c]"/> Candidature enregistrée</h1></div><div className="max-w-3xl mx-auto p-4"><div className={sectionClass}><div className="flex items-center gap-2 text-[#07182c] font-bold"><Check size={18} className="text-green-600"/> Référence {apply.data.reference}</div><p className="mt-2 text-sm text-slate-600">{apply.data.suite}</p><Link to="/partenaires" className="mt-4 inline-block rounded-lg bg-[#07182c] px-4 py-3 text-sm font-bold text-[#edc16c]">Retour aux partenaires</Link></div></div></div>;
 
-  const [city, setCity] = useState("");
-  const [zoneRadiusKm, setZoneRadiusKm] = useState(30);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [contactName, setContactName] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
-  const trajet = useLocation().state?.trajet;
-  const [message, setMessage] = useState(profile === "transporteur" && typeof trajet === "string" ? trajet.slice(0,250) : "");
-  const hasContact = contactEmail.trim().length >= 5 || contactPhone.trim().length >= 6;
-
-  useEffect(() => {
-    const suggested = profileProfession[profile];
-    if (suggested && !profession && professions.data?.some((p) => p.code === suggested)) {
-      setProfession(suggested);
-    }
-  }, [profile, profession, professions.data]);
-
-  /** Services proposés en priorité : ceux que le métier choisi sait couvrir. */
-  const serviceList = (services.data ?? []).filter(
-    (s) => profession === "" || s.professions.includes(profession),
-  );
-
-  const canSubmit =
-    companyName.trim().length >= 2 && profession !== "" && countryCode !== "" && hasContact && !apply.isPending;
-
-  function toggle(code: string) {
-    setSelected((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
-  }
-
-  if (apply.data) {
-    return (
-      <div className="min-h-screen bg-[#F5F3EF] pb-24">
-        <div className="bg-[#111] px-4 pt-6 pb-5">
-          <h1 className="text-xl font-black text-white flex items-center gap-2">
-            <Handshake size={20} className="text-[#D4AF37]" /> Candidature enregistrée
-          </h1>
-        </div>
-        <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-5">
-          <div className="flex items-center gap-2 text-[#111] font-bold">
-            <Check size={18} className="text-green-600" /> Référence {apply.data.reference}
-          </div>
-          <p className="mt-2 text-sm text-[#4B5563]">{apply.data.suite}</p>
-          <Link
-            to="/partenaires"
-            className="mt-4 inline-block rounded-lg bg-[#111] px-4 py-2 text-sm font-bold text-[#D4AF37]"
-          >
-            Retour aux partenaires
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/partenaires" className="flex items-center gap-1 text-sm text-white/60 mb-2">
-          <ChevronLeft size={14} /> Partenaires
-        </Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2">
-          <Handshake size={20} className="text-[#D4AF37]" /> Devenir partenaire MKA.P-MS
-        </h1>
-        <p className="mt-1 text-[12px] text-white/70">
-          Recevez les demandes des clients de votre zone. Chaque candidature est examinée par notre équipe.
-        </p>
-      </div>
-
-      <div className="mx-4 mt-4 space-y-4">
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111] mb-3">Votre entreprise</h2>
-          <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Raison sociale</label>
-          <input
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-            placeholder="Ex. Garage Diallo SARL"
-          />
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mt-3 mb-1">Métier</label>
-          <select
-            value={profession}
-            onChange={(e) => {
-              setProfession(e.target.value);
-              setSelected([]);
-            }}
-            className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm bg-white"
-          >
-            <option value="">Choisir un métier…</option>
-            {(professions.data ?? []).map((p) => (
-              <option key={p.code} value={p.code}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-
-          <div className="grid grid-cols-2 gap-3 mt-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Pays</label>
-              <select
-                value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm bg-white"
-              >
-                <option value="">Choisir un pays…</option>
-                {(countries.data ?? []).map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Ville</label>
-              <input
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                placeholder="Ex. Lyon"
-              />
-            </div>
-          </div>
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mt-3 mb-1">
-            Zone d'intervention : {zoneRadiusKm} km autour de votre ville
-          </label>
-          <input
-            type="range"
-            min={5}
-            max={200}
-            step={5}
-            value={zoneRadiusKm}
-            onChange={(e) => setZoneRadiusKm(Number(e.target.value))}
-            className="w-full"
-          />
-        </section>
-
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111]">Services que vous couvrez</h2>
-          <p className="text-[11px] text-[#6B7280] mb-3">
-            Ce sont ces services, et votre zone, qui déterminent les demandes qui vous seront transmises.
-          </p>
-          {services.isLoading && (
-            <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-              <Loader2 size={14} className="animate-spin" /> Chargement…
-            </div>
-          )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {serviceList.map((s) => (
-              <button
-                key={s.code}
-                type="button"
-                onClick={() => toggle(s.code)}
-                className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition ${
-                  selected.includes(s.code)
-                    ? "border-[#D4AF37] bg-[#FFFDF5] ring-2 ring-[#D4AF37]/30 font-bold"
-                    : "border-[#E5E7EB] bg-white"
-                }`}
-              >
-                {s.label}
-                {selected.includes(s.code) && <Check size={14} className="text-[#D4AF37]" />}
-              </button>
-            ))}
-          </div>
-          {profession !== "" && serviceList.length === 0 && (
-            <p className="text-[12px] text-[#6B7280]">
-              Aucun service partenaire n'est encore rattaché à ce métier : votre candidature sera examinée manuellement.
-            </p>
-          )}
-        </section>
-
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111] mb-3">Votre contact</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-              placeholder="Nom du responsable"
-            />
-            <input
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-              placeholder="Email"
-              type="email"
-            />
-            <input
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-              placeholder="Téléphone"
-            />
-          </div>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="mt-3 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-            rows={3}
-            placeholder="Présentez votre activité (optionnel)"
-          />
-        </section>
-
-        {apply.error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
-            {apply.error.message}
-          </div>
-        )}
-
-        <button
-          type="button"
-          disabled={!canSubmit}
-          onClick={() =>
-            apply.mutate({
-              companyName: companyName.trim(),
-              profession,
-              countryCode,
-              city: city.trim() || undefined,
-              zoneRadiusKm,
-              services: selected,
-              contactName: contactName.trim() || undefined,
-              contactEmail: contactEmail.trim() || undefined,
-              contactPhone: contactPhone.trim() || undefined,
-              message: message.trim() || undefined,
-            })
-          }
-          className="w-full rounded-xl bg-[#111] px-4 py-3 text-sm font-black text-[#D4AF37] disabled:opacity-40"
-        >
-          {apply.isPending ? "Envoi…" : "Envoyer ma candidature"}
-        </button>
-        <p className="text-[11px] text-[#6B7280] text-center">
-          Aucun paiement n'est demandé à cette étape. Votre dossier est examiné avant toute activation.
-        </p>
-      </div>
-    </div>
-  );
+ return <div className="min-h-screen bg-[#F5F3EF] text-[#07182c] pb-24">
+  <header className="bg-[#07182c] bg-cover bg-center text-white px-4 py-9 md:py-16" style={{backgroundImage:`linear-gradient(90deg,#07182cf2,#07182c88),url(${journey?.photo??"/b2b-pro/partenaires.webp"})`}}>
+   <div className="max-w-5xl mx-auto"><Link to="/partenaires" className="inline-flex items-center gap-1 text-sm text-white/85"><ChevronLeft size={17}/> Tous les métiers</Link>
+   <p className="mt-5 text-xs font-bold tracking-widest uppercase text-[#edc16c]">Candidature professionnelle • Réseau international</p>
+   <h1 className="mt-2 text-3xl md:text-5xl font-black">{journey?.label??"Devenir partenaire MKA.P-MS"}</h1>
+   <p className="mt-4 max-w-2xl text-sm md:text-base leading-relaxed text-white/95">{journey?.intro??"Présentez votre entreprise, votre périmètre et les prestations que vous proposez. Chaque dossier est examiné selon le métier et le pays."}</p>
+   <a href="#candidature" className="mt-5 inline-flex rounded-lg bg-[#edc16c] px-4 py-3 text-sm text-[#07182c] font-bold">Présenter mon activité <ArrowRight className="ml-2" size={18}/></a></div>
+  </header>
+  <div className="max-w-5xl mx-auto px-4 pt-6 grid lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-5">
+   <form id="candidature" onSubmit={submit} className="space-y-4 scroll-mt-32">
+    <section className={sectionClass}>
+     <p className="uppercase text-xs tracking-widest font-bold text-[#825507]">01 · Votre entreprise</p>
+     <h2 className="text-xl font-black mt-2 mb-4">Identité et implantation</h2>
+     <label className={labelClass} htmlFor="partner-profession">Métier</label>
+     <select id="partner-profession" value={validProfession?profession:""} onChange={e=>changeProfession(e.target.value)} required className={fieldClass}>
+      <option value="">Choisir un métier…</option>
+      <optgroup label="Métiers du réseau">{PARTNER_JOURNEYS.map(j=><option key={j.code} value={j.code}>{j.label}</option>)}</optgroup>
+      {extraProfessions.length>0&&<optgroup label="Autres métiers professionnels">{extraProfessions.map(p=><option key={p.code} value={p.code}>{p.label}</option>)}</optgroup>}
+     </select>
+     <label className={labelClass+" mt-4"} htmlFor="partner-company">Raison sociale / nom de l’établissement</label>
+     <input id="partner-company" value={companyName} onChange={e=>setCompanyName(e.target.value)} required minLength={2} maxLength={180} className={fieldClass} placeholder="Nom de votre entreprise"/>
+     <div className="grid sm:grid-cols-2 gap-3 mt-4">
+      <div><label className={labelClass} htmlFor="partner-country">Pays d’établissement</label><select required id="partner-country" value={countryCode} onChange={e=>setCountryCode(e.target.value)} className={fieldClass}><option value="">Choisir un pays…</option>{(countries.data??[]).map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></div>
+      <div><label className={labelClass} htmlFor="partner-city">Ville{journey?.local?"":" (facultatif)"}</label><input id="partner-city" value={city} onChange={e=>setCity(e.target.value)} required={journey?.local} maxLength={120} className={fieldClass} placeholder="Ville ou commune"/></div>
+     </div>
+     {countries.isLoading&&<p className="text-sm text-slate-600 mt-2">Chargement des pays…</p>}
+     {countries.isError&&<p role="alert" className="text-sm text-red-700 mt-2">Impossible de charger les pays ouverts. Réessayez avant d’envoyer.</p>}
+     <p className="text-xs text-slate-600 mt-2">Seuls les pays ouverts au réseau professionnel sont proposés. Les conditions de service restent propres à chaque territoire.</p>
+     {(journey?.local||!journey)&&<div className="mt-4"><label className={labelClass} htmlFor="partner-radius"><MapPin className="inline mr-1" size={16}/> Rayon d’intervention : {zoneRadiusKm} km</label><input id="partner-radius" type="range" min={5} max={500} step={5} value={zoneRadiusKm} onChange={e=>setZoneRadiusKm(Number(e.target.value))} className="w-full"/><p className="text-xs text-slate-600">Autour de votre ville. Précisez les zones particulières dans votre dossier.</p></div>}
+    </section>
+    <section className={sectionClass}>
+     <p className="uppercase text-xs tracking-widest font-bold text-[#825507]">02 · Votre activité</p>
+     <h2 className="text-xl font-black mt-2">{journey?journey.label:"Services que vous couvrez"}</h2>
+     {journey&&<>
+      <fieldset className="mt-4"><legend className="font-semibold text-sm mb-2">Prestations proposées (au moins une)</legend><div className="grid sm:grid-cols-2 gap-2">{journey.activities.map(a=><label key={a} className="flex gap-2 items-start rounded-lg border border-slate-200 p-3 text-sm cursor-pointer"><input type="checkbox" checked={activities.includes(a)} onChange={()=>toggle(a,activities,setActivities)} className="mt-0.5 accent-[#825507]"/>{a}</label>)}</div></fieldset>
+      <div className="mt-5 space-y-4">{journey.questions.map(([key,label,placeholder])=><div key={key}><label className={labelClass} htmlFor={"partner-"+key}>{label} <span className="text-slate-500 font-normal">(facultatif)</span></label><textarea id={"partner-"+key} rows={2} maxLength={500} value={answers[key]??(key==="trajets"&&profession==="transport_livraison"?trajet?.slice(0,500):"")??""} onChange={e=>setAnswers(prev=>({...prev,[key]:e.target.value}))} className={fieldClass} placeholder={placeholder}/></div>)}</div>
+     </>}
+     {services.isLoading&&<div className="flex items-center gap-2 mt-4 text-sm text-slate-600"><Loader2 size={15} className="animate-spin"/> Chargement des services du réseau…</div>}
+     {serviceList.length>0&&<fieldset className="mt-5"><legend className="font-semibold text-sm mb-2">Services du réseau demandés</legend><p className="text-xs text-slate-600 mb-2">Cochez les services pour lesquels vous souhaitez être étudié. Cela ne les active pas.</p><div className="grid sm:grid-cols-2 gap-2">{serviceList.map(s=><label key={s.code} className="flex gap-2 items-start rounded-lg border border-slate-200 p-3 text-sm cursor-pointer"><input type="checkbox" checked={selected.includes(s.code)} onChange={()=>toggle(s.code,selected,setSelected)} className="mt-0.5 accent-[#825507]"/>{s.label}</label>)}</div></fieldset>}
+     {validProfession&&serviceList.length===0&&!services.isLoading&&<p className="mt-4 rounded-lg bg-[#f7f3e7] px-3 py-3 text-sm">Votre activité est étudiée manuellement. Aucun service du réseau n’est attribué automatiquement.</p>}
+    </section>
+    <section className={sectionClass}>
+     <p className="uppercase text-xs tracking-widest font-bold text-[#825507]">03 · Contact</p>
+     <h2 className="text-xl font-black mt-2 mb-4">Coordonnées et précisions</h2>
+     <div className="space-y-4">
+      <div><label className={labelClass} htmlFor="partner-name">Nom du responsable</label><input id="partner-name" value={contactName} onChange={e=>setContactName(e.target.value)} maxLength={160} className={fieldClass} placeholder="Nom et prénom"/></div>
+      <div><label className={labelClass} htmlFor="partner-email">Email professionnel</label><input id="partner-email" value={contactEmail} onChange={e=>setContactEmail(e.target.value)} maxLength={255} className={fieldClass} type="email" placeholder="contact@entreprise.com"/></div>
+      <div><label className={labelClass} htmlFor="partner-phone">Téléphone (indicatif international)</label><input id="partner-phone" value={contactPhone} onChange={e=>setContactPhone(e.target.value)} maxLength={32} type="tel" className={fieldClass} placeholder="+…"/></div>
+      <p className="text-xs text-slate-600">Renseignez au moins une coordonnée pour que l’équipe puisse vous recontacter.</p>
+      <div><label className={labelClass} htmlFor="partner-message">Autres précisions (facultatif)</label><textarea id="partner-message" value={message} onChange={e=>setMessage(e.target.value)} maxLength={2000} rows={3} className={fieldClass} placeholder="Vos attentes, contraintes ou particularités. Ne transmettez pas de documents confidentiels ici."/></div>
+     </div>
+    </section>
+    {apply.error&&<p role="alert" className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">{apply.error.message}</p>}
+    <button type="submit" disabled={!canSubmit} className="w-full rounded-xl bg-[#07182c] p-4 text-sm font-black text-[#edc16c] disabled:opacity-40">{apply.isPending?"Envoi…":"Envoyer ma candidature"}</button>
+    <p className="text-xs text-slate-600 text-center">Aucun paiement ni abonnement automatique. Le dossier est examiné avant toute activation.</p>
+   </form>
+   <aside className="space-y-4 order-first lg:order-last">
+    <section className={sectionClass}><h2 className="font-black text-xl">Comment se déroule le partenariat ?</h2><ol className="mt-4 space-y-4">{(journey?.process??["Présentez votre entreprise et vos services.","L’équipe étudie votre dossier selon le pays.","Une activation éventuelle intervient après décision et configuration."]).map((step,i)=><li key={step} className="flex gap-3 text-sm leading-relaxed"><span className="shrink-0 rounded-full bg-[#f7f3e7] w-8 h-8 flex items-center justify-center font-bold text-[#825507]">{i+1}</span><span>{step}</span></li>)}</ol></section>
+    <section className={sectionClass}><h2 className="font-black text-xl flex items-center gap-2"><ClipboardList size={20}/> Préparer votre dossier</h2><p className="mt-2 text-sm text-slate-600">Exemples de justificatifs, à confirmer selon votre activité et votre pays. Aucun document confidentiel à envoyer à cette étape.</p><ul className="mt-3 list-disc pl-5 text-sm space-y-2">{Array.from(new Set([...(journey?.documents??["Identité professionnelle et coordonnées"]),...(requirements.data??[])])).map(doc=><li key={doc}>{doc}</li>)}</ul>{journey?.manual&&<p className="mt-4 bg-[#f7f3e7] rounded-lg p-3 text-sm">Parcours d’étude : l’envoi ne crée pas une offre commerciale ni une disponibilité visible par les clients.</p>}</section>
+    {journey&&<PartnerPhotoCredits journeys={[journey]}/>}
+   </aside>
+  </div>
+ </div>;
 }

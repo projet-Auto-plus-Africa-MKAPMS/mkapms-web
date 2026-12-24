@@ -47,7 +47,7 @@
     "audit:intelligence-coverage": "tsx scripts/gen-intelligence-coverage.ts",
     "test:button-motor": "node scripts/test-button-motor.mjs",
     "test:suppression-compte": "node --import tsx --test server/account-deletion/__tests__/suppression.integration.test.ts",
-    "test:engine-coverage": "node --import tsx --test server/engine-registry/__tests__/runtime-coverage.test.ts"
+    "test:engine-coverage": "node --import tsx --test server/engine-registry/__tests__/runtime-coverage.test.ts server/partner-engine/__tests__/partner-journeys.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.1",

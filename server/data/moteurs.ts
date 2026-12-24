@@ -15338,11 +15338,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/partenaires/inscription-partenaire"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 20,
-        "mots": 130
+        "textes": 40,
+        "mots": 214
       },
       {
         "fichier": "client/src/pages/partenaires/NiveauxPartenaires.tsx",
@@ -15374,8 +15374,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 193
+        "textes": 25,
+        "mots": 158
       },
       {
         "fichier": "client/src/pages/partenaires/StatistiquesPartenaires.tsx",
@@ -15454,8 +15454,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 94,
-    "mots": 409,
+    "textes": 98,
+    "mots": 458,
     "battement": "sonde",
     "manques": [
       {
