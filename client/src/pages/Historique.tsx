@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import HistoriqueVehiculeTrustSection from "../components/editorial/HistoriqueVehiculeTrustSection";
 
 /**
  * Historique véhicule (page publique /historique).
@@ -59,11 +60,11 @@ function ModalExempleComplet({ onClose }: { onClose: () => void }) {
           </div>
           {[
             { label: "Kilométrage", value: "128 450 km" },
-            { label: "Contrôles techniques", value: "Valide jusqu'au 12/2025" },
-            { label: "Sinistres", value: "Aucun sinistre déclaré" },
+            { label: "Contrôles techniques", value: "Ex. procès-verbal renseigné" },
+            { label: "Sinistres", value: "Non disponible" },
             { label: "Propriétaires", value: "2 propriétaires" },
             { label: "Entretien", value: "12 entretiens trouvés" },
-            { label: "Rappels constructeur", value: "Aucun rappel en cours" },
+            { label: "Rappels constructeur", value: "À vérifier auprès du constructeur" },
           ].map((r) => (
             <div key={r.label} className="flex items-center justify-between rounded-xl bg-[#F8F9FA] px-3 py-2.5">
               <span className="text-xs text-slate-500">{r.label}</span>
@@ -87,10 +88,12 @@ export default function Historique() {
   const [plaque, setPlaque] = useState("");
   const [vin, setVin] = useState("");
   const [vehicleType, setVehicleType] = useState<VehicleType>("voiture");
-  const [country, setCountry] = useState("France");
+  const [country, setCountry] = useState("");
+  const worldCountries=trpc.partnerEngine.worldCountries.useQuery();
   const [recherche, setRecherche] = useState(false);
 
   const searchVal = searchMode === "vin" ? vin : plaque;
+  const validIdentifier=searchVal.trim().length>=4&&searchVal.trim().length<=64&&(searchMode!=="foreign"||!!worldCountries.data?.some(c=>c.code===country&&c.code!=="FR"));
 
   const lookup = trpc.annonces.lookupPlate.useQuery(
     { type: searchMode === "vin" ? "vin" : "plaque", query: searchVal.trim() },
@@ -105,14 +108,14 @@ export default function Historique() {
   }, []);
 
   const rechercher = () => {
-    if (searchVal.trim().length < 4) return;
+    if (!validIdentifier) return;
     setRecherche(true);
     if (searchMode !== "foreign") lookup.refetch();
   };
 
   const demander = () => {
-    if (searchVal.trim().length < 4) return;
-    demanderRapport.mutate({ searchType: searchMode === "vin" ? "vin" : "plate", searchValue: searchVal.trim() });
+    if (!validIdentifier) return;
+    demanderRapport.mutate({ searchType: searchMode === "vin" ? "vin" : "plate", searchValue: searchVal.trim(), countryCode: searchMode==="plate"?"FR":country||undefined, vehicleType });
   };
 
   return (
@@ -120,7 +123,7 @@ export default function Historique() {
       {showExemple && <ModalExempleComplet onClose={() => setShowExemple(false)} />}
 
       {/* ── HERO ── */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#0D0D0D] via-[#111111] to-[#1A1A1A] min-h-[420px]">
+      <section className="relative overflow-hidden bg-gradient-to-br from-[#0D0D0D] via-[#111111] to-[#1A1A1A] min-h-[360px]">
         <div className="absolute inset-0">
           {CAR_IMAGES.map((src, i) => (
             <div key={i} className={`absolute inset-0 transition-opacity duration-1000 ${i === carIndex ? "opacity-30" : "opacity-0"}`}>
@@ -140,11 +143,11 @@ export default function Historique() {
             </div>
           </div>
           <div className="text-center max-w-2xl mx-auto">
-            <h1 className="text-4xl font-extrabold leading-tight text-white sm:text-5xl">
-              Vérifiez l'historique<br />de votre futur<br /><span className="italic text-[#D4AF37]">véhicule</span>
+            <h1 className="text-3xl font-extrabold leading-tight text-white sm:text-5xl">
+              Vérifiez l'historique de votre futur <span className="italic text-[#D4AF37]">véhicule</span>
             </h1>
-            <p className="mt-4 text-sm text-white/60 leading-relaxed max-w-md mx-auto">
-              Identification technique immédiate. Le rapport détaillé (sinistres, contrôles techniques, entretien) est une demande réelle traitée par notre équipe — pas un fichier généré instantanément.
+            <p className="mt-4 text-sm text-white/90 leading-relaxed max-w-lg mx-auto">
+              Identifiez le véhicule lorsque les données techniques sont disponibles. Demandez ensuite un examen de son historique : kilométrage, contrôles, entretien et événements documentés. Les informations disponibles varient selon le véhicule et le pays.
             </p>
           </div>
         </div>
@@ -154,14 +157,14 @@ export default function Historique() {
       <section className="bg-white py-6 border-b border-[#F5F5F5]">
         <div className="container-page">
           <div className="rounded-2xl border-2 border-[#E5E7EB] bg-white p-5 shadow-sm max-w-2xl mx-auto">
-            <div className="flex gap-2 mb-4">
+            <div className="grid grid-cols-3 gap-2 mb-4">
               {([
-                { id: "plate" as const, label: "Par plaque" },
+                { id: "plate" as const, label: "Plaque française" },
                 { id: "vin" as const, label: "Par VIN" },
                 { id: "foreign" as const, label: "Immatriculation étrangère" },
               ]).map((t) => (
-                <button key={t.id} onClick={() => { setSearchMode(t.id); setRecherche(false); }}
-                  className={`rounded-xl px-4 py-2 text-[10px] font-bold transition ${searchMode === t.id ? "bg-[#D4AF37] text-white shadow-md shadow-[#D4AF37]/20" : "border border-[#E5E7EB] text-[#111] hover:border-[#D4AF37]/30"}`}>
+                <button key={t.id} onClick={() => { setSearchMode(t.id); setRecherche(false); setCountry(""); demanderRapport.reset(); }}
+                  className={`rounded-xl px-2 py-3 text-xs font-bold transition ${searchMode === t.id ? "bg-[#D4AF37] text-white shadow-md shadow-[#D4AF37]/20" : "border border-[#E5E7EB] text-[#111] hover:border-[#D4AF37]/30"}`}>
                   {t.label}
                 </button>
               ))}
@@ -169,34 +172,37 @@ export default function Historique() {
 
             {searchMode !== "vin" ? (
               <div className="flex items-center gap-2 rounded-xl border-2 border-[#D4AF37] bg-white px-3 py-2.5">
-                <span className="flex h-8 w-6 shrink-0 items-center justify-center rounded-sm bg-blue-700 text-[9px] font-bold text-white">F</span>
+                <span className="flex h-8 w-6 shrink-0 items-center justify-center rounded-sm bg-blue-700 text-[9px] font-bold text-white">{searchMode==="foreign"?(country||"—"):"F"}</span>
                 <input
                   className="w-full bg-transparent text-center text-base font-extrabold text-[#111] outline-none placeholder-slate-300 tracking-widest"
-                  placeholder="AA - 123 - BB"
+                  placeholder={searchMode==="foreign"?"Immatriculation":"AA - 123 - BB"} aria-label="Immatriculation" maxLength={64}
                   value={plaque}
-                  onChange={(e) => { setPlaque(e.target.value.toUpperCase()); setRecherche(false); }}
+                  onChange={(e) => { setPlaque(e.target.value.toUpperCase()); setRecherche(false); demanderRapport.reset(); }}
                 />
               </div>
             ) : (
               <input
                 className="w-full rounded-xl border-2 border-[#E5E7EB] focus:border-[#D4AF37] px-4 py-3 text-sm text-[#111] outline-none transition font-mono tracking-wider"
-                placeholder="Numéro VIN (17 caractères)"
+                placeholder="Numéro VIN (17 caractères)" aria-label="Numéro VIN" maxLength={64}
                 value={vin}
-                onChange={(e) => { setVin(e.target.value.toUpperCase()); setRecherche(false); }}
+                onChange={(e) => { setVin(e.target.value.toUpperCase()); setRecherche(false); demanderRapport.reset(); }}
               />
             )}
 
-            {searchMode === "foreign" && (
-              <select className="mt-3 w-full rounded-xl border-2 border-[#E5E7EB] focus:border-[#D4AF37] px-4 py-3 text-sm outline-none transition" value={country} onChange={(e) => setCountry(e.target.value)}>
-                <option>France</option><option>Belgique</option><option>Allemagne</option><option>Espagne</option><option>Italie</option><option>Autre</option>
+            {searchMode !== "plate" && (
+              <div className="mt-3"><label htmlFor="history-country" className="text-sm font-bold">Pays d’immatriculation {searchMode==="vin"?"(facultatif)":""}</label>
+              <select id="history-country" className="mt-1 w-full rounded-xl border-2 border-[#E5E7EB] focus:border-[#D4AF37] px-4 py-3 text-sm outline-none transition" value={country} onChange={(e) => {setCountry(e.target.value);setRecherche(false);demanderRapport.reset();}}>
+                <option value="">Choisir un pays</option>{(worldCountries.data??[]).filter(c=>searchMode!=="foreign"||c.code!=="FR").map(c=><option key={c.code} value={c.code}>{c.nameFr}</option>)}
               </select>
+              {worldCountries.isError&&<p role="alert" className="mt-1 text-xs text-red-700">Liste des pays momentanément indisponible.</p>}
+              {searchMode==="foreign"&&<p className="mt-2 text-xs text-slate-600">Ce parcours prépare une demande à examiner. Il ne consulte pas automatiquement les registres de plaques étrangers.</p>}</div>
             )}
 
             <div className="mt-3">
               <label className="text-[10px] font-bold text-[#111] uppercase tracking-wide">Type de véhicule</label>
               <div className="mt-2 flex flex-wrap gap-2">
                 {(["voiture", "moto", "scooter", "utilitaire", "camion"] as const).map((t) => (
-                  <button key={t} onClick={() => setVehicleType(t)}
+                  <button key={t} onClick={() => {setVehicleType(t);demanderRapport.reset();}}
                     className={`rounded-xl px-3 py-2 text-[10px] font-bold capitalize transition ${vehicleType === t ? "bg-[#111] text-white" : "bg-[#F5F3EF] text-slate-600 hover:bg-[#E5E7EB]"}`}>
                     {t}
                   </button>
@@ -206,14 +212,14 @@ export default function Historique() {
 
             <button
               onClick={rechercher}
-              disabled={searchVal.trim().length < 4 || lookup.isFetching}
-              className="mt-4 mx-auto flex items-center gap-2 rounded-xl bg-[#D4AF37] px-8 py-3.5 text-sm font-bold text-white hover:bg-[#C5A028] disabled:opacity-40 transition shadow-lg shadow-[#D4AF37]/20 whitespace-nowrap"
+              disabled={!validIdentifier || lookup.isFetching}
+              className="mt-4 mx-auto flex w-full max-w-sm justify-center items-center gap-2 rounded-xl bg-[#D4AF37] px-3 py-3.5 text-sm font-extrabold text-[#171717] hover:bg-[#C5A028] disabled:opacity-40 transition shadow-lg shadow-[#D4AF37]/20"
             >
-              <Search size={16} /> {lookup.isFetching ? "Recherche…" : "IDENTIFIER LE VÉHICULE"}
+              <Search size={16} /> {lookup.isFetching ? "Recherche…" : searchMode==="foreign"?"PRÉPARER MA DEMANDE":"IDENTIFIER LE VÉHICULE"}
             </button>
 
             <div className="mt-4 flex flex-wrap justify-center gap-4 text-[9px] text-slate-400">
-              <span className="flex items-center gap-1"><Globe size={9} className="text-[#D4AF37]" /> Identification technique en direct</span>
+              <span className="flex items-center gap-1"><Globe size={9} className="text-[#D4AF37]" /> {searchMode==="foreign"?"Examen sur demande":"Identification technique selon données disponibles"}</span>
               <span className="flex items-center gap-1"><Clock size={9} className="text-[#D4AF37]" /> Rapport détaillé traité par notre équipe</span>
               <button onClick={() => setShowExemple(true)} className="underline hover:text-[#D4AF37]">Voir un exemple</button>
             </div>
@@ -228,6 +234,7 @@ export default function Historique() {
 
           {recherche && (searchMode === "foreign" || !lookup.isFetching) && (
             <div className="mx-auto mt-4 max-w-2xl space-y-3">
+              {searchMode === "foreign" && <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Demande internationale à examiner : {worldCountries.data?.find(c=>c.code===country)?.nameFr??country} · {plaque} · {vehicleType}. Aucune identification automatique n'est effectuée ici.</div>}
               {searchMode !== "foreign" && lookup.data && (
                 <div className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex items-center gap-3">
                   <Car size={20} className="text-[#D4AF37]" />
@@ -243,17 +250,17 @@ export default function Historique() {
                   <h3 className="text-xs font-bold text-[#D4AF37] flex items-center gap-2"><FileText size={12} /> Rapport détaillé</h3>
                 </div>
                 <div className="px-4 py-3 text-xs text-[#6B7280] space-y-2">
-                  <p>Sinistres, contrôles techniques, propriétaires, entretien, rappels constructeur. Chaque demande est enregistrée puis traitée : ce n'est pas un fichier généré instantanément. Le vol et le gage ne font partie d'aucun champ vérifié aujourd'hui.</p>
+                  <p>Demande d’examen des kilométrages, sinistres, contrôles techniques, historique de propriété, entretien et rappels, selon les données disponibles. Aucun prélèvement ni rapport immédiat. Le vol et le gage ne sont pas vérifiés par ce service.</p>
                   {user ? (
                     <button
                       onClick={demander}
-                      disabled={demanderRapport.isPending}
+                      disabled={demanderRapport.isPending||demanderRapport.isSuccess}
                       className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
                     >
                       <FileText size={14} /> {demanderRapport.isPending ? "Envoi…" : "Demander le rapport détaillé"} <ArrowRight size={14} />
                     </button>
                   ) : (
-                    <p><Link to="/connexion" className="font-bold text-[#D4AF37] underline">Connectez-vous</Link> pour demander un rapport et suivre son traitement.</p>
+                    <p><Link to="/connexion?next=%2Fhistorique" className="font-bold text-[#825507] underline">Connectez-vous</Link> pour demander un rapport et suivre son traitement.</p>
                   )}
                   {demanderRapport.isSuccess && (
                     <p className="flex items-center gap-1.5 text-green-700 font-semibold"><CheckCircle size={12} /> Demande enregistrée — statut « en attente de traitement » dans « Mes demandes » ci-dessous.</p>
@@ -290,6 +297,7 @@ export default function Historique() {
                         <p><span className="text-[#9CA3AF]">Rappels :</span> {r.rappelsConstructeur || "Non disponible"}</p>
                       </div>
                     )}
+                    <p className="mt-2 text-xs text-slate-600">Référence #{r.id}{r.countryCode?" · "+(worldCountries.data?.find(c=>c.code===r.countryCode)?.nameFr??r.countryCode):""}{r.vehicleType?" · "+r.vehicleType:""}</p>
                     <p className="mt-1 text-[10px] text-[#9CA3AF]">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</p>
                   </div>
                 );
@@ -299,11 +307,12 @@ export default function Historique() {
         </section>
       )}
 
+      <HistoriqueVehiculeTrustSection />
       {/* ── SIGNALEMENT ── */}
       <section className="bg-white py-8 border-t border-[#F5F5F5]">
         <div className="container-page max-w-2xl mx-auto text-center">
-          <p className="flex items-center justify-center gap-2 text-xs text-slate-500">
-            <AlertTriangle size={14} className="text-orange-400" /> Un problème avec un rapport ou une annonce ? <Link to="/aide" className="font-bold text-[#D4AF37] underline">Contactez-nous</Link>.
+          <p className="text-sm leading-relaxed text-slate-600">
+            <AlertTriangle size={15} className="inline mr-2 align-middle text-orange-500" /> Un problème avec un rapport ou une annonce ? <Link to="/aide" className="font-bold text-[#D4AF37] underline">Contactez-nous</Link>.
           </p>
         </div>
       </section>

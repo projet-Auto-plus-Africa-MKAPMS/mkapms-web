@@ -4,6 +4,7 @@ import { ChevronLeft, Calendar, MapPin, Loader2, Star } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
 import { useCurrency } from "../../lib/currency";
+import ControleTechniqueRendezVous from "./ControleTechniqueRendezVous";
 
 // Créneaux proposés à titre indicatif : la demande reste soumise à
 // confirmation humaine du garage (voir le message de succès plus bas),
@@ -11,6 +12,12 @@ import { useCurrency } from "../../lib/currency";
 const CRENEAUX = ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"];
 
 export default function PriseRendezVous() {
+ const [params]=useSearchParams();
+ const type=(params.get("type")??"").trim().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ return type==="controle technique"||type==="ct"?<ControleTechniqueRendezVous/>:<RendezVousAtelier/>;
+}
+
+function RendezVousAtelier() {
   const { user } = useAuth();
   const { country } = useCurrency();
   const [searchParams] = useSearchParams();

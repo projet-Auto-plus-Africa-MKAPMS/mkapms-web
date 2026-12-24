@@ -1,81 +1,53 @@
-/**
- * Fin de page éditoriale — Contrôle technique (/garage/controle-technique).
- * Mandat Direction 20/12, famille F du cahier des charges.
- *
- * Contrainte non négociable déjà posée dans ControleTechnique.tsx :
- * « MKA.P-MS n'a pas accès à un registre officiel de contrôle technique ».
- * Ce module ne déduit donc JAMAIS une échéance pour un véhicule précis, ne
- * prédit aucun résultat, et distingue toujours clairement le contrôle
- * officiel d'un pré-contrôle réalisé par un garage partenaire. Contenu
- * réglementaire factuel sourcé (service-public.gouv.fr, economie.gouv.fr),
- * jamais une règle propre à un centre précis — repère de conception
- * uniquement : DEKRA/Sécuritest n'ont jamais été copiés, juste consultés
- * pour vérifier que rien d'utile ne manquait.
- */
-import {
-  ShieldCheck, Gauge, Eye, Lightbulb, CircleDot, Car, Wrench as WrenchIcon,
-  Wind, Fingerprint, ClipboardCheck, CalendarClock, FileWarning,
-} from "lucide-react";
-import {
-  EditorialIntro, PedagogicalDocument, TrustProofTimeline, LocalReachNote,
-  EditorialFaq, EditorialPageEnd,
-} from "./blocks";
+import { ShieldCheck, Gauge, Eye, Lightbulb, CircleDot, Car, Wrench, Wind, Fingerprint, ClipboardCheck, CalendarClock, FileWarning, FileText } from "lucide-react";
+import { EditorialIntro, PedagogicalDocument, SpecialtyShowcase, TrustProofTimeline, LocalReachNote, EditorialFaq, EditorialPageEnd, THEME_ATELIER } from "./blocks";
+const theme={...THEME_ATELIER,titleColor:"text-[#143A2C]",eyebrowColor:"text-[#177044]",iconText:"text-[#177044]",proofIconBg:"bg-[#E7F5EB]",proofIconText:"text-[#177044]",cardTopBar:"bg-[#177044]",noteBg:"bg-[#F2FAF4]",noteBorder:"border-[#CEE8D7]"};
 
+/** Le contrôle officiel et les demandes de rendez-vous restent deux choses distinctes. */
 export default function ControleTechniqueTrustSection() {
-  return (
-    <EditorialPageEnd>
-      <EditorialIntro
-        eyebrow="Pourquoi ce contrôle existe"
-        title="Un contrôle technique bien préparé évite la contre-visite"
-        paragraphs={[
-          "Le contrôle technique officiel vérifie que votre véhicule respecte des règles de sécurité et de pollution fixées par l'État — ce n'est jamais un simple passage obligé administratif. Un défaut repéré à temps coûte souvent moins cher qu'une contre-visite ou qu'une panne survenue plus tard.",
-          "Un pré-contrôle réalisé par un garage (y compris sur MKA.P-MS) aide à repérer des défauts à l'avance, mais ne remplace jamais le contrôle officiel et ne garantit pas son résultat : seul un centre agréé indépendant délivre le vrai résultat.",
-        ]}
-        photo={{ src: "/images/services/diagnostic.jpg", alt: "Contrôle électronique d'un véhicule avant passage au contrôle technique" }}
-      />
-
-      <PedagogicalDocument
-        title="Les grandes familles de points contrôlés"
-        subtitle="Repère réglementaire général (véhicule particulier) — jamais le détail exact appliqué à votre véhicule"
-        badge="Repère réglementaire"
-        lines={[
-          { icon: ShieldCheck, label: "Identification", detail: "Plaque, numéro de série (VIN) et conformité des éléments d'identification du véhicule." },
-          { icon: Gauge, label: "Freinage", detail: "État et efficacité des disques, plaquettes et circuit de freinage — l'une des causes les plus fréquentes de contre-visite." },
-          { icon: Car, label: "Direction", detail: "Jeu et état des organes de direction." },
-          { icon: Eye, label: "Visibilité", detail: "Pare-brise, essuie-glaces, rétroviseurs : tout ce qui conditionne la visibilité du conducteur." },
-          { icon: Lightbulb, label: "Éclairage et signalisation", detail: "Feux, clignotants et réglage des projecteurs." },
-          { icon: CircleDot, label: "Liaison au sol", detail: "Pneumatiques, jantes et suspension — l'autre cause la plus fréquente de contre-visite." },
-          { icon: WrenchIcon, label: "Structure et carrosserie", detail: "Châssis, carrosserie et absence de corrosion compromettant la sécurité." },
-          { icon: Wind, label: "Pollution et niveau sonore", detail: "Émissions polluantes et bruit du véhicule." },
-          { icon: Fingerprint, label: "Équipements", detail: "Ceintures de sécurité, airbags, avertisseur sonore et autres équipements obligatoires." },
-        ]}
-      />
-
-      <TrustProofTimeline
-        title="Avant, pendant, après le contrôle"
-        intro="Le même déroulé s'applique quel que soit le centre agréé qui réalise le contrôle."
-        steps={[
-          { icon: ClipboardCheck, phase: "Avant", title: "Préparer son dossier", description: "Carte grise du véhicule, et le dernier procès-verbal de contrôle s'il y en a un. Un pré-contrôle en garage permet de corriger à l'avance les défauts les plus fréquents (pneus, freinage, éclairage)." },
-          { icon: CalendarClock, phase: "Pendant", title: "Le contrôle officiel", description: "Réalisé uniquement par un centre agréé indépendant. MKA.P-MS peut vous aider à prendre rendez-vous auprès d'un professionnel partenaire, mais ne réalise jamais le contrôle lui-même." },
-          { icon: FileWarning, phase: "Après", title: "Résultat et contre-visite", description: "En cas de défauts majeurs, une contre-visite est à effectuer dans le délai réglementaire (2 mois) : elle ne revérifie que les points signalés, au-delà de ce délai un contrôle complet redevient nécessaire." },
-        ]}
-      />
-
-      <LocalReachNote
-        title="Un prix libre, jamais fixé par un réseau"
-        paragraph="Le tarif d'un contrôle technique n'est pas réglementé : il varie d'un centre à l'autre. MKA.P-MS ne facture ni n'impose aucun prix pour le contrôle lui-même — seul le centre agréé choisi le détermine. Votre échéance exacte (date de première immatriculation, périodicité applicable) figure sur votre carte grise ou votre dernier procès-verbal : MKA.P-MS ne la devine jamais à votre place."
-      />
-
-      <EditorialFaq
-        title="Questions fréquentes"
-        items={[
-          { question: "Quand dois-je faire mon premier contrôle technique ?", answer: "Pour un véhicule particulier, le premier contrôle intervient dans les mois précédant un anniversaire de sa première immatriculation, puis le contrôle se renouvelle périodiquement. Le détail exact dépend de la date de mise en circulation de votre véhicule et peut évoluer réglementairement : vérifiez votre échéance précise sur votre carte grise ou le site officiel plutôt que de vous fier à une estimation générale." },
-          { question: "Qu'est-ce qu'une contre-visite, et quel est le délai ?", answer: "En cas de défaut majeur, une contre-visite doit être réalisée dans un délai de 2 mois, dans n'importe quel centre agréé — elle ne revérifie que les points signalés comme défaillants. Passé ce délai, un contrôle technique complet doit être refait." },
-          { question: "Quels documents dois-je apporter ?", answer: "La carte grise du véhicule, et si c'est une contre-visite, le procès-verbal du contrôle précédent — son absence peut obliger à repasser un contrôle complet." },
-          { question: "Le prix est-il le même partout ?", answer: "Non. Le tarif du contrôle technique est libre et fixé par chaque centre : comparez avant de prendre rendez-vous." },
-          { question: "Un pré-contrôle en garage garantit-il la réussite du contrôle officiel ?", answer: "Non. Un pré-contrôle aide à repérer et corriger des défauts à l'avance, mais seul le centre agréé qui réalise le contrôle officiel délivre un résultat valable — jamais une garantie de réussite." },
-        ]}
-      />
-    </EditorialPageEnd>
-  );
+ return <EditorialPageEnd>
+  <EditorialIntro theme={theme} eyebrow="Contrôle périodique • Sécurité • Prévention" title="Comprendre le contrôle technique avant de prendre rendez-vous"
+   paragraphs={[
+    "Le contrôle technique est un examen réalisé selon la réglementation applicable au véhicule et au pays. Il porte notamment sur les équipements de sécurité, l'identification et les éléments liés à l'environnement. L'enjeu est de repérer des défauts qui peuvent nécessiter une correction, et non de simplement obtenir une vignette.",
+    "Un atelier peut aider à préparer le passage en vérifiant des symptômes et en corrigeant certains défauts. La décision officielle appartient toutefois au centre habilité. Une demande enregistrée sur MKA.P-MS, une révision ou un diagnostic ne valent ni contrôle officiel, ni rendez-vous confirmé, ni certificat de conformité.",
+   ]} photo={{src:"/b2b-pro/controle.webp",alt:"Illustration d'une installation de contrôle technique"}}/>
+  <SpecialtyShowcase theme={theme} title="Des démarches adaptées à votre véhicule" intro="Les obligations, catégories et périodicités dépendent de la réglementation locale. Identifiez celles qui s'appliquent à votre situation."
+   items={[
+    {photo:{src:"/b2b-pro/auto.webp",alt:"Véhicule particulier"},title:"Contrôle périodique ou avant une vente",description:"Préparez les informations d'immatriculation et le dernier rapport. Pour une vente ou une échéance proche, indiquez le contexte au centre et consultez les règles officielles. La date de validité ne se déduit pas d'une simple plaque sur MKA.P-MS."},
+    {photo:{src:"/b2b-pro/frein.webp",alt:"Examen du système de freinage"},title:"Contre-visite et correction des défauts",description:"Le procès-verbal indique les défaillances à traiter et les modalités de nouvelle présentation. Demandez à un atelier compétent d'examiner les problèmes, puis vérifiez la procédure et le délai auprès du centre et de l'autorité compétente."},
+    {photo:{src:"/b2b-pro/atelier.webp",alt:"Atelier automobile pour préparation du véhicule"},title:"Pré-contrôle en atelier",description:"Une inspection préparatoire, distincte du contrôle officiel, peut aider à repérer des éléments à corriger. Il ne faut jamais garantir un résultat favorable : des défauts non visibles ou non détectés lors de la préparation peuvent apparaître lors du passage officiel."},
+   ]}/>
+  <PedagogicalDocument theme={theme} title="Grandes familles de vérifications" subtitle="Repères généraux — les exigences précises varient avec la catégorie et le pays" badge="Guide de préparation" lines={[
+    {icon:ShieldCheck,label:"Identification",detail:"Cohérence des documents, du numéro de série, de l'immatriculation et du véhicule présenté."},
+    {icon:Gauge,label:"Freinage",detail:"État et efficacité du système de freinage ; tout comportement anormal doit être examiné par un professionnel."},
+    {icon:Car,label:"Direction",detail:"Organes de direction et anomalies qui peuvent affecter la conduite."},
+    {icon:Eye,label:"Visibilité",detail:"Pare-brise, essuie-glaces, rétroviseurs et champ de vision."},
+    {icon:Lightbulb,label:"Éclairage",detail:"Feux, clignotants, signalisation et réglage des dispositifs concernés."},
+    {icon:CircleDot,label:"Liaison au sol",detail:"Pneumatiques, jantes, suspension et éléments reliés à la tenue de route."},
+    {icon:Wrench,label:"Structure",detail:"Carrosserie, châssis, fixations et dommages pouvant compromettre la sécurité."},
+    {icon:Wind,label:"Environnement",detail:"Émissions et autres exigences environnementales selon le véhicule et les règles locales."},
+    {icon:Fingerprint,label:"Équipements de sécurité",detail:"Ceintures, dispositifs de protection et autres équipements prévus pour la catégorie."},
+  ]}/>
+  <TrustProofTimeline theme={theme} title="Préparation, passage et suite du contrôle" steps={[
+   {icon:ClipboardCheck,phase:"01 · Préparer",title:"Rassembler documents et informations",description:"Relevez la catégorie, le pays d'immatriculation, la date de première mise en circulation et les résultats antérieurs disponibles. Demandez quels documents sont exigés par le centre."},
+   {icon:CalendarClock,phase:"02 · Demander",title:"Préciser le créneau souhaité",description:"MKA.P-MS enregistre une demande ; le centre habilité doit confirmer sa capacité à effectuer le contrôle, la date, le prix et les documents à présenter."},
+   {icon:FileText,phase:"03 · Contrôler",title:"Obtenir le procès-verbal",description:"Le centre délivre son résultat selon les règles locales. Lisez le document et conservez-le avec les pièces du véhicule. MKA.P-MS ne remplace pas ce justificatif officiel."},
+   {icon:FileWarning,phase:"04 · Agir",title:"Corriger les anomalies si nécessaire",description:"Respectez les restrictions de circulation et délais prescrits par le résultat. Faites appel à un professionnel pour les réparations ; une contre-visite peut être obligatoire selon la réglementation."},
+  ]}/>
+  <section className="rounded-2xl border border-[#CEE8D7] bg-[#F2FAF4] p-6 md:p-9">
+   <h2 className="text-center text-xl font-black text-[#143A2C] md:text-2xl">Votre centre, votre véhicule, votre pays</h2>
+   <p className="mt-3 text-sm leading-relaxed text-slate-700">Voitures, utilitaires, deux-roues, véhicules électriques et parcs professionnels n'obéissent pas nécessairement aux mêmes modalités. Interrogez un centre habilité pour connaître le type d'examen, les délais de présentation, le tarif et la procédure applicable. Une disponibilité, un agrément ou un prix ne sont pas déduits d'un profil garage.</p>
+   <a className="mt-4 inline-block text-sm font-bold text-[#177044] underline underline-offset-4" href="https://www.service-public.gouv.fr/particuliers/vosdroits/F2878" target="_blank" rel="noreferrer">Règles officielles pour les voitures en France</a>
+  </section>
+  <LocalReachNote theme={theme} title="Tarifs et échéances : aucune estimation officielle inventée" paragraph="Le coût du passage et de la contre-visite varie suivant le pays, la catégorie, le centre et la réglementation applicable. Vérifiez le montant avant d'accepter. La dernière échéance et les décisions officielles se trouvent sur les documents ou services habilités ; MKA.P-MS ne dispose pas d'un registre de validité officiel."/>
+  <EditorialFaq theme={theme} title="Questions utiles avant le contrôle technique" items={[
+   {question:"Puis-je connaître mon échéance depuis MKA.P-MS ?",answer:"Non. Vérifiez le dernier procès-verbal et les règles applicables dans votre pays. Nous n'affichons pas de validité officielle sans source habilitée."},
+   {question:"Quelle différence entre un contrôle technique et une révision ?",answer:"La révision est une opération d'entretien en atelier. Le contrôle officiel évalue des points réglementaires et donne lieu à un résultat délivré par un centre habilité."},
+   {question:"Quels documents dois-je apporter ?",answer:"Préparez le certificat d'immatriculation et, si nécessaire, le rapport précédent. Les documents admis peuvent varier selon le pays et le type de contrôle."},
+   {question:"Le rendez-vous est-il confirmé immédiatement ?",answer:"Non. Votre créneau est une préférence ; le prestataire doit confirmer sa disponibilité, sa capacité à traiter le véhicule et les conditions du passage."},
+   {question:"Que se passe-t-il si le résultat est défavorable ?",answer:"Le procès-verbal et la réglementation locale déterminent les corrections à faire, les délais et l'éventuelle interdiction de circuler. Consultez le centre avant de déplacer le véhicule."},
+   {question:"Puis-je préparer le contrôle de ma moto ou de mon véhicule électrique ?",answer:"Oui, indiquez sa catégorie et son énergie lors de la demande. Le centre doit confirmer les examens requis et son habilitation pour ce véhicule."},
+   {question:"Le pré-contrôle garantit-il un résultat favorable ?",answer:"Non. Seul l'examen officiel permet au centre habilité de délivrer le résultat réglementaire."},
+   {question:"Puis-je demander un contrôle depuis un autre pays ?",answer:"La demande doit identifier le pays et la ville. La présence de centres partenaires, les catégories et les règles locales déterminent les possibilités concrètes."},
+  ]}/>
+ </EditorialPageEnd>;
 }
