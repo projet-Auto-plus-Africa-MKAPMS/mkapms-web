@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { Handshake, Loader2, MapPin, TrendingUp, Users } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import { partnerJourney } from "@shared/partner-journeys";
 
 type Tab = "candidatures" | "reseau" | "opportunites";
 
@@ -192,7 +193,7 @@ export default function PartenairesPilotage() {
                 <span className="text-xs font-semibold text-gray-600">{a.status}</span>
               </div>
               <p className="text-sm text-gray-700">
-                {a.profession} — {a.city ? `${a.city} (${a.countryCode})` : a.countryCode}
+                {partnerJourney(a.profession)?.label ?? a.profession} — {a.city ? `${a.city} (${a.countryCode})` : a.countryCode}
                 {a.zoneRadiusKm ? ` — rayon ${a.zoneRadiusKm} km` : ""}
               </p>
               <p className="text-sm text-gray-600">
@@ -210,14 +211,14 @@ export default function PartenairesPilotage() {
                     if (!valeur) return null;
                     return (
                       <span key={k} className="text-[11px] rounded-full bg-[#D4AF37]/10 text-[#92730F] px-2 py-0.5">
-                        {k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase())} : {valeur}
+                        {partnerJourney(a.profession)?.questions.find(([key])=>key===k)?.[1] ?? (k==="activitesDeclarees"?"Prestations déclarées":k==="parcours"?"Parcours":k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()))} : {valeur}
                       </span>
                     );
                   })}
                 </div>
               )}
               <p className="text-xs text-gray-500 mt-1.5">
-                {a.reference} — {a.contactEmail ?? "email non fourni"} — {a.contactPhone ?? "téléphone non fourni"}
+                {a.reference} — {a.contactName ? a.contactName + " — " : ""}{a.contactEmail ?? "email non fourni"} — {a.contactPhone ?? "téléphone non fourni"}
               </p>
               {a.status !== "acceptee" && a.status !== "refusee" && (
                 <div className="mt-3 flex gap-2">

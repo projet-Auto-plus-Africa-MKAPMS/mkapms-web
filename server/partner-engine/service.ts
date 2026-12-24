@@ -28,6 +28,7 @@ import {
   partnerOpportunities,
 } from "./schema.js";
 import { PARTNER_SERVICES, findPartnerService } from "./services.js";
+import { partnerJourney } from "../../shared/partner-journeys.js";
 
 /** Type de partenaire de la table historique `partners`, déduit du métier. */
 const PROFESSION_TO_PARTNER_TYPE: Record<string, string> = {
@@ -44,6 +45,9 @@ const PROFESSION_TO_PARTNER_TYPE: Record<string, string> = {
   comptabilite: "autre",
   flotte: "autre",
   assurance_finance: "autre",
+  fournisseur: "autre",
+  lavage: "autre",
+  preparateur: "autre",
 };
 
 function reference(prefix: string): string {
@@ -79,7 +83,20 @@ export interface ApplyResult {
 
 /** « Devenir partenaire MKA.P-MS » — entrée commerciale publique du portail Pro. */
 export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
-  const services = input.services.filter((s) => findPartnerService(s) !== undefined);
+  const parcours = typeof input.details?.parcours === "string" ? partnerJourney(input.details.parcours) : undefined;
+  if (input.details?.parcours && (!parcours || parcours.code !== input.profession)) {
+    throw new Error("Le métier sélectionné ne correspond pas au parcours de candidature.");
+  }
+  if (parcours) {
+    const activities = input.details?.activitesDeclarees;
+    if (!Array.isArray(activities) || activities.length === 0 || !activities.every(a => typeof a === "string" && parcours.activities.includes(a))) {
+      throw new Error("Sélectionnez au moins une prestation correspondant à votre activité.");
+    }
+  }
+  const services = input.services.filter((s) => {
+    const service = findPartnerService(s);
+    return service !== undefined && (!parcours || service.professions.includes(parcours.code));
+  });
   // Un investisseur candidate pour n'importe quel pays du monde, y compris un
   // pays où MKA.P-MS n'opère pas encore : c'est le signal recherché, pas un
   // cas à rejeter. Les autres métiers (garage, dépannage…) exigent une

@@ -32,7 +32,7 @@ export const PARTNER_SERVICES: PartnerServiceDef[] = [
   {
     code: "catalogue_fournisseur",
     label: "Catalogue fournisseur / stock professionnel",
-    professions: ["vendeur", "concessionnaire", "pieces"],
+    professions: ["vendeur", "concessionnaire", "pieces", "fournisseur"],
     keywords: ["fournisseur automobile", "catalogue auto", "stock professionnel", "grossiste automobile"],
   },
   {
@@ -92,7 +92,7 @@ export const PARTNER_SERVICES: PartnerServiceDef[] = [
   {
     code: "lavage",
     label: "Lavage / préparation",
-    professions: ["garage"],
+    professions: ["garage", "lavage", "preparateur"],
     keywords: ["lavage", "nettoyage auto", "preparation esthetique", "préparation esthétique", "detailing"],
   },
 ];
