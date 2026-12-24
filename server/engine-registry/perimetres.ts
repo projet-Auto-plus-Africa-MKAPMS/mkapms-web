@@ -342,7 +342,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "analytics",
     dossiers: ["modules/history.ts", "routers/historique.ts", "routers/statistiques.ts"],
     routeurs: ["historique", "statistiques"],
-    routes: ["/historique", "/historique-consultations", "/superadmin/admin-statistiques"],
+    routes: ["/historique", "/historique-consultations", "/superadmin/admin-statistiques", "/superadmin/admin-historique-vehicules"],
   },
   // ── Paiement & finance ─────────────────────────────────────────────────
   {
@@ -629,17 +629,12 @@ export const PERIMETRES: PerimetreDeclare[] = [
     routes: ["/carte-grise", "/carte-grise/*", "/demarches", "/demarches/*", "/superadmin/admin-demarches"],
   },
   {
-    // Manque réel PARTIEL : garage/ControleTechnique.tsx appelle bien
-    // trpc.devis.mine (demandes de RDV contrôle technique, honnêtement
-    // affichées sans jamais fabriquer un statut CT officiel — MKA.P-MS n'a
-    // pas accès à un registre gouvernemental). Voir ROUTEURS_PARTAGES.
-    // EtatVehicule.tsx et InspectionNumerique.tsx, eux, n'appellent
-    // toujours aucune procédure tRPC : aucun backend n'existe encore pour
-    // l'état des lieux départ/retour ni la checklist d'inspection.
+    // Annuaire vérifié et demande de contrôle : contrôles officiels non connectés.
+    // Les écrans d’état des lieux et d’inspection restent partiels.
     moteur: "controle_technique",
-    dossiers: [],
-    routeurs: [],
-    routes: ["/garage/controle-technique", "/louer/inspection", "/louer/etats-vehicule"],
+    dossiers: ["routers/controle-technique.ts"],
+    routeurs: ["controleTechnique"],
+    routes: ["/garage/controle-technique", "/superadmin/admin-controle-technique", "/louer/inspection", "/louer/etats-vehicule"],
   },
   {
     moteur: "assurance",

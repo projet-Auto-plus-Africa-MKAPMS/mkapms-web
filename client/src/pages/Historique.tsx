@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import VehicleReportReviewSummary from "../components/editorial/VehicleReportReviewSummary";
 import HistoriqueVehiculeTrustSection from "../components/editorial/HistoriqueVehiculeTrustSection";
 
 /**
@@ -109,6 +110,7 @@ export default function Historique() {
 
   const rechercher = () => {
     if (!validIdentifier) return;
+    demanderRapport.reset();
     setRecherche(true);
     if (searchMode !== "foreign") lookup.refetch();
   };
@@ -263,7 +265,7 @@ export default function Historique() {
                     <p><Link to="/connexion?next=%2Fhistorique" className="font-bold text-[#825507] underline">Connectez-vous</Link> pour demander un rapport et suivre son traitement.</p>
                   )}
                   {demanderRapport.isSuccess && (
-                    <p className="flex items-center gap-1.5 text-green-700 font-semibold"><CheckCircle size={12} /> Demande enregistrée — statut « en attente de traitement » dans « Mes demandes » ci-dessous.</p>
+                    <p className="flex items-center gap-1.5 text-green-700 font-semibold"><CheckCircle size={12} /> Demande #{demanderRapport.data?.id} enregistrée — statut « en attente de traitement » dans « Mes demandes » ci-dessous.</p>
                   )}
                   {demanderRapport.error && <p className="text-red-600">{demanderRapport.error.message}</p>}
                 </div>
@@ -298,6 +300,7 @@ export default function Historique() {
                       </div>
                     )}
                     <p className="mt-2 text-xs text-slate-600">Référence #{r.id}{r.countryCode?" · "+(worldCountries.data?.find(c=>c.code===r.countryCode)?.nameFr??r.countryCode):""}{r.vehicleType?" · "+r.vehicleType:""}</p>
+                    <VehicleReportReviewSummary resultData={r.resultData} status={r.status} />
                     <p className="mt-1 text-[10px] text-[#9CA3AF]">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</p>
                   </div>
                 );

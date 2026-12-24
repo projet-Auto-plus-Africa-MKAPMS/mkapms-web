@@ -24,6 +24,7 @@ import { piecesRouter } from "./routers/pieces.js";
 import { financeplusRouter } from "./routers/financeplus.js";
 import { supplierPortalRouter } from "./routers/supplier-portal.js";
 import { livraisonRouter } from "./routers/livraison.js";
+import { controleTechniqueRouter } from "./routers/controle-technique.js";
 import { depannageRouter } from "./routers/depannage.js";
 import { transportRouter } from "./routers/transport.js";
 import { importafricaRouter } from "./routers/importafrica.js";
@@ -182,6 +183,7 @@ export const appRouter = router({
   supplierPortal: supplierPortalRouter,
   livraison: livraisonRouter,
   depannage: depannageRouter,
+  controleTechnique: controleTechniqueRouter,
   transport: transportRouter,
   importAfrica: importafricaRouter,
   wallet: walletRouter,

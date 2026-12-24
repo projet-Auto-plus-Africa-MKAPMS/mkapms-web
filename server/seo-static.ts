@@ -163,9 +163,9 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
     keywords: "pièces auto, pièces détachées voiture, pièces automobiles occasion, pièces neuves",
   },
   "/depannage": {
-    title: "Dépannage et remorquage automobile 24h/24",
+    title: "Dépannage et remorquage automobile",
     description:
-      "Service de dépannage et remorquage automobile rapide, partout et à toute heure. Assistance panne, batterie, crevaison sur MKA.P-MS.",
+      "Décrivez votre panne, envoyez une demande et consultez les devis et statuts disponibles. Assistance selon les professionnels référencés.",
     keywords: "dépannage auto, remorquage voiture, assistance panne, dépanneur",
   },
   "/livraison": {

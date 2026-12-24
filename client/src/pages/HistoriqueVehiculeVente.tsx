@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, History, Search, Car, FileText, Clock, Check, X } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import VehicleReportReviewSummary from "../components/editorial/VehicleReportReviewSummary";
 import HistoriqueVehiculeTrustSection from "../components/editorial/HistoriqueVehiculeTrustSection";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -40,6 +41,7 @@ export default function HistoriqueVehiculeVente() {
 
   const rechercher = () => {
     if (input.trim().length < 4) return;
+    demanderRapport.reset();
     setRecherche(true);
     lookup.refetch();
   };
@@ -107,7 +109,7 @@ export default function HistoriqueVehiculeVente() {
               {user ? (
                 <button
                   onClick={demander}
-                  disabled={demanderRapport.isPending}
+                  disabled={demanderRapport.isPending || demanderRapport.isSuccess}
                   className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   <FileText size={14} /> {demanderRapport.isPending ? "Envoi…" : "Demander le rapport détaillé"}
@@ -115,6 +117,7 @@ export default function HistoriqueVehiculeVente() {
               ) : (
                 <p><Link to="/connexion" className="font-bold text-[#D4AF37] underline">Connectez-vous</Link> pour demander un rapport et suivre son traitement.</p>
               )}
+              {demanderRapport.isSuccess && <p className="font-semibold text-green-700">Demande #{demanderRapport.data?.id} enregistrée. Retrouvez son traitement dans « Mes demandes ».</p>}
               {demanderRapport.error && <p className="text-red-600">{demanderRapport.error.message}</p>}
             </div>
           </div>
@@ -146,6 +149,8 @@ export default function HistoriqueVehiculeVente() {
                       {r.rappelsConstructeur && <p><span className="text-[#9CA3AF]">Rappels :</span> {r.rappelsConstructeur}</p>}
                     </div>
                   )}
+                  <VehicleReportReviewSummary resultData={r.resultData} status={r.status} />
+                    <p className="mt-2 text-xs text-slate-600">Référence #{r.id}{r.countryCode ? " · " + r.countryCode : ""}{r.vehicleType ? " · " + r.vehicleType : ""}</p>
                   <p className="mt-1 text-[10px] text-[#9CA3AF]">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</p>
                 </div>
               );

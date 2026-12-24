@@ -14,6 +14,8 @@ const SECTIONS = [
     { label: "Vente", icon: Car, to: "/superadmin/admin-vente", desc: "Annonces, réservations, clients" },
     { label: "Location", icon: Home, to: "/superadmin/admin-location", desc: "Contrats, cautions, véhicules" },
     { label: "Garage", icon: Wrench, to: "/superadmin/admin-garage", desc: "Planning, mécaniciens, devis" },
+    { label: "Contrôle technique", icon: Shield, to: "/superadmin/admin-controle-technique", desc: "Centres référencés, vérification" },
+    { label: "Historique véhicule", icon: FileText, to: "/superadmin/admin-historique-vehicules", desc: "Dossiers et rapports sourcés" },
     { label: "Dépannage", icon: Truck, to: "/superadmin/admin-depannage", desc: "Interventions, dépanneurs" },
     { label: "Pièces", icon: Package, to: "/superadmin/admin-pieces", desc: "Stock, commandes, vendeurs" },
     { label: "Démarches", icon: FileText, to: "/superadmin/admin-demarches", desc: "CG, cessions, dossiers" },

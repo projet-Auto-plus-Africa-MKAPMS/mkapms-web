@@ -1,3 +1,4 @@
+import { useCurrency } from "../../lib/currency";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, AlertTriangle, MapPin, Camera, Phone, Truck } from "lucide-react";
@@ -8,6 +9,12 @@ import DepannageTrustSection from "../../components/editorial/DepannageTrustSect
 const PANNES = ["Panne moteur", "Accident", "Crevaison", "Batterie", "Véhicule immobilisé", "Autre"];
 
 export default function DepannageGarage() {
+  const {country}=useCurrency();
+  const countries=trpc.controleTechnique.countries.useQuery();
+  const [chosenCountry,setChosenCountry]=useState("");
+  const requestCountry=chosenCountry||country||"";
+  const countryValid=!!countries.data?.some(c=>c.code===requestCountry);
+
   const [selectedPanne, setSelectedPanne] = useState<string | null>(null);
   const [adresse, setAdresse] = useState("");
   const [vehicule, setVehicule] = useState("");
@@ -16,13 +23,14 @@ export default function DepannageGarage() {
   const demandes = trpc.depannage.myRequests.useQuery(undefined, { retry: false });
   const creer = trpc.depannage.createRequest.useMutation({
     onSuccess: (r) => {
-      setMessage(`Demande n°${r.id} enregistrée. Les dépanneurs de la zone peuvent maintenant vous envoyer un devis.`);
+      setMessage(`Demande n°${r.id} enregistrée. Un devis et la disponibilité restent à confirmer.`);
       demandes.refetch();
     },
     onError: (e) => setMessage(e.message),
   });
 
   function envoyer() {
+    if (!countryValid) {setMessage("Choisissez le pays de la panne.");return;}
     if (!selectedPanne) {
       setMessage("Choisissez le type de panne : un dépanneur ne peut pas partir sans savoir ce qu'il vient faire.");
       return;
@@ -32,6 +40,7 @@ export default function DepannageGarage() {
       return;
     }
     creer.mutate({
+      countryCode:requestCountry,
       typePanne: selectedPanne,
       adresse: adresse.trim(),
       vehicule: vehicule.trim() || undefined,
@@ -44,7 +53,7 @@ export default function DepannageGarage() {
       <div className="bg-red-700 px-4 pt-6 pb-5">
         <Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link>
         <h1 className="text-xl font-black text-white flex items-center gap-2"><AlertTriangle size={20} /> Dépannage urgent</h1>
-        <p className="mt-1 text-sm text-white/80">Demande transmise aux dépanneurs enregistrés</p>
+        <p className="mt-1 text-sm text-white/80">Demande enregistrée, prise en charge à confirmer</p>
       </div>
 
       <div className="mx-4 mt-4 rounded-xl bg-red-50 border border-red-200 p-4 text-center">
@@ -58,6 +67,7 @@ export default function DepannageGarage() {
       </div>
 
       <div className="mx-4 mt-3 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
+<label className="block text-xs font-bold">Pays de la panne *<select value={countryValid?requestCountry:""} onChange={e=>setChosenCountry(e.target.value)} className="mt-1 w-full rounded-lg border p-2"><option value="">Choisir un pays</option>{countries.data?.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         <h3 className="text-sm font-bold text-[#111]">Type de panne</h3>
         <div className="flex flex-wrap gap-1.5">
           {PANNES.map(p => (

@@ -39,6 +39,7 @@ export default function HistoriqueDepannages() {
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{STATUT_LABEL[r.status] ?? r.status}</span>
             </div>
             {r.description && <p className="text-xs text-[#6B7280] mt-1">{r.description}</p>}
+            <Link to={`/depannage?request=${r.id}`} className="mt-2 inline-block text-sm font-bold underline">Suivre la demande et les devis</Link>
             <p className="text-[10px] text-[#9CA3AF] mt-1">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</p>
           </div>
         ))}

@@ -1,3 +1,4 @@
+import { useCurrency } from "../lib/currency";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -36,6 +37,12 @@ const STATUT_LABEL: Record<string, string> = {
 
 export default function AssistanceSinistre() {
   const { user } = useAuth();
+  const {country}=useCurrency();
+  const countries=trpc.controleTechnique.countries.useQuery();
+  const [chosenCountry,setChosenCountry]=useState("");
+  const requestCountry=chosenCountry||country||"";
+  const countryValid=!!countries.data?.some(c=>c.code===requestCountry);
+
   const [selected, setSelected] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [photos, setPhotos] = useState<{ url: string }[]>([]);
@@ -67,8 +74,9 @@ export default function AssistanceSinistre() {
   };
 
   const envoyer = () => {
-    if (!user || !selected || (lieuObligatoire && !lieu.trim())) return;
+    if (!user || !selected || !countryValid || (lieuObligatoire && !lieu.trim())) return;
     createRequest.mutate({
+      countryCode:requestCountry,
       typePanne: URGENCES.find((u) => u.id === selected)?.label,
       description: description || undefined,
       urgent: selected === "accident" || selected === "immobilise",
@@ -86,7 +94,7 @@ export default function AssistanceSinistre() {
       <div className="bg-red-600 px-4 pt-6 pb-5">
         <Link to="/louer" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Retour Location</Link>
         <h1 className="text-xl font-black text-white flex items-center gap-2"><AlertTriangle size={20} /> Assistance & Sinistre</h1>
-        <p className="mt-1 text-sm text-white/80">Assistance 24h/24, 7j/7</p>
+        <p className="mt-1 text-sm text-white/80">Demande d’assistance selon la disponibilité réelle</p>
       </div>
 
       {/* Emergency call — même numéro déjà affiché, désormais un vrai lien d'appel */}
@@ -145,6 +153,7 @@ export default function AssistanceSinistre() {
           </div>
 
           <div>
+            <label className="block text-xs font-bold">Pays de la panne *<select value={countryValid?requestCountry:""} onChange={e=>setChosenCountry(e.target.value)} className="mt-1 w-full rounded-lg border p-2"><option value="">Choisir un pays</option>{countries.data?.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
             <label htmlFor="assistance-lieu" className="text-xs text-[#6B7280]">Endroit exact du véhicule {lieuObligatoire ? "*" : "(facultatif)"}</label>
             <input
               id="assistance-lieu"
@@ -175,7 +184,7 @@ export default function AssistanceSinistre() {
 
           <button
             onClick={envoyer}
-            disabled={createRequest.isPending || (lieuObligatoire && !lieu.trim())}
+            disabled={!countryValid || createRequest.isPending || (lieuObligatoire && !lieu.trim())}
             className="w-full rounded-xl bg-red-600 py-3.5 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-md disabled:opacity-50"
           >
             <AlertTriangle size={16} /> {createRequest.isPending ? "Envoi…" : "Envoyer la demande d'assistance"}

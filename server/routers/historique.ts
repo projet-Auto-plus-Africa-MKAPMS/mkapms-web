@@ -1,11 +1,12 @@
-import { isAdmin } from "@shared/roles.js";
+import { isDirection } from "@shared/roles.js";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
-import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
+import { and, desc, eq, lt, isNull } from "drizzle-orm";
+import { router, publicProcedure, protectedProcedure, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { vehicleReports, suggestions, signalements } from "../schema.js";
 import { raiseAlert } from "../smart-engine/services/alert-engine.js";
+import { prepareReportReview, publicReportResultData, reportReviewInput } from "@shared/vehicle-report-review.js";
 import { isKnownCountryCode } from "../partner-engine/world-countries.js";
 
 const SIGNALEMENT_LABELS: Record<string, string> = {
@@ -17,11 +18,11 @@ const SIGNALEMENT_LABELS: Record<string, string> = {
   comportement: "Comportement signalé",
 };
 
-// Historique véhicule (rapports payants) + Suggestions/Signalements
+// Historique véhicule (demandes de rapports) + Suggestions/Signalements
 // (Plan Partie 2 §9/§19 + Partie 3 §12/§20).
 export const historiqueRouter = router({
-  // Demande de rapport (recherche plaque ou VIN). Rapport payant.
-  requestReport: publicProcedure
+  // Demande de rapport (recherche plaque ou VIN), sans facturation.
+  requestReport: protectedProcedure
     .input(z.object({
       searchType: z.enum(["plate", "vin"]),
       searchValue: z.string().trim().min(2).max(64),
@@ -30,7 +31,7 @@ export const historiqueRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const [r] = await db.insert(vehicleReports).values({
-        userId: ctx.user?.uid ?? null,
+        userId: ctx.user.uid,
         searchType: input.searchType,
         searchValue: input.searchValue,
         countryCode: input.countryCode,
@@ -42,13 +43,39 @@ export const historiqueRouter = router({
     }),
 
   myReports: protectedProcedure.query(async ({ ctx }) => {
-    return db.select().from(vehicleReports).where(eq(vehicleReports.userId, ctx.user.uid)).orderBy(desc(vehicleReports.createdAt));
+    const rows = await db.select().from(vehicleReports).where(eq(vehicleReports.userId, ctx.user.uid)).orderBy(desc(vehicleReports.createdAt));
+    return rows.map(r => ({ ...r, resultData: publicReportResultData(r.resultData) }));
   }),
 
   report: protectedProcedure.input(z.object({ id: z.number() })).query(async ({ ctx, input }) => {
     const [r] = await db.select().from(vehicleReports).where(eq(vehicleReports.id, input.id)).limit(1);
-    if (r && r.userId !== ctx.user.uid && !isAdmin(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Ce rapport ne vous appartient pas" });
-    return r ?? null;
+    if (r && r.userId !== ctx.user.uid && !isDirection(ctx.user.role)) throw new TRPCError({ code: "FORBIDDEN", message: "Ce rapport ne vous appartient pas" });
+    return r ? { ...r, resultData: publicReportResultData(r.resultData) } : null;
+  }),
+
+  // Revue manuelle : direction uniquement, dossiers existants, sans facturation.
+  listReportsForReview: directionProcedure.input(z.object({
+    status: z.enum(["en_attente", "pret", "echec"]).optional(),
+    beforeId: z.number().int().positive().optional(),
+  }).strict()).query(async ({ input }) => {
+    return db.select().from(vehicleReports).where(and(
+      input.status ? eq(vehicleReports.status, input.status) : undefined,
+      input.beforeId ? lt(vehicleReports.id, input.beforeId) : undefined,
+    )).orderBy(desc(vehicleReports.id)).limit(50);
+  }),
+
+  reviewReport: directionProcedure.input(reportReviewInput).mutation(async ({ ctx, input }) => {
+    const update = prepareReportReview(input, ctx.user.uid, new Date());
+    // Une mise à jour concurrente, un dossier déjà traité ou inexistant ne doit jamais être écrasé.
+    const [r] = await db.update(vehicleReports).set(update).where(and(
+      eq(vehicleReports.id, input.id), eq(vehicleReports.status, "en_attente"),
+      isNull(vehicleReports.resultData), isNull(vehicleReports.kilometrage),
+      isNull(vehicleReports.controlesTechniques), isNull(vehicleReports.sinistres),
+      isNull(vehicleReports.proprietaires), isNull(vehicleReports.entretien),
+      isNull(vehicleReports.rappelsConstructeur), isNull(vehicleReports.scoreConfiance),
+    )).returning({ id: vehicleReports.id, status: vehicleReports.status });
+    if (!r) throw new TRPCError({ code: "CONFLICT", message: "Dossier introuvable, déjà traité ou contenant des données antérieures. Aucun écrasement effectué." });
+    return r;
   }),
 
   // Suggestions privées (visibles admin uniquement).

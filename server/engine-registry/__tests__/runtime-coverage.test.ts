@@ -23,7 +23,8 @@ test("les moteurs signalés incomplets ont une liaison runtime réelle", () => {
   const incomplete = MOTEURS.filter((engine) =>
     engine.manques.some((missing) => missing.genre === "sans_logique_serveur"),
   );
-  assert.equal(incomplete.length, 10, "Le registre doit rendre visibles les 10 moteurs signalés incomplets.");
+  assert.equal(incomplete.length, 9, "Le moteur Contrôle technique dispose désormais de son propre routeur, neuf moteurs restent sans logique serveur.");
+  assert.ok(!incomplete.some(engine=>engine.moteur==="controle_technique"));
   assert.deepEqual(
     incomplete.filter((engine) => engine.battement === "aucun"),
     [],
