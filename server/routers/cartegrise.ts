@@ -2,8 +2,9 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure, publicProcedure, adminProcedure } from "../trpc.js";
+import { WORLD_COUNTRIES, isKnownCountryCode } from "../partner-engine/world-countries.js";
 import { isAdmin, isPro } from "@shared/roles.js";
-import { DEMARCHES_CATALOGUE, demarcheParCode } from "../modules/cartegrise-catalogue.js";
+import { cataloguePourPays } from "../modules/cartegrise-catalogue.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import {
@@ -60,8 +61,9 @@ async function estMembreAgence(userId: number, agenceId: number | null): Promise
 
 export const carteGriseRouter = router({
   // ── Catalogue des démarches ouvertes au dépôt ─────────────────────────
-  catalogue: publicProcedure.query(() => ({
-    demarches: DEMARCHES_CATALOGUE,
+  catalogue: publicProcedure.input(z.object({countryCode:z.string().trim().toUpperCase().refine(isKnownCountryCode).optional()}).optional()).query(({input}) => ({
+    demarches: cataloguePourPays(input?.countryCode),
+    countries:WORLD_COUNTRIES.map(c=>({code:c.code,name:c.nameFr})),
     statuts: STATUS_LABELS,
   })),
 
@@ -69,6 +71,8 @@ export const carteGriseRouter = router({
   deposerDemarche: protectedProcedure
     .input(z.object({
       code: z.string().min(1),
+      countryCode: z.string().trim().toUpperCase().refine(isKnownCountryCode).optional(),
+      originCountryCode: z.string().trim().toUpperCase().refine(isKnownCountryCode).optional(),
       immatriculation: z.string().trim().max(32).optional(),
       vin: z.string().trim().max(32).optional(),
       marque: z.string().trim().max(64).optional(),
@@ -87,7 +91,8 @@ export const carteGriseRouter = router({
       })).max(30),
     }))
     .mutation(async ({ ctx, input }) => {
-      const demarche = demarcheParCode(input.code);
+      const demarche = cataloguePourPays(input.countryCode).find(d=>d.code===input.code);
+      const international = !!input.countryCode && input.countryCode !== "FR";
       if (!demarche) throw new TRPCError({ code: "NOT_FOUND", message: "Démarche inconnue du moteur" });
       if (demarche.proUniquement && !isPro(ctx.user.role) && !isAdmin(ctx.user.role)) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Démarche réservée aux professionnels habilités" });
@@ -95,7 +100,14 @@ export const carteGriseRouter = router({
       if (demarche.options && (!input.option || !demarche.options.valeurs.includes(input.option))) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `${demarche.options.libelle} : choix requis` });
       }
+      if(input.countryCode && input.code==="importation-vehicule" && (!input.originCountryCode || input.originCountryCode===input.countryCode)) throw new TRPCError({code:"BAD_REQUEST",message:"Choisissez un pays de provenance distinct du pays de destination."});
+      if(international && (input.notes?.trim().length??0)<10) throw new TRPCError({code:"BAD_REQUEST",message:"Décrivez votre situation (au moins 10 caractères) pour une orientation locale."});
+      if(international && input.pieces.length) throw new TRPCError({code:"BAD_REQUEST",message:"Aucun justificatif personnel n’est demandé avant l’orientation locale."});
+      if(input.countryCode && input.code!=="ww-garage" && !input.immatriculation && !input.vin && !input.marque) throw new TRPCError({code:"BAD_REQUEST",message:"Indiquez au moins la plaque, le VIN ou la marque du véhicule."});
+      if(input.countryCode && !international && input.code==="changement-adresse" && !input.notes?.trim()) throw new TRPCError({code:"BAD_REQUEST",message:"Indiquez la nouvelle adresse."});
+      if(input.countryCode && input.pieces.some(p=>!demarche.pieces.some(d=>d.code===p.code)||!/^data:(image\/(jpeg|png)|application\/(pdf|msword|vnd\.openxmlformats-officedocument\.wordprocessingml\.document));base64,[A-Za-z0-9+/=]+$/i.test(p.url))) throw new TRPCError({code:"BAD_REQUEST",message:"Justificatif non reconnu. Utilisez le téléversement du formulaire (PDF, image ou document autorisé)."});
       const fournies = new Set(input.pieces.map((p) => p.code));
+      if(input.countryCode==="FR" && input.code==="duplicata-demarche" && input.option==="Vol" && !fournies.has("declaration_perte_vol")) throw new TRPCError({code:"BAD_REQUEST",message:"Déclaration de vol requise."});
       const manquantes = demarche.pieces.filter((p) => p.obligatoire && !fournies.has(p.code));
       if (manquantes.length > 0) {
         throw new TRPCError({
@@ -105,48 +117,53 @@ export const carteGriseRouter = router({
       }
       const notes = [
         demarche.titre,
+        international ? "Demande d’orientation internationale — aucune transmission administrative ni paiement." : null,
         demarche.options && input.option ? `${demarche.options.libelle} : ${input.option}` : null,
         input.notes || null,
       ].filter(Boolean).join("\n");
 
       const ref = genRef(demarche.type);
-      const [d] = await db.insert(cgDossiers).values({
+      const d = await db.transaction(async tx=>{
+      const [d] = await tx.insert(cgDossiers).values({
         reference: ref,
         type: demarche.type,
-        status: "documents_a_verifier",
+        status: international ? "en_verification" : "documents_a_verifier",
+        countryCode:input.countryCode, originCountryCode:input.originCountryCode, demarcheCode:input.code,
         clientId: ctx.user.uid,
         immatriculation: input.immatriculation,
         vin: input.vin,
         marque: input.marque,
         modele: input.modele,
         annee: input.annee,
-        vendeurNom: input.vendeurNom,
-        acheteurNom: input.acheteurNom,
+        vendeurNom: international?undefined:input.vendeurNom,
+        acheteurNom: international?undefined:input.acheteurNom,
         notes,
         createdBy: ctx.user.uid,
       }).returning();
-      await db.insert(cgEtapes).values({
-        dossierId: d.id, status: "documents_a_verifier",
-        statusLabel: "Dossier déposé — Documents à vérifier",
+      await tx.insert(cgEtapes).values({
+        dossierId: d.id, status: international ? "en_verification" : "documents_a_verifier",
+        statusLabel: international ? "Demande d’orientation reçue — examen local à effectuer" : "Dossier déposé — Documents à vérifier",
         createdBy: ctx.user.uid,
       });
       if (input.pieces.length > 0) {
-        await db.insert(cgDocuments).values(input.pieces.map((p) => ({
+        await tx.insert(cgDocuments).values(input.pieces.map((p) => ({
           dossierId: d.id, type: p.code, nom: p.nom, url: p.url,
           mimeType: p.mimeType, taille: p.taille, status: "recu" as const, uploadedBy: ctx.user.uid,
         })));
       }
-      await db.insert(serviceTracking).values({
+      await tx.insert(serviceTracking).values({
         userId: ctx.user.uid, serviceType: "carte_grise", serviceId: d.id,
         reference: ref, titre: `${demarche.titre} — ${ref}`,
-        status: "documents_a_verifier", statusLabel: "Documents à vérifier",
+        status: international ? "en_verification" : "documents_a_verifier", statusLabel: international ? "Demande d’orientation reçue" : "Documents à vérifier",
       });
-      await logAudit(d.id, "creation_dossier", `Dossier ${ref} déposé (${demarche.code}, ${input.pieces.length} pièce(s))`, ctx.user.uid, ctx.user.email ?? undefined);
+      await tx.insert(cgAuditLog).values({dossierId:d.id,action:"creation_dossier",detail:`Dossier ${ref} déposé (${demarche.code}, ${input.pieces.length} pièce(s))`,userId:ctx.user.uid,userEmail:ctx.user.email??undefined});
+      return d;
+      });
       await notifyEvent({
         userId: ctx.user.uid,
         event: "carte_grise_statut",
-        vars: { reference: ref, statut: "Dossier déposé", detail: `${demarche.titre} : vos ${input.pieces.length} pièce(s) sont en cours de vérification.` },
-      });
+        vars: { reference: ref, statut: "Dossier déposé", detail: international ? "Votre demande d’orientation a été enregistrée ; les formalités locales restent à vérifier." : `${demarche.titre} : vos ${input.pieces.length} pièce(s) sont en cours de vérification.` },
+      }).catch(()=>undefined);
       return { id: d.id, reference: ref };
     }),
 
@@ -320,6 +337,7 @@ export const carteGriseRouter = router({
       await assertTraiteDossier(ctx.user, input.id);
       const [dossier] = await db.select().from(cgDossiers).where(eq(cgDossiers.id, input.id)).limit(1);
       if (!dossier) throw new Error("Dossier introuvable");
+      if(dossier.countryCode && dossier.countryCode!=="FR" && !["en_verification","en_traitement","bloque","termine","annule","archive"].includes(input.status)) throw new TRPCError({code:"BAD_REQUEST",message:"Statut administratif officiel indisponible pour cette demande d’orientation."});
       const updates: Record<string, unknown> = { status: input.status, updatedAt: new Date() };
       if (input.status === "termine") updates.dateCloture = new Date();
       await db.update(cgDossiers).set(updates).where(eq(cgDossiers.id, input.id));
@@ -357,6 +375,8 @@ export const carteGriseRouter = router({
   affecterAgence: adminProcedure
     .input(z.object({ dossierId: z.number(), agenceId: z.number() }))
     .mutation(async ({ ctx, input }) => {
+      const [dossier]=await db.select({countryCode:cgDossiers.countryCode}).from(cgDossiers).where(eq(cgDossiers.id,input.dossierId));
+      if(!dossier || (dossier.countryCode && dossier.countryCode!=="FR")) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Aucune agence locale vérifiée ne peut être attribuée automatiquement à ce dossier."});
       await db.update(cgDossiers).set({ agenceId: input.agenceId, status: "envoye_agence", updatedAt: new Date() }).where(eq(cgDossiers.id, input.dossierId));
       await logAudit(input.dossierId, "affectation_agence", `Dossier affecté à l'agence #${input.agenceId}`, ctx.user.uid, ctx.user.email ?? undefined);
       return { ok: true };
@@ -498,6 +518,7 @@ export const carteGriseRouter = router({
       const [d] = await db.select().from(cgDossiers).where(eq(cgDossiers.id, input.dossierId)).limit(1);
       if (!d) throw new Error("Dossier introuvable");
       if (d.clientId !== ctx.user.uid) throw new Error("Ce dossier ne vous appartient pas.");
+      if(d.countryCode && d.countryCode!=="FR") throw new TRPCError({code:"PRECONDITION_FAILED",message:"Aucun paiement en ligne pour une demande d’orientation internationale."});
       const taxe = d.montantTaxe ? parseFloat(d.montantTaxe) : 0;
       const prestation = d.montantPrestation ? parseFloat(d.montantPrestation) : 0;
       const total = taxe + prestation;

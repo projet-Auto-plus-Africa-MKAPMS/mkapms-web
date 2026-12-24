@@ -467,8 +467,8 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "cartegrise",
     label: "Carte Grise Engine",
     category: "univers",
-    dependencies: ["core", "identity", "document", "notification", "payment", "audit"],
-    description: "Démarches SIV, documents, statuts, suivi.",
+    dependencies: ["core", "identity", "document", "notification", "payment", "audit", "partner_engine", "country"],
+    description: "Démarches SIV, orientation internationale, juridiction, documents, statuts, suivi.",
     state: "active",
   },
   // ── Univers principaux (marketplace) ──

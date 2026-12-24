@@ -31,7 +31,7 @@ export default function EspaceProDemarches() {
           {liste.data?.length === 0 && <p className="rounded-xl bg-white border border-[#E5E7EB] p-4 text-sm text-[#6B7280]">Aucun dossier déposé pour le moment.</p>}
           {dossiers.map((d) => (
             <BoutonMoteur key={d.id} code="demarches_suivre_dossier" query={{ id: String(d.id) }} className="flex w-full items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 text-left">
-              <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{[d.marque, d.modele].filter(Boolean).join(" ") || d.type}</h3><p className="text-[9px] text-[#6B7280]">{d.reference}</p></div>
+              <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{[d.marque, d.modele].filter(Boolean).join(" ") || d.type}</h3><p className="text-[9px] text-[#6B7280]">{d.reference} · {d.countryCode??"Pays non renseigné"} · {d.demarcheCode??d.type}</p></div>
               <span className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${d.status === "termine" ? "bg-green-50 text-green-600" : "bg-amber-50 text-amber-600"}`}>{statuts[d.status] ?? d.status}</span>
               <ChevronRight size={14} className="text-[#9CA3AF]" />
             </BoutonMoteur>

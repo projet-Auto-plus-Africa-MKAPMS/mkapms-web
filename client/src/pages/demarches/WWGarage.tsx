@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Key } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function WWGarage() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-gray-800 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Key size={20} /> WW Garage</h1><p className="mt-1 text-sm text-white/80">Réservé aux professionnels</p></div>
-      <DemarcheFormulaire code="ww-garage" accent="bg-gray-800" />
-      <DemarcheTrustSection type="immatriculation-provisoire" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Préparer votre demande professionnelle</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">Le W garage en France et les régimes professionnels étrangers répondent à des textes différents.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Identifiez l’entreprise, son établissement et son activité automobile.</li><li>Décrivez les trajets professionnels et leurs raisons.</li><li>Vérifiez l’assurance et les conditions du régime auprès de l’organisme compétent.</li></ul></section>;
+export default function WWGarage() { return <DemarchePage code="ww-garage">{guide}</DemarchePage>; }

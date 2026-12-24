@@ -89,6 +89,10 @@ export const cgDossiers = pgTable("cg_dossiers", {
   reference: varchar("reference", { length: 32 }).notNull(),
   type: cgDossierTypeEnum("type").notNull(),
   status: cgDossierStatusEnum("status").notNull().default("brouillon"),
+  // Juridiction et démarche choisies (anciens dossiers : non renseignées).
+  countryCode: varchar("country_code", { length: 2 }),
+  originCountryCode: varchar("origin_country_code", { length: 2 }),
+  demarcheCode: varchar("demarche_code", { length: 64 }),
   // Véhicule
   immatriculation: varchar("immatriculation", { length: 32 }),
   vin: varchar("vin", { length: 32 }),
