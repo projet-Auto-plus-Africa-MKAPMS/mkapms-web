@@ -17,6 +17,10 @@ export interface StaticSeo {
 
 /** Clé = chemin exact (sans query). */
 export const STATIC_SEO: Record<string, StaticSeo> = {
+  "/demarches": {title:"Démarches automobiles : immatriculation, cession, importation",description:"Préparez vos démarches automobiles par pays, du changement de titulaire au duplicata ou à l’importation. Suivez vos demandes enregistrées sur MKA.P-MS.",keywords:"démarches automobile, certificat immatriculation, carte grise, cession, duplicata, véhicule importé"},
+  "/demarches/duplicata-demarche": {title:"Duplicata du certificat d’immatriculation",description:"Perte, vol ou détérioration : choisissez la juridiction et préparez une demande de remplacement du titre."},
+  "/demarches/w-w-garage": {title:"Certificat W garage et autorisation professionnelle",description:"Préparez une demande de certificat W garage en France ou d’orientation vers une autorisation professionnelle automobile dans le pays concerné."},
+  "/demarches/importation-vehicule": {title:"Démarches pour un véhicule importé",description:"Sélectionnez le pays de provenance et de destination pour préparer votre demande d’immatriculation et vérifier les formalités locales."},
   "/acheter": {
     title: "Acheter une voiture d'occasion ou neuve",
     description:

@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Shield } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function DeclarationCession() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-green-700 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Shield size={20} /> Déclaration cession</h1></div>
-      <DemarcheFormulaire code="declaration-cession" accent="bg-green-700" />
-      <DemarcheTrustSection type="declaration-cession" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Protéger la preuve de vente</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">La remise du véhicule et la notification administrative doivent pouvoir être documentées.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Notez la date réelle de remise et conservez la preuve.</li><li>Vérifiez les coordonnées de l’acheteur sur le document de cession.</li><li>Conservez la preuve de l’enregistrement lorsqu’elle est délivrée.</li></ul></section>;
+export default function DeclarationCession() { return <DemarchePage code="declaration-cession">{guide}</DemarchePage>; }

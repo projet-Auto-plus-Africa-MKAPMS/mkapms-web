@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Copy } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function DuplicataDemarche() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-orange-600 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Copy size={20} /> Duplicata</h1></div>
-      <DemarcheFormulaire code="duplicata-demarche" accent="bg-orange-600" />
-      <DemarcheTrustSection type="duplicata-demarche" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Choisir selon le motif</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">Un duplicata remplace un titre existant ; il ne change pas automatiquement son titulaire.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Perte : identifiez le document et son émetteur.</li><li>Vol : renseignez-vous auprès de l’autorité compétente sur la déclaration nécessaire.</li><li>Détérioration : conservez le document abîmé jusqu’à la fin des formalités.</li></ul></section>;
+export default function DuplicataDemarche() { return <DemarchePage code="duplicata-demarche">{guide}</DemarchePage>; }

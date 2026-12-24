@@ -46,6 +46,9 @@ export default function SuiviDossier() {
             <>
               <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4">
                 <p className="text-sm font-bold text-[#111]">{[dossier.marque, dossier.modele].filter(Boolean).join(" ") || dossier.type}</p>
+                {dossier.countryCode&&<p className="text-sm font-bold text-slate-600">Pays : {catalogue.data?.countries.find(c=>c.code===dossier.countryCode)?.name??dossier.countryCode}{dossier.originCountryCode? ` · Provenance : ${catalogue.data?.countries.find(c=>c.code===dossier.originCountryCode)?.name??dossier.originCountryCode}`:""}</p>}
+                {dossier.demarcheCode&&<p className="text-sm text-slate-600">{dossier.demarcheCode}</p>}
+                {dossier.countryCode&&dossier.countryCode!=="FR"&&<p className="mt-2 text-sm text-blue-900">Demande d’orientation internationale : aucun titre officiel ni paiement automatique.</p>}
                 <p className="text-xs text-[#6B7280]">{dossier.immatriculation ?? dossier.vin ?? ""}</p>
                 <span className="mt-2 inline-block rounded-full bg-[#D4AF37]/10 px-2 py-0.5 text-[10px] font-bold text-[#111]">{statuts[dossier.status] ?? dossier.status}</span>
               </div>
@@ -83,7 +86,7 @@ export default function SuiviDossier() {
           {liste.data?.length === 0 && <p className="rounded-xl bg-white border border-[#E5E7EB] p-4 text-sm text-[#6B7280]">Aucun dossier déposé pour le moment.</p>}
           {liste.data?.map((d) => (
             <BoutonMoteur key={d.id} code="demarches_suivre_dossier" query={{ id: String(d.id) }} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 text-left">
-              <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{[d.marque, d.modele].filter(Boolean).join(" ") || d.type}</h3><p className="text-[9px] text-[#6B7280]">{d.reference}</p></div>
+              <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{[d.marque, d.modele].filter(Boolean).join(" ") || d.type}</h3><p className="text-[9px] text-[#6B7280]">{d.reference} · {d.countryCode??"Pays non renseigné"} · {d.demarcheCode??d.type}</p></div>
               <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-600">{statuts[d.status] ?? d.status}</span>
               <ChevronRight size={14} className="text-[#9CA3AF]" />
             </BoutonMoteur>

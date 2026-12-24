@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Users } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function ChangementTitulaire() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-blue-700 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Users size={20} /> Changement titulaire</h1></div>
-      <DemarcheFormulaire code="changement-titulaire" accent="bg-blue-700" />
-      <DemarcheTrustSection type="changement-titulaire" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Avant de transférer le véhicule</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">Une transaction peut nécessiter un contrôle de l’identité et de la capacité du vendeur à céder le véhicule.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Comparez le numéro du titre et celui du véhicule.</li><li>Conservez le justificatif de vente ou de donation signé.</li><li>Vérifiez les éventuelles oppositions au transfert auprès de l’organisme compétent.</li></ul></section>;
+export default function ChangementTitulaire() { return <DemarchePage code="changement-titulaire">{guide}</DemarchePage>; }

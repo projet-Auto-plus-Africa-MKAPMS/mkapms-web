@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Award } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function PlaquesImmatriculation() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-pink-700 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Award size={20} /> Plaques immatriculation</h1></div>
-      <DemarcheFormulaire code="plaques-immatriculation" accent="bg-pink-700" />
-      <DemarcheTrustSection type="plaques-immatriculation" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Commander ou remplacer en conformité</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">Une plaque doit correspondre aux informations autorisées du véhicule.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Précisez la catégorie du véhicule et le numéro officiel.</li><li>Vérifiez les dimensions, le marquage et le matériau autorisés.</li><li>Faites confirmer le format par un professionnel local avant tout achat.</li></ul></section>;
+export default function PlaquesImmatriculation() { return <DemarchePage code="plaques-immatriculation">{guide}</DemarchePage>; }

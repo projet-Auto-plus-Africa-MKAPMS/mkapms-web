@@ -59,6 +59,11 @@ const CARTE_GRISE: PieceDemarche = { code: "carte_grise", libelle: "Carte grise"
 
 export const DEMARCHES_CATALOGUE: readonly DemarcheCatalogue[] = [
   {
+    code: "carte-grise-demarche", titre:"Première immatriculation", description:"Préparer le certificat d’immatriculation d’un véhicule neuf ou jamais immatriculé dans le pays.", type:"carte_grise",
+    champs:["vin","marque","modele","annee"], noteLibelle:"Situation du véhicule (neuf, jamais immatriculé, provenance, usage)",
+    pieces:[PIECE_IDENTITE,JUSTIFICATIF_DOMICILE,{code:"facture_achat",libelle:"Facture ou justificatif d’achat",obligatoire:true},{code:"certificat_conformite",libelle:"Certificat de conformité ou justificatif équivalent (selon le véhicule)",obligatoire:false},{code:"assurance",libelle:"Attestation d’assurance",obligatoire:false}],
+  },
+  {
     code: "changement-adresse",
     titre: "Changement d'adresse",
     description: "Mise à jour de l'adresse du titulaire sur le certificat d'immatriculation.",
@@ -103,7 +108,8 @@ export const DEMARCHES_CATALOGUE: readonly DemarcheCatalogue[] = [
     pieces: [
       PIECE_IDENTITE,
       JUSTIFICATIF_DOMICILE,
-      { code: "declaration_perte_vol", libelle: "Déclaration de perte ou de vol", obligatoire: false },
+      { code: "declaration_perte_vol", libelle: "Déclaration de perte ou de vol (selon le motif)", obligatoire: false },
+      {code:"titre_deteriore",libelle:"Certificat détérioré (si disponible)",obligatoire:false},
     ],
   },
   {
@@ -127,8 +133,10 @@ export const DEMARCHES_CATALOGUE: readonly DemarcheCatalogue[] = [
     champs: ["vin", "marque", "modele", "annee"],
     pieces: [
       { code: "facture_achat", libelle: "Facture d'achat", obligatoire: true },
-      { code: "quitus_fiscal", libelle: "Quitus fiscal", obligatoire: true },
-      { code: "certificat_conformite", libelle: "Certificat de conformité", obligatoire: true },
+      { code: "quitus_fiscal", libelle: "Quitus fiscal (provenance UE, si requis)", obligatoire: false },
+      { code: "douane_846a", libelle: "Certificat douanier 846 A ou dispense (hors UE)", obligatoire: false },
+      { code: "carte_grise_origine", libelle: "Certificat d’immatriculation du pays d’origine, si déjà immatriculé", obligatoire: false },
+      { code: "certificat_conformite", libelle: "Certificat de conformité ou justificatif équivalent", obligatoire: false },
       { code: "controle_technique", libelle: "Contrôle technique", obligatoire: false },
       PIECE_IDENTITE,
       JUSTIFICATIF_DOMICILE,
@@ -152,14 +160,15 @@ export const DEMARCHES_CATALOGUE: readonly DemarcheCatalogue[] = [
   {
     code: "ww-garage",
     ecran: "/demarches/w-w-garage",
-    titre: "W garage",
-    description: "Certificat W garage pour les professionnels de l'automobile.",
+    titre: "Certificat W garage",
+    description: "Demande ou renouvellement du certificat professionnel W garage, distinct du CPI WW.",
     type: "w_garage",
     champs: [],
-    noteLibelle: "Raison sociale et usage prévu",
+    noteLibelle: "Raison sociale, activité, usage prévu et demande initiale ou renouvellement",
     proUniquement: true,
     pieces: [
-      { code: "kbis", libelle: "Extrait Kbis de moins de 3 mois", obligatoire: true },
+      { code: "kbis", libelle: "Justificatif d’immatriculation de l’entreprise", obligatoire: false },
+      {code:"preuve_activite",libelle:"Justificatif fiscal de l’activité automobile (selon situation)",obligatoire:true},
       { code: "piece_identite_dirigeant", libelle: "Pièce d'identité du dirigeant", obligatoire: true },
       { code: "assurance_pro", libelle: "Attestation d'assurance professionnelle", obligatoire: true },
     ],
@@ -167,14 +176,37 @@ export const DEMARCHES_CATALOGUE: readonly DemarcheCatalogue[] = [
   {
     code: "plaques-immatriculation",
     titre: "Plaques d'immatriculation",
-    description: "Commande de plaques homologuées au numéro du véhicule.",
+    description: "Demande de plaques au numéro du véhicule, sous réserve de conformité aux règles locales.",
     type: "autre",
     champs: ["immatriculation"],
-    options: { libelle: "Type de plaque", valeurs: ["Standard", "Luxe (fond noir)", "Moto", "Utilitaire"] },
+    options: { libelle: "Type de plaque", valeurs: ["Standard", "Collection (si éligible)", "Moto", "Utilitaire"] },
     pieces: [CARTE_GRISE, PIECE_IDENTITE],
   },
 ];
 
+const INTERNATIONAL: Record<string,{titre:string;description:string;noteLibelle:string}> = {
+  "carte-grise-demarche":{titre:"Première immatriculation",description:"Préparer la première inscription du véhicule auprès de l’autorité du pays.",noteLibelle:"Lieu, catégorie, véhicule neuf ou d’occasion et situation de propriété"},
+  "changement-titulaire":{titre:"Transfert de titulaire",description:"Étudier les formalités locales de transfert après achat ou donation.",noteLibelle:"Lieu, date de transfert, qualité du demandeur et documents déjà disponibles"},
+  "declaration-cession":{titre:"Déclaration de vente ou cession",description:"Étudier la notification de vente ou de don selon l’administration compétente.",noteLibelle:"Lieu, date de cession et document de transfert disponible"},
+  "duplicata-demarche":{titre:"Remplacement du certificat",description:"Étudier un remplacement en cas de perte, vol ou détérioration du titre local.",noteLibelle:"Lieu, motif et organisme qui avait émis le titre"},
+  "immatriculation-provisoire":{titre:"Autorisation ou immatriculation temporaire",description:"Vérifier s’il existe un titre provisoire applicable au véhicule et au pays.",noteLibelle:"Lieu, usage envisagé, destination et dates souhaitées"},
+  "ww-garage":{titre:"Autorisation professionnelle de circulation",description:"Étudier les régimes locaux de plaques ou permis professionnels, sans présumer un équivalent du W français.",noteLibelle:"Raison sociale, activité, implantation et usage prévu"},
+  "changement-adresse":{titre:"Changement d’adresse",description:"Identifier la formalité de mise à jour des coordonnées dans le pays.",noteLibelle:"Ville de départ, nouvelle ville et organisme émetteur (pas d’adresse personnelle complète à ce stade)"},
+  "importation-vehicule":{titre:"Véhicule importé",description:"Étudier les procédures du pays de destination, douanes et conformité.",noteLibelle:"Destination précise, état du véhicule, provenance et documents de transport ou d’achat disponibles"},
+  "succession-vehicule":{titre:"Transmission après succession",description:"Identifier les justificatifs successoraux et l’autorité locale compétente.",noteLibelle:"Lieu, qualité de l’héritier et avancement des formalités, sans joindre d’acte à ce stade"},
+  "plaques-immatriculation":{titre:"Plaques d’immatriculation",description:"Étudier le format autorisé et les conditions de délivrance ou remplacement local.",noteLibelle:"Lieu, catégorie, type de plaque et situation du véhicule"},
+};
+export function cataloguePourPays(pays?:string, origine?:string):readonly DemarcheCatalogue[] {
+  return DEMARCHES_CATALOGUE.map(d=>{
+    if(pays && pays!=="FR") {
+      const repere=INTERNATIONAL[d.code];
+      return {...d,...repere,pieces:[],champs:d.code==="ww-garage"?[]:[...new Set<ChampDemarche>([...d.champs.filter(c=>c!=="vendeurNom"&&c!=="acheteurNom"),"immatriculation","vin","marque"])],options:d.code==="duplicata-demarche"?d.options:undefined};
+    }
+    // Le régime d'importation dépend de la provenance. Les pièces listées
+    // sont indicatives ; l'autorité peut demander un équivalent ou une dispense.
+    return d;
+  });
+}
 const PAR_CODE = new Map(DEMARCHES_CATALOGUE.map((d) => [d.code, d]));
 
 /** Route de l'écran de dépôt d'une démarche du catalogue. */

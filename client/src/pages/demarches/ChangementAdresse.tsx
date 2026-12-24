@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, MapPin } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function ChangementAdresse() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-cyan-700 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><MapPin size={20} /> Changement adresse</h1></div>
-      <DemarcheFormulaire code="changement-adresse" accent="bg-cyan-700" />
-      <DemarcheTrustSection type="changement-adresse" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Préparer le changement de domiciliation</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">L’adresse du titre, celle de l’assurance et celle du titulaire peuvent relever de démarches distinctes.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Identifiez le territoire qui gère l’immatriculation.</li><li>Préparez le justificatif de votre nouveau domicile si requis.</li><li>Vérifiez auprès de l’autorité le document qui vous sera remis.</li></ul></section>;
+export default function ChangementAdresse() { return <DemarchePage code="changement-adresse">{guide}</DemarchePage>; }

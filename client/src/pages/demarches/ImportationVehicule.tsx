@@ -1,13 +1,3 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Globe } from "lucide-react";
-import DemarcheFormulaire from "../../components/demarches/DemarcheFormulaire";
-import DemarcheTrustSection from "../../components/editorial/DemarcheTrustSection";
-export default function ImportationVehicule() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-red-700 px-4 pt-6 pb-5"><Link to="/demarches" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Démarches</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Globe size={20} /> Importation véhicule</h1></div>
-      <DemarcheFormulaire code="importation-vehicule" accent="bg-red-700" />
-      <DemarcheTrustSection type="importation-vehicule" />
-    </div>
-  );
-}
+import DemarchePage from "../../components/demarches/DemarchePage";
+const guide = <section className="rounded-2xl bg-white border p-5 md:p-8"><h2 className="text-xl font-black text-[#102538]">Organiser votre importation par étapes</h2><p className="mt-3 text-sm text-slate-700 leading-relaxed">Une acquisition à l’étranger ne prouve pas automatiquement que le véhicule peut être immatriculé dans le pays de destination.</p><ul className="mt-4 ml-5 list-disc space-y-2 text-sm text-slate-700"><li>Vérifiez l’identité, la propriété et les documents d’origine.</li><li>Identifiez les frais douaniers, fiscaux, de transport et de conformité avant de vous engager.</li><li>Vérifiez auprès des autorités de destination les documents requis et les conditions de mise en circulation.</li></ul></section>;
+export default function ImportationVehicule() { return <DemarchePage code="importation-vehicule">{guide}</DemarchePage>; }

@@ -100,13 +100,13 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 515;
+export const MANQUES_TOTAL = 507;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "dependance_non_declaree": 94,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 338,
+  "ecran_sans_contenu": 329,
   "sans_ecran": 8,
-  "dependance_sans_preuve": 48,
+  "dependance_sans_preuve": 49,
   "bouton_declare_absent_ecran": 6,
   "emission_dynamique": 2,
   "bouton_sans_action": 5,
@@ -4449,9 +4449,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDeclarees": [
       "audit",
       "core",
+      "country",
       "document",
       "identity",
       "notification",
+      "partner_engine",
       "payment"
     ],
     "dependancesDetectees": [
@@ -4460,15 +4462,18 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "identity",
       "notification",
+      "partner_engine",
       "payment"
     ],
     "dependances": [
       "audit",
       "boutons",
       "core",
+      "country",
       "document",
       "identity",
       "notification",
+      "partner_engine",
       "payment"
     ],
     "integrationsTechniques": [
@@ -4495,6 +4500,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "notification": [
         "routers/cartegrise.ts importe notification-os/triggers.ts",
         "routers/cartegrise.ts déclenche notifyEvent"
+      ],
+      "partner_engine": [
+        "routers/cartegrise.ts importe partner-engine/world-countries.ts"
       ],
       "payment": [
         "routers/cartegrise.ts importe payment-engine/checkout.ts"
@@ -4546,7 +4554,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 15
+        "ligne": 14
       },
       {
         "code": "demarches_ouvrir_changement_titulaire",
@@ -4554,7 +4562,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 17
+        "ligne": 16
       },
       {
         "code": "demarches_ouvrir_declaration_cession",
@@ -4562,7 +4570,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 19
+        "ligne": 18
       },
       {
         "code": "demarches_ouvrir_duplicata_demarche",
@@ -4570,7 +4578,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 21
+        "ligne": 20
       },
       {
         "code": "demarches_ouvrir_immatriculation_provisoire",
@@ -4578,7 +4586,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 23
+        "ligne": 22
       },
       {
         "code": "demarches_ouvrir_importation_vehicule",
@@ -4586,7 +4594,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 25
+        "ligne": 24
       },
       {
         "code": "demarches_ouvrir_plaques_immatriculation",
@@ -4594,7 +4602,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 31
+        "ligne": 30
       },
       {
         "code": "demarches_ouvrir_succession_vehicule",
@@ -4602,7 +4610,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 27
+        "ligne": 26
       },
       {
         "code": "demarches_ouvrir_ww_garage",
@@ -4610,7 +4618,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/carte-grise-demarche",
         "fichier": "client/src/pages/demarches/CarteGriseDemarche.tsx",
-        "ligne": 29
+        "ligne": 28
       },
       {
         "code": "demarches_suivre_dossier",
@@ -4626,7 +4634,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/demarches/suivi-dossier",
         "fichier": "client/src/pages/demarches/SuiviDossier.tsx",
-        "ligne": 85
+        "ligne": 88
       }
     ],
     "routes": [
@@ -4694,11 +4702,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/carte-grise-demarche"
         ],
-        "cliquables": 10,
+        "cliquables": 9,
         "parMoteur": 9,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 37
+        "textes": 12,
+        "mots": 76
       },
       {
         "fichier": "client/src/pages/demarches/CentreDocumentsDemarches.tsx",
@@ -4716,55 +4724,55 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/changement-adresse"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 45
       },
       {
         "fichier": "client/src/pages/demarches/ChangementTitulaire.tsx",
         "routes": [
           "/demarches/changement-titulaire"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 51
       },
       {
         "fichier": "client/src/pages/demarches/DeclarationCession.tsx",
         "routes": [
           "/demarches/declaration-cession"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 45
       },
       {
         "fichier": "client/src/pages/demarches/DemarchesGenerale.tsx",
         "routes": [
           "/demarches"
         ],
-        "cliquables": 0,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 16,
-        "mots": 54
+        "textes": 24,
+        "mots": 173
       },
       {
         "fichier": "client/src/pages/demarches/DuplicataDemarche.tsx",
         "routes": [
           "/demarches/duplicata-demarche"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 2
+        "textes": 5,
+        "mots": 48
       },
       {
         "fichier": "client/src/pages/demarches/EspaceProDemarches.tsx",
@@ -4782,22 +4790,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/immatriculation-provisoire"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 44
       },
       {
         "fichier": "client/src/pages/demarches/ImportationVehicule.tsx",
         "routes": [
           "/demarches/importation-vehicule"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 62
       },
       {
         "fichier": "client/src/pages/demarches/MessagerieDemarches.tsx",
@@ -4837,11 +4845,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/plaques-immatriculation"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 43
       },
       {
         "fichier": "client/src/pages/demarches/SignaturesElectroniques.tsx",
@@ -4870,11 +4878,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/succession-vehicule"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 5,
+        "mots": 48
       },
       {
         "fichier": "client/src/pages/demarches/SuiviDossier.tsx",
@@ -4903,22 +4911,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/demarches/w-w-garage"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 6
+        "textes": 5,
+        "mots": 45
       },
       {
         "fichier": "client/src/pages/superadmin/AdminDemarches.tsx",
         "routes": [
           "/superadmin/admin-demarches"
         ],
-        "cliquables": 5,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 22
+        "textes": 20,
+        "mots": 79
       }
     ],
     "ecransHotes": [],
@@ -4962,8 +4970,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 182,
-    "mots": 626,
+    "textes": 226,
+    "mots": 1243,
     "battement": "sonde",
     "manques": [
       {
@@ -4972,43 +4980,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/ChangementAdresse.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/ChangementTitulaire.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/DeclarationCession.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/DuplicataDemarche.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/ImmatriculationProvisoire.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/ImportationVehicule.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/demarches/MessagerieDemarches.tsx (3 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/PlaquesImmatriculation.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/demarches/SignaturesElectroniques.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/SuccessionVehicule.tsx (2 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -5017,10 +4993,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/demarches/VerificationIA.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/demarches/WWGarage.tsx (3 texte(s))"
       },
       {
         "genre": "bouton_declare_absent_ecran",
@@ -5033,6 +5005,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_sans_preuve",
         "detail": "document"
+      },
+      {
+        "genre": "dependance_sans_preuve",
+        "detail": "country"
       }
     ]
   },
@@ -7138,6 +7114,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat_pro",
       "ai_fabric",
       "auction_engine",
+      "cartegrise",
       "command_center",
       "connaissance_auto",
       "depannage",
@@ -15408,6 +15385,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     },
     "dependants": [
       "analytics",
+      "cartegrise",
       "controle_technique",
       "depannage",
       "investment",
