@@ -70,6 +70,7 @@ import AlerteRisqueImport, { useRisqueImport } from "../components/AlerteRisqueI
 import CoutTotalEstime from "../components/CoutTotalEstime";
 import VenteTrustSection from "../components/editorial/VenteTrustSection";
 import OfficialVehicleHighlights from "../components/OfficialVehicleHighlights";
+import { OFFICIAL_LOA_DURATIONS, officialInstallmentParts, officialVehicleBudget, officialSellerMapQuery } from "@shared/official-vehicle-budget";
 
 /* ── Catégories photo pour galerie (tous véhicules) ── */
 type PhotoCategory = "toutes" | "exterieur" | "interieur" | "sieges" | "coffre" | "tableau_de_bord" | "moteur" | "roues" | "documents" | "autres" | "video360" | "video";
@@ -202,6 +203,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
   const [proAdIdx1, setProAdIdx1] = useState(0);
   const [proAdIdx2, setProAdIdx2] = useState(0);
   const [proFinanceTab, setProFinanceTab] = useState<"paiement" | "loa">("paiement");
+  const [officialParts, setOfficialParts] = useState(5);
+  const [officialLoaMonths, setOfficialLoaMonths] = useState(48);
   const [proCaracOpen, setProCaracOpen] = useState(true);
   const [proEquipOpen, setProEquipOpen] = useState(false);
   const [proHistoriqueOpen, setProHistoriqueOpen] = useState(false);
@@ -367,6 +370,18 @@ export default function Vehicule({ univers }: { univers?: string }) {
   // un employé (ex. véhicule effectivement entré en stock).
   const financementVisible = v.ownership !== "partenaire" || !!v.vehiculeSurCommandeInstallmentAllowed;
   const paiementPlusieursFoisVisible = financementVisible;
+  const officialIsPro = user?.accountType === "professionnel" || ["pro", "garage", "society", "supplier", "carrier"].includes(user?.role ?? "");
+  const officialPartsAllowed = officialInstallmentParts(officialIsPro);
+  const officialChosenParts = officialPartsAllowed.includes(officialParts) ? officialParts : 5;
+  const officialBudget = officialVehicleBudget(v.prix, proFinanceTab, proFinanceTab === "loa" ? officialLoaMonths : officialChosenParts, officialIsPro);
+  const officialMapQuery = officialSellerMapQuery(v.ville, v.codePostal, v.pays);
+  const officialBudgetFormat = (amount: number) => {
+    const currency = v.devise || "EUR";
+    if (currency === "EUR") return formatPrice(amount);
+    try { return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
+    catch { return `${amount.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} ${currency}`; }
+  };
+
 
   /* Photos catégorisées — fonctionne pour MKA.P-MS stock ET annonces particulier/pro */
   const hasPhotoCategories = isMkapmsStock && v.photoCategories && Object.keys(v.photoCategories).length > 0;
@@ -871,12 +886,28 @@ export default function Vehicule({ univers }: { univers?: string }) {
                   <button type="button" aria-pressed={proFinanceTab === "paiement"} onClick={() => setProFinanceTab("paiement")}>Paiement en plusieurs fois</button>
                   <button type="button" aria-pressed={proFinanceTab === "loa"} onClick={() => setProFinanceTab("loa")}>LOA</button>
                 </div>
-                <p className="oc-finance-note">
-                  {proFinanceTab === "paiement"
-                    ? "Échelonnement du paiement selon les modalités confirmées."
-                    : "Location avec option d’achat : conditions et éligibilité à confirmer."}
-                </p>
-                <p className="oc-disclaimer">Aucune mensualité ni acceptation de financement garantie.</p>
+                {officialBudget ? (
+                  <div className="oc-budget" aria-live="polite">
+                    <div className="oc-budget-main">
+                      <div>
+                        <small>Exemple de budget indicatif</small>
+                        <p className="oc-monthly">≈ {officialBudgetFormat(officialBudget.monthly)} <span>/ mois</span></p>
+                      </div>
+                      <label className="oc-duration">
+                        <span>Durée</span>
+                        <select aria-label="Durée du repère mensuel" value={proFinanceTab === "loa" ? officialLoaMonths : officialChosenParts}
+                          onChange={(e) => proFinanceTab === "loa" ? setOfficialLoaMonths(Number(e.target.value)) : setOfficialParts(Number(e.target.value))}>
+                          {(proFinanceTab === "loa" ? OFFICIAL_LOA_DURATIONS : officialPartsAllowed).map(n => <option key={n} value={n}>{n} mois</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    <p className="oc-budget-details">
+                      Prix : {officialBudgetFormat(officialBudget.total)} · Apport supposé : {officialBudgetFormat(0)}
+                      {proFinanceTab === "loa" && <> · Rachat hypothétique (15 %) : {officialBudgetFormat(officialBudget.option)}</>}
+                    </p>
+                    <p className="oc-disclaimer">Calcul hors frais, intérêts et assurance. {proFinanceTab === "loa" ? "Loyers et option réels non définis." : "Échéancier soumis à validation."} Ni tarif ni offre contractuelle.</p>
+                  </div>
+                ) : <p className="oc-finance-note">Prix du véhicule indisponible : simulation impossible. Conditions sur étude.</p>}
                 <button type="button" className="oc-primary" onClick={() => requireLogin(() => navigate(`/vente/negociation/${annonceId}`))}>
                   Faire une offre au vendeur <ChevronRight size={16} />
                 </button>
@@ -999,10 +1030,17 @@ export default function Vehicule({ univers }: { univers?: string }) {
                   <small>Localisation déclarée</small>
                   <strong>{[v.ville, v.codePostal].filter(Boolean).join(" · ") || "Non renseignée"}</strong>
                 </div>
-                {(v.ville || v.codePostal) && (
-                  <a className="oh-text-link oc-map-link" href={`https://maps.google.com/?q=${encodeURIComponent([v.ville, v.codePostal, v.pays].filter(Boolean).join(" "))}`} target="_blank" rel="noopener noreferrer">Carte <ChevronRight size={14} /></a>
+                {officialMapQuery && (
+                  <a className="oh-text-link oc-map-link" href={`https://maps.google.com/?q=${encodeURIComponent(officialMapQuery)}`} target="_blank" rel="noopener noreferrer">Agrandir <ChevronRight size={14} /></a>
                 )}
               </div>
+              {officialMapQuery && (
+                <div className="oc-map-preview">
+                  <iframe loading="lazy" title="Carte de la zone déclarée du véhicule" src={`https://maps.google.com/maps?q=${encodeURIComponent(officialMapQuery)}&z=12&output=embed`}
+                    referrerPolicy="no-referrer" allowFullScreen />
+                  <span className="oc-map-caption">Zone indicative · pas l’adresse de remise</span>
+                </div>
+              )}
             </article>
           </section>
 
