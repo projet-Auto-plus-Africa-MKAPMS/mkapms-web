@@ -112,3 +112,22 @@
   .official-commerce .oc-primary { color:#112234; }
 }
 .official-commerce .oc-primary:disabled { opacity:.65; cursor:wait; }
+
+/* Fiche officielle uniquement : contours arrondis, repères et carte compacte. */
+.official-commerce .oc-finance-options { gap:4px; padding:4px; border-radius:999px; }
+.official-commerce .oc-finance-options button { border-radius:999px; min-height:42px; }
+.official-commerce .oc-finance-options button[aria-pressed="true"] { border-color:#c3a05b; border-bottom-width:2px; box-shadow:0 2px 3px #956b1c16; }
+.official-commerce .oc-budget { margin:7px 0; padding:8px 10px 6px; border:1px solid var(--oh-line); border-radius:13px; background:var(--oh-soft); }
+.official-commerce .oc-budget-main { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 8px; }
+.official-commerce .oc-budget-main > div { flex:1 1 142px; min-width:0; }
+.official-commerce .oc-budget-main small, .official-commerce .oc-duration span { font-size:10px; font-weight:700; color:var(--oh-muted); display:block; }
+.official-commerce .oc-monthly { color:var(--oh-ink); font-size:clamp(18px,4.7vw,23px); font-weight:850; letter-spacing:-.03em; overflow-wrap:anywhere; margin:0; line-height:1.2; }
+.official-commerce .oc-monthly span { font-size:11px; font-weight:650; color:var(--oh-muted); white-space:nowrap; letter-spacing:0; }
+.official-commerce .oc-duration select { color:var(--oh-ink); background:var(--oh-panel); min-height:40px; border:1px solid var(--oh-line); border-radius:9px; font-size:12px; padding:4px 7px; }
+.official-commerce .oc-budget-details { color:var(--oh-ink); font-size:11px; line-height:1.35; margin:5px 0 3px; overflow-wrap:anywhere; }
+.official-commerce .oc-budget .oc-disclaimer { margin:0; font-size:11px; }
+.official-commerce .oc-primary { border-radius:12px; }
+.official-commerce .oc-map-preview { overflow:hidden; border:1px solid var(--oh-line); border-radius:11px; background:var(--oh-soft); position:relative; }
+.official-commerce .oc-map-preview iframe { width:100%; height:104px; display:block; border:0; }
+.official-commerce .oc-map-caption { display:block; padding:4px 8px; font-size:10px; color:var(--oh-muted); }
+@media (min-width:768px) { .official-commerce .oc-map-preview iframe { height:128px; } }
