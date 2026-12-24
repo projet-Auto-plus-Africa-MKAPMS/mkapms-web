@@ -28,6 +28,8 @@ export const vehicleReports = pgTable("vehicle_reports", {
   userId: integer("user_id"),
   searchType: varchar("search_type", { length: 16 }).notNull(), // plate | vin
   searchValue: varchar("search_value", { length: 64 }).notNull(),
+  countryCode: varchar("country_code", { length: 2 }), // null = non déclaré (anciens dossiers)
+  vehicleType: varchar("vehicle_type", { length: 20 }),
   status: vehicleReportStatusEnum("status").notNull().default("en_attente"),
   kilometrage: integer("kilometrage"),
   controlesTechniques: text("controles_techniques"),

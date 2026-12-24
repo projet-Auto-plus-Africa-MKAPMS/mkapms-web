@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useCurrency } from "../lib/currency";
+import DepannageTrustSection from "../components/editorial/DepannageTrustSection";
 import {
   AlertTriangle, MapPin, Car, Camera, CreditCard, CheckCircle, Phone, MessageSquare,
   Clock, Star, Navigation, Wrench, Battery, Fuel, Truck, ChevronRight, Shield,
@@ -18,7 +21,15 @@ const TYPES_PANNE = [
   { id: "autre", label: "Autre", icon: Wrench, desc: "Autre type de panne" },
 ];
 
-const STEPS = ["Type de panne", "Localisation", "Véhicule", "Photos", "Paiement", "Validation"];
+const STEPS = ["Type de panne", "Localisation", "Véhicule", "Précisions", "Préférence de paiement", "Validation"];
+const STEP_EXPLANATIONS = [
+ "Décrivez le symptôme. Pas besoin de connaître la cause exacte.",
+ "Utilisez votre position ou indiquez le lieu exact et un repère.",
+ "Identifiez le véhicule et ses contraintes d'accès.",
+ "Ajoutez les détails utiles et signalez les photos disponibles si besoin.",
+ "Indiquez votre préférence ; aucun débit à cette étape.",
+ "Relisez les informations. Un devis et une intervention restent à confirmer.",
+];
 
 /**
  * Reflète le vrai cycle de statut (server/modules/depannage.ts::breakdownStatusEnum).
@@ -26,10 +37,10 @@ const STEPS = ["Type de panne", "Localisation", "Véhicule", "Photos", "Paiement
  * renvoyé par trpc.depannage.myRequests.
  */
 const STATUT_AFFICHAGE: Record<string, { label: string; desc: string; color: string; ordre: number }> = {
-  demande: { label: "Demande envoyée", desc: "Votre demande a été transmise aux dépanneurs du secteur.", color: "bg-blue-500", ordre: 0 },
-  en_recherche: { label: "Recherche en cours", desc: "Recherche du dépanneur le plus proche…", color: "bg-blue-500", ordre: 0 },
+  demande: { label: "Demande envoyée", desc: "Votre demande est enregistrée. Elle attend une prise en charge.", color: "bg-blue-500", ordre: 0 },
+  en_recherche: { label: "Recherche en cours", desc: "La recherche d’un professionnel est en cours.", color: "bg-blue-500", ordre: 0 },
   devis_envoye: { label: "Devis reçu", desc: "Un dépanneur a envoyé un devis — validez-le pour continuer.", color: "bg-indigo-500", ordre: 1 },
-  acceptee: { label: "Mission acceptée", desc: "Le dépanneur a accepté votre demande.", color: "bg-purple-500", ordre: 2 },
+  acceptee: { label: "Mission acceptée", desc: "Le statut indique que la demande a été acceptée.", color: "bg-purple-500", ordre: 2 },
   en_intervention: { label: "Intervention en cours", desc: "Le dépanneur est sur place ou en route.", color: "bg-[#D4AF37]", ordre: 3 },
   terminee: { label: "Terminé", desc: "Intervention terminée avec succès.", color: "bg-green-500", ordre: 4 },
   annulee: { label: "Annulée", desc: "La demande a été annulée.", color: "bg-slate-400", ordre: 0 },
@@ -38,6 +49,7 @@ const STATUT_AFFICHAGE: Record<string, { label: string; desc: string; color: str
 
 export default function Depannage() {
   const { user } = useAuth();
+  const { country } = useCurrency();
   const [mode, setMode] = useState<"home" | "demande" | "suivi">("home");
   const [step, setStep] = useState(0);
 
@@ -61,8 +73,11 @@ export default function Depannage() {
   const [marque, setMarque] = useState("");
   const [modele, setModele] = useState("");
   const [couleur, setCouleur] = useState("");
+  const [categorieVehicule,setCategorieVehicule]=useState("Voiture");
   // Step 4 — Photos (libellés indicatifs — l'upload réel de fichiers n'est pas encore branché ici, voir FileUpload pour un futur lot)
   const [photos, setPhotos] = useState<string[]>([]);
+  const [precisions,setPrecisions] = useState("");
+  const [urgent,setUrgent] = useState(false);
   // Step 5 — Paiement (préférence transmise au dépanneur ; le paiement réel se fait au moment du devis, voir payQuote)
   const [paiement, setPaiement] = useState("");
   // Suivi — id de la demande réellement créée côté serveur
@@ -70,7 +85,7 @@ export default function Depannage() {
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
-  const providers = trpc.depannage.providers.useQuery({});
+  const providers = trpc.depannage.providers.useQuery({country:country || undefined});
   const myRequests = trpc.depannage.myRequests.useQuery(undefined, { enabled: !!user, refetchInterval: mode === "suivi" ? 8000 : false });
   const demandeActuelle = myRequests.data?.find((r) => r.id === requestId) ?? null;
   const quotes = trpc.depannage.quotes.useQuery({ requestId: requestId ?? 0 }, { enabled: !!requestId, refetchInterval: mode === "suivi" ? 8000 : false });
@@ -99,13 +114,16 @@ export default function Depannage() {
     }
     const vehicule = [plaque, marque, modele, couleur].filter(Boolean).join(" — ");
     const descriptionParts = [
+      `Catégorie véhicule : ${categorieVehicule}.`,
       couleur ? `Couleur : ${couleur}.` : null,
-      photos.length > 0 ? `Photos signalées : ${photos.join(", ")}.` : null,
+      photos.length > 0 ? `Photos disponibles (non jointes) : ${photos.join(", ")}.` : null,
+      precisions.trim() ? `Précisions : ${precisions.trim()}.` : null,
       paiement ? `Paiement préféré : ${paiement === "cb" ? "carte bancaire" : paiement === "especes" ? "espèces" : "après intervention"}.` : null,
     ].filter(Boolean);
     createRequest.mutate(
       {
         typePanne: TYPES_PANNE.find((t) => t.id === typePanne)?.label,
+        urgent,
         description: descriptionParts.join(" ") || undefined,
         vehicule: vehicule || undefined,
         adresse: lieuDemande && adresse.trim() ? adresse.trim() : undefined,
@@ -116,6 +134,8 @@ export default function Depannage() {
         onSuccess: (r) => {
           setRequestId(r.id);
           setMode("suivi");
+          void myRequests.refetch();
+          window.scrollTo({top:0});
         },
         onError: (e) => showToast(`Échec de la demande : ${e.message}`),
       },
@@ -228,7 +248,8 @@ export default function Depannage() {
     return (
       <div className="container-page py-8">
         <div className="mx-auto max-w-lg">
-          <h1 className="text-xl font-extrabold text-[#111]">Demander une dépanneuse</h1>
+          <h1 className="text-2xl font-extrabold text-[#111] text-center">Demander une dépanneuse</h1>
+          <p className="mt-2 text-sm text-slate-600 text-center">Étape {step+1} sur {STEPS.length} · {STEP_EXPLANATIONS[step]}</p>
           {/* Progress bar */}
           <div className="mt-4 flex items-center gap-1">
             {STEPS.map((s, i) => (
@@ -260,6 +281,7 @@ export default function Depannage() {
                     );
                   })}
                 </div>
+                <label className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><input type="checkbox" checked={urgent} onChange={e=>setUrgent(e.target.checked)} /> Demande urgente (aucun délai garanti)</label>
               </div>
             )}
 
@@ -297,7 +319,7 @@ export default function Depannage() {
                       <label htmlFor="depannage-lieu" className="text-xs font-semibold text-slate-700">{useGPS ? "Endroit exact *" : "Adresse ou lieu *"}</label>
                       {useGPS && <p className="mt-0.5 text-xs text-slate-500">Votre position est approximative : précisez la rue, la sortie, la borne ou un repère visible pour que le dépanneur vous trouve.</p>}
                       <input id="depannage-lieu" className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37]"
-                        placeholder="Ex: 14 Rue du Petit, 95270 Belloy-en-France" value={adresse} onChange={(e) => setAdresse(e.target.value)} />
+                        placeholder="Pays, ville, route, adresse ou point de repère" value={adresse} onChange={(e) => setAdresse(e.target.value)} />
                     </div>
                   )}
                 </div>
@@ -309,6 +331,7 @@ export default function Depannage() {
               <div>
                 <h2 className="text-sm font-bold text-[#111]">Informations véhicule</h2>
                 <div className="mt-3 space-y-3">
+                  <div><label htmlFor="depannage-type-vehicule" className="text-xs font-semibold text-slate-700">Catégorie du véhicule</label><select id="depannage-type-vehicule" value={categorieVehicule} onChange={e=>setCategorieVehicule(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm bg-white">{["Voiture","Véhicule électrique / hybride","Moto / scooter","Utilitaire","Poids lourd","Camping-car","Autre"].map(t=><option key={t}>{t}</option>)}</select></div>
                   <div>
                     <label className="text-xs font-semibold text-slate-700">Plaque d'immatriculation *</label>
                     <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-[#D4AF37]"
@@ -338,8 +361,10 @@ export default function Depannage() {
             {/* STEP 3 — Photos */}
             {step === 3 && (
               <div>
-                <h2 className="text-sm font-bold text-[#111]">Photos (facultatif)</h2>
-                <p className="mt-1 text-xs text-slate-500">Ajoutez des photos pour aider le dépanneur à préparer son intervention.</p>
+                <h2 className="text-sm font-bold text-[#111]">Précisions sur votre situation (facultatif)</h2>
+                <label htmlFor="depannage-precisions" className="mt-3 block text-xs font-semibold text-slate-600">Symptômes, accès au véhicule, destination souhaitée</label>
+                <textarea id="depannage-precisions" rows={4} maxLength={1000} value={precisions} onChange={e=>setPrecisions(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Par exemple : véhicule immobilisé dans un parking, hauteur limitée…"/>
+                <p className="mt-1 text-xs text-slate-500">Signalez si des photos sont disponibles. Elles ne sont pas téléversées depuis ce formulaire.</p>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {["Véhicule", "Panne", "Accident"].map((label) => (
                     <button key={label} type="button"
@@ -351,18 +376,18 @@ export default function Depannage() {
                     </button>
                   ))}
                 </div>
-                {photos.length > 0 && <p className="mt-2 text-xs text-green-600">{photos.length} photo(s) sélectionnée(s)</p>}
+                {photos.length > 0 && <p className="mt-2 text-xs text-green-600">{photos.length} type(s) de photo signalé(s)</p>}
               </div>
             )}
 
             {/* STEP 4 — Paiement */}
             {step === 4 && (
               <div>
-                <h2 className="text-sm font-bold text-[#111]">Mode de paiement</h2>
+                <h2 className="text-sm font-bold text-[#111]">Préférence de paiement</h2><p className="mt-1 text-xs text-slate-600">Il ne s’agit pas d’un paiement. Les modalités et le prix seront à confirmer après réception d’un devis.</p>
                 <div className="mt-3 space-y-2">
                   {[
-                    { id: "cb", label: "Carte bancaire", desc: "Paiement sécurisé via Stripe", icon: CreditCard },
-                    { id: "especes", label: "Espèces", desc: "Paiement en main propre au dépanneur", icon: CreditCard },
+                    { id: "cb", label: "Carte bancaire", desc: "Paiement en ligne si un devis compatible est reçu", icon: CreditCard },
+                    { id: "especes", label: "Espèces", desc: "À convenir avec le professionnel", icon: CreditCard },
                     { id: "apres", label: "Après intervention", desc: "Si autorisé par le dépanneur", icon: Clock },
                   ].map((p) => {
                     const sel = paiement === p.id;
@@ -392,12 +417,15 @@ export default function Depannage() {
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Type de panne</span><span className="font-bold text-[#111]">{TYPES_PANNE.find((t) => t.id === typePanne)?.label}</span></div>
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Localisation</span><span className="ml-3 min-w-0 break-words text-right font-bold text-[#111]">{localisation}</span></div>
                   <div className="flex justify-between text-xs"><span className="text-slate-500">Véhicule</span><span className="font-bold text-[#111]">{plaque} — {marque} {modele}</span></div>
+                  <div className="flex justify-between gap-2 text-xs"><span className="text-slate-500">Catégorie</span><span className="font-bold text-[#111]">{categorieVehicule}</span></div>
+                  {precisions.trim()&&<div className="text-xs"><span className="text-slate-500">Précisions</span><p className="mt-1 break-words font-bold text-[#111]">{precisions}</p></div>}
+                  {urgent&&<p className="text-xs font-bold text-red-700">Demande urgente (délai non garanti)</p>}
                   {couleur && <div className="flex justify-between text-xs"><span className="text-slate-500">Couleur</span><span className="font-bold text-[#111]">{couleur}</span></div>}
-                  <div className="flex justify-between text-xs"><span className="text-slate-500">Photos</span><span className="font-bold text-[#111]">{photos.length > 0 ? `${photos.length} photo(s)` : "Aucune"}</span></div>
-                  <div className="flex justify-between text-xs"><span className="text-slate-500">Paiement</span><span className="font-bold text-[#111]">{paiement === "cb" ? "Carte bancaire" : paiement === "especes" ? "Espèces" : "Après intervention"}</span></div>
+                  <div className="flex justify-between text-xs"><span className="text-slate-500">Photos disponibles</span><span className="font-bold text-[#111]">{photos.length > 0 ? `${photos.length} type(s) signalé(s)` : "Non signalées"}</span></div>
+                  <div className="flex justify-between text-xs"><span className="text-slate-500">Préférence de paiement</span><span className="font-bold text-[#111]">{paiement === "cb" ? "Carte bancaire" : paiement === "especes" ? "Espèces" : "Après intervention"}</span></div>
                 </div>
                 <div className="mt-3 rounded-lg bg-blue-50 border border-blue-200 p-3">
-                  <p className="text-xs text-blue-800 flex items-center gap-1.5"><Shield size={12} /> Le dépanneur le plus proche et disponible sera automatiquement recherché.</p>
+                  <p className="text-xs text-blue-800 flex items-center gap-1.5"><Shield size={12} /> Votre demande sera enregistrée. Une réponse, un devis et la disponibilité du professionnel sont à confirmer.</p>
                 </div>
               </div>
             )}
@@ -423,7 +451,8 @@ export default function Depannage() {
               </button>
             )}
           </div>
-          <button onClick={() => setMode("home")} className="mt-3 w-full text-center text-xs text-slate-400 hover:text-slate-600">Annuler</button>
+          {toast&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{toast}{!user&&<Link to="/connexion?next=%2Fdepannage" className="ml-1 font-bold underline">Se connecter</Link>}</p>}
+          <button onClick={() => {setMode("home");window.scrollTo({top:0});}} className="mt-3 w-full text-center text-xs text-slate-400 hover:text-slate-600">Annuler</button>
         </div>
       </div>
     );
@@ -433,26 +462,28 @@ export default function Depannage() {
   return (
     <div className="container-page py-8">
       {/* Hero */}
-      <div className="rounded-2xl bg-gradient-to-br from-red-600 to-red-800 p-6 text-white text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-white/20">
+      <div className="rounded-3xl bg-[#23191B] bg-cover bg-center px-5 py-10 md:py-20 text-white text-center" style={{backgroundImage:"linear-gradient(90deg,rgba(35,25,27,.91),rgba(35,25,27,.67),rgba(35,25,27,.91)),url(/b2b-pro/depannage.webp)"}}>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-red-700/80">
           <AlertTriangle size={28} className="text-white" />
         </div>
-        <h1 className="mt-3 text-2xl font-extrabold">Dépannage / Assistance</h1>
-        <p className="mt-1 text-sm text-white/80">Assistance routière 24h/24, 7j/7 — un dépanneur près de chez vous en quelques minutes</p>
-        <button onClick={() => setMode("demande")}
+        <p className="mt-4 text-xs font-bold tracking-widest uppercase text-[#F6C8BE]">Assistance routière · Mobilité internationale</p>
+        <h1 className="mt-3 text-3xl md:text-5xl font-extrabold">Dépannage / Assistance</h1>
+        <p className="mt-3 mx-auto max-w-xl text-sm md:text-base leading-relaxed text-white/95">Panne, immobilisation, remorquage : décrivez votre besoin, identifiez le lieu et retrouvez le suivi de votre demande et les devis reçus, selon la disponibilité réelle des professionnels.</p>
+        <button onClick={() => {setMode("demande");window.scrollTo({top:0});}}
           className="mt-4 inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-extrabold text-red-700 shadow-lg hover:bg-red-50">
           <Phone size={16} /> Demander une dépanneuse
         </button>
       </div>
 
+      <div role="note" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 flex gap-3 text-red-900"><Shield size={20} className="shrink-0"/><div><h2 className="font-bold">Votre sécurité passe avant la demande</h2><p className="mt-1 text-sm leading-relaxed">En cas de danger immédiat ou de blessure, contactez les services d'urgence locaux. Sur autoroute ou en tunnel, utilisez le dispositif officiel du gestionnaire. MKA.P-MS ne remplace pas les secours.</p></div></div>
       {/* Comment ça marche */}
       <div className="mt-8">
         <h2 className="text-lg font-bold text-[#111] text-center">Comment ça marche ?</h2>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {STEPS.map((s, i) => (
-            <div key={i} className="flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 p-3 text-center">
+            <div key={i} className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center bg-white">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37] text-xs font-bold text-white">{i + 1}</div>
-              <span className="text-[10px] font-bold text-[#111]">{s}</span>
+              <span className="text-sm font-bold text-[#111]">{s}</span><p className="text-xs text-slate-600 leading-relaxed">{STEP_EXPLANATIONS[i]}</p>
             </div>
           ))}
         </div>
@@ -461,11 +492,12 @@ export default function Depannage() {
       {/* Dépanneurs partenaires — données réelles (server/routers/depannage.ts::providers), jamais une liste inventée */}
       <div className="mt-8">
         <h2 className="text-lg font-bold text-[#111]">Dépanneurs partenaires</h2>
-        <p className="mt-1 text-xs text-slate-500">Envoyez votre demande : les dépanneurs de votre secteur vous répondent avec un devis.</p>
+        <p className="mt-1 text-xs text-slate-500">Professionnels référencés selon le pays sélectionné. Leur disponibilité et la zone exacte restent à confirmer.</p>
         {providers.isLoading && <p className="mt-4 text-sm text-slate-500">Chargement…</p>}
-        {!providers.isLoading && (providers.data?.length ?? 0) === 0 && (
+        {providers.isError&&<p role="alert" className="mt-3 text-sm text-red-800">Impossible de vérifier le réseau pour le moment.</p>}
+        {!providers.isLoading && !providers.isError && (providers.data?.length ?? 0) === 0 && (
           <p className="mt-4 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
-            Aucun dépanneur partenaire enregistré pour le moment. Envoyez tout de même votre demande — elle sera transmise dès qu'un dépanneur rejoint la plateforme dans votre secteur.
+            Aucun professionnel référencé dans cette liste pour le moment. Vous pouvez enregistrer une demande, mais aucune intervention n’est garantie. En situation urgente, contactez votre assistance habituelle ou un professionnel local.
           </p>
         )}
         <div className="mt-4 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -476,24 +508,25 @@ export default function Depannage() {
                   <h3 className="text-sm font-bold text-[#111]">{d.nom}</h3>
                   {d.zone && <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><MapPin size={10} /> {d.zone}</p>}
                 </div>
-                <span className="rounded-full bg-green-100 px-2 py-0.5 text-[9px] font-bold text-green-700">Actif</span>
+                <span className="rounded-full bg-green-100 px-2 py-0.5 text-[9px] font-bold text-green-700">Référencé</span>
               </div>
               {d.rating != null && (
                 <div className="mt-2 flex items-center gap-1 text-xs text-slate-500">
                   <Star size={10} className="fill-amber-400 text-amber-400" /> {Number(d.rating).toFixed(1)}
                 </div>
               )}
-              <button onClick={() => setMode("demande")} className="mt-3 flex items-center gap-1 rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[10px] font-bold text-white">
-                <Wrench size={10} /> Demander
+              <button onClick={() => {setMode("demande");window.scrollTo({top:0});}} className="mt-3 flex items-center gap-1 rounded-lg bg-[#D4AF37] px-3 py-1.5 text-[10px] font-bold text-white">
+                <Wrench size={10} /> Décrire ma demande
               </button>
             </div>
           ))}
         </div>
       </div>
 
+      {user&&<section className="mt-8 rounded-2xl border border-slate-200 p-4"><h2 className="text-lg font-bold">Mes demandes de dépannage</h2>{myRequests.isLoading?<p className="mt-2 text-sm text-slate-600">Chargement…</p>:myRequests.isError?<p className="mt-2 text-sm text-red-700">Suivi momentanément indisponible.</p>:(myRequests.data??[]).length===0?<p className="mt-2 text-sm text-slate-600">Aucune demande enregistrée.</p>:<div className="mt-3 space-y-2">{(myRequests.data??[]).map(r=><button type="button" key={r.id} onClick={()=>{setRequestId(r.id);setMode("suivi");window.scrollTo({top:0});}} className="block w-full text-left rounded-xl border border-slate-200 bg-white p-3"><span className="font-bold text-sm">Demande #{r.id} · {r.typePanne??"Type non précisé"}</span><span className="block mt-1 text-xs text-slate-600">{STATUT_AFFICHAGE[r.status]?.label??r.status} · Consulter le suivi</span></button>)}</div>}</section>}
       {/* Types de pannes */}
       <div className="mt-8">
-        <h2 className="text-lg font-bold text-[#111]">Types de pannes pris en charge</h2>
+        <h2 className="text-lg font-bold text-[#111]">Décrire votre besoin</h2>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {TYPES_PANNE.map((t) => {
             const Icon = t.icon;
@@ -502,18 +535,19 @@ export default function Depannage() {
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50">
                   <Icon size={14} className="text-red-600" />
                 </div>
-                <span className="text-[10px] font-bold text-[#111]">{t.label}</span>
+                <span className="text-sm font-bold text-[#111]">{t.label}</span><p className="text-xs text-slate-600">{t.desc}</p>
               </div>
             );
           })}
         </div>
       </div>
 
+      <DepannageTrustSection />
       {/* CTA bottom */}
       <div className="mt-8 rounded-xl bg-[#111] p-6 text-center">
         <h3 className="text-lg font-bold text-white">Besoin d'un dépanneur maintenant ?</h3>
-        <p className="mt-1 text-xs text-slate-400">Intervention rapide, suivi en temps réel, paiement sécurisé</p>
-        <button onClick={() => setMode("demande")}
+        <p className="mt-1 text-xs text-slate-400">Demande enregistrée, statut réel et devis à examiner avant paiement</p>
+        <button onClick={() => {setMode("demande");window.scrollTo({top:0});}}
           className="mt-3 inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-red-700">
           <Phone size={14} /> Demander une dépanneuse
         </button>

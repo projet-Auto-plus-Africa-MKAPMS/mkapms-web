@@ -153,6 +153,7 @@ export default function HistoriqueVehiculeVente() {
           </div>
         </div>
       )}
+      <div className="mx-4 mt-4 text-center"><Link to="/historique" className="font-bold underline text-[#825507]">Identification internationale et guide complet</Link></div>
       <HistoriqueVehiculeTrustSection />
     </div>
   );

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, Shield, AlertTriangle, FileText } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { useAuth } from "../../lib/auth";
 import ControleTechniqueTrustSection from "../../components/editorial/ControleTechniqueTrustSection";
 
 /**
@@ -16,17 +17,18 @@ function estDemandeControleTechnique(typeIntervention: string): boolean {
 }
 
 export default function ControleTechnique() {
-  const devis = trpc.devis.mine.useQuery();
+  const {user}=useAuth();
+  const devis = trpc.devis.mine.useQuery(undefined,{enabled:!!user});
   const demandesCt = (devis.data ?? []).filter((d) => estDemandeControleTechnique(d.typeIntervention));
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-green-700 px-4 pt-6 pb-5">
-        <Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><Shield size={20} /> Contrôle technique</h1>
-      </div>
+      <header className="bg-[#143A2C] bg-cover bg-center text-white px-4 py-9 md:py-16" style={{backgroundImage:"linear-gradient(90deg,rgba(20,58,44,.94),rgba(20,58,44,.75),rgba(20,58,44,.94)),url(/b2b-pro/controle.webp)"}}>
+        <div className="max-w-5xl mx-auto"><Link to="/garage" className="inline-flex items-center gap-1 text-sm text-white/85"><ChevronLeft size={16} /> Garage</Link>
+        <div className="text-center mx-auto max-w-3xl"><Shield size={37} className="mx-auto mt-5 text-[#B6EFD2]"/><p className="mt-4 text-xs font-bold tracking-widest uppercase text-[#B6EFD2]">Contrôle · Sécurité · Prévention</p><h1 className="mt-3 text-3xl md:text-5xl font-black">Contrôle technique</h1><p className="mt-4 mx-auto max-w-xl text-sm md:text-base leading-relaxed text-white/95">Préparez votre passage, comprenez les points vérifiés et envoyez une demande adaptée à votre véhicule et à votre secteur. Seul un centre habilité peut réaliser le contrôle officiel.</p></div></div>
+      </header>
 
-      <div className="mx-4 mt-4 rounded-xl bg-amber-50 border border-amber-200 p-4">
+      <div className="mx-4 mt-4 md:mx-auto md:max-w-4xl rounded-xl bg-amber-50 border border-amber-200 p-4">
         <div className="flex items-start gap-2">
           <AlertTriangle size={18} className="text-amber-600 shrink-0 mt-0.5" />
           <div>
@@ -39,18 +41,19 @@ export default function ControleTechnique() {
         </div>
       </div>
 
-      <div className="px-4 mt-4">
+      <div className="px-4 mt-4 max-w-4xl mx-auto">
         <Link
           to="/garage/prise-rendez-vous?type=Contrôle%20technique"
           className="block w-full rounded-xl bg-green-700 py-3 text-center text-sm font-bold text-white active:scale-[0.98]"
         >
-          Prendre rendez-vous CT
+          Demander un rendez-vous CT
         </Link>
+        <p className="mt-2 text-xs text-center text-slate-600">Créneau, centre habilité et prix à confirmer. Aucun engagement automatique.</p>
       </div>
 
-      <div className="px-4 mt-4">
+      <div className="px-4 mt-4 max-w-4xl mx-auto">
         <h3 className="text-sm font-bold text-[#111] mb-2">Vos demandes de contrôle technique</h3>
-        {devis.isLoading ? (
+        {!user ? <p className="rounded-xl bg-white border border-slate-200 p-3 text-sm text-slate-600"><Link to="/connexion?next=%2Fgarage%2Fcontrole-technique" className="font-bold underline text-green-800">Connectez-vous</Link> pour retrouver vos demandes.</p> : devis.isError ? <p role="alert" className="text-sm text-red-700">Impossible de charger vos demandes pour le moment.</p> : devis.isLoading ? (
           <p className="text-xs text-[#6B7280]">Chargement…</p>
         ) : demandesCt.length === 0 ? (
           <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 flex items-center gap-2">

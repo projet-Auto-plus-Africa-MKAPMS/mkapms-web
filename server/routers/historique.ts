@@ -6,6 +6,7 @@ import { router, publicProcedure, protectedProcedure, adminProcedure } from "../
 import { db } from "../db.js";
 import { vehicleReports, suggestions, signalements } from "../schema.js";
 import { raiseAlert } from "../smart-engine/services/alert-engine.js";
+import { isKnownCountryCode } from "../partner-engine/world-countries.js";
 
 const SIGNALEMENT_LABELS: Record<string, string> = {
   bug: "Bug signalé",
@@ -21,12 +22,19 @@ const SIGNALEMENT_LABELS: Record<string, string> = {
 export const historiqueRouter = router({
   // Demande de rapport (recherche plaque ou VIN). Rapport payant.
   requestReport: publicProcedure
-    .input(z.object({ searchType: z.enum(["plate", "vin"]), searchValue: z.string().min(2) }))
+    .input(z.object({
+      searchType: z.enum(["plate", "vin"]),
+      searchValue: z.string().trim().min(2).max(64),
+      countryCode: z.string().length(2).transform(v=>v.toUpperCase()).refine(isKnownCountryCode,"Pays inconnu").optional(),
+      vehicleType: z.enum(["voiture","moto","scooter","utilitaire","camion"]).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const [r] = await db.insert(vehicleReports).values({
         userId: ctx.user?.uid ?? null,
         searchType: input.searchType,
         searchValue: input.searchValue,
+        countryCode: input.countryCode,
+        vehicleType: input.vehicleType,
         status: "en_attente",
         paid: false,
       }).returning();
