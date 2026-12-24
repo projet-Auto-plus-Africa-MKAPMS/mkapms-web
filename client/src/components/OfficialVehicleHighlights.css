@@ -88,3 +88,27 @@
 .oh-quality-details[open] summary svg { transform:rotate(90deg); }
 .oh-quality-details[open] .oh-quality-grid { margin-top:5px; }
 .oh-quality-details summary:focus-visible { outline:2px solid #b78e43; outline-offset:2px; }
+
+/* Financing and seller cards: same visual language as the four official cards. */
+.official-commerce .oc-finance-options { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:5px; background:var(--oh-soft); padding:4px; border-radius:9px; }
+.official-commerce .oc-finance-options button { min-width:0; min-height:40px; padding:5px 7px; border:1px solid transparent; border-radius:6px; color:var(--oh-muted); font-weight:750; font-size:12px; line-height:1.2; overflow-wrap:anywhere; }
+.official-commerce .oc-finance-options button[aria-pressed="true"] { border-color:#c3a05b; background:var(--oh-panel); color:var(--oh-gold); }
+.official-commerce .oc-finance-note { font-size:12px; line-height:1.35; color:var(--oh-ink); margin:7px 0 3px; }
+.official-commerce .oc-disclaimer { font-size:10px; line-height:1.3; color:var(--oh-muted); margin:0 0 7px; }
+.official-commerce .oc-primary { display:flex; align-items:center; justify-content:space-between; text-align:left; gap:8px; width:100%; min-height:44px; padding:8px 11px; border-radius:8px; background:var(--oh-navy); color:#fff; font-size:12px; line-height:1.25; font-weight:800; }
+.official-commerce .oc-primary svg { flex:none; }
+.official-commerce button:focus-visible { outline:2px solid #b78e43; outline-offset:2px; }
+.official-commerce .oc-seller-head { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.official-commerce .oc-seller-head > div { flex:1 1 100px; min-width:0; }
+.official-commerce .oc-rating { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:12px; font-weight:750; color:var(--oh-ink); }
+.official-commerce .oc-rating svg { color:var(--oh-gold); fill:currentColor; }
+.official-commerce .oc-rating small { font-size:10px; font-weight:500; color:var(--oh-muted); }
+.official-commerce .oc-location { display:flex; align-items:center; gap:7px; border-top:1px solid var(--oh-line); margin-top:9px; padding-top:7px; }
+.official-commerce .oc-location > div { flex:1; min-width:0; }
+.official-commerce .oc-location small { display:block; font-size:10px; color:var(--oh-muted); }
+.official-commerce .oc-location strong { display:block; overflow-wrap:anywhere; font-size:12px; color:var(--oh-ink); }
+.official-commerce .oc-map-link { min-height:44px; flex:none; }
+@media (prefers-color-scheme:dark) {
+  .official-commerce .oc-primary { color:#112234; }
+}
+.official-commerce .oc-primary:disabled { opacity:.65; cursor:wait; }

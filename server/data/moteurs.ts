@@ -650,7 +650,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3281
+        "ligne": 3264
       }
     ],
     "routes": [
@@ -745,11 +745,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vehicule/:id"
         ],
-        "cliquables": 149,
+        "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 636,
-        "mots": 2675
+        "textes": 632,
+        "mots": 2672
       },
       {
         "fichier": "client/src/pages/VenteCamions.tsx",
@@ -1383,8 +1383,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1601,
-    "mots": 5788,
+    "textes": 1597,
+    "mots": 5785,
     "battement": "sonde",
     "manques": [
       {
@@ -1491,7 +1491,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/mkapms-officiel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3281
+        "ligne": 3264
       }
     ],
     "routes": [
@@ -1504,11 +1504,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/mkapms-officiel/vehicule/:id"
         ],
-        "cliquables": 149,
+        "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 636,
-        "mots": 2675
+        "textes": 632,
+        "mots": 2672
       },
       {
         "fichier": "client/src/pages/VenteMKAPMS.tsx",
@@ -1526,8 +1526,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 688,
-    "mots": 2798,
+    "textes": 684,
+    "mots": 2795,
     "battement": "sonde",
     "manques": [
       {
@@ -1638,7 +1638,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/particulier/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3281
+        "ligne": 3264
       }
     ],
     "routes": [
@@ -1651,11 +1651,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/particulier/vehicule/:id"
         ],
-        "cliquables": 149,
+        "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 636,
-        "mots": 2675
+        "textes": 632,
+        "mots": 2672
       },
       {
         "fichier": "client/src/pages/VenteParticulier.tsx",
@@ -1673,8 +1673,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 696,
-    "mots": 2801,
+    "textes": 692,
+    "mots": 2798,
     "battement": "sonde",
     "manques": [
       {
@@ -1785,7 +1785,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/professionnel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3281
+        "ligne": 3264
       }
     ],
     "routes": [
@@ -1798,11 +1798,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/professionnel/vehicule/:id"
         ],
-        "cliquables": 149,
+        "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 636,
-        "mots": 2675
+        "textes": 632,
+        "mots": 2672
       },
       {
         "fichier": "client/src/pages/VentePro.tsx",
@@ -1820,8 +1820,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 690,
-    "mots": 2786,
+    "textes": 686,
+    "mots": 2783,
     "battement": "sonde",
     "manques": [
       {
@@ -14304,8 +14304,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 41
+        "textes": 11,
+        "mots": 70
       }
     ],
     "ecransHotes": [
@@ -14395,8 +14395,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 10,
-    "mots": 41,
+    "textes": 11,
+    "mots": 70,
     "battement": "pont_os",
     "manques": [
       {
