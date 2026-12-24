@@ -39,6 +39,6 @@ export default function PiecesProduit() {
 
     <PiecesTrustSection />
 
-    <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-6 text-sm text-slate-300"><div className="grid gap-5 sm:grid-cols-3"><div><img src="/brand/wordmark.png" alt="MKA.P-MS" className="h-8 brightness-0 invert"/><p className="mt-2 text-xs text-slate-400">Boutique pièces de la plateforme principale MKA.P‑MS.</p></div><div><b className="text-white">Mes achats</b><div className="mt-2 grid gap-1 text-xs"><Link to="/pieces?onglet=commandes">Mes commandes</Link><Link to="/pieces?onglet=suivi">Suivi de mes services</Link><Link to="/pieces/retours-pieces">Retours et garanties</Link></div></div><div><b className="text-white">Informations</b><div className="mt-2 grid gap-1 text-xs"><Link to="/livraison">Livraison</Link><Link to="/aide">Aide et contact</Link><Link to="/confidentialite">Confidentialité</Link></div></div></div><p className="mt-5 border-t border-white/10 pt-3 text-xs text-slate-500">© {new Date().getFullYear()} MKA.P‑MS · Références, dimensions et compatibilités à vérifier avant montage.</p></footer>
+    <section aria-label="Informations sur l'achat de pièces" className="mt-6 rounded-xl border border-slate-200 bg-white px-5 py-5"><p className="font-bold text-slate-800">MKA.P-MS · Catalogue de pièces automobiles</p><p className="mt-2 text-sm text-slate-600">Références, dimensions et compatibilité à vérifier avant montage. Retrouvez vos commandes, le suivi, les retours et l'assistance dans le pied de page ci-dessous.</p></section>
   </div>;
 }

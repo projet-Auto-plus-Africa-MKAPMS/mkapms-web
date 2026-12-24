@@ -16964,11 +16964,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/produit/:id"
         ],
-        "cliquables": 25,
+        "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 192
+        "textes": 45,
+        "mots": 186
       },
       {
         "fichier": "client/src/pages/pieces/AbonnementsProPieces.tsx",
@@ -17275,8 +17275,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 186,
-    "mots": 542,
+    "textes": 178,
+    "mots": 536,
     "battement": "sonde",
     "manques": [
       {

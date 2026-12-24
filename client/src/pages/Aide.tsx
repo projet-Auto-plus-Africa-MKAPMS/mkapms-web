@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, Car, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck, CreditCard, ExternalLink, FileText, Globe2, Headphones, History, LockKeyhole, Mail, MessageSquare, Package, Search, ShieldAlert, ShieldCheck, Smartphone, Truck, UserRound, Wrench, BriefcaseBusiness, X } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
@@ -22,6 +22,7 @@ export default function Aide() {
   const {user,isSessionLoading}=useAuth();
   const {country:defaultCountry}=useCurrency();
   const legal=trpc.meta.legal.useQuery();
+  const [params]=useSearchParams();
   const [selectedCountry,setSelectedCountry]=useState<string|null>(null);
   const country=selectedCountry ?? (WORLD_COUNTRIES.some(c=>c.code===defaultCountry)?defaultCountry!:"");
   const [topic,setTopic]=useState("");
@@ -35,6 +36,16 @@ export default function Aide() {
   const [email,setEmail]=useState("");
   const [sent,setSent]=useState<number|null>(null);
   const [showAll,setShowAll]=useState(false);
+  useEffect(()=>{
+    const requestedTopic=params.get("topic");
+    const requestedKind=params.get("motif");
+    const requestedReference=params.get("reference");
+    if(requestedTopic && HELP_TOPICS.some(t=>t.id===requestedTopic)) {
+      setTopic(requestedTopic);setFormTopic(requestedTopic);setQuery("");setShowAll(false);
+    }
+    if(requestedKind && HELP_REQUEST_KINDS.some(k=>k===requestedKind)) setKind(requestedKind as HelpRequestKind);
+    if(requestedReference) setReference(requestedReference.slice(0,120));
+  },[params]);
   const utils=trpc.useUtils();
   const tickets=trpc.support.myTickets.useQuery(undefined,{enabled:!!user});
   const submit=trpc.support.submit.useMutation({onSuccess: result=>{
@@ -124,7 +135,7 @@ export default function Aide() {
         </div>
         <aside className="space-y-4">
           <div className="rounded-2xl bg-[#0b2037] p-6 text-white"><ShieldCheck className="text-[#f6ce75]" size={30}/><h3 className="mt-3 text-xl font-black">La sécurité avant tout</h3><p className="mt-2 text-sm leading-relaxed text-slate-200">Ce formulaire n'est pas un service de secours. En cas d'accident, de danger immédiat ou d'urgence médicale, contactez les services d'urgence du pays où vous vous trouvez. Pour une panne sans danger immédiat, utilisez le service Dépannage.</p><Link to="/depannage" className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#e8bd60] px-3 py-2 font-bold text-[#0b2037]">Assistance routière <ArrowRight size={16}/></Link></div>
-          <div className={card}><Mail className="text-[#79540e]" size={25}/><h3 className="mt-2 font-black">Coordonnées de MKA.P-MS</h3>{legal.isLoading?<p>Chargement…</p>:legal.data?<div className="mt-3 space-y-2 break-words text-sm"><a className="block font-bold text-[#79540e] underline" href={`mailto:${legal.data.email}`}>{legal.data.email}</a><a className="block font-bold text-[#79540e] underline" href={`tel:${legal.data.telephone.replace(/\s/g,"")}`}>{legal.data.telephone}</a><p className="text-slate-600">Les disponibilités de l'équipe ne valent pas une intervention garantie. Depuis l'étranger, utilisez l'indicatif international.</p></div>:<p className="mt-2 text-sm text-slate-600">Coordonnées temporairement indisponibles. Utilisez le formulaire.</p>}</div>
+          <div className={card}><Mail className="text-[#79540e]" size={25}/><h3 className="mt-2 font-black">Coordonnées de MKA.P-MS</h3>{legal.isLoading?<p>Chargement…</p>:legal.data?<div className="mt-3 space-y-2 break-words text-sm"><a className="block font-bold text-[#79540e] underline" href={`mailto:${legal.data.supportEmail}`}>{legal.data.supportEmail}</a><a className="block font-bold text-[#79540e] underline" href={`tel:${legal.data.telephone.replace(/\s/g,"")}`}>{legal.data.telephone}</a><p className="text-slate-600">Les disponibilités de l'équipe ne valent pas une intervention garantie. Depuis l'étranger, utilisez l'indicatif international.</p></div>:<p className="mt-2 text-sm text-slate-600">Coordonnées temporairement indisponibles. Utilisez le formulaire.</p>}</div>
           <div className={card}><h3 className="font-black">Un exemple de demande utile</h3><p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">« J'ai demandé un rendez-vous de contrôle technique à Conakry. Je n'ai pas reçu de confirmation. Voici ma référence et le créneau demandé. Pouvez-vous vérifier si un centre peut traiter ma demande ? »</p><p className="mt-2 text-xs text-slate-500">Exemple fictif, sans confirmation de disponibilité locale.</p></div>
         </aside>
       </section>
@@ -138,7 +149,7 @@ export default function Aide() {
       </section>
       <section id="mentions" className={card+" scroll-mt-24"}>
         <h2 className={heading}>Mentions légales</h2><p className="mt-2 text-sm text-slate-600">Informations relatives à l'éditeur français de la plateforme. Les conditions locales de chaque offre peuvent différer.</p>
-        {legal.isLoading?<p className="mt-4">Chargement des informations légales…</p>:legal.data?<dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">{[["Raison sociale",legal.data.raisonSociale],["Forme / capital",legal.data.forme+" · "+legal.data.capital],["Siège",legal.data.siege],["SIREN",legal.data.siren],["SIRET",legal.data.siret],["TVA",legal.data.tva],["RCS",legal.data.rcs],["APE",legal.data.ape],["Directeur de publication",legal.data.directeur],["Contact",legal.data.email+" · "+legal.data.telephone]].map(([label,value])=><div key={label} className="min-w-0 break-words"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 text-sm font-bold">{value}</dd></div>)}</dl>:<p role="alert" className="mt-4">Informations temporairement indisponibles.</p>}
+        {legal.isLoading?<p className="mt-4">Chargement des informations légales…</p>:legal.data?<dl className="mt-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">{[["Raison sociale",legal.data.raisonSociale],["Forme / capital",legal.data.forme+" · "+legal.data.capital],["Siège",legal.data.siege],["SIREN",legal.data.siren],["SIRET",legal.data.siret],["TVA",legal.data.tva],["RCS",legal.data.rcs],["APE",legal.data.ape],["Directeur de publication",legal.data.directeur],["Contact assistance",legal.data.supportEmail+" · "+legal.data.telephone]].map(([label,value])=><div key={label} className="min-w-0 break-words"><dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt><dd className="mt-1 text-sm font-bold">{value}</dd></div>)}</dl>:<p role="alert" className="mt-4">Informations temporairement indisponibles.</p>}
         <p className="mt-4 text-sm"><ServiceLink to="https://annuaire-entreprises.data.gouv.fr/entreprise/mka-p-ms-mka-p-ms-932217896" label="Vérifier l'entreprise au registre public"/></p>
       </section>
       <section className="rounded-3xl bg-[#0b2037] p-7 text-center text-white"><Globe2 className="mx-auto text-[#f6ce75]" size={32}/><h2 className="mt-3 text-2xl font-black">MKA.P-MS, protège et relie le monde entier</h2><p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-200">Le centre d'aide rassemble les parcours, les informations de confiance et le support de la plateforme. Chaque demande compte, quel que soit votre pays ou votre activité.</p><Link to="/confiance" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#e8bd60] px-4 py-3 font-bold text-[#0b2037]">Centre de confiance <ArrowRight size={17}/></Link></section>
