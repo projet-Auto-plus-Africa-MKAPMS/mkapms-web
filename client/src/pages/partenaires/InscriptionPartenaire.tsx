@@ -4,7 +4,7 @@
  */
 import { useState } from "react";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
-import { ChevronLeft, Handshake, Check, Loader2, ClipboardList, MapPin, ArrowRight } from "lucide-react";
+import { ChevronLeft, Handshake, Check, Loader2, ClipboardList, MapPin } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { PARTNER_JOURNEYS, partnerJourney } from "@shared/partner-journeys";
 import PartnerPhotoCredits from "./PartnerPhotoCredits";
@@ -67,12 +67,13 @@ function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
  if(apply.data) return <div className="min-h-screen bg-[#F5F3EF] pb-24"><div className="bg-[#07182c] px-4 py-8"><h1 className="text-xl font-black text-white flex items-center gap-2"><Handshake size={22} className="text-[#edc16c]"/> Candidature enregistrée</h1></div><div className="max-w-3xl mx-auto p-4"><div className={sectionClass}><div className="flex items-center gap-2 text-[#07182c] font-bold"><Check size={18} className="text-green-600"/> Référence {apply.data.reference}</div><p className="mt-2 text-sm text-slate-600">{apply.data.suite}</p><Link to="/partenaires" className="mt-4 inline-block rounded-lg bg-[#07182c] px-4 py-3 text-sm font-bold text-[#edc16c]">Retour aux partenaires</Link></div></div></div>;
 
  return <div className="min-h-screen bg-[#F5F3EF] text-[#07182c] pb-24">
-  <header className="bg-[#07182c] bg-cover bg-center text-white px-4 py-9 md:py-16" style={{backgroundImage:`linear-gradient(90deg,#07182cf2,#07182c88),url(${journey?.photo??"/b2b-pro/partenaires.webp"})`}}>
+  <header className="bg-[#07182c] bg-cover bg-center text-white px-4 py-9 md:py-16" style={{backgroundImage:`linear-gradient(90deg,#07182cd9,#07182cbf,#07182cd9),url(${journey?.photo??"/b2b-pro/partenaires.webp"})`}}>
    <div className="max-w-5xl mx-auto"><Link to="/partenaires" className="inline-flex items-center gap-1 text-sm text-white/85"><ChevronLeft size={17}/> Tous les métiers</Link>
-   <p className="mt-5 text-xs font-bold tracking-widest uppercase text-[#edc16c]">Candidature professionnelle • Réseau international</p>
-   <h1 className="mt-2 text-3xl md:text-5xl font-black">{journey?.label??"Devenir partenaire MKA.P-MS"}</h1>
-   <p className="mt-4 max-w-2xl text-sm md:text-base leading-relaxed text-white/95">{journey?.intro??"Présentez votre entreprise, votre périmètre et les prestations que vous proposez. Chaque dossier est examiné selon le métier et le pays."}</p>
-   <a href="#candidature" className="mt-5 inline-flex rounded-lg bg-[#edc16c] px-4 py-3 text-sm text-[#07182c] font-bold">Présenter mon activité <ArrowRight className="ml-2" size={18}/></a></div>
+   <div className="mx-auto max-w-3xl text-center">
+    <p className="mt-5 text-xs font-bold tracking-widest uppercase text-[#edc16c]">Candidature professionnelle • Réseau international</p>
+    <h1 className="mt-2 text-3xl md:text-5xl font-black">{journey?.label??"Devenir partenaire MKA.P-MS"}</h1>
+    <p className="mt-4 mx-auto max-w-2xl text-sm md:text-base leading-relaxed text-white/95">{journey?.intro??"Présentez votre entreprise, votre périmètre et les prestations que vous proposez. Chaque dossier est examiné selon le métier et le pays."}</p>
+   </div></div>
   </header>
   <div className="max-w-5xl mx-auto px-4 pt-6 grid lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] items-start gap-5">
    <form id="candidature" onSubmit={submit} className="space-y-4 scroll-mt-32">
