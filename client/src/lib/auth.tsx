@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 const TOKEN_KEY = "mkapms_token";
@@ -35,6 +35,7 @@ interface AuthCtx {
   logout: () => void;
   setUser: (u: SessionUser | null) => void;
   setSessionLoaded: () => void;
+  resolveSession: (expectedToken: string | null, user: SessionUser | null, invalid?: boolean) => void;
 }
 
 const Ctx = createContext<AuthCtx>({
@@ -45,11 +46,12 @@ const Ctx = createContext<AuthCtx>({
   logout: () => {},
   setUser: () => {},
   setSessionLoaded: () => {},
+  resolveSession: () => {},
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setTok] = useState<string | null>(getToken());
-  const [user, setUser] = useState<SessionUser | null>(null);
+  const [user, setUserState] = useState<SessionUser | null>(null);
   const [isSessionLoading, setIsSessionLoading] = useState<boolean>(!!getToken());
 
   useEffect(() => {
@@ -58,15 +60,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     else setIsSessionLoading(false);
   }, []);
 
+  // Only a response for the still-current credential may finish session hydration.
+  const setSessionLoaded = useCallback(() => setIsSessionLoading(false), []);
+  const resolveSession = useCallback((expectedToken: string | null, resolvedUser: SessionUser | null, invalid = false) => {
+    if (getToken() !== expectedToken) return;
+    if (invalid) {
+      setToken(null);
+      setTok(null);
+    }
+    setUserState(expectedToken && !invalid ? resolvedUser : null);
+    setIsSessionLoading(false);
+  }, []);
+  // Profile updates are for the existing authenticated owner only. A delayed
+  // response from a previous profile mutation must not overwrite a new account.
+  const setUser = useCallback((updatedUser: SessionUser | null) => {
+    if (!token || getToken() !== token || !updatedUser) return;
+    setUserState(previous => getToken() === token && previous?.id === updatedUser.id ? updatedUser : previous);
+  }, [token]);
   const value = useMemo<AuthCtx>(
     () => ({
-      user,
+      user: token ? user : null,
       token,
       isSessionLoading,
       login: (t, u) => {
         setToken(t);
         setTok(t);
-        setUser(u);
+        setUserState(u);
         setIsSessionLoading(false);
       },
       logout: () => {
@@ -81,13 +100,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         setToken(null);
         setTok(null);
-        setUser(null);
+        setUserState(null);
         setIsSessionLoading(false);
       },
       setUser,
-      setSessionLoaded: () => setIsSessionLoading(false),
+      setSessionLoaded,
+      resolveSession,
     }),
-    [user, token, isSessionLoading],
+    [user, token, isSessionLoading, setUser, setSessionLoaded, resolveSession],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

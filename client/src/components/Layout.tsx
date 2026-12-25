@@ -20,7 +20,8 @@ import MarketplaceFooter from "./MarketplaceFooter";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../lib/auth";
+import { getToken, useAuth } from "../lib/auth";
+import { useNotificationIdentity } from "../lib/notificationIdentity";
 import { isAdmin } from "@shared/roles";
 import { canAccessModule } from "@shared/permissions";
 import { useCurrency } from "../lib/currency";
@@ -221,15 +222,22 @@ export function CurrencySelect() {
 }
 
 export function NotificationsBell() {
+  const { sessionUserId } = useNotificationIdentity();
+  return <NotificationsBellSession key={sessionUserId ?? "guest"} sessionUserId={sessionUserId}/>;
+}
+function NotificationsBellSession({ sessionUserId }: { sessionUserId: number | null }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { token } = useAuth();
+  const user = sessionUserId !== null;
   const utils = trpc.useUtils();
-  const unread = trpc.notifications.unreadCount.useQuery(undefined, {
+  const unread = trpc.notifications.unreadCount.useQuery({ sessionUserId: sessionUserId ?? undefined }, {
     refetchInterval: 60_000,
-    enabled: !!user,
+    enabled: user,
+    staleTime: 0,
+    gcTime: 0,
   });
-  const list = trpc.notifications.list.useQuery({ limit: 15 }, { enabled: open && !!user });
+  const list = trpc.notifications.list.useQuery({ limit: 15, sessionUserId: sessionUserId ?? undefined }, { enabled: open && user, staleTime: 0, gcTime: 0 });
   const markRead = trpc.notifications.markRead.useMutation();
   const markAll = trpc.notifications.markAllRead.useMutation({
     onSuccess: () => {
@@ -237,14 +245,18 @@ export function NotificationsBell() {
       utils.notifications.list.invalidate();
     },
   });
-  const count = unread.data ?? 0;
+  const count = user && !unread.isError ? unread.data ?? 0 : 0;
 
   async function openNotif(id: number, url: string | null) {
-    await markRead.mutateAsync({ id });
-    utils.notifications.unreadCount.invalidate();
-    utils.notifications.list.invalidate();
-    setOpen(false);
-    if (url) navigate(url);
+    if (!user || !token || getToken() !== token) return;
+    try {
+      await markRead.mutateAsync({ id, sessionUserId: sessionUserId ?? undefined });
+      utils.notifications.unreadCount.invalidate();
+      utils.notifications.list.invalidate();
+      if (getToken() !== token) return;
+      setOpen(false);
+      if (url && url.startsWith("/") && !url.startsWith("//")) navigate(url);
+    } catch { /* L’état d’erreur est affiché dans le panneau. */ }
   }
 
   return (
@@ -261,14 +273,15 @@ export function NotificationsBell() {
           </span>
         )}
       </button>
-      {open && (
+      {open && user && (
         <div className="fixed left-1/2 top-[68px] z-50 w-[calc(100vw-1.5rem)] max-w-sm -translate-x-1/2 rounded-xl border border-slate-200 bg-white shadow-xl lg:absolute lg:left-auto lg:right-0 lg:top-full lg:mt-2 lg:w-80 lg:max-w-none lg:translate-x-0">
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <span className="text-sm font-bold text-slate-800">Notifications</span>
             {count > 0 && (
               <button
-                onClick={() => markAll.mutate()}
-                className="text-xs text-brand hover:underline"
+                onClick={() => markAll.mutate({ sessionUserId: sessionUserId ?? undefined })}
+                disabled={markAll.isPending}
+                className="text-xs text-brand hover:underline disabled:opacity-50"
               >
                 Tout marquer lu
               </button>
@@ -276,13 +289,14 @@ export function NotificationsBell() {
           </div>
           <div className="max-h-96 overflow-auto">
             {list.isLoading && <p className="px-3 py-4 text-sm text-slate-500">Chargement…</p>}
-            {list.data && list.data.length === 0 && (
+            {(list.isError || markRead.isError || markAll.isError) && <p role="alert" className="px-3 py-3 text-xs text-red-700">Les notifications n’ont pas pu être mises à jour.</p>}
+            {!list.isError && list.data && list.data.length === 0 && (
               <p className="px-3 py-6 text-center text-sm text-slate-500">
                 Aucune notification.<br />
                 Enregistre une recherche pour être alerté des nouvelles annonces.
               </p>
             )}
-            {list.data?.map((n) => (
+            {!list.isError && list.data?.map((n) => (
               <button
                 key={n.id}
                 onClick={() => openNotif(n.id, n.url)}

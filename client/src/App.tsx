@@ -2,8 +2,7 @@ import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { useEffect, useState, lazy, Suspense } from "react";
 import Layout from "./components/Layout";
 import MaintenanceGate from "./components/MaintenanceGate";
-import { useAuth } from "./lib/auth";
-import { trpc } from "./lib/trpc";
+import SessionLoader from "./components/SessionLoader";
 import { useDomain } from "./lib/domain";
 import Home from "./pages/Home";
 import HomePro from "./pages/HomePro";
@@ -840,22 +839,6 @@ function PageLoader() {
   );
 }
 
-function SessionLoader() {
-  const { token, setUser, setSessionLoaded } = useAuth();
-  const me = trpc.auth.me.useQuery(undefined, { enabled: !!token });
-  useEffect(() => {
-    if (me.data) {
-      setUser(me.data as any);
-      setSessionLoaded();
-    }
-  }, [me.data, setUser, setSessionLoaded]);
-  useEffect(() => {
-    if (me.isError || (me.isFetched && !me.data)) {
-      setSessionLoaded();
-    }
-  }, [me.isError, me.isFetched, me.data, setSessionLoaded]);
-  return null;
-}
 
 /** Composant qui sélectionne la home page selon le domaine.
  *  Sur mobile (< lg), tous les domaines (.fr, .com, .pro, .site) affichent

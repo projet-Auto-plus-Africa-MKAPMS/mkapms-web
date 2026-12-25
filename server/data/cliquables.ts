@@ -789,7 +789,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
 
 export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [
   { fichier: "client/src/components/BoutonIntelligences.tsx", ligne: 23, genre: "moteur", libelle: "BoutonMoteur sans code littéral", motif: "code_non_declare" },
-  { fichier: "client/src/pages/TableauBordProVente.tsx", ligne: 170, genre: "moteur", libelle: "BoutonMoteur sans code littéral", motif: "code_non_declare" },
+  { fichier: "client/src/pages/TableauBordProVente.tsx", ligne: 172, genre: "moteur", libelle: "BoutonMoteur sans code littéral", motif: "code_non_declare" },
   { fichier: "client/src/pages/Abonnements.tsx", ligne: 482, genre: "lien", libelle: "/contact?sujet=Conseil%20abonnement", motif: "destination_inconnue" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 84, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 91, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },

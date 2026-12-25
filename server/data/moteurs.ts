@@ -23646,7 +23646,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente",
         "fichier": "client/src/pages/TableauBordProVente.tsx",
-        "ligne": 107
+        "ligne": 109
       },
       {
         "code": "vente_pro_resume_vendeur",

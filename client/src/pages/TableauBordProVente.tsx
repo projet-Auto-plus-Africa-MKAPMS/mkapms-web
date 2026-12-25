@@ -17,6 +17,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
+import { useNotificationIdentity } from "../lib/notificationIdentity";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { trpc } from "../lib/trpc";
 
@@ -30,7 +31,8 @@ export default function TableauBordProVente() {
   const { user } = useAuth();
   const acces = trpc.voEspaces.acces.useQuery();
   const compteurs = trpc.voEspaces.compteurs.useQuery();
-  const nonLues = trpc.notifications.unreadCount.useQuery();
+  const { sessionUserId } = useNotificationIdentity();
+  const nonLues = trpc.notifications.unreadCount.useQuery({ sessionUserId: sessionUserId ?? undefined }, {enabled:sessionUserId!==null,staleTime:0,gcTime:0});
 
   const c = compteurs.data;
   const abonnement = acces.data?.abonnement;
@@ -69,7 +71,7 @@ export default function TableauBordProVente() {
   ];
 
   const titre = user?.companyName || user?.name || "Mon espace professionnel";
-  const alertes = nonLues.data ?? 0;
+  const alertes = (sessionUserId !== null ? nonLues.data : undefined) ?? 0;
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">

@@ -103,6 +103,8 @@ jobs:
         run: npm run check:schema-base
       - name: Vérifier la file de livraison sur base jetable
         run: npx tsx server/routers/__tests__/livraison-workflow.integration.ts
+      - name: Vérifier les autorisations du centre de notifications
+        run: node --import tsx --test server/routers/__tests__/notifications-session.test.ts
       - name: Document OS — entités, numérotation technique, propriété et vérification
         run: |
           npx tsx server/document-os/__tests__/legal-entities.test.ts

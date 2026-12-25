@@ -7,7 +7,7 @@ import {
   Eye, Printer, X, AlertTriangle, Truck, LifeBuoy, ShoppingBag, IdCard, Settings,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useNotificationIdentity } from "../lib/notificationIdentity";
 
 /* ══════════════════════════════════════════════════════════════════════════
    CENTRE DE NOTIFICATIONS UNIFIÉ MKA.P-MS
@@ -70,12 +70,16 @@ interface NotificationsProps {
   retourUrl?: string;
 }
 
-export default function Notifications({ filtreTypes, titre = "Notifications", sousTitre, retourUrl = "/compte" }: NotificationsProps) {
+export default function Notifications(props: NotificationsProps) {
+  const identity = useNotificationIdentity();
+  return <NotificationsContent key={identity.sessionUserId ?? "guest"} {...props} {...identity}/>;
+}
+function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre, retourUrl = "/compte", sessionUserId, isSessionLoading }: NotificationsProps & { sessionUserId: number | null; isSessionLoading: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isSessionLoading } = useAuth();
+  const user = sessionUserId !== null && !isSessionLoading;
   const utils = trpc.useUtils();
-  const liste = trpc.notifications.list.useQuery({ limit: 100 }, { enabled: !!user });
+  const liste = trpc.notifications.list.useQuery({ limit: 100, sessionUserId: sessionUserId ?? undefined }, { enabled: user, staleTime: 0, gcTime: 0 });
   const [lecture, setLecture] = useState<"tous" | "non_lues" | "lues">("tous");
   const [categorie, setCategorie] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -83,7 +87,7 @@ export default function Notifications({ filtreTypes, titre = "Notifications", so
   const actualiser = () => Promise.all([utils.notifications.list.invalidate(), utils.notifications.unreadCount.invalidate()]);
   const markRead = trpc.notifications.markRead.useMutation({ onSuccess: () => { setErreurAction(""); void actualiser(); }, onError: () => setErreurAction("La notification n’a pas pu être marquée comme lue. Réessayez.") });
   const markAllRead = trpc.notifications.markAllRead.useMutation({ onSuccess: () => { setErreurAction(""); void actualiser(); }, onError: () => setErreurAction("Les notifications n’ont pas pu être mises à jour. Réessayez.") });
-  const toutes = (liste.data ?? []) as Notification[];
+  const toutes = (user && !liste.isError ? liste.data ?? [] : []) as Notification[];
   const dansLePerimetre = filtreTypes ? toutes.filter((n) => filtreTypes.includes(n.type as NotifType)) : toutes;
   const nonLus = dansLePerimetre.filter((n) => !n.read).length;
   const typesPresents = Array.from(new Set(dansLePerimetre.map(n=>n.type)));
@@ -119,7 +123,7 @@ export default function Notifications({ filtreTypes, titre = "Notifications", so
       </section> : <>
         <section className="mt-4 rounded-2xl border border-[#d6e0e8] bg-white p-3 md:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Votre boîte de notifications</h2>
-            {!filtreTypes && nonLus>0 && <button type="button" onClick={()=>markAllRead.mutate()} disabled={markAllRead.isPending || markRead.isPending} className="inline-flex items-center gap-1.5 rounded-lg border border-[#c8d6e1] px-3 py-2 text-xs font-bold text-[#17456b] disabled:opacity-45"><CheckCheck size={16}/> Tout marquer comme lu</button>}
+            {!filtreTypes && nonLus>0 && <button type="button" onClick={()=>markAllRead.mutate({ sessionUserId: sessionUserId ?? undefined })} disabled={markAllRead.isPending || markRead.isPending} className="inline-flex items-center gap-1.5 rounded-lg border border-[#c8d6e1] px-3 py-2 text-xs font-bold text-[#17456b] disabled:opacity-45"><CheckCheck size={16}/> Tout marquer comme lu</button>}
           </div>
           <div className="mt-3 flex max-w-full gap-2 overflow-x-auto pb-2" role="group" aria-label="Statut des notifications">
             {([["tous","Toutes",dansLePerimetre.length],["non_lues","Non lues",nonLus],["lues","Lues",dansLePerimetre.length-nonLus]] as const).map(([id,label,n])=><button type="button" key={id} onClick={()=>setLecture(id)} aria-pressed={lecture===id} className={`shrink-0 rounded-full border px-3 py-2 text-xs font-bold md:text-sm ${lecture===id?"border-[#163d61] bg-[#163d61] text-white":"border-[#d6e0e8] bg-[#f7f9fb] text-[#17456b]"}`}>{label}{liste.isSuccess ? ` (${n})` : ""}</button>)}
@@ -135,7 +139,7 @@ export default function Notifications({ filtreTypes, titre = "Notifications", so
           <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">{dansLePerimetre.length>0 ? "Aucun élément ne correspond aux filtres sélectionnés." : filtreTypes ? "Il n’y a pas encore de notification enregistrée dans cette catégorie." : "Les mises à jour liées à vos activités apparaîtront ici lorsqu’elles seront enregistrées dans votre compte."}</p>
           {lecture!=="tous"||filtreCategorie?<button type="button" onClick={()=>{setLecture("tous");setCategorie("");}} className="mt-4 rounded-xl bg-[#163d61] px-4 py-2.5 text-sm font-bold text-white">Afficher toutes les notifications</button>:<Link to="/notifications/parametres-notifications" className="mt-4 inline-flex rounded-xl border border-[#c8d6e1] px-4 py-2.5 text-sm font-bold text-[#17456b]">Gérer mes préférences</Link>}
         </section> : <section className="mt-3 grid gap-2" aria-label="Liste des notifications">
-          {filtered.map(n=>{const cfg=configOf(n.type); const Icon=cfg.icon;return <button type="button" key={n.id} onClick={()=>{setSelectedId(n.id);if(!n.read&&!markRead.isPending) markRead.mutate({id:n.id});}} className={`flex min-w-0 items-start gap-3 rounded-xl border bg-white p-3 text-left shadow-sm hover:border-[#9bb4c9] md:p-4 ${n.read?"border-[#d6e0e8]":"border-[#8cb5d3] bg-[#fafdff]"}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cfg.color}`}><Icon size={20}/></span><div className="min-w-0 flex-1"><div className="flex items-start gap-2"><h3 className="min-w-0 flex-1 break-words text-sm font-bold">{n.title}</h3>{!n.read&&<span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#1f6495]" aria-label="Non lue"/>}</div>{n.body&&<p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-slate-600">{n.body}</p>}<div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${cfg.color}`}>{cfg.label}</span><time className="text-xs text-slate-500">{new Date(n.createdAt).toLocaleString("fr-FR")}</time></div></div><ChevronRight size={17} className="mt-1 shrink-0 text-slate-400"/></button>;})}
+          {filtered.map(n=>{const cfg=configOf(n.type); const Icon=cfg.icon;return <button type="button" key={n.id} onClick={()=>{setSelectedId(n.id);if(!n.read&&!markRead.isPending) markRead.mutate({id:n.id, sessionUserId: sessionUserId ?? undefined});}} className={`flex min-w-0 items-start gap-3 rounded-xl border bg-white p-3 text-left shadow-sm hover:border-[#9bb4c9] md:p-4 ${n.read?"border-[#d6e0e8]":"border-[#8cb5d3] bg-[#fafdff]"}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cfg.color}`}><Icon size={20}/></span><div className="min-w-0 flex-1"><div className="flex items-start gap-2"><h3 className="min-w-0 flex-1 break-words text-sm font-bold">{n.title}</h3>{!n.read&&<span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#1f6495]" aria-label="Non lue"/>}</div>{n.body&&<p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-slate-600">{n.body}</p>}<div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${cfg.color}`}>{cfg.label}</span><time className="text-xs text-slate-500">{new Date(n.createdAt).toLocaleString("fr-FR")}</time></div></div><ChevronRight size={17} className="mt-1 shrink-0 text-slate-400"/></button>;})}
         </section>}
         <section className="mt-5 grid gap-2 rounded-2xl border border-[#d6e0e8] bg-[#eaf1f7] p-4 md:grid-cols-2"><div><h2 className="font-bold text-sm">Activité du compte</h2><p className="mt-1 text-xs leading-relaxed text-slate-600">Retrouvez les étapes enregistrées et les documents associés dans vos espaces de gestion.</p></div><div className="flex flex-wrap items-center gap-2"><Link to="/compte" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Mon compte <ChevronRight size={15}/></Link><Link to="/aide" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Centre d’aide <ChevronRight size={15}/></Link></div></section>
       </>}
@@ -148,7 +152,7 @@ export default function Notifications({ filtreTypes, titre = "Notifications", so
           {selectedNotif.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedNotif.body}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#eef4f8] p-3 text-xs"><time>{new Date(selectedNotif.createdAt).toLocaleString("fr-FR")}</time><span className="font-bold">{selectedNotif.read?"Lue":"Non lue"}</span></div>
           {selectedNotif.url&&selectedNotif.url.startsWith("/")&&!selectedNotif.url.startsWith("//")&&<button type="button" onClick={()=>{navigate(selectedNotif.url!);setSelectedId(null);}} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#163d61] px-4 py-3 text-sm font-bold text-white"><Eye size={16}/> Voir le détail complet</button>}
-          <div className="flex flex-wrap gap-2">{!selectedNotif.read&&<button type="button" disabled={markRead.isPending} onClick={()=>markRead.mutate({id:selectedNotif.id})} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold disabled:opacity-50"><Check size={16}/> Marquer comme lue</button>}<button type="button" onClick={()=>window.print()} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold"><Printer size={16}/> Imprimer</button></div>
+          <div className="flex flex-wrap gap-2">{!selectedNotif.read&&<button type="button" disabled={markRead.isPending} onClick={()=>markRead.mutate({id:selectedNotif.id, sessionUserId: sessionUserId ?? undefined})} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold disabled:opacity-50"><Check size={16}/> Marquer comme lue</button>}<button type="button" onClick={()=>window.print()} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold"><Printer size={16}/> Imprimer</button></div>
           {erreurAction&&<p role="alert" className="text-xs text-red-700">{erreurAction}</p>}
         </div>
       </div>
