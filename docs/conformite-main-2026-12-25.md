@@ -33,3 +33,5 @@ et des annonces sponsorisées, identité des prestataires et données traitées
 par l'application native doivent être vérifiées selon activité et pays.
 
 L’assistance, la confidentialité et la page de suppression de compte restent accessibles en mode maintenance, sans contourner les permissions serveur.
+
+Le choix initial est intégré au flux sous l’entête (ne se superpose pas à l’invitation d’installation PWA).

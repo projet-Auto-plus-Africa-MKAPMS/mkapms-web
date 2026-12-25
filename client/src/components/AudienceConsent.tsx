@@ -16,7 +16,7 @@ export function AudienceConsent({ inline = false }: { inline?: boolean }) {
     // Si le navigateur interdit les cookies, la collecte reste refusée.
     setChoice(choixAudience() ?? false);
   };
-  return <aside aria-label="Préférences de mesure d’audience" className={inline ? "my-4 rounded-2xl bg-slate-100 p-4" : "fixed z-40 left-3 right-3 bottom-24 mx-auto max-w-lg rounded-2xl bg-white p-3 shadow-xl text-slate-800"}>
+  return <aside aria-label="Préférences de mesure d’audience" className={inline ? "my-4 rounded-2xl bg-slate-100 p-4" : "mx-3 my-3 max-w-2xl rounded-2xl bg-slate-100 p-3 text-slate-800 md:mx-auto"}>
     <p className="font-semibold text-sm">Mesure d’audience facultative</p>
     <p className="text-xs mt-1">Autoriser le comptage des pages et des visites sur nos serveurs ? Le refus n’empêche pas de naviguer. <Link className="underline" to="/confidentialite">Vos données et vos choix</Link>.</p>
     {inline && <p className="text-xs mt-1">État : {choice === true ? "autorisée" : "refusée"}</p>}
