@@ -46,6 +46,16 @@ jobs:
       - name: Build complet (identique à railway.json)
         run: npm run build
 
+      - name: Choix d'audience réel dans le navigateur (API fictive)
+        run: |
+          npm install --no-save --package-lock=false playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5186 --strictPort > /tmp/consent-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5186/ >/dev/null && break; sleep 1; done
+          node scripts/test-consentement-browser.mjs
+
   # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
   # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le
   # contexte du compte, de l'univers et de la mémoire.
