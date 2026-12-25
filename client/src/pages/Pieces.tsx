@@ -1,3 +1,4 @@
+import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import PartsGuide from "./PartsGuide";
 import { PartsFinder, Categories } from "./PartsFinder";
@@ -33,6 +34,11 @@ const LIVRAISON_LABELS: Record<string, string> = {
 type CartItem = { catalogId: number; nom: string; prixHt: number; currency: string; quantite: number; shopId: number };
 
 export default function Pieces() {
+  const [params]=useSearchParams();
+  return params.get("proximite")==="1" ? <LocalServiceDirectory service="pieces"/> : <PiecesMain/>;
+}
+
+function PiecesMain() {
   const { user, isSessionLoading } = useAuth();
   const { go, follow } = useServiceNavigation("/pieces");
   const navigate = useNavigate();

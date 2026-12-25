@@ -6,6 +6,7 @@
 import { Link, useSearchParams, Navigate } from "react-router-dom";
 import { ArrowRight, Building2, CheckCircle2, Clock3, MapPin, Navigation, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import { localServiceDestination } from "@shared/search-service-destinations";
 
 const SERVICE_STYLES: Record<string, { icon: React.ReactNode; description: string }> = {
   garage: { icon: <Building2 size={20} />, description: "Trouver un garage, demander un devis ou préparer un rendez-vous." },
@@ -20,11 +21,13 @@ const SERVICE_STYLES: Record<string, { icon: React.ReactNode; description: strin
 
 export default function PresDeMoi() {
   const [params] = useSearchParams();
+  const direct = localServiceDestination(params.get("service"));
+  if (direct) return <Navigate replace to={direct} />;
+  return <ProximityHub/>;
+}
+
+function ProximityHub() {
   const services = trpc.proximity.services.useQuery();
-  const selected = services.data?.find(s => s.code === params.get("service"));
-  if (selected && /^\/(?![\/\\])/.test(selected.path) && !selected.path.startsWith("/pres-de-moi")) {
-    return <Navigate replace to={selected.path} />;
-  }
 
   return <main className="min-h-screen overflow-hidden bg-[#F5F7FB] pb-14 text-[#111827]">
     <section className="relative isolate overflow-hidden bg-[#101824] px-4 pb-28 pt-9 text-white sm:px-6 sm:pb-32 sm:pt-12">
@@ -34,7 +37,7 @@ export default function PresDeMoi() {
     </section>
 
     <section className="relative z-10 mx-auto -mt-16 max-w-6xl px-4 sm:-mt-20 sm:px-6" aria-labelledby="portals-title"><div className="rounded-[30px] border border-white/90 bg-white p-5 shadow-[0_24px_60px_rgba(5,12,22,.18)] sm:p-7"><div className="border-b border-slate-100 pb-5 text-center"><p className="text-xs font-black uppercase tracking-[.14em] text-[#087BA8]">Vos portails de service</p><h2 id="portals-title" className="mt-1 text-2xl font-black tracking-tight text-[#111827] sm:text-3xl">Où souhaitez-vous aller ?</h2><p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-500">Un accès clair par besoin : aucun faux résultat ni annuaire inventé. Les pages existantes restent intactes et vous y êtes redirigé directement.</p></div>
-      {services.isLoading ? <div className="flex items-center justify-center py-14 text-sm font-semibold text-slate-500"><Sparkles className="mr-2 h-5 w-5 animate-pulse text-[#087BA8]" /> Préparation de vos portails…</div> : <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{(services.data ?? []).map((service) => { const style = SERVICE_STYLES[service.code] ?? { icon: <Building2 size={20} />, description: "Accéder à ce service MKA.P-MS." }; return <Link key={service.code} to={service.path} className="group flex min-h-56 flex-col rounded-[24px] border border-slate-200 bg-white p-5 text-center shadow-[0_8px_20px_rgba(17,17,17,.04)] transition hover:-translate-y-1 hover:border-[#7FD3FF] hover:shadow-[0_18px_36px_rgba(0,134,255,.12)]"><span className={`mx-auto grid h-12 w-12 place-items-center rounded-2xl ${service.localisable ? "bg-[#0086FF]/10 text-[#087BA8]" : "bg-[#FFD700]/15 text-[#B8860B]"}`}>{style.icon}</span><h3 className="mt-4 text-base font-black text-[#111827]">{service.label}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{style.description}</p><span className="mt-auto inline-flex items-center justify-center gap-2 pt-5 text-sm font-black text-[#087BA8]">Ouvrir le portail <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span></Link>; })}</div>}
+      {services.isLoading ? <div className="flex items-center justify-center py-14 text-sm font-semibold text-slate-500"><Sparkles className="mr-2 h-5 w-5 animate-pulse text-[#087BA8]" /> Préparation de vos portails…</div> : <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{(services.data ?? []).map((service) => { const style = SERVICE_STYLES[service.code] ?? { icon: <Building2 size={20} />, description: "Accéder à ce service MKA.P-MS." }; return <Link key={service.code} to={localServiceDestination(service.code) ?? service.path} className="group flex min-h-56 flex-col rounded-[24px] border border-slate-200 bg-white p-5 text-center shadow-[0_8px_20px_rgba(17,17,17,.04)] transition hover:-translate-y-1 hover:border-[#7FD3FF] hover:shadow-[0_18px_36px_rgba(0,134,255,.12)]"><span className={`mx-auto grid h-12 w-12 place-items-center rounded-2xl ${service.localisable ? "bg-[#0086FF]/10 text-[#087BA8]" : "bg-[#FFD700]/15 text-[#B8860B]"}`}>{style.icon}</span><h3 className="mt-4 text-base font-black text-[#111827]">{service.label}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{style.description}</p><span className="mt-auto inline-flex items-center justify-center gap-2 pt-5 text-sm font-black text-[#087BA8]">Ouvrir le portail <ArrowRight size={16} className="transition group-hover:translate-x-1" /></span></Link>; })}</div>}
     </div></section>
 
     <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6"><div className="grid gap-4 md:grid-cols-3"><TrustCard icon={<ShieldCheck size={21} />} title="Clarté avant tout" text="Chaque carte ouvre le vrai univers concerné. Les pages, données et moteurs déjà en place ne sont pas modifiés ici." tone="blue" /><TrustCard icon={<MapPin size={21} />} title="Une proximité responsable" text="La géolocalisation et les distances ne sont utilisées que dans les portails réellement équipés pour les traiter." tone="gold" /><TrustCard icon={<CheckCircle2 size={21} />} title="Un parcours fiable" text="Les accès sont organisés par besoin pour aller plus vite, sans confusion entre vos services ni promesse non vérifiable." tone="blue" /></div></section>

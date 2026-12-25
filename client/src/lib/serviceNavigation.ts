@@ -14,6 +14,16 @@ export function useServiceNavigation(screen: string) {
     const current = ++sequence.current;
     const code = serviceNavigation.find(([, from, to]) => from === screen && to === fallback)?.[0];
     if (!code) { if (local) local(); else navigate(fallback); return; }
+    if (screen === "/recherche-universelle") {
+      // A search result is a precise choice, not permission to send the visitor to another service.
+      // Keep button/redirect engine supervision, but navigation must be immediate and canonical.
+      if (local) local(); else navigate(fallback);
+      void client.buttonEngine.resoudre.query({code}).then(action => {
+        const valid = action.genre === "navigation" && !action.cibleCassee && action.cible === fallback;
+        return client.buttonEngine.signaler.mutate({code,source:screen,outcome:valid?"navigated":"error",resolvedTo:fallback,error:valid?undefined:"Règle divergente : accès direct conservé"});
+      }).catch(() => {void client.buttonEngine.signaler.mutate({code,source:screen,outcome:"error",resolvedTo:fallback,error:"Résolution indisponible : accès direct conservé"}).catch(()=>{});});
+      return;
+    }
     let target = fallback;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failure = "";
