@@ -34,7 +34,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.getByRole("dialog",{name:"Exemple de structure de rapport"}).waitFor();
   assert.equal(await page.getByText("RENAULT CLIO IV", {exact:false}).count(),0);
   await page.getByRole("button",{name:"Fermer l’exemple"}).click();
-  await page.getByLabel("Immatriculation").fill("AA123BB");
+  await page.getByLabel("Immatriculation",{exact:true}).fill("AA123BB");
   await page.getByRole("button",{name:"IDENTIFIER LE VÉHICULE",exact:true}).click();
   await page.getByText(/Aucune information technique trouvée/).waitFor({timeout:15000});
   assert.ok(lookups>0);
@@ -51,7 +51,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.evaluate(()=>localStorage.setItem("mkapms_token","fixture-token"));
   await open();
   await page.getByRole("button",{name:"Plaque étrangère",exact:true}).click();
-  await page.getByLabel("Immatriculation").fill("GN-FIXTURE");
+  await page.getByLabel("Immatriculation",{exact:true}).fill("GN-FIXTURE");
   await page.getByLabel("Pays d’immatriculation").selectOption("GN");
   await page.getByRole("button",{name:"camion",exact:true}).click();
   await page.getByRole("button",{name:"PRÉPARER MA DEMANDE",exact:true}).click();
