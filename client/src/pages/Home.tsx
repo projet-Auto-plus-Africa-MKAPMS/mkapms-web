@@ -1334,7 +1334,7 @@ export default function Home() {
                 <MapPin size={14} className="text-red-500" />
                 <h2 className="text-sm md:text-base font-bold text-[#111]">VÉHICULES RÉCENTS</h2>
               </div>
-              <Link to="/recherche" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+              <Link to="/acheter?resultats=1" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
             {realProches.length > 0 ? (
               <HScroll>

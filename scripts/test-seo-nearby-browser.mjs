@@ -55,7 +55,7 @@ try{
   await page.getByLabel("Pays des annonces").selectOption("FR");
   await page.getByRole("button",{name:"Rechercher",exact:true}).click();
   await page.getByText("Fixture ville",{exact:true}).waitFor();
-  assert(calls.some(([m,a])=>m==="annonces.list"&&a.ville==="Lyon"&&a.pays==="FR"&&a.type===type),"filtered query");
+  assert(calls.some(([m,a])=>m==="annonces.list"&&a.ville==="Lyon"&&a.villeExacte===true&&a.pays==="FR"&&a.type===type),"filtered query");
   assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"),origin+"/recherche");
   console.log(profile,type,"PASS direct destination, denial, exact city/country and canonical");
  }
@@ -74,6 +74,16 @@ try{
  assert.equal(await g.getByText("Fixture lointaine",{exact:true}).count(),0);
  assert.equal(await g.getByText("Fixture inconnue",{exact:true}).count(),0);
  await g.getByText(/Seules les annonces localisées dans le rayon choisi/).waitFor();
- console.log("GPS PASS: near included, distant and missing coordinates excluded");
+ await g.getByRole("button",{name:"Passer à la recherche par ville"}).click();
+ await g.getByPlaceholder("Ville",{exact:true}).fill("Lyon");
+ await g.getByLabel("Pays des annonces").selectOption("FR");
+ await g.getByRole("button",{name:"Rechercher",exact:true}).click();
+ await g.getByText("Fixture ville",{exact:true}).waitFor();
+ assert.equal(await g.getByText("Fixture proche",{exact:true}).count(),0);
+ assert(calls.some(([m,a])=>m==="annonces.list"&&a.ville==="Lyon"&&a.villeExacte===true));
+ await g.goto(base+"/b2b?metier=transport",{waitUntil:"domcontentloaded"});
+ await g.waitForFunction(()=>document.querySelector('link[rel="canonical"]')?.getAttribute("href")?.endsWith("/b2b?metier=transport"));
+ assert.equal(await g.locator('link[rel="canonical"]').getAttribute("href"),origin+"/b2b?metier=transport");
+ console.log("GPS + city-only listings & B2B canonical PASS");
  await gps.close();
 }finally{await browser.close();}

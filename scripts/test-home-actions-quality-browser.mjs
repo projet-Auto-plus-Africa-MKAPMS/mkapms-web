@@ -45,6 +45,8 @@ for(const [name,engine,viewport,mobile] of cases){
       await page.getByTestId("home-vehicle-search-actions").waitFor();
     }
     await openHome();
+    const recent=page.getByRole("heading",{name:"VÉHICULES RÉCENTS",exact:true}).locator("../..").getByRole("link",{name:"Voir tout"});
+    assert.equal(await recent.getAttribute("href"),"/acheter?resultats=1");
     const actions=page.getByTestId("home-vehicle-search-actions");
     await actions.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
     const sizes=await actions.evaluate(e=>({group:e.getBoundingClientRect().width,buttons:[...e.querySelectorAll("button")].map(b=>{const r=b.getBoundingClientRect(),t=b.querySelector("span"),text=t.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,scroll:b.scrollWidth,client:b.clientWidth,textLeft:text.left,textRight:text.right,left:r.left,right:r.right};})}));

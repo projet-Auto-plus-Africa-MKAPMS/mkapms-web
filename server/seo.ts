@@ -12,6 +12,7 @@
  */
 
 import type { Request, Response } from "express";
+import { B2B_METIER_SEO, getB2BMetier } from "../shared/seo-canonical.js";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "./db.js";
 import { annonces, annoncePhotos, seoPages, garagesPublics, partsCatalog, partsShops } from "./schema.js";
@@ -228,7 +229,7 @@ function hreflangLinks(path: string, canonical: string): string {
 /** Extrait le chemin (pathname) d'une URL canonique absolue, avec repli sûr. */
 function pathFromCanonical(canonical: string): string {
   try {
-    return new URL(canonical).pathname || "/";
+    const url = new URL(canonical); return url.pathname + url.search || "/";
   } catch {
     return "/";
   }
@@ -358,11 +359,16 @@ function buildHead(h: HeadInput): string {
 }
 
 /** SEO d'une page publique curée (marque, achat, location, garages, pièces…). */
-function staticSeoHead(path: string, baseUrl: string, domainKey: DomainKey): string | null {
+function staticSeoHead(path: string, baseUrl: string, domainKey: DomainKey, query = ""): string | null {
   const meta = DOMAIN_SEO[domainKey];
   const s = STATIC_SEO[path];
   const canonical = `${baseUrl}${path}`;
   const jsonLd: object[] = [];
+  const metier = (path === "/b2b" || (path === "/" && domainKey === "pro")) ? getB2BMetier(new URLSearchParams(query).get("metier")) : null;
+  if (metier) {
+    const page = B2B_METIER_SEO[metier];
+    return buildHead({ title: `${page.title} | ${meta.siteName}`, description: page.description, canonical: `${baseUrl}/b2b?metier=${metier}`, lang: meta.lang });
+  }
 
   if (path === "/") {
     jsonLd.push(...homeSchema(baseUrl, meta.siteName));
@@ -787,7 +793,7 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
         .where(and(eq(partsCatalog.id, Number(path.split("/").pop())), eq(partsCatalog.active, true), eq(partsShops.active, true))).limit(1);
       if (part) pageHead = buildHead({ title: `${part.nom} | ${meta.siteName}`, description: part.description?.slice(0, 300) || part.nom, canonical: baseUrl + path, lang: meta.lang });
     }
-    if (kind === "static") pageHead = staticSeoHead(path, baseUrl, domainKey);
+    if (kind === "static") pageHead = staticSeoHead(path, baseUrl, domainKey, req.originalUrl.split("?")[1] || "");
   } catch {
     pageHead = null;
   }

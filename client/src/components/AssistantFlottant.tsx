@@ -187,7 +187,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   }
   function envoyer(texte = question, cible = code, inclurePhotos = true) {
     const q = texte.trim(), domaineCible = ouverts.find(d=>d.code===cible);
-    if (!domaineCible || q.length < 2 || q.length > MAX_QUESTION || bloque || token !== getToken()) return;
+    if (!domaineCible || q.length < 2 || q.length > MAX_QUESTION || bloque || token !== getToken()) return false;
     const filCible = fils[cible] ?? FIL_VIDE;
     const images = inclurePhotos ? photos : [];
     setDomaine(cible);
@@ -203,6 +203,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       countryCode: country && country.length <= 8 ? country : null,
       ...(images.length ? { images: images.map((photo) => photo.donnees) } : {}),
     });
+    return true;
   }
   function changerDomaine(nouveau: string) {
     if (bloque) return;
@@ -223,15 +224,16 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     if (ordre === "fermer") { reduire(); return; }
     if (ordre?.type !== "question") return;
     ouvrir(!ordre.envoyer);
-    if (bloque || photos.length > 0) {
-      if (assistant.isPending && !dictee && !lecturePhotos && !photos.length) setQuestion(ordre.question.slice(0,MAX_QUESTION));
-      setNote("Une réponse ou un brouillon est déjà en cours. Vérifiez le message dans la discussion avant de l’envoyer.");
-      return;
-    }
     const cible = ouverts.find(d=>d.code===ordre.domaine)?.code;
     if (!cible) { setNote("Ce domaine n’est pas disponible pour le moment."); return; }
-    if (ordre.envoyer) envoyer(ordre.question,cible,false);
-    else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); }
+    const autreBrouillon = Boolean(question.trim() && (question.trim() !== ordre.question.trim() || cible !== code));
+    if (bloque || photos.length > 0 || autreBrouillon) {
+      setNote("Votre brouillon dans la discussion est conservé. Terminez-le avant de transmettre une autre question depuis le portail.");
+      return;
+    }
+    if (ordre.envoyer) {
+      if (envoyer(ordre.question,cible,false)) ordre.accepter();
+    } else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); ordre.accepter(); }
   // Les références de l'état courant sont nécessaires à chaque ordre.
   }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token]));
   async function choisirPhotos(files: FileList | null) {

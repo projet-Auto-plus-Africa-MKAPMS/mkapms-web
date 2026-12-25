@@ -4,7 +4,7 @@ import { WORLD_COUNTRIES } from "@shared/countries";
 
 const EVENEMENT = "mkapms:intelligences";
 const ETAT_PANNEAU = "mkapms:intelligences-panneau";
-export type Ordre = "ouvrir" | "fermer" | { type: "question"; question: string; domaine: string; envoyer: boolean };
+export type Ordre = "ouvrir" | "fermer" | { type: "question"; question: string; domaine: string; envoyer: boolean; accepter: () => void };
 let panneauOuvert = false;
 
 export function ouvrirIntelligences(): void {
@@ -14,8 +14,10 @@ export function fermerIntelligences(): void {
   window.dispatchEvent(new CustomEvent<Ordre>(EVENEMENT, { detail: "fermer" }));
 }
 /** Le portail complet sert de point d’entrée au même fil, et ne déclenche jamais une seconde mutation. */
-export function proposerQuestionIntelligences(question: string, domaine: string, envoyer = false): void {
-  window.dispatchEvent(new CustomEvent<Ordre>(EVENEMENT, { detail: { type: "question", question, domaine, envoyer } }));
+export function proposerQuestionIntelligences(question: string, domaine: string, envoyer = false): boolean {
+  let accepte = false;
+  window.dispatchEvent(new CustomEvent<Ordre>(EVENEMENT, { detail: { type: "question", question, domaine, envoyer, accepter: () => { accepte = true; } } }));
+  return accepte;
 }
 export function useOrdreIntelligences(onOrdre: (ordre: Ordre) => void): void {
   useEffect(() => {

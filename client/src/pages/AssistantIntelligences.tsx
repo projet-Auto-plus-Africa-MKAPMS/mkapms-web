@@ -64,8 +64,7 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
   function envoyer() {
     const texte=question.trim();
     if(!disponible||!choisi||texte.length<2||texte.length>4000) return;
-    proposerQuestionIntelligences(texte,choisi.code,true);
-    setQuestion("");
+    if (proposerQuestionIntelligences(texte,choisi.code,true)) setQuestion("");
   }
   return <div className="min-w-0 bg-gradient-to-br from-[#eef5fa] via-[#f9f8f2] to-[#e9f1fb] text-[#132c46]">
     <MetaSEO title="AL-HUDHUD·M | Assistant automobile et professionnel" description="Préparez vos projets automobiles, professionnels et du quotidien avec l’assistant AL-HUDHUD·M de MKA.P-MS." url="https://www.mkapms.fr/intelligences"

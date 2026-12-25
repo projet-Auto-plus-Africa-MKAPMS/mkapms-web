@@ -14,3 +14,9 @@ test("known bare domain and slash aliases resolve to the public HTTPS preferred 
   for (const tld of ["site","fr","pro"]) assert.equal(canonicalMainPageUrl("http://mkapms."+tld,"/acheter/"),"https://www.mkapms."+tld+"/acheter");
   assert.equal(canonicalMainPageUrl("http://localhost:5186","/acheter/"),"http://localhost:5186/acheter");
 });
+
+test("public B2B variations retain a whitelisted content parameter, never private query state", () => {
+  assert.equal(canonicalMainPageUrl("https://www.mkapms.site","/b2b"),"https://www.mkapms.site/b2b");
+  assert.equal(canonicalMainPageUrl("https://www.mkapms.site","/b2b?metier=transport&token=redacted"),"https://www.mkapms.site/b2b?metier=transport");
+  assert.equal(canonicalMainPageUrl("https://www.mkapms.pro","/b2b?metier=not-a-public-sector"),"https://www.mkapms.pro/b2b");
+});

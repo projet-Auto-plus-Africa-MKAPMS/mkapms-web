@@ -21645,11 +21645,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/recherche"
         ],
-        "cliquables": 5,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 26,
-        "mots": 163
+        "textes": 28,
+        "mots": 199
       },
       {
         "fichier": "client/src/pages/RechercheUniverselle.tsx",
@@ -21710,8 +21710,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 202,
-    "mots": 1073,
+    "textes": 204,
+    "mots": 1109,
     "battement": "pont_os",
     "manques": [
       {

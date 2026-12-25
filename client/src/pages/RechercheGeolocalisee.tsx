@@ -53,6 +53,7 @@ export default function RechercheGeolocalisee() {
     type: typeActif === "Location" ? "location" : "vente",
     q: applied.query.trim() || undefined,
     ville: applied.ville.trim() || undefined,
+    villeExacte: Boolean(applied.ville.trim()),
     pays: applied.country || undefined,
     famille: typeActif === "Motos" ? "moto" : undefined,
     categorie: typeActif === "Utilitaires" ? "utilitaire" : undefined,
@@ -77,6 +78,7 @@ export default function RechercheGeolocalisee() {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setPosition({ latitude: coords.latitude, longitude: coords.longitude });
+        setApplied({ query: query.trim(), ville: "", country: selectedCountry || "" });
         setLocating(false);
       },
       () => {
@@ -89,6 +91,9 @@ export default function RechercheGeolocalisee() {
 
   function rechercher() {
     setCountry(selectedCountry);
+    // Recherche explicite par commune : quitter le mode rayon, y compris
+    // lorsque certaines annonces de la commune ne fournissent pas de coordonnées.
+    if (ville.trim() && selectedCountry) setPosition(null);
     setApplied({ query: query.trim(), ville: ville.trim(), country: selectedCountry });
   }
 
@@ -122,6 +127,7 @@ export default function RechercheGeolocalisee() {
               {showRayons && <div className="absolute right-0 top-full z-30 mt-2 grid w-full grid-cols-3 gap-1 rounded-2xl border border-black/10 bg-white p-2 shadow-xl sm:w-64">{RAYONS.map((r) => <button type="button" key={r} onClick={() => { setRayon(r); setShowRayons(false); }} className={`rounded-xl px-2 py-2 text-xs font-bold ${rayon === r ? "bg-[#D4AF37] text-[#111]" : "hover:bg-black/5"}`}>{r} km</button>)}</div>}
             </div>
           </div>
+          {position && <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">Le rayon GPS ne comprend que les annonces munies de coordonnées. Pour retrouver aussi celles dont seule la ville est connue, renseignez la ville et le pays puis sélectionnez Rechercher. <button type="button" className="font-bold underline" onClick={()=>{setPosition(null);setApplied(a=>({...a,ville:""}));}}>Passer à la recherche par ville</button></div>}
           {geoError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{geoError}</p>}
         </section>
 
