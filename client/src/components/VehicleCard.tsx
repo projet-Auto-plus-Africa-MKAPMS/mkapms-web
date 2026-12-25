@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { MapPin, Gauge, Calendar, Fuel } from "lucide-react";
 import { useCurrency } from "../lib/currency";
 import { computeBadges, type Badge } from "@shared/badges";
-import { getAnnonceUrl } from "../lib/annonceUrl";
+import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 
 export interface VehicleCardData {
   id: number;
@@ -30,6 +30,7 @@ export interface VehicleCardData {
   coupDeCoeur?: boolean | null;
   prixEnBaisse?: boolean | null;
   segmentLocation?: string | null;
+  categorie?: string | null;
   categorieAnnonce?: string | null;
   ownership?: string | null;
   vehiculeSurCommandeLabel?: "disponible_sur_commande" | "disponible_sur_visite" | null;
@@ -61,7 +62,7 @@ function BadgeChip({ badge }: { badge: Badge }) {
 
 export { BadgeChip };
 
-export default function VehicleCard({ v, compact = false }: { v: VehicleCardData; compact?: boolean }) {
+export default function VehicleCard({ v, compact = false, borderless = false }: { v: VehicleCardData; compact?: boolean; borderless?: boolean }) {
   const { format: formatPrice } = useCurrency();
   const isLocation = v.type === "location";
   const isMkapmsStock = (v.id >= 8000 && v.id <= 8005) || v.categorieAnnonce === "officielle" || v.ownership === "plateforme";
@@ -101,7 +102,7 @@ export default function VehicleCard({ v, compact = false }: { v: VehicleCardData
   }).filter((b) => !(isMkapmsStock && (b.code === "vendeur_pro" || b.code === "garage_verifie")));
 
   return (
-    <Link to={getAnnonceUrl(v.id, v.categorieAnnonce, v.vendeurType)} className={`card group overflow-hidden transition hover:shadow-md ${isOfficielTier ? "border-[#D4AF37]/40 shadow-lg" : ""}`}>
+    <Link to={getMarketplaceAnnonceUrl(v)} className={`${borderless ? "block rounded-2xl bg-slate-100 border-0 shadow-none" : `card ${isOfficielTier ? "border-[#D4AF37]/40 shadow-lg" : ""}`} group overflow-hidden transition hover:shadow-md`}>
       <div className={`relative ${photoHeight} w-full overflow-hidden bg-slate-100`}>
         <img
           src={v.photoPrincipale || PLACEHOLDER}

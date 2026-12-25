@@ -72,6 +72,7 @@ const SuppressionCompte = lazy(() => import("./pages/SuppressionCompte"));
 const Confiance = lazy(() => import("./pages/Confiance"));
 const Connexion = lazy(() => import("./pages/Connexion"));
 const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
+const VerifierDocument = lazy(() => import("./pages/VerifierDocument"));
 const Compte = lazy(() => import("./pages/Compte"));
 const Parametres = lazy(() => import("./pages/Parametres"));
 const Favoris = lazy(() => import("./pages/Favoris"));
@@ -1086,6 +1087,8 @@ export default function App() {
             <Route path="/carte-grise" element={<U name="Carte Grise"><CarteGrise /></U>} />
             <Route path="/abonnements" element={<U name="Abonnements"><Abonnements /></U>} />
             <Route path="/aide" element={<Aide />} />
+            <Route path="/verifier-document" element={<VerifierDocument />} />
+            <Route path="/verifier-document/:reference" element={<VerifierDocument />} />
             <Route path="/services" element={<U name="Services"><Services /></U>} />
             <Route path="/confidentialite" element={<Confidentialite />} />
             <Route path="/desabonnement" element={<Desabonnement />} />

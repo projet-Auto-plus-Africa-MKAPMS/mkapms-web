@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isUploadDocumentReference, MAX_DOCUMENT_BYTES } from "../../shared/document-files.js";
 import { desc, eq, and, lt, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, proProcedure, adminProcedure } from "../trpc.js";
@@ -77,12 +78,12 @@ export const proRouter = router({
 
   uploadDocument: protectedProcedure
     .input(z.object({
-      type: z.string(),
-      label: z.string().optional(),
-      fileUrl: z.string(),
-      fileName: z.string().optional(),
-      mimeType: z.string().optional(),
-      fileSize: z.number().optional(),
+      type: z.string().min(1).max(64),
+      label: z.string().max(255).optional(),
+      fileUrl: z.string().refine(isUploadDocumentReference, "Fichier non pris en charge ou supérieur à 10 Mo"),
+      fileName: z.string().max(255).optional(),
+      mimeType: z.string().max(64).optional(),
+      fileSize: z.number().int().nonnegative().max(MAX_DOCUMENT_BYTES).optional(),
       expiresAt: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {

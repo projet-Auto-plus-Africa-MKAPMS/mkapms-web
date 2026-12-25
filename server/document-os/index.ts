@@ -18,6 +18,7 @@
  *   - Notification OS → notifier propriétaire à l'émission
  *   - Identity OS → owner / counterparty via userId legacy
  */
+import { createHash } from "node:crypto";
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { bigserial, boolean, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { z } from "zod";
@@ -25,6 +26,8 @@ import { db } from "../db.js";
 import { getCountry } from "../country-os/index.js";
 import { detectLanguage, getUserLanguagePref } from "../language-os/index.js";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "../trpc.js";
+import { TRPCError } from "@trpc/server";
+import { isDirection } from "@shared/roles.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 
 // ── Schéma ──────────────────────────────────────────────────────────────
@@ -146,7 +149,7 @@ export const DOCUMENT_OS_META = {
 /** Génère une référence lisible (ex: FAC-2026-000123). */
 export function makeDocRef(typeCode: string, seq: number): string {
   const year = new Date().getFullYear();
-  const prefix = typeCode.slice(0, 3).toUpperCase();
+  const prefix = typeCode === "facture_avoir" || typeCode === "avoir" ? "AVO" : typeCode.slice(0, 3).toUpperCase();
   return `${prefix}-${year}-${String(seq).padStart(6, "0")}`;
 }
 
@@ -174,7 +177,8 @@ export async function listTypes(activeOnly = true) {
 
 export async function getTemplate(typeCode: string, language: string, countryCode?: string) {
   const rows = await db.select().from(docTemplates)
-    .where(and(eq(docTemplates.typeCode, typeCode), eq(docTemplates.active, true)));
+    .where(and(eq(docTemplates.typeCode, typeCode), eq(docTemplates.active, true)))
+    .orderBy(desc(docTemplates.updatedAt), desc(docTemplates.id));
   // Priorité : (langue+pays) → (langue seul) → (fr+pays) → (fr seul) → 1er dispo
   return (
     rows.find((r) => r.language === language && r.countryCode === (countryCode ?? null)) ??
@@ -201,6 +205,28 @@ export async function upsertTemplate(input: { typeCode: string; language: string
 }
 
 /**
+ * Le seed global garde les modèles précédents intacts et ne remplace que
+ * l'ancienne version générée identifiable par son empreinte exacte.
+ * Les modèles pays / personnalisés, y compris désactivés, sont préservés.
+ * Le verrou transactionnel empêche deux démarrages de créer des doublons NULL.
+ */
+export async function seedDefaultTemplate(input: { typeCode:string; language:string; countryCode:null; htmlBody:string; variables:string[]; active:boolean }, legacyHash?:string) {
+  return db.transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"doc-template:"+input.typeCode+":"+input.language}))`);
+    const [existing] = await tx.select().from(docTemplates)
+      .where(and(eq(docTemplates.typeCode,input.typeCode),eq(docTemplates.language,input.language),isNull(docTemplates.countryCode)))
+      .orderBy(desc(docTemplates.updatedAt),desc(docTemplates.id)).limit(1);
+    if (existing) {
+      if (!existing.active || existing.htmlBody === input.htmlBody) return "skipped" as const;
+      const hash=createHash("sha256").update(existing.htmlBody).digest("hex");
+      if (!legacyHash || hash!==legacyHash) return "skipped" as const;
+    }
+    await tx.insert(docTemplates).values(input);
+    return "inserted" as const;
+  });
+}
+
+/**
  * Un document portant un montant est juridiquement engageant par nature
  * (règle #4 : "Facture, contrat, avoir, paiement..."). Les types de contrat
  * n'en portent pas mais engagent tout autant : listés explicitement plutôt
@@ -208,11 +234,12 @@ export async function upsertTemplate(input: { typeCode: string; language: string
  */
 const DOC_TYPES_ENGAGEANTS_SANS_MONTANT = new Set([
   "contrat", "contrat_vente", "contrat_location", "cgv", "cgu", "mandat_vente", "attestation", "proces_verbal",
+  "avoir", "recu", "bon_commande", "bon_livraison", "reservation", "devis",
 ]);
 
 function estJuridiquementEngageant(doc: { typeCode: string; amountHt?: string | number | null; amountTtc?: string | number | null }): boolean {
   if (doc.amountHt != null || doc.amountTtc != null) return true;
-  return DOC_TYPES_ENGAGEANTS_SANS_MONTANT.has(doc.typeCode);
+  return doc.typeCode === "facture" || doc.typeCode.startsWith("facture_") || DOC_TYPES_ENGAGEANTS_SANS_MONTANT.has(doc.typeCode);
 }
 
 /** Crée un document — retourne la ligne (référence auto-générée). */
@@ -226,12 +253,14 @@ export async function createDocument(input: {
   amountHt?: number; amountTtc?: number; currency?: string;
   metadata?: Record<string, unknown>;
 }) {
-  const [seqRow] = await db.select({ n: sql<number>`count(*)::int` })
-    .from(docDocuments).where(and(
-      eq(docDocuments.typeCode, input.typeCode),
-      sql`extract(year from ${docDocuments.createdAt}) = ${new Date().getFullYear()}`,
-    ));
-  const reference = makeDocRef(input.typeCode, Number(seqRow?.n ?? 0) + 1);
+  // Référence technique immuable : le bigserial existant garantit une valeur
+  // atomique commune à tous les types et ne réutilise pas un ID après effacement.
+  // Une référence technique n'est pas une série fiscale (par entité/exercice).
+  // Les références historiques restent inchangées.
+  const seq = await db.execute(sql`SELECT nextval(pg_get_serial_sequence('doc_documents', 'id'))::text AS id`);
+  const id = Number(seq.rows[0]?.id);
+  if (!Number.isSafeInteger(id) || id < 1) throw new Error("Séquence documentaire indisponible");
+  const reference = makeDocRef(input.typeCode, id);
   const pays = input.countryCode ? await getCountry(input.countryCode) : null;
   const prefLangue = input.ownerUserId ? await getUserLanguagePref(input.ownerUserId) : null;
   const language =
@@ -241,7 +270,7 @@ export async function createDocument(input: {
       countryLanguages: pays ? [pays.defaultLanguage, ...(pays.availableLanguages ?? [])] : null,
     });
   const [row] = await db.insert(docDocuments).values({
-    reference, typeCode: input.typeCode,
+    id, reference, typeCode: input.typeCode,
     language, countryCode: input.countryCode ?? null,
     legalEntityCode: input.legalEntityCode ?? null,
     ownerUserId: input.ownerUserId ?? null,
@@ -319,7 +348,8 @@ export async function recordEdition(input: {
         origine: "edition_ecran",
       },
     });
-    await updateDocumentStatus(row.id, "emis", input.ownerUserId);
+    // Une trace d'impression fournie par le navigateur (même authentifié)
+    // ne constitue jamais une émission officielle. Elle demeure en brouillon.
     return { ok: true, reference: row.reference };
   } catch {
     return { ok: false, reference: null };
@@ -332,13 +362,45 @@ export async function recordEdition(input: {
  * brouillon (l'un des deux comportements explicitement autorisés par la
  * règle, avec le blocage). Jamais un remplacement par une entité par défaut.
  */
-export async function updateDocumentStatus(id: number, next: "brouillon" | "emis" | "signe" | "annule" | "archive", actorUserId?: number) {
-  const [current] = await db.select().from(docDocuments).where(eq(docDocuments.id, id)).limit(1);
-  if (!current) return null;
+/** Les données du navigateur ne prouvent jamais l'émission d'un document. */
+function isEditionTrace(doc: { metadata?: unknown }): boolean {
+  return !!doc.metadata && typeof doc.metadata === "object" &&
+    (doc.metadata as Record<string, unknown>).origine === "edition_ecran";
+}
 
-  if ((next === "emis" || next === "signe") && estJuridiquementEngageant(current) && !current.legalEntityCode) {
-    await recordHistory(current.id, current.version, "blocked_missing_legal_entity", actorUserId, { attempted: next });
-    return current;
+/** Vérifie le registre effectif, pas simplement la présence d'un code texte.
+ * Les anciennes valeurs françaises de démonstration restent non vérifiées et
+ * ne permettent jamais l'émission d'un document juridique. Aucune valeur
+ * historique n'est réécrite en base par ce contrôle. */
+function isLegacyDemoEntity(entity: LegalEntity): boolean {
+  return [entity.registrationNumber?.replace(/\D/g, ""), entity.taxId?.replace(/\D/g, "")]
+    .some(v => v === "12345678900012" || v === "12345678901")
+    || entity.address === "12 Avenue des Champs-Élysées, 75008 Paris";
+}
+
+function legalEntityComplete(entity: LegalEntity | null): boolean {
+  if (!entity || isLegacyDemoEntity(entity)) return false;
+  const core = [entity.legalName, entity.registrationNumber, entity.taxId, entity.address];
+  return core.every(v => typeof v === "string" && !!v.trim() && !v.includes(CHAMP_A_COMPLETER));
+}
+
+async function emissionBlock(doc: typeof docDocuments.$inferSelect): Promise<string | null> {
+  if (isEditionTrace(doc)) return "blocked_edition_trace";
+  if (!estJuridiquementEngageant(doc)) return null;
+  if (!doc.legalEntityCode) return "blocked_missing_legal_entity";
+  return legalEntityComplete(await resolveLegalEntity(doc.legalEntityCode)) ? null : "blocked_invalid_legal_entity";
+}
+
+export async function updateDocumentStatus(id: number, next: "brouillon" | "emis" | "signe" | "annule" | "archive", actorUserId?: number, expectedStatus?: "brouillon" | "emis") {
+  const [current] = await db.select().from(docDocuments).where(eq(docDocuments.id, id)).limit(1);
+  if (!current || (expectedStatus && current.status!==expectedStatus)) return null;
+
+  if (next === "emis" || next === "signe") {
+    const reason = await emissionBlock(current);
+    if (reason) {
+      await recordHistory(current.id, current.version, reason, actorUserId, { attempted: next });
+      return current;
+    }
   }
 
   const patch: any = { status: next };
@@ -347,17 +409,18 @@ export async function updateDocumentStatus(id: number, next: "brouillon" | "emis
   if (next === "annule") patch.cancelledAt = new Date();
   // Chaque transition incrémente la version (traçabilité Phase 44).
   patch.version = sql`${docDocuments.version} + 1`;
-  const [row] = await db.update(docDocuments).set(patch).where(eq(docDocuments.id, id)).returning();
+  const [row] = await db.update(docDocuments).set(patch).where(and(eq(docDocuments.id, id), expectedStatus ? eq(docDocuments.status,expectedStatus) : undefined)).returning();
   if (row) await recordHistory(row.id, row.version, `status_${next}`, actorUserId, { status: next });
   return row ?? null;
 }
 
 /** Signature d'un document (nom + trace) → passe le statut à « signe ». Bloquée sans entité juridique (règle #5), voir updateDocumentStatus. */
-export async function signDocument(id: number, signature: { name: string; data?: string }, actorUserId?: number) {
+export async function signDocument(id: number, signature: { name: string; data?: string }, actorUserId?: number, expectedStatus?: "emis" | "brouillon") {
   const [current] = await db.select().from(docDocuments).where(eq(docDocuments.id, id)).limit(1);
-  if (!current) return null;
-  if (estJuridiquementEngageant(current) && !current.legalEntityCode) {
-    await recordHistory(current.id, current.version, "blocked_missing_legal_entity", actorUserId, { attempted: "signe" });
+  if (!current || (expectedStatus && current.status!==expectedStatus)) return null;
+  const reason = await emissionBlock(current);
+  if (reason) {
+    await recordHistory(current.id, current.version, reason, actorUserId, { attempted: "signe" });
     return current;
   }
 
@@ -367,24 +430,19 @@ export async function signDocument(id: number, signature: { name: string; data?:
     signatureName: signature.name.slice(0, 160),
     signatureData: signature.data ?? null,
     version: sql`${docDocuments.version} + 1`,
-  }).where(eq(docDocuments.id, id)).returning();
+  }).where(and(eq(docDocuments.id, id), expectedStatus ? eq(docDocuments.status,expectedStatus) : undefined)).returning();
   if (row) await recordHistory(row.id, row.version, "signed", actorUserId, { signatureName: signature.name });
   return row ?? null;
 }
 
 /** Vérification publique d'un document par sa référence (QR code). */
 export async function verifyDocument(reference: string) {
-  const [row] = await db.select({
-    reference: docDocuments.reference,
-    typeCode: docDocuments.typeCode,
-    status: docDocuments.status,
-    version: docDocuments.version,
-    issuedAt: docDocuments.issuedAt,
-    signedAt: docDocuments.signedAt,
-    signatureName: docDocuments.signatureName,
-  }).from(docDocuments).where(eq(docDocuments.reference, reference)).limit(1);
-  if (!row) return { valid: false as const };
-  return { valid: true as const, document: row };
+  const [row] = await db.select().from(docDocuments).where(eq(docDocuments.reference, reference)).limit(1);
+  // Les anciennes traces publiques, brouillons, documents annulés et ceux
+  // sans émetteur valide ne doivent jamais être certifiés par un QR.
+  if (!row || !["emis", "signe"].includes(row.status) || await emissionBlock(row)) return { valid: false as const };
+  const { typeCode, status, version, issuedAt, signedAt } = row;
+  return { valid: true as const, document: { reference: row.reference, typeCode, status, version, issuedAt, signedAt } };
 }
 
 export async function listHistory(documentId: number) {
@@ -427,6 +485,12 @@ const GLOBAL_BRAND_DEFAULTS: Record<string, string> = {
  *  explicitement par l'appelant reste vide (c'est une valeur assumée, pas
  *  un oubli).
  */
+/** Une prévisualisation admin ne crée ni ne certifie un document. */
+export function markDocumentPreview(html: string): string {
+  const note = '<div role="note" style="padding:8px 12px;text-align:center;background:#fff3cd;color:#51380b;font:700 12px Arial,sans-serif">BROUILLON — aperçu non émis, non signé et non certifié</div>';
+  return /<body(?:\s[^>]*)?>/i.test(html) ? html.replace(/<body(?:\s[^>]*)?>/i, tag => tag + note) : note + html;
+}
+
 export function renderDocument(html: string, vars: Record<string, string | number>): string {
   const merged: Record<string, string | number> = { ...GLOBAL_BRAND_DEFAULTS, ...vars };
   return html.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => (k in merged ? String(merged[k]) : CHAMP_A_COMPLETER));
@@ -439,9 +503,9 @@ export type LegalEntity = typeof docLegalEntities.$inferSelect;
  * Entités connues à ce jour. "guinee" est l'entité mère d'origine : ses
  * champs légaux restent NULL tant que la direction ne fournit pas le
  * document officiel de création (jamais inventés — voir CHAMP_A_COMPLETER).
- * "france" reprend les valeurs déjà présentes dans le code AVANT cet audit :
- * leur authenticité n'a pas été vérifiée par ce lot, à confirmer par la
- * direction. N'écrase jamais une entité déjà en base (ensureDefaultLegalEntities
+ * L'entité locale France est également laissée vide jusqu'à confirmation
+ * des données réelles : aucune valeur de démonstration n'est initialisée.
+ * N'écrase jamais une entité déjà en base (ensureDefaultLegalEntities
  * est un seed initial, pas une resynchronisation — une donnée juridique saisie
  * par la direction ne doit jamais être effacée par un redémarrage).
  */
@@ -456,9 +520,11 @@ export const DEFAULT_LEGAL_ENTITIES: {
   },
   {
     code: "france", countryCode: "FR", isOriginEntity: false,
-    // Hérité du code existant avant cet audit — authenticité non vérifiée par ce lot.
-    legalName: "MKA.P-MS SAS", registrationNumber: "123 456 789 00012", taxId: "FR 12 345678901",
-    address: "12 Avenue des Champs-Élysées, 75008 Paris", legalRepresentative: null,
+    // Les anciennes valeurs de démonstration n'étaient pas validées. Un
+    // nouveau registre ne doit jamais les copier. Si déjà présentes, elles
+    // sont conservées en base mais ne permettent pas une émission juridique.
+    legalName: null, registrationNumber: null, taxId: null,
+    address: null, legalRepresentative: null,
   },
 ];
 
@@ -543,7 +609,12 @@ export async function renderDocumentPourEntite(
   vars: Record<string, string | number>,
   legalEntityCode?: string | null,
 ): Promise<string> {
-  const entity = await resolveLegalEntity(legalEntityCode);
+  const resolved = await resolveLegalEntity(legalEntityCode);
+  // Un ancien registre de démonstration n'est pas une source de mentions
+  // légales, même dans un aperçu. Conserver la ligne en base sans la publier.
+  const entity = resolved && isLegacyDemoEntity(resolved)
+    ? { ...resolved, legalName: null, address: null, registrationNumber: null, taxId: null }
+    : resolved;
   const entityVars: Record<string, string> = {
     issuer_name: entity?.legalName ?? CHAMP_A_COMPLETER,
     issuer_address: entity?.address ?? CHAMP_A_COMPLETER,
@@ -552,6 +623,26 @@ export async function renderDocumentPourEntite(
   // L'entité résolue est la source de vérité légale : elle prime sur toute
   // valeur issuer_* que l'appelant aurait fournie par erreur.
   return renderDocument(html, { ...vars, ...entityVars });
+}
+
+/** Autorisation du canal générique : les clients ne donnent pas à un document
+ * sa qualité officielle. Ils peuvent gérer leur propre brouillon ou signer
+ * un document déjà émis pour eux qui prévoit une signature. */
+async function assertDocumentControl(user: { uid: number; role: string }, id: number, action: "status" | "sign", status?: string): Promise<"brouillon" | "emis" | undefined> {
+  if (isDirection(user.role)) return undefined;
+  const [doc] = await db.select().from(docDocuments).where(eq(docDocuments.id, id)).limit(1);
+  const refuse = () => { throw new TRPCError({ code:"FORBIDDEN", message:"Accès documentaire non autorisé" }); };
+  if (!doc) return refuse();
+  if (action === "status") {
+    if (doc.ownerUserId !== user.uid || doc.status !== "brouillon" || !["annule", "archive"].includes(status ?? "")) return refuse();
+    return "brouillon";
+  }
+  if ((doc.ownerUserId !== user.uid && doc.counterpartyUserId !== user.uid) || doc.status !== "emis") return refuse();
+  // Le registre des types dit si une signature est attendue. Aucune signature
+  // de facture n'est inventée par le canal générique.
+  const [type] = await db.select({ requiresSignature:docTypes.requiresSignature }).from(docTypes).where(and(eq(docTypes.code,doc.typeCode),eq(docTypes.active,true))).limit(1);
+  if (!type?.requiresSignature || await emissionBlock(doc)) return refuse();
+  return "emis";
 }
 
 export async function listDocuments(ownerUserId?: number, limit = 100) {
@@ -675,23 +766,42 @@ export const documentOsRouter = router({
         currency: z.string().max(4).optional(),
         metadata: z.record(z.unknown()).optional(),
       }))
-      .mutation(({ ctx, input }) => createDocument({ ...input, ownerUserId: ctx.user.uid })),
+      .mutation(({ ctx, input }) => createDocument({ ...input, ownerUserId: ctx.user.uid, legalEntityCode: isDirection(ctx.user.role) ? input.legalEntityCode : null })),
     mine: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
       .query(({ ctx, input }) => listDocuments(ctx.user.uid, input?.limit ?? 100)),
+    // Projection cliente des factures réellement émises, sans déduire une
+    // facture d'un paiement, ni exposer une clé de stockage privée.
+    mineOfficialInvoices: protectedProcedure.query(async ({ctx}) => {
+      const rows = await listDocuments(ctx.user.uid, 500);
+      const official = [];
+      for (const row of rows) {
+        if (!["facture", "facture_avoir", "avoir"].includes(row.typeCode) || !["emis","signe"].includes(row.status) || await emissionBlock(row)) continue;
+        official.push({reference:row.reference,typeCode:row.typeCode,status:row.status,issuedAt:row.issuedAt,amountHt:row.amountHt,amountTtc:row.amountTtc,currency:row.currency});
+      }
+      return official;
+    }),
+    // Les écritures officielles appartiennent à la Direction ; seuls les
+    // propriétaires peuvent archiver/annuler leur propre brouillon.
     updateStatus: protectedProcedure
       .input(z.object({
         id: z.number().int().positive(),
         status: z.enum(["brouillon", "emis", "signe", "annule", "archive"]),
       }))
-      .mutation(({ ctx, input }) => updateDocumentStatus(input.id, input.status, ctx.user.uid)),
+      .mutation(async ({ ctx, input }) => {
+        const expected = await assertDocumentControl(ctx.user, input.id, "status", input.status);
+        return updateDocumentStatus(input.id, input.status, ctx.user.uid, expected);
+      }),
     sign: protectedProcedure
       .input(z.object({
         id: z.number().int().positive(),
         name: z.string().min(2).max(160),
         data: z.string().max(200000).optional(),
       }))
-      .mutation(({ ctx, input }) => signDocument(input.id, { name: input.name, data: input.data }, ctx.user.uid)),
+      .mutation(async ({ ctx, input }) => {
+        const expected = await assertDocumentControl(ctx.user, input.id, "sign");
+        return signDocument(input.id, { name: input.name, data: input.data }, ctx.user.uid, expected);
+      }),
     history: adminProcedure
       .input(z.object({ documentId: z.number().int().positive() }))
       .query(({ input }) => listHistory(input.documentId)),
@@ -739,6 +849,6 @@ export const documentOsRouter = router({
       const tpl = await getTemplate(input.typeCode, input.language, input.countryCode);
       if (!tpl) return { ok: false as const, reason: "template_not_found" };
       const html = await renderDocumentPourEntite(tpl.htmlBody, input.variables, input.legalEntityCode);
-      return { ok: true as const, html, template: { typeCode: tpl.typeCode, language: tpl.language, countryCode: tpl.countryCode } };
+      return { ok: true as const, html: markDocumentPreview(html), template: { typeCode: tpl.typeCode, language: tpl.language, countryCode: tpl.countryCode } };
     }),
 });

@@ -11,6 +11,7 @@ import type { UserRole } from "@shared/roles";
 import { canAccessServicePath } from "@shared/permissions";
 import { routeForSession } from "../lib/accountRoute";
 import FileUpload from "../components/FileUpload";
+import DocumentFileActions from "../components/DocumentFileActions";
 import ConnexionsSites from "../components/ConnexionsSites";
 
 type Tab = "annonces" | "toutes-annonces" | "publicites" | "favoris" | "recherches" | "reservations" | "devis" | "abonnements" | "litiges" | "fidelite" | "coffre" | "vehicules" | "rapports" | "services" | "profil" | "notifications" | "wallet" | "notes" | "version" | "assistant-ia";
@@ -186,10 +187,10 @@ export default function Compte() {
   const fidelite = trpc.loyalty.me.useQuery(undefined, { enabled: !!user && tab === "fidelite" });
   const coffre = trpc.documents.list.useQuery(undefined, { enabled: !!user && tab === "coffre" });
   const dossiers = trpc.dossiers.list.useQuery(undefined, { enabled: !!user && tab === "vehicules" });
-  const addDoc = trpc.documents.add.useMutation({ onSuccess: () => { utils.documents.list.invalidate(); setDoc({ category: "carte_grise", title: "", fileUrl: "", plaque: "" }); } });
+  const addDoc = trpc.documents.add.useMutation({ onSuccess: () => { utils.documents.list.invalidate(); setDoc({ category: "carte_grise", title: "", fileUrl: "", fileName: "", plaque: "" }); } });
   const removeDoc = trpc.documents.remove.useMutation({ onSuccess: () => utils.documents.list.invalidate() });
   const createDossier = trpc.dossiers.create.useMutation({ onSuccess: () => { utils.dossiers.list.invalidate(); setDossier({ marque: "", modele: "", immatriculation: "" }); } });
-  const [doc, setDoc] = useState<{ category: string; title: string; fileUrl: string; plaque: string }>({ category: "carte_grise", title: "", fileUrl: "", plaque: "" });
+  const [doc, setDoc] = useState<{ category: string; title: string; fileUrl: string; fileName: string; plaque: string }>({ category: "carte_grise", title: "", fileUrl: "", fileName: "", plaque: "" });
   const [dossier, setDossier] = useState({ marque: "", modele: "", immatriculation: "" });
   const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [showDepositChooser, setShowDepositChooser] = useState(false);
@@ -877,6 +878,7 @@ export default function Compte() {
                     category: doc.category as "carte_grise",
                     title: doc.title,
                     fileUrl: doc.fileUrl,
+                    fileName: doc.fileName || undefined,
                     plaque: doc.plaque || undefined,
                   });
               }}
@@ -901,22 +903,26 @@ export default function Compte() {
               )}
               <FileUpload
                 label="Ajouter le fichier (photo, PDF)"
+                maxFileSizeMB={10}
                 accept="image/*,.pdf,.doc,.docx"
                 multiple={false}
                 maxFiles={1}
                 onUploaded={(files) => {
-                  if (files.length > 0) setDoc({ ...doc, fileUrl: files[0].url });
+                  if (files.length > 0) setDoc(d => ({ ...d, fileUrl: files[0].url, fileName: files[0].originalName }));
                 }}
                 iaAnalysis
               />
               {doc.fileUrl && <p className="text-xs text-green-600">Fichier ajouté</p>}
-              <button className="btn-primary !text-sm">Enregistrer</button>
+              <button className="btn-primary !text-sm" disabled={addDoc.isPending || !doc.title || !doc.fileUrl}>Enregistrer</button>
+              {addDoc.isError && <p role="alert" className="text-xs text-red-600">{addDoc.error.message}</p>}
             </form>
+            {coffre.isLoading && <p role="status">Chargement des documents…</p>}
+            {coffre.isError && <p role="alert" className="text-xs text-red-600">Coffre indisponible. <button type="button" className="underline" onClick={()=>coffre.refetch()}>Réessayer</button></p>}
             {coffre.data?.map((d) => (
               <div key={d.id} className="card flex items-center justify-between p-3 text-sm">
                 <div>
                   <p className="font-semibold text-slate-800">{d.title}</p>
-                  <p className="text-xs text-slate-500">{d.category} · <a href={d.fileUrl} target="_blank" rel="noreferrer" className="text-gold-dark underline">ouvrir</a></p>
+                  <p className="text-xs text-slate-500">{d.category}</p><DocumentFileActions url={d.fileUrl} name={d.fileName || d.title} />
                 </div>
                 <button className="text-xs text-red-500 hover:underline" onClick={() => removeDoc.mutate({ id: d.id })}>Supprimer</button>
               </div>

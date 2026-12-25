@@ -100,13 +100,13 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 507;
+export const MANQUES_TOTAL = 508;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
-  "dependance_non_declaree": 94,
+  "dependance_non_declaree": 96,
   "sans_logique_serveur": 9,
   "ecran_sans_contenu": 329,
   "sans_ecran": 8,
-  "dependance_sans_preuve": 49,
+  "dependance_sans_preuve": 48,
   "bouton_declare_absent_ecran": 6,
   "emission_dynamique": 2,
   "bouton_sans_action": 5,
@@ -781,8 +781,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 82,
-        "mots": 291
+        "textes": 83,
+        "mots": 295
       },
       {
         "fichier": "client/src/pages/VenteMinibus.tsx",
@@ -1383,8 +1383,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1604,
-    "mots": 5830,
+    "textes": 1605,
+    "mots": 5834,
     "battement": "sonde",
     "manques": [
       {
@@ -8033,14 +8033,18 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
-      "language"
+      "language",
+      "pro_account",
+      "pro_portal"
     ],
     "dependances": [
       "boutons",
       "core",
       "country",
       "identity",
-      "language"
+      "language",
+      "pro_account",
+      "pro_portal"
     ],
     "integrationsTechniques": [],
     "preuvesDependances": {
@@ -8065,6 +8069,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "language": [
         "document-os/index.ts importe language-os/index.ts"
+      ],
+      "pro_account": [
+        "client/src/pages/CentreDocuments.tsx appelle trpc.proAccount"
+      ],
+      "pro_portal": [
+        "client/src/pages/CentreDocuments.tsx appelle trpc.pro"
       ]
     },
     "dependants": [
@@ -8148,7 +8158,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/superadmin/admin-validation-docs",
       "/superadmin/document-os",
       "/superadmin/validation-documents-complete",
-      "/vente/documents-societe"
+      "/vente/documents-societe",
+      "/verifier-document",
+      "/verifier-document/:reference"
     ],
     "ecrans": [
       {
@@ -8168,11 +8180,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/documents",
           "/vente/documents-societe"
         ],
-        "cliquables": 5,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 27,
-        "mots": 82
+        "textes": 33,
+        "mots": 101
       },
       {
         "fichier": "client/src/pages/ControleDocuments.tsx",
@@ -8208,6 +8220,18 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "mots": 35
       },
       {
+        "fichier": "client/src/pages/VerifierDocument.tsx",
+        "routes": [
+          "/verifier-document",
+          "/verifier-document/:reference"
+        ],
+        "cliquables": 3,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 23,
+        "mots": 127
+      },
+      {
         "fichier": "client/src/pages/superadmin/AdminValidationDocs.tsx",
         "routes": [
           "/superadmin/admin-validation-docs"
@@ -8238,6 +8262,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "trpc.documents",
           "trpc.dossiers"
         ]
+      },
+      {
+        "fichier": "client/src/pages/finance/CentreFactures.tsx",
+        "route": "/finance/centre-factures",
+        "composants": [
+          "trpc.documentOs"
+        ]
       }
     ],
     "procedures": [
@@ -8250,6 +8281,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "list",
       "meta",
       "mine",
+      "mineOfficialInvoices",
       "record",
       "render",
       "sign",
@@ -8271,8 +8303,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 343,
-    "mots": 1071,
+    "textes": 372,
+    "mots": 1217,
     "battement": "pont_os",
     "manques": [
       {
@@ -8282,6 +8314,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "boutons — client/src/pages/CatalogueTechnique.tsx embarque lib/boutonMoteur.tsx (trpc.buttonEngine)"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "pro_account — client/src/pages/CentreDocuments.tsx appelle trpc.proAccount"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "pro_portal — client/src/pages/CentreDocuments.tsx appelle trpc.pro"
       }
     ]
   },
@@ -8862,6 +8902,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDetectees": [
       "achat",
       "core",
+      "document",
       "identity",
       "payment",
       "politique_pays"
@@ -8887,6 +8928,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core": [
         "routers/financeplus.ts importe trpc.ts",
         "routers/financeplus.ts importe db.ts"
+      ],
+      "document": [
+        "client/src/pages/finance/CentreFactures.tsx appelle trpc.documentOs"
       ],
       "identity": [
         "routers/financeplus.ts exige une session Identity (procédure protégée)"
@@ -8962,11 +9006,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/finance/centre-factures"
         ],
-        "cliquables": 2,
+        "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 39
+        "textes": 20,
+        "mots": 105
       },
       {
         "fichier": "client/src/pages/finance/ContratsFinanciers.tsx",
@@ -9110,8 +9154,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 151,
-    "mots": 568,
+    "textes": 160,
+    "mots": 634,
     "battement": "sonde",
     "manques": [
       {
@@ -9125,10 +9169,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "achat — client/src/pages/finance/AcompteFinance.tsx appelle trpc.reservations"
-      },
-      {
-        "genre": "dependance_sans_preuve",
-        "detail": "document"
       },
       {
         "genre": "dependance_sans_preuve",
@@ -17724,6 +17764,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "document",
       "pro_portal"
     ],
     "evenementsPublies": [],
@@ -17748,6 +17789,20 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       }
     ],
     "ecransHotes": [
+      {
+        "fichier": "client/src/pages/CentreDocuments.tsx",
+        "route": "/documents",
+        "composants": [
+          "trpc.proAccount"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/CentreDocuments.tsx",
+        "route": "/vente/documents-societe",
+        "composants": [
+          "trpc.proAccount"
+        ]
+      },
       {
         "fichier": "client/src/pages/pro/DossierPro.tsx",
         "route": "/pro/dossier",
@@ -17845,6 +17900,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "document",
       "identity",
       "investment",
       "partner_engine",
@@ -17875,11 +17931,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 3,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 35,
-        "mots": 153
+        "textes": 36,
+        "mots": 166
       },
       {
         "fichier": "client/src/pages/SectionAccueil.tsx",
@@ -17945,8 +18001,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 28,
-        "mots": 208
+        "textes": 29,
+        "mots": 216
       },
       {
         "fichier": "client/src/pages/pro/PortailPro.tsx",
@@ -17962,8 +18018,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "ecransHotes": [
       {
+        "fichier": "client/src/pages/CentreDocuments.tsx",
+        "route": "/documents",
+        "composants": [
+          "trpc.pro"
+        ]
+      },
+      {
         "fichier": "client/src/pages/InscriptionProVente.tsx",
         "route": "/acheter/inscription-pro",
+        "composants": [
+          "trpc.pro"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/CentreDocuments.tsx",
+        "route": "/vente/documents-societe",
         "composants": [
           "trpc.pro"
         ]
@@ -18098,8 +18168,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 101,
-    "mots": 497,
+    "textes": 103,
+    "mots": 518,
     "battement": "sonde",
     "manques": [
       {

@@ -5,6 +5,7 @@
  * son écran et trace chaque clic.
  */
 import { Sparkles } from "lucide-react";
+import "./BoutonIntelligences.css";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { ouvrirIntelligences } from "../lib/assistantIntelligences";
 
@@ -15,17 +16,18 @@ interface Props {
 
 export default function BoutonIntelligences({ code, className = "" }: Props) {
   return (
-    <span
-      className={`inline-flex shrink-0 ${className}`}
+    <div
+      className={`relative inline-flex shrink-0 ${className}`}
       onClick={(e) => e.stopPropagation()}
     >
       <BoutonMoteur
         code={code}
+        compact
         onExecuter={ouvrirIntelligences}
         className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#111] text-[#D4AF37] shadow-sm transition hover:bg-black hover:shadow-md"
       >
         <Sparkles size={16} aria-label="Ouvrir AL-HUDHUD·M" />
       </BoutonMoteur>
-    </span>
+    </div>
   );
 }

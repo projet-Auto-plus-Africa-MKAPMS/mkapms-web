@@ -80,3 +80,20 @@ export function getCategorieFromPath(pathname: string): CategorieAnnonce {
   if (pathname.includes("/acheter/professionnel")) return "professionnelle";
   return "particulier";
 }
+
+/** Destination publique de l'annonce, y compris les univers de location. */
+export function getMarketplaceAnnonceUrl(a: {
+  id: number; type?: string | null; categorieAnnonce?: string | null;
+  vendeurType?: string | null; categorie?: string | null; segmentLocation?: string | null;
+}): string {
+  if (a.type !== "location") return getAnnonceUrl(a.id, a.categorieAnnonce, a.vendeurType);
+  const cat = (a.categorie ?? "").toLowerCase();
+  const target = a.segmentLocation === "vtc_taxi" ? "vtc-taxi"
+    : a.categorieAnnonce === "officielle" ? "mkapms"
+    : cat.includes("minibus") ? "minibus"
+    : cat.includes("utilitaire") || cat.includes("camping-car") || cat.includes("fourgon") ? "utilitaires"
+    : cat.includes("camion") || cat.includes("pick-up") ? "camions"
+    : a.segmentLocation === "professionnel" || a.categorieAnnonce === "professionnelle" || a.vendeurType === "professionnel" || a.vendeurType === "concession" ? "pro"
+    : "particulier";
+  return `/louer/${target}/vehicule/${a.id}`;
+}

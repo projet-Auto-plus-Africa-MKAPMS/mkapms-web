@@ -147,8 +147,10 @@ export async function genererAttestation(
     },
   });
 
-  // Le document est remis au client : il n'est pas laissé en brouillon.
-  await updateDocumentStatus(ligne.id, "emis", user.uid);
+  // L'éditeur peut remettre un brouillon ; l'émission officielle relève du
+  // Document OS et reste bloquée sans entité juridique validée.
+  const emission = await updateDocumentStatus(ligne.id, "emis", user.uid);
+  const emise = emission?.status==="emis";
 
   const champs: { libelle: string; valeur: string }[] = [
     { libelle: "Type de document", valeur: LIBELLE[saisie.type] },
@@ -197,13 +199,13 @@ export async function genererAttestation(
     reference: ligne.reference,
     type: saisie.type,
     titre: LIBELLE[saisie.type],
-    statut: "emis",
-    emiseLe: new Date().toISOString(),
+    statut: emission?.status ?? ligne.status,
+    emiseLe: emission?.issuedAt?.toISOString() ?? null,
     signeeLe: null,
     signataire: null,
-    verification: ligne.qrPayload ?? null,
+    verification: emise ? ligne.qrPayload ?? null : null,
     champs,
-    mentions: mentionsDe(saisie.type, null),
+    mentions: emise ? mentionsDe(saisie.type, null) : ["BROUILLON — émission officielle non validée. Les informations juridiques de l'émetteur doivent être confirmées.", ...mentionsDe(saisie.type, null).filter(m=>!m.includes("vérifiée en ligne"))],
   };
 }
 
@@ -246,7 +248,7 @@ export async function attestationsDe(
       emiseLe: l.issuedAt?.toISOString() ?? null,
       signeeLe: l.signedAt?.toISOString() ?? null,
       signataire: l.signatureName ?? null,
-      verification: l.qrPayload ?? null,
+      verification: ["emis","signe"].includes(l.status) ? l.qrPayload ?? null : null,
     };
   });
 }
@@ -259,7 +261,7 @@ export async function signerAttestation(
   user: { uid: number },
   documentId: number,
   signataire: string,
-): Promise<{ ok: boolean; signeeLe: string | null }> {
+): Promise<{ ok: boolean; signeeLe: string | null; blocked?: boolean }> {
   const [ligne] = await db
     .select({ id: docDocuments.id })
     .from(docDocuments)
@@ -275,5 +277,5 @@ export async function signerAttestation(
   if (!ligne) return { ok: false, signeeLe: null };
 
   const maj = await signDocument(documentId, { name: signataire }, user.uid);
-  return { ok: !!maj, signeeLe: maj?.signedAt?.toISOString() ?? null };
+  return { ok: maj?.status === "signe" && !!maj.signedAt, signeeLe: maj?.signedAt?.toISOString() ?? null, blocked: !!maj && maj.status !== "signe" };
 }

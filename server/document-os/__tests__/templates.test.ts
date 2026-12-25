@@ -11,7 +11,7 @@
  * Lancement : `npx tsx server/document-os/__tests__/templates.test.ts`
  */
 import assert from "node:assert/strict";
-import { CHAMP_A_COMPLETER, renderDocument } from "../index.js";
+import { CHAMP_A_COMPLETER, renderDocument, markDocumentPreview } from "../index.js";
 import { DEFAULT_TEMPLATES } from "../templates.js";
 
 let ok = 0;
@@ -24,6 +24,7 @@ function verif(nom: string, condition: boolean) {
 }
 
 function main() {
+  verif("Aperçu HTML explicite, non émis et non signé", markDocumentPreview("<html><body>Facture</body></html>").includes("<body><div role=\"note\"") && markDocumentPreview("Facture").includes("BROUILLON"));
   // ── Règle #8 : une variable jamais fournie devient visible, jamais blanche ──
   const html = renderDocument("Client : {{client_name}} — Remise : {{remise}}", { client_name: "Ahmed Diallo", remise: "" });
   verif("8. variable fournie non vide : rendue telle quelle", html.includes("Ahmed Diallo"));
@@ -36,6 +37,11 @@ function main() {
   // ── Règle #7 : pied de page par défaut www.mkapms.site ─────────────────
   for (const t of DEFAULT_TEMPLATES) {
     verif(`7. ${t.typeCode} : pied de page contient www.mkapms.site`, t.htmlBody.includes("www.mkapms.site"));
+  }
+
+  // Assets exacts du référentiel visuel (identiques dans facture et devis v2).
+  for (const t of DEFAULT_TEMPLATES) {
+    verif(`Visuel ${t.typeCode}: logo compact et filigrane exacts`, t.htmlBody.includes('/document-brand/brand-compact.png') && t.htmlBody.includes('/document-brand/brand-watermark.png') && t.htmlBody.includes('width:72mm') && t.htmlBody.includes('width:148mm'));
   }
 
   // ── Règle #6 : autre partie à gauche, MKA.P-MS toujours à droite ───────

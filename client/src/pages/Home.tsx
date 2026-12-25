@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import "./HomeMarketplace.css";
 import { Link, useNavigate } from "react-router-dom";
 import { useRef } from "react";
 import {
@@ -18,12 +19,13 @@ import MicroVocal from "../components/MicroVocal";
 import BoutonIntelligences from "../components/BoutonIntelligences";
 import { ALL_BRANDS_AUTO, getModelsForBrand } from "../lib/vehicleData";
 import { useAuth } from "../lib/auth";
-import { getAnnonceUrl } from "../lib/annonceUrl";
+import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import { useCurrency } from "../lib/currency";
 import { Logo } from "../components/Logo";
 import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
 import MarketplaceFooter from "../components/MarketplaceFooter";
+import { PARTNER_JOURNEYS } from "@shared/partner-journeys";
 
 /* ══════════════════════════════════════════════════════════════════════════
    PAGE D'ACCUEIL MKA.P-MS — VERSION DÉFINITIVE V1
@@ -34,39 +36,39 @@ import MarketplaceFooter from "../components/MarketplaceFooter";
 
 /* ── PUBS LATÉRALES ── */
 const ADS_LEFT = [
-  { titre: "LOA", sous: "À PARTIR DE", prix: "199 €/MOIS", cta: "EN SAVOIR PLUS", color: "bg-[#D4AF37]", to: "/finance" },
-  { titre: "ASSURANCE AUTO", sous: "PROFITEZ DE", prix: "-30%", cta: "DÉCOUVRIR", color: "bg-red-600", to: "/demarches" },
+  { titre: "LOA", sous: "Explorez les solutions", prix: "", cta: "EN SAVOIR PLUS", color: "bg-[#D4AF37]", to: "/finance" },
+  { titre: "ASSURANCE AUTO", sous: "Options à découvrir", prix: "", cta: "DÉCOUVRIR", color: "bg-red-600", to: "/demarches" },
   { titre: "PIÈCES AUTO D'ORIGINE", sous: "QUALITÉ PREMIUM", prix: "", cta: "DÉCOUVRIR", color: "bg-[#D4AF37]", to: "/pieces" },
-  { titre: "REPRISE CASH", sous: "ESTIMATION IMMÉDIATE", prix: "", cta: "FAIRE ESTIMER", color: "bg-[#111]", to: "/vendre" },
+  { titre: "REPRISE CASH", sous: "Estimer votre véhicule", prix: "", cta: "FAIRE ESTIMER", color: "bg-[#111]", to: "/vendre" },
   { titre: "VÉHICULES UTILITAIRES", sous: "POUR PROS", prix: "", cta: "VOIR NOS OFFRES", color: "bg-orange-600", to: "/louer/utilitaires" },
 ];
 
 const ADS_RIGHT = [
-  { titre: "CRÉDIT AUTO", sous: "RAPIDE & FACILE", prix: "RÉPONSE EN 24H", cta: "SIMULER", color: "bg-[#111]", to: "/finance" },
-  { titre: "GARANTIE MÉCANIQUE", sous: "JUSQU'À 60 MOIS", prix: "", cta: "EN SAVOIR PLUS", color: "bg-[#D4AF37]", to: "/vente/garantie" },
+  { titre: "CRÉDIT AUTO", sous: "RAPIDE & FACILE", prix: "", cta: "SIMULER", color: "bg-[#111]", to: "/finance" },
+  { titre: "GARANTIE MÉCANIQUE", sous: "Conditions & garanties", prix: "", cta: "EN SAVOIR PLUS", color: "bg-[#D4AF37]", to: "/vente/garantie" },
   { titre: "NETTOYAGE AUTO", sous: "INTÉRIEUR / EXTÉRIEUR", prix: "", cta: "PRENDRE RDV", color: "bg-blue-600", to: "/garages" },
-  { titre: "PNEUS", sous: "TOUTES MARQUES", prix: "PRIX IMBATTABLES", cta: "VOIR LES OFFRES", color: "bg-[#333]", to: "/pieces" },
-  { titre: "CONTRÔLE TECHNIQUE", sous: "PRIS EN CHARGE", prix: "", cta: "EN SAVOIR PLUS", color: "bg-green-700", to: "/garage/controle-technique" },
+  { titre: "PNEUS", sous: "TOUTES MARQUES", prix: "", cta: "VOIR LES OFFRES", color: "bg-[#333]", to: "/pieces" },
+  { titre: "CONTRÔLE TECHNIQUE", sous: "Trouver un centre", prix: "", cta: "EN SAVOIR PLUS", color: "bg-green-700", to: "/garage/controle-technique" },
 ];
 
 /* ── PUBLICITÉS CENTRALES ── */
 const ADS_CENTER = [
   { titre: "BOOSTEZ VOTRE VISIBILITÉ", sous: "AVEC MKA.P-MS", color: "bg-[#111]", to: "/demande-publicite" },
-  { titre: "ASSURANCE AUTO", sous: "PROTECTION COMPLÈTE DÈS 29€/MOIS", color: "bg-red-700", to: "/demarches" },
-  { titre: "FINANCE+ MKA.P-MS", sous: "CRÉDIT AUTO EN 24H — LOA — PAIEMENT 10X", color: "bg-emerald-700", to: "/finance" },
-  { titre: "CONTRÔLE TECHNIQUE", sous: "PRISE EN CHARGE 100% EN LIGNE", color: "bg-green-700", to: "/garage/controle-technique" },
-  { titre: "LIVRAISON PARTOUT", sous: "FRANCE & INTERNATIONAL — EXPRESS", color: "bg-blue-700", to: "/livraison" },
-  { titre: "REPRISE CASH IMMÉDIATE", sous: "ESTIMATION GRATUITE EN 2 MINUTES", color: "bg-[#D4AF37]", to: "/vendre" },
+  { titre: "ASSURANCE AUTO", sous: "Découvrez les options", color: "bg-red-700", to: "/demarches" },
+  { titre: "FINANCE+ MKA.P-MS", sous: "Financement & simulation", color: "bg-emerald-700", to: "/finance" },
+  { titre: "CONTRÔLE TECHNIQUE", sous: "Contrôle et rendez-vous", color: "bg-green-700", to: "/garage/controle-technique" },
+  { titre: "LIVRAISON PARTOUT", sous: "Selon destination et véhicule", color: "bg-blue-700", to: "/livraison" },
+  { titre: "REPRISE CASH IMMÉDIATE", sous: "Estimez votre véhicule", color: "bg-[#D4AF37]", to: "/vendre" },
 ];
 
 /* ── PUBLICITÉ SERVICES ── */
 const ADS_SERVICES = [
-  { titre: "GARAGE & RÉPARATION", sous: "TROUVEZ UN GARAGE VÉRIFIÉ PRÈS DE CHEZ VOUS", color: "bg-orange-600", to: "/devis" },
-  { titre: "DÉPANNAGE 24H/24", sous: "ASSISTANCE ROUTIÈRE PARTOUT EN FRANCE", color: "bg-red-600", to: "/depannage" },
-  { titre: "LOCATION VÉHICULE", sous: "PARTICULIER, PRO, VTC & TAXI — DÈS 29€/JOUR", color: "bg-blue-600", to: "/louer" },
-  { titre: "PIÈCES AUTO", sous: "PIÈCES D'ORIGINE — LIVRAISON EXPRESS", color: "bg-gray-800", to: "/pieces" },
+  { titre: "GARAGE & RÉPARATION", sous: "Trouver un garage", color: "bg-orange-600", to: "/devis" },
+  { titre: "DÉPANNAGE 24H/24", sous: "Demander une assistance", color: "bg-red-600", to: "/depannage" },
+  { titre: "LOCATION VÉHICULE", sous: "Particulier, Pro, VTC & Taxi", color: "bg-blue-600", to: "/louer" },
+  { titre: "PIÈCES AUTO", sous: "Rechercher une référence", color: "bg-gray-800", to: "/pieces" },
   { titre: "CARTE GRISE EN LIGNE", sous: "DÉMARCHES ADMINISTRATIVES SIMPLIFIÉES", color: "bg-purple-700", to: "/demarches" },
-  { titre: "HISTORIQUE VÉHICULE", sous: "RAPPORTS OFFICIELS — CONTRÔLE AVANT ACHAT", color: "bg-indigo-700", to: "/historique" },
+  { titre: "HISTORIQUE VÉHICULE", sous: "Vérifier avant achat", color: "bg-indigo-700", to: "/historique" },
 ];
 
 /* ── CARROUSEL PRINCIPAL VIDÉO ── */
@@ -86,7 +88,7 @@ const HOME_SERVICE_VIDEOS = [
   { src: "/videos/home/home_louer.mp4", label: "Louer", sub: "Un véhicule", to: "/louer", icon: "🔑" },
   { src: "/videos/home/home_reparer.mp4", label: "Réparer", sub: "Mon véhicule", to: "/devis", icon: "🔧" },
   { src: "/videos/home/home_finance.mp4", label: "Finance+", sub: "Financement auto", to: "/finance", icon: "💳" },
-  { src: "/videos/home/home_services.mp4", label: "Services", sub: "Livraison, CT, démarches", to: "/demarches", icon: "⚙️" },
+  { src: "/videos/home/home_services.mp4", label: "Services", sub: "Livraison, CT, démarches", to: "/services", icon: "⚙️" },
   { src: "/videos/home/home_livraison.mp4", label: "Livraison", sub: "Moto, utilitaire, fourgon", to: "/livraison", icon: "📦" },
   { src: "/videos/home/home_livraison.mp4", label: "Livraison véhicules", sub: "Voitures, camions, engins", to: "/livraison-vehicule", icon: "🚛" },
   { src: "/videos/home/home_depannage.mp4", label: "Dépannage", sub: "Remorquage & intervention", to: "/depannage", icon: "🚨" },
@@ -121,30 +123,106 @@ function HScroll({ children, className = "" }: { children: React.ReactNode; clas
   );
 }
 
+function useAutoHomeRail(railRef: React.RefObject<HTMLDivElement>, interactionUntil: React.MutableRefObject<number>, onAllVisible?: () => void) {
+  const onAllVisibleRef = useRef(onAllVisible);
+  onAllVisibleRef.current = onAllVisible;
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    let visible = false;
+    const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }, { threshold: 0.2 });
+    observer.observe(rail);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const t = window.setInterval(() => {
+      if (!visible || document.hidden || reducedMotion.matches || Date.now() < interactionUntil.current || rail.contains(document.activeElement)) return;
+      const cards = Array.from(rail.children) as HTMLElement[];
+      const first = cards[0];
+      if (!first) return;
+      const last = rail.scrollWidth - rail.clientWidth;
+      if (last < 2) {
+        onAllVisibleRef.current?.();
+        return;
+      }
+      const offsets = cards.map((card) => card.offsetLeft - first.offsetLeft);
+      const next = offsets.find((left) => left > rail.scrollLeft + 5);
+      const target = rail.scrollLeft >= last - 5 ? 0 : Math.min(next ?? last, last);
+      rail.scrollTo({ left: target, behavior: "smooth" });
+    }, 4000);
+    return () => { window.clearInterval(t); observer.disconnect(); };
+  }, [railRef, interactionUntil]);
+}
+
+
+function AutoHomeRail({ children, testId, label, className = "" }: {children: React.ReactNode; testId: string; label: string; className?: string}) {
+  const railRef = useRef<HTMLDivElement>(null);
+  const interactionUntil = useRef(0);
+  useAutoHomeRail(railRef, interactionUntil);
+  return <div ref={railRef} data-testid={testId} aria-label={label} className={`relative flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-proximity ${className}`}
+    onPointerDown={() => { interactionUntil.current = Date.now() + 5500; }}
+    onWheel={() => { interactionUntil.current = Date.now() + 5500; }}>{children}</div>;
+}
+
+const HOME_DISCOVERY = [
+  { title: "Motos & deux-roues", sub: "Explorer les modèles", photo: "/categories/cover_moto.jpg", to: "/acheter/moto", tone: "mka-tone-indigo" },
+  { title: "Camions & engins", sub: "Transport, chantier, agriculture", photo: "/categories/engin_pelleteuse.jpg", to: "/acheter/camions-engins", tone: "mka-tone-amber" },
+  { title: "Pièces & accessoires", sub: "Trouvez votre référence", photo: "/b2b-pro/pieces.webp", to: "/pieces", tone: "mka-tone-teal" },
+  { title: "Utilitaires & flottes", sub: "Vos besoins professionnels", photo: "/categories/cover_utilitaires.jpg", to: "/acheter/utilitaires", tone: "mka-tone-blue" },
+  { title: "Offres véhicules", sub: "Voir les promotions disponibles", photo: "/categories/cover_promo.jpg", to: "/acheter/promotions", tone: "mka-tone-rust" },
+  { title: "VTC & taxis", sub: "Solutions de mobilité", photo: "/categories/cover_vtc_taxi.jpg", to: "/louer/vtc-taxi", tone: "mka-tone-indigo" },
+];
+const HOME_SERVICE_DISCOVERY = [
+  { title: "Atelier & entretien", sub: "Trouver un professionnel", photo: "/b2b-pro/garage.webp", to: "/garages", tone: "mka-tone-blue" },
+  { title: "Pièces pour votre véhicule", sub: "Moteur, freinage, accessoires", photo: "/b2b-pro/frein.webp", to: "/pieces", tone: "mka-tone-teal" },
+  { title: "Transport international", sub: "Acheminer un véhicule", photo: "/b2b-pro/port.webp", to: "/livraison-vehicule", tone: "mka-tone-amber" },
+  { title: "Contrôle technique", sub: "Trouver un centre", photo: "/b2b-pro/controle.webp", to: "/garage/controle-technique", tone: "mka-tone-indigo" },
+  { title: "Estimation automobile", sub: "Évaluez votre véhicule", photo: "/categories/cover_mkapms.jpg", to: "/acheter/estimation", tone: "mka-tone-rust" },
+];
+
+function HomeDiscovery({ title, items, testId }: {title: string; items: typeof HOME_DISCOVERY; testId: string}) {
+  return <section className="bg-white px-4 py-4">
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h2 className="font-black text-base text-[#111]">{title}</h2>
+      <Link to="/univers" className="shrink-0 text-[11px] font-bold text-[#475569]">Tout explorer <span aria-hidden="true">→</span></Link>
+    </div>
+    <AutoHomeRail testId={testId} label={title}>
+      {items.map(item => <Link key={item.to} to={item.to} className={`mka-home-discovery-card snap-start shrink-0 relative overflow-hidden rounded-2xl ${item.tone}`}>
+        <img src={item.photo} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+        <span className="mka-home-discovery-glaze absolute inset-0" />
+        <span className="relative z-10 flex h-full flex-col justify-end p-4 text-white">
+          <span className="text-xl md:text-2xl font-black leading-tight">{item.title}</span>
+          <span className="mt-1 text-xs font-medium text-white/95">{item.sub}</span>
+          <span className="mt-3 inline-flex w-fit items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-[#172f3e]">Découvrir <ArrowRight size={14} /></span>
+        </span>
+      </Link>)}
+    </AutoHomeRail>
+  </section>;
+}
+
 /* ── CARTE ANNONCE STANDARD ── */
 function AnnonceCard({ a, badgeColor = "bg-[#D4AF37]" }: { a: any; badgeColor?: string }) {
-  const FALLBACK_IMG = "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop";
+  const { format } = useCurrency();
+  const FALLBACK_IMG = "/categories/cover_particulier.jpg";
   const imgSrc = a.photo || a.photoPrincipale || FALLBACK_IMG;
   return (
-    <Link to={getAnnonceUrl(a.id, a.categorieAnnonce, a.vendeurType)} className="shrink-0 w-[200px] md:w-[240px] lg:w-[260px] 2xl:w-[280px] rounded-xl bg-white border border-[#E5E7EB] overflow-hidden hover:shadow-lg transition group">
-      <div className="relative h-[130px] md:h-[150px] lg:h-[170px]">
+    <Link to={getMarketplaceAnnonceUrl(a)} className="mka-home-listing shrink-0 rounded-2xl overflow-hidden transition group">
+      <div className="relative mka-home-listing-photo">
         <img src={imgSrc} alt={a.titre} className="w-full h-full object-cover" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_IMG; }} />
         {a.badge && <span className={`absolute top-2 left-2 rounded-sm ${badgeColor} px-2 py-0.5 text-[8px] font-extrabold text-white uppercase tracking-wide`}>{a.badge}</span>}
-        {a.type && <span className="absolute top-2 right-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">{a.type}</span>}
+        {(a.displayType || a.type) && <span className="absolute top-2 right-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">{a.displayType || a.type}</span>}
         {a.distance && <span className="absolute top-2 left-2 rounded-full bg-[#D4AF37] px-2 py-0.5 text-[9px] font-bold text-white">{a.distance}</span>}
       </div>
       <div className="p-3">
-        <h3 className="text-sm font-bold text-[#111] truncate">{a.titre}</h3>
-        <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] text-[#6B7280]">
+        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
+        <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-[#475569]">
           {a.annee && <span>{a.annee}</span>}
-          {(a.km !== undefined && a.km !== null) && <span>· {Number(a.km).toLocaleString("fr-FR")} km</span>}
+          {(a.kilometrage ?? a.km) != null && <span>· {Number(a.kilometrage ?? a.km).toLocaleString("fr-FR")} km</span>}
           {(a.carburant || a.energie) && <span>· {a.carburant || a.energie}</span>}
         </div>
-        <div className="mt-2 flex items-end justify-between">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           <p className="text-base font-black text-[#111]">
-            {a.prix ? `${Number(a.prix).toLocaleString("fr-FR")} €` : a.prixJour ? `${Number(a.prixJour).toLocaleString("fr-FR")} €/jour` : ""}
+            {a.type === "location" ? (a.prixJour ? `${format(Number(a.prixJour))}/jour` : "Sur demande") : a.prix != null ? format(Number(a.prix)) : "Sur demande"}
           </p>
-          {a.ville && <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5"><MapPin size={8} className="text-red-500" />{a.ville}</span>}
+          {a.ville && <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>}
         </div>
       </div>
     </Link>
@@ -166,25 +244,25 @@ const DEMO_ANNONCES = [
 
 function DemoCard({ a, cta }: { a: (typeof DEMO_ANNONCES)[number]; cta: string }) {
   return (
-    <Link to="/vendre" className="shrink-0 w-[200px] md:w-[240px] lg:w-[260px] 2xl:w-[280px] rounded-xl bg-white border border-dashed border-[#D4AF37]/50 overflow-hidden hover:shadow-lg transition group">
-      <div className="relative h-[130px] md:h-[150px] lg:h-[170px] bg-gradient-to-br from-[#1f2937] to-[#0b1220] flex items-center justify-center overflow-hidden">
+    <Link to="/vendre" className="mka-home-listing mka-home-demo shrink-0 rounded-2xl overflow-hidden transition group">
+      <div className="relative mka-home-listing-photo bg-gradient-to-br from-[#1f2937] to-[#0b1220] flex items-center justify-center overflow-hidden">
         <Car size={56} className="text-white/15" />
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center select-none text-[24px] font-black uppercase tracking-widest text-white/10 -rotate-12">DÉMO</span>
         <span className="absolute top-2 left-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase tracking-wide">DEMO / TEST</span>
         <span className="absolute bottom-0 inset-x-0 bg-black/55 px-2 py-1.5 text-center text-[9px] font-semibold leading-tight text-white">{cta}</span>
       </div>
       <div className="p-3">
-        <h3 className="text-sm font-bold text-[#111] truncate">{a.titre}</h3>
-        <div className="mt-1 flex flex-wrap gap-x-2 text-[10px] text-[#6B7280]">
+        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
+        <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-[#475569]">
           <span>{a.annee}</span>
           <span>· {a.km.toLocaleString("fr-FR")} km</span>
           <span>· {a.energie}</span>
         </div>
-        <div className="mt-2 flex items-end justify-between">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           <p className="text-base font-black text-[#111]">{a.prix.toLocaleString("fr-FR")} €</p>
-          <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5"><MapPin size={8} className="text-red-500" />{a.ville}</span>
+          <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>
         </div>
-        <p className="mt-1 text-[9px] font-semibold text-[#D4AF37] group-hover:underline">Exemple — cliquez pour déposer votre annonce</p>
+        <p className="mt-1 text-[10px] font-semibold text-[#80621b] group-hover:underline">Exemple — cliquez pour déposer votre annonce</p>
       </div>
     </Link>
   );
@@ -199,7 +277,7 @@ function DemoRow({ cta = "Vos futures annonces apparaîtront ici." }: { cta?: st
           <DemoCard key={i} a={a} cta={cta} />
         ))}
       </HScroll>
-      <p className="mt-1 text-center text-[11px] text-[#9CA3AF]">
+      <p className="mt-1 text-center text-[11px] text-[#475569]">
         Annonce de démonstration — {cta}
       </p>
     </div>
@@ -483,9 +561,11 @@ export default function Home() {
     });
   }, [heroVidIdx]);
 
-  /* Carrousel vidéos services — rotation automatique toutes les 4 secondes */
+  /* Carrousel vidéos services : la piste avance sans déplacer la page. */
   const [svcVidIdx, setSvcVidIdx] = useState(0);
   const svcVideoRefs = useRef<(HTMLVideoElement | null)[]>([]);
+  const universRailRef = useRef<HTMLDivElement>(null);
+  const universInteractionUntil = useRef(0);
   useEffect(() => {
     svcVideoRefs.current.forEach((v, i) => {
       if (!v) return;
@@ -493,10 +573,18 @@ export default function Home() {
       else { v.pause(); }
     });
   }, [svcVidIdx]);
-  useEffect(() => {
-    const t = setInterval(() => setSvcVidIdx((p) => (p + 1) % HOME_SERVICE_VIDEOS.length), 4000);
-    return () => clearInterval(t);
-  }, []);
+  useAutoHomeRail(universRailRef, universInteractionUntil, () => setSvcVidIdx((i) => (i + 1) % HOME_SERVICE_VIDEOS.length));
+
+  function syncUniversVideo() {
+    const rail = universRailRef.current;
+    if (!rail || !rail.firstElementChild) return;
+    const cards = Array.from(rail.children) as HTMLElement[];
+    const first = cards[0];
+    const index = cards.reduce((best, card, i) =>
+      Math.abs(card.offsetLeft - first.offsetLeft - rail.scrollLeft) <
+      Math.abs(cards[best].offsetLeft - first.offsetLeft - rail.scrollLeft) ? i : best, 0);
+    setSvcVidIdx(index);
+  }
 
   /* Pubs latérales rotation */
   const [adLeftIdx, setAdLeftIdx] = useState(0);
@@ -564,7 +652,9 @@ export default function Home() {
   }
 
   function doSearch() {
-    navigate(`/acheter?${paramsRecherche().toString()}`);
+    const params = paramsRecherche();
+    params.set("resultats", "1");
+    navigate(`/acheter?${params.toString()}`);
   }
 
   /* Dictée → critères réels lus par MKA.P-MS AI. */
@@ -610,7 +700,7 @@ export default function Home() {
 
   /* Annonces réelles depuis la DB — chaque section filtre correctement, et
      s'adapte automatiquement au pays actif (chaque pays voit ses annonces). */
-  const { country } = useCurrency();
+  const { country, format: formatPrice } = useCurrency();
   const pays = country ?? undefined;
   const { data: officielles } = trpc.annonces.list.useQuery({ categorieAnnonce: "officielle", pays, limit: 10 });
   const { data: boostees } = trpc.annonces.list.useQuery({ boosted: true, pays, limit: 10 });
@@ -622,16 +712,16 @@ export default function Home() {
   const { data: motos } = trpc.annonces.list.useQuery({ famille: "moto", pays, limit: 10 });
 
   const realOfficielles = (officielles?.items ?? []).map((a: any) => ({ ...a, badge: "MKA.P-MS OFFICIEL" }));
-  const realBoostees = (boostees?.items ?? []).map((a: any) => ({ ...a, badge: "ELITE", type: "BOOSTÉ" }));
+  const realBoostees = (boostees?.items ?? []).map((a: any) => ({ ...a, badge: "ELITE", displayType: "BOOSTÉ" }));
   const realPremium = (premium?.items ?? []).map((a: any) => ({ ...a, badge: "PREMIUM" }));
   const realPro = (professionnelles?.items ?? []).map((a: any) => ({ ...a, badge: "PRO" }));
-  const realProches = (recentes?.items ?? []).map((a: any) => ({ ...a, distance: `${Math.floor(Math.random() * 20 + 1)} km` }));
-  const realLocations = (locations?.items ?? []).map((a: any) => ({ ...a, prixJour: a.prixJour || Math.round(Number(a.prix) / 30) }));
+  const realProches = recentes?.items ?? [];
+  const realLocations = locations?.items ?? [];
   const realParticuliers = (particuliers?.items ?? []).map((a: any) => ({ ...a, badge: "PARTICULIER" }));
   const realMotos = (motos?.items ?? []).map((a: any) => ({ ...a, badge: "MOTO" }));
 
   return (
-    <div className="bg-[#F5F3EF] min-h-screen">
+    <div className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
 
       {/* Header premium — DESKTOP UNIQUEMENT (mobile/tablette : header partagé du Layout) */}
       <HomeHeaderDesktop />
@@ -647,7 +737,7 @@ export default function Home() {
         <aside className="hidden xl:flex flex-col gap-4 w-[160px] shrink-0 pt-4 pl-2 sticky top-20 self-start h-fit">
           {ADS_LEFT.map((ad, i) => (
             <Link key={i} to={ad.to} className={`${ad.color} rounded-xl p-3 text-white text-center hover:opacity-90 transition`}>
-              <p className="text-[9px] uppercase tracking-wide opacity-80">PUBLICITÉS SPONSORISÉES</p>
+              <p className="text-[9px] uppercase tracking-wide opacity-80">À DÉCOUVRIR</p>
               <p className="mt-2 text-lg font-black leading-tight">{ad.titre}</p>
               <p className="text-[10px] mt-1 opacity-90">{ad.sous}</p>
               {ad.prix && <p className="text-xl font-black mt-1">{ad.prix}</p>}
@@ -759,7 +849,7 @@ export default function Home() {
                     <a.icon size={18} className={a.iconClass} />
                   </div>
                   <span className="text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] truncate max-w-full">{a.label}</span>
-                  <span className="text-[7px] md:text-[10px] text-[#6B7280] truncate max-w-full">{a.sub}</span>
+                  <span className="text-[7px] md:text-[11px] text-[#475569] truncate max-w-full">{a.sub}</span>
                 </Link>
               ))}
             </div>
@@ -769,14 +859,16 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 3B — BARRE DE RECHERCHE UNIVERSELLE
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="bg-white px-4 py-3 border-t border-[#F3F4F6]">
+          <section className="mka-home-search-sticky px-4 py-2.5" data-testid="home-intelligent-search">
             <div className="max-w-2xl lg:max-w-none mx-auto">
-              <div
-                onClick={() => navigate("/recherche-universelle")}
-                className="flex items-center gap-2 rounded-xl border-2 border-[#D4AF37]/30 bg-[#F5F3EF] px-4 py-3 cursor-pointer hover:border-[#D4AF37] hover:shadow-md transition"
-              >
-                <Search size={16} className="text-[#D4AF37] shrink-0" />
-                <span className="text-sm text-slate-400 flex-1">Vehicule, garage, piece, service, aide...</span>
+              <div className="mka-home-search-panel flex items-center gap-2 rounded-2xl px-3 py-1.5">
+                <Link to="/recherche-universelle" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">
+                  <span className="mka-home-search-icon grid shrink-0 place-items-center rounded-xl"><Search size={20} strokeWidth={2.5} /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[13px] sm:text-sm font-extrabold leading-tight">Recherche intelligente</span>
+                    <span className="block text-[11px] sm:text-xs leading-snug mka-home-search-hint">Véhicule, garage, pièce, service…</span>
+                  </span>
+                </Link>
                 <MicroVocal
                   titre="Dicter ma recherche — véhicules, pièces, services, aide"
                   onTexte={(texte, final) => {
@@ -795,7 +887,7 @@ export default function Home() {
               SECTION 4 — RECHERCHE AVANCÉE PREMIUM
               ═══════════════════════════════════════════════════════════════ */}
           <section className="bg-white px-4 pb-4">
-            <div className="max-w-3xl lg:max-w-none mx-auto rounded-2xl border border-[#D4AF37]/20 bg-gradient-to-br from-[#FAFAF8] to-white p-4 xl:p-6 shadow-md">
+            <div className="mka-home-vehicle-search max-w-3xl lg:max-w-none mx-auto rounded-2xl p-3 xl:p-5">
               {/* En-tête cliquable — ouvre et ferme les filtres ET les boutons */}
               <button
                 type="button"
@@ -803,22 +895,22 @@ export default function Home() {
                 aria-expanded={rechercheOuverte}
                 className="w-full text-left"
               >
-                <div className="flex items-center justify-between mb-1">
-                  <div className="flex items-center gap-2">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37]/10">
-                      <Search size={15} className="text-[#D4AF37]" />
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <div className="mka-home-vehicle-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl">
+                      <SlidersHorizontal size={19} strokeWidth={2.4} />
                     </div>
                     <h2 className="text-sm font-extrabold text-[#111] tracking-tight">Rechercher un véhicule</h2>
                   </div>
                   <span className="flex items-center gap-2">
-                    <span className="text-[9px] font-bold text-[#D4AF37] uppercase tracking-wider border border-[#D4AF37]/30 rounded-full px-2 py-0.5">Mondial</span>
+                    <span className="mka-home-global-label text-[10px] font-bold uppercase tracking-wider rounded-full px-2 py-1">Mondial</span>
                     {rechercheOuverte ? <ChevronUp size={16} className="text-[#D4AF37]" /> : <ChevronDown size={16} className="text-[#D4AF37]" />}
                   </span>
                 </div>
-                <p className="text-[10px] text-[#9CA3AF] pl-10">
+                <p className="text-[11px] sm:text-xs leading-snug mka-home-search-hint pl-12">
                   {rechercheOuverte
                     ? "Voitures · Motos · Utilitaires · Partout dans le monde"
-                    : "Appuyez pour ouvrir les filtres — marque, modèle, année, kilométrage, prix…"}
+                    : "Marque, modèle, année, kilométrage, prix…"}
                 </p>
               </button>
 
@@ -1045,7 +1137,7 @@ export default function Home() {
                 <h2 className="text-sm md:text-base font-bold text-[#111]">MKA.P-MS OFFICIEL</h2>
                 <span className="rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">STOCK OFFICIEL</span>
               </div>
-              <Link to="/acheter?categorieAnnonce=officielle" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+              <Link to="/acheter/mkapms-officiel" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
             {realOfficielles.length > 0 ? (
               <HScroll>
@@ -1057,6 +1149,8 @@ export default function Home() {
               <DemoRow cta="Bientôt : le stock officiel MKA.P-MS apparaîtra ici." />
             )}
           </section>
+
+          <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 6 — ANNONCES BOOSTÉES / ELITE
@@ -1109,19 +1203,20 @@ export default function Home() {
             <div className="flex items-center justify-between mb-3">
               <div>
                 <p className="text-[9px] uppercase tracking-widest text-[#D4AF37] font-semibold">MKA.P-MS</p>
-                <h2 className="text-sm font-black text-[#111]">Nos univers</h2>
+                <h2 className="text-base font-black text-[#111]">Nos univers</h2>
               </div>
-              <span className="text-[9px] text-[#6B7280] uppercase tracking-wide">Appuyez pour explorer</span>
+              <span className="text-[10px] font-semibold text-[#475569] uppercase tracking-wide">Appuyez pour explorer</span>
             </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide scroll-smooth">
+            <div ref={universRailRef} data-testid="home-univers-rail" aria-label="Nos univers" className="relative flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-proximity"
+              onScroll={syncUniversVideo}
+              onPointerDown={() => { universInteractionUntil.current = Date.now() + 5500; }}
+              onWheel={() => { universInteractionUntil.current = Date.now() + 5500; }}>
               {HOME_SERVICE_VIDEOS.map((sv, i) => (
                 <Link
                   key={i}
                   to={sv.to}
-                  className="shrink-0 relative rounded-2xl overflow-hidden cursor-pointer group"
-                  style={{ width: 140, height: 200 }}
-                  onMouseEnter={() => setSvcVidIdx(i)}
-                  onTouchStart={() => setSvcVidIdx(i)}
+                  className="mka-home-universe-card shrink-0 snap-start relative rounded-2xl overflow-hidden cursor-pointer group"
+                  onFocus={() => setSvcVidIdx(i)}
                 >
                   <video
                     ref={(el) => { svcVideoRefs.current[i] = el; }}
@@ -1140,10 +1235,10 @@ export default function Home() {
                   <div className="absolute bottom-0 left-0 right-0 p-3">
                     <p className="text-base leading-none mb-0.5">{sv.icon}</p>
                     <p className="text-xs font-black text-white uppercase leading-tight">{sv.label}</p>
-                    <p className="text-[9px] text-white/60 mt-0.5">{sv.sub}</p>
+                    <p className="text-[11px] text-white/95 font-medium mt-0.5">{sv.sub}</p>
                     <div className="mt-1.5 flex items-center gap-1">
                       <Play size={8} className="text-[#D4AF37]" />
-                      <span className="text-[8px] text-[#D4AF37] font-semibold">Explorer</span>
+                      <span className="text-[10px] text-[#f9db73] font-bold">Explorer</span>
                     </div>
                   </div>
                 </Link>
@@ -1161,7 +1256,7 @@ export default function Home() {
                 <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES PRO</h2>
                 <span className="rounded-sm bg-blue-600 px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">PROFESSIONNEL</span>
               </div>
-              <Link to="/acheter?categorieAnnonce=professionnelle" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+              <Link to="/acheter/professionnel" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
             {realPro.length > 0 ? (
               <HScroll>
@@ -1199,7 +1294,7 @@ export default function Home() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
                 <MapPin size={14} className="text-red-500" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">VÉHICULES AUTOUR DE VOUS</h2>
+                <h2 className="text-sm md:text-base font-bold text-[#111]">VÉHICULES RÉCENTS</h2>
               </div>
               <Link to="/recherche" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
@@ -1230,23 +1325,23 @@ export default function Home() {
                 {realLocations.map((a: any) => {
                   const imgSrc = a.photo || a.photoPrincipale || "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop";
                   const locType = a.segmentLocation === "vtc_taxi" ? "VTC & Taxi" : a.segmentLocation === "professionnel" ? "Pro" : a.type || "Particulier";
-                  const pj = a.prixJour || Math.round(Number(a.prix || 0) / 30);
+                  const pj = a.prixJour == null || Number(a.prixJour) <= 0 ? null : Number(a.prixJour);
                   return (
-                    <Link key={a.id} to={getAnnonceUrl(a.id, a.categorieAnnonce, a.vendeurType)} className="shrink-0 w-[200px] md:w-[240px] lg:w-[260px] 2xl:w-[280px] rounded-xl bg-white border border-[#E5E7EB] overflow-hidden hover:shadow-lg transition group">
-                      <div className="relative h-[130px] md:h-[150px] lg:h-[170px]">
+                    <Link key={a.id} to={getMarketplaceAnnonceUrl(a)} className="mka-home-listing shrink-0 rounded-2xl overflow-hidden transition group">
+                      <div className="relative mka-home-listing-photo">
                         <img src={imgSrc} alt={a.titre} className="w-full h-full object-cover" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop"; }} />
-                        <span className={`absolute top-2 left-2 rounded-sm px-2 py-0.5 text-[8px] font-extrabold text-white uppercase ${locType === "VTC" ? "bg-[#111] border border-[#D4AF37]" : locType === "Pro" ? "bg-blue-800" : locType === "Taxi" ? "bg-yellow-600" : "bg-[#D4AF37]"}`}>{pj} €/jour</span>
+                        <span className={`absolute top-2 left-2 rounded-sm px-2 py-0.5 text-[8px] font-extrabold text-white uppercase ${locType === "VTC" ? "bg-[#111] border border-[#D4AF37]" : locType === "Pro" ? "bg-blue-800" : locType === "Taxi" ? "bg-yellow-600" : "bg-[#D4AF37]"}`}>{pj == null ? "Sur demande" : `${formatPrice(pj)}/jour`}</span>
                         <span className="absolute top-2 right-2 rounded-sm bg-white/90 px-1.5 py-0.5 text-[8px] font-bold text-[#111]">{locType}</span>
                       </div>
                       <div className="p-3">
-                        <h3 className="text-sm font-bold text-[#111] truncate">{a.titre}</h3>
-                        <div className="mt-1 flex gap-2 text-[10px] text-[#6B7280]">
+                        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
+                        <div className="mt-1 flex gap-2 text-[11px] text-[#475569]">
                           <span>{a.carburant || a.energie || ""}</span>
                           <span>· {a.annee || ""}</span>
                         </div>
-                        <div className="mt-2 flex items-center justify-between">
-                          <p className="text-base font-black text-[#D4AF37]">{pj} €<span className="text-[10px] font-normal text-[#6B7280]">/jour</span></p>
-                          <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5"><MapPin size={8} className="text-red-500" />{a.ville}</span>
+                        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                          <p className="text-base font-black text-[#D4AF37]">{pj == null ? "Sur demande" : formatPrice(pj)}{pj != null && <span className="text-[10px] font-normal text-[#6B7280]">/jour</span>}</p>
+                          <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>
                         </div>
                       </div>
                     </Link>
@@ -1267,7 +1362,7 @@ export default function Home() {
                 <Users size={14} className="text-[#D4AF37]" />
                 <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES PARTICULIERS</h2>
               </div>
-              <Link to="/acheter?categorieAnnonce=particulier" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+              <Link to="/acheter/particulier" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
             {realParticuliers.length > 0 ? (
               <HScroll>
@@ -1307,7 +1402,7 @@ export default function Home() {
                 <Zap size={14} className="text-[#D4AF37]" />
                 <h2 className="text-sm md:text-base font-bold text-[#111]">MOTOS & DEUX-ROUES</h2>
               </div>
-              <Link to="/acheter?famille=moto" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+              <Link to="/acheter/moto" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
             </div>
             {realMotos.length > 0 ? (
               <HScroll>
@@ -1324,16 +1419,15 @@ export default function Home() {
               SECTION 12 — NOS SERVICES (TRÈS IMPORTANT)
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-[#F5F3EF] border-t border-[#E5E7EB]">
-            <h2 className="text-base md:text-lg font-black text-[#111] text-center uppercase mb-1">Nos Services</h2>
-            <p className="text-[10px] md:text-xs text-[#6B7280] text-center mb-4">MKA.P-MS — L'écosystème automobile complet</p>
-            <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 max-w-4xl lg:max-w-none mx-auto">
+            <div className="flex items-center justify-between mb-3 gap-2"><h2 className="text-base md:text-lg font-black text-[#111]">Nos services</h2><Link to="/services" className="text-[11px] font-bold text-[#475569] shrink-0">Tout voir →</Link></div>
+            <AutoHomeRail testId="home-services-rail" label="Tous nos services">
               {[
                 { icon: Car, label: "Achat / Vente", desc: "Véhicules neufs et d'occasion", to: "/acheter", color: "text-[#D4AF37]" },
                 { icon: KeyRound, label: "Location", desc: "Particulier, Pro, VTC & Taxi", to: "/louer", color: "text-blue-600" },
                 { icon: Wrench, label: "Garage", desc: "Réparation et entretien", to: "/devis", color: "text-orange-600" },
                 { icon: Truck, label: "Dépannage", desc: "Assistance 24h/24 7j/7", to: "/depannage", color: "text-red-600" },
                 { icon: ShieldCheck, label: "Contrôle Technique", desc: "Prise en charge et suivi", to: "/garage/controle-technique", color: "text-green-600" },
-                { icon: FileText, label: "Carte Grise", desc: "Démarches administratives", to: "/demarches", color: "text-purple-600" },
+                { icon: FileText, label: "Carte Grise", desc: "Démarches administratives", to: "/carte-grise", color: "text-purple-600" },
                 { icon: Package, label: "Livraison", desc: "Partout en France et à l'international", to: "/livraison", color: "text-[#D4AF37]" },
                 { icon: Truck, label: "Livraison véhicules", desc: "Voitures, camions, engins — devis réel", to: "/livraison-vehicule", color: "text-blue-700" },
                 { icon: CreditCard, label: "Finance+", desc: "LOA, crédit, paiement jusqu'à 10x", to: "/finance", color: "text-emerald-600" },
@@ -1342,16 +1436,16 @@ export default function Home() {
                 { icon: Shield, label: "Assurance", desc: "Assurance auto compétitive", to: "/demarches", color: "text-sky-600" },
                 { icon: BadgeCheck, label: "VTC / Taxi", desc: "Solutions professionnelles VTC & Taxi", to: "/louer/vtc-taxi", color: "text-[#111]" },
               ].map((s) => (
-                <Link key={s.label} to={s.to} className="flex flex-col items-center text-center rounded-xl bg-white border border-[#E5E7EB] p-3 hover:border-[#D4AF37] hover:shadow-md transition group">
+                <Link key={s.label} to={s.to} className="mka-home-service-tile snap-start shrink-0 flex flex-col items-center text-center rounded-2xl bg-white px-2 py-3 transition group">
                   <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full bg-[#F5F3EF] group-hover:bg-[#D4AF37]/10 transition">
                     <s.icon size={20} className={s.color} />
                   </div>
                   <h3 className="mt-2 text-[10px] md:text-xs font-bold text-[#111]">{s.label}</h3>
-                  <p className="mt-0.5 text-[8px] md:text-[9px] text-[#6B7280] leading-tight">{s.desc}</p>
                 </Link>
               ))}
-            </div>
+            </AutoHomeRail>
           </section>
+          <HomeDiscovery title="Tout pour votre mobilité" items={HOME_SERVICE_DISCOVERY} testId="home-discovery-services" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 13 — PUBLICITÉ PREMIUM #2
@@ -1375,32 +1469,24 @@ export default function Home() {
               SECTION 14 — BLOC PROFESSIONNELS
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-white border-t border-[#F3F4F6]">
-            <h2 className="text-base md:text-lg font-black text-[#111] text-center uppercase mb-1">Vous êtes professionnel ?</h2>
-            <p className="text-[10px] md:text-xs text-[#6B7280] text-center mb-4">Rejoignez MKA.P-MS et développez votre activité automobile</p>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-w-3xl lg:max-w-none mx-auto">
-              {[
-                { icon: Wrench, label: "Garages", desc: "Gérez vos ateliers et devis", to: "/espace-pro" },
-                { icon: Car, label: "Marchands", desc: "Vendez vos véhicules", to: "/espace-pro" },
-                { icon: KeyRound, label: "Loueurs", desc: "Gérez votre flotte", to: "/espace-pro" },
-                { icon: Truck, label: "Dépanneurs", desc: "Recevez des interventions", to: "/espace-pro" },
-                { icon: ShieldCheck, label: "Contrôleurs techniques", desc: "Prises en charge en ligne", to: "/espace-pro" },
-                { icon: BadgeCheck, label: "Sociétés VTC & Taxi", desc: "Location VTC & Taxi", to: "/espace-pro" },
-                { icon: Package, label: "Transporteurs", desc: "Livraison et logistique", to: "/espace-pro" },
-                { icon: Receipt, label: "Démarches administratives", desc: "Carte grise, déclarations", to: "/espace-pro" },
-              ].map((p) => (
-                <Link key={p.label} to={p.to} className="flex items-center gap-3 rounded-xl bg-[#F5F3EF] border border-[#E5E7EB] p-3 hover:border-[#D4AF37] hover:shadow-sm transition">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#D4AF37]/10">
-                    <p.icon size={18} className="text-[#D4AF37]" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-[#111]">{p.label}</h3>
-                    <p className="text-[9px] text-[#6B7280]">{p.desc}</p>
-                  </div>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-base md:text-lg font-black text-[#111]">Vous êtes professionnel ?</h2>
+              <Link to="/partenaires" className="shrink-0 text-[11px] font-bold text-[#475569]">Tous les métiers →</Link>
+            </div>
+            <AutoHomeRail testId="home-pro-rail" label="Métiers professionnels">
+              {PARTNER_JOURNEYS.map((p) => (
+                <Link key={p.code} to={`/partenaires/inscription-partenaire?profil=${encodeURIComponent(p.profile)}`} className="mka-home-pro-tile snap-start shrink-0 overflow-hidden rounded-2xl">
+                  <img src={p.photo} alt="" loading="lazy" className="w-full aspect-[1.65] object-cover" />
+                  <h3 className="p-2 text-xs font-bold text-[#111]">{p.label}</h3>
                 </Link>
               ))}
-            </div>
+              <Link to="/b2b" className="mka-home-pro-tile snap-start shrink-0 overflow-hidden rounded-2xl">
+                <img src="/b2b-pro/coffre.webp" alt="" loading="lazy" className="w-full aspect-[1.65] object-cover" />
+                <h3 className="p-2 text-xs font-bold text-[#111]">Démarches administratives</h3>
+              </Link>
+            </AutoHomeRail>
             <div className="mt-4 text-center">
-              <SmartLink redirKey="bouton_devenir_partenaire" fallback="/espace-pro" className="inline-block rounded-full bg-[#D4AF37] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#c9a430] transition">
+              <SmartLink redirKey="bouton_devenir_partenaire" fallback="/partenaires" className="inline-block rounded-full bg-[#D4AF37] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#c9a430] transition">
                 Devenir partenaire
               </SmartLink>
             </div>
@@ -1453,7 +1539,7 @@ export default function Home() {
         <aside className="hidden xl:flex flex-col gap-4 w-[160px] shrink-0 pt-4 pr-2 sticky top-20 self-start h-fit">
           {ADS_RIGHT.map((ad, i) => (
             <Link key={i} to={ad.to} className={`${ad.color} rounded-xl p-3 text-white text-center hover:opacity-90 transition`}>
-              <p className="text-[9px] uppercase tracking-wide opacity-80">PUBLICITÉS SPONSORISÉES</p>
+              <p className="text-[9px] uppercase tracking-wide opacity-80">À DÉCOUVRIR</p>
               <p className="mt-2 text-lg font-black leading-tight">{ad.titre}</p>
               <p className="text-[10px] mt-1 opacity-90">{ad.sous}</p>
               {ad.prix && <p className="text-sm font-black mt-1">{ad.prix}</p>}
