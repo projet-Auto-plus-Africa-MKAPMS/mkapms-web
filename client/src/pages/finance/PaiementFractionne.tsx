@@ -1,119 +1,29 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, CreditCard, Check, Clock } from "lucide-react";
+import { ArrowRight, Calendar, Check, ChevronLeft, Clock, CreditCard, FileText, Shield } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
-
-const OPTIONS_PARTICULIER = [2, 3, 4, 5, 10];
-const OPTIONS_PRO = [2, 3, 4, 5];
-
-const STATUT_LABEL: Record<string, string> = {
-  demande: "Demande envoyée",
-  valide_admin: "Validée",
-  rejete: "Refusée",
-};
-
-export default function PaiementFractionne() {
-  const { user } = useAuth();
-  const isPro = user?.role === "pro";
-  const options = isPro ? OPTIONS_PRO : OPTIONS_PARTICULIER;
-
-  const [montant, setMontant] = useState("");
-  const [fois, setFois] = useState(options[0]);
-  const [erreur, setErreur] = useState("");
-
-  const mesDemandes = trpc.installments.mine.useQuery(undefined, { enabled: !!user });
-  const demander = trpc.installments.request.useMutation({
-    onSuccess: () => {
-      setErreur("");
-      setMontant("");
-      mesDemandes.refetch();
-    },
-    onError: (e) => setErreur(e.message),
-  });
-
-  const montantNombre = Number(montant);
-  const parFois = montantNombre > 0 ? montantNombre / fois : 0;
-
-  function envoyer() {
-    if (!user) {
-      setErreur("Connecte-toi pour demander un paiement fractionné.");
-      return;
-    }
-    if (!montantNombre || montantNombre <= 0) {
-      setErreur("Indique le montant réel à régler.");
-      return;
-    }
-    demander.mutate({ montantTotal: montantNombre, nbEcheances: fois, isPro });
-  }
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-blue-700 px-4 pt-6 pb-5">
-        <Link to="/finance" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Finance</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><CreditCard size={20} /> Paiement en plusieurs fois</h1>
-        <p className="mt-1 text-sm text-white/80">Fractionnement sans frais — validé par la Direction avant mise en place de l'échéancier.</p>
-      </div>
-
-      <div className="px-4 mt-4">
-        <label className="text-xs font-bold text-[#374151]">Montant total à régler</label>
-        <input
-          type="number"
-          min={0}
-          value={montant}
-          onChange={(e) => setMontant(e.target.value)}
-          placeholder="Ex : 12500"
-          className="mt-1 w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm"
-        />
-      </div>
-
-      <div className="px-4 mt-4 space-y-2">
-        {options.map((f) => (
-          <button
-            key={f}
-            onClick={() => setFois(f)}
-            className={`w-full rounded-xl p-4 flex justify-between border-2 ${fois === f ? "border-blue-500 bg-blue-50" : "border-[#E5E7EB] bg-white"}`}
-          >
-            <span className="text-sm font-bold text-[#111]">{f}x sans frais</span>
-            <span className="text-sm font-bold text-blue-700">
-              {montantNombre > 0 ? `${parFois.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} €/mois` : "—"}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {erreur && <p className="px-4 mt-2 text-xs text-red-600">{erreur}</p>}
-
-      <div className="px-4 mt-3">
-        <button
-          onClick={envoyer}
-          disabled={demander.isPending}
-          className="w-full rounded-xl bg-blue-700 py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-60"
-        >
-          {demander.isPending ? "Envoi…" : "Demander la validation"}
-        </button>
-      </div>
-
-      {user && (
-        <div className="px-4 mt-6">
-          <h3 className="text-sm font-bold text-[#111] mb-2">Vos demandes</h3>
-          {mesDemandes.isLoading ? (
-            <p className="text-xs text-[#6B7280]">Chargement…</p>
-          ) : (mesDemandes.data ?? []).length === 0 ? (
-            <p className="text-xs text-[#6B7280]">Aucune demande envoyée pour l'instant.</p>
-          ) : (
-            (mesDemandes.data ?? []).map((d) => (
-              <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] p-3 mb-2 flex items-center gap-3">
-                {d.status === "valide_admin" ? <Check size={14} className="text-green-600" /> : <Clock size={14} className="text-amber-500" />}
-                <div className="flex-1">
-                  <p className="text-sm text-[#111]">{Number(d.montantTotal).toLocaleString("fr-FR")} € — {d.nbEcheances}x</p>
-                  <p className="text-[9px] text-[#6B7280]">{STATUT_LABEL[d.status] ?? d.status}</p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      )}
-    </div>
-  );
+import { OPTIONS_PARTICULIER, OPTIONS_PRO, allowedInstallments, validInstallmentAmount, readInstallmentDraft, saveInstallmentDraft, clearInstallmentDraft } from "../../lib/continuation";
+const STATUT_LABEL: Record<string,string> = { demande:"Demande enregistrée",dossier:"Dossier en cours",valide_admin:"Validée par la Direction",contrat:"Contrat préparé",signe:"Signée",actif:"En cours",termine:"Terminée",rejete:"Non retenue",impaye:"Échéance impayée" };
+function monnaie(n:number,currency="EUR") { try {return new Intl.NumberFormat("fr-FR",{style:"currency",currency}).format(n);} catch {return "À confirmer";} }
+const ETAPES = [{icon:CreditCard,title:"Comparer les échéances",desc:"Indiquez le montant de votre achat et comparez les répartitions possibles."},{icon:FileText,title:"Faire étudier le dossier",desc:"La Direction examine la demande, le véhicule et les conditions applicables."},{icon:Calendar,title:"Consulter votre échéancier",desc:"Après validation, les échéances enregistrées peuvent être consultées depuis votre espace."}];
+export default function PaiementFractionne(){
+ const {user}=useAuth(); const isPro=user?.role==="pro"; const options=isPro?OPTIONS_PRO:OPTIONS_PARTICULIER;
+ const [draft]=useState(()=>readInstallmentDraft());
+ const [montant,setMontant]=useState(draft.amount);const [selection,setSelection]=useState(draft.selection);const fois=allowedInstallments(selection,isPro);const [erreur,setErreur]=useState("");const [succes,setSucces]=useState(false);
+ useEffect(()=>{if(user){clearInstallmentDraft();if(selection!==fois)setSelection(fois);}},[user,selection,fois]);
+ const mesDemandes=trpc.installments.mine.useQuery(undefined,{enabled:!!user});
+ const demander=trpc.installments.request.useMutation({onSuccess:()=>{setErreur("");setSucces(true);void mesDemandes.refetch();},onError:e=>{setSucces(false);setErreur(e.message);}});
+ const montantNombre=Number(montant);const valide=validInstallmentAmount(montant);
+ function envoyer(){if(!user||!valide||demander.isPending||succes)return;setErreur("");demander.mutate({montantTotal:montantNombre,nbEcheances:fois,isPro});}
+ return <div className="min-h-screen bg-[#f4f6f7] pb-24 text-slate-900">
+ <section className="relative isolate overflow-hidden bg-[#102334] text-white"><img src="/videos/home/home_finance.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-45"/><div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#102334] via-[#102334]/85 to-[#102334]/40"/><div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-12"><Link to="/finance" className="inline-flex items-center gap-1 text-sm font-medium text-slate-200"><ChevronLeft size={17}/> Finance+</Link><p className="mt-5 text-xs font-bold tracking-widest text-[#e4c468]">MKA.P-MS · FINANCE+</p><h1 className="mt-2 text-2xl font-bold leading-tight md:text-4xl">Paiement en plusieurs fois</h1><p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-100 sm:text-base">Préparez votre projet d’acquisition et comparez les échéances avant de transmettre une demande à la Direction.</p><span className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium"><Shield size={15} className="text-[#e4c468]"/> Simulation indicative · étude préalable</span></div></section>
+ <div className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:px-8 sm:py-8">
+ <section className="grid gap-4 lg:grid-cols-[1.3fr_1fr]" aria-labelledby="fractionne-simulation"><div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"><div className="flex flex-wrap items-center justify-between gap-2"><h2 id="fractionne-simulation" className="text-lg font-bold">Votre simulation</h2><span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-900">{isPro?"Professionnel":"Particulier"}</span></div><p className="mt-1 text-sm leading-relaxed text-slate-600">Montant et échéances calculés en euros. Les autres devises et conditions locales doivent être confirmées avant tout engagement.</p><label htmlFor="montant-fractionne" className="mt-5 block text-sm font-semibold">Montant total à régler</label><div className="mt-2 flex items-center rounded-xl border border-slate-300 bg-slate-50 focus-within:ring-2 focus-within:ring-sky-600"><input id="montant-fractionne" type="number" inputMode="decimal" min="0.01" max="999999999999.99" step="0.01" value={montant} onChange={e=>{setMontant(e.target.value);setErreur("");setSucces(false);}} placeholder="Ex. 12 500" className="w-full min-w-0 bg-transparent px-3 py-3 text-lg outline-none"/><span className="px-3 text-sm font-bold text-slate-600">EUR</span></div>{montant&&!valide&&<p className="mt-2 text-sm text-red-700" role="alert">Saisissez un montant positif en euros, avec deux décimales au maximum.</p>}
+ <fieldset className="mt-5"><legend className="mb-2 text-sm font-semibold">Nombre d’échéances</legend><div className="grid grid-cols-2 gap-2 md:grid-cols-3">{options.map(f=><button key={f} type="button" aria-pressed={fois===f} onClick={()=>{setSelection(f);setSucces(false);setErreur("");}} className={`min-w-0 rounded-xl border px-3 py-2.5 text-left ${fois===f?"border-sky-700 bg-sky-50 ring-1 ring-sky-700":"border-slate-200 bg-white"}`}><span className="flex items-center justify-between gap-1"><span className="text-base font-bold">{f} fois</span>{fois===f&&<Check size={16} className="shrink-0 text-sky-700"/>}</span><span className="mt-1 block break-words text-sm font-semibold text-sky-800">{valide?monnaie(montantNombre/f):"À calculer"}</span><span className="block text-xs text-slate-600">par échéance estimée</span></button>)}</div></fieldset></div>
+ <aside className="flex min-w-0 flex-col rounded-2xl bg-[#102334] p-5 text-white sm:p-6" aria-live="polite"><div className="flex items-center gap-2 text-sm font-semibold text-[#e4c468]"><Calendar size={19}/> Répartition estimative</div><p className="mt-5 break-words text-3xl font-bold leading-tight">{valide?monnaie(montantNombre/fois):"—"}</p><p className="mt-1 text-sm text-slate-200">par échéance · {fois} versements envisagés</p><div className="mt-4 flex gap-1" aria-hidden="true">{Array.from({length:fois},(_,i)=><span key={i} className="h-2 flex-1 rounded-full bg-[#dfb94c]"/>)}</div><dl className="mt-5 space-y-2 border-t border-white/15 pt-4 text-sm"><div className="flex flex-wrap justify-between gap-1"><dt className="text-slate-300">Montant à répartir</dt><dd className="font-bold">{valide?monnaie(montantNombre):"—"}</dd></div><div className="flex flex-wrap justify-between gap-1"><dt className="text-slate-300">Coût supplémentaire</dt><dd>À confirmer</dd></div></dl><p className="mt-4 text-xs leading-relaxed text-slate-200">Calcul arithmétique sans ajout de frais. Les montants finaux, les dates, les éventuels frais et l’éligibilité sont confirmés selon le dossier. Il ne s’agit pas d’une offre de financement.</p>{user?<button type="button" onClick={envoyer} disabled={!valide||demander.isPending||succes} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#deb94e] px-4 py-3 text-sm font-bold text-[#102334] disabled:opacity-50">{demander.isPending?"Enregistrement…":succes?"Demande enregistrée":"Transmettre pour étude"}<ArrowRight size={17}/></button>:<Link to="/connexion?next=%2Ffinance%2Fpaiement-fractionne" onClick={()=>saveInstallmentDraft(montant,fois)} className="mt-5 flex items-center justify-center gap-2 rounded-xl bg-[#deb94e] px-4 py-3 text-sm font-bold text-[#102334]">Se connecter pour transmettre <ArrowRight size={17}/></Link>}{erreur&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-2 text-sm text-red-800">{erreur}</p>}{succes&&<p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-900">Votre demande a été enregistrée. Elle n’est pas encore validée. Aucun paiement n’a été déclenché.</p>}</aside></section>
+ <section aria-labelledby="fractionne-etapes"><h2 id="fractionne-etapes" className="text-lg font-bold">Les étapes de votre projet</h2><div className="mt-3 grid gap-3 md:grid-cols-3">{ETAPES.map(({icon:Icon,title,desc},i)=><article key={title} className="rounded-2xl border border-slate-200 bg-white p-4"><div className="flex items-center gap-2 text-sky-900"><Icon size={20}/><span className="text-xs font-bold">0{i+1}</span></div><h3 className="mt-2 font-semibold">{title}</h3><p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p></article>)}</div></section>
+ <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">Vos demandes</h2><Link to="/finance/centre-echeancier" className="inline-flex items-center gap-1 text-sm font-semibold text-sky-800">Mon échéancier <ArrowRight size={15}/></Link></div>{!user?<p className="mt-3 text-sm text-slate-600">Connectez-vous pour consulter vos demandes enregistrées.</p>:mesDemandes.isLoading?<p className="mt-3 text-sm">Chargement…</p>:mesDemandes.isError?<p role="alert" className="mt-3 text-sm text-red-700">Impossible de charger les demandes. <button onClick={()=>void mesDemandes.refetch()} className="font-bold underline">Réessayer</button></p>:!mesDemandes.data?.length?<p className="mt-3 text-sm text-slate-600">Aucune demande enregistrée pour le moment.</p>:<div className="mt-3 divide-y divide-slate-100">{mesDemandes.data.map(d=><div key={d.id} className="flex flex-wrap items-center gap-3 py-3"><span className="rounded-lg bg-slate-100 p-2 text-slate-700">{d.status==="valide_admin"?<Check size={17}/>:<Clock size={17}/>}</span><div className="min-w-0 flex-1"><p className="break-words font-bold">{monnaie(Number(d.montantTotal),d.currency||"EUR")} · {d.nbEcheances} échéances</p><p className="text-sm text-slate-600">Demande n°{d.id} · {STATUT_LABEL[d.status]??d.status}</p></div></div>)}</div>}</section>
+ <section className="rounded-2xl bg-[#e6edf2] p-4 sm:p-6"><h2 className="text-lg font-bold">Disponibilité et conditions</h2><p className="mt-2 text-sm leading-relaxed text-slate-700">Les parcours de paiement dépendent du véhicule, de votre profil, du pays et de l’offre applicable. Une simulation ne rend pas un véhicule éligible. Avant signature, vérifiez le coût total, les conditions, les dates et les obligations liées aux échéances.</p><div className="mt-3 flex flex-wrap gap-3"><Link to="/acheter" className="text-sm font-bold text-sky-900 underline">Consulter les véhicules</Link><Link to="/aide" className="text-sm font-bold text-sky-900 underline">Centre d’aide</Link></div></section>
+ </div></div>;
 }

@@ -272,13 +272,13 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/labs/reseau-alliances", titre: "Réseau alliances internationales", vide: true },
       { chemin: "/labs/reseau-assistance247", titre: "Réseau assistance 24/7", vide: true },
       { chemin: "/labs/reseau-centres-formation", titre: "Réseau centres formation mondial", vide: true },
-      { chemin: "/labs/reseau-convoyeurs", titre: "Réseau convoyeurs", vide: true },
+      { chemin: "/labs/reseau-convoyeurs", titre: "Réseau de convoyage automobile", vide: false },
       { chemin: "/labs/reseau-depannage-afrique", titre: "Réseau dépannage Afrique", vide: true },
       { chemin: "/labs/reseau-depanneurs", titre: "Réseau dépanneurs", vide: true },
       { chemin: "/labs/reseau-distribution", titre: "Réseau distribution", vide: true },
       { chemin: "/labs/energy-afrique", titre: "Réseau énergie Afrique", vide: true },
-      { chemin: "/labs/reseau-experts", titre: "Réseau experts", vide: true },
-      { chemin: "/labs/reseau-experts-global", titre: "Réseau experts global", vide: true },
+      { chemin: "/labs/reseau-experts", titre: "Reseau experts", vide: false },
+      { chemin: "/labs/reseau-experts-global", titre: "Reseau experts global", vide: false },
       { chemin: "/labs/reseau-fournisseurs-global", titre: "Réseau fournisseurs global", vide: true },
       { chemin: "/labs/reseau-garages-afrique", titre: "Réseau garages Afrique", vide: true },
       { chemin: "/labs/reseau-industriel", titre: "Réseau industriel", vide: true },
@@ -293,25 +293,13 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/labs/reseau-usines", titre: "Réseau usines", vide: true },
       { chemin: "/labs/signature-universelle", titre: "Signature universelle", vide: true },
       { chemin: "/labs/smart-vehicles", titre: "Smart Vehicles", vide: true },
-      { chemin: "/labs/stationnement-intelligent", titre: "Stationnement intelligent", vide: true },
+      { chemin: "/labs/stationnement-intelligent", titre: "Stationnement intelligent", vide: false },
       { chemin: "/labs/systemes-proprietaires", titre: "Systèmes propriétaires", vide: true },
       { chemin: "/labs/telematique", titre: "Télématique", vide: true },
       { chemin: "/labs/tests-pilotes", titre: "Tests pilotes", vide: true },
       { chemin: "/labs/vehicules-connectes", titre: "Vehicules connectes", vide: true },
       { chemin: "/labs/vision-finale-m-k-a-p-m-s", titre: "Vision finale MKA.P-MS", vide: true },
       { chemin: "/labs/zones-techniques", titre: "Zones techniques", vide: true },
-    ],
-  },
-  {
-    prefixe: "/marketing",
-    titre: "Marketing",
-    entrees: [
-      { chemin: "/marketing/campagnes-automatiques", titre: "Campagnes automatiques", vide: true },
-      { chemin: "/marketing/codes-promotionnels", titre: "Codes promotionnels", vide: true },
-      { chemin: "/marketing/espaces-publicitaires", titre: "Espaces publicitaires", vide: true },
-      { chemin: "/marketing/programme-fidelite", titre: "Programme fidélité", vide: true },
-      { chemin: "/marketing/programme-parrainage", titre: "Programme parrainage", vide: true },
-      { chemin: "/marketing/publicites-pro", titre: "Publicités professionnelles", vide: true },
     ],
   },
   {
@@ -338,7 +326,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/operations/centre-previsions", titre: "Centre prévisions", vide: true },
       { chemin: "/operations/centre-risques", titre: "Centre risques", vide: true },
       { chemin: "/operations/centre-validation", titre: "Centre validation", vide: true },
-      { chemin: "/operations/controle-qualite-global", titre: "Contrôle qualité global", vide: true },
+      { chemin: "/operations/controle-qualite-global", titre: "Contrôle qualité global", vide: false },
       { chemin: "/operations/m-k-a-p-m-s-afrique", titre: "MKA.P-MS Afrique", vide: true },
       { chemin: "/operations/m-k-a-p-m-s-assurance", titre: "MKA.P-MS Assurance", vide: false },
       { chemin: "/operations/m-k-a-p-m-s-banque", titre: "MKA.P-MS Banque", vide: false },
@@ -370,8 +358,8 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
   },
 ];
 
-export const SECTIONS_ECRANS_TOTAL = 254;
-export const SECTIONS_ECRANS_VIDES = 241;
+export const SECTIONS_ECRANS_TOTAL = 248;
+export const SECTIONS_ECRANS_VIDES = 230;
 
 /** Section correspondant à un préfixe (`/labs`), ou null. */
 export function sectionParPrefixe(prefixe: string): SectionSommaire | null {

@@ -17,6 +17,14 @@ export interface StaticSeo {
 
 /** Clé = chemin exact (sans query). */
 export const STATIC_SEO: Record<string, StaticSeo> = {
+  "/univers": { title: "Univers automobiles et services internationaux", description: "Explorez les services MKA.P-MS : transactions automobiles, location, entretien, pièces, transport, accompagnement professionnel et assistance." },
+  "/investisseurs/espace-investisseurs": { title: "Espace investisseurs international MKA.P-MS", description: "Découvrez le modèle de collaboration économique temporaire, les univers automobiles, les profils et le parcours de candidature avant étude." },
+  "/investisseurs/objectif-global": { title: "Vision et développement international MKA.P-MS", description: "Explorez les périmètres d’activité, les marchés et les projets de développement de l’écosystème. Les conditions sont étudiées par dossier." },
+  "/garage-plus": { title: "Garage+ Pro : gestion d’atelier automobile", description: "Découvrez les outils professionnels de suivi des interventions, agenda et stock, ainsi que le parcours de candidature du garage. Accès selon validation et services connectés." },
+  "/livraison-vehicule": { title: "Transport de véhicules et convoyage international", description: "Préparez un devis de transport automobile selon les pays, le gabarit et les modes disponibles. Suivi après confirmation du dossier." },
+  "/historique": { title: "Historique du véhicule : dossier et rapport", description: "Identifiez le véhicule par pays, immatriculation ou VIN et préparez une demande de vérification des informations disponibles." },
+  "/marketing": { title: "Marketing et développement professionnel", description: "Découvrez les outils de visibilité, les demandes publicitaires, la fidélité et les parcours professionnels proposés selon leur disponibilité." },
+
   "/aide": {
     title: "Centre d’aide automobile international : assistance, guides et réclamations",
     description: "Trouvez les réponses sur les annonces, locations, garages, pièces, démarches, dépannage, paiements et sécurité. Contactez l’assistance MKA.P-MS et suivez votre dossier.",

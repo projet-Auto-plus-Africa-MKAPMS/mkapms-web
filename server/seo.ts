@@ -14,8 +14,9 @@
 import type { Request, Response } from "express";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "./db.js";
-import { annonces, annoncePhotos, seoPages, garagesPublics, seoBlogArticles } from "./schema.js";
+import { annonces, annoncePhotos, seoPages, garagesPublics, partsCatalog, partsShops } from "./schema.js";
 import { resolveDomain, type DomainKey } from "./domain.js";
+import { PUBLIC_STATIC_PATHS, indexKind, validProgrammaticPage, excludedHtml, isPublicListingReference, NON_PUBLIC_LISTING_REFERENCE_PATTERN } from "./seo-index-policy.js";
 import { STATIC_SEO, breadcrumbSchema, homeSchema } from "./seo-static.js";
 import { reputationJsonLdBlock } from "./reputation-engine/seo.js";
 import { env } from "./env.js";
@@ -234,13 +235,15 @@ function pathFromCanonical(canonical: string): string {
 
 // ─── SEO Annonce ──────────────────────────────────────────────────────────────
 
+const publishedIndexableListing = () => and(eq(annonces.status,"publiee"), sql`coalesce(btrim(${annonces.reference}), '') !~* ${NON_PUBLIC_LISTING_REFERENCE_PATTERN}`);
+
 async function annonceSeoHead(
   id: number,
   baseUrl: string,
   domainKey: DomainKey,
 ): Promise<string | null> {
   const [a] = await db.select().from(annonces).where(eq(annonces.id, id)).limit(1);
-  if (!a || a.status !== "publiee") return null;
+  if (!a || a.status !== "publiee" || !isPublicListingReference(a.reference)) return null;
 
   const photos = await db
     .select()
@@ -402,7 +405,7 @@ async function seoPageHead(path: string, baseUrl: string, domainKey: DomainKey):
   } catch {
     return null;
   }
-  if (!row) return null;
+  if (!row || !validProgrammaticPage(row)) return null;
   const jsonLd: object[] = [];
   if (row.schemaMarkup && typeof row.schemaMarkup === "object") jsonLd.push(row.schemaMarkup as object);
   jsonLd.push(breadcrumbSchema(baseUrl, "/" + slug, row.title));
@@ -410,7 +413,7 @@ async function seoPageHead(path: string, baseUrl: string, domainKey: DomainKey):
     title: row.title.includes("MKA") ? row.title : `${row.title} | ${meta.siteName}`,
     description: row.metaDescription,
     keywords: Array.isArray(row.keywords) ? (row.keywords as string[]).join(", ") : meta.keywords,
-    canonical: row.canonicalUrl || `${baseUrl}/${slug}`,
+    canonical: `${baseUrl}/${slug}`,
     image: row.ogImage || undefined,
     lang: meta.lang,
     jsonLd,
@@ -528,6 +531,7 @@ async function reputationSeoHead(
     return null;
   }
 
+  if (!page.entrees.length || !page.totalAvis) return null;
   const url = `${baseUrl}/avis/${page.univers}`;
   const title = `Avis et notes ${page.libelle} — ${meta.siteName}`;
   const description = page.raison
@@ -629,8 +633,8 @@ async function collectionSeoHead(
   try {
     const where =
       type === "carburant"
-        ? and(eq(annonces.status, "publiee"), sql`${annonces.carburant}::text = ${valeur}`)
-        : and(eq(annonces.status, "publiee"), sql`lower(${annonces.marque}) = lower(${valeur})`);
+        ? and(publishedIndexableListing(), sql`${annonces.carburant}::text = ${valeur}`)
+        : and(publishedIndexableListing(), sql`lower(${annonces.marque}) = lower(${valeur})`);
     rows = await db
       .select({ id: annonces.id, marque: annonces.marque, modele: annonces.modele, updatedAt: annonces.updatedAt })
       .from(annonces)
@@ -748,7 +752,9 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
   const domainKey = resolveDomain(host);
   const meta = DOMAIN_SEO[domainKey];
   const baseUrl = baseUrlFrom(req);
-  const path = req.path;
+  const path = req.path.replace(/\/+$/, "") || "/";
+  const kind = indexKind(path, domainKey, req.originalUrl.split("?")[1] || "");
+  if (kind === "excluded") return excludedHtml(html);
 
   // Meta transversales du domaine (toujours présentes)
   // + balises de vérification de propriété du site (Google, Bing, Yandex,
@@ -767,15 +773,18 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
   // <head> spécifique à la page (title/description/canonical/OG/JSON-LD)
   let pageHead: string | null = null;
   try {
-    const vm = path.match(/\/vehicule\/(\d+)(?:$|[/?])/);
-    if (vm) {
-      pageHead = await annonceSeoHead(Number(vm[1]), baseUrl, domainKey);
+    if (kind === "listing") pageHead = await annonceSeoHead(Number(path.split("/").pop()), baseUrl, domainKey);
+    if (kind === "garage") pageHead = await garageSeoHead(path, baseUrl, domainKey);
+    if (kind === "review") pageHead = await reputationSeoHead(path, baseUrl, domainKey);
+    if (kind === "collection") pageHead = await collectionSeoHead(path, baseUrl, domainKey);
+    if (kind === "programmatic") pageHead = await seoPageHead(path, baseUrl, domainKey);
+    if (kind === "part") {
+      const [part] = await db.select({ nom: partsCatalog.nom, description: partsCatalog.description })
+        .from(partsCatalog).innerJoin(partsShops, eq(partsCatalog.shopId, partsShops.id))
+        .where(and(eq(partsCatalog.id, Number(path.split("/").pop())), eq(partsCatalog.active, true), eq(partsShops.active, true))).limit(1);
+      if (part) pageHead = buildHead({ title: `${part.nom} | ${meta.siteName}`, description: part.description?.slice(0, 300) || part.nom, canonical: baseUrl + path, lang: meta.lang });
     }
-    if (!pageHead) pageHead = await garageSeoHead(path, baseUrl, domainKey);
-    if (!pageHead) pageHead = await reputationSeoHead(path, baseUrl, domainKey);
-    if (!pageHead) pageHead = await collectionSeoHead(path, baseUrl, domainKey);
-    if (!pageHead) pageHead = await seoPageHead(path, baseUrl, domainKey);
-    if (!pageHead) pageHead = staticSeoHead(path, baseUrl, domainKey);
+    if (kind === "static") pageHead = staticSeoHead(path, baseUrl, domainKey);
   } catch {
     pageHead = null;
   }
@@ -793,9 +802,10 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
     return cleaned.replace("<!--SEO-->", `${domainMeta}\n    ${pageHead}`);
   }
 
-  // Pas de page spécifique → au minimum les meta domaine + mots-clés
-  const fallback = `${domainMeta}\n    <meta name="keywords" content="${escapeHtml(meta.keywords)}" />`;
-  return html.replace("<!--SEO-->", fallback);
+  // A verified, explicitly public static route may use the existing template.
+  // Missing, failed or empty data-dependent pages must not become search results.
+  if (kind === "static") return html.replace("<!--SEO-->", domainMeta);
+  return excludedHtml(html);
 }
 
 /**
@@ -803,18 +813,9 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
  * mkapms.pro : on bloque les pages purement B2B pour éviter la duplication.
  */
 export async function robotsTxt(req: Request, res: Response) {
-  const host = hostFrom(req);
-  const domainKey = resolveDomain(host);
   const baseUrl = baseUrlFrom(req);
-
-  let content = `User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n# Réponses utiles (assistants conversationnels / moteurs de recherche): ${baseUrl}/assistants-ia.txt\n`;
-
-  if (domainKey === "pro") {
-    // Sur .pro, on évite l'indexation des pages grand public
-    content += `\nDisallow: /acheter/particulier\nDisallow: /louer/particulier\n`;
-  }
-
-  res.type("text/plain").send(content);
+  // Allow crawling so Google can read noindex. Authorization is enforced separately.
+  res.type("text/plain").send(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
 }
 
 // ─── Sitemap intelligent (index + sitemaps enfants paginés) ────────────────────
@@ -854,7 +855,7 @@ export async function sitemapXml(req: Request, res: Response) {
     const [r] = await db
       .select({ n: sql<number>`count(*)` })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"));
+      .where(publishedIndexableListing());
     nbAnnonces = Number(r?.n ?? 0);
   } catch {
     nbAnnonces = 0;
@@ -877,7 +878,7 @@ export async function sitemapXml(req: Request, res: Response) {
   children.push(`${baseUrl}/sitemap-collections.xml`);
   const nSeoPages = Math.max(1, Math.ceil(nbPages / SITEMAP_PAGE_SIZE));
   for (let i = 1; i <= nSeoPages; i++) children.push(`${baseUrl}/sitemap-pages-${i}.xml`);
-  children.push(`${baseUrl}/sitemap-blog.xml`);
+  // No public article route yet; do not advertise unavailable articles.
 
   const body = children
     .map((loc) => `<sitemap><loc>${escapeHtml(loc)}</loc><lastmod>${now}</lastmod></sitemap>`)
@@ -893,11 +894,9 @@ export async function sitemapXml(req: Request, res: Response) {
 /** Sitemap des pages statiques du domaine + pages publiques curées. */
 export async function sitemapStatic(req: Request, res: Response) {
   const domainKey = resolveDomain(hostFrom(req));
-  const meta = DOMAIN_SEO[domainKey];
   const baseUrl = baseUrlFrom(req);
 
-  const paths = new Set<string>(["/", ...meta.staticPaths, ...Object.keys(STATIC_SEO)]);
-  const urls = [...paths].map((p) =>
+  const urls = [...PUBLIC_STATIC_PATHS].filter(p => indexKind(p, domainKey) === "static").map((p) =>
     xmlUrl(`${baseUrl}${p}`, { changefreq: p === "/" ? "daily" : "weekly", priority: p === "/" ? "1.0" : "0.8" }),
   );
   sendUrlset(res, urls);
@@ -934,7 +933,7 @@ export async function sitemapCollections(req: Request, res: Response) {
     carburants = await db
       .selectDistinct({ valeur: sql<string>`${annonces.carburant}::text` })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"));
+      .where(publishedIndexableListing());
   } catch {
     carburants = [];
   }
@@ -942,7 +941,7 @@ export async function sitemapCollections(req: Request, res: Response) {
     marques = await db
       .selectDistinct({ valeur: annonces.marque })
       .from(annonces)
-      .where(and(eq(annonces.status, "publiee"), isNotNull(annonces.marque)));
+      .where(and(publishedIndexableListing(), isNotNull(annonces.marque)));
   } catch {
     marques = [];
   }
@@ -966,7 +965,7 @@ export async function sitemapAnnonces(req: Request, res: Response) {
     rows = await db
       .select({ id: annonces.id, slug: annonces.slug, updatedAt: annonces.updatedAt })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"))
+      .where(publishedIndexableListing())
       .orderBy(desc(annonces.updatedAt))
       .limit(SITEMAP_PAGE_SIZE)
       .offset((page - 1) * SITEMAP_PAGE_SIZE);
@@ -1002,10 +1001,10 @@ export async function sitemapGarages(req: Request, res: Response) {
 export async function sitemapPages(req: Request, res: Response) {
   const baseUrl = baseUrlFrom(req);
   const page = Math.max(1, Number(req.params.page) || 1);
-  let rows: { slug: string; priority: string; changeFreq: string; updatedAt: Date | null }[] = [];
+  let rows: (typeof seoPages.$inferSelect)[] = [];
   try {
     rows = await db
-      .select({ slug: seoPages.slug, priority: seoPages.priority, changeFreq: seoPages.changeFreq, updatedAt: seoPages.updatedAt })
+      .select()
       .from(seoPages)
       .where(eq(seoPages.indexed, true))
       .limit(SITEMAP_PAGE_SIZE)
@@ -1013,27 +1012,13 @@ export async function sitemapPages(req: Request, res: Response) {
   } catch {
     rows = [];
   }
-  const urls = rows.map((p) =>
+  const urls = rows.filter(validProgrammaticPage).map((p) =>
     xmlUrl(`${baseUrl}/${p.slug}`, { lastmod: p.updatedAt, changefreq: p.changeFreq, priority: p.priority }),
   );
   sendUrlset(res, urls);
 }
 
 /** Sitemap des articles de blog publiés. */
-export async function sitemapBlog(req: Request, res: Response) {
-  const baseUrl = baseUrlFrom(req);
-  let rows: { slug: string; updatedAt: Date | null }[] = [];
-  try {
-    rows = await db
-      .select({ slug: seoBlogArticles.slug, updatedAt: seoBlogArticles.updatedAt })
-      .from(seoBlogArticles)
-      .where(eq(seoBlogArticles.published, true))
-      .limit(SITEMAP_PAGE_SIZE);
-  } catch {
-    rows = [];
-  }
-  const urls = rows.map((a) =>
-    xmlUrl(`${baseUrl}/blog/${a.slug}`, { lastmod: a.updatedAt, changefreq: "monthly", priority: "0.6" }),
-  );
-  sendUrlset(res, urls);
+export async function sitemapBlog(_req: Request, res: Response) {
+  sendUrlset(res, []);
 }

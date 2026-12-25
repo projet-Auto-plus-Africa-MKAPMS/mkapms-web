@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Wrench, Calendar, Package, FileText, Users, Car, Search, Eye,
   ChevronLeft, ClipboardList, ShoppingBag, AlertTriangle, ArrowDown, ArrowUp,
@@ -83,7 +83,8 @@ function NonBranchee({ titre, children }: { titre: string; children: ReactNode }
 
 export default function AtelierPro() {
   const { user } = useAuth();
-  const [tab, setTab] = useState<AtelierTab>("suivi");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<AtelierTab>(() => TABS_ATELIER.find(t => t.id === params.get("onglet"))?.id ?? "suivi");
   const [suiviFilter, setSuiviFilter] = useState<string>("actives");
   const [selection, setSelection] = useState<number | null>(null);
   const [clientQ, setClientQ] = useState("");

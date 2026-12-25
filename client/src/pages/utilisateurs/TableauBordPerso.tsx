@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, BarChart3, Heart, Car, Bell, MessageSquare, Home } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { useNotificationIdentity } from "../../lib/notificationIdentity";
 
 /* ══════════════════════════════════════════════════════════════════════════
    TABLEAU DE BORD PERSONNEL (/utilisateurs/tableau-de-bord)
@@ -11,14 +12,15 @@ import { trpc } from "../../lib/trpc";
 export default function TableauBordPerso() {
   const favoris = trpc.favoris.mine.useQuery();
   const annonces = trpc.annonces.mine.useQuery();
-  const notifs = trpc.notifications.unreadCount.useQuery();
+  const { sessionUserId } = useNotificationIdentity();
+  const notifs = trpc.notifications.unreadCount.useQuery({ sessionUserId: sessionUserId ?? undefined }, {enabled:sessionUserId!==null,staleTime:0,gcTime:0});
   const messages = trpc.messages.unreadCount.useQuery();
   const reservations = trpc.reservations.mine.useQuery();
 
   const cartes = [
     { icon: Heart, label: "Favoris", value: favoris.data?.length, lien: "/utilisateurs/centre-favoris-utilisateur" },
     { icon: Car, label: "Mes véhicules", value: annonces.data?.length, lien: "/utilisateurs/mes-vehicules" },
-    { icon: Bell, label: "Notifications non lues", value: notifs.data, lien: "/notifications" },
+    { icon: Bell, label: "Notifications non lues", value: sessionUserId !== null ? notifs.data : undefined, lien: "/notifications" },
     { icon: MessageSquare, label: "Messages non lus", value: messages.data, lien: "/utilisateurs/messagerie-globale" },
     { icon: Home, label: "Réservations", value: reservations.data?.length, lien: "/utilisateurs/historique-locations" },
   ];

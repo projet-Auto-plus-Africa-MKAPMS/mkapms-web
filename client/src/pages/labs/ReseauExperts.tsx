@@ -1,10 +1,22 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft, Users } from "lucide-react";
-export default function ReseauExperts() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/labs" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> MKA.P-MS</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Users size={20} className="text-[#D4AF37]" /> Réseau experts</h1></div>
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4"><p className="text-sm text-[#6B7280] text-center">Module Réseau experts</p></div>
+import { ArrowRight, ChevronLeft, ClipboardCheck, FileText, Globe2, MapPin, Search, ShieldCheck } from "lucide-react";
+import LabsServiceRequest from "../../components/LabsServiceRequest";
+
+const specialties=[{title:"Inspection avant achat",detail:"État du véhicule, points à examiner et documents disponibles.",icon:Search},{title:"Constat et état technique",detail:"Nature de l’intervention, symptômes et éléments à contrôler.",icon:ClipboardCheck},{title:"Évaluation et rapport",detail:"Objet du rapport, état observé et destination professionnelle.",icon:FileText},{title:"Périmètre et qualifications",detail:"Compétences, indépendance et autorisations selon le pays.",icon:ShieldCheck}];
+export function ExpertNetwork({global=false}:{global?:boolean}) {
+  return <div className="min-h-screen bg-[#F5F3EF] pb-24 text-[#102A43]" data-testid="expert-network">
+    <section className="relative overflow-hidden bg-[#102A43] text-white px-4 py-5 md:py-9"><div className="absolute inset-0 bg-[url('/images/services/diagnostic.jpg')] bg-cover bg-center opacity-30" aria-hidden="true"/><div className="absolute inset-0 bg-gradient-to-r from-[#081C31] via-[#081C31]/85 to-[#081C31]/45" aria-hidden="true"/><div className="relative mx-auto max-w-5xl">
+      <Link to="/labs" className="inline-flex items-center gap-1 text-xs font-bold text-white/85"><ChevronLeft size={16}/> Univers et innovations</Link>
+      <p className="mt-3 flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-[#F4D35E]"><Globe2 size={16}/> Expertise automobile internationale</p>
+      <h1 className="mt-1.5 text-2xl font-black md:text-4xl">{global?"Réseau mondial d’experts":"Réseau d’experts automobiles"}</h1><p className="mt-2 max-w-xl text-xs md:text-sm text-white/90">Préparez vos demandes d’évaluation, d’inspection et de constat technique. Le territoire et les compétences requises déterminent l’examen de chaque dossier.</p>
+      <div className="mt-4 flex flex-wrap gap-2"><a href="#demande" className="rounded-lg bg-[#D4AF37] py-3 px-4 text-xs font-black text-[#102A43]">Déposer une demande</a><Link to="/partenaires/inscription-partenaire?profil=expert-auto" className="rounded-lg border border-white/40 py-3 px-4 text-xs font-bold">Candidater comme expert</Link></div>
+    </div></section>
+    <div className="mx-auto max-w-5xl px-3 md:px-5 pt-4 space-y-4 md:space-y-6">
+      <section><h2 className="text-lg font-black">Prestations à étudier</h2><div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-4">{specialties.map(s=>{const Icon=s.icon;return <article key={s.title} className="min-w-0 rounded-xl bg-white border border-slate-200 p-3"><Icon className="text-[#0B6B8F]" size={22}/><h3 className="mt-2 text-sm font-black leading-snug">{s.title}</h3><p className="mt-1 text-xs leading-relaxed text-slate-600">{s.detail}</p></article>;})}</div></section>
+      <section className="rounded-xl bg-[#E7F5F6] p-3 flex items-start gap-2"><MapPin className="shrink-0 text-[#0B6B8F]" size={20}/><div><h2 className="text-sm font-bold">Demandes ouvertes à l’étude internationale</h2><p className="text-xs leading-relaxed mt-1 text-slate-700">Le réseau est en développement. Aucun annuaire d’experts disponibles ni créneau n’est affiché sans vérification ; le dépôt d’un dossier ne garantit pas l’attribution d’une mission ou un tarif.</p></div></section>
+      <LabsServiceRequest service={global?"Réseau mondial d’experts":"Réseau d’experts automobiles"} topic="garage" intentions={["Inspection avant achat","Évaluation de véhicule","Constat d’état","Expertise technique","Rapport professionnel","Autre besoin d’expertise"]} placeholder="Décrivez le véhicule, le type d’expertise, le lieu et votre besoin. N’envoyez aucun justificatif confidentiel ici."/>
+      <section className="grid gap-3 md:grid-cols-2"><article className="overflow-hidden rounded-xl border border-slate-200 bg-white"><img src="/b2b-pro/garage.webp" alt="Illustration d’un atelier automobile" loading="lazy" className="h-28 w-full object-cover"/><div className="p-3"><h2 className="font-black">Professionnels de l’expertise</h2><p className="mt-1 text-xs text-slate-600">Déclarez vos qualifications, vos méthodes, vos spécialités et les territoires couverts.</p><Link to="/partenaires/inscription-partenaire?profil=expert-auto" className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-[#0B6B8F]">Présenter mon activité <ArrowRight size={16}/></Link></div></article><article className="rounded-xl border border-slate-200 bg-white p-3"><h2 className="font-black">Services complémentaires</h2><p className="mt-2 text-xs text-slate-600">Consultez les services existants pour compléter votre dossier, distincts d’une expertise indépendante.</p><div className="mt-3 grid gap-2 text-sm font-bold text-[#0B6B8F]"><Link to="/historique">Historique du véhicule →</Link><Link to="/garage/controle-technique#ct-annuaire">Contrôle technique →</Link><Link to="/garage/diagnostic-garage">Diagnostic d’un véhicule →</Link></div></article></section>
     </div>
-  );
+  </div>;
 }
+export default function ReseauExperts(){return <ExpertNetwork/>;}

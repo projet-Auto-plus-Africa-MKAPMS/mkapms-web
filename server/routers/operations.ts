@@ -678,7 +678,7 @@ export const loyaltyRouter = router({
       .limit(20);
     // Points manquants pour le palier suivant.
     const next = LOYALTY_TIERS.find((t) => t.min > points);
-    return { points, tier, nextTier: next?.tier ?? null, pointsToNext: next ? next.min - points : 0, transactions: tx };
+    return { userId: ctx.user.uid, points, tier, nextTier: next?.tier ?? null, pointsToNext: next ? next.min - points : 0, transactions: tx };
   }),
 
   // Attribution manuelle (Direction) — bonus, geste commercial…

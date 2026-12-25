@@ -5,12 +5,22 @@ import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifications, savedSearches } from "../schema.js";
 
+// Le paramètre d'identité distingue les caches du client ; il n’accorde
+// aucun droit et ne remplace jamais l’identité authentifiée côté serveur.
+const sessionUserIdSchema = z.number().int().positive().optional();
+function verifierSessionNotification(uid: number, sessionUserId?: number) {
+  if (sessionUserId !== undefined && sessionUserId !== uid) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "La session de notification ne correspond pas au compte connecté." });
+  }
+}
+
 // Notifications utilisateur (transverse, base unique). Alimentées par les alertes
 // de recherche sauvegardée, réservations, messages, validations, etc.
 export const notificationsRouter = router({
   list: protectedProcedure
-    .input(z.object({ limit: z.number().min(1).max(100).default(30) }).optional())
+    .input(z.object({ limit: z.number().min(1).max(100).default(30), sessionUserId: sessionUserIdSchema }).optional())
     .query(async ({ ctx, input }) => {
+      verifierSessionNotification(ctx.user.uid, input?.sessionUserId);
       return db
         .select()
         .from(notifications)
@@ -19,7 +29,10 @@ export const notificationsRouter = router({
         .limit(input?.limit ?? 30);
     }),
 
-  unreadCount: protectedProcedure.query(async ({ ctx }) => {
+  unreadCount: protectedProcedure
+    .input(z.object({ sessionUserId: sessionUserIdSchema }).optional())
+    .query(async ({ ctx, input }) => {
+    verifierSessionNotification(ctx.user.uid, input?.sessionUserId);
     const [r] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(notifications)
@@ -28,8 +41,9 @@ export const notificationsRouter = router({
   }),
 
   markRead: protectedProcedure
-    .input(z.object({ id: z.number() }))
+    .input(z.object({ id: z.number(), sessionUserId: sessionUserIdSchema }))
     .mutation(async ({ ctx, input }) => {
+      verifierSessionNotification(ctx.user.uid, input.sessionUserId);
       await db
         .update(notifications)
         .set({ read: true })
@@ -37,7 +51,10 @@ export const notificationsRouter = router({
       return { ok: true };
     }),
 
-  markAllRead: protectedProcedure.mutation(async ({ ctx }) => {
+  markAllRead: protectedProcedure
+    .input(z.object({ sessionUserId: sessionUserIdSchema }).optional())
+    .mutation(async ({ ctx, input }) => {
+    verifierSessionNotification(ctx.user.uid, input?.sessionUserId);
     await db
       .update(notifications)
       .set({ read: true })

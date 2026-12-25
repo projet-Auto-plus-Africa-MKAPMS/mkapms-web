@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { usePrivateRewards } from "../lib/privateRewards";
+import { useAuth } from "../lib/auth";
+import MetaSEO from "../components/MetaSEO";
 import {
   ChevronLeft, Star, Award, Gift, Shield, TrendingUp,
   ChevronRight, CheckCircle, AlertTriangle, Lock, Users,
@@ -12,16 +15,14 @@ import {
    MKA.P-MS REWARDS — SYSTEME DE FIDELITE OFFICIEL V1
    ═══════════════════════════════════════════════════════════ */
 
-type RewardsTab = "accueil" | "gagner" | "depenser" | "niveaux" | "historique" | "regles";
-
+type RewardsTab = "historique" | "gagner" | "depenser" | "niveaux" | "regles";
 const NIVEAUX = [
-  { id: "bronze", label: "Bronze", min: 0, max: 999, color: "from-amber-700 to-amber-900", textColor: "text-amber-700", bgColor: "bg-amber-700", icon: Medal, desc: "Nouveau membre" },
-  { id: "argent", label: "Argent", min: 1000, max: 4999, color: "from-slate-400 to-slate-600", textColor: "text-slate-500", bgColor: "bg-slate-500", icon: Shield, desc: "Membre actif" },
-  { id: "or", label: "Or", min: 5000, max: 14999, color: "from-[#D4AF37] to-[#B8960C]", textColor: "text-[#D4AF37]", bgColor: "bg-[#D4AF37]", icon: Star, desc: "Membre fidele" },
-  { id: "platine", label: "Platine", min: 15000, max: 49999, color: "from-purple-500 to-purple-800", textColor: "text-purple-500", bgColor: "bg-purple-600", icon: Crown, desc: "Membre premium" },
-  { id: "diamant", label: "Diamant", min: 50000, max: Infinity, color: "from-cyan-400 to-blue-600", textColor: "text-cyan-500", bgColor: "bg-cyan-500", icon: Diamond, desc: "Membre elite" },
-];
-
+  { id: "bronze", label: "Bronze", min: 0 },
+  { id: "silver", label: "Argent", min: 500 },
+  { id: "gold", label: "Or", min: 2000 },
+  { id: "platinum", label: "Platine", min: 6000 },
+  { id: "elite", label: "Élite", min: 15000 },
+] as const;
 interface PointAction {
   action: string;
   points: number;
@@ -87,357 +88,51 @@ const REGLES_ANTI_ABUS = [
   { regle: "Manipulation du systeme de parrainage", consequence: "Suspension du compte", icon: AlertTriangle },
 ];
 
-const HISTORIQUE_DEMO = [
-  { date: "09/06/2026", action: "Annonce vendue via MKA.P-MS", points: 500, type: "gain" as const },
-  { date: "08/06/2026", action: "Avis valide", points: 30, type: "gain" as const },
-  { date: "07/06/2026", action: "Boost 7 jours utilise", points: -2000, type: "depense" as const },
-  { date: "05/06/2026", action: "Facture reglee (garage)", points: 100, type: "gain" as const },
-  { date: "03/06/2026", action: "Annonce active 30 jours", points: 50, type: "gain" as const },
-  { date: "01/06/2026", action: "Achat confirme", points: 300, type: "gain" as const },
-  { date: "28/05/2026", action: "Photo ajoutee (avis)", points: 20, type: "gain" as const },
-  { date: "25/05/2026", action: "1 photo supplementaire utilisee", points: -500, type: "depense" as const },
-  { date: "20/05/2026", action: "Inscription filleul validee", points: 200, type: "gain" as const },
-  { date: "15/05/2026", action: "Location realisee", points: 100, type: "gain" as const },
+const REASONS: Record<string,string> = {
+  paiement: "Paiement enregistré", avis_depose: "Avis déposé", avis_utile_5_votes: "Avis jugé utile",
+  avis_plateforme: "Avis sur la plateforme", faux_avis_detecte: "Correction liée à un avis",
+  avis_conteste_accepte: "Correction d'un avis contesté",
+};
+const TABS: {id:RewardsTab; label:string; icon:typeof Star}[] = [
+  {id:"historique", label:"Mes opérations", icon:History},
+  {id:"gagner", label:"Acquisition", icon:TrendingUp},
+  {id:"depenser", label:"Avantages", icon:Gift},
+  {id:"niveaux", label:"Niveaux", icon:Award},
+  {id:"regles", label:"Règles", icon:Shield},
 ];
 
 export default function Rewards() {
-  const [activeTab, setActiveTab] = useState<RewardsTab>("accueil");
-  const [openCategory, setOpenCategory] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
-
-  const userPoints = 3250;
-  const currentLevel = NIVEAUX.find((n) => userPoints >= n.min && userPoints <= n.max) || NIVEAUX[0];
-  const nextLevel = NIVEAUX[NIVEAUX.indexOf(currentLevel) + 1];
-  const progressToNext = nextLevel ? Math.round(((userPoints - currentLevel.min) / (nextLevel.min - currentLevel.min)) * 100) : 100;
-
-  const categories = [...new Set(ACTIONS_GAGNER.map((a) => a.categorie))];
-
-  const TABS: { id: RewardsTab; label: string; icon: typeof Star }[] = [
-    { id: "accueil", label: "Accueil", icon: HomeIcon },
-    { id: "gagner", label: "Gagner", icon: TrendingUp },
-    { id: "depenser", label: "Depenser", icon: Gift },
-    { id: "niveaux", label: "Niveaux", icon: Award },
-    { id: "historique", label: "Historique", icon: History },
-    { id: "regles", label: "Regles", icon: Shield },
-  ];
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      {/* Header */}
-      <div className="bg-gradient-to-r from-[#111] to-[#1a1a2e] px-4 pt-6 pb-5">
-        <Link to="/" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Accueil</Link>
-        <div className="flex items-center gap-3">
-          <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${currentLevel.color}`}>
-            <currentLevel.icon size={24} className="text-white" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black text-white">MKA.P-MS REWARDS</h1>
-            <p className="text-xs text-white/50">Systeme de fidelite officiel</p>
-          </div>
-        </div>
-
-        {/* Points summary */}
-        <div className="mt-4 rounded-2xl bg-white/5 border border-white/10 p-4">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <p className="text-3xl font-black text-[#D4AF37]">{userPoints.toLocaleString("fr-FR")}</p>
-              <p className="text-xs text-white/40">Points MKA disponibles</p>
-            </div>
-            <div className="text-right">
-              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${currentLevel.bgColor} text-white`}>
-                <currentLevel.icon size={12} /> {currentLevel.label}
-              </span>
-              {nextLevel && (
-                <p className="text-[10px] text-white/30 mt-1">{nextLevel.min - userPoints} pts pour {nextLevel.label}</p>
-              )}
-            </div>
-          </div>
-          {nextLevel && (
-            <div className="w-full rounded-full bg-white/10 h-2">
-              <div className={`h-2 rounded-full bg-gradient-to-r ${currentLevel.color}`} style={{ width: `${progressToNext}%` }} />
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="px-4 mt-4 flex gap-2 overflow-x-auto pb-2">
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)}
-            className={`shrink-0 rounded-full px-4 py-2 text-[10px] font-bold transition flex items-center gap-1.5 ${activeTab === t.id ? "bg-[#D4AF37] text-white" : "bg-white border border-[#E5E7EB] text-slate-600"}`}>
-            <t.icon size={12} /> {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="px-4 mt-4 space-y-4">
-
-        {/* ═══ ACCUEIL ═══ */}
-        {activeTab === "accueil" && (<>
-          {/* Quick stats */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-center">
-              <p className="text-lg font-black text-[#D4AF37]">{HISTORIQUE_DEMO.filter((h) => h.type === "gain").reduce((s, h) => s + h.points, 0).toLocaleString("fr-FR")}</p>
-              <p className="text-[9px] text-slate-400">Points gagnes</p>
-            </div>
-            <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-center">
-              <p className="text-lg font-black text-red-500">{Math.abs(HISTORIQUE_DEMO.filter((h) => h.type === "depense").reduce((s, h) => s + h.points, 0)).toLocaleString("fr-FR")}</p>
-              <p className="text-[9px] text-slate-400">Points utilises</p>
-            </div>
-            <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-center">
-              <p className="text-lg font-black text-[#111]">{currentLevel.label}</p>
-              <p className="text-[9px] text-slate-400">Niveau actuel</p>
-            </div>
-          </div>
-
-          {/* Comment gagner */}
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-            <h3 className="text-sm font-bold text-[#111] mb-3 flex items-center gap-2"><TrendingUp size={16} className="text-[#D4AF37]" /> Comment gagner des points</h3>
-            <div className="space-y-2">
-              {[
-                { label: "Vendez un vehicule via MKA.P-MS", pts: "+500 pts", icon: Car },
-                { label: "Achetez un vehicule", pts: "+300 pts", icon: ShoppingBag },
-                { label: "Parrainez un ami", pts: "+200 pts", icon: UserPlus },
-                { label: "Laissez un avis", pts: "+30 pts", icon: MessageSquare },
-              ].map((a) => (
-                <button key={a.label} onClick={() => setActiveTab("gagner")} className="w-full flex items-center gap-3 rounded-lg bg-[#F5F3EF] p-3 text-left hover:bg-[#D4AF37]/10 transition">
-                  <a.icon size={16} className="text-[#D4AF37] shrink-0" />
-                  <span className="flex-1 text-xs text-[#111]">{a.label}</span>
-                  <span className="text-xs font-bold text-[#D4AF37]">{a.pts}</span>
-                  <ChevronRight size={12} className="text-slate-400" />
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Recompenses disponibles */}
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-            <h3 className="text-sm font-bold text-[#111] mb-3 flex items-center gap-2"><Gift size={16} className="text-[#D4AF37]" /> Recompenses disponibles</h3>
-            <div className="space-y-2">
-              {RECOMPENSES.filter((r) => r.points <= userPoints).map((r) => (
-                <button key={r.recompense} onClick={() => { setActiveTab("depenser"); }} className="w-full flex items-center gap-3 rounded-lg bg-green-50 border border-green-200 p-3 text-left hover:bg-green-100 transition">
-                  <r.icon size={16} className="text-green-600 shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-[#111]">{r.recompense}</p>
-                    <p className="text-[10px] text-slate-400">{r.points} pts</p>
-                  </div>
-                  <CheckCircle size={14} className="text-green-500" />
-                </button>
-              ))}
-              {RECOMPENSES.filter((r) => r.points <= userPoints).length === 0 && (
-                <p className="text-xs text-slate-400 text-center py-3">Continuez a accumuler des points !</p>
-              )}
-            </div>
-          </div>
-
-          {/* Activite recente */}
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-            <h3 className="text-sm font-bold text-[#111] mb-3 flex items-center gap-2"><History size={16} className="text-[#D4AF37]" /> Activite recente</h3>
-            {HISTORIQUE_DEMO.slice(0, 5).map((h, i) => (
-              <div key={i} className="flex items-center gap-3 py-2 border-b border-[#F5F3EF] last:border-0">
-                <span className="text-[10px] text-slate-400 w-20 shrink-0">{h.date}</span>
-                <span className="flex-1 text-xs text-[#111]">{h.action}</span>
-                <span className={`text-xs font-bold ${h.type === "gain" ? "text-green-600" : "text-red-500"}`}>{h.type === "gain" ? "+" : ""}{h.points}</span>
-              </div>
-            ))}
-            <button onClick={() => setActiveTab("historique")} className="mt-2 w-full rounded-lg bg-[#F5F3EF] py-2 text-xs font-bold text-[#D4AF37] text-center">Voir tout l'historique</button>
-          </div>
-        </>)}
-
-        {/* ═══ GAGNER DES POINTS ═══ */}
-        {activeTab === "gagner" && (<>
-          <div className="rounded-xl bg-gradient-to-r from-[#111] to-[#1a1a2e] p-4 text-center">
-            <TrendingUp size={28} className="text-[#D4AF37] mx-auto mb-2" />
-            <h2 className="text-lg font-black text-white">Gagnez des Points MKA</h2>
-            <p className="text-xs text-white/50 mt-1">Chaque action validee rapporte des points</p>
-          </div>
-
-          {categories.map((cat) => {
-            const actions = ACTIONS_GAGNER.filter((a) => a.categorie === cat);
-            const isOpen = openCategory === cat;
-            const CatIcon = actions[0].icon;
-            return (
-              <div key={cat} className="rounded-xl bg-white border border-[#E5E7EB] overflow-hidden">
-                <button onClick={() => setOpenCategory(isOpen ? null : cat)} className="w-full flex items-center gap-3 p-4 text-left">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D4AF37]/10">
-                    <CatIcon size={18} className="text-[#D4AF37]" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-[#111]">{cat}</p>
-                    <p className="text-[10px] text-slate-400">{actions.length} actions · Jusqu'a +{Math.max(...actions.map((a) => a.points))} pts</p>
-                  </div>
-                  <ChevronRight size={14} className={`text-slate-400 transition ${isOpen ? "rotate-90" : ""}`} />
-                </button>
-                {isOpen && (
-                  <div className="border-t border-[#E5E7EB] px-4 pb-3 space-y-1">
-                    {actions.map((a) => (
-                      <div key={a.action} className="flex items-center gap-3 py-2 border-b border-[#F5F3EF] last:border-0">
-                        <span className="flex-1 text-xs text-[#111]">{a.action}</span>
-                        <span className={`text-xs font-bold ${a.points > 0 ? "text-[#D4AF37]" : "text-slate-400"}`}>{a.points > 0 ? `+${a.points}` : "0"} pts</span>
-                      </div>
-                    ))}
-                    {actions.some((a) => a.condition) && (
-                      <div className="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2">
-                        <p className="text-[10px] text-amber-700 flex items-start gap-1"><Info size={10} className="mt-0.5 shrink-0" /> {actions.find((a) => a.condition)?.condition}</p>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </>)}
-
-        {/* ═══ DEPENSER DES POINTS ═══ */}
-        {activeTab === "depenser" && (<>
-          <div className="rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B8960C] p-4 text-center">
-            <Gift size={28} className="text-white mx-auto mb-2" />
-            <h2 className="text-lg font-black text-white">Utilisez vos Points MKA</h2>
-            <p className="text-xs text-white/70 mt-1">Solde actuel : {userPoints.toLocaleString("fr-FR")} points</p>
-          </div>
-
-          {RECOMPENSES.map((r) => {
-            const canAfford = userPoints >= r.points;
-            return (
-              <div key={r.recompense} className={`rounded-xl bg-white border p-4 ${canAfford ? "border-green-300" : "border-[#E5E7EB]"}`}>
-                <div className="flex items-start gap-3">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${canAfford ? "bg-green-100" : "bg-slate-100"}`}>
-                    <r.icon size={18} className={canAfford ? "text-green-600" : "text-slate-400"} />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-bold text-[#111]">{r.recompense}</p>
-                    <p className="text-[10px] text-slate-400">{r.desc}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className={`text-sm font-black ${canAfford ? "text-[#D4AF37]" : "text-slate-400"}`}>{r.points.toLocaleString("fr-FR")} pts</p>
-                  </div>
-                </div>
-                <button
-                  disabled={!canAfford}
-                  onClick={() => showToast(`Recompense "${r.recompense}" utilisee ! ${r.points} points deduits.`)}
-                  className={`mt-3 w-full rounded-lg py-2.5 text-xs font-bold transition ${canAfford ? "bg-[#D4AF37] text-white hover:bg-[#c9a430]" : "bg-slate-100 text-slate-400 cursor-not-allowed"}`}
-                >
-                  {canAfford ? "Utiliser cette recompense" : `${(r.points - userPoints).toLocaleString("fr-FR")} pts manquants`}
-                </button>
-              </div>
-            );
-          })}
-        </>)}
-
-        {/* ═══ NIVEAUX ═══ */}
-        {activeTab === "niveaux" && (<>
-          <div className="rounded-xl bg-gradient-to-r from-[#111] to-[#1a1a2e] p-4 text-center">
-            <Award size={28} className="text-[#D4AF37] mx-auto mb-2" />
-            <h2 className="text-lg font-black text-white">Niveaux Utilisateurs</h2>
-            <p className="text-xs text-white/50 mt-1">Badge special visible sur votre profil</p>
-          </div>
-
-          {NIVEAUX.map((n) => {
-            const isCurrentLevel = n.id === currentLevel.id;
-            const isReached = userPoints >= n.min;
-            return (
-              <div key={n.id} className={`rounded-xl border p-4 ${isCurrentLevel ? "bg-gradient-to-r from-[#D4AF37]/10 to-[#D4AF37]/5 border-[#D4AF37]" : isReached ? "bg-white border-green-200" : "bg-white border-[#E5E7EB]"}`}>
-                <div className="flex items-center gap-3">
-                  <div className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${n.color}`}>
-                    <n.icon size={22} className="text-white" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-bold text-[#111]">{n.label}</p>
-                      {isCurrentLevel && <span className="rounded-full bg-[#D4AF37] px-2 py-0.5 text-[8px] font-bold text-white">ACTUEL</span>}
-                      {isReached && !isCurrentLevel && <CheckCircle size={14} className="text-green-500" />}
-                      {!isReached && <Lock size={14} className="text-slate-300" />}
-                    </div>
-                    <p className="text-[10px] text-slate-400">{n.desc}</p>
-                    <p className="text-xs text-slate-500 mt-0.5">{n.min.toLocaleString("fr-FR")} — {n.max === Infinity ? "+" : n.max.toLocaleString("fr-FR")} points</p>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </>)}
-
-        {/* ═══ HISTORIQUE ═══ */}
-        {activeTab === "historique" && (<>
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-            <h3 className="text-sm font-bold text-[#111] mb-3 flex items-center gap-2"><History size={16} className="text-[#D4AF37]" /> Historique complet</h3>
-            <div className="space-y-1">
-              {HISTORIQUE_DEMO.map((h, i) => (
-                <div key={i} className={`flex items-center gap-3 py-2.5 px-2 rounded-lg ${h.type === "gain" ? "bg-green-50/50" : "bg-red-50/50"} border-b border-[#F5F3EF] last:border-0`}>
-                  <div className={`flex h-8 w-8 items-center justify-center rounded-lg ${h.type === "gain" ? "bg-green-100" : "bg-red-100"}`}>
-                    {h.type === "gain" ? <TrendingUp size={14} className="text-green-600" /> : <Gift size={14} className="text-red-500" />}
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-xs font-bold text-[#111]">{h.action}</p>
-                    <p className="text-[10px] text-slate-400">{h.date}</p>
-                  </div>
-                  <span className={`text-sm font-black ${h.type === "gain" ? "text-green-600" : "text-red-500"}`}>{h.type === "gain" ? "+" : ""}{h.points.toLocaleString("fr-FR")}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Totaux */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-green-50 border border-green-200 p-3 text-center">
-              <p className="text-lg font-black text-green-600">+{HISTORIQUE_DEMO.filter((h) => h.type === "gain").reduce((s, h) => s + h.points, 0).toLocaleString("fr-FR")}</p>
-              <p className="text-[10px] text-green-700">Total gagne</p>
-            </div>
-            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-center">
-              <p className="text-lg font-black text-red-500">{HISTORIQUE_DEMO.filter((h) => h.type === "depense").reduce((s, h) => s + h.points, 0).toLocaleString("fr-FR")}</p>
-              <p className="text-[10px] text-red-700">Total utilise</p>
-            </div>
-          </div>
-        </>)}
-
-        {/* ═══ REGLES ANTI-ABUS ═══ */}
-        {activeTab === "regles" && (<>
-          <div className="rounded-xl bg-gradient-to-r from-red-600 to-red-800 p-4 text-center">
-            <Shield size={28} className="text-white mx-auto mb-2" />
-            <h2 className="text-lg font-black text-white">Regles Anti-Abus</h2>
-            <p className="text-xs text-white/70 mt-1">Toutes les recompenses sont verifiees automatiquement</p>
-          </div>
-
-          {REGLES_ANTI_ABUS.map((r) => (
-            <div key={r.regle} className="rounded-xl bg-white border border-red-200 p-4">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 shrink-0">
-                  <r.icon size={18} className="text-red-500" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-[#111]">{r.regle}</p>
-                  <p className="text-xs text-red-600 mt-1 font-semibold">{r.consequence}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-
-          <div className="rounded-xl bg-amber-50 border border-amber-200 p-4">
-            <h4 className="text-sm font-bold text-amber-800 mb-2 flex items-center gap-2"><Info size={14} /> Important</h4>
-            <ul className="space-y-1.5 text-xs text-amber-700">
-              <li className="flex items-start gap-2"><CheckCircle size={10} className="mt-0.5 shrink-0 text-amber-500" /> Le systeme recompense les utilisateurs fideles et actifs.</li>
-              <li className="flex items-start gap-2"><CheckCircle size={10} className="mt-0.5 shrink-0 text-amber-500" /> Les particuliers peuvent financer leurs services grace a leur activite.</li>
-              <li className="flex items-start gap-2"><CheckCircle size={10} className="mt-0.5 shrink-0 text-amber-500" /> Les professionnels reduisent leurs couts grace a leur engagement.</li>
-              <li className="flex items-start gap-2"><CheckCircle size={10} className="mt-0.5 shrink-0 text-amber-500" /> Le systeme reste rentable pour MKA.P-MS.</li>
-              <li className="flex items-start gap-2"><CheckCircle size={10} className="mt-0.5 shrink-0 text-amber-500" /> Toute tentative de fraude entraine une suspension immediate.</li>
-            </ul>
-          </div>
-        </>)}
-
-      </div>
-
-      {/* Toast notification */}
-      {toast && (
-        <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 max-w-sm w-[90%]">
-          <div className="rounded-xl bg-[#111] px-4 py-3 text-xs font-bold text-white shadow-xl flex items-center gap-2">
-            <CheckCircle size={14} className="text-green-400 shrink-0" />
-            <span>{toast}</span>
-            <button onClick={() => setToast(null)} className="ml-auto text-white/40 hover:text-white">&times;</button>
-          </div>
-        </div>
-      )}
+  const { user, isSessionLoading } = useAuth();
+  const loyalty = usePrivateRewards();
+  const [activeTab, setActiveTab] = useState<RewardsTab>("historique");
+  const account = loyalty.data;
+  const level = NIVEAUX.find(n=>n.id===account?.tier);
+  const next = NIVEAUX.find(n=>n.id===account?.nextTier);
+  const catalogueCategories = [...new Set(ACTIONS_GAGNER.map(a=>a.categorie))];
+  const known = !isSessionLoading && !!user && loyalty.isSuccess && !!account;
+  return <div className="min-h-screen bg-[#f7f8fa] pb-20 text-slate-900">
+    <MetaSEO title="Programme fidélité Rewards" description="Consultez votre solde MKA et le détail des points enregistrés." url="https://www.mkapms.site/rewards" />
+    <header className="bg-[#0b2037] text-white"><div className="mx-auto max-w-5xl px-4 py-5 sm:px-7 sm:py-8">
+      <Link to="/marketing" className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-slate-200"><ChevronLeft size={16}/> Marketing</Link>
+      <div className="grid items-center gap-4 py-4 sm:grid-cols-[1.05fr_.95fr]"><div>
+        <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#f3d086]"><Award size={19}/> Fidélité · Compte personnel</p>
+        <h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">MKA.P-MS Rewards</h1>
+        <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-200">Retrouvez les points effectivement enregistrés, votre niveau et les mouvements de votre compte. Le solde n'est pas une valeur monétaire.</p>
+      </div><div className="rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 sm:p-5">
+        {isSessionLoading || (user&&loyalty.isLoading) ? <p role="status">Chargement du solde…</p> : !user ? <><p className="font-bold">Accéder à mes points</p><p className="mt-2 text-sm text-slate-200">Connectez-vous pour consulter vos opérations et votre niveau.</p><Link to="/connexion?next=%2Frewards" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#edc978] px-4 py-2 text-sm font-bold text-[#0b2037]">Se connecter <ChevronRight size={17}/></Link></> : loyalty.isError || !account ? <><p role="alert" className="text-sm">Le solde est momentanément indisponible.</p><button type="button" className="mt-3 font-bold underline" onClick={()=>loyalty.refetch()}>Réessayer</button></> : <><p className="text-xs font-bold text-slate-200">Points enregistrés</p><p className="mt-1 break-all text-3xl font-black text-[#f3d086]">{account.points.toLocaleString("fr-FR")}</p><p className="mt-2 text-sm font-semibold">Niveau : {level?.label ?? account.tier}</p>{next&&<p className="mt-1 text-sm text-slate-200">{account.pointsToNext.toLocaleString("fr-FR")} points avant le niveau {next.label}.</p>}</>}
+      </div></div>
+    </div></header>
+    <div className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-7 sm:py-9">
+      <nav className="flex gap-2 overflow-x-auto pb-2" aria-label="Programme fidélité">{TABS.map(({id,label,icon:Icon})=><button key={id} type="button" aria-pressed={activeTab===id} onClick={()=>setActiveTab(id)} className={"inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-bold "+(activeTab===id?"border-[#0b2037] bg-[#0b2037] text-white":"border-slate-200 bg-white text-slate-700")}><Icon size={17}/>{label}</button>)}</nav>
+      {activeTab==="historique"&&<section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <h2 className="text-xl font-black">Dernières opérations</h2><p className="mt-2 text-sm text-slate-600">Jusqu'aux 20 mouvements les plus récents, tels qu'enregistrés par le moteur de fidélité.</p>
+        {!known?<p className="mt-4 text-sm text-slate-700">{user?"Le solde et l'historique seront affichés lorsque la lecture de votre compte sera disponible.":"Connectez-vous pour consulter vos données."}</p>:account.transactions.length===0?<p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">Aucun mouvement enregistré sur votre compte.</p>:<div className="mt-4 divide-y divide-slate-100">{account.transactions.map(t=><div key={t.id} className="flex items-start justify-between gap-3 py-3"><div className="min-w-0"><p className="break-words text-sm font-bold">{REASONS[t.reason]??t.reason}</p><p className="mt-1 text-xs text-slate-500">{new Date(t.createdAt).toLocaleDateString("fr-FR")}</p></div><p className={"shrink-0 text-sm font-black "+(t.points>=0?"text-green-700":"text-red-700")}>{t.points>=0?"+":""}{t.points.toLocaleString("fr-FR")}</p></div>)}</div>}
+      </section>}
+      {activeTab==="gagner"&&<section className="space-y-3"><div className="rounded-xl bg-[#e6edf2] p-4"><h2 className="text-xl font-black">Acquisition de points</h2><p className="mt-2 text-sm leading-relaxed text-slate-700">Le moteur peut actuellement enregistrer des points liés à des paiements, à certains avis et à des attributions de la Direction. Les autres actions et barèmes suivants sont issus du programme envisagé : ils ne constituent pas une promesse d'attribution automatique.</p></div>{catalogueCategories.map(cat=><details key={cat} className="rounded-xl border border-slate-200 bg-white p-4"><summary className="cursor-pointer font-bold">{cat}</summary><ul className="mt-3 space-y-2">{ACTIONS_GAGNER.filter(a=>a.categorie===cat).map(a=><li key={a.action} className="flex justify-between gap-2 text-sm text-slate-700"><span>{a.action}{a.condition&&<span className="block text-xs text-slate-500">{a.condition}</span>}</span><span className="shrink-0 font-semibold">{a.points} pts envisagés</span></li>)}</ul></details>)}</section>}
+      {activeTab==="depenser"&&<section className="space-y-3"><div className="rounded-xl bg-[#f4ead4] p-4"><h2 className="text-xl font-black">Avantages envisagés</h2><p className="mt-2 text-sm leading-relaxed text-[#65450c]">Le référentiel initial décrit les possibilités ci-dessous. Aucun moteur de conversion ou de déduction automatique n'est confirmé ; ces avantages ne sont donc pas réservables depuis cet écran. Consultez le support pour connaître les modalités applicables.</p></div>{RECOMPENSES.map(r=><article key={r.recompense} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4"><r.icon size={22} className="shrink-0 text-[#79540e]"/><div className="min-w-0 flex-1"><h3 className="font-bold">{r.recompense}</h3><p className="mt-1 text-sm text-slate-600">{r.desc}</p><p className="mt-2 text-sm font-semibold text-[#79540e]">{r.points.toLocaleString("fr-FR")} pts envisagés</p></div></article>)}<Link to="/aide?topic=paiement#contact" className="inline-flex rounded-xl bg-[#0b2037] px-4 py-3 text-sm font-bold text-white">Demander les conditions applicables</Link></section>}
+      {activeTab==="niveaux"&&<section className="rounded-xl border border-slate-200 bg-white p-4 sm:p-6"><h2 className="text-xl font-black">Les niveaux du moteur de fidélité</h2><div className="mt-4 grid gap-2 sm:grid-cols-2">{NIVEAUX.map(n=><div className="rounded-xl bg-slate-50 p-4" key={n.id}><p className="font-bold">{n.label}{known&&account.tier===n.id&&<span className="ml-2 text-xs font-semibold text-green-700">Niveau actuel</span>}</p><p className="mt-1 text-sm text-slate-600">À partir de {n.min.toLocaleString("fr-FR")} points</p></div>)}</div></section>}
+      {activeTab==="regles"&&<section className="space-y-3"><div className="rounded-xl bg-[#e6edf2] p-4"><h2 className="text-xl font-black">Intégrité du programme</h2><p className="mt-2 text-sm text-slate-700">Le référentiel de prévention prévoit les mesures ci-dessous. Elles restent soumises aux conditions réelles et à la vérification des opérations. Une décision ou une correction ne doit pas être présumée avant son enregistrement.</p></div>{REGLES_ANTI_ABUS.map(r=><article className="rounded-xl border border-slate-200 bg-white p-4" key={r.regle}><p className="font-bold">{r.regle}</p><p className="mt-1 text-sm text-slate-600">Mesure envisagée : {r.consequence}</p></article>)}</section>}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4"><div><h2 className="font-black">Une question sur vos points ?</h2><p className="mt-1 text-sm text-slate-600">Précisez la référence de l'opération et le service concerné.</p></div><Link to="/aide?topic=paiement#contact" className="inline-flex rounded-xl bg-[#0b2037] px-4 py-3 text-sm font-bold text-white">Contacter l'assistance</Link></section>
     </div>
-  );
+  </div>;
 }

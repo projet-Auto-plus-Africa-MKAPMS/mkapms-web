@@ -5,7 +5,7 @@ function Stat({ label, valeur, icon: Icon }: { label: string; valeur: string; ic
   return (
     <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
       <div className="flex items-center gap-2 text-[#6B7280]"><Icon size={16} /><span className="text-xs font-semibold">{label}</span></div>
-      <p className="mt-2 text-xl font-black text-[#111]">{valeur}</p>
+      <p className="mt-2 break-words text-base font-bold text-[#111]">{valeur}</p>
     </div>
   );
 }
@@ -25,15 +25,21 @@ export function Dashboard() {
     return <p className="py-10 text-center text-sm text-[#6B7280]">Chargement…</p>;
   }
 
+  if (investissements.isError || ledger.isError || versements.isError) return <p role="alert" className="py-10 text-center text-sm text-red-700">Impossible de charger votre dossier investisseur.</p>;
+
   const actifs = (investissements.data ?? []).filter((i) => i.status === "ACTIVE").length;
-  const totalNet = (ledger.data ?? []).reduce((s, l) => s + Number(l.montantNet), 0);
-  const enAttente = (ledger.data ?? []).filter((l) => l.statut === "en_attente" || l.statut === "disponible").reduce((s, l) => s + Number(l.montantNet), 0);
+  function sums(rows: NonNullable<typeof ledger.data>) {
+    const parDevise = rows.reduce<Record<string, number>>((acc,l) => {const devise=l.devise || "Non renseignée";acc[devise]=(acc[devise]??0)+Number(l.montantNet);return acc;},{});
+    return Object.entries(parDevise).map(([devise,montant])=>`${montant.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2})} ${devise}`).join(" · ") || "Aucun mouvement";
+  }
+  const totalNet=sums(ledger.data??[]);
+  const enAttente=sums((ledger.data??[]).filter(l=>l.statut==="en_attente"||l.statut==="disponible"));
   const prochain = (versements.data ?? []).filter((p) => p.statut === "en_attente").sort((a, b) => new Date(a.datePrevue).getTime() - new Date(b.datePrevue).getTime())[0];
 
   if ((investissements.data ?? []).length === 0) {
     return (
       <div className="rounded-xl bg-white border border-[#E5E7EB] p-6 text-center">
-        <p className="text-sm text-[#6B7280]">Vous n'avez pas encore d'investissement MKA.P-MS.</p>
+        <p className="text-sm text-[#6B7280]">Aucun investissement MKA.P-MS enregistré. La création d’un profil ne crée aucun droit économique ni contrat.</p>
         <button
           onClick={() => devenirInvestisseur.mutate({})}
           disabled={devenirInvestisseur.isPending}
@@ -48,8 +54,8 @@ export function Dashboard() {
   return (
     <div className="grid grid-cols-2 gap-3">
       <Stat label="Investissements actifs" valeur={String(actifs)} icon={Layers} />
-      <Stat label="Revenu net cumulé" valeur={totalNet.toFixed(2)} icon={TrendingUp} />
-      <Stat label="Montant en attente" valeur={enAttente.toFixed(2)} icon={Clock} />
+      <Stat label="Revenu net cumulé" valeur={totalNet} icon={TrendingUp} />
+      <Stat label="Montant en attente" valeur={enAttente} icon={Clock} />
       <Stat label="Prochain versement" valeur={prochain ? new Date(prochain.datePrevue).toLocaleDateString("fr-FR") : "Aucun"} icon={Banknote} />
     </div>
   );

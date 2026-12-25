@@ -153,9 +153,9 @@ const HERO_VIDEOS = [
 ];
 
 const STATS_LOC = [
-  { val: "+85 000", label: "véhicules disponibles" },
-  { val: "4,9/5", label: "satisfaction client" },
-  { val: "100%", label: "paiement sécurisé" },
+  { val: "Véhicules", label: "selon disponibilité" },
+  { val: "Location", label: "selon votre besoin" },
+  { val: "Dossier", label: "avant confirmation" },
 ];
 
 export default function Louer() {

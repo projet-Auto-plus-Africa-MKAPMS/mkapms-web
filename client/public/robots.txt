@@ -1,50 +1,5 @@
-# MKA.P-MS — robots.txt
-# Autoriser Google à lire les pages publiques
-# Bloquer les pages privées
-
+# Les moteurs doivent pouvoir lire la directive noindex des pages non publiques.
+# robots.txt n'est ni un contrôle d'accès, ni un mécanisme de désindexation.
 User-agent: *
-
-# Pages publiques autorisées
 Allow: /
-Allow: /acheter
-Allow: /vente/*
-Allow: /louer
-Allow: /location/*
-Allow: /garage
-Allow: /depannage
-Allow: /pieces
-Allow: /demarches
-Allow: /moto
-Allow: /voiture-occasion
-Allow: /moto-occasion
-Allow: /location-voiture
-Allow: /garage-auto
-
-# Pages privées bloquées
-Disallow: /superadmin
-Disallow: /superadmin/*
-Disallow: /utilisateurs
-Disallow: /utilisateurs/*
-Disallow: /notifications
-Disallow: /notifications/*
-Disallow: /finance
-Disallow: /finance/*
-Disallow: /operations
-Disallow: /operations/*
-Disallow: /automatisations
-Disallow: /automatisations/*
-Disallow: /expansion
-Disallow: /expansion/*
-Disallow: /conformite
-Disallow: /conformite/*
-Disallow: /labs
-Disallow: /labs/*
-Disallow: /corporate
-Disallow: /corporate/*
-Disallow: /entreprises
-Disallow: /entreprises/*
-Disallow: /marketing
-Disallow: /marketing/*
-
-# Sitemap
-Sitemap: https://www.mkapms.site/api/sitemap.xml
+Sitemap: https://www.mkapms.site/sitemap.xml

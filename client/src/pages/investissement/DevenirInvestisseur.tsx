@@ -17,8 +17,8 @@
  * rendement, taux ou promesse inventés. La décision revient à l'équipe
  * MKA.P-MS après examen, jamais une adhésion automatique.
  */
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
   TrendingUp,
@@ -41,6 +41,13 @@ const PRINCIPES = [
 ];
 
 /** Libellés FR des univers investissables (server/investment/schema.ts::INVESTABLE_UNIVERSES) — un univers sans libellé connu affiche son code brut plutôt que de disparaître. */
+const UNIVERS_FAMILLES = [
+  {nom:"Vente et enchères",codes:["vente_particulier","vente_pro","vente_officiel","auction_engine"]},
+  {nom:"Location et mobilité",codes:["location_particulier","location_pro"]},
+  {nom:"Ateliers, entretien et pièces",codes:["garage","atelier","depannage","controle_technique","pieces"]},
+  {nom:"Transport et logistique",codes:["livraison","livraison_vehicule","transport"]},
+  {nom:"Services aux entreprises",codes:["assurance","comptabilite"]},
+];
 const UNIVERS_LABELS: Record<string, string> = {
   vente_particulier: "Vente — particuliers",
   vente_pro: "Vente — professionnels",
@@ -68,6 +75,12 @@ const PROFILS_INVESTISSEUR = [
 
 const HORIZONS_MOIS = [12, 24, 36, 60];
 
+const INPUT = "min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-700 focus:outline-none focus:ring-1 focus:ring-sky-700";
+const PANEL = "min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm md:p-5";
+const LABEL = "mb-1 block text-sm font-medium text-slate-800";
+function StepTitle({number,title,desc}: {number:string;title:string;desc:string}) {
+  return <div className="mb-4 flex items-start gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6edf2] text-xs font-bold text-sky-900">{number}</span><div className="min-w-0"><h2 className="text-base font-bold text-[#102334] md:text-lg">{title}</h2><p className="mt-0.5 text-xs leading-relaxed text-slate-600">{desc}</p></div></div>;
+}
 export default function DevenirInvestisseur() {
   // Liste mondiale (≈190 pays) : un investisseur peut candidater depuis
   // n'importe quel pays, pas seulement ceux où MKA.P-MS opère déjà
@@ -85,6 +98,14 @@ export default function DevenirInvestisseur() {
   const [message, setMessage] = useState("");
   const [investorType, setInvestorType] = useState("PASSIVE_INVESTOR");
   const [universesInteret, setUniversesInteret] = useState<string[]>([]);
+  const [searchParams] = useSearchParams();
+  const preselection = useRef(false);
+  useEffect(() => {
+    if (preselection.current || !universes.data) return;
+    preselection.current = true;
+    const cible = searchParams.get("univers");
+    if (cible && universes.data.some(u => u === cible)) setUniversesInteret([cible]);
+  }, [universes.data, searchParams]);
   const [montantEnvisage, setMontantEnvisage] = useState("");
   const [horizonMois, setHorizonMois] = useState<number | "">("");
 
@@ -116,310 +137,65 @@ export default function DevenirInvestisseur() {
 
   if (apply.data) {
     return (
-      <div className="min-h-screen bg-[#F5F3EF] pb-24">
-        <div className="bg-[#111] px-4 pt-6 pb-5">
-          <h1 className="text-xl font-black text-white flex items-center gap-2">
-            <TrendingUp size={20} className="text-[#D4AF37]" /> Candidature enregistrée
-          </h1>
-        </div>
-        <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-5">
-          <div className="flex items-center gap-2 text-[#111] font-bold">
-            <Check size={18} className="text-green-600" /> Référence {apply.data.reference}
-          </div>
-          <p className="mt-2 text-sm text-[#4B5563]">{apply.data.suite}</p>
-          <Link to="/investissement" className="mt-4 inline-block rounded-lg bg-[#111] px-4 py-2 text-sm font-bold text-[#D4AF37]">
-            Espace investisseur
-          </Link>
-        </div>
+      <div className="min-h-screen bg-[#f3f5f7] px-4 py-8 pb-24 text-[#102334]">
+        <section className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:p-8">
+          <span className="inline-flex rounded-full bg-emerald-50 p-3 text-emerald-700"><Check size={26} /></span>
+          <h1 className="mt-4 text-2xl font-bold">Candidature enregistrée</h1>
+          <p role="status" className="mt-3 break-words rounded-xl bg-[#e6edf2] p-3 text-sm font-bold">Référence {apply.data.reference}</p>
+          <p className="mt-3 text-sm leading-relaxed text-slate-700">{apply.data.suite}</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-600">La candidature ne constitue ni une validation du projet ni une demande de paiement.</p>
+          <Link to="/investissement" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white">Espace investisseur <ArrowRight size={16}/></Link>
+        </section>
       </div>
     );
   }
-
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/investissement" className="flex items-center gap-1 text-sm text-white/60 mb-2">
-          <ChevronLeft size={14} /> Investisseur
-        </Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2">
-          <TrendingUp size={20} className="text-[#D4AF37]" /> Devenir investisseur MKA.P-MS
-        </h1>
-        <p className="mt-1 text-[12px] text-white/70">
-          Un droit économique temporaire sur un univers d'activité MKA.P-MS, dans un pays et pour une durée déterminés au contrat.
-        </p>
-      </div>
-
-      <div className="mx-4 mt-4 space-y-4">
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-          {PRINCIPES.map((p) => {
-            const Icon = p.icon;
-            return (
-              <div key={p.texte} className="flex items-start gap-3">
-                <Icon size={16} className="mt-0.5 shrink-0 text-[#D4AF37]" />
-                <p className="text-sm text-[#374151]">{p.texte}</p>
-              </div>
-            );
-          })}
+    <div className="min-h-screen bg-[#f3f5f7] pb-24 text-[#102334]">
+      <header className="border-b border-slate-200 bg-gradient-to-br from-[#e7f1f5] to-[#fbf6e8]">
+        <div className="mx-auto max-w-3xl px-4 py-4 md:px-6 md:py-7">
+          <Link to="/investisseurs/espace-investisseurs" className="inline-flex items-center gap-1 text-sm font-semibold text-sky-900"><ChevronLeft size={16} /> Espace investisseurs</Link>
+          <div className="mt-3 flex items-center gap-3 md:gap-6"><div className="min-w-0 flex-1"><p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-sky-900"><TrendingUp size={15} className="shrink-0"/> MKA.P-MS · Investisseurs</p><h1 className="mt-1 text-2xl font-bold leading-tight md:text-3xl">Devenir investisseur</h1><p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-700">Présentez votre profil et votre projet pour étude. Aucun engagement à ce stade.</p></div><img src="/b2b-pro/partenaires.webp" alt="" className="hidden h-28 w-40 shrink-0 rounded-xl object-cover md:block"/></div>
+        </div>
+      </header>
+      <div className="mx-auto max-w-3xl space-y-3 px-3 py-4 md:space-y-4 md:px-6 md:py-6">
+        <section className="rounded-xl border border-[#d6bc75] bg-[#fffcf2] p-3"><p className="flex items-start gap-2 text-sm leading-relaxed text-slate-800"><ShieldCheck size={19} className="mt-0.5 shrink-0 text-[#9b7418]"/><span>La candidature concerne un droit économique temporaire, défini au contrat. Elle ne cède aucune part de MKA.P-MS et ne garantit aucun rendement.</span></p><details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-sky-900">Comprendre le cadre avant de candidater</summary><ul className="mt-2 space-y-2">{PRINCIPES.map(({icon:Icon,texte})=><li key={texte} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"><Icon size={15} className="mt-0.5 shrink-0 text-[#9b7418]"/>{texte}</li>)}</ul><p className="mt-2 text-xs leading-relaxed text-slate-700">La qualification juridique, comptable et fiscale du modèle doit être validée avant commercialisation.</p></details></section>
+        <p className="text-xs text-slate-600">Les champs signalés * sont nécessaires à l’enregistrement de la candidature.</p>
+        <section className={PANEL}>
+          <StepTitle number="01" title="Votre identité et vos coordonnées" desc="Les informations de contact permettent de reprendre votre dossier."/>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Nom ou raison sociale *</span><input value={companyName} onChange={(e)=>setCompanyName(e.target.value)} className={INPUT} placeholder="Votre nom ou votre société"/></label>
+            <div className="min-w-0" role="group" aria-label="Pays"><p className={LABEL}>Pays *</p><SelecteurPays options={countries.data??[]} value={countryCode} onChange={setCountryCode} placeholder="Rechercher un pays…"/><p className="mt-1 text-xs leading-relaxed text-slate-600">Candidatures internationales, même dans un pays non encore ouvert à l’activité.</p>{countries.isError&&<p role="alert" className="mt-1 text-xs text-red-700">Liste indisponible. <button type="button" className="font-bold underline" onClick={()=>void countries.refetch()}>Réessayer</button></p>}</div>
+            <label className="min-w-0"><span className={LABEL}>Ville (optionnel)</span><input value={ville} onChange={(e)=>setVille(e.target.value)} className={INPUT} placeholder="Votre ville"/></label>
+            <label className="min-w-0"><span className={LABEL}>Nom du contact (optionnel)</span><input value={contactName} onChange={(e)=>setContactName(e.target.value)} className={INPUT} placeholder="Nom du contact"/></label>
+            <label className="min-w-0"><span className={LABEL}>Adresse e-mail (optionnel)</span><input value={contactEmail} onChange={(e)=>setContactEmail(e.target.value)} className={INPUT} placeholder="Votre e-mail" type="email"/></label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Téléphone (optionnel)</span><input value={contactPhone} onChange={(e)=>setContactPhone(e.target.value)} className={INPUT} placeholder="Indicatif international + numéro" type="tel"/></label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Précisions utiles (optionnel)</span><textarea value={message} onChange={(e)=>setMessage(e.target.value)} className={INPUT} rows={3} placeholder="Contexte et questions éventuelles"/></label>
+          </div>
         </section>
-
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111] mb-3">Votre candidature</h2>
-          <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Nom ou raison sociale</label>
-          <input
-            value={companyName}
-            onChange={(e) => setCompanyName(e.target.value)}
-            className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-            placeholder="Ex. Jean Dupont, ou Dupont Invest SARL"
-          />
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mt-3 mb-1">Pays</label>
-          <SelecteurPays
-            options={countries.data ?? []}
-            value={countryCode}
-            onChange={setCountryCode}
-            placeholder="Ex. Côte d'Ivoire, Nigeria, FR…"
-          />
-          <p className="mt-1 text-[10px] text-[#9CA3AF]">
-            Tous les pays sont ouverts à la candidature — y compris là où MKA.P-MS n'opère pas encore.
-          </p>
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mt-3 mb-1">Ville (optionnel)</label>
-          <input
-            value={ville}
-            onChange={(e) => setVille(e.target.value)}
-            className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-            placeholder="Ex. Abidjan"
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-            <input
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-              placeholder="Nom du contact"
-            />
-            <input
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-              placeholder="Email"
-              type="email"
-            />
-            <input
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              className="rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
-              placeholder="Téléphone"
-            />
-          </div>
-          <textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            className="mt-3 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-            rows={3}
-            placeholder="Questions, contexte, précisions utiles… (optionnel)"
-          />
+        <section className={PANEL}>
+          <StepTitle number="02" title="Votre situation professionnelle" desc="Adaptez le dossier à votre situation. Une société n’est pas obligatoire pour candidater."/>
+          <fieldset><legend className={LABEL}>Possédez-vous déjà une société ? *</legend><div className="grid grid-cols-1 gap-2 md:grid-cols-2">{[{value:true,icon:Building2,label:"J’ai déjà une société"},{value:false,icon:UserRound,label:"Pas encore"}].map(({value,icon:Icon,label})=><button type="button" key={String(value)} aria-pressed={hasCompany===value} onClick={()=>setHasCompany(value)} className={`flex min-w-0 items-center justify-start gap-2 rounded-xl border p-2.5 text-left text-sm font-bold leading-snug ${hasCompany===value?"border-sky-800 bg-sky-50 text-sky-900 ring-1 ring-sky-800":"border-slate-300 bg-white text-slate-700"}`}><Icon size={17} className="shrink-0"/><span className="min-w-0">{label}</span></button>)}</div></fieldset>
+          {hasCompany===true&&<div className="mt-4"><p className="mb-3 text-xs leading-relaxed text-slate-600">Ces informations préparent l’examen. La vérification complète du profil intervient ultérieurement, avant signature.</p><div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <label className="min-w-0"><span className={LABEL}>Forme juridique</span><input value={legalForm} onChange={(e)=>setLegalForm(e.target.value)} className={INPUT} placeholder="SARL, SAS, Ltd…"/></label>
+            <label className="min-w-0"><span className={LABEL}>N° d’immatriculation</span><input value={registrationNumber} onChange={(e)=>setRegistrationNumber(e.target.value)} className={INPUT} placeholder="SIREN, RCCM, NIF…"/></label>
+            <label className="min-w-0"><span className={LABEL}>N° de TVA (optionnel)</span><input value={vatNumber} onChange={(e)=>setVatNumber(e.target.value)} className={INPUT}/></label>
+            <label className="min-w-0"><span className={LABEL}>Site web (optionnel)</span><input value={website} onChange={(e)=>setWebsite(e.target.value)} className={INPUT} placeholder="https://…"/></label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Adresse du siège</span><input value={addressLine} onChange={(e)=>setAddressLine(e.target.value)} className={INPUT}/></label>
+            <label className="min-w-0"><span className={LABEL}>Code postal</span><input value={postalCode} onChange={(e)=>setPostalCode(e.target.value)} className={INPUT}/></label>
+          </div></div>}
+          {hasCompany===false&&<div className="mt-4 rounded-xl bg-slate-50 p-3"><label className="flex items-start gap-2 text-sm text-slate-800"><input type="checkbox" checked={wantsAccountingHelp} onChange={(e)=>setWantsAccountingHelp(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-sky-800"/><span>Je souhaite être mis en relation avec la comptabilité pour créer ma société.</span></label>{wantsAccountingHelp&&<div className="mt-3 space-y-2"><label className="block min-w-0"><span className={LABEL}>Précisions sur votre besoin (optionnel)</span><textarea value={accountingNote} onChange={(e)=>setAccountingNote(e.target.value)} rows={2} className={INPUT} placeholder="Pays d’immatriculation, type d’activité…"/></label><p className="text-xs leading-relaxed text-slate-600">Les modalités et le devis éventuel dépendent du cabinet. Aucun tarif automatique.</p><Link to={comptablesHref} className="inline-flex max-w-full items-center gap-2 rounded-lg border border-sky-800 px-3 py-2 text-xs font-bold text-sky-900"><Calculator size={16} className="shrink-0"/><span className="min-w-0">Voir les comptables spécialisés en création d’entreprise</span><ArrowRight size={14} className="shrink-0"/></Link></div>}</div>}
         </section>
-
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111] mb-3">Votre société</h2>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setHasCompany(true)}
-              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-bold ${
-                hasCompany === true
-                  ? "border-[#111] bg-[#111] text-[#D4AF37]"
-                  : "border-[#E5E7EB] text-[#374151]"
-              }`}
-            >
-              <Building2 size={15} /> J'ai déjà une société
-            </button>
-            <button
-              type="button"
-              onClick={() => setHasCompany(false)}
-              className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-bold ${
-                hasCompany === false
-                  ? "border-[#111] bg-[#111] text-[#D4AF37]"
-                  : "border-[#E5E7EB] text-[#374151]"
-              }`}
-            >
-              <UserRound size={15} /> Pas encore
-            </button>
-          </div>
-
-          {hasCompany === true && (
-            <div className="mt-3 space-y-3">
-              <p className="text-[11px] text-[#6B7280]">
-                Informations sur la société que vous représentez — elles aident l'examen de votre dossier, votre vérification KYC/KYB complète n'intervient qu'après décision.
-              </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Forme juridique</label>
-                  <input
-                    value={legalForm}
-                    onChange={(e) => setLegalForm(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="Ex. SARL, SAS, Ltd…"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">N° d'immatriculation</label>
-                  <input
-                    value={registrationNumber}
-                    onChange={(e) => setRegistrationNumber(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="Ex. SIREN, RCCM, NIF…"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">N° de TVA (optionnel)</label>
-                  <input
-                    value={vatNumber}
-                    onChange={(e) => setVatNumber(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Site web (optionnel)</label>
-                  <input
-                    value={website}
-                    onChange={(e) => setWebsite(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="https://…"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Adresse du siège</label>
-                  <input
-                    value={addressLine}
-                    onChange={(e) => setAddressLine(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Code postal</label>
-                  <input
-                    value={postalCode}
-                    onChange={(e) => setPostalCode(e.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {hasCompany === false && (
-            <div className="mt-3 space-y-3">
-              <p className="text-[11px] text-[#6B7280]">
-                Aucun problème : une société n'est pas requise pour candidater. Si vous souhaitez en créer une pour investir, l'équipe comptabilité de MKA.P-MS peut vous orienter.
-              </p>
-              <label className="flex items-start gap-2 text-[12px] text-[#374151]">
-                <input
-                  type="checkbox"
-                  checked={wantsAccountingHelp}
-                  onChange={(e) => setWantsAccountingHelp(e.target.checked)}
-                  className="mt-0.5 accent-[#D4AF37]"
-                />
-                Je souhaite être mis en relation avec la comptabilité pour créer ma société
-              </label>
-              {wantsAccountingHelp && (
-                <div className="rounded-lg bg-[#F5F3EF] border border-[#E5E7EB] p-3 space-y-2">
-                  <textarea
-                    value={accountingNote}
-                    onChange={(e) => setAccountingNote(e.target.value)}
-                    rows={2}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm bg-white"
-                    placeholder="Précisez votre besoin (pays d'immatriculation visé, type d'activité…) — optionnel"
-                  />
-                  <p className="text-[10px] text-[#9CA3AF]">
-                    Un comptable vous recontactera avec un devis personnalisé — aucun tarif n'est fixé automatiquement ici.
-                  </p>
-                  <Link
-                    to={comptablesHref}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#111] px-3 py-2 text-[12px] font-bold text-[#D4AF37]"
-                  >
-                    <Calculator size={14} /> Voir les comptables « création d'entreprise » <ArrowRight size={12} />
-                  </Link>
-                </div>
-              )}
-            </div>
-          )}
+        <section className={PANEL}>
+          <StepTitle number="03" title="Votre projet" desc="Ces préférences orientent l’étude du projet, sans engagement financier."/>
+          <label className="block min-w-0"><span className={LABEL}>Profil d’investisseur</span><select value={investorType} onChange={(e)=>setInvestorType(e.target.value)} className={INPUT}>{PROFILS_INVESTISSEUR.map((p)=><option key={p.valeur} value={p.valeur}>{p.libelle}</option>)}</select></label>
+          <fieldset className="mt-4 min-w-0"><legend className={LABEL}>Univers d’activité</legend><p className="mb-2 text-xs leading-relaxed text-slate-600">Plusieurs choix possibles · {universesInteret.length} sélectionné(s)</p>{universes.isLoading?<p className="text-sm text-slate-600">Chargement des univers…</p>:universes.isError?<p role="alert" className="text-xs text-red-700">Liste indisponible. <button type="button" className="font-bold underline" onClick={()=>void universes.refetch()}>Réessayer</button></p>:<div className="space-y-3">{[...UNIVERS_FAMILLES,{nom:"Autres périmètres",codes:(universes.data??[]).filter(u=>!UNIVERS_FAMILLES.some(f=>f.codes.includes(u)))}].map(f=>{const codes=f.codes.filter(u=>new Set<string>(universes.data??[]).has(u));return codes.length>0&&<div key={f.nom}><h3 className="mb-1.5 text-xs font-bold uppercase tracking-wide text-slate-600">{f.nom}</h3><div className="grid grid-cols-1 gap-1.5 md:grid-cols-2">{codes.map(u=><label key={u} className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-2.5 text-sm leading-snug text-slate-800 ${universesInteret.includes(u)?"border-sky-700 bg-sky-50":"border-slate-200 bg-white"}`}><input type="checkbox" checked={universesInteret.includes(u)} onChange={()=>toggleUnivers(u)} className="h-4 w-4 shrink-0 accent-sky-800"/><span className="min-w-0 break-words">{UNIVERS_LABELS[u]??u}</span></label>)}</div></div>})}{!universes.data?.length&&<p className="text-xs text-slate-600">Aucun périmètre actuellement proposé pour candidature.</p>}</div>}</fieldset>
+          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2"><label className="min-w-0"><span className={LABEL}>Montant envisagé (€)</span><input value={montantEnvisage} onChange={e=>setMontantEnvisage(e.target.value.replace(/[^0-9]/g,""))} inputMode="numeric" className={INPUT} placeholder="Montant indicatif"/></label><label className="min-w-0"><span className={LABEL}>Durée envisagée</span><select value={horizonMois} onChange={(e)=>setHorizonMois(e.target.value?Number(e.target.value):"")} className={INPUT}><option value="">Non précisé</option>{HORIZONS_MOIS.map(m=><option key={m} value={m}>{m} mois</option>)}</select></label></div><p className="mt-2 text-xs leading-relaxed text-slate-600">Montant et durée restent indicatifs ; les conditions finales ne peuvent être fixées qu’après étude, par écrit.</p>
         </section>
-
-        <section className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h2 className="text-sm font-black text-[#111] mb-1">Votre projet d'investissement</h2>
-          <p className="text-[11px] text-[#6B7280] mb-3">
-            Plus ces éléments sont précis, plus vite votre dossier peut être examiné — ils ne vous engagent à rien à ce stade.
-          </p>
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Profil d'investisseur</label>
-          <select
-            value={investorType}
-            onChange={(e) => setInvestorType(e.target.value)}
-            className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm bg-white"
-          >
-            {PROFILS_INVESTISSEUR.map((p) => (
-              <option key={p.valeur} value={p.valeur}>{p.libelle}</option>
-            ))}
-          </select>
-
-          <label className="block text-[11px] font-semibold text-[#6B7280] mt-3 mb-1">
-            Univers d'activité qui vous intéressent (plusieurs choix possibles)
-          </label>
-          <div className="grid grid-cols-2 gap-1.5">
-            {(universes.data ?? []).map((u) => (
-              <label key={u} className="flex items-center gap-1.5 text-[12px] text-[#374151]">
-                <input
-                  type="checkbox"
-                  checked={universesInteret.includes(u)}
-                  onChange={() => toggleUnivers(u)}
-                  className="accent-[#D4AF37]"
-                />
-                {UNIVERS_LABELS[u] ?? u}
-              </label>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 mt-3">
-            <div>
-              <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Montant envisagé (€)</label>
-              <input
-                value={montantEnvisage}
-                onChange={(e) => setMontantEnvisage(e.target.value.replace(/[^0-9]/g, ""))}
-                inputMode="numeric"
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                placeholder="Ex. 20000"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-semibold text-[#6B7280] mb-1">Durée envisagée</label>
-              <select
-                value={horizonMois}
-                onChange={(e) => setHorizonMois(e.target.value ? Number(e.target.value) : "")}
-                className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm bg-white"
-              >
-                <option value="">Non précisé</option>
-                {HORIZONS_MOIS.map((m) => (
-                  <option key={m} value={m}>{m} mois</option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <p className="mt-2 text-[10px] text-[#9CA3AF]">
-            Ces chiffres sont des ordres de grandeur pour orienter l'examen de votre dossier — ils seront fixés précisément au contrat, pas ici.
-          </p>
-        </section>
-
-        {apply.error && (
-          <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-700">
-            {apply.error.message}
-          </div>
-        )}
-
-        <button
-          type="button"
-          disabled={!canSubmit}
+        <section className={PANEL}>
+          <StepTitle number="04" title="Transmettre votre candidature" desc="La Direction étudie votre demande avant de proposer les suites éventuelles."/>
+          <details className="mb-4 rounded-xl bg-slate-50 p-3"><summary className="cursor-pointer text-sm font-semibold text-sky-900">Et après l’envoi ?</summary><ol className="mt-3 list-decimal space-y-2 pl-5 text-xs leading-relaxed text-slate-700"><li>Votre projet et son périmètre sont examinés.</li><li>Les éléments d’identité et de société sont vérifiés avant une éventuelle signature.</li><li>Si le projet est retenu, des conditions écrites précisent le périmètre, la durée, la devise et les obligations de chaque partie.</li><li>Le suivi ne débute qu’après validation contractuelle et vérification des conditions d’activation.</li></ol></details>
+          {apply.error&&<p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{apply.error.message}</p>}
+          <button type="button" disabled={!canSubmit}
           onClick={() =>
             apply.mutate({
               companyName: companyName.trim(),
@@ -456,13 +232,11 @@ export default function DevenirInvestisseur() {
               },
             })
           }
-          className="w-full rounded-xl bg-[#111] px-4 py-3 text-sm font-black text-[#D4AF37] disabled:opacity-40"
-        >
-          {apply.isPending ? "Envoi…" : "Envoyer ma candidature"}
-        </button>
-        <p className="text-[11px] text-[#6B7280] text-center">
-          Aucun paiement n'est demandé à cette étape. Votre dossier est examiné avant toute activation.
-        </p>
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+          >{apply.isPending ? "Envoi…" : "Envoyer ma candidature"}<ArrowRight size={16}/></button>
+          {!canSubmit&&!apply.isPending&&<p className="mt-2 text-xs text-slate-600">Renseignez le nom, le pays et votre situation de société pour activer l’envoi.</p>}
+          <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-600"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#9b7418]"/>Aucun paiement ni contrat n’est déclenché par cette candidature. Le dossier est examiné avant toute activation.</p>
+        </section>
       </div>
     </div>
   );

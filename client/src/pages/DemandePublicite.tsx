@@ -147,9 +147,9 @@ export default function DemandePublicite() {
           <CheckCircle size={32} className="text-green-600" />
         </div>
         <h1 className="text-xl font-bold text-[#111]">Demande envoyée !</h1>
-        <p className="text-sm text-slate-500">Votre demande de publicité a été soumise. Notre équipe va l'examiner et vous contacter sous 24h.</p>
-        <Link to="/" className="mt-4 rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-white hover:bg-[#C5A028]">
-          Retour à l'accueil
+        <p className="text-sm text-slate-500">Votre demande de publicité a été enregistrée. L'équipe examinera les emplacements, le contenu et les conditions du dossier avant toute diffusion.</p>
+        <Link to="/marketing" className="mt-4 rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-white hover:bg-[#C5A028]">
+          Retour au marketing
         </Link>
       </div>
     );
