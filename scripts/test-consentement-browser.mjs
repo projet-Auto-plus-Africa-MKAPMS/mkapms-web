@@ -12,7 +12,7 @@ for(const [name,engine,viewport] of [['chromium-mobile',chromium,{width:390,heig
   const results=names.map((n,i)=>{
    const a=input[i]?.json??input.json??{};
    if(n==='smartEngine.trackPage')tracked.push(a);
-   const json=n==='auth.me'?null:n==='annonces.list'?{items:[],total:0}:n==='currency.rates'?{rates:{EUR:1},live:false}:n==='resilience.acces'?{open:true}:n==='smartEngine.trackPage'?{ok:true}:n==='suppressionCompte.conditions'?{durees:{journaux:'fixture'},entrainementIa:'fixture'}:n==='meta.legal'?null:[];
+   const json=n==='auth.me'?null:n==='annonces.list'?{items:[],total:0}:n==='currency.rates'?{rates:{EUR:1},live:false}:n==='resilience.acces'?{open:true}:n==='smartEngine.trackPage'?{ok:true}:n==='suppressionCompte.conditions'?{durees:{pieces:'fixture',journaux:'fixture'},conserve:[],entrainementIa:'fixture'}:n==='meta.legal'?null:[];
    return {result:{data:{json}}};
   });
   await route.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('batch')==='1'?results:results[0])});
