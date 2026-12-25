@@ -13,14 +13,15 @@ export default function TableauBordFinance() {
   const isLoading = mesPaiements.isLoading || contratsLoa.isLoading || demandesFractionne.isLoading || mesAbonnements.isLoading;
 
   const paiements = mesPaiements.data ?? [];
-  const totalPaye = paiements.filter((p) => p.status === "paid").reduce((s, p) => s + Number(p.amount), 0);
+  const parDevise = paiements.filter(p => p.status === "paid").reduce<Record<string, number>>((acc,p) => {const devise=p.currency || "Non renseignée";acc[devise]=(acc[devise]??0)+Number(p.amount);return acc;}, {});
+  const totalPaye = Object.entries(parDevise).map(([devise,montant])=>`${montant.toLocaleString("fr-FR", {maximumFractionDigits:2})} ${devise}`).join(" · ") || "Aucun paiement";
   const enAttente = paiements.filter((p) => p.status === "pending").length;
   const contratsActifs = (contratsLoa.data ?? []).filter((c) => c.status === "actif" || c.status === "signe").length;
   const fractionneEnCours = (demandesFractionne.data ?? []).filter((d) => d.status !== "rejete" && d.status !== "termine").length;
   const abonnementsActifs = (mesAbonnements.data ?? []).filter((a) => a.status === "active" && a.category !== "particulier_boost").length;
 
   const CARTES = [
-    { label: "Total payé", valeur: `${totalPaye.toLocaleString("fr-FR")} €`, icon: Euro, color: "text-[#D4AF37]" },
+    { label: "Total payé", valeur: totalPaye, icon: Euro, color: "text-[#D4AF37]" },
     { label: "Paiements en attente", valeur: String(enAttente), icon: Clock, color: "text-amber-500" },
     { label: "Contrats LOA actifs", valeur: String(contratsActifs), icon: FileText, color: "text-purple-600" },
     { label: "Fractionné en cours", valeur: String(fractionneEnCours), icon: CreditCard, color: "text-blue-600" },

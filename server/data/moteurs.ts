@@ -100,11 +100,11 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 509;
+export const MANQUES_TOTAL = 501;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "dependance_non_declaree": 96,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 329,
+  "ecran_sans_contenu": 321,
   "sans_ecran": 8,
   "dependance_sans_preuve": 49,
   "bouton_declare_absent_ecran": 6,
@@ -222,11 +222,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/univers"
         ],
-        "cliquables": 3,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 26,
-        "mots": 169
+        "textes": 77,
+        "mots": 425
       }
     ],
     "ecransHotes": [
@@ -250,8 +250,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 46,
-    "mots": 224,
+    "textes": 97,
+    "mots": 480,
     "battement": "sonde",
     "manques": []
   },
@@ -553,7 +553,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country": [
         "routers/devis.ts importe country-os/index.ts",
         "routers/devis.ts lit la règle pays",
-        "client/src/pages/Vehicule.tsx embarque lib/currency.tsx (trpc.currency)"
+        "client/src/pages/Devis.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "estimation": [
         "client/src/pages/Vehicule.tsx embarque components/CoutTotalEstime.tsx (trpc.estimation)"
@@ -700,8 +700,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 46,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 350,
-        "mots": 1450
+        "textes": 337,
+        "mots": 1382
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1390,8 +1390,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1605,
-    "mots": 5834,
+    "textes": 1592,
+    "mots": 5766,
     "battement": "sonde",
     "manques": [
       {
@@ -7594,6 +7594,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/Devis.tsx",
+        "route": "/devis",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/Garages.tsx",
         "route": "/garages",
         "composants": [
@@ -7707,6 +7714,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/AssistantIntelligences.tsx",
+        "route": "/intelligences",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/OffresIA.tsx",
         "route": "/ia/abonnements",
         "composants": [
@@ -7716,6 +7730,55 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/utilisateurs/PortefeuilleIA.tsx",
         "route": "/utilisateurs/portefeuille-ia",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/campagnes-automatiques",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/codes-promotionnels",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/espaces-publicitaires",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/programme-fidelite",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/programme-parrainage",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing/publicites-pro",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
+        "route": "/marketing",
         "composants": [
           "lib/currency.tsx"
         ]
@@ -9108,11 +9171,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/finance/paiement-fractionne"
         ],
-        "cliquables": 2,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 9,
-        "mots": 43
+        "textes": 40,
+        "mots": 202
       },
       {
         "fichier": "client/src/pages/finance/PaiementsProfessionnels.tsx",
@@ -9144,8 +9207,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 32
+        "textes": 12,
+        "mots": 54
       }
     ],
     "ecransHotes": [],
@@ -9168,8 +9231,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 160,
-    "mots": 634,
+    "textes": 193,
+    "mots": 815,
     "battement": "sonde",
     "manques": [
       {
@@ -9750,11 +9813,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garages"
         ],
-        "cliquables": 20,
+        "cliquables": 21,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 167,
-        "mots": 684
+        "textes": 165,
+        "mots": 670
       },
       {
         "fichier": "client/src/pages/garage/AssistanceRoutiere.tsx",
@@ -10284,8 +10347,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 796,
-    "mots": 2887,
+    "textes": 794,
+    "mots": 2873,
     "battement": "sonde",
     "manques": [
       {
@@ -11484,11 +11547,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/intelligences"
         ],
-        "cliquables": 5,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 13,
-        "mots": 97
+        "textes": 39,
+        "mots": 219
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11766,8 +11829,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 79,
-    "mots": 313,
+    "textes": 105,
+    "mots": 435,
     "battement": "sonde",
     "manques": [
       {
@@ -12509,7 +12572,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/livraison",
         "fichier": "client/src/pages/Livraison.tsx",
-        "ligne": 60
+        "ligne": 107
       }
     ],
     "routes": [
@@ -12521,11 +12584,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/livraison"
         ],
-        "cliquables": 2,
+        "cliquables": 10,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 235
+        "textes": 83,
+        "mots": 441
       }
     ],
     "ecransHotes": [],
@@ -12551,8 +12614,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 41,
-    "mots": 235,
+    "textes": 83,
+    "mots": 441,
     "battement": "sonde",
     "manques": [
       {
@@ -13859,7 +13922,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/marketing.ts importe schema.ts"
       ],
       "country": [
-        "client/src/pages/DemandePublicite.tsx embarque lib/currency.tsx (trpc.currency)"
+        "client/src/pages/DemandePublicite.tsx embarque lib/currency.tsx (trpc.currency)",
+        "client/src/pages/marketing/MarketingPages.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "identity": [
         "routers/marketing.ts exige une session Identity (procédure protégée)"
@@ -13894,7 +13958,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 83,
-        "mots": 312
+        "mots": 317
       },
       {
         "fichier": "client/src/pages/PubliciteDetail.tsx",
@@ -13923,88 +13987,28 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/rewards"
         ],
-        "cliquables": 4,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 57,
-        "mots": 203
+        "textes": 44,
+        "mots": 265
       },
       {
-        "fichier": "client/src/pages/SectionAccueil.tsx",
+        "fichier": "client/src/pages/marketing/MarketingPages.tsx",
         "routes": [
-          "/marketing"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 4,
-        "mots": 8
-      },
-      {
-        "fichier": "client/src/pages/marketing/CampagnesAutomatiques.tsx",
-        "routes": [
-          "/marketing/campagnes-automatiques"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 3,
-        "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/marketing/CodesPromotionnels.tsx",
-        "routes": [
-          "/marketing/codes-promotionnels"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 3,
-        "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/marketing/EspacesPublicitaires.tsx",
-        "routes": [
-          "/marketing/espaces-publicitaires"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 3,
-        "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/marketing/ProgrammeFidelite.tsx",
-        "routes": [
-          "/marketing/programme-fidelite"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 3,
-        "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/marketing/ProgrammeParrainage.tsx",
-        "routes": [
-          "/marketing/programme-parrainage"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 3,
-        "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/marketing/PublicitesPro.tsx",
-        "routes": [
+          "/marketing",
+          "/marketing/campagnes-automatiques",
+          "/marketing/codes-promotionnels",
+          "/marketing/espaces-publicitaires",
+          "/marketing/programme-fidelite",
+          "/marketing/programme-parrainage",
           "/marketing/publicites-pro"
         ],
-        "cliquables": 1,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 6
+        "textes": 45,
+        "mots": 245
       }
     ],
     "ecransHotes": [
@@ -14059,38 +14063,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 187,
-    "mots": 637,
+    "textes": 197,
+    "mots": 905,
     "battement": "sonde",
     "manques": [
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/SectionAccueil.tsx (4 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/CampagnesAutomatiques.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/CodesPromotionnels.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/EspacesPublicitaires.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/ProgrammeFidelite.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/ProgrammeParrainage.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/marketing/PublicitesPro.tsx (3 texte(s))"
-      },
       {
         "genre": "dependance_non_declaree",
         "detail": "country — client/src/pages/DemandePublicite.tsx embarque lib/currency.tsx (trpc.currency)"
@@ -25805,11 +25781,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/operations/controle-qualite-global"
         ],
-        "cliquables": 1,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 8
+        "textes": 43,
+        "mots": 287
       },
       {
         "fichier": "client/src/pages/operations/MKAPMSAfrique.tsx",
@@ -26104,8 +26080,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 282,
-    "mots": 1060,
+    "textes": 322,
+    "mots": 1339,
     "battement": "sonde",
     "manques": [
       {
@@ -26179,10 +26155,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/operations/CentreValidation.tsx (3 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/operations/ControleQualiteGlobal.tsx (3 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",

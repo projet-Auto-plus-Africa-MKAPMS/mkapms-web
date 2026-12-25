@@ -58,6 +58,10 @@ jobs:
           node scripts/test-en-tetes-comptables-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-univers-browser.mjs
           node scripts/test-recherche-services-browser.mjs
+          node scripts/test-univers-portails-browser.mjs
+          node scripts/test-qualite-globale-browser.mjs
+          node scripts/test-livraison-browser.mjs
+          node scripts/test-assistant-public-browser.mjs
 
   # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
   # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le

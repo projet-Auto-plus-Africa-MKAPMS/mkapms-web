@@ -1,5 +1,34 @@
 // Public, fixed targets only. Never include a customer identifier or a search term.
 export const serviceNavigation = [
+  ["univers_portail_vente","/univers","/acheter","Marché automobile"],
+  ["univers_portail_location","/univers","/louer","Location de véhicules"],
+  ["univers_portail_vtc","/univers","/vtc-taxi","VTC et taxi"],
+  ["univers_portail_encheres","/univers","/acheter/encheres","Enchères automobiles"],
+  ["univers_portail_garage","/univers","/garages","Réseau Garage+"],
+  ["univers_portail_devis","/univers","/devis","Devis et estimation"],
+  ["univers_portail_depannage","/univers","/depannage","Assistance routière"],
+  ["univers_portail_ct","/univers","/garage/controle-technique#ct-annuaire","Contrôle technique"],
+  ["univers_portail_historique","/univers","/historique","Historique véhicule"],
+  ["univers_portail_qualite","/univers","/operations/controle-qualite-global","Qualité et confiance"],
+  ["univers_portail_pieces","/univers","/pieces","Pièces automobiles"],
+  ["univers_portail_livraison","/univers","/livraison","Transport et livraison"],
+  ["univers_portail_fournisseurs","/univers","/rejoindre?profil=fournisseur#plateforme","Fournisseurs mondiaux"],
+  ["univers_portail_import","/univers","/import-africa","Import Africa+"],
+  ["univers_portail_wallet","/univers","/wallet","Wallet professionnel"],
+  ["univers_portail_finance","/univers","/finance","Finance+"],
+  ["univers_portail_fractionne","/univers","/finance/paiement-fractionne","Paiement échelonné"],
+  ["univers_portail_marketing","/univers","/marketing","Marketing et visibilité"],
+  ["univers_portail_carte","/univers","/carte","Carte du réseau"],
+  ["univers_portail_assistant","/univers","/intelligences","AL-HUDHUD·M"],
+  ["univers_portail_investisseurs","/univers","/investisseurs/espace-investisseurs","Espace investisseurs"],
+  ["univers_portail_demarches","/univers","/demarches","Démarches automobiles"],
+  ["univers_portail_comptables","/univers","/comptables","Cabinets comptables"],
+  ["marketing_portail_publicites","/marketing","/marketing/publicites-pro","Publicités professionnelles"],
+  ["marketing_portail_espaces","/marketing","/marketing/espaces-publicitaires","Espaces publicitaires"],
+  ["marketing_portail_campagnes","/marketing","/marketing/campagnes-automatiques","Campagnes et communications"],
+  ["marketing_portail_codes","/marketing","/marketing/codes-promotionnels","Codes promotionnels"],
+  ["marketing_portail_fidelite","/marketing","/marketing/programme-fidelite","Programme fidélité"],
+  ["marketing_portail_parrainage","/marketing","/marketing/programme-parrainage","Programme parrainage"],
   ["recherche_garages_proximite_direct","/recherche-universelle","/garages?proximite=1","Garage près de moi"],
   ["recherche_pieces_proximite_direct","/recherche-universelle","/pieces?proximite=1","Magasins de pièces près de moi"],
   ["recherche_ct_annuaire_direct","/recherche-universelle","/garage/controle-technique#ct-annuaire","Contrôle technique"],
@@ -164,7 +193,7 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/finance/paiement-fractionne","/livraison","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 export function resumeService(next: string | null) {
   return next && resume.has(next) ? next : undefined;
 }

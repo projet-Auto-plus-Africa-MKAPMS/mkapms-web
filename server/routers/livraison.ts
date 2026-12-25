@@ -168,10 +168,11 @@ export const livraisonRouter = router({
         adresseArrivee: z.string().optional(),
         distanceKm: z.number().optional(),
         urgent: z.boolean().default(false),
+        heavyPart: z.boolean().default(false),
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const vt = vehicleTypeForParcel(input.poidsKg, input.longueurCm, input.largeurCm, input.hauteurCm);
+      const vt = vehicleTypeForParcel(input.poidsKg, input.longueurCm, input.largeurCm, input.hauteurCm, input.heavyPart);
       const [m] = await db.insert(deliveryMissions).values({
         clientId: ctx.user.uid,
         typeColis: input.typeColis,

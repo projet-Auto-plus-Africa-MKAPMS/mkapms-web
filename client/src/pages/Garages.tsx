@@ -1,4 +1,5 @@
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
+import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { MapPin, Phone, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
@@ -171,7 +172,7 @@ function SelectOrType({ label, value, placeholder, options, open, onToggle, onCh
 
 export default function Garages() {
   const [params]=useSearchParams();
-  return params.get("proximite")==="1" ? <LocalServiceDirectory service="garage"/> : <GaragesMain/>;
+  return params.get("proximite")==="1" ? <LocalServiceDirectory service="garage"/> : <GaragesMain key={params.get("devis")==="1" ? `devis:${params.get("garage") ?? ""}:${params.get("source") ?? ""}` : "network"}/>;
 }
 
 function GaragesMain() {
@@ -782,40 +783,16 @@ function GaragesMain() {
         </div>
       </div>
 
-      <div className="container-page py-8">
+      {searchParams.get("annuaire") === "1" ? <div data-testid="garage-network-directory" className="container-page py-6">
+      <Link to="/garages" className="text-sm font-bold text-[#0B6B8F]">← Réseau de réparation</Link>
+      <h2 className="mt-3 text-xl font-black text-[#102A43]">Annuaire des établissements référencés</h2>
       <p className="mt-1 text-sm text-slate-500">
-        {list.data ? `${list.data.total} garage(s)` : "Chargement…"} — certifiés MKA.P-MS.
+        {list.data ? `${list.data.total} établissement(s) dans le périmètre sélectionné` : list.isError ? "Annuaire temporairement indisponible" : "Chargement…"}.
       </p>
 
-      {/* Bouton Devis en haut */}
-      <button
-        onClick={() => setDevisMode(true)}
-        className="mt-6 w-full rounded-xl bg-[#D4AF37] px-6 py-4 text-white font-bold text-lg flex items-center justify-center gap-3 hover:bg-[#C5A028] transition shadow-lg"
-      >
-        <FileText size={24} />
-        Faire un devis complet
-      </button>
-      <p className="mt-1 text-center text-xs text-[#6B7280]">
-        Catalogue complet · Identification par plaque · Devis en 2 minutes · Suivi des réparations
-      </p>
-
-      {/* Filtres type : Garage / Carrosserie */}
-      <div className="mt-6 flex gap-2">
-        {[
-          { id: "", label: "🔧 Tous", desc: "" },
-          { id: "garage", label: "🔧 Garage mécanique", desc: "" },
-          { id: "carrosserie", label: "🎨 Carrosserie", desc: "" },
-        ].map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setQ(t.id === q ? "" : t.id)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-              (q === t.id || (!q && t.id === "")) ? "bg-[#D4AF37] text-white" : "bg-[#F3F4F6] text-[#6B7280] hover:bg-[#E5E7EB]"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/garages?proximite=1" className="inline-flex items-center gap-2 rounded-lg bg-[#0B6B8F] px-4 py-2.5 text-sm font-bold text-white"><MapPin size={16}/> Recherche de proximité</Link>
+        <Link to="/garages?devis=1" className="inline-flex items-center gap-2 rounded-lg border border-[#BBD5DE] bg-white px-4 py-2.5 text-sm font-bold text-[#102A43]"><FileText size={16}/> Demander un devis</Link>
       </div>
 
       {/* Recherche garages */}
@@ -854,7 +831,7 @@ function GaragesMain() {
               {g.phone && !estimationSource && <p className="flex items-center gap-1.5"><Phone size={14} /> {g.phone}</p>}
               <p className="flex items-center gap-1.5">
                 <Star size={14} className="fill-amber-400 text-amber-400" />
-                {Number(g.rating || 0).toFixed(1)} ({g.reviewCount || 0} avis)
+                {(g.reviewCount || 0) > 0 ? `${Number(g.rating || 0).toFixed(1)} (${g.reviewCount} avis)` : "Pas encore d’avis"}
               </p>
             </div>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -871,7 +848,7 @@ function GaragesMain() {
           <p className="col-span-full py-12 text-center text-slate-500">Aucun garage ne correspond à ces critères.</p>
         )}
       </div>
-      </div>
+      </div> : <GarageNetworkLandingContent />}
     </div>
   );
 }

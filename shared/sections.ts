@@ -303,18 +303,6 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
     ],
   },
   {
-    prefixe: "/marketing",
-    titre: "Marketing",
-    entrees: [
-      { chemin: "/marketing/campagnes-automatiques", titre: "Campagnes automatiques", vide: true },
-      { chemin: "/marketing/codes-promotionnels", titre: "Codes promotionnels", vide: true },
-      { chemin: "/marketing/espaces-publicitaires", titre: "Espaces publicitaires", vide: true },
-      { chemin: "/marketing/programme-fidelite", titre: "Programme fidélité", vide: true },
-      { chemin: "/marketing/programme-parrainage", titre: "Programme parrainage", vide: true },
-      { chemin: "/marketing/publicites-pro", titre: "Publicités professionnelles", vide: true },
-    ],
-  },
-  {
     prefixe: "/mobile",
     titre: "Applications mobiles",
     entrees: [
@@ -338,7 +326,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/operations/centre-previsions", titre: "Centre prévisions", vide: true },
       { chemin: "/operations/centre-risques", titre: "Centre risques", vide: true },
       { chemin: "/operations/centre-validation", titre: "Centre validation", vide: true },
-      { chemin: "/operations/controle-qualite-global", titre: "Contrôle qualité global", vide: true },
+      { chemin: "/operations/controle-qualite-global", titre: "Contrôle qualité global", vide: false },
       { chemin: "/operations/m-k-a-p-m-s-afrique", titre: "MKA.P-MS Afrique", vide: true },
       { chemin: "/operations/m-k-a-p-m-s-assurance", titre: "MKA.P-MS Assurance", vide: false },
       { chemin: "/operations/m-k-a-p-m-s-banque", titre: "MKA.P-MS Banque", vide: false },
@@ -370,8 +358,8 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
   },
 ];
 
-export const SECTIONS_ECRANS_TOTAL = 254;
-export const SECTIONS_ECRANS_VIDES = 241;
+export const SECTIONS_ECRANS_TOTAL = 248;
+export const SECTIONS_ECRANS_VIDES = 234;
 
 /** Section correspondant à un préfixe (`/labs`), ou null. */
 export function sectionParPrefixe(prefixe: string): SectionSommaire | null {

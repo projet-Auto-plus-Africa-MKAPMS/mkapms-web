@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
@@ -52,6 +52,7 @@ export default function Admin() {
   const enabled = !!user && isAdmin(user.role);
   const direction = !!user && isDirection(user.role);
   const pdg = user?.role === "super_admin";
+  const { hash } = useLocation();
 
   const stats = trpc.admin.stats.useQuery(undefined, { enabled });
   const dashboard = trpc.admin.dashboard.useQuery(undefined, { enabled });
@@ -215,6 +216,10 @@ export default function Admin() {
   const [selectedPubRequest, setSelectedPubRequest] = useState<any>(null);
   const [refusalReason, setRefusalReason] = useState("");
   const [adminTab, setAdminTab] = useState<"backoffice" | "superadmin" | "direction">("backoffice");
+  // Lien direct depuis le centre qualité public, uniquement pour une session de direction.
+  useEffect(() => {
+    if (direction && hash === "#centre-qualite") setAdminTab("superadmin");
+  }, [direction, hash]);
   const navigate = useNavigate();
 
   // Compte de démonstration pour une revue Google Play (COMMAND) : écran
@@ -1698,7 +1703,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 26 — Centre Qualité */}
-          <section className="mt-10">
+          <section id="centre-qualite" className="mt-10 scroll-mt-24">
             <h2 className="text-lg font-bold text-slate-800">Centre Qualité <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Notation interne A+→D (invisible au public) : garages, vendeurs, livreurs, VTC, partenaires.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (quality.targetId) rateQuality.mutate({ targetType: quality.targetType as "garage", targetId: Number(quality.targetId), grade: quality.grade as "B", note: quality.note || undefined }); }}>

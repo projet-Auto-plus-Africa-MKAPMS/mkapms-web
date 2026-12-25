@@ -9,6 +9,7 @@ import Home from "./pages/Home";
 import HomePro from "./pages/HomePro";
 import HomeSite from "./pages/HomeSite";
 import NotFound from "./pages/NotFound";
+import { MarketingAccueil, MarketingService } from "./pages/marketing/MarketingPages";
 import UniversBoundary from "./components/UniversBoundary";
 import VoProGate from "./components/VoProGate";
 import RequirePermission from "./components/RequirePermission";
@@ -508,12 +509,6 @@ const PartenairesGenerale = lazy(() => import("./pages/partenaires/PartenairesGe
 const StatistiquesPartenaires = lazy(() => import("./pages/partenaires/StatistiquesPartenaires"));
 const SuspensionPartenaires = lazy(() => import("./pages/partenaires/SuspensionPartenaires"));
 // Marketing
-const CampagnesAutomatiques = lazy(() => import("./pages/marketing/CampagnesAutomatiques"));
-const CodesPromotionnels = lazy(() => import("./pages/marketing/CodesPromotionnels"));
-const EspacesPublicitaires = lazy(() => import("./pages/marketing/EspacesPublicitaires"));
-const ProgrammeFidelite = lazy(() => import("./pages/marketing/ProgrammeFidelite"));
-const ProgrammeParrainage = lazy(() => import("./pages/marketing/ProgrammeParrainage"));
-const PublicitesPro = lazy(() => import("./pages/marketing/PublicitesPro"));
 // Mobile
 const AppAndroid = lazy(() => import("./pages/mobile/AppAndroid"));
 const AppIOS = lazy(() => import("./pages/mobile/AppIOS"));
@@ -1421,12 +1416,12 @@ export default function App() {
             <Route path="/partenaires/statistiques-partenaires" element={<U name="Partenaires"><StatistiquesPartenaires /></U>} />
             <Route path="/partenaires/suspension-partenaires" element={<U name="Partenaires"><SuspensionPartenaires /></U>} />
             {/* Marketing */}
-            <Route path="/marketing/campagnes-automatiques" element={<U name="Marketing"><CampagnesAutomatiques /></U>} />
-            <Route path="/marketing/codes-promotionnels" element={<U name="Marketing"><CodesPromotionnels /></U>} />
-            <Route path="/marketing/espaces-publicitaires" element={<U name="Marketing"><EspacesPublicitaires /></U>} />
-            <Route path="/marketing/programme-fidelite" element={<U name="Marketing"><ProgrammeFidelite /></U>} />
-            <Route path="/marketing/programme-parrainage" element={<U name="Marketing"><ProgrammeParrainage /></U>} />
-            <Route path="/marketing/publicites-pro" element={<U name="Marketing"><PublicitesPro /></U>} />
+            <Route path="/marketing/campagnes-automatiques" element={<U name="Marketing"><MarketingService service="campagnes" /></U>} />
+            <Route path="/marketing/codes-promotionnels" element={<U name="Marketing"><MarketingService service="codes" /></U>} />
+            <Route path="/marketing/espaces-publicitaires" element={<U name="Marketing"><MarketingService service="espaces" /></U>} />
+            <Route path="/marketing/programme-fidelite" element={<U name="Marketing"><MarketingService service="fidelite" /></U>} />
+            <Route path="/marketing/programme-parrainage" element={<U name="Marketing"><MarketingService service="parrainage" /></U>} />
+            <Route path="/marketing/publicites-pro" element={<U name="Marketing"><MarketingService service="publicites" /></U>} />
             {/* Mobile */}
             <Route path="/mobile/app-android" element={<U name="Mobile"><AppAndroid /></U>} />
             <Route path="/mobile/app-i-o-s" element={<U name="Mobile"><AppIOS /></U>} />
@@ -1512,7 +1507,7 @@ export default function App() {
             <Route path="/ia" element={<U name="AL-HUDHUD·M"><SectionAccueil /></U>} />
             <Route path="/international" element={<U name="International"><SectionAccueil /></U>} />
             <Route path="/labs" element={<U name="Laboratoires MKA.P-MS"><SectionAccueil /></U>} />
-            <Route path="/marketing" element={<U name="Marketing"><SectionAccueil /></U>} />
+            <Route path="/marketing" element={<U name="Marketing"><MarketingAccueil /></U>} />
             <Route path="/mobile" element={<U name="Applications mobiles"><SectionAccueil /></U>} />
             <Route path="/operations" element={<U name="Opérations"><SectionAccueil /></U>} />
             <Route path="/pro" element={<U name="Espace professionnel"><SectionAccueil /></U>} />
