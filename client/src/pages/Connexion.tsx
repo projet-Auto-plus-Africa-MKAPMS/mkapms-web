@@ -7,6 +7,7 @@ import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
 import { departApplication } from "../lib/appVariant";
+import { saveGoogleResume, takeGoogleResume, resolveSessionDestination } from "../lib/continuation";
 
 declare global {
   interface Window {
@@ -30,8 +31,12 @@ export default function Connexion() {
   // Account Routing Engine : chaque compte revient dans son univers, pas
   // systématiquement sur l'espace particulier.
   const resume = resumeService(searchParams.get("next"));
+  const callbackResume = useRef<string | undefined>(undefined);
+  const reprise = () => resume ?? callbackResume.current;
   const allerAccueil = async (u: Parameters<typeof homePathForSession>[0]) => {
-    navigate((await departApplication()) ?? resume ?? homePathForSession(u));
+    const destination = resolveSessionDestination(await departApplication(), reprise(), homePathForSession(u));
+    callbackResume.current = undefined;
+    navigate(destination);
   };
   const loginM = trpc.auth.login.useMutation({
     onSuccess: (r) => {
@@ -43,7 +48,7 @@ export default function Connexion() {
     onSuccess: (r) => {
       login(r.token, r.user as any);
       const prof = getProfile(r.profileType);
-      navigate(prof?.needsValidation ? "/compte/validation" : (resume ?? homePathForSession(r.user as any)));
+      navigate(prof?.needsValidation ? "/compte/validation" : (reprise() ?? homePathForSession(r.user as any)));
     },
   });
   const googleM = trpc.auth.googleLogin.useMutation({
@@ -97,6 +102,11 @@ export default function Connexion() {
     const ticket = params.get("google_ticket");
     const erreur = params.get("google_erreur");
     if (!ticket && !erreur) return;
+    // Le callback serveur ne contient pas `next`. Consommer la reprise locale,
+    // côté onglet, et la valider à nouveau. Aucun identifiant ni ticket stocké.
+    const savedResume = takeGoogleResume();
+    callbackResume.current = resumeService(params.get("next")) ?? savedResume;
+    if (callbackResume.current) params.set("next", callbackResume.current);
     params.delete("google_ticket");
     params.delete("google_erreur");
     const reste = params.toString();
@@ -235,7 +245,7 @@ export default function Connexion() {
                 <div className="flex flex-col items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => window.location.assign("/api/auth/google/app/site")}
+                    onClick={() => { saveGoogleResume(reprise()); window.location.assign("/api/auth/google/app/site"); }}
                     disabled={googleTicketM.isPending}
                     className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-4 text-sm font-medium text-[#3C4043] disabled:opacity-60"
                     data-testid="google-bouton-site"

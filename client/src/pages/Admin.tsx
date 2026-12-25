@@ -854,6 +854,7 @@ export default function Admin() {
             <div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Livraison</div>
               <div className="mt-1 text-xs text-slate-600">Missions : <b>{kpis.data.livraison.missions}</b></div>
+              {direction && <Link to="/livraison#livraison-direction" className="mt-2 inline-flex rounded-lg bg-[#0f4057] px-3 py-2 text-xs font-bold text-white">Traiter les demandes de livraison</Link>}
             </div>
             <div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Import Africa+</div>

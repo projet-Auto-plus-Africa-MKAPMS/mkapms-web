@@ -163,7 +163,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "support",
     dossiers: ["support-os", "routers/support.ts"],
     routeurs: ["supportOs", "support", "disputes"],
-    routes: ["/aide", "/superadmin/admin-support", "/superadmin/centre-tickets", "/superadmin/admin-litiges"],
+    routes: ["/aide", "/labs/reseau-experts", "/labs/reseau-experts-global", "/labs/stationnement-intelligent", "/superadmin/admin-support", "/superadmin/centre-tickets", "/superadmin/admin-litiges"],
   },
   {
     moteur: "contract",
@@ -232,7 +232,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Métier transversal ─────────────────────────────────────────────────
   {
     moteur: "seo",
-    dossiers: ["seo.ts", "seo-analyze.ts", "seo-dashboard.ts", "seo-generator.ts", "seo-geo.ts", "seo-hooks.ts", "seo-indexing.ts", "seo-keywords-catalog.ts", "seo-manager.ts", "seo-static.ts", "seo-verify.ts", "routers/seo.ts", "modules/seo.ts"],
+    dossiers: ["seo.ts", "seo-analyze.ts", "seo-dashboard.ts", "seo-generator.ts", "seo-geo.ts", "seo-hooks.ts", "seo-indexing.ts", "seo-index-policy.ts", "seo-index-policy.test.ts", "seo-keywords-catalog.ts", "seo-manager.ts", "seo-static.ts", "seo-verify.ts", "routers/seo.ts", "modules/seo.ts"],
     routeurs: ["seo"],
     routes: ["/superadmin/admin-s-e-o", "/seo-abonnements", "/garages/:slug", "/marque/:marque", "/marque/:marque/:modele", "/pays/:slug", "/pays/:slug/:ville", "/piece/:slug", "/region/:slug", "/reparation/:slug", "/reparation/:slug/:vehicule", "/service/:slug", "/service/:slug/:ville", "/ville/:slug"],
   },
@@ -577,7 +577,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "livraison_vehicule",
     dossiers: ["vehicle-delivery"],
     routeurs: ["livraisonVehicule"],
-    routes: ["/louer/livraison", "/livraison-vehicule", "/suivi-vehicule", "/suivi-vehicule/*"],
+    routes: ["/louer/livraison", "/livraison-vehicule", "/labs/reseau-convoyeurs", "/suivi-vehicule", "/suivi-vehicule/*"],
   },
   {
     moteur: "transport",

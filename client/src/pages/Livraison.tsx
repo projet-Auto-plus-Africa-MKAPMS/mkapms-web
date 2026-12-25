@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowDown, ArrowRight, Truck, AlertTriangle, CheckCircle, Loader2, Calculator, ShieldCheck, MapPin, Clock3, FileCheck2, PackageCheck, Globe2, Package, Route } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { useCurrency } from "../lib/currency";
 import { useAuth } from "../lib/auth";
 import { WORLD_COUNTRIES } from "@shared/countries";
+import { isDirection } from "@shared/roles";
+import DeliveryMissionReview from "../components/DeliveryMissionReview";
 
 const VEHICULES: Record<string, string> = {
   moto: "Deux-roues", utilitaire: "Utilitaire", fourgon: "Fourgon", camion: "Camion",
@@ -20,16 +22,64 @@ const LABEL = "mb-1.5 block text-xs font-semibold text-slate-700";
 const OPTION = "flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm";
 const LIEN = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0f4057] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0b3042] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0d7391]";
 
+// Brouillon de simulation non nominatif, uniquement pour le retour de connexion.
+// Aucun identifiant client, adresse, tarif, dossier ni jeton enregistré ici.
+const DRAFT_KEY = "mkapms_livraison_quote_return_v1";
+type Draft = { createdAt: number; country: string; poids: number; distance: number; urgent: boolean;
+  longueur: number; largeur: number; hauteur: number; heavyPart: boolean };
+function readDraft(): Draft | null {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Partial<Draft>;
+    if (typeof d.createdAt !== "number" || Date.now() - d.createdAt > 30 * 60 * 1000 || Date.now() < d.createdAt ||
+      typeof d.country !== "string" || (d.country !== "" && !WORLD_COUNTRIES.some(c=>c.code===d.country)) ||
+      ![d.poids,d.distance,d.longueur,d.largeur,d.hauteur].every(n=>typeof n==="number"&&Number.isFinite(n)) ||
+      typeof d.urgent !== "boolean" || typeof d.heavyPart !== "boolean") {
+      sessionStorage.removeItem(DRAFT_KEY);return null;
+    }
+    return d as Draft;
+  } catch { return null; }
+}
+
 export default function Livraison() {
+  const { user } = useAuth();
+  // Change d'identité = nouvelle instance (adresses, mutation, confirmation
+  // et données privées ne survivent jamais à un changement de compte).
+  return <LivraisonPage key={user?.id ?? "visiteur"} />;
+}
+
+function LivraisonPage() {
   const { country, setCountry, currency, format, live } = useCurrency();
   const { user, isSessionLoading } = useAuth();
-  const [poids, setPoids] = useState(5);
-  const [distance, setDistance] = useState(10);
-  const [urgent, setUrgent] = useState(false);
-  const [longueur, setLongueur] = useState(40);
-  const [largeur, setLargeur] = useState(30);
-  const [hauteur, setHauteur] = useState(30);
-  const [heavyPart, setHeavyPart] = useState(false);
+  const location = useLocation();
+  const [draft] = useState(readDraft);
+  const [poids, setPoids] = useState(draft?.poids ?? 5);
+  const [distance, setDistance] = useState(draft?.distance ?? 10);
+  const [urgent, setUrgent] = useState(draft?.urgent ?? false);
+  const [longueur, setLongueur] = useState(draft?.longueur ?? 40);
+  const [largeur, setLargeur] = useState(draft?.largeur ?? 30);
+  const [hauteur, setHauteur] = useState(draft?.hauteur ?? 30);
+  const [heavyPart, setHeavyPart] = useState(draft?.heavyPart ?? false);
+  const direction = !!user && isDirection(user.role);
+  const review = direction && location.hash === "#livraison-direction";
+  useEffect(() => {
+    if (!draft || !user) return;
+    if (country !== draft.country) setCountry(draft.country);
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* navigation sans stockage */ }
+    // Une seule restauration à l'ouverture de l'instance authentifiée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, user?.id]);
+  useEffect(() => {
+    if (review) requestAnimationFrame(() => document.getElementById("livraison-direction")?.scrollIntoView());
+  }, [review]);
+  function saveQuoteForLogin() {
+    // Une utilisation du lien connexion est seule autorisée à préparer ce retour.
+    if (user) return;
+    try {
+      sessionStorage.setItem(DRAFT_KEY,JSON.stringify({createdAt:Date.now(),country:country??"",poids,distance,urgent,longueur,largeur,hauteur,heavyPart} satisfies Draft));
+    } catch { /* connexion possible même sans sessionStorage */ }
+  }
   const [depart, setDepart] = useState("");
   const [arrivee, setArrivee] = useState("");
   const [reference, setReference] = useState<number | null>(null);
@@ -42,7 +92,9 @@ export default function Livraison() {
       hauteurCm: hauteur, heavyPart, countryCode: selectedCountry?.code },
     { enabled: valid },
   );
-  const missions = trpc.livraison.myMissions.useQuery(undefined, { enabled: !!user });
+  const missions = trpc.livraison.myMissions.useQuery(user ? { sessionUserId:user.id } : undefined, {
+    enabled: !!user && !isSessionLoading, staleTime: 0, gcTime: 0, refetchOnMount: "always",
+  });
   const utils = trpc.useUtils();
   const mission = trpc.livraison.createMission.useMutation({
     onSuccess: (created) => {
@@ -86,6 +138,7 @@ export default function Livraison() {
             <div className="mt-4 flex flex-wrap gap-2">
               <a href="#livraison-calcul" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#E4C35D] px-3.5 py-2 text-sm font-bold text-[#102538] hover:bg-[#F4D783]"><Calculator size={17}/> Estimer un tarif <ArrowDown size={15}/></a>
               <a href="#livraison-suivi" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3.5 py-2 text-sm font-semibold hover:bg-white/10"><PackageCheck size={17}/> Mes livraisons</a>
+              {direction && <Link to="/livraison#livraison-direction" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3.5 py-2 text-sm font-semibold hover:bg-white/10"><FileCheck2 size={17}/> File Direction</Link>}
             </div>
           </div>
           <div className="relative overflow-hidden rounded-xl border border-white/15 bg-[#183C4E]">
@@ -98,6 +151,7 @@ export default function Livraison() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
+        {review && user && <DeliveryMissionReview key={user.id} sessionUserId={user.id}/>}
         <section aria-label="Choisir le type de transport" className="mt-4 grid grid-cols-2 gap-3">
           <a href="#livraison-calcul" className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm hover:border-[#0d7391]">
             <img src="/b2b-pro/pieces.webp" alt="Pièces automobiles sur des étagères" loading="lazy" className="h-20 w-full object-cover sm:h-28"/>
@@ -185,7 +239,7 @@ export default function Livraison() {
             <div><h2 className="text-lg font-extrabold">Votre demande d’acheminement</h2><p className="mt-1 text-sm leading-6 text-slate-600">Une demande enregistrée n’est pas encore une réservation confirmée. Aucun paiement n’est prélevé lors de cette étape.</p></div>
           </div>
           {!user ? <div className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
-            {isSessionLoading ? "Vérification de votre session…" : <>Connectez-vous pour enregistrer les adresses et suivre votre demande. <Link className={LIEN + " mt-3 w-full sm:w-auto"} to="/connexion?next=%2Flivraison">Se connecter <ArrowRight size={16}/></Link></>}
+            {isSessionLoading ? "Vérification de votre session…" : <>Connectez-vous pour enregistrer les adresses et suivre votre demande. <Link className={LIEN + " mt-3 w-full sm:w-auto"} to="/connexion?next=%2Flivraison" onClick={saveQuoteForLogin}>Se connecter <ArrowRight size={16}/></Link></>}
           </div> : <form onSubmit={enregistrerDemande} className="mt-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div><label htmlFor="livraison-depart" className={LABEL}>Adresse d’enlèvement (rue, code postal, ville)</label><input id="livraison-depart" required maxLength={400} className={CHAMP} value={depart} onChange={(e) => setDepart(e.target.value)} placeholder="Adresse dans le pays sélectionné"/></div>
@@ -202,12 +256,13 @@ export default function Livraison() {
           <p className="mt-1 text-sm leading-6 text-slate-600">Vos dossiers de livraison et leur dernier statut enregistré.</p>
           {reference != null && user && <div role="status" className="mt-3 flex gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><CheckCircle size={19} className="shrink-0"/><span>Demande <strong>LIV-{reference}</strong> enregistrée. Elle reste à confirmer par le service de livraison.</span></div>}
           {!user ? <Link to="/connexion?next=%2Flivraison" className={LIEN + " mt-3"}>Accéder à mes demandes <ArrowRight size={16}/></Link> :
-            missions.isLoading ? <p className="mt-3 text-sm text-slate-500">Chargement de vos dossiers…</p> :
+            missions.isFetching ? <p className="mt-3 text-sm text-slate-500">Chargement de vos dossiers…</p> :
             missions.isError ? <p className="mt-3 text-sm text-slate-700">Suivi momentanément indisponible. <button onClick={() => void missions.refetch()} className="font-bold underline">Réessayer</button></p> :
             missions.data?.length ? <ul className="mt-3 divide-y divide-slate-200 rounded-xl border border-slate-200">
               {missions.data.map((m) => <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-3">
                 <span className="text-sm font-bold text-slate-900">LIV-{m.id}<span className="ml-2 text-xs font-normal text-slate-600">{m.typeColis || "Expédition"}</span></span>
                 <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800">{STATUTS[m.status] ?? "Statut à confirmer"}</span>
+                {m.lastStatusNote && <p className="basis-full text-xs leading-5 text-slate-700 [overflow-wrap:anywhere]">{m.lastStatusNote}</p>}
               </li>)}
             </ul> : <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Vous n’avez aucune demande de livraison enregistrée.</p>}
         </section>

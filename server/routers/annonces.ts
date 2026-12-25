@@ -198,7 +198,9 @@ export const annoncesRouter = router({
         marque: z.string().optional(),
         modele: z.string().optional(),
         ville: z.string().optional(),
+        villeExacte: z.boolean().optional(),
         pays: z.string().optional(),
+        devise: z.string().regex(/^[A-Z]{3}$/).optional(),
         segmentLocation: z.enum(["particulier", "professionnel", "vtc_taxi"]).optional(),
         boosted: z.boolean().optional(),
         selectionMka: z.boolean().optional(),
@@ -219,8 +221,9 @@ export const annoncesRouter = router({
       if (input.boosted !== undefined) conds.push(eq(annonces.boosted, input.boosted));
       if (input.selectionMka !== undefined) conds.push(eq(annonces.selectionMka, input.selectionMka));
       if (input.miseAvantAccueil !== undefined) conds.push(eq(annonces.miseAvantAccueil, input.miseAvantAccueil));
-      if (input.prixMax) conds.push(lte(annonces.prix, String(input.prixMax)));
-      if (input.prixMin) conds.push(gte(annonces.prix, String(input.prixMin)));
+      if (input.prixMax !== undefined) conds.push(lte(annonces.prix, String(input.prixMax)));
+      if (input.prixMin !== undefined) conds.push(gte(annonces.prix, String(input.prixMin)));
+      if (input.devise) conds.push(eq(annonces.devise, input.devise));
       if (input.anneeMin) conds.push(gte(annonces.annee, input.anneeMin));
       if (input.anneeMax) conds.push(lte(annonces.annee, input.anneeMax));
       if (input.kmMax) conds.push(lte(annonces.kilometrage, input.kmMax));
@@ -284,7 +287,15 @@ export const annoncesRouter = router({
       if (input.codePostal) conds.push(ilike(annonces.codePostal, `${input.codePostal}%`));
       if (input.marque) conds.push(ilike(annonces.marque, `%${input.marque}%`));
       if (input.modele) conds.push(ilike(annonces.modele, `%${input.modele}%`));
-      if (input.ville) conds.push(ilike(annonces.ville, `%${input.ville}%`));
+      // Le portail ville demande une correspondance exacte (accents latins,
+      // casse, espaces et traits d’union normalisés). Les autres portails
+      // conservent leur recherche historique par correspondance partielle.
+      if (input.ville) {
+        if (input.villeExacte) {
+          const ville = input.ville.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
+          conds.push(sql`btrim(regexp_replace(translate(lower(${annonces.ville}), 'àâäáãåéèêëíìîïóòôöõúùûüçñÿý', 'aaaaaaeeeeiiiiooooouuuucnyy'), '[[:space:][:punct:]]+', ' ', 'g')) = ${ville}`);
+        } else conds.push(ilike(annonces.ville, `%${input.ville}%`));
+      }
       // Filtrage strict par pays : une annonce sans pays ne peut pas être
       // présentée comme locale. Cela évite de mélanger des marchés différents.
       if (input.pays) {

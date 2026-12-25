@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { trpc } from "../lib/trpc";
+import { usePrivateRewards } from "../lib/privateRewards";
 import { useAuth } from "../lib/auth";
 import MetaSEO from "../components/MetaSEO";
 import {
@@ -103,13 +103,13 @@ const TABS: {id:RewardsTab; label:string; icon:typeof Star}[] = [
 
 export default function Rewards() {
   const { user, isSessionLoading } = useAuth();
-  const loyalty = trpc.loyalty.me.useQuery(undefined, {enabled: !!user, retry:false});
+  const loyalty = usePrivateRewards();
   const [activeTab, setActiveTab] = useState<RewardsTab>("historique");
   const account = loyalty.data;
   const level = NIVEAUX.find(n=>n.id===account?.tier);
   const next = NIVEAUX.find(n=>n.id===account?.nextTier);
   const catalogueCategories = [...new Set(ACTIONS_GAGNER.map(a=>a.categorie))];
-  const known = !!user && loyalty.isSuccess && !!account;
+  const known = !isSessionLoading && !!user && loyalty.isSuccess && !!account;
   return <div className="min-h-screen bg-[#f7f8fa] pb-20 text-slate-900">
     <MetaSEO title="Programme fidélité Rewards" description="Consultez votre solde MKA et le détail des points enregistrés." url="https://www.mkapms.site/rewards" />
     <header className="bg-[#0b2037] text-white"><div className="mx-auto max-w-5xl px-4 py-5 sm:px-7 sm:py-8">

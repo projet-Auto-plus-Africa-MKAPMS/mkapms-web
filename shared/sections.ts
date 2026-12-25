@@ -272,13 +272,13 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/labs/reseau-alliances", titre: "Réseau alliances internationales", vide: true },
       { chemin: "/labs/reseau-assistance247", titre: "Réseau assistance 24/7", vide: true },
       { chemin: "/labs/reseau-centres-formation", titre: "Réseau centres formation mondial", vide: true },
-      { chemin: "/labs/reseau-convoyeurs", titre: "Réseau convoyeurs", vide: true },
+      { chemin: "/labs/reseau-convoyeurs", titre: "Réseau de convoyage automobile", vide: false },
       { chemin: "/labs/reseau-depannage-afrique", titre: "Réseau dépannage Afrique", vide: true },
       { chemin: "/labs/reseau-depanneurs", titre: "Réseau dépanneurs", vide: true },
       { chemin: "/labs/reseau-distribution", titre: "Réseau distribution", vide: true },
       { chemin: "/labs/energy-afrique", titre: "Réseau énergie Afrique", vide: true },
-      { chemin: "/labs/reseau-experts", titre: "Réseau experts", vide: true },
-      { chemin: "/labs/reseau-experts-global", titre: "Réseau experts global", vide: true },
+      { chemin: "/labs/reseau-experts", titre: "Reseau experts", vide: false },
+      { chemin: "/labs/reseau-experts-global", titre: "Reseau experts global", vide: false },
       { chemin: "/labs/reseau-fournisseurs-global", titre: "Réseau fournisseurs global", vide: true },
       { chemin: "/labs/reseau-garages-afrique", titre: "Réseau garages Afrique", vide: true },
       { chemin: "/labs/reseau-industriel", titre: "Réseau industriel", vide: true },
@@ -293,7 +293,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
       { chemin: "/labs/reseau-usines", titre: "Réseau usines", vide: true },
       { chemin: "/labs/signature-universelle", titre: "Signature universelle", vide: true },
       { chemin: "/labs/smart-vehicles", titre: "Smart Vehicles", vide: true },
-      { chemin: "/labs/stationnement-intelligent", titre: "Stationnement intelligent", vide: true },
+      { chemin: "/labs/stationnement-intelligent", titre: "Stationnement intelligent", vide: false },
       { chemin: "/labs/systemes-proprietaires", titre: "Systèmes propriétaires", vide: true },
       { chemin: "/labs/telematique", titre: "Télématique", vide: true },
       { chemin: "/labs/tests-pilotes", titre: "Tests pilotes", vide: true },
@@ -359,7 +359,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
 ];
 
 export const SECTIONS_ECRANS_TOTAL = 248;
-export const SECTIONS_ECRANS_VIDES = 234;
+export const SECTIONS_ECRANS_VIDES = 230;
 
 /** Section correspondant à un préfixe (`/labs`), ou null. */
 export function sectionParPrefixe(prefixe: string): SectionSommaire | null {

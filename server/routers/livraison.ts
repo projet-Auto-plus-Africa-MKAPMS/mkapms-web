@@ -1,8 +1,8 @@
 import { isAdmin } from "@shared/roles.js";
 import { z } from "zod";
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, isNull, lt, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { router, publicProcedure, protectedProcedure } from "../trpc.js";
+import { router, publicProcedure, protectedProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { deliveryProfiles, deliveryMissions, deliveryPricing, deliveryTracking, serviceTracking } from "../schema.js";
@@ -173,37 +173,76 @@ export const livraisonRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const vt = vehicleTypeForParcel(input.poidsKg, input.longueurCm, input.largeurCm, input.hauteurCm, input.heavyPart);
-      const [m] = await db.insert(deliveryMissions).values({
-        clientId: ctx.user.uid,
-        typeColis: input.typeColis,
-        poidsKg: input.poidsKg != null ? String(input.poidsKg) : undefined,
-        longueurCm: input.longueurCm,
-        largeurCm: input.largeurCm,
-        hauteurCm: input.hauteurCm,
-        adresseDepart: input.adresseDepart,
-        adresseArrivee: input.adresseArrivee,
-        distanceKm: input.distanceKm != null ? String(input.distanceKm) : undefined,
-        urgent: input.urgent,
-        vehicleTypeRequis: vt,
-        status: "creee",
-      }).returning();
-      await db.insert(serviceTracking).values({
-        userId: ctx.user.uid,
-        serviceType: "livraison",
-        serviceId: m.id,
-        reference: `LIV-${m.id}`,
-        titre: `Livraison LIV-${m.id}`,
-        status: "creee",
-        statusLabel: "Mission créée",
+      return db.transaction(async tx => {
+        const [m] = await tx.insert(deliveryMissions).values({
+          clientId: ctx.user.uid,
+          typeColis: input.typeColis,
+          poidsKg: input.poidsKg != null ? String(input.poidsKg) : undefined,
+          longueurCm: input.longueurCm,
+          largeurCm: input.largeurCm,
+          hauteurCm: input.hauteurCm,
+          adresseDepart: input.adresseDepart,
+          adresseArrivee: input.adresseArrivee,
+          distanceKm: input.distanceKm != null ? String(input.distanceKm) : undefined,
+          urgent: input.urgent,
+          vehicleTypeRequis: vt,
+          status: "creee",
+        }).returning();
+        await tx.insert(serviceTracking).values({
+          userId: ctx.user.uid,
+          serviceType: "livraison",
+          serviceId: m.id,
+          reference: `LIV-${m.id}`,
+          titre: `Livraison LIV-${m.id}`,
+          status: "creee",
+          statusLabel: "Mission créée",
+        });
+        return m;
       });
-      return m;
     }),
 
-  myMissions: protectedProcedure.query(async ({ ctx }) => {
-    return db.select().from(deliveryMissions).where(eq(deliveryMissions.clientId, ctx.user.uid)).orderBy(desc(deliveryMissions.createdAt));
+  // Le scope participe à la clé du cache client ; le serveur n'accepte jamais
+  // de lire au nom d'un tiers. Anciennes utilisations sans scope restent autorisées.
+  myMissions: protectedProcedure.input(z.object({ sessionUserId: z.number().int().positive() }).optional()).query(async ({ ctx, input }) => {
+    if (input && input.sessionUserId !== ctx.user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Session de livraison différente" });
+    return db.select({
+      ...getTableColumns(deliveryMissions),
+      lastStatusNote: sql<string | null>`(select ${deliveryTracking.note} from ${deliveryTracking}
+        where ${deliveryTracking.missionId} = ${deliveryMissions.id}
+        order by ${deliveryTracking.createdAt} desc, ${deliveryTracking.id} desc limit 1)`,
+    }).from(deliveryMissions).where(eq(deliveryMissions.clientId, ctx.user.uid)).orderBy(desc(deliveryMissions.createdAt));
   }),
 
-  track: publicProcedure.input(z.object({ missionId: z.number() })).query(async ({ input }) => {
+  // File de traitement réelle. Seule la Direction peut lire les adresses de
+  // plusieurs clients ; aucun annuaire public de missions et aucun paiement.
+  listMissionsForReview: directionProcedure.input(z.object({
+    sessionUserId: z.number().int().positive(),
+    status: z.enum(["creee","en_recherche","acceptee","refusee","en_cours","livree","annulee","litige"]).optional(),
+    beforeId: z.number().int().positive().optional(),
+  }).strict()).query(async ({ ctx, input }) => {
+    if (input.sessionUserId !== ctx.user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Session de livraison différente" });
+    return db.select({
+      id: deliveryMissions.id, status: deliveryMissions.status, typeColis: deliveryMissions.typeColis,
+      poidsKg: deliveryMissions.poidsKg, longueurCm: deliveryMissions.longueurCm,
+      largeurCm: deliveryMissions.largeurCm, hauteurCm: deliveryMissions.hauteurCm,
+      adresseDepart: deliveryMissions.adresseDepart, adresseArrivee: deliveryMissions.adresseArrivee,
+      distanceKm: deliveryMissions.distanceKm, urgent: deliveryMissions.urgent,
+      vehicleTypeRequis: deliveryMissions.vehicleTypeRequis, createdAt: deliveryMissions.createdAt,
+    }).from(deliveryMissions).where(and(
+      input.status ? eq(deliveryMissions.status,input.status) : undefined,
+      input.beforeId ? lt(deliveryMissions.id,input.beforeId) : undefined,
+    )).orderBy(desc(deliveryMissions.id)).limit(50);
+  }),
+
+  track: protectedProcedure.input(z.object({ missionId: z.number() })).query(async ({ ctx, input }) => {
+    const [mission] = await db.select({ clientId: deliveryMissions.clientId, profileId: deliveryMissions.profileId })
+      .from(deliveryMissions).where(eq(deliveryMissions.id, input.missionId)).limit(1);
+    if (!mission) throw new TRPCError({ code: "NOT_FOUND", message: "Mission introuvable" });
+    if (mission.clientId !== ctx.user.uid && !isAdmin(ctx.user.role)) {
+      const [profile] = mission.profileId ? await db.select({ userId: deliveryProfiles.userId }).from(deliveryProfiles)
+        .where(eq(deliveryProfiles.id,mission.profileId)).limit(1) : [];
+      if (profile?.userId !== ctx.user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Mission d’un autre client" });
+    }
     return db.select().from(deliveryTracking).where(eq(deliveryTracking.missionId, input.missionId)).orderBy(desc(deliveryTracking.createdAt));
   }),
 
@@ -211,7 +250,8 @@ export const livraisonRouter = router({
     .input(z.object({
       missionId: z.number(),
       status: z.enum(["creee", "en_recherche", "acceptee", "refusee", "en_cours", "livree", "annulee", "litige"]),
-      detail: z.string().optional(),
+      detail: z.string().trim().max(1000).optional(),
+      expectedStatus: z.enum(["creee","en_recherche","acceptee","refusee","en_cours","livree","annulee","litige"]).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
       const [mission] = await db.select().from(deliveryMissions).where(eq(deliveryMissions.id, input.missionId)).limit(1);
@@ -222,12 +262,6 @@ export const livraisonRouter = router({
           : [];
         if (!profil || profil.userId !== ctx.user.uid) throw new TRPCError({ code: "FORBIDDEN", message: "Mission confiée à un autre livreur" });
       }
-      await db.update(deliveryMissions).set({ status: input.status }).where(eq(deliveryMissions.id, input.missionId));
-      await db.insert(deliveryTracking).values({
-        missionId: input.missionId,
-        status: input.status,
-        note: input.detail ?? null,
-      });
       const statusLabels: Record<string, string> = {
         creee: "Mission créée",
         en_recherche: "Recherche de livreur",
@@ -238,15 +272,19 @@ export const livraisonRouter = router({
         annulee: "Annulée",
         litige: "Litige ouvert",
       };
-      await db.insert(serviceTracking).values({
-        userId: mission.clientId,
-        serviceType: "livraison",
-        serviceId: mission.id,
-        reference: `LIV-${mission.id}`,
-        titre: `Livraison LIV-${mission.id}`,
-        status: input.status,
-        statusLabel: statusLabels[input.status] ?? input.status,
-        detail: input.detail,
+      // Garder le dossier et ses deux journaux cohérents ; une revue devenue
+      // obsolète ne peut pas écraser un changement concurrent.
+      await db.transaction(async tx => {
+        const [updated] = await tx.update(deliveryMissions).set({ status: input.status, updatedAt: new Date() }).where(and(
+          eq(deliveryMissions.id,input.missionId),
+          input.expectedStatus ? eq(deliveryMissions.status,input.expectedStatus) : undefined,
+        )).returning({ id: deliveryMissions.id });
+        if (!updated) throw new TRPCError({ code: "CONFLICT", message: "Mission modifiée : rechargez le dossier avant de décider." });
+        await tx.insert(deliveryTracking).values({ missionId: input.missionId, status: input.status, note: input.detail ?? null });
+        await tx.insert(serviceTracking).values({
+          userId: mission.clientId, serviceType: "livraison", serviceId: mission.id, reference: `LIV-${mission.id}`,
+          titre: `Livraison LIV-${mission.id}`, status: input.status, statusLabel: statusLabels[input.status] ?? input.status, detail: input.detail,
+        });
       });
       await notifyEvent({
         userId: mission.clientId,
@@ -255,8 +293,8 @@ export const livraisonRouter = router({
           reference: `LIV-${mission.id}`,
           statut: input.detail ?? statusLabels[input.status],
         },
-        url: "/compte",
-      });
+        url: "/livraison#livraison-suivi",
+      }).catch(() => undefined);
 
       // Point 48 — livraison réellement effectuée → demande d'avis vérifiée.
       // Sans transporteur assigné (`profileId`), il n'y a personne à évaluer :

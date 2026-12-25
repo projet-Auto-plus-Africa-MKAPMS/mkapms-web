@@ -66,7 +66,7 @@ const QUESTIONS = [
 ] as const;
 
 const actionClass = "inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
-const sectionClass = "mx-auto max-w-6xl px-4 sm:px-6 lg:px-8";
+const sectionClass = "mx-auto max-w-6xl px-4 md:px-6 lg:px-8";
 
 export default function ControleQualiteGlobal() {
   const { user } = useAuth();
@@ -81,8 +81,8 @@ export default function ControleQualiteGlobal() {
       />
       <header className="bg-[#0b2037] text-white">
         <div className={sectionClass + " py-4 sm:py-6"}>
-          <Link to="/operations" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-slate-200 hover:text-white">
-            <ChevronLeft size={16} aria-hidden="true" /> Opérations
+          <Link to="/univers" className="inline-flex min-h-10 items-center gap-1 text-sm font-medium text-slate-200 hover:text-white">
+            <ChevronLeft size={16} aria-hidden="true" /> Univers
           </Link>
           <div className="mt-2 grid items-center gap-5 pb-6 sm:pb-10 lg:grid-cols-[1.05fr_.95fr] lg:gap-10">
             <div className="min-w-0">
@@ -105,7 +105,7 @@ export default function ControleQualiteGlobal() {
               </div>
             </div>
             <div className="relative min-w-0 overflow-hidden rounded-2xl bg-slate-800 shadow-xl">
-              <img src="/b2b-pro/atelier.webp" alt="" className="h-40 w-full object-cover sm:h-60 lg:h-72" />
+              <img src="/b2b-pro/atelier.webp" alt="" className="h-40 w-full object-cover md:h-60 lg:h-72" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#081b2d]/95 via-transparent to-transparent" />
               <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 p-4 text-sm font-semibold text-white sm:p-5">
                 <Globe2 size={20} className="shrink-0 text-[#f3d086]" aria-hidden="true" /> Automobile · Services · Réseau professionnel
@@ -118,7 +118,7 @@ export default function ControleQualiteGlobal() {
       <div className={sectionClass + " space-y-9 py-7 sm:space-y-12 sm:py-10"}>
         <section aria-labelledby="qualite-services">
           <p className="text-xs font-bold uppercase tracking-widest text-[#79540e]">Avant de vous engager</p>
-          <h2 id="qualite-services" className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Accéder aux vérifications</h2>
+          <h2 id="qualite-services" className="mt-1 text-2xl font-black tracking-tight md:text-3xl">Accéder aux vérifications</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Choisissez le service correspondant à vos besoins. Chaque accès ouvre directement son parcours.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {SERVICES.map(({ title, text, action, to, image, icon: Icon }) => (
@@ -141,18 +141,18 @@ export default function ControleQualiteGlobal() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="qualite-avis">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-6" aria-labelledby="qualite-avis">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#79540e]"><Star size={15} aria-hidden="true" /> Réputation</p>
-              <h2 id="qualite-avis" className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Les expériences clients</h2>
+              <h2 id="qualite-avis" className="mt-1 text-2xl font-black tracking-tight md:text-3xl">Les expériences clients</h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Consultez les avis publiés par univers, le volume d'évaluations et les expériences vérifiées lorsqu'elles existent. L'absence d'avis ne vaut ni validation ni refus.</p>
             </div>
             <Link to="/compte/avis" className={actionClass + " border border-slate-200 bg-slate-50 text-[#0b2037] hover:border-[#9b7428]"}>
               Mes avis <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-4 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
             {AVIS.map(({ title, to, icon: Icon }) => (
               <Link key={to} to={to} className="flex min-h-[54px] items-center gap-2 rounded-xl bg-[#f5f7fa] px-3 py-2.5 text-sm font-bold hover:bg-[#eee5d1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#79540e]">
                 <Icon size={20} className="shrink-0 text-[#79540e]" aria-hidden="true" />
@@ -164,7 +164,7 @@ export default function ControleQualiteGlobal() {
         </section>
 
         <section aria-labelledby="qualite-methode">
-          <h2 id="qualite-methode" className="text-2xl font-black tracking-tight sm:text-3xl">Les repères d'une décision éclairée</h2>
+          <h2 id="qualite-methode" className="text-2xl font-black tracking-tight md:text-3xl">Les repères d'une décision éclairée</h2>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {POINTS.map(({ icon: Icon, title, text }, index) => (
               <article key={title} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-4">
@@ -184,10 +184,10 @@ export default function ControleQualiteGlobal() {
         </section>
 
         <section className="overflow-hidden rounded-2xl bg-[#163c50] text-white" aria-labelledby="qualite-pro">
-          <div className="grid gap-0 sm:grid-cols-[1fr_.7fr]">
-            <div className="p-5 sm:p-7">
+          <div className="grid gap-0 md:grid-cols-[1fr_.7fr]">
+            <div className="p-5 md:p-7">
               <p className="text-xs font-bold uppercase tracking-widest text-[#f3d086]">Réseau et amélioration continue</p>
-              <h2 id="qualite-pro" className="mt-2 text-2xl font-black tracking-tight sm:text-3xl">Espace professionnel</h2>
+              <h2 id="qualite-pro" className="mt-2 text-2xl font-black tracking-tight md:text-3xl">Espace professionnel</h2>
               <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-100">Présentez les activités, les références et les justificatifs réels de votre entreprise. Le dépôt d'une candidature ne constitue pas un agrément. Les ateliers habilités peuvent enregistrer leurs contrôles sur leurs dossiers dans l'espace prévu à cet effet.</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <Link to="/partenaires" className={actionClass + " bg-[#edc978] text-[#0b2037] hover:bg-[#f8d991]"}>
@@ -201,12 +201,12 @@ export default function ControleQualiteGlobal() {
                 </Link>}
               </div>
             </div>
-            <img src="/b2b-pro/partenaires.webp" alt="" loading="lazy" className="h-36 w-full object-cover sm:h-full" />
+            <img src="/b2b-pro/partenaires.webp" alt="" loading="lazy" className="h-36 w-full object-cover md:h-full" />
           </div>
         </section>
 
         <section aria-labelledby="qualite-faq">
-          <h2 id="qualite-faq" className="text-2xl font-black tracking-tight sm:text-3xl">Questions fréquentes</h2>
+          <h2 id="qualite-faq" className="text-2xl font-black tracking-tight md:text-3xl">Questions fréquentes</h2>
           <div className="mt-4 space-y-2">
             {QUESTIONS.map(({ title, text }) => (
               <details key={title} className="group overflow-hidden rounded-xl border border-slate-200 bg-white">
@@ -219,7 +219,7 @@ export default function ControleQualiteGlobal() {
           </div>
         </section>
 
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:p-6">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <span className="rounded-xl bg-[#f4ead4] p-3 text-[#79540e]"><MessageSquare size={22} aria-hidden="true" /></span>
             <div className="min-w-0"><h2 className="font-black">Un écart de qualité à signaler ?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">Indiquez le service, le pays, la référence et les faits. L'assistance enregistre votre demande et vous permet de suivre le dossier avec votre compte.</p></div>

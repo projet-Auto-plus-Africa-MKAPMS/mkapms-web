@@ -192,7 +192,7 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 export function resumeService(next: string | null) {
   return next && resume.has(next) ? next : undefined;
 }

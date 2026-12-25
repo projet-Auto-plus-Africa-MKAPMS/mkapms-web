@@ -5,6 +5,7 @@ import { Camera, CheckCircle2, Pencil, Trash2, X, RefreshCw, Clock, ChevronDown,
 import type { LucideIcon } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import { usePrivateRewards } from "../lib/privateRewards";
 import { useCurrency } from "../lib/currency";
 import { isAdmin, isPro, ROLE_LABELS } from "@shared/roles";
 import type { UserRole } from "@shared/roles";
@@ -184,7 +185,7 @@ export default function Compte() {
   const removeSearch = trpc.searches.remove.useMutation({ onSuccess: () => utils.searches.list.invalidate() });
   const openDispute = trpc.disputes.open.useMutation({ onSuccess: () => { utils.disputes.mine.invalidate(); setLitige({ univers: "vente", category: "", description: "" }); } });
   const [litige, setLitige] = useState({ univers: "vente", category: "", description: "" });
-  const fidelite = trpc.loyalty.me.useQuery(undefined, { enabled: !!user && tab === "fidelite" });
+  const fidelite = usePrivateRewards(tab === "fidelite");
   const coffre = trpc.documents.list.useQuery(undefined, { enabled: !!user && tab === "coffre" });
   const dossiers = trpc.dossiers.list.useQuery(undefined, { enabled: !!user && tab === "vehicules" });
   const addDoc = trpc.documents.add.useMutation({ onSuccess: () => { utils.documents.list.invalidate(); setDoc({ category: "carte_grise", title: "", fileUrl: "", fileName: "", plaque: "" }); } });
@@ -849,12 +850,12 @@ export default function Compte() {
           <div className="space-y-4">
             <div className="card p-5">
               <p className="text-sm text-slate-500">Niveau de fidélité MKA</p>
-              <p className="text-3xl font-extrabold text-gold-dark">{TIER_LABELS[fidelite.data?.tier ?? "bronze"]}</p>
-              <p className="mt-1 text-2xl font-bold text-slate-900">{(fidelite.data?.points ?? 0).toLocaleString("fr-FR")} <span className="text-sm font-normal text-slate-500">points MKA</span></p>
+              {fidelite.data ? <><p className="text-3xl font-extrabold text-gold-dark">{TIER_LABELS[fidelite.data.tier]}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">{fidelite.data.points.toLocaleString("fr-FR")} <span className="text-sm font-normal text-slate-500">points MKA</span></p></> : fidelite.isLoading ? <p role="status" className="mt-2 text-sm text-slate-600">Chargement du solde…</p> : <p role="status" className="mt-2 text-sm text-slate-600">Solde indisponible. <button type="button" className="font-bold underline" onClick={fidelite.refetch}>Réessayer</button></p>}
               {fidelite.data?.nextTier && (
                 <p className="mt-2 text-xs text-slate-500">Encore <strong>{fidelite.data.pointsToNext.toLocaleString("fr-FR")}</strong> points pour passer {TIER_LABELS[fidelite.data.nextTier]}.</p>
               )}
-              <p className="mt-3 text-xs text-slate-400">Gagnez des points sur vos achats, ventes, locations, pièces, livraisons et entretiens. À utiliser en réduction d'abonnement, boost d'annonce ou historique véhicule.</p>
+              <p className="mt-3 text-xs text-slate-400">Les points et avantages dépendent des opérations réellement enregistrées et des conditions du programme. <Link to="/rewards" className="font-semibold underline">Consultez le détail du programme Rewards.</Link></p>
             </div>
             <div className="space-y-2">
               {fidelite.data?.transactions.map((t) => (

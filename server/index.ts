@@ -39,6 +39,7 @@ import {
 } from "./seo.js";
 import { aiAnswersFeed } from "./visibility-os/geo-engine.js";
 import { domainMiddleware, domainHandler, domainsListHandler } from "./domain.js";
+import { NOINDEX_META } from "./seo-index-policy.js";
 import { looksLikeProbePath } from "./probe-paths-guard.js";
 import { publicWriteGate } from "./resilience/gate.js";
 import { apiV1 } from "./intelligences/api-v1.js";
@@ -55,6 +56,8 @@ const app = express();
 app.use(cors({ origin: true, credentials: true }));
 app.use(domainMiddleware);
 app.use(cookieParser());
+// Endpoints machine : ne pas les présenter comme des pages de découverte Google.
+app.use("/api", (_req,res,next)=>{res.set("X-Robots-Tag","noindex");next();});
 
 // Webhook Stripe : corps brut, AVANT express.json()
 app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
@@ -391,8 +394,10 @@ if (isProd) {
     try {
       const baseHtml = await readFile(indexPath, "utf8");
       const html = await injectAnnonceSeo(req, baseHtml);
+      if (html.includes(NOINDEX_META)) res.set("X-Robots-Tag", "noindex");
       res.type("html").send(html);
     } catch {
+      res.set("X-Robots-Tag", "noindex");
       res.sendFile(indexPath);
     }
   });
