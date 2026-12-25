@@ -9,7 +9,7 @@
  * service s'ajoute en base, sans reconstruire le portail.
  */
 import { z } from "zod";
-import { publicProcedure, adminProcedure, router } from "../trpc.js";
+import { publicProcedure, adminProcedure, proProcedure, pdgProcedure, router } from "../trpc.js";
 import {
   seedProPortal,
   listProfessions,
@@ -21,6 +21,8 @@ import {
   getDraft,
   portalHealth,
 } from "./service.js";
+
+import { proposalInput, createServiceProposal, myServiceProposals, pendingServiceProposals, reviewServiceProposal } from "./proposals.js";
 
 export const PRO_PORTAL_META = {
   code: "pro_portal",
@@ -76,6 +78,12 @@ export const proPortalRouter = router({
   draft: publicProcedure
     .input(z.object({ sessionKey: z.string().min(8).max(64) }))
     .query(({ input }) => getDraft(input.sessionKey)),
+
+  /** Propositions privées: la revue PDG n'ouvre aucun droit ni achat. */
+  proposeService: proProcedure.input(proposalInput).mutation(({ctx,input})=>createServiceProposal(ctx.user.uid,input)),
+  myServiceProposals: proProcedure.query(({ctx})=>myServiceProposals(ctx.user.uid)),
+  pendingServiceProposals: pdgProcedure.query(()=>pendingServiceProposals()),
+  reviewServiceProposal: pdgProcedure.input(z.object({id:z.number().int().positive(),decision:z.enum(["accepted","rejected"]),note:z.string().trim().min(3).max(1000)}).strict()).mutation(({ctx,input})=>reviewServiceProposal(ctx.user.uid,input)),
 
   /** Santé réelle du moteur — jamais un vert de complaisance. */
   health: adminProcedure.query(() => portalHealth()),

@@ -16,6 +16,7 @@
  * Ces actions nécessitent validation humaine.
  */
 import { z } from "zod";
+import { audienceChoice, publicAudiencePath } from "@shared/analytics-consent.js";
 import { router, publicProcedure, protectedProcedure, adminProcedure, pdgProcedure, directionProcedure } from "../trpc.js";
 
 // Services
@@ -384,7 +385,10 @@ export const smartEngineRouter = router({
       source: z.enum(["google", "social", "direct", "other"]).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      return trackPageVisit({ ...input, userId: ctx.user?.uid });
+      const path = publicAudiencePath(input.page);
+      if (audienceChoice(ctx.req?.headers?.cookie) !== true || !path) return { success: false, skipped: true };
+      // Jamais l’URL complète du référent ou un identifiant privé.
+      return trackPageVisit({ page: path, duration: input.duration, device: input.device, country: input.country, source: input.source, userId: ctx.user?.uid });
     }),
 
   trackAction: publicProcedure
@@ -394,6 +398,7 @@ export const smartEngineRouter = router({
       metadata: z.record(z.unknown()).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
+      if (audienceChoice(ctx.req?.headers?.cookie) !== true) return { success: false, skipped: true };
       return trackUserAction({ ...input, userId: ctx.user?.uid });
     }),
 

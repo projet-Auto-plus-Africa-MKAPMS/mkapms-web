@@ -18,7 +18,11 @@ import {
   timestamp,
   jsonb,
   index,
+  uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { users } from "../schema.js";
 
 /** Métiers professionnels proposés à l'entrée du portail .pro. */
 export const proPortalProfessions = pgTable(
@@ -100,3 +104,25 @@ export const proPortalDrafts = pgTable(
     statusIdx: index("pro_portal_drafts_status_idx").on(t.status, t.updatedAt),
   }),
 );
+
+/** Proposition privée. Une décision positive n'est ni une publication ni un droit acquis. */
+export const proServiceProposals = pgTable("pro_service_proposals", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => users.id, { onDelete:"cascade" }),
+  fingerprint: varchar("fingerprint", {length:64}).notNull(),
+  professionCode: varchar("profession_code", {length:48}).notNull(),
+  countryCode: varchar("country_code", {length:2}).notNull(),
+  title: varchar("title", {length:120}).notNull(),
+  description: text("description").notNull(),
+  moduleCodes: jsonb("module_codes").$type<string[]>().notNull().default([]),
+  quote: jsonb("quote").$type<Record<string,unknown>>().notNull(),
+  status: varchar("status", {length:16}).notNull().default("pending"),
+  reviewNote: text("review_note"),
+  reviewedBy: integer("reviewed_by").references(() => users.id, {onDelete:"set null"}),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, t => ({
+  uniqueOwner: uniqueIndex("pro_service_proposals_owner_fingerprint").on(t.ownerId,t.fingerprint),
+  statusIdx: index("pro_service_proposals_status_idx").on(t.status,t.createdAt),
+  statusCheck: check("pro_service_proposals_status_check", sql`${t.status} IN ('pending','accepted','rejected')`),
+}));

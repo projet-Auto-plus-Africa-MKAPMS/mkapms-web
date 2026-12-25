@@ -41,6 +41,10 @@ export const accountantProfiles = pgTable(
     /** "disponible" | "complet" | "sur_rdv" */
     availability: varchar("availability", { length: 16 }).notNull().default("disponible"),
     bio: text("bio"),
+    services: jsonb("services").$type<{ title: string; description: string }[]>().notNull().default([]),
+    profileKind: varchar("profile_kind",{length:16}).$type<"cabinet"|"independant">(),
+    professionalRegistration: varchar("professional_registration", { length: 240 }),
+    reviewRequested: boolean("review_requested").notNull().default(false),
     /** Une fiche n'est publiée qu'après vérification : pas d'annuaire fantôme. */
     verified: boolean("verified").notNull().default(false),
     published: boolean("published").notNull().default(false),

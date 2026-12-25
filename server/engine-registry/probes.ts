@@ -36,7 +36,7 @@ export interface EngineProbe {
 export const ENGINE_PROBES: EngineProbe[] = [
   // ── Transversaux ──
   { engine: "seo", tables: ["seo_pages", "seo_keywords", "seo_indexing_log", "seo_config"] },
-  { engine: "pro_portal", tables: ["pro_portal_professions", "pro_portal_modules", "pro_portal_drafts"] },
+  { engine: "pro_portal", tables: ["pro_portal_professions", "pro_portal_modules", "pro_portal_drafts", "pro_service_proposals"] },
   { engine: "pro_account", tables: ["pro_account_rules", "pro_account_applications"] },
   // Le routage de compte décide à partir des comptes eux-mêmes : pas de table propre.
   { engine: "account_routing", tables: ["users"] },

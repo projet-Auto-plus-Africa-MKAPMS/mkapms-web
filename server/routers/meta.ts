@@ -48,6 +48,10 @@ export const metaRouter = router({
     email: "mka.garageauto@gmail.com",
     supportEmail: "mkapms.ptf@gmail.com",
     whatsapp: "+33 7 62 44 51 42",
-    directeur: "M. KAS Mohamed, Président",
+    directeur: process.env.MKA_PUBLICATION_DIRECTOR?.trim() || "À confirmer par la Direction",
+    hebergeur: "Railway Corporation",
+    hebergeurAdresse: "548 Market St PMB 68956, San Francisco, CA 94104, États-Unis",
+    hebergeurTelephone: "+1 415 707 7675",
+    hebergeurSource: "https://railway.com/legal/terms",
   })),
 });

@@ -378,10 +378,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "preuvesDependances": {
       "core": [
         "accounting-marketplace/index.ts importe trpc.ts",
-        "accounting-marketplace/service.ts importe db.ts"
+        "accounting-marketplace/service.ts importe db.ts",
+        "accounting-marketplace/service.ts importe schema.ts"
       ],
       "country": [
-        "accounting-marketplace/service.ts importe country-os/index.ts"
+        "accounting-marketplace/service.ts importe country-os/index.ts",
+        "accounting-marketplace/service.ts lit la règle pays",
+        "client/src/pages/Comptables.tsx appelle trpc.country"
       ],
       "identity": [
         "accounting-marketplace/index.ts exige une session Identity (procédure protégée)"
@@ -402,18 +405,21 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/comptables"
         ],
-        "cliquables": 9,
+        "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 62,
-        "mots": 250
+        "textes": 59,
+        "mots": 259
       }
     ],
     "ecransHotes": [],
     "procedures": [
       "health",
+      "myPlan",
       "myProfile",
       "myRequests",
+      "pendingProfiles",
+      "receivedRequests",
       "requestAccountant",
       "review",
       "saveProfile",
@@ -426,10 +432,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "acces": [
       "admin",
       "connecte",
+      "direction",
       "public"
     ],
-    "textes": 62,
-    "mots": 250,
+    "textes": 59,
+    "mots": 259,
     "battement": "sonde",
     "manques": []
   },
@@ -7629,6 +7636,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/Comptables.tsx",
+        "route": "/comptables",
+        "composants": [
+          "trpc.country"
+        ]
+      },
+      {
         "fichier": "client/src/pages/InscriptionProVO.tsx",
         "route": "/inscription-pro-vo",
         "composants": [
@@ -10552,7 +10566,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1046
+        "mots": 1164
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -10563,7 +10577,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 23,
-        "mots": 173
+        "mots": 172
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -11011,7 +11025,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 471,
-    "mots": 2922,
+    "mots": 3039,
     "battement": "pont_os",
     "manques": [
       {
@@ -16413,7 +16427,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:481"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:482"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -17856,7 +17870,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "api",
       "formation"
     ],
-    "fichiersServeur": 9,
+    "fichiersServeur": 12,
     "dependancesDeclarees": [
       "audit",
       "core",
@@ -17885,8 +17899,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "core": [
         "pro-portal/index.ts importe trpc.ts",
-        "pro-portal/service.ts importe db.ts",
-        "routers/api.ts importe trpc.ts"
+        "pro-portal/proposals.ts importe db.ts",
+        "pro-portal/schema.ts importe schema.ts"
       ],
       "country": [
         "pro-portal/service.ts importe country-os/index.ts",
@@ -18009,11 +18023,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pro/demarrer"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 26,
-        "mots": 102
+        "textes": 27,
+        "mots": 106
       }
     ],
     "ecransHotes": [
@@ -18116,9 +18130,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "locationUpdateStatus",
       "lookupVehicle",
       "modules",
+      "myServiceProposals",
+      "pendingServiceProposals",
       "professions",
+      "proposeService",
       "quote",
       "requirements",
+      "reviewServiceProposal",
       "saveDraft",
       "seed",
       "uploadDocument",
@@ -18154,6 +18172,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pro_portal_modules",
       "pro_portal_professions",
       "pro_profiles",
+      "pro_service_proposals",
       "vente_employes",
       "vente_fournisseurs",
       "vente_pro_vehicules",
@@ -18165,11 +18184,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "acces": [
       "admin",
       "connecte",
+      "pdg",
       "professionnel",
       "public"
     ],
-    "textes": 103,
-    "mots": 518,
+    "textes": 104,
+    "mots": 522,
     "battement": "sonde",
     "manques": [
       {
@@ -22939,7 +22959,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 91,
-        "mots": 642
+        "mots": 666
       },
       {
         "fichier": "client/src/pages/superadmin/AdminLitiges.tsx",
@@ -23038,7 +23058,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 122,
-    "mots": 758,
+    "mots": 782,
     "battement": "pont_os",
     "manques": []
   },
@@ -24444,7 +24464,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "destination_inconnue",
-        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:481"
+        "detail": "/contact?sujet=Conseil%20abonnement client/src/pages/Abonnements.tsx:482"
       },
       {
         "genre": "ecran_sans_contenu",

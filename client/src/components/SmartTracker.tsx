@@ -1,15 +1,24 @@
 /**
  * SmartTracker — Suivi comportemental automatique
- * Enregistre chaque visite de page et action utilisateur
- * en temps réel dans le Système Intelligent MKA.P-MS.
- * Silencieux, non-bloquant, invisible pour l'utilisateur.
+ * Mesure facultative des seuls parcours publics autorisés, après accord.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { classifyTrafficSource, type TrafficSource } from "../lib/trafficSource";
 
+import { choixAudience, COOKIE_CONSENT_EVENT } from "../lib/consentementCookies";
+import { AudienceConsent } from "./AudienceConsent";
+import { publicAudiencePath } from "@shared/analytics-consent";
+
 export default function SmartTracker() {
+  const [allowed, setAllowed] = useState(() => choixAudience() === true);
+  useEffect(() => {
+    const refresh = () => setAllowed(choixAudience() === true);
+    window.addEventListener(COOKIE_CONSENT_EVENT, refresh);
+    window.addEventListener("focus", refresh);
+    return () => { window.removeEventListener(COOKIE_CONSENT_EVENT, refresh); window.removeEventListener("focus", refresh); };
+  }, []);
   const location = useLocation();
   const trackPage = trpc.smartEngine.trackPage.useMutation();
   const prevPath = useRef<string>("");
@@ -18,32 +27,33 @@ export default function SmartTracker() {
   // internes (pas de vrai rechargement de page) — une seule classification
   // suffit pour toute la session de navigation.
   const source = useRef<TrafficSource | null>(null);
-  if (source.current === null) source.current = classifyTrafficSource(document.referrer, window.location.origin);
+  const currentPage = publicAudiencePath(location.pathname);
 
   useEffect(() => {
+    if (!allowed || choixAudience() !== true) { prevPath.current = ""; enteredAt.current = Date.now(); source.current = null; return; }
+    if (source.current === null) source.current = classifyTrafficSource(document.referrer, window.location.origin);
     const now = Date.now();
     const duration = prevPath.current ? Math.round((now - enteredAt.current) / 1000) : 0;
 
-    if (prevPath.current && prevPath.current !== location.pathname && duration > 0) {
+    if (prevPath.current && prevPath.current !== currentPage && duration > 0) {
       trackPage.mutate({
         page: prevPath.current,
-        referrer: document.referrer || undefined,
         duration,
         device: /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop",
         source: source.current ?? undefined,
       });
     }
 
-    prevPath.current = location.pathname;
+    prevPath.current = currentPage ?? "";
     enteredAt.current = now;
 
+    if (!currentPage) return;
     trackPage.mutate({
-      page: location.pathname,
-      referrer: prevPath.current || document.referrer || undefined,
+      page: currentPage,
       device: /Mobi|Android/i.test(navigator.userAgent) ? "mobile" : "desktop",
       source: source.current ?? undefined,
     });
-  }, [location.pathname]);
+  }, [currentPage, allowed]);
 
-  return null;
+  return currentPage && location.pathname !== "/confidentialite" ? <AudienceConsent /> : null;
 }

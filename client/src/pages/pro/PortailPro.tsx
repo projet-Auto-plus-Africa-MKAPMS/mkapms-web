@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
+import ProServiceProposals from "./ProServiceProposals";
 
 type Step = "metier" | "pays" | "besoins" | "panier";
 
@@ -100,7 +101,7 @@ export default function PortailPro() {
     if (prefilled || step !== "besoins" || !modules.data) return;
     setPrefilled(true);
     if (selected.length === 0) {
-      setSelected(modules.data.filter((m) => m.recommended).map((m) => m.code));
+      setSelected(modules.data.filter((m) => m.recommended && m.code !== "mod_publicite").map((m) => m.code));
     }
   }, [step, modules.data, prefilled, selected.length]);
 
@@ -141,7 +142,7 @@ export default function PortailPro() {
           Portail Professionnel <span className="text-[#D4AF37]">MKA.P-MS</span>
         </h1>
         <p className="mt-1 text-xs text-white/60">
-          Composez votre offre service par service. Vous ne payez que ce dont vous avez besoin.
+          Composez votre offre service par service. Sélectionnez vos services et options, sans paiement à cette étape.
         </p>
         {/* Point 36 — entrée partenariat : autre relation commerciale que l'abonnement. */}
         <Link
@@ -265,6 +266,7 @@ export default function PortailPro() {
                 <button
                   key={m.code}
                   onClick={() => toggleModule(m.code, m.required)}
+                  aria-pressed={isOn}
                   className={`w-full text-left rounded-xl border p-3 transition ${
                     isOn ? "border-[#D4AF37] bg-white ring-2 ring-[#D4AF37]/30" : "border-[#E5E7EB] bg-white hover:border-[#D4AF37]"
                   } ${m.required ? "cursor-default" : ""}`}
@@ -280,6 +282,7 @@ export default function PortailPro() {
                         )}
                       </div>
                       {m.description && <p className="mt-0.5 text-[11px] text-[#6B7280]">{m.description}</p>}
+                      {m.code === "mod_publicite" && <p className="mt-1 text-[11px] font-semibold text-[#71571e]">Option facultative · demande de visibilité interne à valider. Aucun achat ni diffusion externe automatique.</p>}
                     </div>
                     <div className="shrink-0 text-right">
                       {m.price == null ? (
@@ -317,6 +320,7 @@ export default function PortailPro() {
         <div className="px-4 mt-4 space-y-3">
           <h2 className="text-sm font-black text-[#111]">Votre offre MKA.P-MS Pro</h2>
           {quote.isLoading && <Loading />}
+          {quote.isError && <div role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"><p>{quote.error.message}</p><button className="mt-2 font-bold underline" onClick={() => goTo("besoins")}>Modifier ma sélection</button></div>}
           {quote.data && (
             <>
               <div className="rounded-xl bg-white border border-[#E5E7EB] p-3">
@@ -410,6 +414,7 @@ export default function PortailPro() {
           )}
         </div>
       )}
+      <ProServiceProposals profession={profession} country={country} selected={selected} />
     </div>
   );
 }

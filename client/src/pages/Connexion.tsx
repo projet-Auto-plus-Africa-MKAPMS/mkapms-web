@@ -405,10 +405,10 @@ export default function Connexion() {
 
         {/* Footer */}
         <p className="mt-8 text-center text-xs text-[#9CA3AF]">
-          En continuant, vous acceptez les{" "}
-          <a href="/aide#cgv" className="underline hover:text-[#6B7280]">conditions d'utilisation</a>
+          Consultez les{" "}
+          <a href="/aide#cgv" className="underline hover:text-[#6B7280]">repères des conditions d’utilisation</a>
           {" "}et la{" "}
-          <a href="/aide#rgpd" className="underline hover:text-[#6B7280]">politique de confidentialité</a>
+          <a href="/confidentialite" className="underline hover:text-[#6B7280]">politique de confidentialité</a>
           {" "}de MKA.P-MS.
         </p>
       </div>
