@@ -12,7 +12,7 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  try{
  const page=await browser.newPage(settings);let engineUnavailable=false;
  page.on('pageerror',e=>console.log(name,'PAGE ERROR',e.stack));
- await page.route('**/api/trpc/**',async route=>{
+ const fixture=async route=>{
  const u=new URL(route.request().url());const names=u.pathname.split('/api/trpc/')[1].split(',');
  const input=JSON.parse(u.searchParams.get('input')||route.request().postData()||'{}');
  const results=names.map((n,i)=>{
@@ -24,13 +24,15 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  } else if(n==='annonces.facettes') json={pays:[{valeur:'FR',n:1}],villes:[{valeur:'Paris',n:1}],couleurs:[{valeur:'Noir',n:1}]};
  else if(n==='currency.rates') json={rates:{EUR:1},live:false};
  else if(n.includes('redirect')||n.includes('redirection')) return {error:{json:{message:'fixture unavailable',code:-32603,data:{code:'INTERNAL_SERVER_ERROR',httpStatus:500,path:n}}}};
+ else if(n==='resilience.acces') json={open:true};
  else if(n==='auth.me') json=null;
   else if(n==='buttonEngine.resoudre' && !engineUnavailable) json={genre:'formulaire',cible:null,cibleCassee:false};
  else if(n.toLowerCase().includes('list')||n.includes('notifications')||n.includes('professions'))json=[];
  else return {error:{json:{message:'fixture unavailable',code:-32603,data:{code:'INTERNAL_SERVER_ERROR',httpStatus:500,path:n}}}};
  return {result:{data:{json}}};});
  await route.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('batch')==='1'?results:results[0])});
- });
+ };
+ await page.route('**/api/trpc/**',fixture);
  await page.goto(base,{waitUntil:'domcontentloaded',timeout:90000});
  const rail=page.getByTestId('home-univers-rail');await rail.waitFor({timeout:90000});
  await rail.evaluate(e=>{e.dispatchEvent(new PointerEvent('pointerdown'));e.scrollLeft=0;window.scrollTo(0,e.getBoundingClientRect().top+window.scrollY-220);});
@@ -52,9 +54,11 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  // can be observed without contacting an external site or forwarding a token.
  const portal=await browser.newPage(settings);
  await portal.route('https://www.mkapms.fr/**',async route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/api/'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{data:{json:null}}})});const res=await route.fetch({url:base+u.pathname+u.search});await route.fulfill({response:res});});
+ await portal.route('**/api/trpc/**',fixture);
  let destination;
  await portal.route('https://www.mkapms.pro/**',async route=>{destination=route.request().url();await route.fulfill({status:200,contentType:'text/html',body:'<h1>Portail pro</h1>'});});
  await portal.goto('https://www.mkapms.fr/',{waitUntil:'domcontentloaded'});
+ await portal.getByTestId('home-univers-rail').waitFor({timeout:30000});
  const switcher=portal.getByRole('button',{name:'Changer de domaine'}).filter({visible:true}).first();await switcher.click({timeout:20000});
  await portal.getByRole('button',{name:/Professionnels.*B2B/}).filter({visible:true}).first().click();await portal.waitForURL('https://www.mkapms.pro/');assert.equal(destination,'https://www.mkapms.pro/');console.log(name,'PASS pro menu canonical navigation '+destination);await portal.close();
  await page.close();
