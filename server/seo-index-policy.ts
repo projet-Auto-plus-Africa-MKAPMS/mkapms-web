@@ -20,6 +20,12 @@ export const PUBLIC_STATIC_PATHS = new Set([
   "/operations/controle-qualite-global", "/voiture-occasion",
 ]);
 
+/** Les références explicitement de démonstration ou de test ne font pas partie du catalogue public indexable. */
+export const NON_PUBLIC_LISTING_REFERENCE_PATTERN = '^(DEMO|TEST|FIXTURE)-';
+export function isPublicListingReference(reference: string | null | undefined) {
+  return !new RegExp(NON_PUBLIC_LISTING_REFERENCE_PATTERN, 'i').test(reference?.trim() ?? '');
+}
+
 export type IndexKind = "static" | "listing" | "garage" | "review" | "collection" | "programmatic" | "part" | "excluded";
 export function indexKind(rawPath: string, domain: string, query = ""): IndexKind {
   const path = rawPath.replace(/\/+$/, "") || "/";

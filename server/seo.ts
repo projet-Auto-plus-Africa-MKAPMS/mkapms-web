@@ -16,7 +16,7 @@ import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "./db.js";
 import { annonces, annoncePhotos, seoPages, garagesPublics, partsCatalog, partsShops } from "./schema.js";
 import { resolveDomain, type DomainKey } from "./domain.js";
-import { PUBLIC_STATIC_PATHS, indexKind, validProgrammaticPage, excludedHtml } from "./seo-index-policy.js";
+import { PUBLIC_STATIC_PATHS, indexKind, validProgrammaticPage, excludedHtml, isPublicListingReference, NON_PUBLIC_LISTING_REFERENCE_PATTERN } from "./seo-index-policy.js";
 import { STATIC_SEO, breadcrumbSchema, homeSchema } from "./seo-static.js";
 import { reputationJsonLdBlock } from "./reputation-engine/seo.js";
 import { env } from "./env.js";
@@ -235,13 +235,15 @@ function pathFromCanonical(canonical: string): string {
 
 // ─── SEO Annonce ──────────────────────────────────────────────────────────────
 
+const publishedIndexableListing = () => and(eq(annonces.status,"publiee"), sql`coalesce(btrim(${annonces.reference}), '') !~* ${NON_PUBLIC_LISTING_REFERENCE_PATTERN}`);
+
 async function annonceSeoHead(
   id: number,
   baseUrl: string,
   domainKey: DomainKey,
 ): Promise<string | null> {
   const [a] = await db.select().from(annonces).where(eq(annonces.id, id)).limit(1);
-  if (!a || a.status !== "publiee") return null;
+  if (!a || a.status !== "publiee" || !isPublicListingReference(a.reference)) return null;
 
   const photos = await db
     .select()
@@ -631,8 +633,8 @@ async function collectionSeoHead(
   try {
     const where =
       type === "carburant"
-        ? and(eq(annonces.status, "publiee"), sql`${annonces.carburant}::text = ${valeur}`)
-        : and(eq(annonces.status, "publiee"), sql`lower(${annonces.marque}) = lower(${valeur})`);
+        ? and(publishedIndexableListing(), sql`${annonces.carburant}::text = ${valeur}`)
+        : and(publishedIndexableListing(), sql`lower(${annonces.marque}) = lower(${valeur})`);
     rows = await db
       .select({ id: annonces.id, marque: annonces.marque, modele: annonces.modele, updatedAt: annonces.updatedAt })
       .from(annonces)
@@ -853,7 +855,7 @@ export async function sitemapXml(req: Request, res: Response) {
     const [r] = await db
       .select({ n: sql<number>`count(*)` })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"));
+      .where(publishedIndexableListing());
     nbAnnonces = Number(r?.n ?? 0);
   } catch {
     nbAnnonces = 0;
@@ -931,7 +933,7 @@ export async function sitemapCollections(req: Request, res: Response) {
     carburants = await db
       .selectDistinct({ valeur: sql<string>`${annonces.carburant}::text` })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"));
+      .where(publishedIndexableListing());
   } catch {
     carburants = [];
   }
@@ -939,7 +941,7 @@ export async function sitemapCollections(req: Request, res: Response) {
     marques = await db
       .selectDistinct({ valeur: annonces.marque })
       .from(annonces)
-      .where(and(eq(annonces.status, "publiee"), isNotNull(annonces.marque)));
+      .where(and(publishedIndexableListing(), isNotNull(annonces.marque)));
   } catch {
     marques = [];
   }
@@ -963,7 +965,7 @@ export async function sitemapAnnonces(req: Request, res: Response) {
     rows = await db
       .select({ id: annonces.id, slug: annonces.slug, updatedAt: annonces.updatedAt })
       .from(annonces)
-      .where(eq(annonces.status, "publiee"))
+      .where(publishedIndexableListing())
       .orderBy(desc(annonces.updatedAt))
       .limit(SITEMAP_PAGE_SIZE)
       .offset((page - 1) * SITEMAP_PAGE_SIZE);

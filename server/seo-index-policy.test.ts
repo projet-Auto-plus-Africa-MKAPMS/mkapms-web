@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { excludedHtml, indexKind, NOINDEX_META, validProgrammaticPage } from "./seo-index-policy.js";
+import { excludedHtml, indexKind, NOINDEX_META, validProgrammaticPage, isPublicListingReference } from "./seo-index-policy.js";
 
 test("internal and unknown routes are excluded without changing access", () => {
   for (const p of ["/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/acheter/moto"]) {
@@ -29,4 +29,9 @@ test("missing and thin programmatic pages cannot be advertised", () => {
 test("noindex is delivered in initial HTML", () => {
   assert.equal(excludedHtml('<head><meta name="robots" content="index" /><!--SEO--></head>'),'<head>'+NOINDEX_META+'</head>');
   assert.equal(excludedHtml('<head></head>'),'<head>'+NOINDEX_META+'</head>');
+});
+
+test("explicitly demo listings are not eligible for indexation", () => {
+  for (const ref of ["DEMO-9093", "demo-9074", "TEST-1", "FIXTURE-2"]) assert.equal(isPublicListingReference(ref),false);
+  for (const ref of [null,"MKA-A-000123","VO-339"]) assert.equal(isPublicListingReference(ref),true);
 });
