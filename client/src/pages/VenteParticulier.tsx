@@ -95,7 +95,7 @@ export default function VenteParticulier() {
         <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[10px] font-bold text-white mb-2">
           PARTICULIER
         </span>
-        <h1 className="text-xl font-black text-white">Achat Particulier</h1>
+        <h1 className="text-xl font-black text-white">Acheter une voiture entre particuliers</h1>
         <p className="mt-1 text-sm text-white/80">Citadines, berlines, SUV, monospaces, breaks, cabriolets</p>
       </div>
 

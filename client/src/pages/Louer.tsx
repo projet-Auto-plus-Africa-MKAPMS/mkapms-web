@@ -242,11 +242,11 @@ export default function Louer() {
         {/* Titre centré */}
         <div className="relative z-10 text-center">
           <h1 className="text-[26px] md:text-3xl font-black text-white leading-tight">
-            Location de véhicules<br />
-            <span className="text-[#D4AF37]">MKA.P-MS</span>
+            Louer un véhicule<br />
+            <span className="text-[#D4AF37]">près de chez vous</span>
           </h1>
           <p className="mt-2 text-sm text-white/70 leading-relaxed max-w-sm mx-auto">
-            Choisissez votre besoin et accédez à l'univers adapté.
+            Choisissez le lieu de départ, vos dates et le type de véhicule recherché.
           </p>
         </div>
         {/* Stats côte à côte */}
@@ -365,8 +365,9 @@ export default function Louer() {
           SECTION 3 — UNIVERS LOCATION
           ═══════════════════════════════════════════════════════════════════ */}
       <div className="px-4 mt-6">
-        <h2 className="text-lg font-bold text-[#111] text-center">Choisissez votre univers</h2>
+        <h2 className="text-lg font-bold text-[#111] text-center">Choisissez votre type de location</h2>
         <p className="text-xs text-[#6B7280] mt-0.5 text-center">Chaque univers a ses propres véhicules, tarifs et parcours.</p>
+        <p className="mt-2 text-center text-xs text-[#475569]">Vous préférez acquérir un véhicule ? <Link to="/acheter" className="font-bold underline">Consulter les véhicules à vendre</Link>.</p>
 
         <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {UNIVERS.map((u) => {
@@ -480,7 +481,7 @@ export default function Louer() {
       <div className="mx-4 mt-6 rounded-2xl bg-white border border-[#E5E7EB] overflow-hidden">
         <div className="px-4 py-4">
           <h2 className="text-base font-bold text-[#111]">Trouvez une agence ou un point de retrait</h2>
-          <p className="text-xs text-[#6B7280] mt-1">Agences partenaires, points de retrait, garages et véhicules disponibles autour de vous.</p>
+          <p className="text-xs text-[#6B7280] mt-1">Recherchez les agences, les points de retrait et les véhicules selon la localisation sélectionnée.</p>
         </div>
         {/* Carte placeholder */}
         <div className="relative h-[200px] bg-[#E5E7EB]">

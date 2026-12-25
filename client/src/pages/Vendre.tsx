@@ -1073,11 +1073,11 @@ export default function Vendre() {
           {/* Titre + Sous-titre + Stats — bloc vertical centré */}
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pt-10 pb-12 gap-2">
             <h1 className="text-[26px] md:text-3xl font-black text-white leading-tight text-center">
-              Vendez facilement<br />
-              votre <span className="text-[#D4AF37]">véhicule</span>
+              Vendre ma voiture<br />
+              <span className="text-[#D4AF37]">ou mon véhicule</span>
             </h1>
             <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto text-center">
-              Particulier ou professionnel — déposez votre annonce en quelques minutes.
+              Particulier ou professionnel : préparez votre annonce, définissez le prix et indiquez la localisation du véhicule.
             </p>
             {/* Stats */}
             <div className="flex items-center justify-center gap-2 flex-nowrap w-full mt-1">

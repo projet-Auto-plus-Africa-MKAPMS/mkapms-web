@@ -395,16 +395,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   const isHome = pathname === "/";
   const pleinEcran = ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
 
-  if (pleinEcran) {
-    return (
+  return (
+    <>
+    {pleinEcran ? (
       <div className="min-h-screen">
         <DynamicPWAIcon />
         {children}
       </div>
-    );
-  }
-
-  return (
+    ) : (
     <div className="flex min-h-screen flex-col" style={{ "--mka-mobile-header-offset": standaloneTopOffset() ?? "0px" } as CSSProperties}>
       {/* Bascule dynamique de l'icône PWA / favicon selon état d'authentification */}
       <DynamicPWAIcon />
@@ -415,8 +413,11 @@ export default function Layout({ children }: { children: ReactNode }) {
       <BackButton />
       <main className="flex-1 pb-20 lg:pb-0">{children}</main>
       <Footer />
-      <AssistantFlottant />
       <BottomNav />
     </div>
+    )}
+    {/* Une seule instance, hors du chrome variable : même conversation sur les pages publiques. */}
+    <AssistantFlottant />
+    </>
   );
 }

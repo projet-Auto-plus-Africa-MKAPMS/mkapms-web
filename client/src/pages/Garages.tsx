@@ -739,10 +739,10 @@ function GaragesMain() {
             <Wrench size={12} /> Réparation & Entretien
           </span>
           <h1 className="text-[26px] md:text-4xl font-black text-white leading-tight">
-            Réseau de réparation <span className="text-[#D4AF37]">MKA.P-MS</span>
+            Trouver un garage automobile <span className="text-[#D4AF37]">près de chez vous</span>
           </h1>
           <p className="mt-2 text-sm text-white/70 max-w-sm">
-            Garages certifiés, devis instantané, catalogue complet de pièces.
+            Recherchez les établissements référencés selon votre localisation et les prestations recherchées.
           </p>
           <div className="mt-4 flex items-center justify-center gap-3 flex-wrap">
             {[

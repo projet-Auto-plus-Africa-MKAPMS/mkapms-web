@@ -11,7 +11,7 @@ const TYPES = [
 export default function LocationVoiture() {
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <MetaSEO title="Location voiture" description="Louez une voiture sur MKA.P-MS. Location particulier, professionnelle, VTC/Taxi. Réservation en ligne, assurance incluse." url="https://mkapms.com/location-voiture" />
+      <MetaSEO title="Location voiture" description="Louez une voiture sur MKA.P-MS. Location particulier, professionnelle, VTC/Taxi. Réservation en ligne, assurance incluse." url="https://www.mkapms.site/location-voiture" />
       <div className="bg-[#3B82F6] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Home size={20} /> Location voiture</h1>
         <p className="mt-1 text-sm text-white/80">Particulier · Professionnel · VTC / Taxi</p>

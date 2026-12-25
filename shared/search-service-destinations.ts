@@ -43,3 +43,25 @@ export function uniqueSearchTargets<T>(items: readonly T[], path: (item:T)=>stri
   const seen = new Set<string>();
   return items.filter(item => {const target = canonicalSearchDestination(path(item));if(seen.has(target))return false;seen.add(target);return true;});
 }
+
+
+// Explicit vehicle intents, not a generic service hub. A search result is
+// filtered to the selected transaction; location still requires user consent.
+export function nearbyVehicleIntent(query: string): "vente" | "location" | undefined {
+  const text = query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  if (!/\b(pres de moi|pres de chez moi|autour de moi|proche|a proximite|nearby)\b/.test(text)) return undefined;
+  if (/\b(vtc|taxi|garage|depannage|remorquage|comptable|pieces|piece|transport|livraison|controle|estimer|estimation|deposer|publier)\b/.test(text)) return undefined;
+  if (/\bvendre\b/.test(text) && !/\ba vendre\b/.test(text)) return undefined;
+  if (/\b(location|louer|rent|a louer)\b/.test(text)) return "location";
+  if (/\b(achat|acheter|a acheter|a vendre|occasion)\b/.test(text)) return "vente";
+  return undefined;
+}
+
+
+// No country-wide fallback disguised as local results.
+export function canShowNearbyVehicles(position: {latitude: number; longitude: number} | null, city: string, country: string): boolean {
+  return Boolean(position || (city.trim() && country.trim()));
+}
+export function nearbyDistanceMatches(hasPosition: boolean, distanceKm: number | null, radiusKm: number): boolean {
+  return !hasPosition || (distanceKm !== null && Number.isFinite(distanceKm) && distanceKm <= radiusKm);
+}

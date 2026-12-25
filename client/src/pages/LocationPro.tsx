@@ -228,8 +228,8 @@ export default function LocationPro() {
           <span className="inline-flex items-center gap-1 rounded-full bg-blue-800 px-2.5 py-1 text-[10px] font-bold text-white mb-2">
             <Building2 size={10} /> PRO / ENTREPRISE
           </span>
-          <h1 className="text-2xl font-black text-white leading-tight">LOCATION PROFESSIONNELLE</h1>
-          <p className="mt-1 text-sm text-white/80">Des véhicules adaptés à votre activité, disponibles immédiatement.</p>
+          <h1 className="text-2xl font-black text-white leading-tight">Location de véhicules professionnels</h1>
+          <p className="mt-1 text-sm text-white/80">Recherchez un véhicule adapté à votre activité selon les disponibilités.</p>
           <button
             onClick={() => document.getElementById("search-pro")?.scrollIntoView({ behavior: "smooth" })}
             className="mt-3 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-white active:scale-[0.98] transition"

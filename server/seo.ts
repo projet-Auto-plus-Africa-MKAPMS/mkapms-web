@@ -75,9 +75,9 @@ interface DomainSeoMeta {
 const DOMAIN_SEO: Record<DomainKey, DomainSeoMeta> = {
   fr: {
     siteName: "MKA.P-MS France",
-    defaultTitle: "MKA.P-MS — Marketplace Automobile France",
+    defaultTitle: "Achat, vente, location et réparation automobile | MKA.P-MS",
     defaultDescription:
-      "Achetez, vendez, louez et réparez votre véhicule en France. Particuliers, garages, vendeurs et loueurs : MKA.P-MS est votre plateforme automobile de référence.",
+      "Recherchez un véhicule à acheter ou à louer, déposez une annonce et trouvez un garage. Consultez les offres et prestations disponibles selon votre pays et votre ville.",
     keywords:
       "voiture occasion, achat voiture, vente voiture, location voiture, garage, mécanicien à domicile, réparation voiture à domicile, diagnostic automobile, marketplace automobile, France, particulier, professionnel",
     lang: "fr",
@@ -113,9 +113,9 @@ const DOMAIN_SEO: Record<DomainKey, DomainSeoMeta> = {
   },
   pro: {
     siteName: "MKA.P-MS Pro",
-    defaultTitle: "MKA.P-MS Pro — Plateforme Automobile Professionnelle B2B",
+    defaultTitle: "Services automobiles pour les professionnels | MKA.P-MS Pro",
     defaultDescription:
-      "La plateforme B2B dédiée aux professionnels de l'automobile : gestion de flotte, Garage+, Atelier Pro, Finance+, Marketplace B2B, API et outils professionnels.",
+      "Découvrez les services destinés aux garages, vendeurs, loueurs et entreprises automobiles, ainsi que les parcours de candidature et les outils accessibles selon votre activité.",
     keywords:
       "plateforme automobile B2B, gestion flotte, concessionnaire, importateur exportateur, garage professionnel, API automobile, abonnement pro, franchise auto",
     lang: "fr",
@@ -141,13 +141,13 @@ const DOMAIN_SEO: Record<DomainKey, DomainSeoMeta> = {
   },
   site: {
     siteName: "MKA.P-MS World",
-    defaultTitle: "MKA.P-MS — Global Automotive Marketplace",
+    defaultTitle: "Achat, vente, location et services automobiles | MKA.P-MS",
     defaultDescription:
-      "The worldwide automotive marketplace. Buy, sell, rent and repair your vehicle in your country, in your language, with your currency. 47 countries, 18 currencies.",
+      "Recherchez un véhicule à acheter ou à louer, publiez une annonce et explorez les services automobiles selon votre pays. Les offres et modalités dépendent des disponibilités locales.",
     keywords:
       "global automotive marketplace, buy car worldwide, sell car international, vehicle rental, auto repair network, Africa, Europe, Middle East, car platform",
-    lang: "en",
-    ogLocale: "en_US",
+    lang: "fr",
+    ogLocale: "fr_FR",
     staticPaths: [
       "/",
       "/acheter",
@@ -188,8 +188,8 @@ const DOMAIN_SEO: Record<DomainKey, DomainSeoMeta> = {
 // pas câblés côté DNS (hors de portée depuis le code), on annonce les hôtes
 // qui répondent réellement en 200.
 const HREFLANG_DOMAINS: ReadonlyArray<{ hreflang: string; origin: string }> = [
-  { hreflang: "fr", origin: "https://www.mkapms.fr" },
-  { hreflang: "en", origin: "https://www.mkapms.site" },
+  { hreflang: "fr-FR", origin: "https://www.mkapms.fr" },
+  { hreflang: "fr", origin: "https://www.mkapms.site" },
   { hreflang: "x-default", origin: "https://www.mkapms.site" },
 ];
 
@@ -215,10 +215,11 @@ async function refreshPublicLanguages(): Promise<void> {
  * Construit les balises <link rel="alternate" hreflang> pour un chemin donné,
  * afin que chaque langue soit indexée indépendamment (P2 — SEO par langue).
  */
-function hreflangLinks(path: string): string {
+function hreflangLinks(path: string, canonical: string): string {
+  if (new URL(canonical).hostname === "www.mkapms.pro") return "";
   const clean = path.startsWith("/") ? path : `/${path}`;
   return HREFLANG_DOMAINS.filter(
-    (d) => d.hreflang === "x-default" || !languesActives || languesActives.has(d.hreflang),
+    (d) => d.hreflang === "x-default" || !languesActives || languesActives.has(d.hreflang.split("-")[0]),
   ).map(
     (d) => `<link rel="alternate" hreflang="${d.hreflang}" href="${escapeHtml(`${d.origin}${clean}`)}" />`,
   ).join("\n    ");
@@ -299,12 +300,11 @@ async function annonceSeoHead(
   };
 
   // Alternates hreflang par langue (une URL par langue — cf. hreflangLinks).
-  const hreflang = hreflangLinks(`/vehicule/${a.id}`);
+  const hreflang = hreflangLinks(`/vehicule/${a.id}`, url);
 
   return [
     `<title>${escapeHtml(title)}</title>`,
     `<meta name="description" content="${escapeHtml(description)}" />`,
-    `<meta name="keywords" content="${escapeHtml(meta.keywords)}" />`,
     `<link rel="canonical" href="${escapeHtml(url)}" />`,
     hreflang,
     `<meta property="og:type" content="product" />`,
@@ -339,9 +339,8 @@ function buildHead(h: HeadInput): string {
   const parts = [
     `<title>${escapeHtml(h.title)}</title>`,
     `<meta name="description" content="${escapeHtml(h.description)}" />`,
-    h.keywords ? `<meta name="keywords" content="${escapeHtml(h.keywords)}" />` : "",
     `<link rel="canonical" href="${escapeHtml(h.canonical)}" />`,
-    hreflangLinks(pathFromCanonical(h.canonical)),
+    hreflangLinks(pathFromCanonical(h.canonical), h.canonical),
     `<meta property="og:type" content="${h.type || "website"}" />`,
     `<meta property="og:title" content="${escapeHtml(h.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(h.description)}" />`,
@@ -381,7 +380,7 @@ function staticSeoHead(path: string, baseUrl: string, domainKey: DomainKey): str
   jsonLd.push(breadcrumbSchema(baseUrl, path, s.title));
   if (s.schema) jsonLd.push(s.schema);
   return buildHead({
-    title: `${s.title} | ${meta.siteName}`,
+    title: s.title.includes("MKA.P-MS") ? s.title : `${s.title} | ${meta.siteName}`,
     description: s.description,
     keywords: s.keywords || meta.keywords,
     canonical,
@@ -762,6 +761,10 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
   // + balises app Android (google-play-app + link alternate android-app)
   //   pour la reconnaissance Play Console et la Smart App Banner Chrome.
   const verificationMeta = siteVerificationMeta(req);
+  // Keep the domain-specific metadata as the single authoritative OG declaration.
+  const template = html
+    .replace(/<meta\s+property="og:site_name"[^>]*>/i, "")
+    .replace(/<meta\s+property="og:locale"[^>]*>/i, "");
   const domainMeta = [
     `<meta property="og:site_name" content="${escapeHtml(meta.siteName)}" />`,
     `<meta property="og:locale" content="${meta.ogLocale}" />`,
@@ -792,7 +795,7 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
   if (pageHead) {
     // La page fournit son propre title/description/OG → on retire ceux par défaut
     // du template pour éviter les doublons vus par Google.
-    const cleaned = html
+    const cleaned = template
       .replace(/<title>[\s\S]*?<\/title>/, "")
       .replace(/<meta\s+name="description"[^>]*>/i, "")
       .replace(/<meta\s+property="og:title"[^>]*>/i, "")
@@ -804,7 +807,7 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
 
   // A verified, explicitly public static route may use the existing template.
   // Missing, failed or empty data-dependent pages must not become search results.
-  if (kind === "static") return html.replace("<!--SEO-->", domainMeta);
+  if (kind === "static") return template.replace("<!--SEO-->", domainMeta);
   return excludedHtml(html);
 }
 

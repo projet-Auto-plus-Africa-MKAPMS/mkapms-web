@@ -226,8 +226,8 @@ export default function LocationParticulier() {
           <span className="inline-flex items-center gap-1 rounded-full bg-[#D4AF37] px-2.5 py-1 text-[10px] font-bold text-white mb-2">
             <CarFront size={10} /> PARTICULIER
           </span>
-          <h1 className="text-2xl font-black text-white leading-tight">LOCATION POUR PARTICULIERS</h1>
-          <p className="mt-1 text-sm text-white/80">Louez facilement le véhicule adapté à votre besoin.</p>
+          <h1 className="text-2xl font-black text-white leading-tight">Location de voitures pour particuliers</h1>
+          <p className="mt-1 text-sm text-white/80">Recherchez une offre selon votre lieu de départ et vos dates.</p>
           <button
             onClick={() => document.getElementById("search-part")?.scrollIntoView({ behavior: "smooth" })}
             className="mt-3 rounded-xl bg-[#D4AF37] px-5 py-2.5 text-sm font-bold text-white active:scale-[0.98] transition"
@@ -246,7 +246,7 @@ export default function LocationParticulier() {
             <label className="text-[11px] font-semibold text-[#6B7280] uppercase tracking-wide">Ville de départ</label>
             <div className="mt-1 flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2.5 bg-[#FAFAF8]">
               <MapPin size={14} className="text-red-500 shrink-0" />
-              <input type="text" placeholder="Paris, Lyon, Marseille…" value={lieu} onChange={(e) => setLieu(e.target.value)} className="w-full bg-transparent text-sm text-[#111] placeholder:text-[#9CA3AF] outline-none" />
+              <input type="text" placeholder="Votre ville de départ…" value={lieu} onChange={(e) => setLieu(e.target.value)} className="w-full bg-transparent text-sm text-[#111] placeholder:text-[#9CA3AF] outline-none" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

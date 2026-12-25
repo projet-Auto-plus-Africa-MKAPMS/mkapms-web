@@ -64,7 +64,9 @@ jobs:
           node scripts/test-assistant-public-browser.mjs
           node scripts/test-historique-browser.mjs
           node scripts/test-investisseurs-portail-browser.mjs
-          node --import tsx --test server/seo-index-policy.test.ts scripts/test-service-continuation.ts
+          node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
+          node scripts/test-home-actions-quality-browser.mjs
+          node scripts/test-seo-nearby-browser.mjs
           node scripts/test-aide-suppression-responsive.mjs
           node scripts/test-transport-browser.mjs
           node scripts/test-local-notifs-browser.mjs

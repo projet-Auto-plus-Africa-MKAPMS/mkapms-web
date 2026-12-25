@@ -219,12 +219,12 @@ export default function ControleQualiteGlobal() {
           </div>
         </section>
 
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:p-6">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <span className="rounded-xl bg-[#f4ead4] p-3 text-[#79540e]"><MessageSquare size={22} aria-hidden="true" /></span>
-            <div className="min-w-0"><h2 className="font-black">Un écart de qualité à signaler ?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">Indiquez le service, le pays, la référence et les faits. L'assistance enregistre votre demande et vous permet de suivre le dossier avec votre compte.</p></div>
+        <section aria-labelledby="qualite-contact" className="grid grid-cols-1 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:p-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="shrink-0 rounded-xl bg-[#f4ead4] p-2.5 text-[#79540e]"><MessageSquare size={22} aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1"><h2 id="qualite-contact" className="text-base font-black leading-snug">Un écart de qualité à signaler ?</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">Indiquez le service, le pays, la référence et les faits. L'assistance enregistre votre demande et vous permet de suivre le dossier avec votre compte.</p></div>
           </div>
-          <Link to={ASSISTANCE_QUALITE} className={actionClass + " bg-[#0b2037] text-white hover:bg-[#173c50]"}>Ouvrir le formulaire <ArrowRight size={17} aria-hidden="true" /></Link>
+          <Link to={ASSISTANCE_QUALITE} className={actionClass + " w-full justify-center bg-[#0b2037] text-white hover:bg-[#173c50] md:w-auto"}>Ouvrir le formulaire <ArrowRight className="shrink-0" size={17} aria-hidden="true" /></Link>
         </section>
       </div>
     </div>

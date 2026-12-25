@@ -37,7 +37,7 @@ const SERVICES = [
 ];
 
 const FAQ_VENTE = [
-  { q: "Comment acheter un véhicule sur MKA.P-MS ?", r: "Choisissez votre univers, trouvez le véhicule, consultez le rapport complet, contactez le vendeur et finalisez la transaction en toute sécurité dans MKA.P-MS." },
+  { q: "Comment acheter un véhicule sur MKA.P-MS ?", r: "Choisissez un type de vendeur, consultez les annonces et les informations disponibles sur le véhicule, puis contactez le vendeur pour connaître les modalités de transaction." },
   { q: "Comment vérifier l'historique d'un véhicule ?", r: "Utilisez notre outil Historique Véhicule avec le VIN ou l'immatriculation. Vous obtiendrez km, CT, sinistres, gage et propriétaires." },
   { q: "Puis-je financer mon achat ?", r: "Oui, MKA.P-MS propose Finance+ avec simulation de crédit, LOA et paiement fractionné directement dans la plateforme." },
   { q: "Comment fonctionne la garantie ?", r: "Les véhicules professionnels et certifiés MKA.P-MS sont couverts par une garantie. Les ventes entre particuliers dépendent du vendeur." },
@@ -162,11 +162,11 @@ export default function VenteGenerale() {
         {/* Titre + Sous-titre + Stats — tout dans un seul bloc vertical centré */}
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pt-10 pb-12 gap-2">
           <h1 className="text-[26px] md:text-3xl font-black text-white leading-tight text-center">
-            Achat de véhicules<br />
-            <span className="text-[#D4AF37]">MKA.P-MS</span>
+            Acheter un véhicule<br />
+            <span className="text-[#D4AF37]">près de chez vous</span>
           </h1>
           <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto text-center">
-            Choisissez votre univers et trouvez le véhicule adapté à votre besoin.
+            Recherchez les annonces disponibles selon votre pays, votre ville et votre budget.
           </p>
           {/* Stats — dans le flux, sous le texte */}
           <div className="flex items-center justify-center gap-2 flex-nowrap w-full mt-1">
@@ -291,8 +291,9 @@ export default function VenteGenerale() {
           SECTION 3 — UNIVERS VENTE
           ═══════════════════════════════════════════════════════════════════ */}
       <div className="px-4 mt-8">
-        <h2 className="text-lg font-bold text-[#111] text-center">Choisissez votre univers</h2>
+        <h2 className="text-lg font-bold text-[#111] text-center">Choisir un véhicule à acheter</h2>
         <p className="text-xs text-[#6B7280] mt-0.5 text-center">Chaque univers a ses propres véhicules, filtres et parcours.</p>
+        <p className="mt-2 text-center text-xs text-[#475569]">Vous souhaitez vendre votre véhicule ? <Link to="/vendre" className="font-bold underline">Déposer une annonce de vente</Link>.</p>
 
         <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {UNIVERS.map((u) => {

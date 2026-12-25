@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { estApplicationMkapms } from "../lib/native";
+import { usePanneauIntelligencesOuvert } from "../lib/assistantIntelligences";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -9,6 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 export default function InstallPrompt() {
   const { pathname } = useLocation();
+  const assistantOuvert = usePanneauIntelligencesOuvert();
   /**
    * Dans l'espace AL-HUDHUD·M (PDG), la bannière « Téléchargez » (fixe, au-dessus de tout) recouvrait
    * les boutons du bas — micros, stop, envoi — et interceptait les clics : « je clique sur stop, il ne
@@ -56,7 +58,7 @@ export default function InstallPrompt() {
     };
   }, []);
 
-  if (!show || dismissed || isStandalone || espaceIA) return null;
+  if (!show || dismissed || isStandalone || espaceIA || assistantOuvert) return null;
 
   const handleInstall = async () => {
     if (deferredPrompt) {

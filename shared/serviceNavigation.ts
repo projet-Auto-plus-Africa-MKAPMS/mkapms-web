@@ -28,6 +28,8 @@ export const serviceNavigation = [
   ["marketing_portail_codes","/marketing","/marketing/codes-promotionnels","Codes promotionnels"],
   ["marketing_portail_fidelite","/marketing","/marketing/programme-fidelite","Programme fidélité"],
   ["marketing_portail_parrainage","/marketing","/marketing/programme-parrainage","Programme parrainage"],
+  ["recherche_achat_proximite_direct","/recherche-universelle","/recherche?type=vente","Véhicule à acheter autour de moi"],
+  ["recherche_location_proximite_direct","/recherche-universelle","/recherche?type=location","Véhicule à louer autour de moi"],
   ["recherche_garages_proximite_direct","/recherche-universelle","/garages?proximite=1","Garage près de moi"],
   ["recherche_pieces_proximite_direct","/recherche-universelle","/pieces?proximite=1","Magasins de pièces près de moi"],
   ["recherche_ct_annuaire_direct","/recherche-universelle","/garage/controle-technique#ct-annuaire","Contrôle technique"],

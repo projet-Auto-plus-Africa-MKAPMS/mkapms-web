@@ -31,6 +31,7 @@ export function indexKind(rawPath: string, domain: string, query = ""): IndexKin
   const path = rawPath.replace(/\/+$/, "") || "/";
   // Exclude personal/transaction state even on a normally public landing.
   if ([...new URLSearchParams(query).keys()].some(key => /^(token|jeton|key|password|code|reference|email|vin|plaque|mon-cabinet|dossier|panier|checkout|session|reset|auth)$/i.test(key))) return "excluded";
+  if ([...new URLSearchParams(query).keys()].some(key => /^(resultats|q|recherche|ville|zone|codePostal|distance|latitude|longitude|lat|lng|depot|boost|premium|tri|page)$/i.test(key))) return "excluded";
   if (domain === "pro" && /^\/(acheter|louer)\/particulier(?:\/|$)/.test(path)) return "excluded";
   if (PUBLIC_STATIC_PATHS.has(path)) return "static";
   if (/^\/(?:acheter\/(?:particulier|professionnel|mkapms-officiel)\/|louer\/(?:particulier|pro|utilitaires|camions|minibus|mkapms|vtc-taxi)\/)?vehicule\/\d+$/.test(path)) return "listing";

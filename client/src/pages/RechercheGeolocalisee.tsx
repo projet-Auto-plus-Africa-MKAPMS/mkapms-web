@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Bike, Building2, Car, ChevronDown, Loader2, MapPin, Navigation, Search, ShieldCheck, Truck, Wrench } from "lucide-react";
 import MetaSEO from "../components/MetaSEO";
 import VehicleCard, { type VehicleCardData } from "../components/VehicleCard";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
+import { canShowNearbyVehicles, nearbyDistanceMatches } from "@shared/search-service-destinations";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
 
 const RAYONS = [5, 10, 25, 50, 100, 250];
@@ -30,17 +31,24 @@ function distanceKm(a: { latitude: number; longitude: number }, latitude: unknow
 
 export default function RechercheGeolocalisee() {
   const { country, setCountry } = useCurrency();
+  const [params, setParams] = useSearchParams();
   const [position, setPosition] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState("");
   const [rayon, setRayon] = useState(50);
   const [showRayons, setShowRayons] = useState(false);
-  const [typeActif, setTypeActif] = useState<(typeof TYPES_RECHERCHE)[number]["label"]>("Véhicules");
+  const [typeActif, setTypeActif] = useState<(typeof TYPES_RECHERCHE)[number]["label"]>(() => params.get("type") === "location" ? "Location" : "Véhicules");
+  useEffect(() => {
+    const type = params.get("type");
+    if (type === "location") setTypeActif("Location");
+    else if (type === "vente") setTypeActif("Véhicules");
+  }, [params]);
   const [query, setQuery] = useState("");
   const [ville, setVille] = useState("");
   const [selectedCountry, setSelectedCountry] = useState(country ?? "");
   const [applied, setApplied] = useState({ query: "", ville: "", country: country ?? "" });
 
+  const localReady = canShowNearbyVehicles(position, applied.ville, applied.country);
   const annonces = trpc.annonces.list.useQuery({
     type: typeActif === "Location" ? "location" : "vente",
     q: applied.query.trim() || undefined,
@@ -49,14 +57,15 @@ export default function RechercheGeolocalisee() {
     famille: typeActif === "Motos" ? "moto" : undefined,
     categorie: typeActif === "Utilitaires" ? "utilitaire" : undefined,
     limit: 100,
-  }, { enabled: typeActif !== "Garages" });
+  }, { enabled: typeActif !== "Garages" && localReady });
 
   const resultats = useMemo(() => {
+    if (!localReady) return [];
     return (annonces.data?.items ?? [])
       .map((annonce) => ({ annonce, distance: position ? distanceKm(position, annonce.latitude, annonce.longitude) : null }))
-      .filter(({ distance }) => distance === null || distance <= rayon)
+      .filter(({ distance }) => nearbyDistanceMatches(Boolean(position), distance, rayon))
       .sort((a, b) => a.distance === null ? 1 : b.distance === null ? -1 : a.distance - b.distance);
-  }, [annonces.data?.items, position, rayon]);
+  }, [annonces.data?.items, position, rayon, localReady]);
 
   function localiser() {
     if (!navigator.geolocation) {
@@ -85,14 +94,14 @@ export default function RechercheGeolocalisee() {
 
   return (
     <div className="min-h-screen bg-[#F6F4EF] pb-24 text-[#0A1630]">
-      <MetaSEO title="Véhicules autour de moi" description="Trouvez les véhicules, motos, utilitaires, locations et professionnels réellement publiés près de vous sur MKA.P-MS." url="https://mkapms.com/recherche" />
+      <MetaSEO title={typeActif === "Location" ? "Véhicule à louer autour de moi" : "Véhicule à acheter autour de moi"} description="Recherchez les annonces publiées par ville, pays ou selon votre position autorisée." url="/recherche" />
 
       <section className="relative isolate overflow-hidden bg-[#07111F] px-4 pb-20 pt-10 text-white sm:px-8 lg:pb-28 lg:pt-16">
         <img src="/hero/car_hero_2.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-35" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050B14] via-[#07111F]/90 to-[#07111F]/45" />
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur"><Navigation className="h-4 w-4 text-[#E2B82D]" /> Recherche locale mondiale</span>
-          <h1 className="mt-5 max-w-3xl text-4xl font-black leading-[1.04] tracking-tight sm:text-6xl">Le bon véhicule, au bon endroit.</h1>
+          <h1 className="mt-5 max-w-3xl text-4xl font-black leading-[1.04] tracking-tight sm:text-6xl">{typeActif === "Location" ? "Véhicule à louer autour de moi" : typeActif === "Garages" ? "Garage automobile près de moi" : "Véhicule à acheter autour de moi"}</h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-white/70 sm:text-lg">Explorez les annonces réellement publiées, puis activez votre position pour les classer par proximité.</p>
         </div>
       </section>
@@ -116,21 +125,21 @@ export default function RechercheGeolocalisee() {
           {geoError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{geoError}</p>}
         </section>
 
-        <nav className="mt-6 flex snap-x gap-2 overflow-x-auto pb-2" aria-label="Type de recherche">{TYPES_RECHERCHE.map(({ label, icon: Icon }) => <button type="button" key={label} onClick={() => setTypeActif(label)} className={`flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full px-5 text-sm font-bold transition ${typeActif === label ? "bg-[#0A1630] text-white shadow-lg" : "border border-black/10 bg-white text-black/60"}`}><Icon className="h-4 w-4" />{label}</button>)}</nav>
+        <nav className="mt-6 flex snap-x gap-2 overflow-x-auto pb-2" aria-label="Type de recherche">{TYPES_RECHERCHE.map(({ label, icon: Icon }) => <button type="button" key={label} onClick={() => { setTypeActif(label); setParams(label === "Location" ? {type: "location"} : label === "Véhicules" ? {type: "vente"} : {}, {replace: true}); }} className={`flex min-h-11 shrink-0 snap-start items-center gap-2 rounded-full px-5 text-sm font-bold transition ${typeActif === label ? "bg-[#0A1630] text-white shadow-lg" : "border border-black/10 bg-white text-black/60"}`}><Icon className="h-4 w-4" />{label}</button>)}</nav>
 
         {typeActif === "Garages" ? (
           <section className="mt-6 overflow-hidden rounded-[28px] bg-[#0A1630] p-6 text-white sm:p-10"><Wrench className="h-9 w-9 text-[#D4AF37]" /><h2 className="mt-4 text-2xl font-black">Ateliers et professionnels près de vous</h2><p className="mt-2 max-w-2xl text-white/65">Accédez à l’annuaire local réel, avec distance lorsque le professionnel a renseigné ses coordonnées.</p><Link to="/garages?proximite=1" className="mt-6 inline-flex rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-black text-[#111]">Rechercher un garage</Link></section>
         ) : (
           <section className="mt-7">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#B18B08]">{applied.country ? `Stock publié · ${countryName(applied.country)}` : "Stock publié mondial"}</p><h2 className="mt-1 text-2xl font-black">{annonces.isLoading ? "Recherche en cours…" : `${resultats.length} annonce${resultats.length === 1 ? "" : "s"} disponible${resultats.length === 1 ? "" : "s"}`}</h2></div><p className="text-xs text-black/45">Distance réelle uniquement quand l’annonce possède des coordonnées.</p></div>
-            {annonces.isLoading ? <div className="mt-6 flex min-h-48 items-center justify-center rounded-3xl bg-white"><Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" /></div> : resultats.length ? <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{resultats.map(({ annonce, distance }) => {
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-black uppercase tracking-[.2em] text-[#B18B08]">{applied.country ? `Stock publié · ${countryName(applied.country)}` : "Stock publié mondial"}</p><h2 className="mt-1 text-2xl font-black">{!localReady ? "Choisissez votre zone de recherche" : annonces.isLoading ? "Recherche en cours…" : `${resultats.length} annonce${resultats.length === 1 ? "" : "s"} disponible${resultats.length === 1 ? "" : "s"}`}</h2></div><p className="text-xs text-black/45">{position ? "Seules les annonces localisées dans le rayon choisi sont affichées." : "Indiquez une ville ou utilisez votre position pour rechercher à proximité."}</p></div>
+            {!localReady ? <div className="mt-6 rounded-[28px] border border-black/5 bg-white p-8 text-center"><MapPin className="mx-auto h-10 w-10 text-[#D4AF37]" /><h3 className="mt-3 text-lg font-black">Où souhaitez-vous rechercher ?</h3><p className="mt-2 text-sm text-black/60">Indiquez votre ville et votre pays, puis lancez la recherche, ou utilisez votre position si vous le souhaitez. Aucun résultat national n’est présenté comme un véhicule à proximité.</p></div> : annonces.isLoading ? <div className="mt-6 flex min-h-48 items-center justify-center rounded-3xl bg-white"><Loader2 className="h-7 w-7 animate-spin text-[#D4AF37]" /></div> : resultats.length ? <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{resultats.map(({ annonce, distance }) => {
               const vehicle: VehicleCardData = { ...annonce, createdAt: annonce.createdAt ? new Date(annonce.createdAt).toISOString() : null };
               return <div key={annonce.id} className="relative min-w-0"><VehicleCard v={vehicle} compact />{distance !== null && <span className="absolute right-3 top-3 z-10 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-black text-[#0A1630] shadow"><MapPin className="mr-1 inline h-3 w-3 text-[#D4AF37]" />{distance} km</span>}</div>;
-            })}</div> : <div className="mt-6 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-sm"><Car className="mx-auto h-10 w-10 text-[#D4AF37]" /><h3 className="mt-4 text-lg font-black">Aucune annonce pour ces critères</h3><p className="mt-2 text-sm text-black/50">Élargissez le rayon ou consultez tout le catalogue de la plateforme.</p><Link to="/acheter" className="mt-5 inline-flex rounded-xl bg-[#0A1630] px-5 py-3 text-sm font-black text-white">Voir tous les véhicules</Link></div>}
+            })}</div> : <div className="mt-6 rounded-[28px] border border-black/5 bg-white p-8 text-center shadow-sm"><Car className="mx-auto h-10 w-10 text-[#D4AF37]" /><h3 className="mt-4 text-lg font-black">Aucune annonce pour ces critères</h3><p className="mt-2 text-sm text-black/50">Élargissez le rayon, changez de ville ou consultez le catalogue correspondant.</p><Link to={typeActif === "Location" ? "/louer" : "/acheter"} className="mt-5 inline-flex rounded-xl bg-[#0A1630] px-5 py-3 text-sm font-black text-white">{typeActif === "Location" ? "Voir les offres de location" : "Voir les véhicules à vendre"}</Link></div>}
           </section>
         )}
 
-        <section className="mt-10 grid gap-4 rounded-[28px] border border-black/5 bg-white p-6 sm:grid-cols-3 sm:p-8"><div><ShieldCheck className="h-6 w-6 text-emerald-600" /><h3 className="mt-3 font-black">Annonces réelles</h3><p className="mt-1 text-sm text-black/50">Aucun véhicule fictif n’est ajouté aux résultats.</p></div><div><Navigation className="h-6 w-6 text-[#D4AF37]" /><h3 className="mt-3 font-black">Proximité transparente</h3><p className="mt-1 text-sm text-black/50">Une distance n’est affichée que lorsqu’elle peut être calculée.</p></div><div><Car className="h-6 w-6 text-blue-600" /><h3 className="mt-3 font-black">Tout l’écosystème</h3><p className="mt-1 text-sm text-black/50">Vente, location, motos, utilitaires et garages au même endroit.</p></div></section>
+        <section className="mt-10 grid gap-4 rounded-[28px] border border-black/5 bg-white p-6 sm:grid-cols-3 sm:p-8"><div><ShieldCheck className="h-6 w-6 text-emerald-600" /><h3 className="mt-3 font-black">Annonces réelles</h3><p className="mt-1 text-sm text-black/50">Aucun véhicule fictif n’est ajouté aux résultats.</p></div><div><Navigation className="h-6 w-6 text-[#D4AF37]" /><h3 className="mt-3 font-black">Distance vérifiée</h3><p className="mt-1 text-sm text-black/50">Une distance n’est affichée que lorsqu’elle peut être calculée.</p></div><div><Car className="h-6 w-6 text-blue-600" /><h3 className="mt-3 font-black">Tout l’écosystème</h3><p className="mt-1 text-sm text-black/50">Vente, location, motos, utilitaires et garages au même endroit.</p></div></section>
       </main>
     </div>
   );

@@ -149,7 +149,7 @@ export default function Abonnements() {
       <MetaSEO
         title="Tarifs & abonnements"
         description="Des abonnements transparents pour particuliers et professionnels de l’automobile, sans engagement et avec paiement sécurisé."
-        url="https://mkapms.com/abonnements"
+        url="https://www.mkapms.site/abonnements"
       />
       <div className="px-4 pt-4 max-w-6xl mx-auto">
         <Breadcrumb items={[{ name: "Accueil", url: "/" }, { name: "Abonnements", url: "/abonnements" }]} />

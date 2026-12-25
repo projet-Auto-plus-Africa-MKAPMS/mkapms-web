@@ -45,7 +45,7 @@ export default function MotoOccasion() {
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <MetaSEO title="Moto occasion" description="Achetez votre moto d'occasion sur MKA.P-MS. 21 catégories : Roadster, Sportive, Trail, Custom, Scooter, 125cc. 30+ marques. Photos et prix vérifiés." url="https://mkapms.com/moto-occasion" />
+      <MetaSEO title="Moto occasion" description="Achetez votre moto d'occasion sur MKA.P-MS. 21 catégories : Roadster, Sportive, Trail, Custom, Scooter, 125cc. 30+ marques. Photos et prix vérifiés." url="https://www.mkapms.site/moto-occasion" />
       <div className="bg-red-600 px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Bike size={20} /> Moto occasion</h1>
         <p className="mt-1 text-sm text-white/80">21 catégories · 30+ marques · Toutes cylindrées</p>

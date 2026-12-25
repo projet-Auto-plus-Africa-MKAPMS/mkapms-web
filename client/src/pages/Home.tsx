@@ -1148,13 +1148,13 @@ export default function Home() {
 
                   {/* Séparateur fin doré */}
                   <div className="my-3 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/30 to-transparent" />
-                  {/* Boutons Rechercher et Simuler — fermés avec les filtres */}
-                  <div className="flex gap-2">
-                    <button onClick={doSearch} className="flex-1 rounded-xl bg-[#111] px-5 py-3 text-sm font-bold text-white hover:bg-[#333] active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
-                      <Search size={15} /> Rechercher
+                  {/* Actions compactes — mêmes moteurs et destinations, cibles accessibles sur mobile. */}
+                  <div className="mka-home-search-actions" data-testid="home-vehicle-search-actions">
+                    <button type="button" onClick={doSearch} className="mka-home-search-action mka-home-search-action--primary">
+                      <Search aria-hidden="true" size={15} /><span>Rechercher</span>
                     </button>
-                    <button onClick={() => navigate("/acheter/estimation")} className="flex-1 rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-bold text-white hover:bg-[#c9a430] active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
-                      <Star size={15} /> Simuler / Estimer
+                    <button type="button" onClick={() => navigate("/acheter/estimation")} className="mka-home-search-action mka-home-search-action--estimate">
+                      <Star aria-hidden="true" size={15} /><span>Simuler / Estimer</span>
                     </button>
                   </div>
                 </>

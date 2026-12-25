@@ -27,6 +27,40 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
   background: linear-gradient(120deg, #f6f1e4 0%, #edf4f6 100%);
   color: #172f3e;
 }
+/* Réduire uniquement les deux actions de recherche, sans rogner leur zone tactile. */
+.mka-home-search-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 420px;
+  margin-inline: auto;
+}
+.mka-home-search-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 9px;
+  font-size: clamp(11px, 3.2vw, 13px);
+  font-weight: 750;
+  line-height: 1.15;
+  cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+.mka-home-search-action > svg { flex: 0 0 14px; width: 14px; height: 14px; }
+.mka-home-search-action > span { min-width: 0; white-space: nowrap; }
+.mka-home-search-action--primary { background: #172f3e; color: #fff; }
+.mka-home-search-action--primary:hover { background: #244858; }
+.mka-home-search-action--estimate { background: #D4AF37; color: #172f3e; }
+.mka-home-search-action--estimate:hover { background: #E2C45E; }
+.mka-home-search-action:focus-visible { outline: 2px solid #007b8c; outline-offset: 3px; }
+@media (min-width: 768px) {
+  .mka-home-search-action { font-size: 13px; gap: 7px; padding-inline: 12px; }
+  .mka-home-search-action > svg { flex-basis: 15px; width: 15px; height: 15px; }
+}
 .mka-home-vehicle-icon { background: #dcebe9; color: #176056; }
 .mka-home-global-label { color: #235a53; background: #dcebe9; }
 .mka-home-listing {

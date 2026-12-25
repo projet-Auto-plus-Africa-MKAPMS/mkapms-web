@@ -75,6 +75,29 @@ export default function SellerGuide({ onDeposit }: { onDeposit: () => void }) {
       </div>
       <p className="sg-span sg-rule">Pour un deux-roues, pensez au compteur, à la selle et aux deux profils.</p>
     </section>
+    <section aria-labelledby="sg-choisir-plateforme">
+      <div className="sg-span">
+        <p className="sg-label">Guide de publication</p>
+        <h2 id="sg-choisir-plateforme">Quel site choisir pour vendre sa voiture ?</h2>
+        <p>Pour comparer les plateformes d’annonces automobiles, regardez le pays couvert, le type d’acheteur (particulier ou professionnel), les frais de publication, les moyens de contact et les services utiles après la vente.</p>
+      </div>
+      <div>
+        <h3>Quelques références du marché</h3>
+        <dl className="sg-market-references">
+          <div><dt><a href="https://www.leboncoin.fr/">leboncoin</a></dt><dd>Site généraliste de petites annonces qui comprend une catégorie véhicules.</dd></div>
+          <div><dt><a href="https://www.lacentrale.fr/vendre">La Centrale</a></dt><dd>Plateforme automobile avec parcours de vente entre particuliers.</dd></div>
+          <div><dt><a href="https://www.autoscout24.fr/vendre-voiture/">AutoScout24</a></dt><dd>Site d’annonces automobiles permettant aux particuliers de proposer leur véhicule.</dd></div>
+          <div><dt><a href="https://www.autotrader.com/sell-my-car">Autotrader (États-Unis)</a></dt><dd>Service de publication et de mise en relation destiné aux vendeurs sur son marché.</dd></div>
+        </dl>
+        <p className="sg-aside">Exemples indépendants, non affiliés. Les conditions et les pays éligibles dépendent de chaque service.</p>
+      </div>
+      <div>
+        <h3>Vendre ou publier avec MKA.P-MS</h3>
+        <p>Préparez une annonce de vente ou de location adaptée à votre profil et au lieu du véhicule. Vous pouvez aussi consulter séparément les services d’estimation, d’historique, de démarches et de transport lorsque votre besoin l’exige.</p>
+        <button type="button" className="sg-action mt-4" onClick={() => void go("/vendre?depot=1", onDeposit)}>Créer mon annonce</button>
+        <Link className="sg-action mt-3" to="/acheter" onClick={event => follow(event, "/acheter")}>Consulter les véhicules en vente</Link>
+      </div>
+    </section>
     <section>
       <div>
         <p className="sg-label">Du texte à la visite</p>

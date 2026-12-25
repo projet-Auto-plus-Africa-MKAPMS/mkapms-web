@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { canonicalMainPageUrl } from "@shared/seo-canonical";
 
 /* ══════════════════════════════════════════════════════════════════════════
    MetaSEO — Composant SEO automatique pour chaque page
@@ -19,7 +20,9 @@ interface MetaSEOProps {
 
 export default function MetaSEO({ title, description, url, image, type = "website", schema }: MetaSEOProps) {
   useEffect(() => {
-    const fullTitle = `${title} — MKA.P-MS`;
+    const fullTitle = title.includes("MKA.P-MS") ? title : `${title} — MKA.P-MS`;
+    // Never let obsolete .com links or query strings override the canonical served by the active MAIN domain.
+    const canonicalUrl = url ? canonicalMainPageUrl(window.location.origin, url) : undefined;
     document.title = fullTitle;
 
     const setMeta = (name: string, content: string, isProperty = false) => {
@@ -33,10 +36,10 @@ export default function MetaSEO({ title, description, url, image, type = "websit
     setMeta("description", description);
 
     // Canonical
-    if (url) {
+    if (canonicalUrl) {
       let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
       if (!link) { link = document.createElement("link"); link.rel = "canonical"; document.head.appendChild(link); }
-      link.href = url;
+      link.href = canonicalUrl;
     }
 
     // Open Graph
@@ -44,7 +47,7 @@ export default function MetaSEO({ title, description, url, image, type = "websit
     setMeta("og:description", description, true);
     setMeta("og:type", type, true);
     setMeta("og:site_name", "MKA.P-MS", true);
-    if (url) setMeta("og:url", url, true);
+    if (canonicalUrl) setMeta("og:url", canonicalUrl, true);
     if (image) setMeta("og:image", image, true);
 
     // Twitter Card

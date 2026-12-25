@@ -230,7 +230,7 @@ export default function OffresIA() {
       <MetaSEO
         title="AL-HOUDOUD·M — Abonnements & crédits"
         description="Découvrez AL-HOUDOUD·M gratuitement, puis choisissez l'abonnement adapté à votre profil : particulier, professionnel, développeur, automobile, marchand, équipe ou spécialisé."
-        url="https://mkapms.com/ia/abonnements"
+        url="https://www.mkapms.site/ia/abonnements"
       />
 
       <div className="bg-[#111] px-4 pt-6 pb-5">
