@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright');
 const base=process.env.QA_BASE_URL||'http://127.0.0.1:5186';
 assert(['localhost','127.0.0.1'].includes(new URL(base).hostname));
-const fixtureModules=['vente','location','garage','devis','pieces','livraison','qualite','finance','paiement_fractionne','marketing','controle_technique','fournisseurs','investisseurs','lab','lavage','ia'].map((code,id)=>({id,code,nom:code,description:code,status:['lab','lavage','ia'].includes(code)?'masque':'active',ordre:id,visiblePublic:code!=='lavage'}));
+const fixtureModules=['vente','location','garage','devis','pieces','livraison','qualite','finance','paiement_fractionne','marketing','controle_technique','fournisseurs','investisseurs','lab','wallet','lavage','ia'].map((code,id)=>({id,code,nom:code,description:code,status:['lab','lavage','ia'].includes(code)?'masque':'active',ordre:id,visiblePublic:code!=='lavage'}));
 for(const [name,engine,settings] of [['chromium-mobile',chromium,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],['chromium-desktop',chromium,{viewport:{width:1440,height:900}}],['webkit-mobile',webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}:{})});
@@ -13,6 +13,8 @@ for(const [name,engine,settings] of [['chromium-mobile',chromium,{viewport:{widt
  async function open(path,selector){await page.goto(base+path,{waitUntil:'domcontentloaded'});if(selector)await page.locator(selector).first().waitFor({timeout:30000});}
  await open('/univers','[data-testid="universe-card-garage"]');
  assert.equal(await page.locator('[data-testid="universe-card-lavage"]').count(),0);
+ assert.equal(await page.locator('[data-testid="universe-card-wallet"]').count(),0);
+ assert.equal(await page.locator('[data-testid="universe-card-lab"]').count(),0);
  assert.equal(await page.locator('[data-testid="universe-card-ia"]').locator('xpath=..').evaluate(e=>e.tagName),'DIV','masked assistant must not be re-opened via fallback');
  assert.equal(await page.locator('[data-testid="universe-card-garage"]').locator('xpath=..').getAttribute('href'),'/garages');
  assert.equal(await page.locator('[data-testid="universe-card-qualite"]').locator('xpath=..').getAttribute('href'),'/operations/controle-qualite-global');

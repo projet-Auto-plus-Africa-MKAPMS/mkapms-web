@@ -104,14 +104,15 @@ export const MANQUES_TOTAL = 501;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "dependance_non_declaree": 96,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 321,
+  "ecran_sans_contenu": 320,
   "sans_ecran": 8,
   "dependance_sans_preuve": 49,
   "bouton_declare_absent_ecran": 6,
   "emission_dynamique": 2,
   "bouton_sans_action": 5,
   "evenement_hors_catalogue": 3,
-  "destination_inconnue": 2
+  "destination_inconnue": 2,
+  "route_sans_ecran": 1
 };
 
 /** Routes client qu'aucun moteur ne revendique. */
@@ -226,7 +227,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 77,
-        "mots": 425
+        "mots": 414
       }
     ],
     "ecransHotes": [
@@ -251,7 +252,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 97,
-    "mots": 480,
+    "mots": 469,
     "battement": "sonde",
     "manques": []
   },
@@ -2350,11 +2351,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/historique"
         ],
-        "cliquables": 12,
+        "cliquables": 13,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 46,
-        "mots": 245
+        "textes": 73,
+        "mots": 390
       },
       {
         "fichier": "client/src/pages/HistoriqueConsultations.tsx",
@@ -2431,8 +2432,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 93,
-    "mots": 468,
+    "textes": 120,
+    "mots": 613,
     "battement": "sonde",
     "manques": [
       {
@@ -11951,7 +11952,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "investment/assistant.ts importe intelligences/routeur.ts"
       ],
       "partner_engine": [
-        "client/src/pages/investissement/DevenirInvestisseur.tsx appelle trpc.partnerEngine"
+        "client/src/pages/investissement/DevenirInvestisseur.tsx appelle trpc.partnerEngine",
+        "client/src/pages/investisseurs/EspaceInvestisseurs.tsx appelle trpc.partnerEngine"
       ]
     },
     "dependants": [
@@ -11965,7 +11967,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "boutons": [],
     "routes": [
       "/investissement",
-      "/investissement/devenir-investisseur"
+      "/investissement/devenir-investisseur",
+      "/investisseurs/espace-investisseurs",
+      "/investisseurs/objectif-global"
     ],
     "ecrans": [
       {
@@ -11977,18 +11981,40 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 43,
-        "mots": 355
+        "mots": 357
       },
       {
         "fichier": "client/src/pages/investissement/index.tsx",
         "routes": [
           "/investissement"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 35
+        "textes": 13,
+        "mots": 39
+      },
+      {
+        "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
+        "routes": [
+          "/investisseurs/espace-investisseurs"
+        ],
+        "cliquables": 3,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 51,
+        "mots": 302
+      },
+      {
+        "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
+        "routes": [
+          "/investisseurs/objectif-global"
+        ],
+        "cliquables": 3,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 14,
+        "mots": 107
       }
     ],
     "ecransHotes": [
@@ -12038,8 +12064,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "connecte"
     ],
-    "textes": 54,
-    "mots": 390,
+    "textes": 121,
+    "mots": 805,
     "battement": "pont_os",
     "manques": [
       {
@@ -15589,6 +15615,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/investissement/DevenirInvestisseur.tsx",
         "route": "/investissement/devenir-investisseur",
+        "composants": [
+          "trpc.partnerEngine"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
+        "route": "/investisseurs/espace-investisseurs",
         "composants": [
           "trpc.partnerEngine"
         ]
@@ -25521,8 +25554,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/corporate/nos-services",
       "/corporate/presse-actualites",
       "/corporate/vision-m-k-a-p-m-s",
-      "/investisseurs/espace-investisseurs",
-      "/investisseurs/objectif-global",
       "/mission",
       "/operations",
       "/operations/ambassadeurs",
@@ -25643,28 +25674,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "sansAction": 0,
         "textes": 2,
         "mots": 6
-      },
-      {
-        "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
-        "routes": [
-          "/investisseurs/espace-investisseurs"
-        ],
-        "cliquables": 6,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 35,
-        "mots": 260
-      },
-      {
-        "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
-        "routes": [
-          "/investisseurs/objectif-global"
-        ],
-        "cliquables": 0,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 2,
-        "mots": 8
       },
       {
         "fichier": "client/src/pages/operations/Ambassadeurs.tsx",
@@ -26080,8 +26089,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 322,
-    "mots": 1339,
+    "textes": 285,
+    "mots": 1071,
     "battement": "sonde",
     "manques": [
       {
@@ -26111,10 +26120,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/corporate/VisionMKAPMS.tsx (2 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/investisseurs/ObjectifGlobal.tsx (2 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -26203,6 +26208,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_sans_preuve",
         "detail": "scheduler"
+      },
+      {
+        "genre": "route_sans_ecran",
+        "detail": "/investisseurs/*"
       }
     ]
   }

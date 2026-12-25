@@ -14,7 +14,6 @@ export const serviceNavigation = [
   ["univers_portail_livraison","/univers","/livraison","Transport et livraison"],
   ["univers_portail_fournisseurs","/univers","/rejoindre?profil=fournisseur#plateforme","Fournisseurs mondiaux"],
   ["univers_portail_import","/univers","/import-africa","Import Africa+"],
-  ["univers_portail_wallet","/univers","/wallet","Wallet professionnel"],
   ["univers_portail_finance","/univers","/finance","Finance+"],
   ["univers_portail_fractionne","/univers","/finance/paiement-fractionne","Paiement échelonné"],
   ["univers_portail_marketing","/univers","/marketing","Marketing et visibilité"],
@@ -193,7 +192,7 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/finance/paiement-fractionne","/livraison","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 export function resumeService(next: string | null) {
   return next && resume.has(next) ? next : undefined;
 }

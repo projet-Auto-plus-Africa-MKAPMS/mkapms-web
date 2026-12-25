@@ -17,8 +17,8 @@
  * rendement, taux ou promesse inventés. La décision revient à l'équipe
  * MKA.P-MS après examen, jamais une adhésion automatique.
  */
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
   TrendingUp,
@@ -85,6 +85,14 @@ export default function DevenirInvestisseur() {
   const [message, setMessage] = useState("");
   const [investorType, setInvestorType] = useState("PASSIVE_INVESTOR");
   const [universesInteret, setUniversesInteret] = useState<string[]>([]);
+  const [searchParams] = useSearchParams();
+  const preselection = useRef(false);
+  useEffect(() => {
+    if (preselection.current || !universes.data) return;
+    preselection.current = true;
+    const cible = searchParams.get("univers");
+    if (cible && universes.data.some(u => u === cible)) setUniversesInteret([cible]);
+  }, [universes.data, searchParams]);
   const [montantEnvisage, setMontantEnvisage] = useState("");
   const [horizonMois, setHorizonMois] = useState<number | "">("");
 
@@ -138,7 +146,7 @@ export default function DevenirInvestisseur() {
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/investissement" className="flex items-center gap-1 text-sm text-white/60 mb-2">
+        <Link to="/investisseurs/espace-investisseurs" className="flex items-center gap-1 text-sm text-white/60 mb-2">
           <ChevronLeft size={14} /> Investisseur
         </Link>
         <h1 className="text-xl font-black text-white flex items-center gap-2">

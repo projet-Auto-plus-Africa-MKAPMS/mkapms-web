@@ -9,8 +9,7 @@
  * compte sans investissement voit un dashboard vide et honnête, jamais un
  * chiffre inventé.
  */
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { LayoutDashboard, Wallet, FileText, Banknote, Sparkles, ShieldCheck } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { Dashboard } from "./modules/Dashboard";
@@ -33,15 +32,17 @@ const ONGLETS: { cle: Onglet; label: string; icon: typeof LayoutDashboard }[] = 
 
 export default function EspaceInvestissement() {
   const { user } = useAuth();
-  const [onglet, setOnglet] = useState<Onglet>("dashboard");
+  const [params, setParams] = useSearchParams();
+  const onglet: Onglet = ONGLETS.find(o => o.cle === params.get("onglet"))?.cle ?? "dashboard";
 
   if (!user) {
     return (
       <div className="container-page py-16 text-center text-slate-500">
         <p>Connectez-vous pour accéder à votre espace Investisseur MKA.P-MS.</p>
+        <Link to={`/connexion?next=${encodeURIComponent(`/investissement?onglet=${onglet}`)}`} className="mt-4 inline-flex rounded-lg bg-[#123857] px-4 py-3 text-sm font-bold text-white">Connexion</Link>
         <p className="mt-3">
           Pas encore investisseur ?{" "}
-          <Link to="/investissement/devenir-investisseur" className="font-bold text-[#D4AF37] underline">
+          <Link to="/investisseurs/espace-investisseurs" className="font-bold text-[#D4AF37] underline">
             Découvrir comment le devenir
           </Link>
         </p>
@@ -53,7 +54,8 @@ export default function EspaceInvestissement() {
     <div className="min-h-screen bg-[#F5F3EF] pb-20">
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white">MKA.P-MS Investisseur</h1>
-        <p className="mt-1 text-sm text-white/60">Droit économique temporaire — univers, pays, durée, contrat.</p>
+        <p className="mt-1 text-sm text-white/70">Droit économique temporaire — univers, pays, durée, contrat.</p>
+        <Link to="/investisseurs/espace-investisseurs#univers-investisseurs" className="mt-3 inline-flex rounded-lg border border-white/30 px-3 py-2 text-sm font-bold text-white">Explorer les univers</Link>
       </div>
 
       <div className="flex gap-1 overflow-x-auto border-b border-[#E5E7EB] bg-white px-2 py-2">
@@ -63,7 +65,8 @@ export default function EspaceInvestissement() {
           return (
             <button
               key={o.cle}
-              onClick={() => setOnglet(o.cle)}
+              onClick={() => setParams({onglet:o.cle})}
+              aria-pressed={actif}
               className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 actif ? "bg-[#111] text-white" : "text-[#6B7280] hover:bg-[#F5F3EF]"
               }`}

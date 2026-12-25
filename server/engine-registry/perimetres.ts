@@ -179,7 +179,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "investment",
     dossiers: ["investment"],
     routeurs: ["investment"],
-    routes: ["/investissement", "/investissement/devenir-investisseur"],
+    routes: ["/investissement", "/investissement/devenir-investisseur", "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global"],
   },
   {
     moteur: "journey",

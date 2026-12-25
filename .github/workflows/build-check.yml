@@ -62,6 +62,8 @@ jobs:
           node scripts/test-qualite-globale-browser.mjs
           node scripts/test-livraison-browser.mjs
           node scripts/test-assistant-public-browser.mjs
+          node scripts/test-historique-browser.mjs
+          node scripts/test-investisseurs-portail-browser.mjs
 
   # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
   # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le
