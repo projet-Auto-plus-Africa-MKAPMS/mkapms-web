@@ -1,6 +1,6 @@
 /** Tests sans mutation réelle : serveur local uniquement, API support/atelier simulées. */
 import assert from "node:assert/strict";
-const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"file:///tmp/univers-20261225/node_modules/playwright/index.mjs");
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186";
 const origin=new URL(base).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
