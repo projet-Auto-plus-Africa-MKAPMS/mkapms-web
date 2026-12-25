@@ -91,3 +91,6 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
 }
 html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bottom: 82px; }
 @media (min-width: 1024px) { html:has(.mka-marketplace-home) { scroll-padding-top: 190px; scroll-padding-bottom: 0; } }
+
+/* La notice précède Home dans Layout, alors que le spacer 117px appartient à Home. Sur ordinateur, la déplacer visuellement dans ce spacer préserve la hauteur, évite le header fixe et garde les boutons accessibles. */
+@media (min-width: 1024px) { body:has(.mka-marketplace-home) [data-audience-entry="initial"] { position: relative; top: 117px; z-index: 20; } }
