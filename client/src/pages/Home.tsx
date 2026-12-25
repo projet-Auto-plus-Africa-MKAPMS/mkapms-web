@@ -572,15 +572,20 @@ export default function Home() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     function sync(video: HTMLVideoElement) {
       if (!visible.has(video) || document.hidden || reducedMotion.matches) {
+        video.autoplay = false;
         video.pause();
         if (reducedMotion.matches) video.style.opacity = "0";
         return;
       }
       if (!video.paused) return;
+      // Ne pas masquer le média avant play(): WebKit peut refuser l'autoplay d'un élément invisible.
+      video.style.opacity = "1";
       // Les cartes visibles jouent indépendamment, sans son ni plein écran iOS.
       video.defaultMuted = true;
       video.muted = true;
+      video.setAttribute("muted", "");
       video.playsInline = true;
+      video.autoplay = true;
       void video.play().catch(() => { if (video.readyState < 2) video.style.opacity = "0"; });
     }
     const observer = new IntersectionObserver((entries) => {
@@ -1259,7 +1264,7 @@ export default function Home() {
                     onPlaying={(e) => { if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) e.currentTarget.style.opacity = "1"; }}
                     onError={(e) => { e.currentTarget.style.opacity = "0"; }}
                     className="absolute inset-0 w-full h-full object-cover object-center"
-                    style={{ minWidth: "100%", minHeight: "100%", opacity: 0 }}
+                    style={{ minWidth: "100%", minHeight: "100%" }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
                   {i === svcVidIdx && (
