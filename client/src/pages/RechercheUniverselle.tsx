@@ -1,4 +1,5 @@
 import { useServiceNavigation } from "../lib/serviceNavigation";
+import { canonicalSearchDestination, localServiceDestination, uniqueSearchTargets } from "@shared/search-service-destinations";
 import SearchGuide from "./SearchGuide";
 import { ProfileSwitch, SearchAccess, serviceGroups } from "./SearchAccess";
 import { useState, useMemo, useRef, useEffect } from "react";
@@ -68,15 +69,24 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "s-cg", titre: "Carte grise", description: "Faire votre carte grise en ligne — demarches simplifiees", category: "services", to: "/carte-grise", icon: FileText, priority: 3 },
   { id: "s-devis", titre: "Demander un devis garage", description: "Devis gratuit pour reparation, entretien, revision", category: "garage", to: "/garage/demande-devis", icon: Wrench, priority: 3 },
   { id: "s-depannage", titre: "Depannage & Remorquage", description: "Assistance 24h/24 — depannage route et autoroute", category: "depannage", to: "/depannage", icon: Truck, priority: 3 },
-  { id: "s-livraison", titre: "Livraison vehicule", description: "Transport et livraison de votre vehicule partout en France", category: "services", to: "/livraison", icon: Truck, priority: 3 },
+  { id: "s-livraison", titre: "Livraison vehicule", description: "Transport et livraison de votre vehicule partout en France", category: "services", to: "/livraison-vehicule", icon: Truck, priority: 3 },
   { id: "s-finance", titre: "Finance+ — Financement auto", description: "Credit auto, leasing, LOA — simulation gratuite", category: "services", to: "/finance", icon: Building2, priority: 3 },
-  { id: "s-assurance", titre: "Assurance auto", description: "Comparez les assurances auto — devis instantane", category: "services", to: "/operations/m-k-a-p-m-s-assurance", icon: Shield, priority: 3 },
-  { id: "s-comptable", titre: "Trouver un comptable", description: "Comptables independants par pays, ville, specialite et langue", category: "services", to: "/comptables", icon: Building2, priority: 3 },
-  { id: "s-pres-garage", titre: "Garage pres de moi", description: "Garages autour de vous, avec distance reelle quand elle est connue", category: "garage", to: "/pres-de-moi?service=garage", icon: MapPin, priority: 2 },
-  { id: "s-pres-ct", titre: "Controle technique pres de moi", description: "Centres de controle technique autour de vous", category: "services", to: "/pres-de-moi?service=controle_technique", icon: MapPin, priority: 2 },
-  { id: "s-pres-pieces", titre: "Pieces pres de moi", description: "Magasins de pieces autour de vous", category: "services", to: "/pres-de-moi?service=pieces", icon: MapPin, priority: 2 },
-  { id: "s-pres-comptable", titre: "Comptable pres de moi", description: "Comptables autour de vous, par ville et distance", category: "services", to: "/pres-de-moi?service=comptable", icon: MapPin, priority: 2 },
-  { id: "s-historique", titre: "Historique vehicule", description: "Rapport complet : sinistres, entretien, km verifie", category: "services", to: "/historique", icon: Clock, priority: 3 },
+  { id: "s-assurance", titre: "Assurance auto", description: "Assureurs référencés selon disponibilité locale ; demande de devis", category: "services", to: "/operations/m-k-a-p-m-s-assurance", icon: Shield, priority: 3 },
+  { id: "s-comptable", titre: "Trouver un comptable", description: "Cabinets vérifiés par pays, ville, spécialité et langue", category: "services", to: "/comptables", icon: Building2, priority: 3 },
+  { id: "s-pres-garage", titre: "Garage près de moi", description: "Recherche locale par ville ou position, selon les coordonnées disponibles", category: "garage", to: "/pres-de-moi?service=garage", icon: MapPin, priority: 2 },
+  { id: "s-pres-ct", titre: "Contrôle technique près de moi", description: "Recherche de centres par pays et ville", category: "garage", to: "/pres-de-moi?service=controle_technique", icon: MapPin, priority: 2 },
+  { id: "s-pres-pieces", titre: "Magasins de pièces près de moi", description: "Magasins de pièces par ville et pays", category: "pieces", to: "/pres-de-moi?service=pieces", icon: MapPin, priority: 2 },
+  { id: "s-pres-comptable", titre: "Comptable près de moi", description: "Cabinets référencés selon votre ville et votre pays", category: "services", to: "/pres-de-moi?service=comptable", icon: MapPin, priority: 2 },
+  { id: "s-historique", titre: "Historique vehicule", description: "Demande de rapport historique à examiner selon les sources disponibles", category: "services", to: "/historique", icon: Clock, priority: 3 },
+  { id: "d-adresse", titre: "Changement d’adresse", description: "Modifier l’adresse d’un certificat d’immatriculation", category: "services", to: "/demarches/changement-adresse", icon: FileText, priority: 3 },
+  { id: "d-titulaire", titre: "Changement de titulaire", description: "Préparer le changement de propriétaire", category: "services", to: "/demarches/changement-titulaire", icon: FileText, priority: 3 },
+  { id: "d-cession", titre: "Déclaration de cession", description: "Déclarer la vente ou la cession d’un véhicule", category: "services", to: "/demarches/declaration-cession", icon: FileText, priority: 3 },
+  { id: "d-duplicata", titre: "Duplicata carte grise", description: "Certificat perdu, volé ou détérioré", category: "services", to: "/demarches/duplicata-demarche", icon: FileText, priority: 3 },
+  { id: "d-ww", titre: "Immatriculation provisoire WW", description: "Demande de certificat provisoire", category: "services", to: "/demarches/immatriculation-provisoire", icon: FileText, priority: 3 },
+  { id: "d-import", titre: "Importation de véhicule", description: "Préparer les formalités d’un véhicule importé", category: "services", to: "/demarches/importation-vehicule", icon: FileText, priority: 3 },
+  { id: "d-succession", titre: "Succession véhicule", description: "Préparer la transmission d’un véhicule", category: "services", to: "/demarches/succession-vehicule", icon: FileText, priority: 3 },
+  { id: "d-wg", titre: "Certificat W garage", description: "Démarche spécifique professionnelle", category: "services", to: "/demarches/w-w-garage", icon: FileText, priority: 3 },
+  { id: "d-plaques", titre: "Plaques d’immatriculation", description: "Préparer une demande de plaques", category: "services", to: "/demarches/plaques-immatriculation", icon: FileText, priority: 3 },
   // Univers Acheter
   { id: "u-officiel", titre: "Vehicules MKA.P-MS Officiels", description: "Stock officiel MKA.P-MS — controle 200 points, garantie, Finance+", category: "vehicule", to: "/acheter/mkapms-officiel", icon: Shield, badge: "OFFICIEL", badgeColor: "bg-[#D4AF37]", priority: 3 },
   { id: "u-pro", titre: "Vehicules Professionnels", description: "Annonces de professionnels de l'automobile verifies", category: "vehicule", to: "/acheter/professionnel", icon: Building2, badge: "PRO", badgeColor: "bg-blue-600", priority: 4 },
@@ -99,10 +109,10 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "e-electric", titre: "Electric+ — Bornes de recharge", description: "Trouvez les bornes de recharge electrique proches", category: "services", to: "/labs/energy-recharge", icon: Zap, priority: 5 },
   // Aide / FAQ
   { id: "a-aide", titre: "Centre d'aide", description: "Questions frequentes, guides, tutoriels", category: "aide", to: "/aide", icon: HelpCircle, priority: 7 },
-  { id: "a-vendre", titre: "Comment vendre ma voiture ?", description: "Guide complet pour vendre votre vehicule sur MKA.P-MS", category: "aide", to: "/aide", icon: HelpCircle, priority: 7 },
-  { id: "a-acheter", titre: "Comment acheter un vehicule ?", description: "Guide d'achat — inspection, paiement, livraison", category: "aide", to: "/aide", icon: HelpCircle, priority: 7 },
+  { id: "a-vendre", titre: "Comment vendre ma voiture ?", description: "Guide complet pour vendre votre vehicule sur MKA.P-MS", category: "aide", to: "/aide?topic=vente#guides", icon: HelpCircle, priority: 7 },
+  { id: "a-acheter", titre: "Comment acheter un vehicule ?", description: "Guide d'achat — inspection, paiement, livraison", category: "aide", to: "/aide?topic=achat#guides", icon: HelpCircle, priority: 7 },
   { id: "a-abonnement", titre: "Abonnements MKA.P-MS", description: "Decouvrez nos offres : Boost, Premium, Pro, Franchise", category: "aide", to: "/abonnements", icon: Star, priority: 7 },
-  { id: "a-support", titre: "Contacter le support MKA.P-MS", description: "Service client — assistance par messagerie", category: "aide", to: "/messagerie", icon: MessageSquare, priority: 7 },
+  { id: "a-support", titre: "Contacter le support MKA.P-MS", description: "Ouvrir directement une demande d’assistance", category: "aide", to: "/aide#contact", icon: MessageSquare, priority: 7 },
   { id: "a-confiance", titre: "Charte de confiance MKA.P-MS", description: "Securite, verification, garanties de la plateforme", category: "aide", to: "/confiance", icon: Shield, priority: 7 },
 ];
 
@@ -137,7 +147,20 @@ function hasGeoIntent(q: string): boolean {
 function searchAll(query: string, pages: SearchResult[]): SearchResult[] {
   if (!query.trim()) return [];
   const lower = query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const words = lower.split(/\s+/).filter(w => w.length > 1);
+  if(hasGeoIntent(query)) {
+    const code = /controle technique|\bct\b/.test(lower) ? "controle_technique"
+      : /comptabl|cabinet/.test(lower) ? "comptable"
+      : /piece|magasin/.test(lower) ? "pieces"
+      : /depann|remorqu|assistance/.test(lower) ? "depannage"
+      : /garage|mecano|mecani|repar|atelier/.test(lower) ? "garage"
+      : /vtc|taxi/.test(lower) ? "vtc_taxi"
+      : /livraison|transport/.test(lower) ? "livraison"
+      : /location|louer/.test(lower) ? "location" : null;
+    if(code) {const target=localServiceDestination(code);const match=pages.find(p=>p.to===target);if(match)return [match];}
+    else if(/^(pres de moi|autour de moi|a proximite|nearby)$/.test(lower.trim())) return pages.filter(p=>p.id.startsWith("s-pres-"));
+  }
+  const stop = new Set(["de","du","des","le","la","les","un","une","mon","ma","mes","moi","vous","pour","dans","en","au","aux","pres","autour","proche","cherche","trouver"]);
+  const words = lower.split(/[^a-z0-9]+/).filter(w => w.length > 1 && !stop.has(w));
 
   // Expand synonymes
   const expanded = new Set(words);
@@ -166,7 +189,7 @@ function searchAll(query: string, pages: SearchResult[]): SearchResult[] {
   .filter(p => p.score > 0)
   .sort((a, b) => b.score - a.score);
 
-  return scored;
+  return uniqueSearchTargets(scored, page => page.to);
 }
 
 // ── Composant principal ─────────────────────────────────────────────
@@ -185,11 +208,15 @@ export default function RechercheUniverselle() {
 
   const [pro, setPro] = useState(false);
   const pages = useMemo(() => {
-    const known = new Set(STATIC_PAGES.map(page => page.to));
+    const statics = STATIC_PAGES.map(page=>({...page,to:canonicalSearchDestination(page.to)}));
+    // Priorité au service précis, puis un seul résultat par destination réelle.
+    const canonical = uniqueSearchTargets(statics.sort((a,b)=>a.priority-b.priority),page=>page.to);
+    const known = new Set(canonical.map(page => page.to));
     const extra: SearchResult[] = [];
     serviceGroups(pro).forEach(([title, tiles], index) => {
       for (const [label, to] of tiles) {
         if (known.has(to)) continue;
+        known.add(to);
         extra.push({
           id: "access-" + to, titre: label, description: title, to, priority: 5,
           category: index === 1 ? "garage" : index === 0 && !pro ? "vehicule" : "services",
@@ -197,7 +224,7 @@ export default function RechercheUniverselle() {
         });
       }
     });
-    return [...STATIC_PAGES, ...extra];
+    return [...canonical, ...extra];
   }, [pro]);
   const results = useMemo(() => searchAll(query, pages), [query, pages]);
   const geoIntent = hasGeoIntent(query);
@@ -345,7 +372,7 @@ export default function RechercheUniverselle() {
         {/* Geo intent indicator */}
         {geoIntent && (
           <div className="mt-2 flex items-center gap-1.5 text-[10px] text-[#D4AF37]">
-            <Navigation size={12} /> Proximité — choisissez un service pour continuer
+            <Navigation size={12} /> Proximité — ouvrez directement le service correspondant
           </div>
         )}
       </div>
@@ -363,7 +390,7 @@ export default function RechercheUniverselle() {
               key={t.id} aria-pressed={tab === t.id}
               onClick={() => {
                 if (t.to && !query) {
-                  void go(t.to);
+                  void go(canonicalSearchDestination(t.to));
                 } else {
                   setTab(t.id);
                 }

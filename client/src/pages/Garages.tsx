@@ -1,3 +1,4 @@
+import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { MapPin, Phone, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
@@ -169,6 +170,11 @@ function SelectOrType({ label, value, placeholder, options, open, onToggle, onCh
 }
 
 export default function Garages() {
+  const [params]=useSearchParams();
+  return params.get("proximite")==="1" ? <LocalServiceDirectory service="garage"/> : <GaragesMain/>;
+}
+
+function GaragesMain() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();

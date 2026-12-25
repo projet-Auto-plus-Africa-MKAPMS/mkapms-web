@@ -1,3 +1,5 @@
+import { LOCAL_SERVICE_DESTINATIONS } from "../../shared/search-service-destinations.js";
+
 /**
  * Proximity Engine — Déclaration des services locaux (points 34 & 35).
  *
@@ -52,7 +54,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "garage",
     label: "Garage",
     univers: "garage",
-    path: "/garages",
+    path: LOCAL_SERVICE_DESTINATIONS.garage,
     source: {
       table: "garages_publics",
       nameColumn: "name",
@@ -72,7 +74,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "comptable",
     label: "Comptable",
     univers: "comptabilite",
-    path: "/comptables",
+    path: LOCAL_SERVICE_DESTINATIONS.comptable,
     source: {
       table: "accountant_profiles",
       nameColumn: "display_name",
@@ -89,7 +91,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "pieces",
     label: "Pièces automobiles",
     univers: "pieces",
-    path: "/pieces",
+    path: LOCAL_SERVICE_DESTINATIONS.pieces,
     source: {
       table: "parts_shops",
       nameColumn: "nom",
@@ -109,7 +111,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "controle_technique",
     label: "Contrôle technique",
     univers: "controle_technique",
-    path: "/garage/controle-technique",
+    path: LOCAL_SERVICE_DESTINATIONS.controle_technique,
     source: null,
     missingReason:
       "Aucun annuaire de centres de contrôle technique n'existe en base : le service est vendable mais pas encore localisable.",
@@ -118,7 +120,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "depannage",
     label: "Dépannage",
     univers: "depannage",
-    path: "/depannage",
+    path: LOCAL_SERVICE_DESTINATIONS.depannage,
     source: null,
     missingReason:
       "Les dépannages sont suivis par mission (`service_tracking`) ; aucun annuaire de dépanneurs localisés n'existe encore.",
@@ -127,7 +129,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "livraison",
     label: "Livraison",
     univers: "livraison",
-    path: "/livraison",
+    path: LOCAL_SERVICE_DESTINATIONS.livraison,
     source: null,
     missingReason:
       "La livraison est tarifée par zone (`delivery_pricing`) ; aucun transporteur localisé n'est référencé.",
@@ -136,7 +138,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "vtc_taxi",
     label: "VTC / Taxi",
     univers: "vtc_taxi",
-    path: "/vtc-taxi",
+    path: LOCAL_SERVICE_DESTINATIONS.vtc_taxi,
     source: null,
     missingReason: "Aucun annuaire de chauffeurs VTC/Taxi localisés n'existe en base.",
   },
@@ -144,7 +146,7 @@ export const LOCAL_SERVICES: LocalService[] = [
     code: "location",
     label: "Location de véhicule",
     univers: "location",
-    path: "/louer",
+    path: LOCAL_SERVICE_DESTINATIONS.location,
     source: null,
     missingReason:
       "Les véhicules de location vivent dans `annonces` (ville de l'annonce) ; aucune agence localisée n'est référencée.",

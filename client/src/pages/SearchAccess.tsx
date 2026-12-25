@@ -1,5 +1,6 @@
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import { pendingServices } from "@shared/serviceNavigation";
+import { canonicalSearchDestination } from "@shared/search-service-destinations";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Briefcase, LayoutGrid, User } from "lucide-react";
@@ -12,7 +13,7 @@ type Group = [title: string, tiles: Tile[]];
 const personal: Group[] = [
   ["Achat et mobilité", [
     ["Motos", "/moto-occasion", 0], ["VTC et taxis", "/louer/vtc-taxi", 1],
-    ["Livraison", "/livraison", 2], ["Utilitaires", "/louer/utilitaires", 2],
+    ["Livraison", "/livraison", 2], ["Transport véhicule", "/livraison-vehicule", 25], ["Utilitaires", "/louer/utilitaires", 2],
     ["Acheter", "/acheter", 9], ["Louer", "/louer", 10], ["Vendre", "/vendre", 11],
     ["Camions", "/acheter/camions", 25], ["Minibus", "/acheter/minibus", 19],
     ["Reprise", "/acheter/reprise", 11], ["Comparateur", "/comparateur", 19],
@@ -22,21 +23,21 @@ const personal: Group[] = [
   ["Entretien et assistance", [
     ["Carrosserie", "/garage/carrosserie-garage", 3], ["Diagnostic", "/garage/diagnostic-garage", 4],
     ["Contrôle technique", "/garage/controle-technique", 5], ["Pneus", "/garage/pneumatiques", 27],
-    ["Garage", "/garages", 12], ["Pièces", "/pieces", 13], ["Dépannage", "/depannage", 14],
-    ["Lavage", "/garage/centre-lavage", 28], ["Devis", "/garage/demande-devis", 22],
+    ["Garage près de moi", "/garages", 12], ["Pièces", "/pieces", 13], ["Dépannage", "/depannage", 14],
+    ["Lavage et esthétique", "/garage/centre-lavage", 28], ["Devis", "/garage/demande-devis", 22],
     ["Mécanicien à domicile", "/garage/demande-devis?service=mecanicien-domicile", 29],
     ["Entretien", "/garage/entretiens-preventifs", 21], ["Rendez-vous", "/garage/prise-rendez-vous", 20],
     ["Suivi atelier", "/garage/suivi-temps-reel", 7], ["Recharge", "/labs/energy-recharge", 9],
     ["Assistance", "/garage/assistance-routiere", 17], ["Esthétique", "/garage/esthetique-auto", 28],
   ]],
   ["Services et démarches", [
-    ["Démarches", "/services", 6], ["Historique", "/acheter/historique-vehicule", 7],
+    ["Démarches administratives", "/demarches", 6], ["Historique", "/acheter/historique-vehicule", 7],
     ["Financement", "/finance", 8], ["Assurance", "/operations/m-k-a-p-m-s-assurance", 26],
     ["Estimation", "/acheter/estimation", 15], ["Enchères", "/acheter/encheres", 16],
     ["Aide", "/aide", 17], ["Carte grise", "/carte-grise", 18],
     ["Mes annonces", "/acheter/mes-annonces", 18], ["Abonnements", "/abonnements", 26],
     ["Confiance", "/confiance", 5], ["Comptables", "/comptables", 15],
-    ["Près de moi", "/pres-de-moi", 12], ["Messagerie", "/messagerie", 17],
+    ["Messagerie", "/messagerie", 17],
   ]],
 ];
 
@@ -71,8 +72,9 @@ const business: Group[] = [
 ];
 
 export function serviceGroups(pro: boolean) {
+  const seen = new Set<string>();
   return (pro ? business : personal).map(([title, tiles]): Group =>
-    [title, tiles.filter(([, path]) => !pendingServices.has(path))]);
+    [title, tiles.filter(([, path]) => !pendingServices.has(path)).map(([label, path, image]):Tile => [label, canonicalSearchDestination(path), image]).filter(([,path])=>{if(seen.has(path))return false;seen.add(path);return true;})]);
 }
 
 export function ProfileSwitch({ pro, select }: { pro: boolean; select: (next: boolean) => void }) {

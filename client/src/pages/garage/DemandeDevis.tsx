@@ -9,7 +9,7 @@ import FileUpload from "../../components/FileUpload";
    `devis.create` : suivi de service, notification et dossier côté garage.
    Aucun écran de confirmation n'est affiché si le serveur n'a rien accepté. */
 
-const INTERVENTIONS = ["Mécanicien à domicile", "Révision", "Vidange", "Freinage", "Distribution", "Embrayage", "Climatisation", "Diagnostic", "Pneus", "Carrosserie", "Autre"];
+const INTERVENTIONS = ["Mécanicien à domicile", "Révision", "Vidange", "Freinage", "Distribution", "Embrayage", "Climatisation", "Diagnostic", "Pneus", "Carrosserie", "Lavage et esthétique", "Autre"];
 const URGENCES = ["Normal", "Urgent", "Très urgent"] as const;
 
 export default function DemandeDevis() {
@@ -23,7 +23,7 @@ export default function DemandeDevis() {
   const [modele, setModele] = useState("");
   const [annee, setAnnee] = useState("");
   const [motorisation, setMotorisation] = useState("");
-  const [intervention, setIntervention] = useState<string>(() => searchParams.get("service") === "mecanicien-domicile" ? "Mécanicien à domicile" : "");
+  const [intervention, setIntervention] = useState<string>(() => ({"mecanicien-domicile":"Mécanicien à domicile", pneus:"Pneus", "lavage-esthetique":"Lavage et esthétique"} as Record<string,string>)[searchParams.get("service")||""] ?? "");
   const [description, setDescription] = useState("");
   const [urgence, setUrgence] = useState<(typeof URGENCES)[number]>("Normal");
   const [photos, setPhotos] = useState<string[]>([]);
