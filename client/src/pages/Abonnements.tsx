@@ -1,3 +1,4 @@
+import { choixAudience } from "../lib/consentementCookies";
 import { useEffect, useState } from "react";
 import { ArrowRight, BadgeCheck, Check, ChevronDown, CreditCard, Headphones, LockKeyhole, ShieldCheck, Sparkles } from "lucide-react";
 import { useNavigate, useSearchParams, Link } from "react-router-dom";
@@ -119,7 +120,7 @@ export default function Abonnements() {
   function selectPlan(code: string) {
     setErrMsg(null);
     setSelectedCode(code);
-    track.mutate({
+    if (choixAudience() === true) track.mutate({
       action: "select_plan",
       target: code,
       metadata: { category: tab, role: user?.role ?? "visiteur" },

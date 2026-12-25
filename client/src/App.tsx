@@ -898,8 +898,8 @@ export default function App() {
       <InstallPrompt />
       <CountrySelectModal />
       <SmartRouter />
-      <SmartTracker />
       <Layout>
+        <SmartTracker />
         <MaintenanceGate>
         <Suspense fallback={<PageLoader />}>
           <Routes>

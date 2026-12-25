@@ -8,6 +8,8 @@
  * registre central des tarifs. Le navigateur n'envoie que des codes de modules,
  * jamais un prix.
  */
+import { TRPCError } from "@trpc/server";
+import { ADVERTISING_MODULE, ADVERTISING_PRODUCT, validateSelection } from "./quote-rules.js";
 import { asc, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { getCountry, listCountries } from "../country-os/index.js";
@@ -153,10 +155,12 @@ export async function listPortalCountries(): Promise<
   }));
 }
 
-async function priceOf(productCode: string | null): Promise<{ price: number; currency: string; periodicity: string | null } | null> {
+async function priceOf(productCode: string | null, advertising = false): Promise<{ price: number; currency: string; periodicity: string | null } | null> {
   if (!productCode) return null;
   try {
     const product = await resolveProduct(productCode);
+    if (product.code !== productCode || product.univers !== "professionnels") return null;
+    if (advertising && (product.code !== ADVERTISING_PRODUCT || product.paymentCase !== "abonnement" || product.paymentType !== "recurring" || product.periodicity !== "monthly")) return null;
     return { price: product.price, currency: product.currency, periodicity: product.periodicity };
   } catch {
     // Tarif non publié : le module reste proposé mais sans montant inventé.
@@ -173,7 +177,9 @@ export async function listModulesFor(professionCode: string, countryCode: string
     .select()
     .from(proPortalProfessions)
     .where(eq(proPortalProfessions.code, professionCode));
-  if (!profession) throw new Error(`Métier inconnu : ${professionCode}`);
+  if (!profession?.active || !servesCountry(profession.countries, countryCode)) throw new TRPCError({code:"BAD_REQUEST",message:"Métier indisponible dans ce pays."});
+  const country = await getCountry(countryCode);
+  if (!country?.active) throw new TRPCError({code:"BAD_REQUEST",message:"Pays indisponible."});
 
   const rows = await db
     .select()
@@ -187,7 +193,8 @@ export async function listModulesFor(professionCode: string, countryCode: string
   const out: PortalModule[] = [];
   for (const r of rows) {
     if (!servesCountry(r.countries, countryCode)) continue;
-    const tarif = await priceOf(r.productCode);
+    const advertising = r.code === ADVERTISING_MODULE;
+    const tarif = await priceOf(r.productCode, advertising);
     out.push({
       code: r.code,
       label: r.label,
@@ -197,8 +204,8 @@ export async function listModulesFor(professionCode: string, countryCode: string
       price: tarif?.price ?? null,
       currency: tarif?.currency ?? null,
       periodicity: tarif?.periodicity ?? null,
-      required: required.has(r.code),
-      recommended: recommended.has(r.code) || required.has(r.code),
+      required: !advertising && required.has(r.code),
+      recommended: !advertising && (recommended.has(r.code) || required.has(r.code)),
     });
   }
   return out;
@@ -214,51 +221,25 @@ export async function buildQuote(input: {
   moduleCodes: string[];
 }): Promise<PortalQuote> {
   const modules = await listModulesFor(input.professionCode, input.countryCode);
-  const byCode = new Map(modules.map((m) => [m.code, m]));
-
-  const selected = new Set<string>();
-  const autoAdded: string[] = [];
-
-  const add = (code: string, auto: boolean) => {
-    const mod = byCode.get(code);
-    if (!mod || selected.has(code)) return;
-    selected.add(code);
-    if (auto) autoAdded.push(code);
-    for (const dep of mod.dependencies) add(dep, true);
-  };
-
-  for (const m of modules) if (m.required) add(m.code, true);
-  for (const code of input.moduleCodes) add(code, false);
-
+  const [profession] = await db.select().from(proPortalProfessions).where(eq(proPortalProfessions.code, input.professionCode));
+  const { items, autoAdded, currency: pricedCurrency } = validateSelection(modules, input.moduleCodes, (profession?.requiredModules ?? []).filter(code => code !== ADVERTISING_MODULE));
   const lines: PortalQuoteLine[] = [];
   const unpriced: string[] = [];
   let monthlyTotal = 0;
   let oneTimeTotal = 0;
-  let currency = "EUR";
-
-  for (const code of selected) {
-    const mod = byCode.get(code);
-    if (!mod) continue;
+  const pays = await getCountry(input.countryCode);
+  const currency = pricedCurrency ?? pays?.defaultCurrency ?? "EUR";
+  for (const mod of items) {
     if (mod.price == null || mod.currency == null) {
       unpriced.push(mod.label);
       continue;
     }
-    currency = mod.currency;
-    if (mod.periodicity) monthlyTotal += mod.price;
+    if (mod.periodicity === "monthly") monthlyTotal += mod.price;
     else oneTimeTotal += mod.price;
-    lines.push({
-      code: mod.code,
-      label: mod.label,
-      price: mod.price,
-      currency: mod.currency,
-      periodicity: mod.periodicity,
-      required: mod.required,
-    });
+    lines.push({code: mod.code, label: mod.label, price: mod.price, currency: mod.currency, periodicity: mod.periodicity, required: mod.required});
   }
 
   lines.sort((a, b) => a.label.localeCompare(b.label));
-
-  const pays = await getCountry(input.countryCode);
 
   return {
     professionCode: input.professionCode,

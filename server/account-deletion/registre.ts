@@ -307,6 +307,8 @@ export const REGLES_ACTIVITE: readonly Regle[] = [
   supprimer("pro_profiles", de("user_id")),
   supprimer("pro_account_applications", de("user_id")),
   supprimer("pro_portal_drafts", de("user_id")),
+  supprimer("pro_service_proposals", de("owner_id")),
+  vider("pro_service_proposals", de("reviewed_by"), { reviewed_by: null }),
   supprimer("pro_dashboard_stats", de("user_id")),
   supprimer("professional_market_profiles", de("user_id")),
   vider("professional_mission_applications", de("professional_user_id"), { message: null }),

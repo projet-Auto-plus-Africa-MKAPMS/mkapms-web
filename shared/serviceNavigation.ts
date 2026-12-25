@@ -40,6 +40,7 @@ export const serviceNavigation = [
   ["recherche_acheter_mes_annonces","/recherche-universelle","/acheter/mes-annonces","Mes annonces"],
   ["recherche_abonnements","/recherche-universelle","/abonnements","Abonnements"],
   ["recherche_confiance","/recherche-universelle","/confiance","Confiance"],
+  ["comptables_mon_cabinet","/comptables","/comptables?mon-cabinet=1","Mon cabinet"],
   ["recherche_comptables","/recherche-universelle","/comptables","Comptables"],
   ["recherche_pres_de_moi","/recherche-universelle","/pres-de-moi","Près de moi"],
   ["recherche_messagerie","/recherche-universelle","/messagerie","Messagerie"],
@@ -141,7 +142,7 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 export function resumeService(next: string | null) {
   return next && resume.has(next) ? next : undefined;
 }

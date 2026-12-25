@@ -633,8 +633,8 @@ function CharteCookiesPage({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     if (!distant.data) return;
     const recu = { analytics: distant.data.analytics === true, marketing: distant.data.marketing === true };
-    ecrireConsentement(recu);
-    setPrefs({ essential: true, ...recu });
+    // Une préférence de compte distante ne constitue pas un accord sur cet appareil.
+    setPrefs({ essential: true, ...recu, analytics: lireConsentement().analytics });
   }, [distant.data]);
 
   const enregistrement = trpc.preferencesUtilisateur.set.useMutation({
@@ -667,7 +667,7 @@ function CharteCookiesPage({ onBack }: { onBack: () => void }) {
         <SettingsCard>
           {[
             { key: "essential" as const, label: "Cookies essentiels", sub: "Nécessaires au fonctionnement du site (connexion, panier). Ne peuvent pas être désactivés.", disabled: true },
-            { key: "analytics" as const, label: "Cookies analytiques", sub: "Autorisent un outil de mesure externe. Aucun n'est chargé aujourd'hui : votre choix est conservé et s'appliquera dès qu'un outil sera connecté.", disabled: false },
+            { key: "analytics" as const, label: "Cookies analytiques", sub: "Autorisent la mesure d’audience interne sur cet appareil. Vous pouvez retirer cet accord.", disabled: false },
             { key: "marketing" as const, label: "Cookies marketing", sub: "Autorisent la personnalisation publicitaire par un tiers. Aucun régisseur n'est branché aujourd'hui.", disabled: false },
           ].map(({ key, label, sub, disabled }) => (
             <div key={key} className="flex items-center gap-3 px-4 py-3.5">

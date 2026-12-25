@@ -349,7 +349,7 @@ export default function EspacePro() {
   const activityInfo = ACTIVITIES.find((a) => a.value === activity);
 
   const badgeRoutes: Record<string, string> = {
-    cabinet_comptable: "/comptabilite",
+    cabinet_comptable: "/comptables?mon-cabinet=1",
     garage_plus: "/garages",
     vente_pro: "/compte",
     location_pro: "/louer",

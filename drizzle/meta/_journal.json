@@ -1282,6 +1282,20 @@
       "when": 1797911000000,
       "tag": "0184_demarches_juridiction",
       "breakpoints": true
+    },
+    {
+      "idx": 185,
+      "version": "7",
+      "when": 1797912000000,
+      "tag": "0185_accounting_cabinet_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 186,
+      "version": "7",
+      "when": 1797913000000,
+      "tag": "0186_pro_service_proposals",
+      "breakpoints": true
     }
   ]
 }

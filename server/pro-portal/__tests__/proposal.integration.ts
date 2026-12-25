@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { db, pool } from "../../db.js";
+import { users } from "../../schema.js";
+import { upsertCountry } from "../../country-os/index.js";
+import { seedProPortal, proPortalRouter } from "../index.js";
+import type { Context } from "../../trpc.js";
+const url=new URL(process.env.DATABASE_URL||"http://invalid");
+assert.ok(["localhost","127.0.0.1"].includes(url.hostname)&&url.pathname==="/test_pro_proposals","Base jetable uniquement.");
+const ctx=(uid:number|null,role="pro")=>({req:{headers:{}},res:{},user:uid?{uid,role,email:"fixture@example.invalid"}:null}) as Context;
+const owner=proPortalRouter.createCaller(ctx(912401)),other=proPortalRouter.createCaller(ctx(912402)),pdg=proPortalRouter.createCaller(ctx(912403,"super_admin")),employee=proPortalRouter.createCaller(ctx(912404,"employee")),guest=proPortalRouter.createCaller(ctx(null));
+try{
+ await db.insert(users).values([912401,912402,912403,912404].map(id=>({id,email:"fixture-"+id+"@example.invalid",name:"Fixture exclusivement"})));
+ await upsertCountry({code:"FR",nameFr:"France TEST",defaultCurrency:"EUR"});
+ await seedProPortal();
+ const professions=await owner.professions({countryCode:"FR"});
+ assert.ok(professions.length);
+ const input={title:"Service TEST",description:"Proposition de service fictive et privée.",professionCode:professions[0].code,countryCode:"FR",moduleCodes:[]};
+ await assert.rejects(guest.proposeService(input),/Connexion|professionnel/);
+ await assert.rejects(owner.proposeService({...input,moduleCodes:["invalid"]}),/disponible/);
+ const first=await owner.proposeService(input);assert.equal(first.duplicate,false);assert.equal(first.status,"pending");
+ const duplicate=await owner.proposeService({...input,title:"  SERVICE   test  "});
+ assert.equal(duplicate.id,first.id);assert.equal(duplicate.duplicate,true);
+ assert.equal((await owner.myServiceProposals()).length,1);assert.deepEqual(await other.myServiceProposals(),[]);
+ await assert.rejects(employee.pendingServiceProposals(),/PDG/);
+ await assert.rejects(other.reviewServiceProposal({id:first.id,decision:"accepted",note:"Fictif"}),/PDG/);
+ const pending=await pdg.pendingServiceProposals();assert.ok(pending.some(r=>r.id===first.id));
+ await pdg.reviewServiceProposal({id:first.id,decision:"accepted",note:"Retenu pour étude seulement."});
+ assert.equal((await owner.myServiceProposals())[0].status,"accepted");
+ await assert.rejects(pdg.reviewServiceProposal({id:first.id,decision:"rejected",note:"Fictif"}),/examinée/);
+ assert.ok(!(await pdg.pendingServiceProposals()).some(r=>r.id===first.id));
+ console.log("PASS : demande privée, doublons, propriété, contrôle rôle et revue atomique.");
+}finally{await pool.end();}

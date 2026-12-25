@@ -1,3 +1,4 @@
+import { AudienceConsent } from "../components/AudienceConsent";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -13,7 +14,7 @@ import { useCurrency } from "../lib/currency";
  * Les durées et l'usage par les prestataires d'IA viennent du serveur, donc des
  * réglages appliqués. Une collecte ou un destinataire ajouté au code s'ajoute ici.
  */
-const MISE_A_JOUR = "22 décembre 2026";
+const MISE_A_JOUR = "25 décembre 2026";
 
 /** Texte de loi et autorité à saisir, dans chaque pays ouvert où ils ont été vérifiés. */
 const RGPD = "RGPD (UE 2016/679)";
@@ -204,14 +205,19 @@ export default function Confidentialite() {
 
           <Donnee titre="AL-HUDHUD·M, l'assistant d'intelligence artificielle" base="contrat" duree="jusqu'à ce que vous effaciez la conversation, ou votre compte.">
             <p>
-              Pour répondre, votre question, les derniers messages, ce que vous lui avez demandé de retenir et les
-              fichiers joints sont envoyés à des prestataires d'intelligence artificielle établis aux États-Unis et en
-              France. Ils peuvent les garder jusqu'à 30 jours pour repérer les abus. {reglages?.entrainementIa}
+              Selon la fonctionnalité, les autorisations du compte et la configuration active, votre question,
+              les messages utiles, les éléments de mémoire autorisés et les fichiers joints nécessaires peuvent
+              être traités par le moteur local ou transmis à un prestataire d’intelligence artificielle autorisé.
+              Les lieux de traitement et durées des prestataires dépendent du service et des garanties applicables ;
+              les informations contractuelles peuvent être demandées via l’assistance. {reglages?.entrainementIa}
             </p>
             <p>N'y écrivez ni mot de passe, ni numéro de carte, ni information médicale.</p>
             <p>
-              La dictée est faite par votre navigateur (Google ou Apple, selon l'appareil) : nous recevons le texte, pas
-              votre voix.
+              Pour la dictée native, le navigateur convertit la voix en texte. Les autres parcours de transcription
+              de fichiers ou du microphone et la conversation vocale en temps réel, lorsqu’ils sont disponibles et
+              demandés, peuvent aussi transmettre le flux audio au moteur autorisé pour transcription ou réponse.
+              La dictée mobile éphémère ne stocke pas l’audio dans la mémoire ni dans la base de conversations.
+              L’accès au microphone reste lié à votre action et aux autorisations de l’appareil.
             </p>
           </Donnee>
 
@@ -226,12 +232,12 @@ export default function Confidentialite() {
             </p>
           </Donnee>
 
-          <Donnee titre="Utilisation du site et sécurité" base="sécurité et amélioration du service (intérêt légitime)" duree={reglages?.durees.journaux}>
+          <Donnee titre="Utilisation du site et sécurité" base="accord pour la mesure d’audience ; sécurité (intérêt légitime)" duree={reglages?.durees?.journaux}>
             <p>
-              Pages ouvertes, durée de la visite, type d'appareil, provenance, recherches et erreurs, rattachées à votre
-              compte quand vous êtes connecté. Adresse IP et navigateur, pour les connexions et les actions sensibles.
+              Avec votre accord : pages publiques ouvertes (sans identifiant de dossier ou de compte dans le chemin), durée de la visite, type d’appareil et catégorie de provenance, rattachées à votre compte quand vous êtes connecté. Les recherches, erreurs, adresses IP et navigateurs peuvent être traités pour exécuter le service et assurer la sécurité.
             </p>
-            <p>La mesure est faite sur nos serveurs : aucun outil d'analyse extérieur.</p>
+            <p>La mesure est faite sur nos serveurs : aucun outil d’analyse extérieur. Retirez votre accord à tout moment ci-dessous.</p>
+            <AudienceConsent inline />
           </Donnee>
 
           <Donnee titre="E-mails" base="contrat ; votre accord pour la lettre d'information" duree="tant que votre compte existe, ou jusqu'à votre désinscription.">
@@ -243,7 +249,7 @@ export default function Confidentialite() {
 
           <Donnee titre="Cookies et stockage du navigateur" base="nécessaire au fonctionnement du site">
             <p>
-              Un seul cookie, pour votre langue. Votre navigateur garde aussi votre connexion, votre pays, votre devise,
+              Des cookies techniques conservent notamment votre langue et votre choix de mesure d’audience (180 jours). Votre navigateur garde aussi votre connexion, votre pays, votre devise,
               votre panier, vos brouillons et vos réglages : vous pouvez tout effacer dans ses paramètres. Aucun cookie
               publicitaire.
             </p>
@@ -351,7 +357,7 @@ export default function Confidentialite() {
         {legal ? (
           <div className="card grid gap-2 p-5 md:grid-cols-2">
             <p><b>Société :</b> {legal.raisonSociale}, {legal.forme}</p>
-            <p><b>Représentant :</b> {legal.directeur}</p>
+            <p><b>Directeur de publication :</b> {legal.directeur}</p>
             <p><b>Siège :</b> {legal.siege}</p>
             <p><b>SIREN :</b> {legal.siren}</p>
             <p className="break-words"><b>E-mail :</b> {legal.email}</p>

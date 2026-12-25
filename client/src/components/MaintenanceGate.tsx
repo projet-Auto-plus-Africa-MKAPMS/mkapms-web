@@ -12,8 +12,8 @@ import { LifeBuoy } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 
-/** Chemins jamais masqués : sans eux, personne ne pourrait rouvrir. */
-const TOUJOURS_ACCESSIBLES = ["/connexion", "/admin", "/superadmin"];
+/** Connexion et direction restent accessibles, comme l’aide et les droits des personnes. Les API gardent leurs propres contrôles. */
+const TOUJOURS_ACCESSIBLES = ["/connexion", "/admin", "/superadmin", "/aide", "/confidentialite", "/suppression-compte"];
 
 export default function MaintenanceGate({ children }: { children: ReactNode }) {
   const { user } = useAuth();

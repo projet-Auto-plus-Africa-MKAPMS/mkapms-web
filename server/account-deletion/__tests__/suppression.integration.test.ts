@@ -136,18 +136,26 @@ async function remplir(table: string, qui: Role, precisions: Record<string, unkn
 /** Efface les lignes d'essai, y compris celles que la suppression écrit (demandes, journal, alertes). */
 async function nettoyer() {
   const roles = Object.keys(NUMERO) as Role[];
-  // Deux passages : une ligne parente ne part qu'après ses lignes filles.
-  for (let passage = 0; passage < 2; passage++) {
-    for (const table of tables.keys()) {
+  // Les FK peuvent former une chaîne de plus de deux niveaux (missions, candidatures,
+  // ordres de travail, utilisateurs). L'ordre renvoyé par information_schema n'est pas
+  // garanti. Répéter uniquement tant que des fixtures disparaissent; ne jamais
+  // poursuivre le test sur un compte restant d'un essai précédent.
+  for (let passage = 0; passage < 12; passage++) {
+    let supprimees = 0;
+    for (const table of [...tables.keys()].sort()) {
       const colonnes = [...new Set([clef(table), ...personnes(table)])].filter(Boolean);
       if (colonnes.length === 0) continue;
-      await pool
+      const resultat = await pool
         .query(`DELETE FROM "${table}" WHERE ${colonnes.map((c) => `"${c}"::text = ANY($1)`).join(" OR ")}`, [
           roles.map((qui) => cle(table, qui)),
         ])
         .catch(() => undefined);
+      supprimees += resultat?.rowCount ?? 0;
     }
+    if (supprimees === 0) break;
   }
+  const reste = await pool.query("SELECT id FROM users WHERE id = ANY($1)", [Object.values(NUMERO)]);
+  assert.deepEqual(reste.rows, [], "Nettoyage des seuls comptes fictifs : vérifier les dépendances FK restantes.");
   await pool.query("DELETE FROM ad_requests WHERE email LIKE '%@essai.invalid'");
   await pool.query("DELETE FROM audit_logs WHERE entity_type = 'user' AND entity_id = ANY($1)", [Object.values(NUMERO)]);
 }

@@ -7,10 +7,13 @@
  * aucune écriture MKA.P-MS.
  */
 import { z } from "zod";
-import { adminProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
+import { adminProcedure, directionProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
 import {
   createRequest,
   marketplaceHealth,
+  planActif,
+  pendingProfiles,
+  receivedRequests,
   myProfile,
   myRequests,
   reviewProfile,
@@ -39,11 +42,14 @@ export const accountingMarketplaceRouter = router({
     .query(({ input }) => searchAccountants(input)),
 
   myProfile: protectedProcedure.query(({ ctx }) => myProfile(ctx.user.uid)),
+  myPlan: protectedProcedure.query(async ({ctx})=>planActif(ctx.user.uid,(await myProfile(ctx.user.uid))?.profileKind)),
+  receivedRequests: protectedProcedure.query(({ctx})=>receivedRequests(ctx.user.uid)),
+  pendingProfiles: directionProcedure.query(()=>pendingProfiles()),
 
   saveProfile: protectedProcedure
     .input(
       z.object({
-        displayName: z.string().min(1).max(160),
+        displayName: z.string().trim().min(1).max(160),
         countryCode: z.string().min(2).max(4),
         city: z.string().max(120).optional(),
         postalCode: z.string().max(16).optional(),
@@ -54,17 +60,22 @@ export const accountingMarketplaceRouter = router({
         currency: z.string().max(8).optional(),
         availability: z.enum(["disponible", "complet", "sur_rdv"]).optional(),
         bio: z.string().max(2000).optional(),
+        services: z.array(z.object({title:z.string().trim().min(1).max(120),description:z.string().trim().min(1).max(800)})).max(30).optional(),
+        profileKind:z.enum(["cabinet","independant"]).optional(),
+        professionalRegistration:z.string().trim().max(240).optional(),
+        reviewRequested:z.boolean().optional(),
       }),
     )
     .mutation(({ ctx, input }) => upsertProfile({ ...input, userId: ctx.user.uid })),
 
   /** Publication après vérification humaine : jamais automatique. */
-  review: adminProcedure
+  review: directionProcedure
     .input(
       z.object({
         id: z.number().int().positive(),
         verified: z.boolean(),
         published: z.boolean(),
+        expectedUpdatedAt:z.date(),
       }),
     )
     .mutation(({ input }) => reviewProfile(input)),
@@ -72,7 +83,7 @@ export const accountingMarketplaceRouter = router({
   requestAccountant: protectedProcedure
     .input(
       z.object({
-        accountantId: z.number().int().positive().optional(),
+        accountantId: z.number().int().positive(),
         countryCode: z.string().min(2).max(4),
         city: z.string().max(120).optional(),
         specialty: z.string().max(48).optional(),

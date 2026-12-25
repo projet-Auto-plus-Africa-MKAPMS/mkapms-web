@@ -46,6 +46,16 @@ jobs:
       - name: Build complet (identique à railway.json)
         run: npm run build
 
+      - name: Choix d'audience réel dans le navigateur (API fictive)
+        run: |
+          npm install --no-save --package-lock=false playwright@1.63.0
+          npx playwright install --with-deps chromium webkit
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5186 --strictPort > /tmp/consent-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5186/ >/dev/null && break; sleep 1; done
+          node scripts/test-consentement-browser.mjs
+
   # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
   # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le
   # contexte du compte, de l'univers et de la mémoire.
@@ -83,6 +93,18 @@ jobs:
           npx tsx server/document-os/__tests__/safety.integration.test.ts
           npx tsx server/document-os/__tests__/template-seed.integration.test.ts
           npx tsx server/document-os/__tests__/templates.test.ts
+      - name: Cabinet comptable externe — isolation, revue, plan et demandes
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_cabinet'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_cabinet npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_cabinet npx tsx server/accounting-marketplace/__tests__/cabinet.integration.test.ts
+      - name: Propositions de services Pro — persistance et revue PDG
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_pro_proposals'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_pro_proposals npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_pro_proposals node --import tsx server/pro-portal/__tests__/proposal.integration.ts
+      - name: Consentement facultatif et devis Pro
+        run: node --import tsx --test shared/__tests__/analytics-consent.test.ts server/pro-portal/quote-rules.test.ts
       - name: Universe Registry complet (Context Engine de l'IA)
         run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
       # Une table qui désigne une personne et que la suppression de compte ignore
