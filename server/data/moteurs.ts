@@ -13146,7 +13146,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 71,
-        "mots": 262
+        "mots": 263
       },
       {
         "fichier": "client/src/pages/ProduitLocation.tsx",
@@ -13339,7 +13339,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte"
     ],
     "textes": 807,
-    "mots": 2838,
+    "mots": 2839,
     "battement": "sonde",
     "manques": [
       {
