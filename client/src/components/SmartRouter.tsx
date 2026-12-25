@@ -84,7 +84,7 @@ export default function SmartRouter() {
         if (!isDismissed(key)) {
           setSuggestion({
             targetDomain: "pro",
-            targetHost: "mkapms.pro",
+            targetHost: "www.mkapms.pro",
             icon: Building2,
             title: "Vous êtes un professionnel",
             reason: "MKA.P-MS Pro est fait pour vous : Garage+, Atelier Pro, Flotte, API et outils B2B.",

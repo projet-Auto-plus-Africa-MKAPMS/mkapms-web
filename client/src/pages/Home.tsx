@@ -567,12 +567,46 @@ export default function Home() {
   const universRailRef = useRef<HTMLDivElement>(null);
   const universInteractionUntil = useRef(0);
   useEffect(() => {
-    svcVideoRefs.current.forEach((v, i) => {
-      if (!v) return;
-      if (i === svcVidIdx) { v.currentTime = 0; v.play().catch(() => {}); }
-      else { v.pause(); }
-    });
-  }, [svcVidIdx]);
+    const videos = svcVideoRefs.current.filter((v): v is HTMLVideoElement => v !== null);
+    const visible = new Set<HTMLVideoElement>();
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function sync(video: HTMLVideoElement) {
+      if (!visible.has(video) || document.hidden || reducedMotion.matches) {
+        video.autoplay = false;
+        video.pause();
+        if (reducedMotion.matches) video.style.opacity = "0";
+        return;
+      }
+      if (!video.paused) return;
+      // Ne pas masquer le média avant play(): WebKit peut refuser l'autoplay d'un élément invisible.
+      video.style.opacity = "1";
+      // Les cartes visibles jouent indépendamment, sans son ni plein écran iOS.
+      video.defaultMuted = true;
+      video.muted = true;
+      video.setAttribute("muted", "");
+      video.playsInline = true;
+      video.autoplay = true;
+      void video.play().catch(() => { if (video.readyState < 2) video.style.opacity = "0"; });
+    }
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const video = entry.target as HTMLVideoElement;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.08) visible.add(video);
+        else visible.delete(video);
+        sync(video);
+      }
+    }, { threshold: [0, 0.08] });
+    const syncAll = () => videos.forEach(sync);
+    videos.forEach(video => observer.observe(video));
+    document.addEventListener("visibilitychange", syncAll);
+    reducedMotion.addEventListener("change", syncAll);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncAll);
+      reducedMotion.removeEventListener("change", syncAll);
+      videos.forEach(video => video.pause());
+    };
+  }, []);
   useAutoHomeRail(universRailRef, universInteractionUntil, () => setSvcVidIdx((i) => (i + 1) % HOME_SERVICE_VIDEOS.length));
 
   function syncUniversVideo() {
@@ -1217,14 +1251,18 @@ export default function Home() {
                   to={sv.to}
                   className="mka-home-universe-card shrink-0 snap-start relative rounded-2xl overflow-hidden cursor-pointer group"
                   onFocus={() => setSvcVidIdx(i)}
+                  style={{ backgroundColor: "#122035", backgroundImage: `url(${sv.src.replace(/\.mp4$/, ".jpg")})`, backgroundPosition: "center", backgroundSize: "cover" }}
                 >
                   <video
                     ref={(el) => { svcVideoRefs.current[i] = el; }}
                     src={sv.src}
+                    poster={sv.src.replace(/\.mp4$/, ".jpg")}
                     muted
                     playsInline
                     loop
-                    preload="auto"
+                    preload="none"
+                    onPlaying={(e) => { if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) e.currentTarget.style.opacity = "1"; }}
+                    onError={(e) => { e.currentTarget.style.opacity = "0"; }}
                     className="absolute inset-0 w-full h-full object-cover object-center"
                     style={{ minWidth: "100%", minHeight: "100%" }}
                   />

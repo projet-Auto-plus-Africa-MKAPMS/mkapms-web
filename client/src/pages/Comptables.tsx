@@ -59,18 +59,18 @@ function AnnuaireComptables() {
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#F5F3EF] pb-16 text-[#111827]">
-      <section className="relative isolate overflow-hidden bg-[#101824] px-4 pb-28 pt-8 text-white sm:px-6 sm:pb-32 sm:pt-12">
+      <section className="relative isolate overflow-hidden bg-[#101824] px-4 pb-24 pt-6 text-white md:px-6 md:pb-28 md:pt-10">
         <div className="absolute inset-0 -z-20 bg-[radial-gradient(circle_at_75%_12%,rgba(56,189,248,.38),transparent_29%),radial-gradient(circle_at_20%_85%,rgba(212,175,55,.18),transparent_34%)]" />
         <div className="absolute -right-24 top-10 -z-10 h-72 w-72 rounded-full border border-sky-300/20" />
         <div className="absolute -right-10 top-2 -z-10 h-72 w-72 rounded-full border border-sky-300/10" />
         <div className="mx-auto max-w-6xl">
           <Link to="/services" className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white/85 backdrop-blur transition hover:border-[#EACD64] hover:bg-white/15"><ArrowRight size={14} className="rotate-180" /> Retour aux services</Link>
-          <div className="grid items-center gap-8 pt-12 lg:grid-cols-[1.25fr_.75fr] lg:pt-16">
-            <div className="text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#EACD64]/55 bg-[#D4AF37]/15 px-3 py-2 text-[10px] font-black uppercase tracking-[.16em] text-[#F4DC82]"><Calculator size={14} /> Centre comptable MKA.P-MS</div>
-              <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-black leading-[1.03] tracking-tight sm:text-6xl lg:mx-0">Le bon cabinet, pour la bonne décision.</h1>
-              <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-white/80 sm:text-base lg:mx-0">Recherchez des comptables indépendants et des cabinets vérifiés selon votre pays, votre ville, votre besoin et votre langue. Une mise en relation claire, sans donner accès à vos données MKA.P-MS.</p>
-              <div className="mt-7 flex flex-wrap justify-center gap-2 text-xs font-bold text-white/90 lg:justify-start">
+          <div className="grid items-center gap-6 pt-6 md:gap-8 md:pt-10 lg:grid-cols-[1.25fr_.75fr]">
+            <div className="min-w-0 text-center">
+              <div className="inline-flex max-w-full items-center justify-center gap-2 rounded-full border border-[#EACD64]/55 bg-[#D4AF37]/15 px-3 py-2 text-[10px] font-bold uppercase tracking-[.10em] text-[#F4DC82]"><Calculator size={14} /> Centre comptable MKA.P-MS</div>
+              <h1 data-testid="accounting-directory-title" className="mx-auto mt-4 max-w-3xl text-[clamp(1.65rem,6vw,2.8rem)] font-bold leading-[1.14] tracking-tight"><span className="block">Annuaire des</span> <span className="block">cabinets comptables</span></h1>
+              <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-white/85 md:text-base">Trouvez un cabinet vérifié ou un comptable indépendant selon votre pays et vos besoins. Vos données MKA.P-MS restent privées.</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2 text-xs font-semibold text-white/90">
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2"><ShieldCheck size={14} className="text-[#F4DC82]" /> Fiches vérifiées</span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2"><Languages size={14} className="text-[#7DD3FC]" /> Recherche par langue</span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2"><FileCheck2 size={14} className="text-[#F4DC82]" /> Demande centralisée</span>
