@@ -1,0 +1,93 @@
+/* Le défilement reste celui de la fenêtre : overflow:hidden sur un ancêtre
+   vertical créerait un conteneur de scroll et casserait position:sticky. */
+html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
+  overflow-x: clip;
+}
+.mka-home-search-sticky {
+  position: sticky;
+  top: calc(72px + var(--mka-mobile-header-offset, 0px));
+  z-index: 30;
+  background: linear-gradient(110deg, #f8f2e3 0%, #edf5f5 100%);
+  box-shadow: 0 4px 12px rgb(23 39 53 / 8%);
+}
+.mka-home-search-panel {
+  background: #fff;
+  color: #172f3e;
+  box-shadow: 0 2px 8px rgb(23 39 53 / 7%);
+}
+.mka-home-search-icon {
+  width: 36px;
+  height: 36px;
+  background: #f9edcd;
+  color: #805c12;
+}
+.mka-home-search-hint { color: #46596a; }
+.mka-home-search-panel > span button { width: 36px; height: 36px; }
+.mka-home-vehicle-search {
+  background: linear-gradient(120deg, #f6f1e4 0%, #edf4f6 100%);
+  color: #172f3e;
+}
+.mka-home-vehicle-icon { background: #dcebe9; color: #176056; }
+.mka-home-global-label { color: #235a53; background: #dcebe9; }
+.mka-home-listing {
+  width: clamp(148px, 46vw, 260px);
+  background: #f3f5f5;
+  color: #172f3e;
+  display: flex;
+  flex-direction: column;
+  border: none;
+  outline: none;
+}
+.mka-home-listing:focus-visible { outline: 2px solid #aa801f; outline-offset: -2px; }
+.mka-home-listing:hover { background: #e9f1f0; }
+.mka-home-listing-photo {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background-color: #e7ecec;
+}
+.mka-home-demo { background: #f7f3e8; }
+.mka-home-universe-card { width: clamp(140px, 36vw, 190px); aspect-ratio: 7/10; }
+@media (min-width: 1024px) {
+  .mka-home-search-sticky { top: 117px; }
+  .mka-home-listing { width: clamp(220px, 23vw, 280px); }
+}
+@media (prefers-color-scheme: dark) {
+  .mka-home-search-sticky { background: linear-gradient(110deg, #332e22, #183338); }
+  .mka-home-search-panel, .mka-home-vehicle-search { background: #233642; color: #f8fafc; }
+  .mka-home-search-hint { color: #cbd5e1; }
+  .mka-home-listing { background: #243746; color: #f8fafc; }
+  .mka-home-listing:hover { background: #304858; }
+  .mka-home-demo { background: #343128; }
+  .mka-home-listing .text-\[\#475569\], .mka-home-listing .text-\[\#80621b\] { color: #d5dce2; }
+}
+.mka-home-service-tile {
+  width: 108px;
+  min-height: 95px;
+}
+.mka-home-pro-tile {
+  width: clamp(132px, 36vw, 184px);
+  background: #edf2f2;
+}
+.mka-home-discovery-card {
+  width: clamp(230px, 73vw, 420px);
+  min-height: clamp(206px, 60vw, 282px);
+  color: #fff;
+}
+.mka-home-discovery-glaze {
+  background: linear-gradient(180deg, transparent 10%, rgb(10 25 37 / 42%) 49%, rgb(9 26 37 / 92%) 100%);
+}
+.mka-tone-indigo { background: #283961; }
+.mka-tone-amber { background: #81601e; }
+.mka-tone-teal { background: #176056; }
+.mka-tone-blue { background: #234e72; }
+.mka-tone-rust { background: #8d3e2f; }
+.mka-home-service-tile:focus-visible, .mka-home-pro-tile:focus-visible, .mka-home-discovery-card:focus-visible {
+  outline: 2px solid #aa801f; outline-offset: -2px;
+}
+@media (prefers-color-scheme: dark) {
+  .mka-home-pro-tile { background: #243746; }
+}
+html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bottom: 82px; }
+@media (min-width: 1024px) { html:has(.mka-marketplace-home) { scroll-padding-top: 190px; scroll-padding-bottom: 0; } }

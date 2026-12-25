@@ -76,6 +76,13 @@ jobs:
       # avis clients illisibles (corrigés par la migration 0180).
       - name: La base issue des migrations accepte ce que le code écrit
         run: npm run check:schema-base
+      - name: Document OS — entités, numérotation technique, propriété et vérification
+        run: |
+          npx tsx server/document-os/__tests__/legal-entities.test.ts
+          npx tsx server/document-os/__tests__/linked-entity.test.ts
+          npx tsx server/document-os/__tests__/safety.integration.test.ts
+          npx tsx server/document-os/__tests__/template-seed.integration.test.ts
+          npx tsx server/document-os/__tests__/templates.test.ts
       - name: Universe Registry complet (Context Engine de l'IA)
         run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
       # Une table qui désigne une personne et que la suppression de compte ignore

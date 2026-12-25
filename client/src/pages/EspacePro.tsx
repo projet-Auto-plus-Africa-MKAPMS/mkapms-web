@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import FileUpload from "../components/FileUpload";
+import DocumentFileActions from "../components/DocumentFileActions";
+import { latestDocumentsByType } from "@shared/document-files";
 import { PROFILES, type DocType } from "@shared/profiles";
 
 const ACTIVITIES = [
@@ -181,18 +183,18 @@ function DashboardGeneric({ activity, onTabChange }: { activity: string; onTabCh
   );
 }
 
-function DocumentsPro({ activity }: { activity: Activity }) {
+export function DocumentsPro({ activity }: { activity: Activity }) {
   const docs = trpc.pro.listDocuments.useQuery();
   const upload = trpc.pro.uploadDocument.useMutation({ onSuccess: () => docs.refetch() });
   const [autreLabel, setAutreLabel] = useState("");
   const pieces = ACTIVITY_PIECES[activity] ?? DEFAULT_PIECES;
-  const latestByType = new Map(docs.data?.map((d: any) => [d.type, d]));
+  const latestByType = latestDocumentsByType(docs.data ?? []);
 
   function envoyer(docType: DocType, label: string) {
-    return (files: { url: string; originalName: string; size: number; mimeType: string }[]) => {
+    return async (files: { url: string; originalName: string; size: number; mimeType: string }[]) => {
       const f = files[0];
       if (!f) return;
-      upload.mutate({
+      await upload.mutateAsync({
         type: docType,
         label,
         fileUrl: f.url,
@@ -207,11 +209,14 @@ function DocumentsPro({ activity }: { activity: Activity }) {
     <div>
       <h3 className="mb-1 text-lg font-bold text-[#111]">Mes documents</h3>
       <p className="mb-4 text-sm text-[#6B7280]">
-        Déposez vos pièces (photo ou PDF) pour activer votre compte. Chaque pièce envoyée remplace la précédente du même type.
+        Déposez vos pièces (photo ou PDF) pour activer votre compte. La dernière pièce du même type est affichée en premier ; les anciennes restent dans l’historique.
       </p>
+      <Link to="/documents" className="mb-3 inline-block text-sm font-semibold text-[#8A6417] underline">Retrouver toutes mes pièces dans le centre de documents</Link>
+      {docs.isLoading && <p role="status">Chargement des documents…</p>}
+      {docs.isError && <p role="alert" className="text-sm text-red-600">Documents indisponibles. <button onClick={()=>docs.refetch()} type="button" className="underline">Réessayer</button></p>}
       <div className="space-y-3">
         {pieces.map((p) => {
-          const existing = latestByType.get(p.docType);
+          const existing = latestByType.get(p.docType === "autre" ? `${p.docType}:${p.label}` : p.docType);
           return (
             <div key={p.docType + p.label} className="rounded-lg border border-[#E5E7EB] p-3">
               <div className="mb-2 flex items-center justify-between">
@@ -221,13 +226,13 @@ function DocumentsPro({ activity }: { activity: Activity }) {
               {existing?.fileName && (
                 <p className="mb-2 text-xs text-[#6B7280]">
                   {existing.fileName}
-                  {existing.fileUrl && (
-                    <a href={existing.fileUrl} target="_blank" rel="noreferrer" download={existing.fileName} className="ml-2 font-semibold text-[#D4AF37] underline">Voir / télécharger</a>
-                  )}
+
                 </p>
               )}
+              {existing && <div className="mb-2"><DocumentFileActions url={existing.fileUrl} name={existing.fileName || existing.label} /></div>}
               <FileUpload
-                label={existing ? "Remplacer ce document" : "Télécharger ce document"}
+                label={existing ? "Remplacer ce document" : "Déposer ce document"}
+                maxFileSizeMB={10}
                 accept="image/*,.pdf,.doc,.docx"
                 multiple={false}
                 maxFiles={1}
@@ -247,7 +252,8 @@ function DocumentsPro({ activity }: { activity: Activity }) {
             className="mb-2 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
           />
           <FileUpload
-            label="Télécharger ce document"
+            label="Déposer ce document"
+            maxFileSizeMB={10}
             accept="image/*,.pdf,.doc,.docx"
             multiple={false}
             maxFiles={1}
@@ -263,9 +269,7 @@ function DocumentsPro({ activity }: { activity: Activity }) {
               <div>
                 <span className="font-medium text-[#111]">{d.label || d.type}</span>
                 {d.fileName && <span className="ml-2 text-xs text-[#6B7280]">{d.fileName}</span>}
-                {d.fileUrl && (
-                  <a href={d.fileUrl} target="_blank" rel="noreferrer" download={d.fileName} className="ml-2 text-xs font-semibold text-[#D4AF37] underline">Voir / télécharger</a>
-                )}
+                <DocumentFileActions url={d.fileUrl} name={d.fileName || d.label} />
               </div>
               <StatusBadge status={d.status} />
             </div>
@@ -323,7 +327,8 @@ export default function EspacePro() {
   const navigate = useNavigate();
   const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user });
   const createProfile = trpc.pro.createProfile.useMutation({ onSuccess: () => profile.refetch() });
-  const [tab, setTab] = useState<"dashboard" | "documents">("dashboard");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<"dashboard" | "documents">(params.get("tab") === "documents" ? "documents" : "dashboard");
 
   if (!user) {
     return (

@@ -24,7 +24,8 @@ interface FileUploadProps {
   accept?: string;
   multiple?: boolean;
   maxFiles?: number;
-  onUploaded: (files: UploadedFile[]) => void;
+  onUploaded: (files: UploadedFile[]) => void | Promise<void>;
+  maxFileSizeMB?: number;
   existingFiles?: { url: string; name?: string }[];
   /** Affiche le constat de réception des pièces (nom, format, taille enregistrés). */
   iaAnalysis?: boolean;
@@ -65,6 +66,7 @@ export default function FileUpload({
   accept = "image/*,.pdf,.doc,.docx",
   multiple = true,
   maxFiles = 20,
+  maxFileSizeMB,
   onUploaded,
   existingFiles = [],
   iaAnalysis = false,
@@ -77,16 +79,16 @@ export default function FileUpload({
   const [reception, setReception] = useState<ReceptionReport | null>(null);
 
   const handleFiles = async (fileList: FileList | null) => {
-    if (!fileList?.length) return;
+    if (!fileList?.length || uploading) return;
     setError(null);
 
     const incoming = Array.from(fileList);
     const typeRejected = incoming.filter((f) => !matchesAccept(f, accept));
-    const matched = incoming.filter((f) => matchesAccept(f, accept)).slice(0, maxFiles);
+    const oversized = incoming.filter((f) => matchesAccept(f, accept) && maxFileSizeMB != null && f.size > maxFileSizeMB * 1024 * 1024);
+    const matched = incoming.filter((f) => matchesAccept(f, accept) && !oversized.includes(f)).slice(0, maxFiles);
     if (!matched.length) {
-      if (typeRejected.length) {
-        setError(typeRejected.map((f) => `${f.name} : type de fichier non accepté ici`).join(" ; "));
-      }
+      setError([...typeRejected.map((f) => `${f.name} : type de fichier non accepté ici`), ...oversized.map((f) => `${f.name} : fichier supérieur à ${maxFileSizeMB} Mo`)].join(" ; "));
+      if (inputRef.current) inputRef.current.value = "";
       return;
     }
     setUploading(true);
@@ -108,14 +110,15 @@ export default function FileUpload({
       }
       const data = await resp.json();
       const newFiles = data.files as UploadedFile[];
-      setUploaded((prev) => [...prev, ...newFiles]);
-      onUploaded(newFiles);
+      await onUploaded(newFiles);
+      setUploaded((prev) => multiple ? [...prev, ...newFiles] : newFiles);
 
       // Envoi partiel : on garde les fichiers valides et on nomme les refusés
       // (type non accepté ici, ou refusés par le serveur).
       const serverRejected = (data.errors ?? []) as { originalName: string; error: string }[];
       const rejectedMsgs = [
         ...typeRejected.map((f) => `${f.name} : type de fichier non accepté ici`),
+        ...oversized.map((f) => `${f.name} : fichier supérieur à ${maxFileSizeMB} Mo`),
         ...serverRejected.map((r) => `${r.originalName} : ${r.error}`),
       ];
       if (rejectedMsgs.length) {
@@ -153,7 +156,7 @@ export default function FileUpload({
       {/* Zone de dépôt */}
       <div
         className={`relative flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-[#D1D5DB] bg-[#FAFAFA] text-center transition hover:border-[#D4AF37] hover:bg-[#FFFDF5] ${compact ? "h-full w-full p-1" : "p-6"}`}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => { if (!uploading) inputRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
         onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleFiles(e.dataTransfer.files); }}
       >
@@ -177,7 +180,7 @@ export default function FileUpload({
             <>
               <p className="text-sm font-medium text-[#374151]">{label}</p>
               <p className="text-xs text-[#9CA3AF]">
-                {uploading ? "Upload en cours…" : "Photos, PDF, documents — max 10 MB par fichier"}
+                {uploading ? "Upload en cours…" : `Photos, PDF, documents — max ${maxFileSizeMB ?? 50} Mo par fichier`}
               </p>
             </>
           )}

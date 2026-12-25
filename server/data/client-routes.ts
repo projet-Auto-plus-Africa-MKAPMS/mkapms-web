@@ -731,6 +731,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/vente/statistiques",
   "/vente/stock",
   "/vente/transport",
+  "/verifier-document",
   "/verify-email",
   "/vo",
   "/voiture-occasion",
@@ -786,6 +787,7 @@ export const CLIENT_ROUTE_PATTERNS: readonly string[] = [
   "/vente/retour-client/:id",
   "/vente/visite/:id",
   "/vente/workflow/:id?",
+  "/verifier-document/:reference",
   "/ville/:slug",
 ];
 

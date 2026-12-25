@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
   Home,
   Search,
@@ -323,7 +323,7 @@ function BottomNav() {
     { to: "/compte", label: "Compte", icon: User },
   ];
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <nav aria-label="Navigation principale" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
       {items.map((it) => {
         const Icon = it.icon;
         const active = loc.pathname === it.to;
@@ -331,11 +331,12 @@ function BottomNav() {
           <Link
             key={it.to}
             to={it.to}
-            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] ${
-              active ? "text-brand" : "text-slate-500"
+            aria-current={active ? "page" : undefined}
+            className={`flex min-w-0 flex-col items-center justify-center gap-1 py-2.5 text-[10px] min-[380px]:text-[11px] font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23] ${
+              active ? "text-brand font-extrabold" : "text-slate-800"
             }`}
           >
-            <Icon size={20} />
+            <Icon size={22} strokeWidth={2.5} className={active ? "text-brand" : "text-slate-800"} />
             {it.label}
           </Link>
         );
@@ -390,7 +391,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col" style={{ "--mka-mobile-header-offset": standaloneTopOffset() ?? "0px" } as CSSProperties}>
       {/* Bascule dynamique de l'icône PWA / favicon selon état d'authentification */}
       <DynamicPWAIcon />
       <Header />

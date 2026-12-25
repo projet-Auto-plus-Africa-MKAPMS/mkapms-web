@@ -18,6 +18,8 @@ import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
 import { getToken } from "../../lib/auth";
 import { normalizeImages } from "../../lib/imageUpload";
+import DocumentFileActions from "../../components/DocumentFileActions";
+import { MAX_DOCUMENT_BYTES, isUploadDocumentReference, MAX_DOCUMENT_BUNDLE_LENGTH } from "@shared/document-files";
 
 type FormState = {
   contactFirstName: string;
@@ -95,10 +97,14 @@ export default function DossierPro() {
   const docInputs = useRef<Record<string, HTMLInputElement | null>>({});
 
   async function uploadDoc(label: string, files: FileList | File[]) {
+    if (uploadingDocs[label]) return;
+    const selected = Array.from(files).slice(0,1);
+    if (!selected.length) return;
+    if (selected[0].size > MAX_DOCUMENT_BYTES) { setDocsError("Le fichier dépasse 10 Mo. Choisissez un fichier plus léger."); return; }
     setUploadingDocs((p) => ({ ...p, [label]: true }));
     setDocsError(null);
     try {
-      const prepared = await normalizeImages(files);
+      const prepared = await normalizeImages(selected);
       const fd = new FormData();
       for (const f of prepared) fd.append("files", f);
       const token = getToken();
@@ -113,11 +119,13 @@ export default function DossierPro() {
         return;
       }
       const uploadedUrls = ((data.files || []) as { url: string }[]).map((f) => f.url);
-      if (!uploadedUrls.length) {
+      if (!uploadedUrls.length || !isUploadDocumentReference(uploadedUrls[0])) {
         setDocsError("Le document n'a pas pu être traité");
         return;
       }
-      setDocs((d) => ({ ...d, [label]: uploadedUrls[0] }));
+      const documentUrl = uploadedUrls[0];
+      if (Object.entries(docs).reduce((size,[key,url])=>size+(key===label?0:url.length),documentUrl.length)>MAX_DOCUMENT_BUNDLE_LENGTH) { setDocsError("La taille totale des pièces est excessive. Choisissez des fichiers plus légers."); return; }
+      setDocs((d) => ({ ...d, [label]: documentUrl }));
     } catch (e) {
       setDocsError((e as Error).message || "Erreur réseau lors de l'envoi");
     } finally {
@@ -153,7 +161,7 @@ export default function DossierPro() {
       professionCode,
       countryCode,
       moduleCodes,
-      ...form,
+      ...Object.fromEntries(Object.entries(form).map(([field,value])=>[field,value.trim() || null])) as {[K in keyof FormState]: string|null},
       documents: (requirements.data?.requiredDocs ?? []).map((label) => ({
         key: label.toLowerCase().replace(/[^a-z0-9]+/g, "_").slice(0, 60),
         label,
@@ -166,21 +174,21 @@ export default function DossierPro() {
 
   async function handleSave() {
     setMessage(null);
-    await save.mutateAsync(payload());
-    await Promise.all([mine.refetch(), check.refetch()]);
-    setMessage("Dossier enregistré. Il n'est pas encore soumis à vérification.");
+    try {
+      await save.mutateAsync(payload());
+      await Promise.all([mine.refetch(), check.refetch()]);
+      setMessage("Dossier enregistré. Il n'est pas encore soumis à vérification.");
+    } catch (e) { setMessage(`Dossier non enregistré. ${(e as Error).message || "Réessayez."}`); }
   }
 
   async function handleSubmit() {
     setMessage(null);
-    await save.mutateAsync(payload());
-    const res = await submit.mutateAsync();
-    await Promise.all([mine.refetch(), check.refetch()]);
-    setMessage(
-      res.ok
-        ? "Dossier transmis. Il est en cours de vérification : vous serez prévenu de la décision."
-        : "Dossier incomplet : il n'a pas été transmis. Complétez les éléments signalés ci-dessous.",
-    );
+    try {
+      await save.mutateAsync(payload());
+      const res = await submit.mutateAsync();
+      await Promise.all([mine.refetch(), check.refetch()]);
+      setMessage(res.ok ? "Dossier transmis. Il est en cours de vérification : vous serez prévenu de la décision." : "Dossier incomplet : il n'a pas été transmis. Complétez les éléments signalés ci-dessous.");
+    } catch(e) { setMessage(`Dossier non transmis. ${(e as Error).message || "Réessayez."}`); }
   }
 
   if (!user) {
@@ -312,6 +320,7 @@ export default function DossierPro() {
               {(requirements.data?.requiredDocs ?? []).map((doc) => {
                 const url = docs[doc];
                 const busy = uploadingDocs[doc];
+                const persisted = !!url && (mine.data?.documents ?? []).some(d=>d.label===doc && d.url===url);
                 return (
                   <li key={doc}>
                     <input
@@ -328,20 +337,21 @@ export default function DossierPro() {
                     <button
                       type="button"
                       onClick={() => { if (!busy) docInputs.current[doc]?.click(); }}
-                      disabled={busy}
+                      disabled={busy || status === "valide" || status === "actif"}
                       className={`flex w-full items-center gap-2 rounded-lg border p-2 text-left text-[11px] ${url ? "border-green-300 bg-green-50 text-green-800" : "border-[#E5E7EB] text-[#374151]"}`}
                     >
                       {url ? <Check size={13} className="text-green-600 shrink-0" /> : <Upload size={13} className="text-[#9CA3AF] shrink-0" />}
                       <span className="flex-1">{doc}</span>
                       {busy && <span className="text-[10px] text-[#9CA3AF]">Envoi…</span>}
-                      {url && !busy && <span className="text-[9px] font-bold text-green-600">ENVOYÉ</span>}
+                      {url && !busy && <span className="text-[9px] font-bold text-green-700">{persisted ? "ENREGISTRÉ" : "À ENREGISTRER"}</span>}
                     </button>
+                    {url && <div className="mt-1"><DocumentFileActions url={url} name={doc} /></div>}
                   </li>
                 );
               })}
             </ul>
             <p className="mt-2 text-[11px] text-[#6B7280]">
-              Envoyez une photo ou un PDF de chaque pièce. Les documents vous seront vérifiés lors
+              Sélectionnez une photo ou un PDF (10 Mo maximum), puis enregistrez le dossier. Les documents seront vérifiés lors
               de la validation du dossier : les envoyer ne vaut pas validation.
             </p>
           </div>
@@ -382,14 +392,14 @@ export default function DossierPro() {
         <div className="space-y-2">
           <button
             onClick={handleSubmit}
-            disabled={submit.isPending || save.isPending || status === "actif"}
+            disabled={submit.isPending || save.isPending || Object.values(uploadingDocs).some(Boolean) || status === "actif" || status === "valide"}
             className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-black text-white disabled:opacity-60"
           >
             {submit.isPending || save.isPending ? "Envoi…" : "Transmettre mon dossier"}
           </button>
           <button
             onClick={handleSave}
-            disabled={save.isPending}
+            disabled={save.isPending || Object.values(uploadingDocs).some(Boolean) || status === "actif" || status === "valide"}
             className="w-full rounded-xl border border-[#E5E7EB] bg-white py-2.5 text-xs font-bold text-[#111] disabled:opacity-60"
           >
             Enregistrer sans transmettre

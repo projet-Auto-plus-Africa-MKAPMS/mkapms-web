@@ -10,6 +10,7 @@
  * remplissage d'un formulaire. Les deux conditions sont vérifiées séparément.
  */
 import { z } from "zod";
+import { isUploadDocumentReference, MAX_DOCUMENT_BUNDLE_LENGTH } from "../../shared/document-files.js";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
 import {
   activateAccount,
@@ -35,7 +36,7 @@ const documentSchema = z.object({
   key: z.string().min(1).max(64),
   label: z.string().min(1).max(160),
   status: z.enum(["manquant", "fourni", "refuse"]),
-  url: z.string().max(500).nullable().optional(),
+  url: z.string().refine(isUploadDocumentReference, "Fichier non pris en charge ou supérieur à 10 Mo").nullable().optional(),
   note: z.string().max(500).nullable().optional(),
 });
 
@@ -68,7 +69,7 @@ export const proAccountRouter = router({
         city: z.string().max(120).nullable().optional(),
         postalCode: z.string().max(20).nullable().optional(),
         website: z.string().max(190).nullable().optional(),
-        documents: z.array(documentSchema).max(40).optional(),
+        documents: z.array(documentSchema).max(40).refine(docs => docs.reduce((size, doc) => size + (doc.url?.length ?? 0), 0) <= MAX_DOCUMENT_BUNDLE_LENGTH, "Le dossier dépasse la taille maximale des pièces. Réduisez la taille des fichiers.").optional(),
         termsAccepted: z.boolean().optional(),
       }),
     )

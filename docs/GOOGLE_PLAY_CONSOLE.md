@@ -90,3 +90,7 @@ Une fois configuré :
 - Vérifie avec Ctrl+U (ou l'inspecteur mobile) que la balise `<meta name="google-play-app">` est présente
 - La bannière n'apparaît qu'à partir de la 2e visite au domaine (comportement Chrome)
 - L'app doit être publiée sur Play Store (pas seulement en test interne)
+
+## Mise à jour du 25 décembre 2026 — MAIN
+
+Le guide de livraison [Accueil principal et documents](accueil-plateforme-et-documents-2026-12-25.md) décrit les parcours à vérifier dans le navigateur mobile et l'application installée, y compris les zones sûres et téléchargements. Cette mise à jour documentaire ne vaut ni dépôt d'AAB ni validation des déclarations Google Play ou des tests sur un téléphone réel.

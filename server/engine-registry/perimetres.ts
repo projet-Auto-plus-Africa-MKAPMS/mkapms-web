@@ -108,7 +108,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "document",
     dossiers: ["document-os"],
     routeurs: ["documentOs", "documents", "dossiers"],
-    routes: ["/superadmin/document-os", "/superadmin/validation-documents-complete", "/superadmin/admin-validation-docs", "/documents", "/catalogue-technique", "/dossier-vehicule-numerique", "/louer/controle-documents", "/vente/documents-societe"],
+    routes: ["/superadmin/document-os", "/superadmin/validation-documents-complete", "/superadmin/admin-validation-docs", "/documents", "/verifier-document", "/verifier-document/:reference", "/catalogue-technique", "/dossier-vehicule-numerique", "/louer/controle-documents", "/vente/documents-societe"],
   },
   {
     moteur: "media_authenticity",

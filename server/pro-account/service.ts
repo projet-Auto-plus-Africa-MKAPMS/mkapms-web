@@ -9,6 +9,7 @@
  * elles proviennent de la base, du Country OS et du catalogue métier, jamais
  * d'une liste figée dans le code de la page.
  */
+import { isStoredDocumentReference } from "../../shared/document-files.js";
 import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { getCountry } from "../country-os/index.js";
@@ -218,7 +219,7 @@ export async function checkCompleteness(application: ApplicationRow): Promise<Co
   });
 
   const fournis = new Set(
-    (application.documents ?? []).filter((d) => d.status === "fourni").map((d) => d.label),
+    (application.documents ?? []).filter((d) => d.status === "fourni" && isStoredDocumentReference(d.url)).map((d) => d.label),
   );
   const missingDocs = req.requiredDocs.filter((d) => !fournis.has(d));
   const termsAccepted = !!application.termsAcceptedAt;

@@ -32,6 +32,8 @@ interface BoutonMoteurProps {
   onExecuter?: () => void | false | Promise<unknown>;
   /** Motif d'indisponibilité : le bouton reste déclaré au moteur mais n'exécute rien. */
   desactive?: string;
+  /** Affichage compact : les erreurs restent visibles sans élargir une barre de recherche. */
+  compact?: boolean;
 }
 
 function avecQuery(cible: string, query?: Record<string, string>): string {
@@ -49,6 +51,7 @@ export function BoutonMoteur({
   query,
   onExecuter,
   desactive,
+  compact = false,
 }: BoutonMoteurProps) {
   const { data: action, error: resolutionError, refetch } = trpc.buttonEngine.resoudre.useQuery(
     { code },
@@ -74,8 +77,8 @@ export function BoutonMoteur({
   }
 
   if (resolutionError) {
-    return <><button type="button" className={className} onClick={() => void refetch()}>{children} — Réessayer</button>
-      <p role="alert" className="text-sm text-red-600">Action indisponible. Réessayez dans quelques instants.</p></>;
+    return <><button type="button" className={className} onClick={() => void refetch()} aria-label={compact ? "Réessayer l’assistant" : undefined} title={compact ? "Action indisponible, réessayer" : undefined}>{children}{!compact && " — Réessayer"}</button>
+      <p role="alert" className={compact ? "mka-compact-motor-message text-red-700" : "text-sm text-red-600"}>Action indisponible. Réessayez dans quelques instants.</p></>;
   }
   if (desactive) {
     return <button type="button" className={className} disabled title={desactive}>{children}</button>;
@@ -139,7 +142,7 @@ export function BoutonMoteur({
             setPending(false);
           }
         }}>{children}</button>
-      {manque && <p role="alert" className="mt-2 text-sm text-red-600">{manque}</p>}
+      {manque && <p role="alert" className={compact ? "mka-compact-motor-message text-red-700" : "mt-2 text-sm text-red-600"}>{manque}</p>}
     </>;
   }
 
@@ -164,7 +167,7 @@ export function BoutonMoteur({
         {children}
       </button>
       {manque && (
-        <p className="mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2 text-[10px] text-amber-800">
+        <p role="alert" className={compact ? "mka-compact-motor-message text-amber-800" : "mt-2 rounded-lg bg-amber-50 border border-amber-200 p-2 text-[10px] text-amber-800"}>
           {manque}
         </p>
       )}

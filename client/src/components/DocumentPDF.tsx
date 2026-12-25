@@ -26,6 +26,9 @@ export interface DocumentData {
   client: { nom: string; adresse?: string; email?: string; tel?: string; siret?: string };
   lignes: LigneDocument[];
   remise?: number;
+  devise?: string;
+  /** Montant effectivement transmis par l’écran, pas un HT ou un TTC reconstruit. */
+  montantDeclare?: string;
   mentionsLegales?: string;
   conditions?: string;
   objet?: string;
@@ -123,7 +126,7 @@ export function SignaturePad({ onSign, onClear }: { onSign: (dataUrl: string) =>
 }
 
 // ───── Format helpers ─────
-function eur(v: number) { return v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " EUR"; }
+function afficherMontant(v: number, devise?: string) { return v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + (devise ? " " + devise : ""); }
 function today() { return new Date().toLocaleDateString("fr-FR"); }
 
 // ───── PDF Layout Header ─────
@@ -132,28 +135,13 @@ function today() { return new Date().toLocaleDateString("fr-FR"); }
    fonction plantait toujours (« Function components cannot have string refs »), à chaque document ouvert. */
 function PDFHeader({ type, reference: docRef }: { type: string; reference: string }) {
   return (
-    <div className="flex items-start justify-between mb-5">
-      <div className="flex items-start gap-3">
-        {/* Logo FERMÉ (Version 1 – Terre / Unité) — obligatoire sur tous les documents */}
-        <img
-          src="/logo-closed.png"
-          alt="MKA.P-MS"
-          className="h-10 w-auto shrink-0 select-none"
-          draggable={false}
-        />
-        <div>
-          <h2 className="text-xl font-black text-[#111] tracking-tight">MKA.P-MS</h2>
-          <p className="text-[8px] text-[#6B7280] leading-relaxed mt-0.5">
-            Auto Plus Africa<br />
-            SIRET : 123 456 789 00012<br />
-            TVA : FR 12 345678901<br />
-            12 Avenue des Champs-Elysees, 75008 Paris
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-3 mb-5">
+      <img src="/document-brand/brand-compact.png" alt="MKA.P-MS" draggable={false}
+        style={{width:"72mm",maxWidth:"100%",height:"auto",alignSelf:"center"}} />
+      <div className="text-[8px] text-[#6B7280] text-center">Mentions légales de l'émetteur : à confirmer</div>
       <div className="text-right">
         <div className={`inline-block rounded-lg px-3 py-1 text-xs font-black ${type === "facture" ? "bg-blue-50 text-blue-700" : type === "devis" ? "bg-amber-50 text-amber-700" : "bg-green-50 text-green-700"}`}>
-          {type === "facture" ? "FACTURE" : type === "devis" ? "DEVIS" : "CONTRAT"}
+          {type === "facture" ? "PROJET DE FACTURE" : type === "devis" ? "PROJET DE DEVIS" : "PROJET DE CONTRAT"}
         </div>
         <p className="text-[10px] font-bold text-[#111] mt-1">{docRef}</p>
       </div>
@@ -166,7 +154,6 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
   const [signed, setSigned] = useState(false);
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
   /* Impression réelle : la feuille du document part à l'imprimante ou au PDF du
@@ -189,36 +176,50 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
     });
   };
 
+  const hasLines = doc.lignes.length > 0;
   const totalHT = doc.lignes.reduce((s, l) => s + l.quantite * l.prixUnitaire, 0);
   const remise = doc.remise || 0;
-  const totalApresRemise = totalHT - remise;
-  const tvaRate = doc.lignes[0]?.tva ?? 20;
-  const tva = totalApresRemise * tvaRate / 100;
-  const totalTTC = totalApresRemise + tva;
+  // Pas de taux supposé. En cas de remise globale, la répartition fiscale
+  // entre les taux n'est pas connue : aucun TTC n'est reconstitué.
+  const taxesKnown = hasLines && remise === 0 && doc.lignes.every(l=>typeof l.tva==="number"&&Number.isFinite(l.tva));
+  const tva = taxesKnown ? doc.lignes.reduce((s,l)=>s+Math.round(l.quantite*l.prixUnitaire*(l.tva??0))/100,0) : null;
+  const totalTTC = tva===null ? null : totalHT+tva;
+  const argent=(v:number)=>afficherMontant(v,doc.devise);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" onClick={onClose}>
+      <style>{`@media print {
+        @page { size: A4; margin: 12mm; }
+        body.impression-document .document-imprimable { max-width:none !important; background:white !important; }
+        body.impression-document .document-paper { min-height:270mm; margin:0 !important; border:0 !important; border-radius:0 !important; box-shadow:none !important; }
+        body.impression-document .document-close { display:none !important; }
+        body.impression-document .document-paper { display:flex; flex-direction:column; }
+        body.impression-document .document-content { display:flex; flex:1; flex-direction:column; }
+        body.impression-document .document-footer { margin-top:auto; padding-top:4mm; }
+      }`}</style>
       <div className="absolute inset-0 bg-black/60" />
       <div className="document-imprimable relative bg-[#F5F3EF] w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl" onClick={e => e.stopPropagation()}>
-        <button onClick={onClose} className="absolute top-3 right-3 z-10 h-8 w-8 rounded-full bg-white/80 grid place-items-center shadow"><X size={16} /></button>
+        <button onClick={onClose} className="document-close absolute top-3 right-3 z-10 h-8 w-8 rounded-full bg-white/80 grid place-items-center shadow"><X size={16} /></button>
 
         {/* ── Paper ── */}
-        <div className="relative m-3 sm:m-4 bg-white rounded-xl shadow-lg border border-[#E5E7EB] overflow-hidden">
+        <div className="document-paper relative m-3 sm:m-4 bg-white rounded-xl shadow-lg border border-[#E5E7EB] overflow-hidden">
           {/* Gold top bar */}
           <div className="h-1.5 bg-gradient-to-r from-[#D4AF37] via-[#B8962E] to-[#D4AF37]" />
 
           {/* Filigrane arrière-plan — blason FERMÉ (état membre / document officiel).
               Le bas du blason fermé comporte deux lignes (charte). */}
           <img
-            src="/logo-closed.png"
+            src="/document-brand/brand-watermark.png"
             alt=""
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-1/2 w-2/3 max-w-[280px] -translate-x-1/2 -translate-y-1/2 select-none opacity-[0.06]"
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 select-none"
+            style={{width:"148mm",maxWidth:"100%",height:"auto"}}
             draggable={false}
           />
 
-          <div className="relative p-4 sm:p-6">
+          <div className="document-content relative p-4 sm:p-6">
             <PDFHeader type={doc.type} reference={doc.ref} />
+            <p className="rounded-lg bg-amber-50 border border-amber-300 p-2 mb-4 text-[10px] font-bold text-amber-900">BROUILLON — aperçu non émis, sans valeur de facture ni signature électronique officielle.</p>
 
             {/* Dates */}
             <div className="flex gap-4 text-[9px] text-[#6B7280] mb-4">
@@ -263,22 +264,24 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
                 <div className="col-span-2 text-[8px] font-bold text-[#D4AF37] uppercase text-right">P.U. HT</div>
                 <div className="col-span-3 text-[8px] font-bold text-[#D4AF37] uppercase text-right">Total HT</div>
               </div>
+              {!hasLines && <p className="p-3 text-[10px] text-[#6B7280]">Détail des lignes et conditions fiscales non fournis.</p>}
               {doc.lignes.map((l, i) => (
                 <div key={i} className={`grid grid-cols-12 gap-1 px-3 py-2 ${i % 2 === 0 ? "bg-white" : "bg-[#FAFAF8]"} border-t border-[#E5E7EB]`}>
                   <div className="col-span-5 text-[9px] text-[#111] font-medium">{l.designation}</div>
                   <div className="col-span-2 text-[9px] text-[#6B7280] text-center">{l.quantite}</div>
-                  <div className="col-span-2 text-[9px] text-[#6B7280] text-right">{eur(l.prixUnitaire)}</div>
-                  <div className="col-span-3 text-[9px] text-[#111] font-bold text-right">{eur(l.quantite * l.prixUnitaire)}</div>
+                  <div className="col-span-2 text-[9px] text-[#6B7280] text-right">{argent(l.prixUnitaire)}</div>
+                  <div className="col-span-3 text-[9px] text-[#111] font-bold text-right">{argent(l.quantite * l.prixUnitaire)}</div>
                 </div>
               ))}
             </div>
 
             {/* Totaux */}
             <div className="ml-auto w-56 space-y-1 mb-4">
-              <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">Total HT</span><span className="font-bold text-[#111]">{eur(totalHT)}</span></div>
-              {remise > 0 && <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">Remise</span><span className="font-bold text-red-500">-{eur(remise)}</span></div>}
-              <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">TVA ({tvaRate}%)</span><span className="font-bold text-[#111]">{eur(tva)}</span></div>
-              <div className="flex justify-between text-xs border-t-2 border-[#D4AF37] pt-1 mt-1"><span className="font-black text-[#111]">Total TTC</span><span className="font-black text-[#D4AF37] text-base">{eur(totalTTC)}</span></div>
+              {doc.montantDeclare && <div className="flex justify-between text-[10px]"><span className="text-[#6B7280]">Montant communiqué</span><span className="font-bold text-[#111]">{doc.montantDeclare}</span></div>}
+              <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">Total HT</span><span className="font-bold text-[#111]">{hasLines ? argent(totalHT) : "À confirmer"}</span></div>
+              {remise > 0 && <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">Remise</span><span className="font-bold text-red-500">-{argent(remise)}</span></div>}
+              <div className="flex justify-between text-[9px]"><span className="text-[#6B7280]">TVA</span><span className="font-bold text-[#111]">{tva===null ? "À confirmer" : argent(tva)}</span></div>
+              <div className="flex justify-between text-xs border-t-2 border-[#D4AF37] pt-1 mt-1"><span className="font-black text-[#111]">Total TTC</span><span className="font-black text-[#D4AF37] text-base">{totalTTC===null ? "À confirmer" : argent(totalTTC)}</span></div>
             </div>
 
             {/* Conditions / clause contrat */}
@@ -299,13 +302,7 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
             {/* Mentions legales */}
             <div className="border-t border-[#E5E7EB] pt-3 mb-3">
               <p className="text-[7px] text-[#9CA3AF] leading-relaxed">
-                {doc.mentionsLegales || (
-                  doc.type === "facture"
-                    ? "En cas de retard de paiement, une penalite de 3 fois le taux d'interet legal sera appliquee, ainsi qu'une indemnite forfaitaire de 40 EUR pour frais de recouvrement. Pas d'escompte en cas de paiement anticipe. TVA non applicable, art. 293 B du CGI (si applicable)."
-                    : doc.type === "devis"
-                    ? "Ce devis est valable pour la duree indiquee. Tout devis signe vaut bon de commande. Le client s'engage a regler le montant total a la reception de la facture. Les travaux supplementaires feront l'objet d'un devis complementaire."
-                    : "Le present contrat est regi par le droit francais. En cas de litige, les parties conviennent de rechercher une solution amiable avant toute action judiciaire. Les tribunaux de Paris seront seuls competents."
-                )}
+                {doc.mentionsLegales || "Mentions légales, pays d'application et conditions contractuelles à confirmer avant l'émission officielle."}
               </p>
             </div>
 
@@ -334,7 +331,7 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
                       className="mx-auto h-8 w-auto opacity-90"
                       draggable={false}
                     />
-                    <p className="text-[7px] text-[#9CA3AF] mt-1">Signe electroniquement</p>
+                    <p className="text-[7px] text-[#9CA3AF] mt-1">Signature officielle non disponible</p>
                   </div>
                 </div>
               </div>
@@ -349,7 +346,7 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
             )}
 
             {/* Date + page — regle maitre documentaire #7 : pied de page par defaut www.mkapms.site */}
-            <div className="flex justify-between mt-4 text-[7px] text-[#9CA3AF]">
+            <div className="document-footer flex justify-between mt-4 text-[7px] text-[#9CA3AF]">
               <span>Document genere le {today()} · www.mkapms.site</span>
               <span>Page 1/1</span>
             </div>
@@ -362,12 +359,12 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
         {/* Actions */}
         <div className="document-actions px-3 sm:px-4 pb-4 space-y-2">
           {doc.type === "contrat" && !signed && signatureData && (
-            <button onClick={() => { setSigned(true); showToast("Signature apposee sur le document a imprimer — archivage electronique pas encore actif"); }} className="w-full rounded-xl bg-green-500 py-3 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.97] transition"><PenTool size={16} /> Valider la signature</button>
+            <button onClick={() => { setSigned(true); showToast("Signature apposee sur le document a imprimer — archivage electronique pas encore actif"); }} className="w-full rounded-xl bg-green-500 py-3 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.97] transition"><PenTool size={16} /> Annoter le brouillon</button>
           )}
           <div className="flex gap-2">
             <button onClick={imprimer} className="flex-1 rounded-xl bg-[#D4AF37] py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1 active:scale-[0.97]"><Printer size={14} /> Imprimer</button>
             <button onClick={imprimer} className="flex-1 rounded-xl bg-[#111] py-2.5 text-xs font-bold text-[#D4AF37] flex items-center justify-center gap-1 active:scale-[0.97]"><Download size={14} /> PDF</button>
-            <button onClick={() => { setLinkCopied(true); navigator.clipboard.writeText(`https://mkapms.co/doc/${doc.ref}`).catch(() => {}); showToast("Lien de signature copie !"); setTimeout(() => setLinkCopied(false), 2000); }} className="flex-1 rounded-xl bg-blue-500 py-2.5 text-xs font-bold text-white flex items-center justify-center gap-1 active:scale-[0.97]"><Send size={14} /> {linkCopied ? "Copie !" : "Envoyer"}</button>
+            <span aria-disabled="true" title="Aucun lien officiel n'est disponible pour un brouillon" className="flex-1 rounded-xl bg-slate-100 py-2.5 text-xs font-bold text-slate-500 flex items-center justify-center gap-1"><Send size={14} /> Lien non disponible</span>
           </div>
         </div>
 
@@ -387,52 +384,26 @@ export function DocumentView({ doc, onClose }: { doc: DocumentData; onClose: () 
 
 // ───── Helper: build document data from a basic facture ─────
 export function buildFactureData(f: { ref: string; objet: string; client: string; montant: string; date: string; statut: string; type: string }): DocumentData {
-  const montantNum = Math.abs(parseFloat(f.montant.replace(/[^\d,-]/g, "").replace(",", "."))) || 0;
   return {
-    ref: f.ref,
-    type: "facture",
-    date: f.date,
-    dateEcheance: f.statut === "En attente" ? "30 jours" : undefined,
-    client: { nom: f.client, adresse: "Adresse client", email: `${f.client.toLowerCase().replace(/[^a-z]/g, "")}@email.com` },
-    objet: f.objet,
-    statut: f.statut,
-    lignes: [{ designation: f.objet, quantite: 1, prixUnitaire: montantNum / 1.2, tva: 20 }],
+    ref: f.ref, type: "facture", date: f.date,
+    client: { nom: f.client }, objet: f.objet, statut: f.statut,
+    montantDeclare: f.montant, lignes: [],
   };
 }
 
 export function buildDevisData(d: { id?: number; type: string; garage?: string; montant: string; date: string; vehicule?: string; client?: string; ref?: string }): DocumentData {
-  const montantNum = Math.abs(parseFloat(d.montant.replace(/[^\d,-]/g, "").replace(",", "."))) || 0;
   return {
-    ref: d.ref || `DV-${d.date.replace(/\//g, "")}`,
-    type: "devis",
-    date: d.date,
-    validite: "30 jours",
-    client: { nom: d.client || d.garage || "Client", adresse: "Adresse client" },
-    objet: d.type + (d.vehicule ? ` — ${d.vehicule}` : ""),
-    lignes: [
-      { designation: d.type, quantite: 1, prixUnitaire: montantNum * 0.6 / 1.2, tva: 20 },
-      { designation: "Main d'oeuvre", quantite: 1, prixUnitaire: montantNum * 0.3 / 1.2, tva: 20 },
-      { designation: "Fournitures et consommables", quantite: 1, prixUnitaire: montantNum * 0.1 / 1.2, tva: 20 },
-    ],
-    conditions: "Devis gratuit et sans engagement.\nValidite : 30 jours a compter de la date d'emission.\nTout devis signe vaut bon de commande.\nPaiement a la reception de la facture.",
+    ref: d.ref || `DV-${d.date.replace(/\//g,"")}`, type:"devis", date:d.date,
+    client:{nom:d.client || d.garage || "Client"}, objet:d.type+(d.vehicule?` — ${d.vehicule}`:""),
+    montantDeclare:d.montant, lignes:[],
   };
 }
 
 export function buildContratData(c: { vehicule?: string; client: string; type?: string; duree?: string; prix?: string; ref?: string; agence?: string; debut?: string; fin?: string }): DocumentData {
-  const montantNum = Math.abs(parseFloat((c.prix || "0").replace(/[^\d,-]/g, "").replace(",", "."))) || 0;
   return {
-    ref: c.ref || `CTR-${Date.now()}`,
-    type: "contrat",
-    date: c.debut || new Date().toLocaleDateString("fr-FR"),
-    client: { nom: c.client, adresse: "Adresse du client" },
-    objet: c.vehicule ? `Contrat de ${c.type || "location"} — ${c.vehicule}` : `Contrat ${c.type || "de service"}`,
-    dureeContrat: c.duree || (c.debut && c.fin ? `Du ${c.debut} au ${c.fin}` : "12 mois"),
-    lignes: [
-      { designation: c.vehicule ? `${c.type || "Location"} ${c.vehicule}` : "Prestation de service", quantite: 1, prixUnitaire: montantNum / 1.2, tva: 20 },
-      { designation: "Assurance tous risques", quantite: 1, prixUnitaire: montantNum * 0.1 / 1.2, tva: 20 },
-      { designation: "Frais de dossier", quantite: 1, prixUnitaire: 25, tva: 20 },
-    ],
-    conditions: "Le present contrat prend effet a la date de signature par les deux parties.\nLe vehicule doit etre restitue dans l'etat dans lequel il a ete remis.\nToute degradation fera l'objet d'une facturation supplementaire.\nLe paiement s'effectue selon les modalites convenues.",
-    clauseResiliation: "Chaque partie peut resilier le contrat avec un preavis de 30 jours par lettre recommandee avec accuse de reception. En cas de resiliation anticipee par le client, une indemnite equivalente a 2 mois de loyer sera due.",
+    ref:c.ref || `CTR-${Date.now()}`,type:"contrat",date:c.debut || "À confirmer",
+    client:{nom:c.client},objet:c.vehicule?`Projet de contrat de ${c.type || "service"} — ${c.vehicule}`:`Projet de contrat ${c.type||"de service"}`,
+    dureeContrat:c.duree || (c.debut&&c.fin?`Du ${c.debut} au ${c.fin}`:undefined),
+    montantDeclare:c.prix,lignes:[],
   };
 }

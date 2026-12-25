@@ -142,7 +142,7 @@ export const voEspacesRouter = router({
         await exigerEspacePro(ctx.user);
         const resultat = await signerAttestation(ctx.user, input.documentId, input.signataire);
         if (!resultat.ok) {
-          throw new TRPCError({ code: "FORBIDDEN", message: "Attestation introuvable dans votre espace." });
+          throw new TRPCError({ code: "FORBIDDEN", message: resultat.blocked ? "Attestation en brouillon : émission officielle non validée." : "Attestation introuvable dans votre espace." });
         }
         return resultat;
       }),

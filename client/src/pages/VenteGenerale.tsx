@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb";
+import Acheter from "./Acheter";
 import {
   ChevronLeft, Search, Truck, Shield, Tag, Gavel, HardHat,
   Calculator, History, ArrowRightLeft, PlusCircle, Building2,
@@ -108,6 +109,16 @@ export default function VenteGenerale() {
     });
   }, [heroIdx]);
 
+  // Le portail sans recherche reste inchangé. Les critères saisis doivent
+  // ouvrir le moteur de résultats, pas la page de choix d'univers.
+  const recherche = sp.get("resultats") === "1" || [
+    "q", "type", "categorie", "famille", "marque", "modele", "prixMin", "prixMax",
+    "annee", "anneeMin", "anneeMax", "kmMin", "kmMax", "carburant", "carburants",
+    "boite", "etat", "couleur", "portes", "places", "puissanceMin", "puissanceMax",
+    "ville", "codePostal", "zone", "equipements", "avecPhotos", "avecVideo",
+    "publieDepuisHeures", "cylindreeMin", "cylindreeMax", "boost", "premium",
+  ].some((key) => sp.has(key));
+  if (recherche) return <Acheter key={sp.toString()} />;
   if (cat && CATEGORIE_REDIRECT[cat]) {
     return <Navigate to={CATEGORIE_REDIRECT[cat]} replace />;
   }

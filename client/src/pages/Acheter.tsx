@@ -111,7 +111,10 @@ export default function Acheter() {
       publieDepuisHeures: nombre("publieDepuisHeures"),
     };
   }, [texteURL]);
-  const typeURL = params.get("type") === "location" ? ("location" as const) : ("vente" as const);
+  const boost = params.get("boost") === "true";
+  const premium = params.get("premium") === "true";
+  const famille = params.get("famille") === "moto" ? "moto" as const : params.get("famille") === "auto" ? "auto" as const : undefined;
+  const typeURL = params.get("type") === "location" ? ("location" as const) : (boost || premium) && !params.get("type") ? undefined : ("vente" as const);
 
   // Critères actifs affichés à l'acheteur : arriver ici depuis « Peugeot » sans
   // voir que la liste est filtrée sur Peugeot fait croire à un stock vide.
@@ -129,7 +132,7 @@ export default function Acheter() {
   );
 
   function retirerCritere(cle: string) {
-    const next: Record<string, string> = {};
+    const next: Record<string, string> = { resultats: "1" };
     params.forEach((valeur, c) => {
       if (valeur && c !== cle) next[c] = valeur;
     });
@@ -145,10 +148,13 @@ export default function Acheter() {
       ville: ville || (zone ? zone : undefined),
       pays,
       prixMax,
+      boosted: boost || undefined,
+      selectionMka: premium || undefined,
+      famille,
       ...criteresURL,
       limit: 48,
     }),
-    [q, vendeurType, categorie, ville, prixMax, zone, pays, criteresURL, typeURL],
+    [q, vendeurType, categorie, ville, prixMax, zone, pays, criteresURL, typeURL, boost, premium, famille],
   );
 
   const list = trpc.annonces.list.useQuery(input);
@@ -174,15 +180,18 @@ export default function Acheter() {
   function lancerRecherche() {
     // Les critères déjà présents dans l'adresse sont conservés : lancer une
     // recherche depuis cet écran ne doit pas effacer ce que l'accueil a compris.
-    const next: Record<string, string> = {};
+    const next: Record<string, string> = { resultats: "1" };
     params.forEach((valeur, cle) => {
       if (valeur) next[cle] = valeur;
     });
     if (q) next.q = q;
     else delete next.q;
     if (vendeurType) next.categorieAnnonce = vendeurType;
+    else delete next.categorieAnnonce;
     if (categorie) next.categorie = categorie;
+    else delete next.categorie;
     if (zone) next.zone = zone;
+    else delete next.zone;
     if (ville) next.ville = ville;
     if (prixMax) next.prixMax = String(prixMax);
     setParams(next);
@@ -194,21 +203,21 @@ export default function Acheter() {
     setVendeur("");
     setCategorie("");
     setZone("");
-    setParams({});
+    setParams({ resultats: "1" });
   }
 
   // Séparer annonces par niveau : MKA.P-MS Officiel > Premium > Pro > Particulier
   const allItems = list.data?.items || [];
   const mkapmsItems = allItems.filter((v: any) => v.categorieAnnonce === "officielle");
-  const premiumItems = allItems.filter((v: any) => v.boosted && v.categorieAnnonce !== "officielle");
-  const proItems = allItems.filter((v: any) => v.categorieAnnonce === "professionnelle" && !v.boosted);
-  const particulierItems = allItems.filter((v: any) => v.categorieAnnonce === "particulier" && !v.boosted);
+  const premiumItems = allItems.filter((v: any) => (v.boosted || v.selectionMka) && v.categorieAnnonce !== "officielle");
+  const proItems = allItems.filter((v: any) => v.categorieAnnonce === "professionnelle" && !v.boosted && !v.selectionMka);
+  const particulierItems = allItems.filter((v: any) => !mkapmsItems.includes(v) && !premiumItems.includes(v) && !proItems.includes(v));
 
   return (
     <div className="container-page py-8">
-      <h1 className="text-2xl font-extrabold text-slate-900">Acheter un véhicule</h1>
+      <h1 className="text-2xl font-extrabold text-slate-900">{typeURL === "location" ? "Résultats de location" : boost ? "Annonces boostées" : premium ? "Annonces Premium" : "Résultats de recherche"}</h1>
       <p className="mt-1 text-sm text-slate-500">
-        {list.data ? `${list.data.total} véhicule(s) trouvé(s)` : "Recherche…"}
+        {list.isError ? "Recherche momentanément indisponible." : list.data ? `${list.data.total} véhicule(s) trouvé(s)` : "Recherche…"}
       </p>
 
       {criteresActifs.length > 0 && (
@@ -292,7 +301,7 @@ export default function Acheter() {
           <div className="mt-3 flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide" style={{ WebkitOverflowScrolling: "touch" }}>
             {mkapmsItems.map((v: any) => (
               <div key={v.id} className="w-[220px] shrink-0 snap-start">
-                <VehicleCard v={v as any} />
+                <VehicleCard v={v as any} borderless />
               </div>
             ))}
           </div>
@@ -308,7 +317,7 @@ export default function Acheter() {
           <div className="mt-3 flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide" style={{ WebkitOverflowScrolling: "touch" }}>
             {premiumItems.map((v: any) => (
               <div key={v.id} className="w-[220px] shrink-0 snap-start">
-                <VehicleCard v={v as any} />
+                <VehicleCard v={v as any} borderless />
               </div>
             ))}
           </div>
@@ -322,7 +331,7 @@ export default function Acheter() {
           <div className="mt-3 flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scrollbar-hide" style={{ WebkitOverflowScrolling: "touch" }}>
             {proItems.map((v: any) => (
               <div key={v.id} className="w-[220px] shrink-0 snap-start">
-                <VehicleCard v={v as any} />
+                <VehicleCard v={v as any} borderless />
               </div>
             ))}
           </div>
@@ -331,14 +340,14 @@ export default function Acheter() {
 
       {/* ── 4. Annonces Particuliers — en dernier ── */}
       <div className="mt-8">
-        <h2 className="text-lg font-bold text-[#111] mb-3">Annonces Particuliers</h2>
+        {(list.isLoading || particulierItems.length > 0) && <h2 className="text-lg font-bold text-[#111] mb-3">Annonces Particuliers</h2>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {list.isLoading
             ? Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="card aspect-[4/5] animate-pulse bg-slate-100" />
               ))
-            : (particulierItems.length > 0 ? particulierItems : allItems).map((v: any) => (
-                <VehicleCard key={v.id} v={v as any} />
+            : particulierItems.map((v: any) => (
+                <VehicleCard key={v.id} v={v as any} borderless />
               ))}
           {list.data && list.data.items.length === 0 && (
             <p className="col-span-full py-12 text-center text-slate-500">
