@@ -56,6 +56,7 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5186/ >/dev/null && break; sleep 1; done
           node scripts/test-consentement-browser.mjs
           node scripts/test-en-tetes-comptables-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-univers-browser.mjs
 
   # Un moteur ajouté sans univers dans mapping.ts rend le Context Engine
   # illisible : toutes les conversations d'AL-HUDHUD·M perdent alors le

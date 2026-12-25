@@ -37,7 +37,7 @@ const DOMAIN_OPTIONS: DomainOption[] = [
     label: "Professionnels",
     sublabel: "B2B · Flottes · API",
     flag: "🏢",
-    host: "mkapms.pro",
+    host: "www.mkapms.pro",
   },
   {
     key: "site",
@@ -86,7 +86,7 @@ export default function DomainSelector() {
 
     // Récupérer le token JWT pour le transmettre au domaine cible
     const token = localStorage.getItem("token") || sessionStorage.getItem("token") || null;
-    const url = buildDomainUrl(option.host, window.location.pathname, token);
+    const url = buildDomainUrl(option.host, option.key === "pro" ? "/" : window.location.pathname, token);
 
     // En développement local, on reste sur le même host
     const isLocal = window.location.hostname === "localhost" || window.location.hostname.includes("127.");
