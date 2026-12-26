@@ -21,8 +21,9 @@
 import { db } from "../../db.js";
 import { smartDevRegistry } from "../schema.js";
 import { MODULE_ACCESS } from "../../../shared/permissions.js";
+import { DEV_WATCH_SELECTION_MAX } from "../../../shared/smart-dev-watch.js";
 import type { PermissionModule } from "../../../shared/permissions.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 type DevKind = "moteur" | "table" | "api" | "page" | "bouton" | "formulaire";
 type DevPermission = "definie" | "requise" | "publique" | "na";
@@ -423,4 +424,30 @@ export async function reviewAllRequises(input: {
     .where(eq(smartDevRegistry.permission, "requise"))
     .returning({ id: smartDevRegistry.id });
   return { updated: rows.length };
+}
+
+/** One atomic decision on exact IDs. Only still-new records are transitioned;
+ * retries never change an acknowledged decision or its actor/date. Permission
+ * remains unchanged; supervision does not grant any platform access. */
+export async function watchSelectedDevItems(ids:readonly number[], acknowledgedBy:number) {
+  if (!ids.length || ids.length > DEV_WATCH_SELECTION_MAX || ids.some(id=>!Number.isSafeInteger(id)||id<=0))
+    throw new Error("Sélection de développements invalide.");
+  const unique=[...new Set(ids)].sort((a,b)=>a-b);
+  return db.transaction(async tx=>{
+    const found=await tx.select({id:smartDevRegistry.id,status:smartDevRegistry.status})
+      .from(smartDevRegistry).where(inArray(smartDevRegistry.id,unique)).orderBy(smartDevRegistry.id).for("update");
+    const eligible=found.filter(row=>row.status==="nouveau").map(row=>row.id);
+    const updated=eligible.length ? await tx.update(smartDevRegistry)
+      .set({status:"surveille", reviewLocked:true, acknowledgedBy,lastSeenAt:new Date()})
+      .where(and(inArray(smartDevRegistry.id,eligible),eq(smartDevRegistry.status,"nouveau")))
+      .returning({id:smartDevRegistry.id}) : [];
+    const updatedIds=updated.map(row=>row.id);
+    const present=new Set(found.map(row=>row.id));
+    return {
+      requested:unique.length, updatedIds,
+      alreadyWatchedIds:found.filter(row=>row.status==="surveille").map(row=>row.id),
+      ineligibleIds:found.filter(row=>row.status!=="surveille" && !updatedIds.includes(row.id)).map(row=>row.id),
+      missingIds:unique.filter(id=>!present.has(id)),
+    };
+  });
 }

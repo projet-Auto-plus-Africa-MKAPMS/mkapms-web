@@ -9,6 +9,7 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { akeEdges, akeNodes, akeProvenance, akeSources } from "./schema.js";
+import {hasEstablishedLicense as knownLicense,independentProofCount,canCorroborateGlobalMakeName} from "./graph-observations.js";
 
 /** Domaines couverts par le point 60. */
 export const AKE_DOMAINS: Record<string, string> = {
@@ -92,26 +93,19 @@ export interface UpsertNodeInput {
 
 /**
  * Vérifie qu'une source autorise réellement l'absorption. Une source absente du
- * registre, interdite ou encore à vérifier bloque l'écriture de provenance :
- * mieux vaut une connaissance sans source déclarée qu'une source inventée.
+ * registre, interdite ou encore à vérifier bloque toute écriture explicitement
+ * sourcée ; les propositions internes sans source du Lab restent séparées.
  */
-async function sourceAllows(code: string): Promise<{ ok: boolean; reason: string }> {
-  const [row] = await db
-    .select({ authorization: akeSources.authorization, status: akeSources.status })
-    .from(akeSources)
-    .where(eq(akeSources.code, code))
-    .limit(1);
-  if (!row) return { ok: false, reason: `Source « ${code} » absente du registre.` };
-  if (row.authorization === "interdite") {
-    return { ok: false, reason: `Source « ${code} » déclarée interdite.` };
-  }
-  if (row.authorization === "a_verifier") {
-    return {
-      ok: false,
-      reason: `Autorisation de la source « ${code} » non confirmée : absorption refusée.`,
-    };
-  }
-  return { ok: true, reason: "" };
+function sourceAuthorization(code:string,row:{authorization:string;status:string}|undefined):{ok:boolean;reason:string}{
+ if(!row)return {ok:false,reason:`Source « ${code} » absente du registre.`};
+ if(!["publique","api_officielle","licence","propriete_mkapms"].includes(row.authorization))
+   return {ok:false,reason:`Autorisation de la source « ${code} » non établie : absorption refusée.`};
+ if(["suspendu","interdit"].includes(row.status))return {ok:false,reason:`Source « ${code} » suspendue ou interdite.`};
+ return {ok:true,reason:""};
+}
+async function sourceAllows(code:string):Promise<{ok:boolean;reason:string}>{
+ const [row]=await db.select({authorization:akeSources.authorization,status:akeSources.status}).from(akeSources).where(eq(akeSources.code,code)).limit(1);
+ return sourceAuthorization(code,row);
 }
 
 /**
@@ -119,80 +113,59 @@ async function sourceAllows(code: string): Promise<{ ok: boolean; reason: string
  * d'observations augmente, et il passe `confirme` à partir de trois constats
  * indépendants — un fait vu une seule fois reste une proposition.
  */
-export async function upsertNode(input: UpsertNodeInput): Promise<{
-  id: number;
-  created: boolean;
-  provenanceRefusee: string | null;
-}> {
-  const signature = signatureOf(input.domain, input.kind, input.label);
-  const now = new Date();
-
-  const [existing] = await db
-    .select({ id: akeNodes.id, observations: akeNodes.observations, status: akeNodes.status })
-    .from(akeNodes)
-    .where(eq(akeNodes.signature, signature))
-    .limit(1);
-
-  let nodeId: number;
-  let created = false;
-
-  if (existing) {
-    const observations = existing.observations + 1;
-    await db
-      .update(akeNodes)
-      .set({
-        observations,
-        status: existing.status === "propose" && observations >= 3 ? "confirme" : existing.status,
-        summary: input.summary ?? undefined,
-        attributes: input.attributes ?? undefined,
-        updatedAt: now,
-      })
-      .where(eq(akeNodes.id, existing.id));
-    nodeId = existing.id;
-  } else {
-    const [row] = await db
-      .insert(akeNodes)
-      .values({
-        domain: input.domain,
-        kind: input.kind,
-        label: input.label,
-        signature,
-        summary: input.summary ?? null,
-        attributes: input.attributes ?? {},
-        countryCode: input.countryCode ?? null,
-        dataClass: input.dataClass ?? "publique",
-        learnedByEngine: input.learnedByEngine ?? null,
-      })
-      .returning({ id: akeNodes.id });
-    nodeId = row.id;
-    created = true;
-  }
-
-  let provenanceRefusee: string | null = null;
-  if (input.provenance) {
-    const check = await sourceAllows(input.provenance.sourceCode);
-    if (!check.ok) {
-      provenanceRefusee = check.reason;
-    } else {
-      await db.insert(akeProvenance).values({
-        nodeId,
-        sourceCode: input.provenance.sourceCode,
-        sourceRef: input.provenance.sourceRef ?? null,
-        license: input.provenance.license ?? "inconnue",
-        licenseRef: input.provenance.licenseRef ?? null,
-        countryCode: input.provenance.countryCode ?? null,
-        reliability: input.provenance.reliability ?? null,
-        learnedByEngine: input.provenance.learnedByEngine ?? input.learnedByEngine ?? null,
-        lastCheckedAt: now,
-      });
-      await db
-        .update(akeNodes)
-        .set({ lastVerifiedAt: now, updatedAt: now })
-        .where(eq(akeNodes.id, nodeId));
-    }
-  }
-
-  return { id: nodeId, created, provenanceRefusee };
+export async function upsertNode(input:UpsertNodeInput):Promise<{id:number;created:boolean;provenanceRefusee:string|null}>{
+ const signature=signatureOf(input.domain,input.kind,input.label);
+ return db.transaction(async tx=>{
+   // Check source under lock before any node/provenance write. An explicit
+   // unlicensed/unauthorized input cannot enrich a known or a new node.
+   const p=input.provenance;
+   if(p){
+     const [source]=await tx.select().from(akeSources).where(eq(akeSources.code,p.sourceCode)).for("share");
+     const check=sourceAuthorization(p.sourceCode,source);
+     if(!check.ok)throw Error(check.reason);
+     if(p.countryCode&&input.countryCode&&p.countryCode!==input.countryCode)
+       throw Error("Le pays de la preuve ne correspond pas au pays déclaré du nœud.");
+     if(source.countryCode!==null&&source.countryCode!==(p.countryCode??input.countryCode??null))
+       throw Error("Source non autorisée pour le pays de la connaissance.");
+   }
+   const now=new Date();
+   const [inserted]=await tx.insert(akeNodes).values({
+     domain:input.domain,kind:input.kind,label:input.label,signature,summary:input.summary??null,attributes:input.attributes??{},
+     countryCode:input.countryCode??p?.countryCode??null,dataClass:input.dataClass??"publique",learnedByEngine:input.learnedByEngine??null,
+   }).onConflictDoNothing({target:akeNodes.signature}).returning();
+   const [node]=inserted?[inserted]:await tx.select().from(akeNodes).where(eq(akeNodes.signature,signature)).for("update");
+   if(!node)throw Error("Connaissance indisponible.");
+   // Keep the already-approved Lab no-provenance workflow as a proposal,
+   // but never increment or overwrite a known fact from an unsourced replay.
+   if(!p)return {id:node.id,created:!!inserted,provenanceRefusee:null};
+   const earlier=await tx.select().from(akeProvenance).where(eq(akeProvenance.nodeId,node.id));
+   const country=p.countryCode??input.countryCode??null,license=p.license??"inconnue";
+   const known=knownLicense(license,p.licenseRef)&&!!p.sourceRef?.trim();
+   const exact=earlier.find(e=>e.sourceCode===p.sourceCode&&e.sourceRef===(p.sourceRef??null)&&e.countryCode===country&&e.license===license&&e.licenseRef===(p.licenseRef??null));
+   if(!exact){
+     await tx.insert(akeProvenance).values({nodeId:node.id,sourceCode:p.sourceCode,sourceRef:p.sourceRef??null,license,
+        licenseRef:p.licenseRef??null,countryCode:country,reliability:p.reliability??null,learnedByEngine:p.learnedByEngine??input.learnedByEngine??null,lastCheckedAt:known?now:null});
+   }else if(known){
+     await tx.update(akeProvenance).set({lastCheckedAt:now}).where(eq(akeProvenance.id,exact.id));
+   }
+   // Source may corroborate different references; it contributes only ONE
+   // independent observation, with an established licence, to confirmation.
+   const eligible=await tx.select({sourceCode:akeProvenance.sourceCode,sourceRef:akeProvenance.sourceRef,license:akeProvenance.license,licenseRef:akeProvenance.licenseRef,
+      provenanceCountry:akeProvenance.countryCode,authorization:akeSources.authorization,sourceStatus:akeSources.status,sourceCountry:akeSources.countryCode})
+      .from(akeProvenance).innerJoin(akeSources,eq(akeSources.code,akeProvenance.sourceCode)).where(eq(akeProvenance.nodeId,node.id));
+   const independent=independentProofCount(eligible,node.countryCode);
+   const firstKnownForSource=known&&!earlier.some(e=>e.sourceCode===p.sourceCode&&knownLicense(e.license,e.licenseRef)&&!!e.sourceRef?.trim()&&e.countryCode===node.countryCode);
+   const mayEnrich=known&&(country===node.countryCode);
+   // Historical counters and statuses are not silently rewritten/downgraded.
+   // A historic inflated observations count can never independently promote a node.
+   const observations=node.observations+(!inserted&&firstKnownForSource&&mayEnrich?1:0);
+   const status=node.status==="propose"&&firstKnownForSource&&mayEnrich&&independent>=3?"confirme":node.status;
+   await tx.update(akeNodes).set({
+     observations,status,summary:mayEnrich?input.summary:undefined,attributes:mayEnrich?input.attributes:undefined,
+     lastVerifiedAt:mayEnrich?now:undefined,updatedAt:now,
+   }).where(eq(akeNodes.id,node.id));
+   return {id:node.id,created:!!inserted,provenanceRefusee:null};
+ });
 }
 
 export interface NoeudEnMasse {
@@ -257,7 +230,7 @@ export async function upsertNodesEnMasse(
             countryCode: null,
             dataClass: "publique",
             learnedByEngine,
-            lastVerifiedAt: now,
+            lastVerifiedAt: !provenance.countryCode&&knownLicense(provenance.license,provenance.licenseRef)&&p.n.sourceRef?.trim()?now:null,
           })),
         )
         .onConflictDoNothing()
@@ -287,7 +260,7 @@ export async function upsertNodesEnMasse(
             countryCode: provenance.countryCode ?? null,
             reliability: provenance.reliability ?? null,
             learnedByEngine: provenance.learnedByEngine ?? learnedByEngine,
-            lastCheckedAt: now,
+            lastCheckedAt: knownLicense(provenance.license,provenance.licenseRef)&&p.n.sourceRef?.trim()?now:null,
           })),
         );
       }
@@ -298,33 +271,37 @@ export async function upsertNodesEnMasse(
       if (!ex) continue;
       ids.set(p.signature, ex.id);
       if (!creesIci.has(p.signature)) {
-        // nœud préexistant (ou créé par une écriture concurrente) : une observation de plus, une seule par source
-        const [deja] = await db
-          .select({ id: akeProvenance.id })
-          .from(akeProvenance)
-          .where(and(eq(akeProvenance.nodeId, ex.id), eq(akeProvenance.sourceCode, provenance.sourceCode)))
-          .limit(1);
-        if (deja) {
-          inchanges += 1;
-          continue;
-        }
-        const observations = ex.observations + 1;
-        await db
-          .update(akeNodes)
-          .set({ observations, status: ex.status === "propose" && observations >= 3 ? "confirme" : ex.status, lastVerifiedAt: now, updatedAt: now })
-          .where(eq(akeNodes.id, ex.id));
-        await db.insert(akeProvenance).values({
-          nodeId: ex.id,
-          sourceCode: provenance.sourceCode,
-          sourceRef: p.n.sourceRef ?? null,
-          license: provenance.license ?? "inconnue",
-          licenseRef: provenance.licenseRef ?? null,
-          countryCode: provenance.countryCode ?? null,
-          reliability: provenance.reliability ?? null,
-          learnedByEngine: provenance.learnedByEngine ?? learnedByEngine,
-          lastCheckedAt: now,
+        const result=await db.transaction(async tx=>{
+          const [source]=await tx.select().from(akeSources).where(eq(akeSources.code,provenance.sourceCode)).for("share");
+          const check=sourceAuthorization(provenance.sourceCode,source);
+          if(!check.ok)throw Error(check.reason);
+          const [locked]=await tx.select().from(akeNodes).where(eq(akeNodes.id,ex.id)).for("update");
+          if(!locked)throw Error("Connaissance indisponible.");
+          const [deja]=await tx.select({id:akeProvenance.id}).from(akeProvenance).where(and(eq(akeProvenance.nodeId,ex.id),eq(akeProvenance.sourceCode,provenance.sourceCode))).limit(1);
+          if(deja)return false;
+          const verified=knownLicense(provenance.license,provenance.licenseRef)&&!!p.n.sourceRef?.trim();
+          await tx.insert(akeProvenance).values({
+            nodeId:ex.id,sourceCode:provenance.sourceCode,sourceRef:p.n.sourceRef??null,license:provenance.license??"inconnue",
+            licenseRef:provenance.licenseRef??null,countryCode:provenance.countryCode??null,reliability:provenance.reliability??null,
+            learnedByEngine:provenance.learnedByEngine??learnedByEngine,lastCheckedAt:verified?now:null,
+          });
+          const country=provenance.countryCode??null;
+          const nameOnly=canCorroborateGlobalMakeName(locked,source,{countryCode:country,sourceRef:p.n.sourceRef,license:provenance.license});
+          if(!verified||country!==locked.countryCode||(source.countryCode!==null&&source.countryCode!==country&&!nameOnly))return false;
+          if(nameOnly){
+            // Preserve the exact US-source provenance and count its distinct
+            // name observation without certifying the global record's details.
+            await tx.update(akeNodes).set({observations:locked.observations+1,updatedAt:now}).where(eq(akeNodes.id,ex.id));
+            return true;
+          }
+          const proofs=await tx.select({sourceCode:akeProvenance.sourceCode,sourceRef:akeProvenance.sourceRef,license:akeProvenance.license,licenseRef:akeProvenance.licenseRef,
+            provenanceCountry:akeProvenance.countryCode,authorization:akeSources.authorization,sourceStatus:akeSources.status,sourceCountry:akeSources.countryCode})
+            .from(akeProvenance).innerJoin(akeSources,eq(akeSources.code,akeProvenance.sourceCode)).where(eq(akeProvenance.nodeId,ex.id));
+          const independent=independentProofCount(proofs,locked.countryCode);
+          await tx.update(akeNodes).set({observations:locked.observations+1,status:locked.status==="propose"&&independent>=3?"confirme":locked.status,lastVerifiedAt:now,updatedAt:now}).where(eq(akeNodes.id,ex.id));
+          return true;
         });
-        confirmes += 1;
+        if(result)confirmes+=1;else inchanges+=1;
       }
     }
   }
@@ -451,18 +428,12 @@ export async function nodeMemory(nodeId: number) {
     .orderBy(desc(akeProvenance.observedAt))
     .limit(50);
 
-  return {
-    node,
-    neighbours,
-    provenance,
-    /**
-     * Point 83 : sans provenance exploitable, la connaissance reste utilisable
-     * en interne mais ne peut pas être publiée.
-     */
-    publiable:
-      provenance.length > 0 &&
-      provenance.some((p) => p.license === "publique" || p.license === "propriete_mkapms"),
-  };
+  const codes=[...new Set(provenance.map(p=>p.sourceCode))];
+  const registered=codes.length?await db.select().from(akeSources).where(inArray(akeSources.code,codes)):[];
+  const provenanceReutilisable=["publique","mkapms"].includes(node.dataClass)&&provenance.some(p=>
+    !!p.sourceRef?.trim()&&["publique","propriete_mkapms"].includes(p.license)&&p.countryCode===node.countryCode&&
+    sourceAuthorization(p.sourceCode,registered.find(s=>s.code===p.sourceCode)).ok);
+  return {node,neighbours,provenance,provenanceReutilisable,publiable:false};
 }
 
 export interface SearchNodesInput {

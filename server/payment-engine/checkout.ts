@@ -31,6 +31,7 @@ import { env } from "../env.js";
 import { eq } from "drizzle-orm";
 import { resolveProduct, computePrice } from "./products.js";
 import { routePayment, NO_PROVIDER_REASON } from "../payment-orchestrator/service.js";
+import {paymentBusinessMetadata} from "../modules/payment-admin-review.js";
 
 /** Types de paiement supportés — reflet des kinds acceptés par le webhook. */
 export type PaymentKind =
@@ -171,6 +172,7 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
       amount: String(amount),
       currency,
       status: "pending",
+      metadata:paymentBusinessMetadata(input.kind,input.metadata),
       vehicleId: input.vehicleId ?? undefined,
       bookingId: input.bookingId ?? undefined,
     })

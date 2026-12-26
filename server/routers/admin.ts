@@ -11,6 +11,9 @@ import { randomBytes } from "node:crypto";
 import { db } from "../db.js";
 import { hashPassword } from "../auth.js";
 import { logAction } from "../audit.js";
+import {getStripe} from "../lib/stripe.js";
+import {inspectStoredPayment,PAYMENT_REVIEW_OUTCOMES} from "../modules/payment-admin-review.js";
+import {paymentReviewContext} from "../modules/payment-review-context.js";
 import { executerSuppression } from "../account-deletion/service.js";
 import { ingest as ingestVisibility } from "../visibility-os/index.js";
 import {
@@ -398,7 +401,7 @@ export const adminRouter = router({
         id:payments.id,userId:payments.userId,clientName:users.name,clientEmail:users.email,
         type:payments.type,amount:payments.amount,currency:payments.currency,status:payments.status,
         stripePaymentIntentId:payments.stripePaymentIntentId,stripeSessionId:payments.stripeSessionId,
-        createdAt:payments.createdAt,updatedAt:payments.updatedAt,bookingId:payments.bookingId,
+        createdAt:payments.createdAt,updatedAt:payments.updatedAt,metadata:payments.metadata,bookingId:payments.bookingId,
         vehicleId:payments.vehicleId,rentalApplicationId:payments.rentalApplicationId,subscriptionId:payments.subscriptionId,
       }).from(payments).leftJoin(users,eq(users.id,payments.userId)).where(eq(payments.id,input.paymentId)).limit(1);
       if(!p)throw new TRPCError({code:"NOT_FOUND",message:"Paiement introuvable."});
@@ -407,8 +410,56 @@ export const adminRouter = router({
       try{if(p.id<=2147483647){const [record]=await db.select().from(comptaRapprochements).where(eq(comptaRapprochements.paymentId,p.id)).limit(1);reconciliation=record??null;}}catch{reconciliationAvailable=false;}
       let linkedEcritureExists:boolean|null=null;
       if(reconciliation?.ecritureId){try{const [entry]=await db.select({id:comptaEcritures.id}).from(comptaEcritures).where(eq(comptaEcritures.id,reconciliation.ecritureId)).limit(1);linkedEcritureExists=!!entry;}catch{}}
-      return {payment:p,reconciliation,reconciliationAvailable,linkedEcritureExists};
+      const workflow=await paymentReviewContext(p);
+      const {metadata,...payment}=p;
+      return {payment,reconciliation,reconciliationAvailable,linkedEcritureExists,workflow};
     }),
+
+  // Explicit read-only provider verification. No payment state, invoice,
+  // settlement, checkout or webhook is generated from this observation.
+  paymentProviderCheck: directionProcedure
+    .input(z.object({paymentId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}))
+    .query(async ({input})=>{
+      const [p]=await db.select({id:payments.id,userId:payments.userId,amount:payments.amount,currency:payments.currency,stripeSessionId:payments.stripeSessionId,stripePaymentIntentId:payments.stripePaymentIntentId}).from(payments).where(eq(payments.id,input.paymentId)).limit(1);
+      if(!p)throw new TRPCError({code:"NOT_FOUND",message:"Paiement introuvable."});
+      const stripe=getStripe();
+      return inspectStoredPayment(p,stripe?{retrieveSession:id=>stripe.checkout.sessions.retrieve(id),retrieveIntent:id=>stripe.paymentIntents.retrieve(id)}:null);
+    }),
+
+  // A durable internal workflow record, not a financial status change.
+  recordPaymentReview: directionProcedure
+    .input(z.object({paymentId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER),expectedStatus:z.enum(["pending","paid","failed","refunded","cancelled"]),outcome:z.enum(PAYMENT_REVIEW_OUTCOMES),note:z.string().trim().min(5).max(500),requestId:z.string().uuid()}))
+    .mutation(async ({ctx,input})=>db.transaction(async tx=>{
+      const [p]=await tx.select({id:payments.id,status:payments.status}).from(payments).where(eq(payments.id,input.paymentId)).for("update");
+      if(!p)throw new TRPCError({code:"NOT_FOUND",message:"Paiement introuvable."});
+      const [previous]=await tx.select({id:auditLogs.id,metadata:auditLogs.metadata}).from(auditLogs).where(and(eq(auditLogs.entityType,"payment"),eq(auditLogs.entityId,p.id),eq(auditLogs.action,"payment.review"),sql`${auditLogs.metadata}->>'requestId' = ${input.requestId}`)).limit(1);
+      if(previous){
+        const m=previous.metadata as Record<string,unknown>;
+        if(m.outcome!==input.outcome||m.note!==input.note||m.expectedStatus!==input.expectedStatus)throw new TRPCError({code:"CONFLICT",message:"Cette référence de vérification est déjà utilisée."});
+        return {id:previous.id,recorded:true};
+      }
+      if(p.status!==input.expectedStatus)throw new TRPCError({code:"CONFLICT",message:"Le statut du paiement a changé. Actualisez le dossier."});
+      const [row]=await tx.insert(auditLogs).values({actorId:ctx.user.uid,action:"payment.review",entityType:"payment",entityId:p.id,metadata:{requestId:input.requestId,outcome:input.outcome,note:input.note,expectedStatus:p.status}}).returning({id:auditLogs.id});
+      return {id:row.id,recorded:true};
+    })),
+
+  // Neutral in-app notice only: never suggest paying twice an unconfirmed
+  // transaction. Serialized with the payment and at most one every 24h.
+  notifyPendingPayment: directionProcedure
+    .input(z.object({paymentId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}))
+    .mutation(async ({ctx,input})=>db.transaction(async tx=>{
+      const [p]=await tx.select({id:payments.id,userId:payments.userId,status:payments.status,amount:payments.amount,currency:payments.currency}).from(payments).where(eq(payments.id,input.paymentId)).for("update");
+      if(!p)throw new TRPCError({code:"NOT_FOUND",message:"Paiement introuvable."});
+      if(p.status!=="pending")throw new TRPCError({code:"CONFLICT",message:"Ce paiement n’est plus en attente."});
+      const [owner]=await tx.select({id:users.id}).from(users).where(and(eq(users.id,p.userId),ne(users.status,"deleted"))).limit(1);
+      if(!owner)throw new TRPCError({code:"NOT_FOUND",message:"Compte du client indisponible."});
+      const cutoff=new Date(Date.now()-24*60*60*1000);
+      const [previous]=await tx.select({id:auditLogs.id}).from(auditLogs).where(and(eq(auditLogs.entityType,"payment"),eq(auditLogs.entityId,p.id),eq(auditLogs.action,"payment.pending.notice"),sql`${auditLogs.createdAt}>=${cutoff}`)).limit(1);
+      if(previous)throw new TRPCError({code:"CONFLICT",message:"Une notification de vérification a déjà été enregistrée depuis moins de 24 heures."});
+      await tx.insert(notifications).values({userId:p.userId,type:"systeme",title:"Vérification d’un paiement en attente",body:`Votre demande PAY-${p.id} de ${p.amount} ${p.currency} reste en attente dans notre registre. Si vous avez déjà effectué un règlement, ne le renouvelez pas avant vérification. Consultez votre espace ou contactez l’assistance.`,url:"/compte"});
+      await tx.insert(auditLogs).values({actorId:ctx.user.uid,action:"payment.pending.notice",entityType:"payment",entityId:p.id,metadata:{status:"pending"}});
+      return {recorded:true};
+    })),
 
   paymentsStats: directionProcedure.query(async ()=>{
     // Creation date and CURRENT local status, never a bank settlement date.

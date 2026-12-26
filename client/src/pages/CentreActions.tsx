@@ -13,7 +13,7 @@
  *  - il n'invente aucun chiffre : quand rien n'existe, il l'écrit.
  */
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   BookOpen,
@@ -29,7 +29,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useAuth,getToken } from "../lib/auth";
+import {useScopedRead} from "../lib/useScopedRead";
 
 type Onglet =
   | "a_valider"
@@ -91,43 +92,32 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
   );
 }
 
-export default function CentreActions() {
-  const { user } = useAuth();
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
-  const isPdg = user?.role === "super_admin";
-  const [onglet, setOnglet] = useState<Onglet>("a_valider");
-  const [ouvert, setOuvert] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  const bucket =
-    onglet === "a_valider" || onglet === "en_cours" || onglet === "termine" || onglet === "echecs"
-      ? onglet
-      : null;
-
-  const stats = trpc.smartEngine.actionTaskStats.useQuery(undefined, {
-    enabled: !!isDirection,
-    refetchOnWindowFocus: false,
-  });
-  const taches = trpc.smartEngine.actionTasks.useQuery(
-    { bucket: bucket ?? "tous", limit: 200 },
-    { enabled: !!isDirection && !!bucket, refetchOnWindowFocus: false },
-  );
-  const detail = trpc.smartEngine.actionTaskDetail.useQuery(
-    { id: ouvert ?? 0 },
-    { enabled: !!isDirection && ouvert !== null, refetchOnWindowFocus: false },
-  );
-  const suggestions = trpc.smartEngine.optimizationsList.useQuery(
-    { status: "proposed", limit: 100 },
-    { enabled: !!isDirection && onglet === "suggestions", refetchOnWindowFocus: false },
-  );
-  const connaissances = trpc.smartEngine.knowledgeList.useQuery(
-    { limit: 200 },
-    { enabled: !!isDirection && onglet === "connaissances", refetchOnWindowFocus: false },
-  );
-  const alertes = trpc.smartEngine.alerts.useQuery(
-    { status: "open", limit: 100 },
-    { enabled: !!isDirection && onglet === "alertes", refetchOnWindowFocus: false },
-  );
+export default function CentreActions(){
+  const {user,token,isSessionLoading}=useAuth();
+  const [params]=useSearchParams(),raw=params.get("task");
+  const taskId=raw&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
+  if(isSessionLoading||token!==getToken())return <p role="status" className="p-4 text-sm">Vérification de la session…</p>;
+  if(!user||!token||!["admin","super_admin"].includes(user.role))return <Navigate to="/" replace/>;
+  const tab=ONGLETS.find(o=>o.key===params.get("tab"))?.key??"a_valider";
+  return <CentreActionsContent key={`${user.id}:${token}:${taskId??"list"}:${tab}`} directTaskId={taskId} initialTab={tab}/>;
+}
+function CentreActionsContent({directTaskId,initialTab}:{directTaskId:number|null;initialTab:Onglet}){
+  const {user,token}=useAuth();
+  const isDirection=user?.role==="super_admin"||user?.role==="admin";
+  const isPdg=user?.role==="super_admin";
+  const [,setParams]=useSearchParams();
+  const [onglet,setOnglet]=useState<Onglet>(directTaskId?"en_cours":initialTab);
+  const [ouvert,setOuvert]=useState<number|null>(directTaskId);
+  const [message,setMessage]=useState<string|null>(null);
+  const [closeNotes,setCloseNotes]=useState<Record<number,string>>({});
+  const bucket=onglet==="a_valider"||onglet==="en_cours"||onglet==="termine"||onglet==="echecs"?onglet:null;
+  const client=trpc.useUtils().client.smartEngine;
+  const stats=useScopedRead(isDirection,"action-stats",signal=>client.actionTaskStats.query(undefined,{signal}));
+  const taches=useScopedRead(isDirection&&!!bucket&&!directTaskId,String(bucket),signal=>client.actionTasks.query({bucket:bucket??"tous",limit:200},{signal}));
+  const detail=useScopedRead(isDirection&&ouvert!==null,String(ouvert),signal=>client.actionTaskDetail.query({id:ouvert!},{signal}));
+  const suggestions=useScopedRead(isDirection&&onglet==="suggestions","suggestions",signal=>client.optimizationsList.query({status:"proposed",limit:100},{signal}));
+  const connaissances=useScopedRead(isDirection&&(onglet==="connaissances"||onglet==="opportunites"),"connaissances",signal=>client.knowledgeList.query({limit:200},{signal}));
+  const alertes=useScopedRead(isDirection&&onglet==="alertes","alertes",signal=>client.alerts.query({status:"open",limit:100},{signal}));
 
   const rafraichir = () => {
     stats.refetch();
@@ -173,7 +163,7 @@ export default function CentreActions() {
   if (!user || !isDirection) return <Navigate to="/" replace />;
 
   const s = stats.data;
-  const lignes = taches.data ?? [];
+  const lignes = directTaskId?(detail.data?.task?[detail.data.task]:[]):taches.data??[];
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
@@ -197,7 +187,7 @@ export default function CentreActions() {
             className="rounded-lg bg-white/10 p-2 text-white/70"
             aria-label="Recharger"
           >
-            <RefreshCw size={16} className={stats.isFetching ? "animate-spin" : ""} />
+            <RefreshCw size={16} className={stats.isLoading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
@@ -208,8 +198,7 @@ export default function CentreActions() {
             key={o.key}
             type="button"
             onClick={() => {
-              setOnglet(o.key);
-              setOuvert(null);
+              if(directTaskId){setParams({tab:o.key});return;}setOnglet(o.key);setOuvert(null);
             }}
             className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${
               onglet === o.key ? "bg-[#111] text-white" : "bg-white text-black/60"
@@ -235,21 +224,22 @@ export default function CentreActions() {
             valeur={String(s?.manuel ?? 0)}
             detail="aucune automatisation disponible"
           />
-          <Carte titre="Terminées" valeur={String(s?.termine ?? 0)} detail="résultat vérifié" />
+          <Carte titre="Terminées" valeur={String(s?.termine ?? 0)} detail="exécution ou déclaration humaine enregistrée" />
           <Carte titre="Échecs" valeur={String(s?.echec ?? 0)} detail="raison conservée" />
           <Carte titre="Total" valeur={String(s?.total ?? 0)} />
         </div>
 
+        {directTaskId&&<div className="rounded-xl border bg-white p-3 space-y-2"><p className="text-sm font-bold">Action ciblée #{directTaskId}</p><div className="flex flex-wrap gap-3 text-xs"><Link className="font-bold underline" to="/admin/connaissance?tab=decouvertes">Retour aux découvertes</Link><Link className="font-bold underline" to="/admin/actions">Toutes les actions</Link></div></div>}
         {bucket ? (
-          taches.isLoading ? (
+          (directTaskId?detail.isLoading:taches.isLoading) ? (
             <p className="text-sm text-black/50">Chargement des actions…</p>
-          ) : taches.error ? (
-            <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-              Actions indisponibles : {taches.error.message}
+          ) : (directTaskId?detail.isError:taches.isError) ? (
+            <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+              Actions indisponibles. <button className="underline" onClick={rafraichir}>Réessayer</button>
             </p>
           ) : lignes.length === 0 ? (
             <p className="text-sm text-black/50">
-              {onglet === "a_valider"
+              {directTaskId?"Action introuvable.":onglet === "a_valider"
                 ? "Aucune action en attente de validation."
                 : onglet === "en_cours"
                   ? "Aucune action en cours."
@@ -265,7 +255,7 @@ export default function CentreActions() {
                   <div key={t.id} className="rounded-xl border border-black/5 bg-white p-3">
                     <button
                       type="button"
-                      onClick={() => setOuvert(ouvert === t.id ? null : t.id)}
+                      onClick={() => setOuvert(directTaskId?t.id:ouvert === t.id ? null : t.id)}
                       className="flex w-full items-start gap-2 text-left"
                     >
                       <div className="flex-1">
@@ -295,7 +285,7 @@ export default function CentreActions() {
                       <span className="flex items-center gap-1">
                         <Clock size={11} /> créée le {dateCourte(t.createdAt)}
                       </span>
-                      {t.verifiedAt ? (
+                      {t.verifiedAt && t.source!=="connaissance" ? (
                         <span className="flex items-center gap-1 text-emerald-700">
                           <CheckCircle2 size={11} /> vérifiée le {dateCourte(t.verifiedAt)}
                         </span>
@@ -324,7 +314,13 @@ export default function CentreActions() {
                             Relancer
                           </button>
                         ) : null}
-                        {t.status === "manuel_requis" ? (
+                        {t.status === "manuel_requis" && t.source==="connaissance" ? (
+                          <div className="w-full space-y-2 rounded-lg bg-amber-50 p-2 text-xs">
+                            <label className="block font-bold">Travail réalisé et preuve de vérification humaine<textarea value={closeNotes[t.id]??""} maxLength={2000} onChange={e=>setCloseNotes(p=>({...p,[t.id]:e.target.value}))} className="mt-1 block w-full rounded border p-2" placeholder="Décrire le travail effectivement réalisé et sa référence vérifiable"/></label>
+                            <p>Cette déclaration ne constitue pas une confirmation automatique ni une publication.</p>
+                            <button type="button" disabled={clore.isPending||(closeNotes[t.id]??"").trim().length<15} onClick={()=>{if(token===getToken())clore.mutate({id:t.id,decision:"termine",note:closeNotes[t.id]});}} className="rounded-lg bg-[#102334] px-3 py-2 text-white font-bold disabled:opacity-40">Déclarer réalisée manuellement</button>
+                          </div>
+                        ) : t.status === "manuel_requis" ? (
                           <button
                             type="button"
                             onClick={() =>
@@ -358,6 +354,7 @@ export default function CentreActions() {
                         <p className="mb-1 text-[11px] font-bold text-black/60">
                           Historique de l'action
                         </p>
+                        {t.source==="connaissance"&&<details className="mb-2 rounded-lg bg-slate-50 p-2 text-xs"><summary className="font-bold">Source, autorisation et preuve de la découverte</summary><pre className="whitespace-pre-wrap break-all">{JSON.stringify(t.params,null,2)}</pre></details>}
                         {detail.isLoading ? (
                           <p className="text-[11px] text-black/40">Chargement…</p>
                         ) : !detail.data ? (

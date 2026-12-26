@@ -26,7 +26,7 @@
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db.js";
-import { smartActionSteps, smartActionTasks } from "../schema.js";
+import { smartActionSteps, smartActionTasks, smartActivityLog } from "../schema.js";
 import { seoKeywords } from "../../modules/seo.js";
 import { countryCountries } from "../../country-os/index.js";
 import { applyRedirectionFix, healRecent404s, replayLearnedFixes } from "./auto-fix.js";
@@ -302,6 +302,34 @@ export async function createActionTask(input: CreateTaskInput) {
   return row;
 }
 
+/** Atomically records a PDG-approved manual knowledge review. No executor,
+ * country policy, publication or financial mutation is invoked by this path:
+ * a human must evaluate the applicable policy before implementing anything. */
+export async function queueManualKnowledgeReview(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  input: CreateTaskInput & {source:"connaissance";sourceId:number;requestedBy:number},
+) {
+  if(!input.actionType.startsWith("manuel:integration_connaissance_")||ACTION_EXECUTORS[input.actionType])throw Error("Type d'action manuelle invalide.");
+  const signature=[input.source,input.sourceId,input.actionType,input.countryCode??"*"].join("|").slice(0,400);
+  const reason="Intégration proposée et approuvée par le PDG ; intervention humaine requise. Vérifier la source, la licence, le pays et les règles applicables avant toute intégration. Aucune publication ou exécution automatique.";
+  const now=new Date();
+  const [created]=await tx.insert(smartActionTasks).values({
+    source:input.source,sourceId:input.sourceId,actionType:input.actionType,title:input.title,
+    description:input.description??null,params:input.params??{},riskLevel:2,countryCode:input.countryCode??null,
+    requestedBy:input.requestedBy,validatedBy:input.requestedBy,validatedAt:now,status:"manuel_requis",
+    failureReason:reason,signature,
+  }).onConflictDoNothing({target:smartActionTasks.signature}).returning();
+  if(!created){
+    const [existing]=await tx.select().from(smartActionTasks).where(eq(smartActionTasks.signature,signature)).limit(1);
+    if(!existing)throw Error("Tâche manuelle indisponible.");
+    return existing;
+  }
+  const steps=[{step:"propose",status:"info",detail:"Découverte sourcée proposée à l'intégration."},{step:"valide",status:"ok",detail:"Décision explicite du PDG."},{step:"planifie",status:"info",detail:reason}];
+  await tx.insert(smartActionSteps).values(steps.map(step=>({...step,taskId:created.id,actorId:input.requestedBy})));
+  await tx.insert(smartActivityLog).values(steps.map(step=>({action:`action_tache_${step.step}`,userId:input.requestedBy,targetType:"smart_action_task",targetId:created.id,result:step.status,proposedDecision:step.detail,humanValidation:true,validatedBy:input.requestedBy})));
+  return created;
+}
+
 /**
  * Le PDG valide : la tâche est planifiée puis exécutée. C'est ici que la
  * validation cesse d'être décorative.
@@ -571,6 +599,20 @@ export async function closeActionTask(
   actorId: number,
   note?: string,
 ) {
+  const [task]=await db.select({source:smartActionTasks.source}).from(smartActionTasks).where(eq(smartActionTasks.id,id)).limit(1);
+  if(task?.source==="connaissance"){
+    return db.transaction(async tx=>{
+      const [row]=await tx.select().from(smartActionTasks).where(eq(smartActionTasks.id,id)).for("update");
+      if(!row||row.status==="termine"||row.status==="rejete")throw Error("Cette action est déjà clôturée ou indisponible.");
+      if(decision==="termine"&&(row.status!=="manuel_requis"||!note?.trim()||note.trim().length<15||note==="Réalisée manuellement par la direction."))
+        throw Error("Indiquez le travail réellement réalisé et sa preuve avant de déclarer cette action terminée.");
+      const at=new Date(),detail=note?.trim()??"Écartée par le PDG.";
+      await tx.update(smartActionTasks).set({status:decision,finishedAt:at,updatedAt:at,verifiedAt:null}).where(eq(smartActionTasks.id,id));
+      await tx.insert(smartActionSteps).values({taskId:id,step:decision==="termine"?"termine":"propose",status:"info",detail,actorId});
+      await tx.insert(smartActivityLog).values({action:`action_tache_${decision}`,userId:actorId,targetType:"smart_action_task",targetId:id,result:"info",proposedDecision:detail,humanValidation:true,validatedBy:actorId});
+      return {ok:true};
+    });
+  }
   const now = new Date();
   await db
     .update(smartActionTasks)

@@ -262,6 +262,10 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
 
 /* Mobile : trois vraies colonnes dans la recherche. Les deux commandes
    gardent leur zone tactile, le texte seul s'enroule lorsque nécessaire. */
+/* Le store React retire le lanceur de recherche dès que le flottant est
+   monté. Cette garde de rendu couvre également le premier commit concurrent
+   (avant même la souscription du store) : aucun doublon visible ni accessible. */
+:root:has([data-assistant-flottant]) .mka-home-assistant-launcher {display:none!important;}
 .mka-marketplace-home { width:100%; min-width:0; max-width:100%; }
 .mka-home-desktop-header { padding-top: var(--mka-layout-safe-top, 0px); }
 .mka-home-desktop-spacer { height: calc(117px + var(--mka-layout-safe-top, 0px)); }
@@ -269,6 +273,8 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
   .mka-marketplace-home .mka-home-search-sticky { padding-inline:12px; }
   .mka-home-search-panel { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:6px; padding:6px 8px; }
   .mka-home-search-panel:has(> .mka-home-assistant-launcher) { grid-template-columns:minmax(0,1fr) 44px 44px; }
+  :root:has([data-assistant-flottant]) .mka-home-search-panel { grid-template-columns:minmax(0,1fr) 44px; }
+
   .mka-home-search-panel > a { min-width:0; gap:6px; overflow-wrap:anywhere; }
   .mka-home-search-panel > span, .mka-home-assistant-launcher { width:44px; min-width:0; }
   .mka-home-search-icon { width:36px; height:36px; }

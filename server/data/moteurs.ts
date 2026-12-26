@@ -102,10 +102,10 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 505;
+export const MANQUES_TOTAL = 507;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
-  "dependance_non_declaree": 103,
+  "dependance_non_declaree": 105,
   "dependance_sans_preuve": 53,
   "sans_logique_serveur": 9,
   "ecran_sans_contenu": 308,
@@ -643,7 +643,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3303
+        "ligne": 3298
       }
     ],
     "routes": [
@@ -758,8 +758,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 639,
-        "mots": 2717
+        "textes": 623,
+        "mots": 2636
       },
       {
         "fichier": "client/src/pages/VenteCamions.tsx",
@@ -1360,8 +1360,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1941,
-    "mots": 7413,
+    "textes": 1925,
+    "mots": 7332,
     "battement": "sonde",
     "manques": [
       {
@@ -1479,7 +1479,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/mkapms-officiel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3303
+        "ligne": 3298
       }
     ],
     "routes": [
@@ -1495,8 +1495,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 639,
-        "mots": 2717
+        "textes": 623,
+        "mots": 2636
       },
       {
         "fichier": "client/src/pages/VenteMKAPMS.tsx",
@@ -1517,8 +1517,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 728,
-    "mots": 3016,
+    "textes": 712,
+    "mots": 2935,
     "battement": "sonde",
     "manques": [
       {
@@ -1632,7 +1632,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/particulier/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3303
+        "ligne": 3298
       }
     ],
     "routes": [
@@ -1648,8 +1648,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 639,
-        "mots": 2717
+        "textes": 623,
+        "mots": 2636
       },
       {
         "fichier": "client/src/pages/VenteParticulier.tsx",
@@ -1670,8 +1670,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 728,
-    "mots": 3016,
+    "textes": 712,
+    "mots": 2935,
     "battement": "sonde",
     "manques": [
       {
@@ -1785,7 +1785,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/professionnel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3303
+        "ligne": 3298
       }
     ],
     "routes": [
@@ -1801,8 +1801,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 148,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 639,
-        "mots": 2717
+        "textes": 623,
+        "mots": 2636
       },
       {
         "fichier": "client/src/pages/VentePro.tsx",
@@ -1823,8 +1823,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 728,
-    "mots": 3016,
+    "textes": 712,
+    "mots": 2935,
     "battement": "sonde",
     "manques": [
       {
@@ -5689,7 +5689,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "knowledgeEngine"
     ],
-    "fichiersServeur": 10,
+    "fichiersServeur": 13,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -5740,11 +5740,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/admin/connaissance"
         ],
-        "cliquables": 10,
+        "cliquables": 25,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 68,
-        "mots": 393
+        "textes": 145,
+        "mots": 628
       }
     ],
     "ecransHotes": [],
@@ -5753,6 +5753,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connaissancesAVerifier",
       "couvertureManquante",
       "deciderDecouverte",
+      "deciderDecouvertes",
       "declarerSource",
       "decouvertes",
       "decouvertesStats",
@@ -5779,10 +5780,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "ake_watch_runs"
     ],
     "acces": [
-      "direction"
+      "direction",
+      "pdg"
     ],
-    "textes": 68,
-    "mots": 393,
+    "textes": 145,
+    "mots": 628,
     "battement": "sonde",
     "manques": []
   },
@@ -6420,6 +6422,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "monitoring",
       "notification",
+      "payment",
       "smart",
       "support",
       "visibility"
@@ -6434,6 +6437,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "monitoring",
       "notification",
+      "payment",
       "smart",
       "support",
       "visibility"
@@ -6469,6 +6473,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "routers/admin.ts importe modules/search-alerts.ts"
+      ],
+      "payment": [
+        "routers/admin.ts importe lib/stripe.ts",
+        "routers/admin.ts importe modules/payment-admin-review.ts",
+        "routers/admin.ts importe modules/payment-review-context.ts"
       ],
       "smart": [
         "central-engines/index.ts importe smart-engine/services/connectors.ts",
@@ -6929,14 +6938,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "myEnrollments",
       "myOrders",
       "mySales",
+      "notifyPendingPayment",
       "overview",
       "paymentDetail",
+      "paymentProviderCheck",
       "paymentsList",
       "paymentsStats",
       "promoList",
       "pubRequestDetail",
       "pubRequestsList",
       "reactivateUser",
+      "recordPaymentReview",
       "relancerPaiement",
       "removeEntity",
       "requestUserDeletion",
@@ -7127,6 +7139,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "notification — routers/admin.ts importe modules/search-alerts.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "payment — routers/admin.ts importe lib/stripe.ts"
       },
       {
         "genre": "dependance_non_declaree",
@@ -11588,8 +11604,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 28,
-        "mots": 166
+        "textes": 29,
+        "mots": 179
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11875,8 +11891,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 95,
-    "mots": 388,
+    "textes": 96,
+    "mots": 401,
     "battement": "sonde",
     "manques": [
       {
@@ -12647,7 +12663,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependants": [
       "avis_reputation",
       "intelligences",
-      "livraison_vehicule"
+      "livraison_vehicule",
+      "payment"
     ],
     "evenementsPublies": [],
     "evenementsConsommes": [],
@@ -16218,6 +16235,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "etatDeclare": "staging",
     "dossiers": [
       "payment-engine",
+      "modules/payment-admin-review.ts",
+      "modules/payment-review-context.ts",
       "ia-commerce",
       "modules/annonce-assistance-ia.ts",
       "modules/annonce-assistance-rejeu.ts",
@@ -16245,7 +16264,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "abonnements",
       "badges"
     ],
-    "fichiersServeur": 31,
+    "fichiersServeur": 33,
     "dependancesDeclarees": [
       "achat",
       "core",
@@ -16265,6 +16284,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country",
       "event_bus",
       "intelligences",
+      "livraison",
       "livraison_vehicule",
       "order_engine",
       "payment_orchestrator",
@@ -16279,6 +16299,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country",
       "event_bus",
       "intelligences",
+      "livraison",
       "livraison_vehicule",
       "order_engine",
       "payment_orchestrator",
@@ -16295,6 +16316,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/PaiementVehicule.tsx appelle trpc.reservations"
       ],
       "cartegrise": [
+        "modules/payment-review-context.ts importe modules/cartegrise.ts",
         "stripeWebhook.ts importe modules/cartegrise.ts"
       ],
       "core": [
@@ -16315,10 +16337,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "modules/annonce-assistance-ia.ts importe intelligences/fonctions.ts",
         "modules/annonce-assistance-ia.ts importe intelligences/provider.ts"
       ],
+      "livraison": [
+        "modules/payment-review-context.ts importe modules/livraison.ts"
+      ],
       "livraison_vehicule": [
         "client/src/pages/PaiementVehicule.tsx appelle trpc.livraisonVehicule"
       ],
       "order_engine": [
+        "modules/payment-review-context.ts importe order-engine/schema.ts",
         "stripeWebhook.ts importe order-engine/service.ts"
       ],
       "payment_orchestrator": [
@@ -16349,6 +16375,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "comptabilite",
       "continuous_test",
       "controle_technique",
+      "core",
       "depannage",
       "finance",
       "financial_intelligence",
@@ -16503,11 +16530,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-paiements"
         ],
-        "cliquables": 24,
+        "cliquables": 32,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 86,
-        "mots": 346
+        "textes": 118,
+        "mots": 533
       },
       {
         "fichier": "client/src/pages/superadmin/AdminTarifsIA.tsx",
@@ -16712,8 +16739,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 282,
-    "mots": 1279,
+    "textes": 314,
+    "mots": 1466,
     "battement": "sonde",
     "manques": [
       {
@@ -16722,11 +16749,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "dependance_non_declaree",
-        "detail": "cartegrise — stripeWebhook.ts importe modules/cartegrise.ts"
+        "detail": "cartegrise — modules/payment-review-context.ts importe modules/cartegrise.ts"
       },
       {
         "genre": "dependance_non_declaree",
-        "detail": "order_engine — stripeWebhook.ts importe order-engine/service.ts"
+        "detail": "livraison — modules/payment-review-context.ts importe modules/livraison.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "order_engine — modules/payment-review-context.ts importe order-engine/schema.ts"
       }
     ]
   },
@@ -21070,7 +21101,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "redirectionEngine"
     ],
-    "fichiersServeur": 7,
+    "fichiersServeur": 8,
     "dependancesDeclarees": [
       "core",
       "identity",
@@ -21138,11 +21169,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/redirection-engine"
         ],
-        "cliquables": 7,
+        "cliquables": 10,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 60,
-        "mots": 336
+        "textes": 67,
+        "mots": 395
       }
     ],
     "ecransHotes": [
@@ -21274,8 +21305,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 60,
-    "mots": 336,
+    "textes": 67,
+    "mots": 395,
     "battement": "contrat",
     "manques": []
   },
@@ -22696,22 +22727,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/admin/actions"
         ],
-        "cliquables": 8,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 61,
-        "mots": 275
+        "textes": 75,
+        "mots": 324
       },
       {
         "fichier": "client/src/pages/SmartEngine/ControlCenter.tsx",
         "routes": [
           "/superadmin/smart-engine"
         ],
-        "cliquables": 69,
+        "cliquables": 76,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 317,
-        "mots": 1566
+        "textes": 331,
+        "mots": 1637
       }
     ],
     "ecransHotes": [
@@ -22793,6 +22824,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "devLearningReviewAll",
       "devLearningScan",
       "devLearningStats",
+      "devLearningWatchSelected",
       "enginesOverview",
       "evolutionProposals",
       "evolutionStats",
@@ -22886,8 +22918,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 378,
-    "mots": 1841,
+    "textes": 406,
+    "mots": 1961,
     "battement": "contrat",
     "manques": [
       {

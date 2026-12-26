@@ -1,12 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { useScopedRead } from "../lib/useScopedRead";
-import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
+import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, ROLE_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
 import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, Instagram, Youtube, Linkedin, Users, Car, Wrench, FileText, Wallet, CreditCard, CalendarDays, BadgeCheck, Shield, CircleAlert } from "lucide-react";
-import { DashboardHero, DashboardTabs, DashboardMetricsHeader, MetricTile, type AdminDashboardTab, type DashboardTone } from "../components/admin/AdminDashboardUI";
+import { DashboardHero, DashboardTabs, DashboardMetricsHeader, DashboardSectionNavigation, useAdminSectionItems, MetricTile, type AdminDashboardTab, type DashboardTone } from "../components/admin/AdminDashboardUI";
 import CommandDemo from "./CommandDemo";
 import HomeAdAdministration from "../components/HomeAdAdministration";
 import { HOME_AD_PLACEMENTS, matchesHomeAdPlacement, safeBannerUrl } from "@shared/home-ad-placements";
@@ -124,12 +124,52 @@ const SECTION_TABS: Record<string, AdminDashboardTab> = {
   'admin-devis-kpi': 'direction',
 };
 
+const RECENT_SECTION_IDS=new Set(["admin-comptes","admin-derniers-paiements","admin-dernieres-reservations","admin-messages-support"]);
+const PDG_SECTION_IDS=new Set(["admin-al-hudhudm","admin-auto-branchement","admin-centre-cyber-electrique-mka-p-ms","admin-moteur-de-permissions-mka-p-ms","admin-moteur-de-redirection-mka-p-ms","admin-revue-google-play-compte-de-demonstration-command","admin-systeme-intelligent-acces-rapide"]);
+const SECTION_PARENTS:Record<string,string>={"admin-devis-kpi":"admin-centre-de-performance","demandes-publicitaires":"admin-gestion-publicites"};
+const SECTION_DEFAULTS:Record<AdminDashboardTab,string|null>={backoffice:null,direction:"admin-centre-de-commandement-pdg",superadmin:"admin-centre-de-controle-des-modules"};
+function canOpenAdminSection(id:string,direction:boolean,pdg:boolean){
+  const tab=SECTION_TABS[id];
+  return !!tab&&(tab==="backoffice"||direction)&&(id!=="admin-derniers-paiements"||direction)&&(!PDG_SECTION_IDS.has(id)||pdg);
+}
+
+type RecentRead={data?:readonly unknown[];isLoading:boolean;isError:boolean;refetch:()=>void};
+const PAYMENT_TYPE_LABELS:Record<string,string>={rental_caution:"Acompte location",society_acompte:"Acompte / réservation",pro_subscription:"Abonnement professionnel",franchise_subscription:"Abonnement franchise",vehicle_boost:"Prestation / mise en avant",vehicle_purchase:"Achat véhicule"};
+const PAYMENT_STATUS_LABELS:Record<string,string>={pending:"En attente",paid:"Payé (registre)",failed:"Échoué",refunded:"Remboursé (registre)",cancelled:"Annulé"};
+const RESERVATION_TYPE_LABELS:Record<string,string>={purchase_visit:"Visite d’achat",test_drive:"Essai véhicule",rental:"Location"};
+const RESERVATION_STATUS_LABELS:Record<string,string>={pending:"En attente",accepted:"Acceptée",rejected:"Refusée",cancelled:"Annulée",completed:"Terminée"};
+const TICKET_STATUS_LABELS:Record<string,string>={ouvert:"Ouvert",en_cours:"En cours",resolu:"Résolu",ferme:"Clôturé"};
+const translated=(labels:Record<string,string>,value:string)=>labels[value]??value;
+
+/** The badge measures only the corresponding stored/listed records, never an
+ * inferred unread count or a total above the server's list limit. */
+function BackofficeDisclosure({id,title,description,read,count,unit,warning=false,hash,navigationKey,children}:{
+  id:string;title:string;description:string;read:RecentRead;count?:number;unit:string;warning?:boolean;hash:string;navigationKey:string;children:ReactNode;
+}){
+  const [open,setOpen]=useState(hash==="#"+id);
+  useEffect(()=>{if(hash==="#"+id)setOpen(true)},[hash,navigationKey,id]);
+  const ready=!read.isLoading&&!read.isError&&Array.isArray(read.data);
+  const number=ready?(count??read.data!.length):undefined;
+  const badge=read.isLoading?"…":read.isError?"!":number===undefined?"—":number.toLocaleString("fr-FR");
+  const status=read.isLoading?"Chargement":read.isError?"Indisponible":number===undefined?"Non vérifié":number.toLocaleString("fr-FR")+" "+unit;
+  return <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+    <h2 className="m-0"><button type="button" data-admin-disclosure-toggle aria-expanded={open} aria-controls={id+"-liste"} onClick={()=>setOpen(v=>!v)} className="w-full flex items-center gap-3 p-3 md:p-4 text-left hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-sky-700">
+      <span className="min-w-0 flex-1"><span className="block font-bold text-sm md:text-base text-slate-900">{title}</span><span className="block text-xs font-normal text-slate-500 mt-1">{description}</span></span>
+      <span className="flex flex-col items-center shrink-0" aria-label={status}><span data-admin-count className={"inline-flex min-w-8 h-8 items-center justify-center rounded-full px-2 text-sm font-bold "+(number!==undefined?(warning&&number>0?"bg-amber-100 text-amber-900":"bg-slate-900 text-white"):"bg-slate-100 text-slate-600")}>{badge}</span><span className="text-[10px] font-medium text-slate-500 mt-1">{ready?unit:status}</span></span>
+      <ChevronDown size={19} aria-hidden="true" className={"shrink-0 text-slate-600 transition-transform "+(open?"rotate-180":"")}/>
+    </button></h2>
+    <div id={id+"-liste"} hidden={!open} className="border-t border-slate-200 p-3 md:p-4">
+      {open&&(read.isLoading?<p role="status" className="text-sm text-slate-500">Chargement…</p>:read.isError?<p role="alert" className="text-sm text-red-700">Cette liste est momentanément indisponible. <button type="button" className="font-bold underline" onClick={read.refetch}>Réessayer</button></p>:!ready?<p className="text-sm text-slate-500">Liste non vérifiée.</p>:children)}
+    </div>
+  </div>;
+}
+
 export default function Admin() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const enabled = !!user && isAdmin(user.role);
   const direction = !!user && isDirection(user.role);
   const pdg = user?.role === "super_admin";
-  const { hash } = useLocation();
+  const { hash, key: navigationKey } = useLocation();
 
   const readUtils=trpc.useUtils();
   const stats=useScopedRead(enabled,"admin-global-stats:"+user?.role,signal=>readUtils.client.admin.stats.query(undefined,{signal}));
@@ -144,10 +184,10 @@ export default function Admin() {
   const garagesPending = trpc.admin.garagesPending.useQuery(undefined, { enabled });
   const kycPending = trpc.admin.kycPending.useQuery(undefined, { enabled });
   const payments=useScopedRead(direction,"admin-payments",signal=>readUtils.client.admin.paymentsList.query({limit:20},{signal}));
-  const reservations = trpc.admin.reservationsList.useQuery({ limit: 20 }, { enabled });
+  const reservations=useScopedRead(enabled,"admin-recent-reservations",signal=>readUtils.client.admin.reservationsList.query({limit:20},{signal}));
   const staffList = trpc.admin.staffList.useQuery(undefined, { enabled: direction });
   const promoList = trpc.admin.promoList.useQuery(undefined, { enabled });
-  const usersList = trpc.admin.usersList.useQuery({ limit: 30, offset: 0 }, { enabled });
+  const usersList=useScopedRead(enabled,"admin-recent-users",signal=>readUtils.client.admin.usersList.query({limit:30,offset:0},{signal}));
   const deletionRequests = trpc.admin.deletionRequests.useQuery(undefined, { enabled });
   const auditLog = trpc.admin.auditLog.useQuery({ limit: 50 }, { enabled: direction });
   const modulesList = trpc.modules.list.useQuery(undefined, { enabled: direction });
@@ -170,7 +210,7 @@ export default function Admin() {
   const createStaff = trpc.admin.createStaff.useMutation({
     onSuccess: () => { utils.admin.staffList.invalidate(); setStaff({ email: "", name: "", password: "", role: "employee" }); },
   });
-  const deleteUser = trpc.admin.deleteUser.useMutation({ onSuccess: () => utils.admin.staffList.invalidate() });
+  const deleteUser = trpc.admin.deleteUser.useMutation({ onSuccess: () => { utils.admin.staffList.invalidate(); usersList.refetch(); stats.refetch(); } });
   const createPromo = trpc.admin.createPromo.useMutation({
     onSuccess: () => { utils.admin.promoList.invalidate(); setPromo({ code: "", type: "pourcentage", value: 10 }); },
   });
@@ -179,7 +219,7 @@ export default function Admin() {
   const certify = trpc.admin.certifyVehicle.useMutation({ onSuccess: () => utils.admin.annoncesPending.invalidate() });
   const requestDeletion = trpc.admin.requestUserDeletion.useMutation({ onSuccess: () => utils.admin.deletionRequests.invalidate() });
   const decideDeletion = trpc.admin.decideDeletion.useMutation({
-    onSuccess: () => { utils.admin.deletionRequests.invalidate(); utils.admin.usersList.invalidate(); },
+    onSuccess: () => { utils.admin.deletionRequests.invalidate(); utils.admin.usersList.invalidate(); usersList.refetch(); stats.refetch(); },
   });
   const setModuleStatus = trpc.modules.setStatus.useMutation({ onSuccess: () => utils.modules.list.invalidate() });
   const updateModule = trpc.modules.update.useMutation({ onSuccess: () => utils.modules.list.invalidate() });
@@ -210,7 +250,7 @@ export default function Admin() {
   const mediaList = trpc.media.list.useQuery(undefined, { enabled });
   const apiKeys = trpc.partnerApi.list.useQuery(undefined, { enabled });
   // Messagerie support / contact plateforme
-  const ticketsListQ = trpc.admin.ticketsList.useQuery(undefined, { enabled });
+  const ticketsListQ=useScopedRead(enabled,"admin-support-tickets",signal=>readUtils.client.admin.ticketsList.query(undefined,{signal}));
   // Lavage / Karting / Formation (masqués au public) + carte plateforme
   const lavageStationsQ = trpc.lavage.listStations.useQuery(undefined, { enabled });
   const kartingCentersQ = trpc.karting.listCenters.useQuery(undefined, { enabled });
@@ -257,8 +297,8 @@ export default function Admin() {
   const createKartingEvent = trpc.karting.createEvent.useMutation({ onSuccess: () => { utils.karting.listEvents.invalidate(); setKartingEvent({ titre: "", type: "evenement", dateEvent: "" }); } });
   const createFormation = trpc.formation.create.useMutation({ onSuccess: () => { utils.formation.list.invalidate(); setFormation({ titre: "", categorie: "garage", certifiante: false, active: false }); } });
   const setFormationActive = trpc.formation.setActive.useMutation({ onSuccess: () => utils.formation.list.invalidate() });
-  const respondTicket = trpc.support.respond.useMutation({ onSuccess: () => { utils.admin.ticketsList.invalidate(); setTicketReply({}); } });
-  const setTicketStatus = trpc.support.setStatus.useMutation({ onSuccess: () => utils.admin.ticketsList.invalidate() });
+  const respondTicket = trpc.support.respond.useMutation({ onSuccess: () => { utils.admin.ticketsList.invalidate(); ticketsListQ.refetch(); setTicketReply({}); } });
+  const setTicketStatus = trpc.support.setStatus.useMutation({ onSuccess: () => { utils.admin.ticketsList.invalidate(); ticketsListQ.refetch(); } });
 
   const [staff, setStaff] = useState<{ email: string; name: string; password: string; role: "employee" | "admin"; staffPosition?: PositionAttribuable }>({ email: "", name: "", password: "", role: "employee" });
   const [libelleDemoCommand, setLibelleDemoCommand] = useState("Revue Google Play — COMMAND");
@@ -290,31 +330,54 @@ export default function Admin() {
   const [kartingEvent, setKartingEvent] = useState({ titre: "", type: "evenement", dateEvent: "" });
   const [formation, setFormation] = useState({ titre: "", categorie: "garage", certifiante: false, active: false });
   const [ticketReply, setTicketReply] = useState<Record<number, string>>({});
+  useEffect(() => { setTicketReply({}); }, [token]);
   const [selectedAnnonce, setSelectedAnnonce] = useState<any>(null);
   const [editingAnnonce, setEditingAnnonce] = useState<any>(null);
   const [selectedPubRequest, setSelectedPubRequest] = useState<any>(null);
   const [refusalReason, setRefusalReason] = useState("");
   const [adminTab, setAdminTab] = useState<AdminDashboardTab>("backoffice");
-  // Conserver les liens directs historiques et rendre les nouvelles cartes
-  // accessibles dans le bon onglet sans donner accès à un rôle différent.
-  const activeTab = direction ? adminTab : "backoffice";
-  useEffect(() => {
-    const target=SECTION_TABS[hash.slice(1)];
-    if(target&&(target==="backoffice"||direction))setAdminTab(target);
-  },[direction,hash]);
-  useEffect(() => {
-    const target=SECTION_TABS[hash.slice(1)];
-    if(!enabled||target!==activeTab)return;
-    const frame=requestAnimationFrame(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:"start"}));
+  const [menuOpen,setMenuOpen]=useState(false);
+  const activeTab=direction?adminTab:"backoffice";
+  const anchor=hash.slice(1);
+  const canOpen=canOpenAdminSection(anchor,direction,pdg);
+  const selectedAnchor=canOpen&&SECTION_TABS[anchor]===activeTab?anchor:null;
+  const selectedSection=selectedAnchor?(SECTION_PARENTS[selectedAnchor]??selectedAnchor):SECTION_DEFAULTS[activeTab];
+  const overview=selectedAnchor===null;
+  const recentVisible=activeTab==="backoffice"&&(selectedSection===null||RECENT_SECTION_IDS.has(selectedSection));
+  const sectionVisible=(id:string)=>selectedSection===id||(selectedSection===null&&RECENT_SECTION_IDS.has(id));
+  const scope=activeTab+":"+user?.id+":"+user?.role;
+  const sections=useAdminSectionItems(scope);
+  const navigate=useNavigate();
+  useEffect(()=>{
+    if(canOpen)setAdminTab(SECTION_TABS[anchor]);
+  },[canOpen,anchor]);
+  useEffect(()=>{
+    if(!enabled||!selectedAnchor)return;
+    const frame=requestAnimationFrame(()=>{
+      const target=document.getElementById(selectedAnchor)??document.getElementById(selectedSection!);
+      target?.scrollIntoView({block:"start"});
+      target?.focus({preventScroll:true});
+    });
     return ()=>cancelAnimationFrame(frame);
-  },[activeTab,enabled,hash]);
+  },[activeTab,enabled,selectedAnchor,selectedSection,navigationKey]);
+  useEffect(()=>{setMenuOpen(false)},[scope,token]);
   function selectTab(tab:AdminDashboardTab){
     if(tab!=="backoffice"&&!direction)return;
+    setMenuOpen(false);
     setAdminTab(tab);
     navigate("/admin",{replace:true});
-    document.getElementById("admin-dashboard-top")?.scrollIntoView({block:"start"});
+    requestAnimationFrame(()=>document.getElementById("admin-dashboard-top")?.scrollIntoView({block:"start"}));
   }
-  const navigate = useNavigate();
+  function selectSection(id:string){
+    if(id&&!canOpenAdminSection(id,direction,pdg))return;
+    setMenuOpen(false);
+    if(!id){navigate("/admin",{replace:true});requestAnimationFrame(()=>document.getElementById("admin-dashboard-top")?.scrollIntoView({block:"start"}));return;}
+    navigate("/admin#"+id);
+  }
+  function closeSectionMenu(){
+    setMenuOpen(false);
+    requestAnimationFrame(()=>document.getElementById("admin-section-menu-toggle")?.focus());
+  }
 
   // Compte de démonstration pour une revue Google Play (COMMAND) : écran
   // statique, jamais le vrai back-office. Testé AVANT !enabled — ce compte
@@ -348,14 +411,20 @@ export default function Admin() {
       <DashboardHero title="Back-office" description="Pilotage opérationnel · Auto Plus Africa" role={pdg?"Direction / PDG":direction?"Administration / Direction":"Équipe back-office"}>
         {direction&&<button type="button" className="admin-console-role" onClick={()=>selectTab("direction")} title="Aller à l’onglet Administrateur / Directeur">Espace direction <span aria-hidden="true">→</span></button>}
       </DashboardHero>
-      <DashboardTabs active={activeTab} direction={direction} onSelect={selectTab} scope={activeTab+":"+user?.role}/>
-      <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
-      <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.l} label={c.l} value={c.v} icon={c.icon} tone={c.tone as DashboardTone} to={c.to} loading={stats.isLoading} error={stats.isError}/>)}</div>
-      <div id="admin-dashboard-content">
+      <DashboardTabs active={activeTab} direction={direction} onSelect={selectTab} scope={scope} sections={sections} onSectionSelect={selectSection} menuOpen={menuOpen} onMenuToggle={()=>menuOpen?closeSectionMenu():setMenuOpen(true)}/>
+      <div className="admin-workspace-layout">
+        <DashboardSectionNavigation scope={scope} items={sections} activeId={selectedAnchor??""} open={menuOpen} onClose={closeSectionMenu} onSelect={selectSection}/>
+        <div className="admin-workspace-main">
+          {anchor&&SECTION_TABS[anchor]&&!canOpen&&<p role="status" className="admin-workspace-notice">Cette rubrique n’est pas accessible à votre compte.</p>}
+          <div hidden={!overview} className="admin-workspace-overview">
+            <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
+            <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.l} label={c.l} value={c.v} icon={c.icon} tone={c.tone as DashboardTone} to={c.to} loading={stats.isLoading} error={stats.isError}/>)}</div>
+          </div>
+          <div id="admin-dashboard-content">
       {/* ═══════ ONGLET DIRECTION / PDG ═══════ */}
       {activeTab === "direction" && direction && (<>
       {/* Centre de commandement PDG (Parties 13 & 16) — tout en un écran */}
-      <section className="mt-8" id="admin-centre-de-commandement-pdg" data-admin-section>
+      <section className="mt-8" id="admin-centre-de-commandement-pdg" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-de-commandement-pdg")}>
         <DashboardMetricsHeader title="Centre de commandement" description="Indicateurs enregistrés, paiements en EUR et dossiers à traiter." onRefresh={dashboard.refetch} loading={dashboard.isLoading} error={dashboard.isError}/>
         {(() => {
           const eur = (v?: number) => (dashboard.data && v != null ? `${v.toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} €` : "—");
@@ -388,7 +457,7 @@ export default function Admin() {
 
       {/* VO Interne MKA.P-MS — accès équipe (PDG, Directeur/Admin, Employés) */}
       {isAdmin(user?.role) && (
-      <section className="mt-10" id="admin-vo-interne-mka-p-ms" data-admin-section>
+      <section className="mt-10" id="admin-vo-interne-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-vo-interne-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">VO Interne MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Gestion compl&egrave;te des v&eacute;hicules d'occasion de l'entreprise (16 &eacute;tapes) &mdash; acc&egrave;s r&eacute;serv&eacute; &agrave; l'&eacute;quipe.</p>
         <Link to="/vo" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -411,7 +480,7 @@ export default function Admin() {
        */}
       {/* MKA.P-MS AI — côté direction, PDG uniquement */}
       {user?.role === "super_admin" && (
-      <section className="mt-10" id="admin-al-hudhudm" data-admin-section>
+      <section className="mt-10" id="admin-al-hudhudm" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-al-hudhudm")}>
         <h2 className="text-lg font-bold text-slate-800">AL-HUDHUD·M</h2>
         <p className="text-xs text-slate-500">Vue compl&egrave;te des moteurs, commandes, r&egrave;gles, consommation et &eacute;criture de code &mdash; c&ocirc;t&eacute; direction r&eacute;serv&eacute; au PDG</p>
         <Link to="/admin/intelligences" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -432,7 +501,7 @@ export default function Admin() {
 
       {/* Centre de Commandes — PDG + Directeur (points 71-72-75) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-commandes-agent-developpeur" data-admin-section>
+      <section className="mt-10" id="admin-commandes-agent-developpeur" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-commandes-agent-developpeur")}>
         <h2 className="text-lg font-bold text-slate-800">Commandes &amp; agent d&eacute;veloppeur</h2>
         <p className="text-xs text-slate-500">Demandes en langage naturel, commandes vocales PDG, dossiers de d&eacute;veloppement</p>
         <Link to="/admin/commandes" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -450,7 +519,7 @@ export default function Admin() {
 
       {/* Registre & Contrôle des Moteurs — PDG + Directeur */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-moteurs-mka-p-ms" data-admin-section>
+      <section className="mt-10" id="admin-moteurs-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-moteurs-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Moteurs MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Registre central &mdash; tous les moteurs connect&eacute;s au moteur principal, rang&eacute;s par importance</p>
         <Link to="/admin/moteurs" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -468,7 +537,7 @@ export default function Admin() {
 
       {/* Demandes de suppression de compte — PDG + Directeur */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-demandes-de-suppression" data-admin-section>
+      <section className="mt-10" id="admin-demandes-de-suppression" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-demandes-de-suppression")}>
         <h2 className="text-lg font-bold text-slate-800">Demandes de suppression</h2>
         <p className="text-xs text-slate-500">Demandes re&ccedil;ues du formulaire public &mdash; identit&eacute; &agrave; v&eacute;rifier avant toute suppression</p>
         <Link to="/admin/demandes-suppression" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -486,7 +555,7 @@ export default function Admin() {
 
       {/* Réputation & Avis — PDG + Directeur (point 55) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-reputation-avis" data-admin-section>
+      <section className="mt-10" id="admin-reputation-avis" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-reputation-avis")}>
         <h2 className="text-lg font-bold text-slate-800">R&eacute;putation &amp; Avis</h2>
         <p className="text-xs text-slate-500">Global, pays, services, professionnels, avis MKA.P-MS et Google s&eacute;par&eacute;s, signalements, tendances</p>
         <Link to="/admin/reputation" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -504,7 +573,7 @@ export default function Admin() {
 
       {/* Centre d'Actions — PDG + Directeur (point 70) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-centre-d-actions" data-admin-section>
+      <section className="mt-10" id="admin-centre-d-actions" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-d-actions")}>
         <h2 className="text-lg font-bold text-slate-800">Centre d&apos;Actions</h2>
         <p className="text-xs text-slate-500">&Agrave; valider, en cours, termin&eacute;, &eacute;checs, suggestions Intelligence, connaissances, opportunit&eacute;s, alertes</p>
         <Link to="/admin/actions" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -522,7 +591,7 @@ export default function Admin() {
 
       {/* Mémoire automobile — PDG + Directeur (points 60-63, 83, 87) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-memoire-automobile" data-admin-section>
+      <section className="mt-10" id="admin-memoire-automobile" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-memoire-automobile")}>
         <h2 className="text-lg font-bold text-slate-800">M&eacute;moire automobile</h2>
         <p className="text-xs text-slate-500">Connaissances reli&eacute;es, sources autoris&eacute;es, d&eacute;couvertes en attente de d&eacute;cision, couverture par domaine</p>
         <Link to="/admin/connaissance" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -540,7 +609,7 @@ export default function Admin() {
 
       {/* Règles par pays — PDG + Directeur (point 66) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-regles-par-pays" data-admin-section>
+      <section className="mt-10" id="admin-regles-par-pays" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-regles-par-pays")}>
         <h2 className="text-lg font-bold text-slate-800">R&egrave;gles par pays</h2>
         <p className="text-xs text-slate-500">Couverture r&eacute;glementaire par juridiction, r&egrave;gles confirm&eacute;es, actions bloqu&eacute;es</p>
         <Link to="/admin/regles-pays" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -558,7 +627,7 @@ export default function Admin() {
 
       {/* Centre de Résilience — PDG + Directeur (points 73-74-76-77-78) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-resilience-garde-fous" data-admin-section>
+      <section className="mt-10" id="admin-resilience-garde-fous" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-resilience-garde-fous")}>
         <h2 className="text-lg font-bold text-slate-800">R&eacute;silience &amp; garde-fous</h2>
         <p className="text-xs text-slate-500">Ouverture au public, actions critiques, passage avant production, auto-r&eacute;paration, le&ccedil;ons</p>
         <Link to="/admin/resilience" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -576,7 +645,7 @@ export default function Admin() {
 
       {/* Fournisseurs, coûts & supervision — PDG + Directeur (points 84-90) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-fournisseurs-couts-supervision" data-admin-section>
+      <section className="mt-10" id="admin-fournisseurs-couts-supervision" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-fournisseurs-couts-supervision")}>
         <h2 className="text-lg font-bold text-slate-800">Fournisseurs, co&ucirc;ts &amp; supervision</h2>
         <p className="text-xs text-slate-500">Changer de fournisseur sans reconstruire, co&ucirc;t r&eacute;el de chaque automatisation, sauvegarde de la m&eacute;moire, &eacute;tat de tous les moteurs</p>
         <Link to="/admin/ia-couts" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -594,7 +663,7 @@ export default function Admin() {
 
       {/* Audit d'activation général — PDG + Directeur (point 91) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-audit-d-activation-general" data-admin-section>
+      <section className="mt-10" id="admin-audit-d-activation-general" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-audit-d-activation-general")}>
         <h2 className="text-lg font-bold text-slate-800">Audit d&apos;activation g&eacute;n&eacute;ral</h2>
         <p className="text-xs text-slate-500">Domaine par domaine : existe, connect&eacute;, activ&eacute;, accessible, test&eacute;, utilis&eacute; r&eacute;ellement &mdash; avec le motif exact de chaque manque</p>
         <Link to="/admin/audit-activation" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -612,7 +681,7 @@ export default function Admin() {
 
       {/* Indexation & visibilité Google — PDG + Directeur (points 92 à 101) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-indexation-visibilite-google" data-admin-section>
+      <section className="mt-10" id="admin-indexation-visibilite-google" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-indexation-visibilite-google")}>
         <h2 className="text-lg font-bold text-slate-800">Indexation &amp; visibilit&eacute; Google</h2>
         <p className="text-xs text-slate-500">URL par URL : statut HTTP, robots, canonique, sitemap, contenu, donn&eacute;es structur&eacute;es &mdash; et la cause exacte de chaque page non index&eacute;e</p>
         <Link to="/admin/indexation" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -630,7 +699,7 @@ export default function Admin() {
 
       {/* Produits Google & Merchant — PDG + Directeur (points 94 à 97) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-produits-google-merchant" data-admin-section>
+      <section className="mt-10" id="admin-produits-google-merchant" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-produits-google-merchant")}>
         <h2 className="text-lg font-bold text-slate-800">Produits Google &amp; Merchant</h2>
         <p className="text-xs text-slate-500">Deux tuyaux s&eacute;par&eacute;s : les pi&egrave;ces se vendent comme des produits, les v&eacute;hicules s&apos;annoncent &mdash; envoy&eacute; &ne; approuv&eacute; &ne; visible</p>
         <Link to="/admin/produits-google" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -648,7 +717,7 @@ export default function Admin() {
 
       {/* Bus d'événements central — PDG + Directeur (points 104-107) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-bus-d-evenements" data-admin-section>
+      <section className="mt-10" id="admin-bus-d-evenements" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-bus-d-evenements")}>
         <h2 className="text-lg font-bold text-slate-800">Bus d&apos;&eacute;v&eacute;nements</h2>
         <p className="text-xs text-slate-500">Ce qui circule entre les moteurs &mdash; publi&eacute; n&apos;est pas remis</p>
         <Link to="/admin/bus-evenements" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -666,7 +735,7 @@ export default function Admin() {
 
       {/* Contrôle continu (points 108-113) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-controle-continu" data-admin-section>
+      <section className="mt-10" id="admin-controle-continu" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-controle-continu")}>
         <h2 className="text-lg font-bold text-slate-800">Contr&ocirc;le continu</h2>
         <p className="text-xs text-slate-500">Ce qui est r&eacute;ellement v&eacute;rifi&eacute; &mdash; un pr&eacute;requis manquant n&apos;est jamais un test r&eacute;ussi</p>
         <Link to="/admin/controle-continu" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -684,7 +753,7 @@ export default function Admin() {
 
       {/* Auto-branchement des cliquables */}
       {user?.role === "super_admin" && (
-      <section className="mt-10" id="admin-auto-branchement" data-admin-section>
+      <section className="mt-10" id="admin-auto-branchement" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-auto-branchement")}>
         <h2 className="text-lg font-bold text-slate-800">Auto-branchement</h2>
         <p className="text-xs text-slate-500">Tous les cliquables de tous les &eacute;crans &mdash; sans action, destinations inexistantes, propositions</p>
         <Link to="/admin/auto-branchement" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -702,7 +771,7 @@ export default function Admin() {
 
       {/* Completion Center (points 119-121) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-completion-center" data-admin-section>
+      <section className="mt-10" id="admin-completion-center" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-completion-center")}>
         <h2 className="text-lg font-bold text-slate-800">Completion Center</h2>
         <p className="text-xs text-slate-500">Qu&apos;est-ce qui reste &agrave; faire ? Domaine par domaine, sur preuve et jamais sur estimation</p>
         <Link to="/admin/completion" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -720,7 +789,7 @@ export default function Admin() {
 
       {/* Mémoire technique du code (points 116-118) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-memoire-technique-du-code" data-admin-section>
+      <section className="mt-10" id="admin-memoire-technique-du-code" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-memoire-technique-du-code")}>
         <h2 className="text-lg font-bold text-slate-800">M&eacute;moire technique du code</h2>
         <p className="text-xs text-slate-500">Ce qu&apos;un changement met en jeu, les angles morts, et les anomalies d&eacute;j&agrave; rencontr&eacute;es</p>
         <Link to="/admin/memoire-technique" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -738,7 +807,7 @@ export default function Admin() {
 
       {/* Système Intelligent — audit et activation réelle (points 102-103) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-systeme-intelligent-audit-activation" data-admin-section>
+      <section className="mt-10" id="admin-systeme-intelligent-audit-activation" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-systeme-intelligent-audit-activation")}>
         <h2 className="text-lg font-bold text-slate-800">Syst&egrave;me Intelligent &mdash; audit &amp; activation</h2>
         <p className="text-xs text-slate-500">Les 16 capacit&eacute;s attest&eacute;es par l&apos;usage r&eacute;el, du simple fait d&apos;observer jusqu&apos;au retour arri&egrave;re</p>
         <Link to="/admin/systeme-intelligent" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -756,7 +825,7 @@ export default function Admin() {
 
       {/* Laboratoire R&D automobile — PDG + Directeur (points 79-80-81-82) */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-laboratoire-r-d-automobile" data-admin-section>
+      <section className="mt-10" id="admin-laboratoire-r-d-automobile" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-laboratoire-r-d-automobile")}>
         <h2 className="text-lg font-bold text-slate-800">Laboratoire R&amp;D automobile</h2>
         <p className="text-xs text-slate-500">Projets industriels, cha&icirc;ne besoin &rarr; tests, navigation embarqu&eacute;e, calculateurs et droits d&apos;usage</p>
         <Link to="/admin/labo-rd" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -774,7 +843,7 @@ export default function Admin() {
 
       {/* Système Intelligent MKA.P-MS — visible PDG + Directeur/Direction */}
       {(user?.role === "super_admin" || user?.role === "admin") && (
-      <section className="mt-10" id="admin-systeme-intelligent-mka-p-ms" data-admin-section>
+      <section className="mt-10" id="admin-systeme-intelligent-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-systeme-intelligent-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Syst&egrave;me Intelligent MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Centre de contr&ocirc;le — 14 fonctionnalit&eacute;s actives en temps r&eacute;el</p>
         <Link to="/superadmin/smart-engine" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -792,7 +861,7 @@ export default function Admin() {
 
       {/* Centre Cyber-Électrique / Frontier OS — portail PDG, sous le Système Intelligent. Le câble de la Boutique y est relié. */}
       {user?.role === "super_admin" && (
-      <section className="mt-6" id="admin-centre-cyber-electrique-mka-p-ms" data-admin-section>
+      <section className="mt-6" id="admin-centre-cyber-electrique-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-cyber-electrique-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Centre Cyber-&Eacute;lectrique MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Frontier OS &mdash; contr&ocirc;le, s&eacute;curit&eacute;, r&eacute;paration et pilotage entre plateformes (simulation, acc&egrave;s PDG)</p>
         <Link to="/admin/centre-cyber-electrique" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -810,7 +879,7 @@ export default function Admin() {
 
       {/* Moteur de Permissions MKA.P-MS — accès PDG uniquement */}
       {user?.role === "super_admin" && (
-      <section className="mt-6" id="admin-moteur-de-permissions-mka-p-ms" data-admin-section>
+      <section className="mt-6" id="admin-moteur-de-permissions-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-moteur-de-permissions-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Moteur de Permissions MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Centre de contr&ocirc;le — journal de s&eacute;curit&eacute;, acc&egrave;s refus&eacute;s, acc&egrave;s temporaires</p>
         <Link to="/superadmin/permission-engine" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -828,7 +897,7 @@ export default function Admin() {
 
       {/* Moteur de Redirection MKA.P-MS — accès PDG uniquement */}
       {user?.role === "super_admin" && (
-      <section className="mt-6" id="admin-moteur-de-redirection-mka-p-ms" data-admin-section>
+      <section className="mt-6" id="admin-moteur-de-redirection-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-moteur-de-redirection-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Moteur de Redirection MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Centre de contr&ocirc;le — redirections centralis&eacute;es (boutons, services, routes)</p>
         <Link to="/superadmin/redirection-engine" className="mt-3 flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition group">
@@ -845,7 +914,7 @@ export default function Admin() {
       )}
 
       {/* Modules & Services — accès rapide */}
-      <section className="mt-10" id="admin-modules-services" data-admin-section>
+      <section className="mt-10" id="admin-modules-services" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-modules-services")}>
         <h2 className="text-lg font-bold text-slate-800">Modules & Services</h2>
         <p className="text-xs text-slate-500">Acc&egrave;s rapide aux modules de la plateforme</p>
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-5">
@@ -875,25 +944,25 @@ export default function Admin() {
       </section>
 
       {/* Partie 22 — Centre de performance (KPI par univers) */}
-      <section className="mt-10" id="admin-centre-de-performance" data-admin-section>
+      <section className="mt-10" id="admin-centre-de-performance" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-de-performance")}>
         <h2 className="text-lg font-bold text-slate-800">Centre de performance <span className="text-xs font-normal text-gold-dark">(KPI par univers)</span></h2>
         <p className="text-xs text-slate-500">Tout mesurer en un écran : vente, garage, location, pièces, livraison, Afrique.</p>
-        {kpis.data && (
-          <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-3">
+            {kpis.data&&
             <div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Vente</div>
               <div className="mt-1 text-xs text-slate-600">Vendus : <b>{kpis.data.vente.vendus}</b> / {kpis.data.vente.total}</div>
               <div className="text-xs text-slate-600">Part d’annonces vendues : <b>{kpis.data.vente.tauxConversion}%</b></div>
               <div className="text-xs text-slate-600">Prix moyen affiché EUR : <b>{kpis.data.vente.panierMoyen} €</b></div>
               
-            </div>
-            <div id="admin-devis-kpi" className="card p-3 scroll-mt-48">
+            </div>}
+            <div id="admin-devis-kpi" data-admin-menu-alias data-admin-label="Indicateurs devis" tabIndex={-1} className="card p-3 scroll-mt-48">
               <div className="text-sm font-bold text-slate-800">Garage</div>
-              <div className="mt-1 text-xs text-slate-600">Devis créés : <b>{kpis.data.garage.devisCrees}</b></div>
+              {kpis.data?<><div className="mt-1 text-xs text-slate-600">Devis créés : <b>{kpis.data.garage.devisCrees}</b></div>
               <div className="text-xs text-slate-600">Acceptés : <b>{kpis.data.garage.devisAcceptes}</b></div>
-              <div className="text-xs text-slate-600">Taux acceptation : <b>{kpis.data.garage.tauxAcceptation}%</b></div>
+              <div className="text-xs text-slate-600">Taux acceptation : <b>{kpis.data.garage.tauxAcceptation}%</b></div></>:<p className="text-sm text-slate-500">{kpis.isLoading?"Chargement des indicateurs…":kpis.isError?"Indicateurs momentanément indisponibles.":"Indicateurs non vérifiés."}</p>}
             </div>
-            <div className="card p-3">
+            {kpis.data&&<><div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Location</div>
               <div className="mt-1 text-xs text-slate-600">Réservations : <b>{kpis.data.location.reservations}</b></div>
             </div>
@@ -912,9 +981,8 @@ export default function Admin() {
               <div className="text-sm font-bold text-slate-800">Import Africa+</div>
               <div className="mt-1 text-xs text-slate-600">Importations : <b>{kpis.data.afrique.importations}</b></div>
               <div className="text-xs text-slate-600">Top pays : {kpis.data.afrique.paysActifs.map((p) => `${p.pays} (${p.c})`).join(", ") || "—"}</div>
-            </div>
+            </div></>}
           </div>
-        )}
       </section>
 
       </>)}
@@ -922,7 +990,7 @@ export default function Admin() {
       {/* ═══════ ONGLET BACK-OFFICE ═══════ */}
       {activeTab === "backoffice" && (<>
       {/* Centre de litiges (Partie 8) */}
-      <section className="mt-10" id="admin-centre-de-litiges" data-admin-section>
+      <section className="mt-10" id="admin-centre-de-litiges" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-de-litiges")}>
         <h2 className="text-lg font-bold text-slate-800">Centre de litiges</h2>
         <p className="text-xs text-slate-500">Ouverture → preuves → analyse → décision (remboursement ou clôture).</p>
         <div className="mt-3 space-y-2">
@@ -946,7 +1014,7 @@ export default function Admin() {
       </section>
 
       {/* Annonces à valider */}
-      <section className="mt-10" id="admin-annonces-a-valider" data-admin-section>
+      <section className="mt-10" id="admin-annonces-a-valider" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-annonces-a-valider")}>
         <h2 className="text-lg font-bold text-slate-800">Annonces à valider</h2>
         <div className="mt-3 space-y-2">
           {annoncesPending.data?.map((a) => (
@@ -966,7 +1034,7 @@ export default function Admin() {
       </section>
 
       {/* ── Gestion complète des annonces ── */}
-      <section id="gestion-annonces" className="mt-10 scroll-mt-24" data-admin-section>
+      <section id="gestion-annonces" className="mt-10 scroll-mt-24" data-admin-section tabIndex={-1} hidden={!sectionVisible("gestion-annonces")}>
         <h2 className="text-lg font-bold text-slate-800">Gestion des annonces <span className="text-xs font-normal text-gold-dark">({annoncesAll.data?.total ?? 0} annonces)</span></h2>
         <div className="mt-2 flex gap-2">
           <button onClick={() => setAnnoncesFilter(undefined)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${!annoncesFilter ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Toutes</button>
@@ -1017,7 +1085,7 @@ export default function Admin() {
       </section>
 
       {/* Garages à valider */}
-      <section id="garages-a-valider" className="mt-10" data-admin-section>
+      <section id="garages-a-valider" className="mt-10" data-admin-section tabIndex={-1} hidden={!sectionVisible("garages-a-valider")}>
         <h2 className="text-lg font-bold text-slate-800">Garages à valider</h2>
         <div className="mt-3 space-y-2">
           {garagesPending.data?.map((g) => (
@@ -1034,7 +1102,7 @@ export default function Admin() {
       </section>
 
       {/* Documents à vérifier (KYC) */}
-      <section className="mt-10" id="admin-documents-a-verifier-siret-kbis-rib-identite" data-admin-section>
+      <section className="mt-10" id="admin-documents-a-verifier-siret-kbis-rib-identite" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-documents-a-verifier-siret-kbis-rib-identite")}>
         <h2 className="text-lg font-bold text-slate-800">Documents à vérifier (SIRET / KBIS / RIB / identité)</h2>
         <div className="mt-3 space-y-2">
           {kycPending.data?.map((k) => (
@@ -1056,7 +1124,7 @@ export default function Admin() {
           une candidature soumise ne devient jamais une réservation confirmée
           sans cette décision explicite : approuver fixe un acompte réel (jamais
           un défaut inventé), refuser peut préciser un motif. */}
-      <section className="mt-10" id="admin-candidatures-de-location-flotte" data-admin-section>
+      <section className="mt-10" id="admin-candidatures-de-location-flotte" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-candidatures-de-location-flotte")}>
         <h2 className="text-lg font-bold text-slate-800">Candidatures de location flotte</h2>
         <div className="mt-3 space-y-2">
           {rentalAppsQ.data?.map((a: any) => (
@@ -1097,7 +1165,7 @@ export default function Admin() {
       {/* Candidatures payées — créer le contrat de location (server/routers/rentalContracts.ts) :
           véhicule et dates réels fixés explicitement par l'agent à cet instant,
           jamais devinés ni calculés côté client. */}
-      <section className="mt-10" id="admin-candidatures-payees-creer-le-contrat" data-admin-section>
+      <section className="mt-10" id="admin-candidatures-payees-creer-le-contrat" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-candidatures-payees-creer-le-contrat")}>
         <h2 className="text-lg font-bold text-slate-800">Candidatures payées — créer le contrat</h2>
         <div className="mt-3 space-y-2">
           {rentalAppsPaidQ.data?.map((a: any) => (
@@ -1130,13 +1198,14 @@ export default function Admin() {
         </div>
       </section>
 
-      {/* Comptes clients — Employé demande la suppression, Direction supprime directement */}
-      <section className="mt-10" id="admin-comptes" data-admin-section>
-        <h2 className="text-lg font-bold text-slate-800">Comptes</h2>
-        <div className="mt-3 space-y-1">
+      {/* Accès compacts — les listes restent les mêmes, consultables à la demande. */}
+      <div className="admin-recent-disclosures grid gap-3" hidden={!recentVisible}>
+        <section id="admin-comptes" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-comptes")} data-admin-label="Comptes">
+          <BackofficeDisclosure id="admin-comptes" title="Comptes" description="Jusqu’à 30 comptes récents" read={usersList} unit="affichés" hash={hash} navigationKey={navigationKey} key={user?.id+":"+user?.role}>
+            <div className="mt-3 space-y-1">
           {usersList.data?.map((u) => (
-            <div key={u.id} className="card flex items-center justify-between p-2 text-sm">
-              <span className="text-slate-700">{u.name} — {u.email} <span className="text-xs text-slate-400">({u.role})</span></span>
+            <div key={u.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+              <span className="min-w-0 flex-1 break-words text-slate-700"><strong>{u.name}</strong><span className="block break-all text-xs text-slate-600">{u.email}</span><span className="text-xs text-slate-500">{ROLE_LABELS[u.role]??u.role}</span></span>
               {u.role !== "super_admin" && (direction ? (
                 <button className="btn-outline !py-1 !text-xs" onClick={() => { if (confirm(`Supprimer ${u.email} ?`)) deleteUser.mutate({ userId: u.id }); }}>Supprimer</button>
               ) : (
@@ -1145,66 +1214,60 @@ export default function Admin() {
             </div>
           ))}
         </div>
+        {usersList.data?.length===0&&<p className="text-sm text-slate-500">Aucun compte dans cette liste.</p>}
         {!direction && requestDeletion.isSuccess && <p className="mt-2 text-sm text-green-600">Demande envoyée à la Direction pour approbation.</p>}
-      </section>
 
-      {/* Paiements & réservations */}
-      <div className="mt-10 grid gap-8 md:grid-cols-2">
-        {direction&&<section id="admin-derniers-paiements" data-admin-section>
-          <h2 className="text-lg font-bold text-slate-800">Derniers paiements</h2>
-          <div className="mt-3 space-y-1">
+          </BackofficeDisclosure>
+        </section>
+        {direction&&<section id="admin-derniers-paiements" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-derniers-paiements")} data-admin-label="Derniers paiements">
+          <BackofficeDisclosure id="admin-derniers-paiements" title="Derniers paiements" description="Jusqu’à 20 paiements du registre" read={payments} unit="affichés" hash={hash} navigationKey={navigationKey} key={user?.id+":"+user?.role}>
+            <div className="mt-3 space-y-1">
             {payments.data?.map((p) => (
-              <div key={p.id} className="card flex items-center justify-between p-2 text-sm">
-                <span className="text-slate-600">#{p.id} · {p.type}</span>
+              <div key={p.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+                <span className="min-w-0 flex-1 break-words text-slate-600">#{p.id} · {translated(PAYMENT_TYPE_LABELS,p.type)}</span>
                 <span className="font-semibold">{p.amount} {p.currency}</span>
-                <span className="text-xs text-slate-400">{p.status}</span>
+                <span className="text-xs text-slate-400">{translated(PAYMENT_STATUS_LABELS,p.status)}</span>
               </div>
             ))}
             {payments.data?.length === 0 && <p className="text-sm text-slate-500">Aucun paiement.</p>}
           </div>
+
+          </BackofficeDisclosure>
         </section>}
-        <section id="admin-dernieres-reservations" data-admin-section>
-          <h2 className="text-lg font-bold text-slate-800">Dernières réservations</h2>
-          <div className="mt-3 space-y-1">
+        <section id="admin-dernieres-reservations" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-dernieres-reservations")} data-admin-label="Dernières réservations">
+          <BackofficeDisclosure id="admin-dernieres-reservations" title="Dernières réservations" description="Jusqu’à 20 réservations récentes" read={reservations} unit="affichées" hash={hash} navigationKey={navigationKey} key={user?.id+":"+user?.role}>
+            <div className="mt-3 space-y-1">
             {reservations.data?.map((r) => (
-              <div key={r.id} className="card flex items-center justify-between p-2 text-sm">
-                <span className="text-slate-600">#{r.id} · {r.type}</span>
-                <span className="text-xs text-slate-400">{r.status}</span>
+              <div key={r.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+                <span className="min-w-0 flex-1 break-words text-slate-600">#{r.id} · {translated(RESERVATION_TYPE_LABELS,r.type)}</span>
+                <span className="text-xs text-slate-400">{translated(RESERVATION_STATUS_LABELS,r.status)}</span>
               </div>
             ))}
             {reservations.data?.length === 0 && <p className="text-sm text-slate-500">Aucune réservation.</p>}
           </div>
-        </section>
-      </div>
 
-      {/* Messagerie support — contact direct de la plateforme par les clients */}
-      <section className="mt-10" id="admin-messages-support" data-admin-section>
-        <h2 className="text-lg font-bold text-slate-800">
-          Messages & support
-          {ticketsListQ.data && ticketsListQ.data.filter((t) => t.status === "ouvert").length > 0 && (
-            <span className="ml-2 rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-noir">
-              {ticketsListQ.data.filter((t) => t.status === "ouvert").length} ouvert(s)
-            </span>
-          )}
-        </h2>
-        <p className="text-xs text-slate-500">Messages envoyés par les clients via le bouton « Contacter MKA.P-MS ». Répondez ici — le client est notifié.</p>
+          </BackofficeDisclosure>
+        </section>
+        <section id="admin-messages-support" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-messages-support")} data-admin-label="Messages & support">
+          <BackofficeDisclosure id="admin-messages-support" title="Messages & support" description="Tickets au statut ouvert, tous les messages accessibles" read={ticketsListQ} count={ticketsListQ.data?.filter(t=>t.status==="ouvert").length} unit="ouverts" warning hash={hash} navigationKey={navigationKey} key={user?.id+":"+user?.role}>
+            <p className="text-xs text-slate-500">Messages envoyés par les clients via le bouton « Contacter MKA.P-MS ». Répondez ici — le client est notifié.</p>
         <div className="mt-3 space-y-2">
           {ticketsListQ.data?.map((t) => (
             <div key={t.id} className="card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="min-w-0 break-words">
                   <span className="font-semibold text-slate-800">{t.sujet}</span>
-                  <span className="ml-2 text-xs text-slate-400">{t.contactNom} · {t.contactEmail}</span>
+                  <span className="block break-all text-xs text-slate-500">{t.contactNom} · {t.contactEmail}</span>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${t.status === "ouvert" ? "bg-amber-100 text-amber-700" : t.status === "resolu" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>
-                  {t.status}
+                  {translated(TICKET_STATUS_LABELS,t.status)}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{t.message}</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{t.message}</p>
               {t.response && (
                 <div className="mt-2 rounded-lg border-l-2 border-gold bg-gold-soft p-2">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gold-dark">Réponse envoyée</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-sm text-slate-700">{t.response}</p>
+                  <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-700">{t.response}</p>
                 </div>
               )}
               <form
@@ -1216,7 +1279,7 @@ export default function Admin() {
                 }}
               >
                 <input
-                  className="input flex-1"
+                  className="input min-w-0 flex-1"
                   placeholder={t.response ? "Ajouter une réponse…" : "Votre réponse au client…"}
                   value={ticketReply[t.id] ?? ""}
                   onChange={(e) => setTicketReply((s) => ({ ...s, [t.id]: e.target.value }))}
@@ -1230,7 +1293,10 @@ export default function Admin() {
           ))}
           {ticketsListQ.data?.length === 0 && <p className="text-sm text-slate-500">Aucun message pour le moment.</p>}
         </div>
-      </section>
+
+          </BackofficeDisclosure>
+        </section>
+      </div>
 
       </>)}
 
@@ -1238,7 +1304,7 @@ export default function Admin() {
       {activeTab === "direction" && direction && (
         <>
           {/* Demandes de suppression à approuver */}
-          <section className="mt-12 border-t border-slate-200 pt-8" id="admin-demandes-de-suppression-de-compte" data-admin-section>
+          <section className="mt-12 border-t border-slate-200 pt-8" id="admin-demandes-de-suppression-de-compte" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-demandes-de-suppression-de-compte")}>
             <h2 className="text-lg font-bold text-slate-800">Demandes de suppression de compte <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <div className="mt-3 space-y-1">
               {deletionRequests.data?.filter((r) => r.status === "en_attente").map((r) => (
@@ -1254,7 +1320,7 @@ export default function Admin() {
             </div>
           </section>
           {/* Équipe interne */}
-          <section className="mt-12 border-t border-slate-200 pt-8" id="admin-equipe-interne" data-admin-section>
+          <section className="mt-12 border-t border-slate-200 pt-8" id="admin-equipe-interne" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-equipe-interne")}>
             <h2 className="text-lg font-bold text-slate-800">Équipe interne <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <form
               className="mt-3 grid gap-2 md:grid-cols-6"
@@ -1295,7 +1361,7 @@ export default function Admin() {
 
           {/* Compte de démonstration COMMAND (revue Google Play Console) */}
           {pdg && (
-            <section className="mt-12 border-t border-slate-200 pt-8" id="admin-revue-google-play-compte-de-demonstration-command" data-admin-section>
+            <section className="mt-12 border-t border-slate-200 pt-8" id="admin-revue-google-play-compte-de-demonstration-command" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-revue-google-play-compte-de-demonstration-command")}>
               <h2 className="text-lg font-bold text-slate-800">Revue Google Play — compte de démonstration COMMAND <span className="text-xs font-normal text-gold-dark">(PDG)</span></h2>
               <p className="mt-1 text-xs text-slate-500">
                 Crée un compte sans droit d'administration réel (rôle « Particulier »), qui voit à la place du vrai
@@ -1336,7 +1402,7 @@ export default function Admin() {
           )}
 
           {/* Codes promo */}
-          <section className="mt-10" id="admin-codes-promotionnels" data-admin-section>
+          <section className="mt-10" id="admin-codes-promotionnels" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-codes-promotionnels")}>
             <h2 className="text-lg font-bold text-slate-800">Codes promotionnels <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <form
               className="mt-3 grid gap-2 md:grid-cols-4"
@@ -1368,7 +1434,7 @@ export default function Admin() {
           </section>
 
           {/* Traçabilité — radar Direction */}
-          <section className="mt-10" id="admin-tracabilite-journal-des-actions" data-admin-section>
+          <section className="mt-10" id="admin-tracabilite-journal-des-actions" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-tracabilite-journal-des-actions")}>
             <h2 className="text-lg font-bold text-slate-800">Traçabilité — journal des actions <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Toutes les actions des employés et de la Direction sont enregistrées.</p>
             <div className="mt-3 max-h-80 space-y-1 overflow-y-auto">
@@ -1390,7 +1456,7 @@ export default function Admin() {
         <>
           {/* Système Intelligent — accès rapide (PDG uniquement) */}
           {user?.role === "super_admin" && (
-          <section className="mt-10" id="admin-systeme-intelligent-acces-rapide" data-admin-section data-admin-label="Système Intelligent — accès rapide">
+          <section className="mt-10" id="admin-systeme-intelligent-acces-rapide" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-systeme-intelligent-acces-rapide")} data-admin-label="Système Intelligent — accès rapide">
             <Link to="/superadmin/smart-engine" className="flex items-center gap-4 rounded-xl border-2 border-[#D4AF37] bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5 shadow-lg hover:shadow-xl transition">
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#D4AF37]/20"><span className="text-2xl">&#x1F9E0;</span></div>
               <div className="flex-1">
@@ -1402,11 +1468,11 @@ export default function Admin() {
           </section>
           )}
           {/* Centre de contrôle des modules (Partie 6 §7) */}
-          <section className="mt-10" id="admin-centre-de-controle-des-modules" data-admin-section>
+          <section className="mt-10" id="admin-centre-de-controle-des-modules" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-de-controle-des-modules")}>
             <h2 className="text-lg font-bold text-slate-800">Centre de contrôle des modules <span className="text-xs font-normal text-gold-dark">(Super Admin)</span></h2>
             <p className="text-xs text-slate-500">Activez, masquez ou mettez en maintenance chaque univers — sans casser les autres.</p>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
+              <table className="admin-responsive-register w-full text-sm" aria-label="Centre de contrôle des modules">
                 <thead>
                   <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                     <th className="py-2">Module</th>
@@ -1417,13 +1483,13 @@ export default function Admin() {
                 <tbody>
                   {modulesList.data?.map((m) => (
                     <tr key={m.code} className="border-b border-slate-50">
-                      <td className="py-2">
+                      <td data-label="Module" className="py-2">
                         <p className="font-semibold text-slate-800">{m.nom}</p>
                         <p className="text-xs text-slate-400">{m.code}</p>
                       </td>
-                      <td className="py-2">
+                      <td data-label="État" className="py-2">
                         <select
-                          className="input !py-1 !text-xs"
+                          aria-label={"État du module "+m.nom} className="input !py-1 !text-xs"
                           value={m.status}
                           onChange={(e) => setModuleStatus.mutate({ code: m.code, status: e.target.value as "active" | "masque" | "maintenance" | "desactive" })}
                         >
@@ -1433,9 +1499,9 @@ export default function Admin() {
                           <option value="desactive">Désactivé</option>
                         </select>
                       </td>
-                      <td className="py-2">
+                      <td data-label="Visible public" className="py-2">
                         <button
-                          className="btn-outline !py-1 !text-xs"
+                          aria-label={"Visibilité publique du module "+m.nom+" : "+(m.visiblePublic?"Oui":"Non")} className="btn-outline !py-1 !text-xs"
                           onClick={() => updateModule.mutate({ code: m.code, visiblePublic: !m.visiblePublic })}
                         >
                           {m.visiblePublic ? "Oui" : "Non"}
@@ -1450,7 +1516,7 @@ export default function Admin() {
           </section>
 
           {/* Partenaires (Partie 15) */}
-          <section className="mt-10" id="admin-partenaires" data-admin-section>
+          <section className="mt-10" id="admin-partenaires" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-partenaires")}>
             <h2 className="text-lg font-bold text-slate-800">Partenaires <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <form
               className="mt-3 flex flex-wrap gap-2"
@@ -1486,7 +1552,7 @@ export default function Admin() {
           </section>
 
           {/* Multi-entrepôts (Partie 10) */}
-          <section className="mt-10" id="admin-entrepots" data-admin-section>
+          <section className="mt-10" id="admin-entrepots" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-entrepots")}>
             <h2 className="text-lg font-bold text-slate-800">Entrepôts <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <form
               className="mt-3 flex flex-wrap gap-2"
@@ -1514,7 +1580,7 @@ export default function Admin() {
           </section>
 
           {/* International — catalogue mondial des pays (Parties 14 & 19) */}
-          <section className="mt-10" id="admin-international-pays-du-monde" data-admin-section>
+          <section className="mt-10" id="admin-international-pays-du-monde" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-international-pays-du-monde")}>
             <h2 className="text-lg font-bold text-slate-800">International — pays du monde <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Tous les pays du monde (Europe comprise). Activez progressivement les marchés en un clic (devise + règles import/douane).</p>
             <p className="mt-1 text-xs text-slate-400">{countriesList.data?.length ?? 0} pays au catalogue · {countriesList.data?.filter((c) => c.active).length ?? 0} actifs</p>
@@ -1530,19 +1596,19 @@ export default function Admin() {
           </section>
 
           {/* Partie 19 §4 — Objectifs / stats par pays */}
-          <section className="mt-10" id="admin-stats-par-pays" data-admin-section>
+          <section className="mt-10" id="admin-stats-par-pays" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-stats-par-pays")}>
             <h2 className="text-lg font-bold text-slate-800">Stats par pays <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Utilisateurs et annonces par pays — suivi de l'expansion.</p>
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="admin-responsive-register w-full text-sm" aria-label="Statistiques par pays">
                 <thead><tr className="text-left text-xs text-slate-500"><th className="py-1">Pays</th><th>Statut</th><th>Utilisateurs</th><th>Annonces</th></tr></thead>
                 <tbody>
                   {countryStats.data?.filter((c) => c.active || c.users > 0 || c.annonces > 0).map((c) => (
                     <tr key={c.code} className="border-t border-slate-100">
-                      <td className="py-1 text-slate-700">{c.name} <span className="text-xs text-slate-400">({c.code})</span></td>
-                      <td className={c.active ? "text-green-600" : "text-slate-400"}>{c.active ? "Actif" : "Inactif"}</td>
-                      <td className="font-semibold">{c.users}</td>
-                      <td className="font-semibold">{c.annonces}</td>
+                      <td data-label="Pays" className="py-1 text-slate-700">{c.name} <span className="text-xs text-slate-400">({c.code})</span></td>
+                      <td data-label="Statut" className={c.active ? "text-green-600" : "text-slate-400"}>{c.active ? "Actif" : "Inactif"}</td>
+                      <td data-label="Utilisateurs" className="font-semibold">{c.users}</td>
+                      <td data-label="Annonces" className="font-semibold">{c.annonces}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1551,7 +1617,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 19 — Gouvernance : filiales, sites, franchises */}
-          <section className="mt-10" id="admin-gouvernance-filiales" data-admin-section>
+          <section className="mt-10" id="admin-gouvernance-filiales" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-gouvernance-filiales")}>
             <h2 className="text-lg font-bold text-slate-800">Gouvernance — filiales <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Niveau Pays. Chaque filiale gère ses équipes/véhicules sans accéder aux autres pays.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (subsidiary.name) createSubsidiary.mutate({ name: subsidiary.name, countryCode: subsidiary.countryCode, city: subsidiary.city || undefined }); }}>
@@ -1568,7 +1634,7 @@ export default function Admin() {
             </div>
           </section>
 
-          <section className="mt-10" id="admin-gouvernance-sites-locaux" data-admin-section>
+          <section className="mt-10" id="admin-gouvernance-sites-locaux" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-gouvernance-sites-locaux")}>
             <h2 className="text-lg font-bold text-slate-800">Gouvernance — sites locaux <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Niveau Ville : agence, entrepôt, garage, karting, lavage (apparaissent sur la carte mondiale si géolocalisés).</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (site.name) createSite.mutate({ name: site.name, type: site.type as "agence", countryCode: site.countryCode, city: site.city || undefined }); }}>
@@ -1588,7 +1654,7 @@ export default function Admin() {
             </div>
           </section>
 
-          <section className="mt-10" id="admin-franchises" data-admin-section>
+          <section className="mt-10" id="admin-franchises" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-franchises")}>
             <h2 className="text-lg font-bold text-slate-800">Franchises <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Garage / lavage / karting en franchise : contrat, zone, redevance, statut.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (franchise.name) createFranchise.mutate({ name: franchise.name, type: franchise.type as "garage", countryCode: franchise.countryCode, zone: franchise.zone || undefined }); }}>
@@ -1614,7 +1680,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 21 — Assurances (polices par univers) */}
-          <section className="mt-10" id="admin-assurances" data-admin-section>
+          <section className="mt-10" id="admin-assurances" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-assurances")}>
             <h2 className="text-lg font-bold text-slate-800">Assurances <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Polices par univers : location, transport, garage, VTC, livraison. (Contrats & archivage légal gérés par le moteur de contrats.)</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (insurance.compagnie) createInsurance.mutate({ type: insurance.type as "location", compagnie: insurance.compagnie, numeroPolice: insurance.numeroPolice || undefined }); }}>
@@ -1634,7 +1700,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 20 — Continuité & sécurité */}
-          <section className="mt-10" id="admin-continuite-securite" data-admin-section>
+          <section className="mt-10" id="admin-continuite-securite" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-continuite-securite")}>
             <h2 className="text-lg font-bold text-slate-800">Continuité & sécurité <span className="text-xs font-normal text-gold-dark">(Super Admin)</span></h2>
             <div className="mt-3 card flex items-center justify-between p-3 text-sm">
               <div>
@@ -1668,7 +1734,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 23 — MKA.P-MS Lab */}
-          <section className="mt-10" id="admin-mka-p-ms-lab" data-admin-section>
+          <section className="mt-10" id="admin-mka-p-ms-lab" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-mka-p-ms-lab")}>
             <h2 className="text-lg font-bold text-slate-800">MKA.P-MS Lab <span className="text-xs font-normal text-gold-dark">(Super Admin)</span></h2>
             <p className="text-xs text-slate-500">Tester de nouvelles idées (offre, page, service, paiement, Intelligence) sans casser le système principal : brouillon → test → actif → désactivé.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (lab.key && lab.name) createLab.mutate({ key: lab.key, name: lab.name, category: lab.category as "autre" }); }}>
@@ -1694,7 +1760,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 24 — Centre Achat / Approvisionnement */}
-          <section className="mt-10" id="admin-achat-approvisionnement" data-admin-section>
+          <section className="mt-10" id="admin-achat-approvisionnement" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-achat-approvisionnement")}>
             <h2 className="text-lg font-bold text-slate-800">Achat / Approvisionnement <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Bons de commande fournisseurs (Auto1, Europe, Chine…), réception + contrôle qualité.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); createOrder.mutate({ category: order.category as "vehicule", total: Number(order.total) || 0, notes: order.notes || undefined }); }}>
@@ -1719,7 +1785,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 25 — Centre RH */}
-          <section className="mt-10" id="admin-centre-rh" data-admin-section>
+          <section className="mt-10" id="admin-centre-rh" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-rh")}>
             <h2 className="text-lg font-bold text-slate-800">Centre RH <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Fiches employé (contrat, poste, salaire), congés/absences, évaluations — relié à Finance+.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (hr.userId) upsertHr.mutate({ userId: Number(hr.userId), poste: hr.poste || undefined, contractType: hr.contractType as "cdi", salaire: Number(hr.salaire) || undefined }); }}>
@@ -1756,7 +1822,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 26 — Centre Qualité */}
-          <section id="centre-qualite" className="mt-10 scroll-mt-24" data-admin-section>
+          <section id="centre-qualite" className="mt-10 scroll-mt-24" data-admin-section tabIndex={-1} hidden={!sectionVisible("centre-qualite")}>
             <h2 className="text-lg font-bold text-slate-800">Centre Qualité <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Notation interne A+→D (invisible au public) : garages, vendeurs, livreurs, VTC, partenaires.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (quality.targetId) rateQuality.mutate({ targetType: quality.targetType as "garage", targetId: Number(quality.targetId), grade: quality.grade as "B", note: quality.note || undefined }); }}>
@@ -1779,7 +1845,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 27 — Mode Investisseurs */}
-          <section className="mt-10" id="admin-mode-investisseurs" data-admin-section>
+          <section className="mt-10" id="admin-mode-investisseurs" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-mode-investisseurs")}>
             <h2 className="text-lg font-bold text-slate-800">Mode Investisseurs <span className="text-xs font-normal text-gold-dark">(lecture seule)</span></h2>
             <p className="text-xs text-slate-500">Croissance, revenus, valorisation indicative — pour partenaires financiers.</p>
             {investor.data && (
@@ -1806,7 +1872,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 28 — Centre Médias */}
-          <section className="mt-10" id="admin-centre-medias" data-admin-section>
+          <section className="mt-10" id="admin-centre-medias" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-medias")}>
             <h2 className="text-lg font-bold text-slate-800">Centre Médias <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Vidéos, photos, réseaux sociaux, influenceurs/ambassadeurs.</p>
 
@@ -1900,7 +1966,7 @@ export default function Admin() {
           </section>
 
           {/* Partie 29 — API Partenaires */}
-          <section className="mt-10" id="admin-api-partenaires" data-admin-section>
+          <section className="mt-10" id="admin-api-partenaires" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-api-partenaires")}>
             <h2 className="text-lg font-bold text-slate-800">API Partenaires <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Clés API + portée pour brancher Auto1, historiques, assurances, paiements, transporteurs (sans refaire le système).</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (apiForm.name) createApiKey.mutate({ name: apiForm.name, scopes: apiForm.scopes || undefined }); }}>
@@ -1927,7 +1993,7 @@ export default function Admin() {
           </section>
 
           {/* Karting (featuring — prioritaire) — masqué au public */}
-          <section className="mt-10" id="admin-karting" data-admin-section>
+          <section className="mt-10" id="admin-karting" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-karting")}>
             <h2 className="text-lg font-bold text-slate-800">Karting <span className="rounded bg-gold-soft px-1.5 py-0.5 text-xs font-bold text-gold-dark">FEATURING</span> <span className="text-xs font-normal text-slate-400">(masqué au public)</span></h2>
             <p className="text-xs text-slate-500">Levier de marque MKA.P-MS : centres référencés sur la carte plateforme + flotte de karts (dont fabrication maison). Invisible aux clients tant que le module n'est pas activé.</p>
 
@@ -1991,7 +2057,7 @@ export default function Admin() {
           </section>
 
           {/* Lavage Auto — masqué au public */}
-          <section className="mt-10" id="admin-lavage-auto" data-admin-section>
+          <section className="mt-10" id="admin-lavage-auto" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-lavage-auto")}>
             <h2 className="text-lg font-bold text-slate-800">Lavage Auto <span className="text-xs font-normal text-slate-400">(masqué au public)</span></h2>
             <p className="text-xs text-slate-500">Stations (propres ou partenaires) référencées sur la carte plateforme. Invisible aux clients pour le moment.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (lavage.nom) createLavage.mutate({ nom: lavage.nom, countryCode: lavage.countryCode, lat: lavage.lat ? Number(lavage.lat) : undefined, lng: lavage.lng ? Number(lavage.lng) : undefined, active: lavage.active }); }}>
@@ -2013,7 +2079,7 @@ export default function Admin() {
           </section>
 
           {/* Formation — masqué au public */}
-          <section className="mt-10" id="admin-formation" data-admin-section>
+          <section className="mt-10" id="admin-formation" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-formation")}>
             <h2 className="text-lg font-bold text-slate-800">Formation <span className="text-xs font-normal text-slate-400">(masqué au public)</span></h2>
             <p className="text-xs text-slate-500">Catalogue de formations (vidéos, certifiantes) pour garages, vendeurs, transporteurs.</p>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (formation.titre) createFormation.mutate({ titre: formation.titre, categorie: formation.categorie || undefined, certifiante: formation.certifiante, active: formation.active }); }}>
@@ -2034,7 +2100,7 @@ export default function Admin() {
           </section>
 
           {/* Carte plateforme (Direction) — inclut karting & lavage non visibles aux clients */}
-          <section className="mt-10" id="admin-carte-plateforme" data-admin-section>
+          <section className="mt-10" id="admin-carte-plateforme" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-carte-plateforme")}>
             <h2 className="text-lg font-bold text-slate-800">Carte plateforme <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Tous les points référencés (sites, karting, lavage…). Les points <b>non visibles aux clients</b> sont signalés.</p>
             <div className="mt-3 space-y-1">
@@ -2049,7 +2115,7 @@ export default function Admin() {
           </section>
 
           {/* Certification par ID */}
-          <section className="mt-10" id="admin-certifier-un-vehicule-selection-mka-p-ms" data-admin-section>
+          <section className="mt-10" id="admin-certifier-un-vehicule-selection-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-certifier-un-vehicule-selection-mka-p-ms")}>
             <h2 className="text-lg font-bold text-slate-800">Certifier un véhicule « Sélection MKA.P-MS » <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <form
               className="mt-3 flex gap-2"
@@ -2062,7 +2128,7 @@ export default function Admin() {
           </section>
 
           {/* Gestion Publicités */}
-          <section className="mt-10" id="admin-gestion-publicites" data-admin-section>
+          <section className="mt-10" id="admin-gestion-publicites" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-gestion-publicites")}>
             <h2 className="text-lg font-bold text-slate-800">Gestion Publicités <span className="text-xs font-normal text-gold-dark">(Direction / PDG)</span></h2>
             <p className="mt-1 text-sm text-slate-500">Emplacements de la plateforme : demandes et diffusion sont deux étapes séparées. Une demande approuvée ne déclenche pas automatiquement la diffusion.</p>
 
@@ -2089,7 +2155,7 @@ export default function Admin() {
             {pdg && <HomeAdAdministration />}
 
             {/* Demandes de publicités — données dynamiques */}
-            <h3 id="demandes-publicitaires" className="mt-6 scroll-mt-24 text-sm font-bold text-slate-700">Demandes de publicité</h3>
+            <h3 id="demandes-publicitaires" data-admin-menu-alias data-admin-label="Demandes de publicité" tabIndex={-1} className="mt-6 scroll-mt-24 text-sm font-bold text-slate-700">Demandes de publicité</h3>
             <div className="mt-2 space-y-3">
               {pubRequestsQ.isLoading && <p className="text-xs text-slate-400">Chargement…</p>}
               {pubRequestsQ.data && pubRequestsQ.data.length === 0 && <p className="text-xs text-slate-400">Aucune demande de publicité.</p>}
@@ -2117,6 +2183,8 @@ export default function Admin() {
         </>
       )}
 
+          </div>
+        </div>
       </div>
       <p className="admin-console-note">Les rubriques et actions dépendent des autorisations de votre compte. <Link className="font-bold underline" to="/superadmin">Ouvrir le répertoire Super Admin</Link></p>
       {/* MODALE DÉTAIL DEMANDE PUBLICITÉ */}

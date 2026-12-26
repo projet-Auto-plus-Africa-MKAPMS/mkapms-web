@@ -12,11 +12,11 @@
  * Lancement : `npx tsx server/routers/__tests__/admin-payments.test.ts`
  */
 import assert from "node:assert/strict";
-import { eq,inArray } from "drizzle-orm";
+import { eq,inArray,and } from "drizzle-orm";
 import { db } from "../../db.js";
 import {env} from "../../env.js";
 import {comptaRapprochements} from "../../accounting-internal/schema.js";
-import { users, payments, notifications } from "../../schema.js";
+import { users, payments, notifications, auditLogs } from "../../schema.js";
 import { adminRouter } from "../admin.js";
 
 let ok = 0;
@@ -35,6 +35,7 @@ const caller = adminRouter.createCaller({ req: {} as never, res: {} as never, us
 async function nettoyer() {
   await db.delete(notifications).where(eq(notifications.userId, CLIENT));
   const ids=(await db.select({id:payments.id}).from(payments).where(eq(payments.userId,CLIENT))).map(p=>p.id);
+  if(ids.length)await db.delete(auditLogs).where(and(eq(auditLogs.entityType,"payment"),inArray(auditLogs.entityId,ids)));
   if(ids.length)await db.delete(comptaRapprochements).where(inArray(comptaRapprochements.paymentId,ids));
   await db.delete(payments).where(eq(payments.userId, CLIENT));
   await db.delete(users).where(eq(users.id, CLIENT));
@@ -85,6 +86,24 @@ async function main() {
     await assert.rejects(()=>c.paymentDetail({paymentId:pending.id}));await assert.rejects(()=>c.paymentsList({limit:1}));await assert.rejects(()=>c.paymentsStats());
   }
   verif("14. accès privés refusés aux rôles non Direction",true);
+
+  const review={paymentId:pending.id,expectedStatus:"pending" as const,outcome:"verification_en_cours" as const,note:"Fixture vérification locale",requestId:"39f697c9-22da-4a2d-b1ab-abf8ecef969a"};
+  const [a,b]=await Promise.all([caller.recordPaymentReview(review),caller.recordPaymentReview(review)]);
+  verif("15. vérification concurrente idempotente",a.id===b.id);
+  await assert.rejects(()=>caller.recordPaymentReview({...review,note:"Autre note"}));
+  await assert.rejects(()=>caller.recordPaymentReview({...review,expectedStatus:"paid",requestId:"fae0b3e4-5c65-4daf-a39f-114c38db7238"}));
+  const notices=await Promise.allSettled([caller.notifyPendingPayment({paymentId:pending.id}),caller.notifyPendingPayment({paymentId:pending.id})]);
+  verif("16. notification de vérification unique",notices.filter(r=>r.status==="fulfilled").length===1);
+  await assert.rejects(()=>caller.notifyPendingPayment({paymentId:paiementReussi.id}));
+  const after=await caller.paymentDetail({paymentId:pending.id});
+  verif("17. statut inchangé et historique réel",after.payment.status==="pending"&&after.workflow.reviews?.length===1&&!!after.workflow.pendingNoticeAt);
+  const localNotices=await db.select().from(notifications).where(eq(notifications.userId,CLIENT));
+  verif("18. notification neutre sans demande de repayer",localNotices.filter(n=>n.title==="Vérification d’un paiement en attente"&&n.body?.includes("ne le renouvelez pas")).length===1);
+  for(const role of ["user","garage","supplier","employee"] as const){
+    const c=adminRouter.createCaller({req:{} as never,res:{} as never,user:{uid:CLIENT,role,email:"fixture@example.invalid"}});
+    await assert.rejects(()=>c.paymentProviderCheck({paymentId:pending.id}));await assert.rejects(()=>c.recordPaymentReview(review));await assert.rejects(()=>c.notifyPendingPayment({paymentId:pending.id}));
+  }
+  verif("19. nouveaux traitements réservés Direction",true);
 
   await nettoyer();
   console.log(`\n${ok}/${total} assertions réussies.`);

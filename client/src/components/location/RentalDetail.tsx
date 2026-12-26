@@ -7,6 +7,8 @@ import { useAuth } from "../../lib/auth";
 import { getMarketplaceAnnonceUrl } from "../../lib/annonceUrl";
 import { rentalAmount, rentalDateQuery, RentalGuide } from "./RentalCatalog";
 import ShareButton from "../ShareButton";
+import VehicleVideoGallery from "../VehicleVideoGallery";
+import {projectVehicleMedia} from "../../lib/vehicleMedia";
 
 // Projection stricte de annonces.get : aucune propriété privée ni valeur
 // de démonstration. Les champs JSONB et les décimaux du serveur sont
@@ -30,6 +32,7 @@ const offerSchema = z.object({
   couleur: optionalText, carburant: optionalText, boite: optionalText,
   prixJour: money, prixSemaine: money, prixMois: money,
   photos: z.array(z.object({url:z.string().min(1),categorie:optionalText})).catch([]),
+  videos360:list,videosNormales:list,
   equipements:list, pointsForts:list, confort:list, securite:list,
   multimedia:list, imperfections:list, garanties:list,
   vendeur:z.object({
@@ -58,8 +61,9 @@ function Offer({data:a}:{data:OfferData}){
  const [index,setIndex]=useState(0),[debut,setDebut]=useState(new URLSearchParams(location.search).get("debut")||""),[fin,setFin]=useState(new URLSearchParams(location.search).get("fin")||"");
  const [error,setError]=useState(""),[reference,setReference]=useState(""),[favMessage,setFavMessage]=useState("");
  const [photoCat,setPhotoCat]=useState("toutes"),[gallery,setGallery]=useState(false);
- const categories=[...new Set(a.photos.map(p=>p.categorie||"autres"))];
- const photos=a.photos.filter(p=>photoCat==="toutes"||(p.categorie||"autres")===photoCat).map(p=>p.url).filter(Boolean);
+ const media=projectVehicleMedia(a);
+ const categories=[...new Set(media.photoRows.map(p=>p.categorie||"autres"))];
+ const photos=media.photoRows.filter(p=>photoCat==="toutes"||(p.categorie||"autres")===photoCat).map(p=>p.url).filter(Boolean);
  const request=trpc.reservations.requestLocation.useMutation({onSuccess:r=>setReference(r.reference),onError:e=>setError(e.message)});
  const favorite=trpc.favoris.set.useMutation({onSuccess:()=>setFavMessage("Ajouté aux favoris"),onError:e=>setFavMessage(e.message)});
  const wait=trpc.waitlist.join.useMutation();
@@ -69,9 +73,10 @@ function Offer({data:a}:{data:OfferData}){
  const fields=[["Catégorie",a.categorie],["Année",a.annee],["Kilométrage",a.kilometrage!=null?a.kilometrage.toLocaleString("fr")+" km":null],["Énergie",a.carburant],["Transmission",a.boite],["Places",a.places],["Portes",a.portes],["Couleur",a.couleur],["Puissance",a.puissanceCv?a.puissanceCv+" ch":null]];
  return <main className="mx-auto max-w-6xl space-y-5 px-4 pb-24 pt-4">
   <Link to={location.pathname.split("/vehicule/")[0]+rentalDateQuery(debut,fin)} className="inline-flex items-center gap-2 text-sm font-bold text-slate-700"><ArrowLeft size={16}/> Retour aux offres</Link>
-  <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
-   <section className="space-y-3"><div className="relative aspect-video overflow-hidden rounded-xl bg-slate-100">{photos[index]?<button className="h-full w-full" aria-label="Agrandir la photo" onClick={()=>setGallery(true)}><img src={photos[index]} alt={a.titre} className="h-full w-full object-contain"/></button>:<div className="flex h-full flex-col items-center justify-center gap-2 text-slate-500"><CarFront size={36}/>Photo non fournie</div>}{photos.length>1&&<><button aria-label="Photo précédente" className="absolute left-2 top-1/2 rounded-full bg-white p-2" onClick={()=>setIndex(i=>(i+photos.length-1)%photos.length)}><ChevronLeft/></button><button aria-label="Photo suivante" className="absolute right-2 top-1/2 rounded-full bg-white p-2" onClick={()=>setIndex(i=>(i+1)%photos.length)}><ChevronRight/></button></>}</div>
+  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+   <section className="min-w-0 space-y-3"><div className="relative aspect-video overflow-hidden rounded-xl bg-slate-100">{photos[index]?<button className="h-full w-full" aria-label="Agrandir la photo" onClick={()=>setGallery(true)}><img src={photos[index]} alt={a.titre} className="h-full w-full object-contain"/></button>:<div className="flex h-full flex-col items-center justify-center gap-2 text-slate-500"><CarFront size={36}/>Photo non fournie</div>}{photos.length>1&&<><button aria-label="Photo précédente" className="absolute left-2 top-1/2 rounded-full bg-white p-2" onClick={()=>setIndex(i=>(i+photos.length-1)%photos.length)}><ChevronLeft/></button><button aria-label="Photo suivante" className="absolute right-2 top-1/2 rounded-full bg-white p-2" onClick={()=>setIndex(i=>(i+1)%photos.length)}><ChevronRight/></button></>}</div>
     {categories.length>1&&<div className="flex flex-wrap gap-2">{["toutes",...categories].map(c=><button className={"rounded-md border px-2 py-1 text-xs "+(c===photoCat?"bg-slate-900 text-white":"bg-white")} key={c} onClick={()=>{setPhotoCat(c);setIndex(0)}}>{c.replaceAll("_"," ")}</button>)}</div>}{photos.length>1&&<div className="flex gap-2 overflow-auto">{photos.map((src,i)=><button key={i} aria-label={"Photo "+(i+1)} onClick={()=>setIndex(i)} className={"shrink-0 overflow-hidden rounded-lg border "+(i===index?"border-amber-600":"border-slate-200")}><img src={src} alt="" className="h-14 w-20 object-cover"/></button>)}</div>}
+    <VehicleVideoGallery key={a.id} clips={media.clips}/>
    </section>
    <section className="rounded-2xl border bg-white p-5"><p className="text-xs font-bold uppercase text-amber-700">{a.categorieAnnonce==="officielle"?"MKA.P-MS Officiel":"Annonce de location"}{a.selectionMka?" · Sélection MKA.P-MS":""}</p><h1 className="mt-2 text-2xl font-bold">{a.titre}</h1><p className="mt-2 flex gap-1 text-sm text-slate-600"><MapPin size={16}/>{[a.ville,a.pays].filter(Boolean).join(" · ")||"Lieu à préciser"}</p><div className="mt-4 grid grid-cols-3 gap-2">{([["Jour",a.prixJour],["Semaine",a.prixSemaine],["Mois",a.prixMois]] as const).map(([label,price])=><div key={label} className="rounded-lg bg-slate-100 p-2"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 break-words text-sm font-bold">{rentalAmount(price,a.devise)||"Sur demande"}</p></div>)}</div>
     <div className="mt-3 flex flex-wrap items-center gap-2"><button onClick={()=>user?favorite.mutate({annonceId:a.id,favori:true}):goLogin()} disabled={favorite.isPending} className="rounded-lg border px-3 py-2 text-sm font-semibold"><Heart size={16} className="inline mr-1"/>Favoris</button><ShareButton title={a.titre}/><p className="text-xs text-slate-600" role="status">{favMessage}</p></div>

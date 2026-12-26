@@ -62,6 +62,8 @@ jobs:
           node scripts/test-qualite-globale-browser.mjs
           node scripts/test-livraison-browser.mjs
           node scripts/test-assistant-public-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
           node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts
           node scripts/test-univers-chunk-recovery-browser.mjs
           node --import tsx server/__tests__/frontend-static.test.ts
@@ -74,13 +76,23 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-premium-services-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-section-menu-browser.mjs
+          node --import tsx --test server/redirection-engine/__tests__/target-policy.test.ts client/src/lib/vehicleMedia.test.ts
+          node scripts/test-redirect-policy.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-media-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-payment-register-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-pending-treatment-browser.mjs
+          node --import tsx --test server/routers/__tests__/payment-admin-review.test.ts
           node --import tsx --test server/routers/__tests__/admin-payment-register-guard.test.ts server/accounting-internal/__tests__/journal-currency.test.ts server/support-os/__tests__/payment-chain-summary.test.ts
           QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-home-standalone-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-platform-map-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
+          node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-atelier-vo-owner-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vente-quality-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-delivery-handover-browser.mjs
@@ -220,6 +232,22 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_financeplus_document_owner'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner node --import tsx server/routers/__tests__/financeplus-document-owner.integration.ts
+      - name: Système Intelligent — surveillance groupée, droits, idempotence PostgreSQL isolé
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_development_watch'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch node --import tsx server/smart-engine/__tests__/development-watch.integration.ts
+      - name: Redirections — registre et autoréparation sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_redirection_engine'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_redirection_engine npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_redirection_engine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_redirection_engine node --import tsx server/redirection-engine/__tests__/redirection-engine.test.ts
+      - name: Mémoire automobile — décisions sourcées et observations indépendantes, base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_knowledge_discovery'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/discovery-decision.integration.ts
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/graph-source-owner.integration.ts
       - name: Comparables automobiles — accents normalisés avant limite SQL
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable

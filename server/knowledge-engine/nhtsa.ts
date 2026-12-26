@@ -76,7 +76,7 @@ export async function synchroniserMarquesNhtsa(fetchImpl: Fetch = fetch): Promis
     "knowledge_engine",
   );
   if (r.refusee) return echec(r.refusee);
-  const detail = `${noeuds.length} marque(s) reçue(s) : ${r.crees} nouvelle(s), ${r.confirmes} déjà connue(s) confirmée(s), ${r.inchanges} inchangée(s).`;
+  const detail = `${noeuds.length} marque(s) reçue(s) : ${r.crees} nouvelle(s), ${r.confirmes} déjà connue(s) corroborée(s) par une nouvelle source, ${r.inchanges} inchangée(s).`;
   await recordSync({ code: SOURCE_NHTSA, ok: true, detail });
   return { ok: true, detail, recues: noeuds.length, crees: r.crees, confirmes: r.confirmes, inchanges: r.inchanges };
 }

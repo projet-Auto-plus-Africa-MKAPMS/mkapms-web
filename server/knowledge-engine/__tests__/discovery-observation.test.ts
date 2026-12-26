@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {archiveDiscoveryObservation,withDiscoveryRecording,DISCOVERY_RECORDING_KEY} from "../discovery-observation";
+const createdAt=new Date("2025-01-01T10:00:00Z"),recordedAt=new Date("2025-01-02T10:00:00Z"),decidedAt=new Date("2025-01-03T10:00:00Z");
+const base={createdAt,updatedAt:decidedAt,decidedAt,evidence:withDiscoveryRecording({finding:42,[DISCOVERY_RECORDING_KEY]:"untrusted"},recordedAt)};
+assert.deepEqual(archiveDiscoveryObservation(base),{proof:{finding:42},premierEnregistrementLe:createdAt.toISOString(),dernierConstatEnregistreLe:recordedAt.toISOString(),miseAJourRegistreLe:decidedAt.toISOString()});
+assert.equal(archiveDiscoveryObservation({...base,evidence:{finding:42}}).dernierConstatEnregistreLe,null);
+assert.equal(archiveDiscoveryObservation({...base,evidence:{finding:42},decidedAt:null}).dernierConstatEnregistreLe,decidedAt.toISOString());
+assert.equal(archiveDiscoveryObservation({...base,evidence:{finding:42},decidedAt:recordedAt}).dernierConstatEnregistreLe,decidedAt.toISOString());
+assert.equal(archiveDiscoveryObservation({...base,evidence:{[DISCOVERY_RECORDING_KEY]:"2060-01-01T00:00:00.000Z"}}).dernierConstatEnregistreLe,null);
+console.log("PASS latest recorded proof, human decision distinct, legacy uncertainty, reserved metadata excluded and invalid date rejected");

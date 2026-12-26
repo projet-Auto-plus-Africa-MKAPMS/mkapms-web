@@ -6,10 +6,10 @@ import PublicProAccess from "./PublicProAccess";
  * les sessions, la vision et la dictée navigateur existants. Aucun accès
  * aux commandes ou aux données privées de la Direction.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  AlertTriangle, ImagePlus, Mic, MicOff, Plus, Send, Sparkles, X, ArrowLeftRight, MessageCircle,
+  AlertTriangle, ImagePlus, Mic, MicOff, Plus, Send, Sparkles, X, ArrowLeftRight, MessageCircle, RotateCcw,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
@@ -45,11 +45,22 @@ function lirePhoto(file: File): Promise<Photo> {
   });
 }
 
-type Cote = "gauche" | "droite";
 type Etat = "ouvert" | "reduit" | "masque" | "masqueAccueil";
-const CLE_COTE = "mkapms_assistant_public_cote";
-function coteInitial(): Cote {
-  try { return localStorage.getItem(CLE_COTE) === "gauche" ? "gauche" : "droite"; } catch { return "droite"; }
+type Position = { x: number; y: number };
+const CLE_COTE = "mkapms_assistant_public_cote"; // ancien choix conservé à la migration
+const CLE_POSITION = "mkapms_assistant_public_position";
+const POSITION_DEFAUT: Position = { x: 1, y: .52 };
+const BULLE_LARGEUR = 44, BULLE_HAUTEUR = 92, MARGE = 8, SEUIL_GLISSEMENT = 7;
+const limiter = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+function positionInitiale(): Position {
+  try {
+    const valeur = JSON.parse(localStorage.getItem(CLE_POSITION) ?? "null");
+    if (valeur && typeof valeur.x === "number" && Number.isFinite(valeur.x) &&
+        typeof valeur.y === "number" && Number.isFinite(valeur.y)) {
+      return { x: limiter(valeur.x, 0, 1), y: limiter(valeur.y, 0, 1) };
+    }
+    return { ...POSITION_DEFAUT, x: localStorage.getItem(CLE_COTE) === "gauche" ? 0 : 1 };
+  } catch { return POSITION_DEFAUT; }
 }
 
 function lireFenetre() {
@@ -57,12 +68,40 @@ function lireFenetre() {
   const left = vv?.offsetLeft ?? 0, top = vv?.offsetTop ?? 0;
   const width = vv?.width ?? window.innerWidth, height = vv?.height ?? window.innerHeight;
   const bottom = top + height;
-  const nav = document.querySelector<HTMLElement>('nav[aria-label="Navigation principale"]')?.getBoundingClientRect();
+  const navElement = document.querySelector<HTMLElement>('nav[aria-label="Navigation principale"]');
+  const nav = navElement?.getBoundingClientRect();
   const navVisible = !!nav && nav.height > 0 && nav.top < bottom && nav.bottom > top;
   const reserve = navVisible && nav ? Math.max(12, bottom - nav.top + 10) : 12;
-  return { left, top, width, height, bottom, reserve };
+  // Respecter les zones sûres réelles (y compris les barres natives sur iPhone/iPad).
+  const navStyle = navElement ? getComputedStyle(navElement) : null;
+  const safeLeft = Number.parseFloat(navStyle?.paddingLeft ?? "0") || 0;
+  const safeRight = Number.parseFloat(navStyle?.paddingRight ?? "0") || 0;
+  let hautProtege = top;
+  for (const header of document.querySelectorAll<HTMLElement>(".mka-shared-header, .mka-home-desktop-header")) {
+    const rectangle = header.getBoundingClientRect();
+    if (rectangle.height > 0 && rectangle.top <= hautProtege + 2 && rectangle.bottom > top)
+      hautProtege = Math.min(bottom, Math.max(hautProtege, rectangle.bottom));
+  }
+  // La recherche ne doit pas être recouverte lorsqu’elle est fixée sous l’en-tête.
+  const recherche = document.querySelector<HTMLElement>(".mka-home-search-sticky")?.getBoundingClientRect();
+  if (recherche && recherche.height > 0 && recherche.top <= hautProtege + 2 && recherche.bottom > hautProtege)
+    hautProtege = Math.min(bottom, recherche.bottom);
+  const xMin = left + safeLeft + MARGE, xMax = Math.max(xMin, left + width - safeRight - MARGE - BULLE_LARGEUR);
+  const yMax = Math.max(top + MARGE, bottom - reserve - BULLE_HAUTEUR);
+  const yMin = Math.min(yMax, hautProtege + MARGE);
+  return { left, top, width, height, bottom, reserve, xMin, xMax, yMin, yMax };
 }
-function useFenetreAssistant() {
+type FenetreAssistant = ReturnType<typeof lireFenetre>;
+function positionPixels(position: Position, fenetre: FenetreAssistant) {
+  return { x: fenetre.xMin + position.x * (fenetre.xMax - fenetre.xMin), y: fenetre.yMin + position.y * (fenetre.yMax - fenetre.yMin) };
+}
+function positionRelative(x: number, y: number, fenetre: FenetreAssistant, precedente: Position): Position {
+  return {
+    x: fenetre.xMax > fenetre.xMin ? limiter((x - fenetre.xMin) / (fenetre.xMax - fenetre.xMin), 0, 1) : precedente.x,
+    y: fenetre.yMax > fenetre.yMin ? limiter((y - fenetre.yMin) / (fenetre.yMax - fenetre.yMin), 0, 1) : precedente.y,
+  };
+}
+function useFenetreAssistant(pathname: string) {
   const [fenetre, setFenetre] = useState(lireFenetre);
   useEffect(() => {
     let frame = 0;
@@ -76,14 +115,17 @@ function useFenetreAssistant() {
     const vv = window.visualViewport;
     vv?.addEventListener("resize", mesurer);
     vv?.addEventListener("scroll", mesurer);
+    const observateur = typeof ResizeObserver !== "undefined" ? new ResizeObserver(mesurer) : null;
+    document.querySelectorAll(".mka-shared-header, .mka-home-desktop-header, .mka-home-search-sticky, .mka-shared-bottom-nav").forEach(el => observateur?.observe(el));
     return () => {
       if (frame) cancelAnimationFrame(frame);
       window.removeEventListener("resize", mesurer);
       window.removeEventListener("scroll", mesurer);
       vv?.removeEventListener("resize", mesurer);
       vv?.removeEventListener("scroll", mesurer);
+      observateur?.disconnect();
     };
-  }, []);
+  }, [pathname]);
   return fenetre;
 }
 
@@ -105,9 +147,14 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   // Sur l'accueil, la croix rend l'accès à la recherche. Les autres pages
   // conservent leur bulle, notamment lors d'une navigation depuis l'accueil.
   const etat = etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
-  const [cote, setCote] = useState<Cote>(coteInitial);
+  const [position, setPosition] = useState<Position>(positionInitiale);
+  const positionRef = useRef(position);
+  const [glisse, setGlisse] = useState(false);
+  const geste = useRef<{ id: number; x: number; y: number; gauche: number; haut: number; deplace: boolean } | null>(null);
+  const ignorerClic = useRef(false);
+  const cote = position.x < .5 ? "gauche" : "droite";
   const [note, setNote] = useState("");
-  const fenetre = useFenetreAssistant();
+  const fenetre = useFenetreAssistant(pathname);
   const routePrecedente = useRef(pathname + search);
   const [focusDemande, setFocusDemande] = useState(false);
 
@@ -201,10 +248,59 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       else boutonBulle.current?.focus({ preventScroll:true });
     });
   }
+  function memoriserPosition(nouvelle: Position) {
+    positionRef.current = nouvelle;
+    setPosition(nouvelle);
+    try {
+      localStorage.setItem(CLE_POSITION, JSON.stringify(nouvelle));
+      // Compatibilité avec l’ancien réglage du côté.
+      localStorage.setItem(CLE_COTE, nouvelle.x < .5 ? "gauche" : "droite");
+    } catch { /* choix limité à cette visite */ }
+  }
   function basculerCote() {
-    const autre = cote === "gauche" ? "droite" : "gauche";
-    setCote(autre);
-    try { localStorage.setItem(CLE_COTE, autre); } catch { /* choix limité à cette visite */ }
+    memoriserPosition({ ...positionRef.current, x: cote === "gauche" ? 1 : 0 });
+  }
+  function commencerGlisse(e: PointerEvent<HTMLButtonElement>) {
+    if (!e.isPrimary || e.button !== 0 || geste.current) return;
+    ignorerClic.current = false;
+    const origine = positionPixels(positionRef.current, fenetre);
+    geste.current = { id: e.pointerId, x: e.clientX, y: e.clientY, gauche: origine.x, haut: origine.y, deplace: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function deplacerBulle(e: PointerEvent<HTMLButtonElement>) {
+    const courant = geste.current;
+    if (!courant || courant.id !== e.pointerId) return;
+    const dx = e.clientX - courant.x, dy = e.clientY - courant.y;
+    if (!courant.deplace && Math.hypot(dx, dy) < SEUIL_GLISSEMENT) return;
+    courant.deplace = true;
+    setGlisse(true);
+    const nouvelle = positionRelative(courant.gauche + dx, courant.haut + dy, fenetre, positionRef.current);
+    positionRef.current = nouvelle;
+    setPosition(nouvelle);
+  }
+  function terminerGlisse(e: PointerEvent<HTMLButtonElement>) {
+    const courant = geste.current;
+    if (!courant || courant.id !== e.pointerId) return;
+    geste.current = null;
+    setGlisse(false);
+    if (courant.deplace) {
+      ignorerClic.current = true;
+      memoriserPosition(positionRef.current);
+    }
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  }
+  function positionClavier(e: KeyboardEvent<HTMLButtonElement>) {
+    const touches: Record<string, [number, number]> = { ArrowLeft: [-32, 0], ArrowRight: [32, 0], ArrowUp: [0, -32], ArrowDown: [0, 32] };
+    if (e.key === "Home") {
+      e.preventDefault();
+      memoriserPosition(POSITION_DEFAUT);
+      return;
+    }
+    if (!touches[e.key]) return;
+    e.preventDefault();
+    const [dx, dy] = touches[e.key];
+    const origine = positionPixels(positionRef.current, fenetre);
+    memoriserPosition(positionRelative(origine.x + dx, origine.y + dy, fenetre, positionRef.current));
   }
   function envoyer(texte = question, cible = code, inclurePhotos = true) {
     const q = texte.trim(), domaineCible = ouverts.find(d=>d.code===cible);
@@ -306,15 +402,20 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const hauteur = Math.max(1, Math.min(compression ? fenetre.height - fenetre.reserve - 8 : Math.max(280, fenetre.height * .64), 560, fenetre.height - fenetre.reserve - 8));
   const positionX = cote === "gauche" ? fenetre.left + 10 : fenetre.left + fenetre.width - largeur - 10;
   if (etat === "reduit") {
-    const haut = Math.max(fenetre.top+8, Math.min(fenetre.top + fenetre.height*0.52, fenetre.bottom-fenetre.reserve-85));
-    return <aside aria-label="Assistant public réduit" data-testid="assistant-public-bulle" className="fixed z-30 flex flex-col items-center gap-1" style={{ top:haut, left:cote==="gauche"?fenetre.left+3:fenetre.left+fenetre.width-49 }}>
-      <button ref={boutonBulle} type="button" aria-label="Ouvrir la discussion AL-HUDHUD·M" title="Ouvrir AL-HUDHUD·M" onClick={()=>ouvrir()} className="grid h-11 w-11 place-items-center rounded-2xl bg-[#163d61] text-[#ecca76] shadow-lg ring-1 ring-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#163d61]"><Sparkles size={22}/></button>
+    const pixels = positionPixels(position, fenetre);
+    return <aside aria-label="Assistant public réduit" data-testid="assistant-public-bulle" data-assistant-flottant="" className="fixed z-30 flex flex-col items-center gap-1" style={{ top:pixels.y, left:pixels.x }}>
+      <button ref={boutonBulle} type="button" aria-label="Ouvrir la discussion AL-HUDHUD·M" aria-describedby="assistant-bulle-aide" title="Ouvrir ou faire glisser AL-HUDHUD·M"
+        onPointerDown={commencerGlisse} onPointerMove={deplacerBulle} onPointerUp={terminerGlisse} onPointerCancel={terminerGlisse} onLostPointerCapture={terminerGlisse}
+        onKeyDown={positionClavier} onClick={e=>{if(ignorerClic.current&&e.detail!==0){ignorerClic.current=false;return;}ouvrir();}}
+        onDragStart={e=>e.preventDefault()} style={{touchAction:"none",userSelect:"none",cursor:glisse?"grabbing":"grab",width:BULLE_LARGEUR,height:BULLE_LARGEUR}}
+        className="grid place-items-center rounded-2xl bg-[#163d61] text-[#ecca76] shadow-lg ring-1 ring-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#163d61]"><Sparkles size={22}/></button>
+      <span id="assistant-bulle-aide" className="sr-only">Faites glisser la bulle, ou utilisez les flèches du clavier pour la déplacer. Début rétablit sa position par défaut.</span>
       {assistant.isPending && <span className="sr-only" role="status">Une réponse est en préparation.</span>}
-      <button type="button" aria-label="Masquer la bulle AL-HUDHUD·M" title="Masquer la bulle" onClick={()=>surAccueil?reduire():setEtat("masque")} className="grid h-8 w-8 place-items-center rounded-full border border-[#d6e0e8] bg-white text-[#163d61] shadow-sm"><X size={15}/></button>
+      <button type="button" aria-label="Masquer la bulle AL-HUDHUD·M" title="Masquer la bulle" onClick={()=>surAccueil?reduire():setEtat("masque")} style={{width:BULLE_LARGEUR,height:BULLE_LARGEUR}} className="grid place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#163d61]"><span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full border border-[#d6e0e8] bg-white text-[#163d61] shadow-sm"><X size={15}/></span></button>
     </aside>;
   }
 
-  return <section ref={panneau} role="dialog" aria-modal="false" aria-labelledby="titre-mini-assistant" data-testid="assistant-public-panel"
+  return <section ref={panneau} role="dialog" aria-modal="false" aria-labelledby="titre-mini-assistant" data-testid="assistant-public-panel" data-assistant-flottant=""
     onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();reduire();}}}
     className="fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"
     style={{left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
@@ -323,6 +424,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       <div className="min-w-0 flex-1"><h2 id="titre-mini-assistant" className="truncate text-sm font-bold">AL-HUDHUD·M</h2><p className="text-[10px] text-blue-100">Discussion · espace public</p></div>
       {fil.messages.length>0&&<button type="button" aria-label="Nouveau fil" title="Nouveau fil" disabled={bloque} onClick={nouvelleConversation} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 disabled:opacity-40"><Plus size={19}/></button>}
       <button type="button" aria-label={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} title={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} onClick={basculerCote} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><ArrowLeftRight size={18}/></button>
+      {(position.x!==POSITION_DEFAUT.x||position.y!==POSITION_DEFAUT.y)&&<button type="button" aria-label="Réinitialiser la position de la bulle" title="Réinitialiser la position" onClick={()=>memoriserPosition(POSITION_DEFAUT)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><RotateCcw size={17}/></button>}
       <button type="button" aria-label={surAccueil?"Fermer la discussion":"Réduire la discussion"} title={surAccueil?"Revenir à la recherche":"Réduire en bulle"} onClick={reduire} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><X size={20}/></button>
     </header>
 

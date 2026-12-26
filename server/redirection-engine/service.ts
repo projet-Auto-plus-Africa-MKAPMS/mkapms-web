@@ -2,6 +2,8 @@
  * MKA.P-MS Redirection Engine — Service (logique métier).
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { redirectTargetIssue } from "./target-policy.js";
 import { db } from "../db.js";
 import { redirRules, redirLogs } from "./schema.js";
 import { DEFAULT_REDIRECT_RULES } from "./catalog.js";
@@ -30,6 +32,11 @@ export async function resolveKey(
     .limit(1);
 
   if (rule) {
+    const issue=redirectTargetIssue(rule.target,!!rule.external,key);
+    if(issue){
+      await db.insert(redirLogs).values({key,matched:false,source:who?.source??null,outcome:"error",error:issue,userId:who?.userId??null,role:who?.role??null});
+      return {matched:false,target:null,external:false,key};
+    }
     await db.insert(redirLogs).values({
       key,
       matched: true,
@@ -158,7 +165,7 @@ export async function resolvePath(
     .orderBy(desc(redirRules.priority), desc(redirRules.updatedAt))
     .limit(1);
 
-  if (rule && rule.target && normalizePath(rule.target) !== path) {
+  if (rule && rule.target && !redirectTargetIssue(rule.target,!!rule.external,key) && normalizePath(rule.target) !== path) {
     await db.insert(redirLogs).values({
       key,
       matched: true,
@@ -271,7 +278,12 @@ export interface RuleInput {
   description?: string;
 }
 
+function validateConfiguredTarget(target:string,external:boolean,key:string){
+  const issue=redirectTargetIssue(target,external,key);
+  if(issue)throw new TRPCError({code:"BAD_REQUEST",message:issue});
+}
 export async function createRule(input: RuleInput, userId: number) {
+  validateConfiguredTarget(input.target,input.external??false,input.key.trim());
   const [row] = await db
     .insert(redirRules)
     .values({
@@ -291,6 +303,13 @@ export async function createRule(input: RuleInput, userId: number) {
 }
 
 export async function updateRule(id: number, input: Partial<RuleInput>, userId: number) {
+  // Validate the effective merged pair, not just the changed field.
+  // Disabling an old invalid rule remains possible without changing its target.
+  if(input.target!==undefined||input.external!==undefined||input.active===true){
+    const [existing]=await db.select().from(redirRules).where(eq(redirRules.id,id)).limit(1);
+    if(!existing)throw new TRPCError({code:"NOT_FOUND",message:"Règle de redirection introuvable."});
+    validateConfiguredTarget(input.target??existing.target,input.external??!!existing.external,existing.key);
+  }
   const patch: Record<string, unknown> = { updatedBy: userId, updatedAt: new Date() };
   if (input.label !== undefined) patch.label = input.label.trim();
   if (input.kind !== undefined) patch.kind = input.kind;
