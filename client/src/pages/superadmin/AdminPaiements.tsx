@@ -1,4 +1,4 @@
-import {useEffect,useState,type ReactNode} from "react";
+import {useEffect,useRef,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {imprimerFeuille} from "../../lib/documents";
 import {Link} from "react-router-dom";
@@ -28,21 +28,31 @@ type Detail=inferRouterOutputs<AppRouter>["admin"]["paymentDetail"];
 type Observation=inferRouterOutputs<AppRouter>["admin"]["paymentProviderCheck"];
 const reviewLabels={verification_en_cours:"Vérification en cours",justificatif_attendu:"Justificatif attendu",ecart_a_examiner:"Écart à examiner",assistance_requise:"Assistance requise"} as const;
 const providerLabels={missing_reference:"Aucune référence vérifiable",not_configured:"Prestataire non configuré",unavailable:"Vérification indisponible",unverified:"Correspondance du dossier non établie",partial:"Correspondance partielle",matched:"Référence, devise et montant concordants",discrepancy:"Écart détecté"} as const;
-function PaymentTreatment({detail,onRefresh,open,setOpen}:{detail:Detail;onRefresh:(message:string)=>void;open:boolean;setOpen:(v:boolean)=>void}){
- const {token}=useAuth();
+function PaymentTreatment({detail,paymentId,onRefresh,open,setOpen}:{detail:Detail|undefined;paymentId:number;onRefresh:(message:string)=>void;open:boolean;setOpen:(v:boolean)=>void}){
+ const {token,user,isSessionLoading}=useAuth();
  const utils=trpc.useUtils();
- const p=detail.payment,w=detail.workflow;
+ const scope=useRef({token,owner:user?.id,paymentId});
+ const mounted=useRef(false);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
+ const current=()=>mounted.current&&!!token&&getToken()===token&&scope.current.token===token&&scope.current.owner===user?.id&&scope.current.paymentId===paymentId;
+
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- const [obs,setObs]=useState<Observation|null>(null),[outcome,setOutcome]=useState<keyof typeof reviewLabels>("verification_en_cours"),[note,setNote]=useState(""),[requestId,setRequestId]=useState<string|null>(null),[confirm,setConfirm]=useState(false),[noticeConfirm,setNoticeConfirm]=useState(false);
+ const [checked,setChecked]=useState<{referenceKey:string;observation:Observation}|null>(null),[outcome,setOutcome]=useState<keyof typeof reviewLabels>("verification_en_cours"),[note,setNote]=useState(""),[requestId,setRequestId]=useState<string|null>(null),[confirm,setConfirm]=useState(false),[noticeConfirm,setNoticeConfirm]=useState(false);
+ // The scoped read may temporarily clear data during refresh. Keep this
+ // component mounted, but never render or operate on a stale private detail.
+ if(!detail||detail.payment.id!==paymentId||isSessionLoading||!isDirection(user?.role)||!token||getToken()!==token||scope.current.token!==token||scope.current.owner!==user?.id||scope.current.paymentId!==paymentId)return null;
+ const p=detail.payment,w=detail.workflow;
+ const referenceKey=JSON.stringify([p.stripeSessionId,p.stripePaymentIntentId,p.amount,p.currency]);
+ const obs=checked?.referenceKey===referenceKey?checked.observation:null;
  const act=async(action:"check"|"review"|"notice")=>{
-  if(busy||!token||getToken()!==token)return;
+  if(busy||!current())return;
   setBusy(true);setError("");setMessage("");
   try{
-   if(action==="check"){const r=await utils.client.admin.paymentProviderCheck.query({paymentId:p.id});if(getToken()===token)setObs(r);}
-   if(action==="review"&&confirm&&requestId&&note.trim().length>=5){await utils.client.admin.recordPaymentReview.mutate({paymentId:p.id,expectedStatus:p.status,outcome,note:note.trim(),requestId});if(getToken()!==token)return;setConfirm(false);setNote("");setRequestId(null);onRefresh("Vérification interne enregistrée. Aucun statut financier modifié.");}
-   if(action==="notice"&&noticeConfirm&&p.status==="pending"){await utils.client.admin.notifyPendingPayment.mutate({paymentId:p.id});if(getToken()!==token)return;setNoticeConfirm(false);onRefresh("Notification de vérification enregistrée dans le compte du client.");}
-  }catch(e){if(getToken()===token)setError(e instanceof Error?e.message:"Opération indisponible.");}
-  finally{if(getToken()===token)setBusy(false);}
+   if(action==="check"){const r=await utils.client.admin.paymentProviderCheck.query({paymentId:p.id});if(current())setChecked({referenceKey,observation:r});}
+   if(action==="review"&&confirm&&requestId&&note.trim().length>=5){await utils.client.admin.recordPaymentReview.mutate({paymentId:p.id,expectedStatus:p.status,outcome,note:note.trim(),requestId});if(!current())return;setConfirm(false);setNote("");setRequestId(null);onRefresh("Vérification interne enregistrée. Aucun statut financier modifié.");}
+   if(action==="notice"&&noticeConfirm&&p.status==="pending"){await utils.client.admin.notifyPendingPayment.mutate({paymentId:p.id});if(!current())return;setNoticeConfirm(false);onRefresh("Notification de vérification enregistrée dans le compte du client.");}
+  }catch(e){if(current())setError(e instanceof Error?e.message:"Opération indisponible.");}
+  finally{if(current())setBusy(false);}
  };
  return <section className="rounded-xl border border-[#D4AF37] bg-amber-50/50 p-3 space-y-3">
  <button className="btn-primary w-full" aria-expanded={open} onClick={()=>setOpen(!open)}>{open?"Refermer le traitement":"Traiter ce paiement"}</button>
@@ -142,9 +152,9 @@ export default function AdminPaiements(){
  </Panel>
  <Link to="/comptabilite?tab=rapprochements" className="flex items-center justify-between rounded-xl bg-slate-900 text-white p-4 text-sm font-bold"><span className="flex items-center gap-2"><BookOpen size={18}/> Rapprochements et écritures comptables</span><ChevronRight size={18}/></Link>
  {selected!==null&&createPortal(<div className="fixed inset-0 z-[10050] bg-black/50 flex items-end md:items-center justify-center p-2 md:p-6" onClick={()=>{setSelected(null);setConfirm(null)}}><section role="dialog" aria-modal="true" aria-label="Détail du paiement" className="bg-white rounded-t-2xl md:rounded-2xl p-4 w-full max-w-xl max-h-[85dvh] overflow-y-auto space-y-4" onClick={e=>e.stopPropagation()}><div className="flex justify-between gap-2"><h2 className="font-black text-lg">Paiement PAY-{selected}</h2><button className="text-sm underline" onClick={()=>{setSelected(null);setConfirm(null)}}>Fermer</button></div>
- {detail.isLoading?<p role="status">Chargement…</p>:detail.isError?<ErrorRead retry={detail.refetch}/>:selectedPayment&&<>
- <div className="rounded-xl bg-slate-100 p-3"><p className="text-2xl font-black text-[#997721] break-all">{money(selectedPayment.amount,selectedPayment.currency)}</p><Badge status={selectedPayment.status}/></div>
- <PaymentTreatment key={String(user?.id)+":"+selected} detail={detail.data!} open={treatmentOpen} setOpen={setTreatmentOpen} onRefresh={m=>{setMessage(m);detail.refetch()}}/>
+ {detail.isLoading?<p role="status">Chargement…</p>:detail.isError?<ErrorRead retry={detail.refetch}/>:selectedPayment&&<div className="rounded-xl bg-slate-100 p-3"><p className="text-2xl font-black text-[#997721] break-all">{money(selectedPayment.amount,selectedPayment.currency)}</p><Badge status={selectedPayment.status}/></div>}
+ <PaymentTreatment key={String(user?.id)+":"+selected} detail={detail.data} paymentId={selected} open={treatmentOpen} setOpen={setTreatmentOpen} onRefresh={m=>{setMessage(m);detail.refetch()}}/>
+ {selectedPayment&&<>
  <dl className="grid grid-cols-2 gap-3"><Field label="Client" value={selectedPayment.clientName||"Utilisateur #"+selectedPayment.userId}/><Field label="E-mail" value={selectedPayment.clientEmail}/><Field label="Créé le" value={date(selectedPayment.createdAt)}/><Field label="Dernière mise à jour" value={date(selectedPayment.updatedAt)}/><Field label="Type" value={types[selectedPayment.type]??selectedPayment.type}/><Field label="Session prestataire" value={selectedPayment.stripeSessionId}/><Field label="Référence transaction" value={selectedPayment.stripePaymentIntentId}/><Field label="Abonnement lié" value={selectedPayment.subscriptionId}/><Field label="Réservation liée" value={selectedPayment.bookingId}/><Field label="Candidature location" value={selectedPayment.rentalApplicationId}/><Field label="Véhicule lié" value={selectedPayment.vehicleId}/></dl>
  {!selectedPayment.stripeSessionId&&!selectedPayment.stripePaymentIntentId&&<p className="rounded-lg bg-amber-50 text-amber-800 p-3 text-xs">Aucune référence prestataire enregistrée sur cette ligne. Aucun mouvement bancaire ne peut être déduit de ce seul statut.</p>}
  <Panel title="Rapprochement comptable">{detail.data?.reconciliationAvailable===false?<p role="alert" className="text-sm text-red-700">Registre des rapprochements indisponible. <button className="underline" onClick={detail.refetch}>Réessayer</button></p>:reconciliation?<><dl className="grid grid-cols-2 gap-2"><Field label="Statut du rapprochement" value={reconciliation.status}/><Field label="Montant enregistré" value={money(reconciliation.amount,reconciliation.currency)}/><Field label="Écriture associée" value={reconciliation.ecritureId}/><Field label="Enregistré le" value={date(reconciliation.createdAt)}/></dl>{(Number(reconciliation.amount)!==Number(selectedPayment.amount)||reconciliation.currency.toUpperCase()!==selectedPayment.currency.toUpperCase())&&<p className="text-xs font-bold text-red-800">Écart de montant ou de devise entre les deux registres.</p>}{reconciliation.detail&&<p className="text-xs break-words text-slate-600">{reconciliation.detail}</p>}{reconciliation.ecritureId&&(detail.data?.linkedEcritureExists===true?<Link className="text-sm font-bold text-sky-800 underline" to={"/comptabilite?tab=ecritures&id="+reconciliation.ecritureId}>Consulter l’écriture #{reconciliation.ecritureId}</Link>:<p className="text-xs text-amber-800">{detail.data?.linkedEcritureExists===false?"Écriture référencée introuvable.":"Écriture référencée non vérifiable."}</p>)}</>:<p className="text-sm text-slate-600">Aucun rapprochement enregistré pour ce paiement.</p>}<Link className="block text-xs underline font-bold text-sky-800" to="/comptabilite?tab=rapprochements">Ouvrir les rapprochements</Link></Panel>

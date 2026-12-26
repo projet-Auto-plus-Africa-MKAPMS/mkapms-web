@@ -38,7 +38,7 @@ test("mémoire automobile : pose idempotente sans fausse confirmation, synchroni
     const prov = (await pool.query("SELECT count(*)::int n, count(DISTINCT source_code)::int s FROM ake_provenance")).rows[0];
     assert.equal(prov.n, avant);
     assert.equal(prov.s, 1);
-    const renault = (await pool.query("SELECT summary, attributes FROM ake_nodes WHERE signature = 'constructeur|marque|renault'")).rows[0];
+    const renault = (await pool.query("SELECT summary, attributes, country_code, last_verified_at FROM ake_nodes WHERE signature = 'constructeur|marque|renault'")).rows[0];
     assert.match(renault.summary, /France/);
     assert.equal(renault.attributes.verifie, false);
     const lien = (await pool.query("SELECT count(*)::int n FROM ake_edges e JOIN ake_nodes a ON a.id = e.from_node_id JOIN ake_nodes b ON b.id = e.to_node_id WHERE a.label = 'Renault' AND b.label = 'Voiture particulière' AND e.relation = 'appartient_a'")).rows[0].n;
@@ -58,9 +58,15 @@ test("mémoire automobile : pose idempotente sans fausse confirmation, synchroni
     assert.equal(r1.crees, 1200);
     assert.equal(r1.confirmes, 1);
     assert.deepEqual(appels, [`GET ${URL_NHTSA_MARQUES} redirect=error`]);
-    const rn = (await pool.query("SELECT observations, status FROM ake_nodes WHERE signature = 'constructeur|marque|renault'")).rows[0];
+    const rn = (await pool.query("SELECT observations, status, summary, attributes, country_code, last_verified_at FROM ake_nodes WHERE signature = 'constructeur|marque|renault'")).rows[0];
     assert.equal(rn.observations, 2);
     assert.equal(rn.status, "propose", "deux observations ne suffisent pas à confirmer");
+    assert.equal(rn.country_code, null, "le nom global de marque ne devient pas une donnée territoriale US");
+    assert.equal(rn.summary, renault.summary, "la liste NHTSA ne vérifie ni ne réécrit l'origine ou les détails du référentiel");
+    assert.deepEqual(rn.attributes, renault.attributes);
+    assert.deepEqual(rn.last_verified_at, renault.last_verified_at, "le recoupement du nom ne certifie pas la fiche");
+    const preuveNhtsa=(await pool.query("SELECT p.source_ref, p.license, p.country_code, s.country_code AS source_country FROM ake_provenance p JOIN ake_nodes n ON n.id=p.node_id JOIN ake_sources s ON s.code=p.source_code WHERE n.signature='constructeur|marque|renault' AND p.source_code='nhtsa_vpic'")).rows;
+    assert.deepEqual(preuveNhtsa,[{source_ref:"GetAllMakes#1",license:"publique",country_code:null,source_country:"US"}]);
     const rejeu = await synchroniserMarquesNhtsa(reponse({ Results: faux }));
     assert.deepEqual([rejeu.crees, rejeu.confirmes, rejeu.inchanges], [0, 0, 1201]);
     assert.equal((await pool.query("SELECT observations FROM ake_nodes WHERE signature = 'constructeur|marque|renault'")).rows[0].observations, 2, "rejouer ne double pas l'observation");

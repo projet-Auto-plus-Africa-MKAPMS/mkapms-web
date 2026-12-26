@@ -9,7 +9,7 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { akeEdges, akeNodes, akeProvenance, akeSources } from "./schema.js";
-import {hasEstablishedLicense as knownLicense,independentProofCount} from "./graph-observations.js";
+import {hasEstablishedLicense as knownLicense,independentProofCount,canCorroborateGlobalMakeName} from "./graph-observations.js";
 
 /** Domaines couverts par le point 60. */
 export const AKE_DOMAINS: Record<string, string> = {
@@ -286,7 +286,14 @@ export async function upsertNodesEnMasse(
             learnedByEngine:provenance.learnedByEngine??learnedByEngine,lastCheckedAt:verified?now:null,
           });
           const country=provenance.countryCode??null;
-          if(!verified||country!==locked.countryCode||(source.countryCode!==null&&source.countryCode!==country))return false;
+          const nameOnly=canCorroborateGlobalMakeName(locked,source,{countryCode:country,sourceRef:p.n.sourceRef,license:provenance.license});
+          if(!verified||country!==locked.countryCode||(source.countryCode!==null&&source.countryCode!==country&&!nameOnly))return false;
+          if(nameOnly){
+            // Preserve the exact US-source provenance and count its distinct
+            // name observation without certifying the global record's details.
+            await tx.update(akeNodes).set({observations:locked.observations+1,updatedAt:now}).where(eq(akeNodes.id,ex.id));
+            return true;
+          }
           const proofs=await tx.select({sourceCode:akeProvenance.sourceCode,sourceRef:akeProvenance.sourceRef,license:akeProvenance.license,licenseRef:akeProvenance.licenseRef,
             provenanceCountry:akeProvenance.countryCode,authorization:akeSources.authorization,sourceStatus:akeSources.status,sourceCountry:akeSources.countryCode})
             .from(akeProvenance).innerJoin(akeSources,eq(akeSources.code,akeProvenance.sourceCode)).where(eq(akeProvenance.nodeId,ex.id));

@@ -403,7 +403,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const positionX = cote === "gauche" ? fenetre.left + 10 : fenetre.left + fenetre.width - largeur - 10;
   if (etat === "reduit") {
     const pixels = positionPixels(position, fenetre);
-    return <aside aria-label="Assistant public réduit" data-testid="assistant-public-bulle" className="fixed z-30 flex flex-col items-center gap-1" style={{ top:pixels.y, left:pixels.x }}>
+    return <aside aria-label="Assistant public réduit" data-testid="assistant-public-bulle" data-assistant-flottant="" className="fixed z-30 flex flex-col items-center gap-1" style={{ top:pixels.y, left:pixels.x }}>
       <button ref={boutonBulle} type="button" aria-label="Ouvrir la discussion AL-HUDHUD·M" aria-describedby="assistant-bulle-aide" title="Ouvrir ou faire glisser AL-HUDHUD·M"
         onPointerDown={commencerGlisse} onPointerMove={deplacerBulle} onPointerUp={terminerGlisse} onPointerCancel={terminerGlisse} onLostPointerCapture={terminerGlisse}
         onKeyDown={positionClavier} onClick={e=>{if(ignorerClic.current&&e.detail!==0){ignorerClic.current=false;return;}ouvrir();}}
@@ -415,7 +415,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     </aside>;
   }
 
-  return <section ref={panneau} role="dialog" aria-modal="false" aria-labelledby="titre-mini-assistant" data-testid="assistant-public-panel"
+  return <section ref={panneau} role="dialog" aria-modal="false" aria-labelledby="titre-mini-assistant" data-testid="assistant-public-panel" data-assistant-flottant=""
     onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();reduire();}}}
     className="fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"
     style={{left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>

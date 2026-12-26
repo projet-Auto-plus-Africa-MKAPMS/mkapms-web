@@ -63,6 +63,7 @@ jobs:
           node scripts/test-livraison-browser.mjs
           node scripts/test-assistant-public-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
           node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts
           node scripts/test-univers-chunk-recovery-browser.mjs
           node --import tsx server/__tests__/frontend-static.test.ts
@@ -91,7 +92,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
-          node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts
+          node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-atelier-vo-owner-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vente-quality-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-delivery-handover-browser.mjs

@@ -53,12 +53,39 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
       }
       Object.defineProperty(window,"SpeechRecognition",{value:TestSpeech,configurable:true});
     });
+    await page.addInitScript(()=>{
+      window.__assistantDuplicateFrames=0;
+      const visible=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=="hidden";
+      const inspect=()=>{
+        if(visible(document.querySelector("[data-assistant-flottant]"))&&visible(document.querySelector(".mka-home-assistant-launcher")))window.__assistantDuplicateFrames++;
+        requestAnimationFrame(inspect);
+      };
+      requestAnimationFrame(inspect);
+    });
     await page.goto(base+"/",{waitUntil:"domcontentloaded"});
     const panel=page.getByTestId("assistant-public-panel");
     await page.getByTestId("assistant-public-bulle").waitFor({timeout:30000});
     const sparkle=page.locator('svg[aria-label="Ouvrir AL-HUDHUD·M"]').locator("..");
     await page.getByTestId("home-intelligent-search").waitFor();
-    assert.equal(await sparkle.count(),0);
+    // Vérifier immédiatement l'absence visuelle et, ensuite, le retrait réel
+    // du DOM par le store React. Une frame de doublon ne doit jamais passer.
+    async function unique(){
+      assert.equal(await sparkle.isVisible(),false,"aucun doublon visible");
+      await sparkle.waitFor({state:"detached"});
+      assert.equal(await page.evaluate(()=>window.__assistantDuplicateFrames),0,"aucune frame avec deux accès");
+    }
+    await unique();
+    // Simuler le commit où les deux nœuds sont présents : la garde CSS doit
+    // cacher immédiatement l'accès de recherche, même avant le retrait React.
+    const garde=await page.evaluate(()=>{
+      const recherche=document.querySelector(".mka-home-search-panel");
+      const probe=document.createElement("button");probe.className="mka-home-assistant-launcher";
+      recherche.appendChild(probe);
+      const resultat={caché:getComputedStyle(probe).display==="none",colonnes:getComputedStyle(recherche).gridTemplateColumns.split(" ").length};
+      probe.remove();return resultat;
+    });
+    assert(garde.caché,"la protection visuelle doit fonctionner avant le commit React");
+    if(viewport.width<=767)assert.equal(garde.colonnes,2,"aucune colonne IA vide durant la transition");
     // Drag with real pointer input (mobile touch for Chromium, mouse otherwise).
     const bubble=page.getByTestId("assistant-public-bulle");
     const launch=bubble.getByRole("button",{name:"Ouvrir la discussion AL-HUDHUD·M"});
@@ -84,9 +111,9 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     const moved=await launch.boundingBox();
     assert(moved.x<50&&Math.abs(moved.y-start.y)>25,"drag must move on both axes");
     assert.equal(await panel.count(),0,"drag must not open the panel");
-    assert.equal(await sparkle.count(),0,"drag must not reveal a duplicate launcher");
+    await unique();
     const persisted=await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position"));
-    await page.reload({waitUntil:"domcontentloaded"});await launch.waitFor();
+    await page.reload({waitUntil:"domcontentloaded"});await launch.waitFor();await page.getByTestId("home-intelligent-search").waitFor();await unique();
     assert.equal(await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position")),persisted);
     const restored=await launch.boundingBox();assert(restored.x<50&&Math.abs(restored.y-moved.y)<30,"reload restores chosen position");
     await page.setViewportSize({width:viewport.height,height:viewport.width});
@@ -119,16 +146,16 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position"))).x,1);
     await panel.getByRole("button",{name:"Fermer la discussion"}).click();
     // Closing on home restores the search launcher, then normal navigation restores bubble.
-    await sparkle.waitFor();await page.goto(base+"/aide");await bubble.waitFor();
-    await page.goto(base+"/");await bubble.waitFor();
+    await sparkle.waitFor();assert.equal(await page.evaluate(()=>window.__assistantDuplicateFrames),0);await page.goto(base+"/aide");await bubble.waitFor();
+    await page.goto(base+"/");await bubble.waitFor();await page.getByTestId("home-intelligent-search").waitFor();await unique();
     await hide.click();
     await sparkle.waitFor();
     assert.equal(await bubble.count(),0);
-    await sparkle.click();await panel.waitFor();
-    assert.equal(await sparkle.count(),0);
+    await sparkle.click();await panel.waitFor();await unique();
     await panel.getByRole("button",{name:"Fermer la discussion"}).click();
     await sparkle.waitFor();
     assert.equal(await bubble.count(),0);
+    assert.equal(await page.evaluate(()=>window.__assistantDuplicateFrames),0);
     assert.equal(requests.length,0,"drag and UI operations must never submit a message");
     console.log(name,"PASS déplacement réel, persistance, viewport, clavier, reset, ouverture et accès unique");
   }finally{await browser.close();}

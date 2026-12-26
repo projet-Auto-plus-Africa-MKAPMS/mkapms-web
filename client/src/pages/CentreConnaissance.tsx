@@ -535,7 +535,8 @@ function CentreConnaissanceContent(){
                         </span>
                       </div>
 
-                      <p className="mt-2 text-xs text-slate-700 break-words">Autorisation déclarée : {d.integration.authorization??"non établie"} · constat du {dateCourte(d.createdAt)}</p>
+                      <p className="mt-2 text-xs text-slate-700 break-words">Autorisation déclarée : {d.integration.authorization??"non établie"}</p>
+                      <p className="text-xs text-slate-600">Premier enregistrement : {dateCourte(d.createdAt)} · dernier constat enregistré : {d.observation?.dernierConstatEnregistreLe?dateCourte(d.observation.dernierConstatEnregistreLe):"date non établie"}</p>
                       {d.sourceRef&&<p className="text-xs break-all text-slate-600">Référence : {d.sourceRef}</p>}
                       {d.integration.authorizationRef&&<p className="text-xs break-words text-slate-600">Base déclarée : {d.integration.authorizationRef}</p>}
                       {d.integration.reason&&["attente","analyser","plus_tard"].includes(d.decision)&&<p className="mt-1 text-xs text-amber-800">{d.integration.reason}</p>}

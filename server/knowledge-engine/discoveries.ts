@@ -12,6 +12,7 @@ import { db } from "../db.js";
 import { akeDiscoveries,akeSources,akeProvenance } from "./schema.js";
 import {queueManualKnowledgeReview} from "../smart-engine/services/action-tasks.js";
 import {discoveryEligibility} from "./discovery-eligibility.js";
+import {DISCOVERY_RECORDING_KEY,archiveDiscoveryObservation,withDiscoveryRecording} from "./discovery-observation.js";
 import {DISCOVERY_BATCH_MAX} from "../../shared/knowledge-discovery.js";
 
 export const AKE_CLASSIFICATIONS: Record<string, string> = {
@@ -66,21 +67,25 @@ export async function recordDiscovery(input: RecordDiscoveryInput) {
     // Une découverte déjà tranchée n'est pas ressuscitée ; une découverte en
     // attente est simplement mise à jour avec les derniers éléments constatés.
     if (["attente","analyser","plus_tard"].includes(existing.decision) && existing.sourceCode===(input.sourceCode??null)) {
+      const now=new Date();
       await db
         .update(akeDiscoveries)
         .set({
           detail: input.detail ?? undefined,
           interest: input.interest ?? undefined,
-          evidence: input.evidence ?? undefined,
+          evidence: input.evidence===undefined
+            ? sql`jsonb_set(${akeDiscoveries.evidence}, ARRAY[${DISCOVERY_RECORDING_KEY}]::text[], to_jsonb(${now.toISOString()}::text))`
+            : withDiscoveryRecording(input.evidence,now),
           sourceRef: input.sourceRef ?? undefined,
           classification: input.classification ?? undefined,
-          updatedAt: new Date(),
+          updatedAt: now,
         })
         .where(and(eq(akeDiscoveries.id, existing.id),inArray(akeDiscoveries.decision,["attente","analyser","plus_tard"])));
     }
     return { id: existing.id, created: false };
   }
 
+  const now=new Date();
   const [row] = await db
     .insert(akeDiscoveries)
     .values({
@@ -93,7 +98,8 @@ export async function recordDiscovery(input: RecordDiscoveryInput) {
       sourceCode: input.sourceCode ?? null,
       sourceRef: input.sourceRef ?? null,
       classification: input.classification ?? "information",
-      evidence: input.evidence ?? {},
+      evidence: withDiscoveryRecording(input.evidence??{},now),
+      createdAt:now,updatedAt:now,
       nodeId: input.nodeId ?? null,
       signature,
     })
@@ -129,7 +135,10 @@ export async function listDiscoveries(input: {
   const nodeIds=[...new Set(rows.flatMap(r=>r.nodeId!==null?[r.nodeId]:[]))];
   const sources=codes.length?await db.select().from(akeSources).where(inArray(akeSources.code,codes)):[];
   const provenances=nodeIds.length?await db.select().from(akeProvenance).where(inArray(akeProvenance.nodeId,nodeIds)):[];
-  return rows.map(row=>({...row,integration:discoveryEligibility(row,sources.find(s=>s.code===row.sourceCode),provenances.filter(p=>p.nodeId===row.nodeId))}));
+  return rows.map(row=>{
+    const {proof,...observation}=archiveDiscoveryObservation(row);
+    return {...row,evidence:proof,observation,integration:discoveryEligibility(row,sources.find(s=>s.code===row.sourceCode),provenances.filter(p=>p.nodeId===row.nodeId))};
+  });
 }
 
 /**
@@ -151,12 +160,14 @@ async function decideLocked(tx:Transaction,input:DecisionInput):Promise<Decision
     const provenance=row.nodeId!==null?await tx.select().from(akeProvenance).where(eq(akeProvenance.nodeId,row.nodeId)).for("share"):[];
     const eligibility=discoveryEligibility(row,source,provenance);
     if(!eligibility.eligible)return {id:row.id,ok:false,raison:eligibility.reason??"Source non admissible."};
+    const observation=archiveDiscoveryObservation(row);
     const task=await queueManualKnowledgeReview(tx,{
       source:"connaissance",sourceId:row.id,actionType:`manuel:integration_connaissance_${row.domain}`.slice(0,48),
       title:`Intégrer : ${row.title}`.slice(0,240),description:row.interest??row.detail??undefined,
       params:{domaine:row.domain,service:row.relatedService,source:row.sourceCode,reference:row.sourceRef,
-        preuve:row.evidence,autorisation:source.authorization,referenceAutorisation:source.authorizationRef,
-        pays:row.countryCode,observeLe:row.createdAt.toISOString(),nodeId:row.nodeId,
+        preuve:observation.proof,autorisation:source.authorization,referenceAutorisation:source.authorizationRef,
+        pays:row.countryCode,premierEnregistrementLe:observation.premierEnregistrementLe,
+        dernierConstatEnregistreLe:observation.dernierConstatEnregistreLe,miseAJourRegistreAvantDecisionLe:observation.miseAJourRegistreLe,nodeId:row.nodeId,
         provenance:provenance.filter(p=>p.sourceCode===row.sourceCode).map(p=>({id:p.id,license:p.license,licenseRef:p.licenseRef,sourceRef:p.sourceRef,observedAt:p.observedAt.toISOString()}))},
       riskLevel:2,countryCode:row.countryCode,requestedBy:input.actorId,
     });

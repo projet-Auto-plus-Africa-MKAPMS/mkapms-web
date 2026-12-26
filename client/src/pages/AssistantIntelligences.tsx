@@ -3,7 +3,7 @@ import { usePublicProAccess } from "../lib/publicAssistantAccess";
 import PublicProAccess from "../components/PublicProAccess";
 /** Portail public AL-HUDHUD·M : découverte et recherche. Le seul fil
  * conversationnel est le mini-portail du Layout, partagé avec les autres pages. */
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowDownLeft, BriefcaseBusiness, Car, ChevronLeft,
@@ -40,6 +40,29 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
   const [question,setQuestion]=useState("");
   const [domaine,setDomaine]=useState("automobile");
   const ouvert = usePanneauIntelligencesOuvert();
+  const champ = useRef<HTMLTextAreaElement>(null);
+  const etaitOuvert = useRef(ouvert);
+  const [generationChamp,setGenerationChamp] = useState(0);
+  const selectionChamp = useRef<{debut:number;fin:number;direction:"forward"|"backward"|"none";defilement:number;focus:boolean}|null>(null);
+  // Après une discussion réduite, certains Chromium gardent le textarea visible
+  // et activé mais son éditeur natif ne reçoit plus aucune saisie. Renouveler
+  // uniquement ce noeud à la fermeture, sans réinitialiser le brouillon React.
+  useLayoutEffect(()=>{
+    if(etaitOuvert.current&&!ouvert){
+      const element=champ.current;
+      if(element)selectionChamp.current={debut:element.selectionStart,fin:element.selectionEnd,direction:element.selectionDirection,defilement:element.scrollTop,focus:document.activeElement===element};
+      setGenerationChamp(v=>v+1);
+    }
+    etaitOuvert.current=ouvert;
+  },[ouvert]);
+  useLayoutEffect(()=>{
+    const element=champ.current, selection=selectionChamp.current;
+    if(!element||!selection)return;
+    selectionChamp.current=null;
+    element.setSelectionRange(selection.debut,selection.fin,selection.direction);
+    element.scrollTop=selection.defilement;
+    if(selection.focus)element.focus({preventScroll:true});
+  },[generationChamp]);
   const domaines=trpc.intelligences.domainesPublics.useQuery(undefined,{refetchOnWindowFocus:false});
   const ouverts=(domaines.data??[]).filter(d=>domainePublicAutorise(d.code));
   const pro=usePublicProAccess();
@@ -87,7 +110,7 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
         <div className="mt-4 rounded-2xl border border-[#c7d7e5] bg-white p-3 shadow-sm">
           <form onSubmit={e=>{e.preventDefault();envoyer();}} className="flex min-w-0 items-center gap-2">
             <label htmlFor="question-assistant-portail" className="sr-only">Question à transmettre</label>
-            <textarea id="question-assistant-portail" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={4000} rows={1} placeholder="Posez une question à AL-HUDHUD·M…" disabled={!choisi||!disponible} className="block min-h-[46px] max-h-[100px] min-w-0 flex-1 resize-y rounded-xl border border-[#d6e0e8] bg-[#f7fafc] p-2.5 text-base leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-[#98bbd5]"/>
+            <textarea key={generationChamp} ref={champ} id="question-assistant-portail" value={question} onChange={e=>setQuestion(e.target.value)} maxLength={4000} rows={1} placeholder="Posez une question à AL-HUDHUD·M…" disabled={!choisi||!disponible} className="block min-h-[46px] max-h-[100px] min-w-0 flex-1 resize-y rounded-xl border border-[#d6e0e8] bg-[#f7fafc] p-2.5 text-base leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-[#98bbd5]"/>
             <button type="submit" disabled={!choisi||!disponible||question.trim().length<2} className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#163d61] px-3 py-3 text-xs font-bold text-white disabled:opacity-45"><Send size={17}/> Envoyer</button>
           </form>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><button type="button" onClick={ouvrir} disabled={!disponible} className="inline-flex items-center gap-2 rounded-full border border-[#d6e0e8] px-3 py-2 text-xs font-bold text-[#17456b] disabled:opacity-50"><MessageCircle size={16}/>{ouvert?"Reprendre la discussion":"Ouvrir la discussion"}</button><p className="text-xs text-slate-600">Conversation indépendante de la page · Photos et dictée dans la discussion</p></div>

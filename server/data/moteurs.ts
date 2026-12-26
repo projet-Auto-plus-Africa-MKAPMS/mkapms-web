@@ -5689,7 +5689,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "knowledgeEngine"
     ],
-    "fichiersServeur": 12,
+    "fichiersServeur": 13,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -5743,8 +5743,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 25,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 144,
-        "mots": 623
+        "textes": 145,
+        "mots": 628
       }
     ],
     "ecransHotes": [],
@@ -5783,8 +5783,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 144,
-    "mots": 623,
+    "textes": 145,
+    "mots": 628,
     "battement": "sonde",
     "manques": []
   },
@@ -11604,8 +11604,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 28,
-        "mots": 166
+        "textes": 29,
+        "mots": 179
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11891,8 +11891,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 95,
-    "mots": 388,
+    "textes": 96,
+    "mots": 401,
     "battement": "sonde",
     "manques": [
       {
@@ -16533,8 +16533,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 32,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 117,
-        "mots": 528
+        "textes": 118,
+        "mots": 533
       },
       {
         "fichier": "client/src/pages/superadmin/AdminTarifsIA.tsx",
@@ -16739,8 +16739,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 313,
-    "mots": 1461,
+    "textes": 314,
+    "mots": 1466,
     "battement": "sonde",
     "manques": [
       {

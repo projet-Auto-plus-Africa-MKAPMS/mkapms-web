@@ -3,7 +3,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5280";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
-const calls=[];const reviews=[];
+const calls=[];const reviews=[];let pendingNoticeAt=null;
 try{
  const page=await browser.newPage({viewport:{width:320,height:820},isMobile:true,hasTouch:true,locale:"fr-FR"});
  await page.addInitScript(()=>localStorage.setItem("mkapms_token","fixture-pdg"));
@@ -23,9 +23,10 @@ try{
    else if(n==="currency.rates")json={rates:{EUR:1},live:false};
    else if(n==="admin.paymentsStats")json={byCurrency:[{currency:"EUR",paidAmount:"77",pendingAmount:"0",paidCreatedToday:"77",paidCreatedMonth:"77"},{currency:"GNF",paidAmount:"0",pendingAmount:"1000",paidCreatedToday:"0",paidCreatedMonth:"0"}],statusCounts:{total:4,pending:1,paid:1,failed:1,cancelled:1,refunded:0},asOf:"2026-12-25T02:04:00Z"};
    else if(n==="admin.paymentsList")json=rows.filter(p=>(!input?.status||input.status===p.status)&&(!input?.currency||input.currency===p.currency)&&(!input?.search||p.clientName.toLowerCase().includes(input.search.toLowerCase())||("PAY-"+p.id).toLowerCase()===input.search.toLowerCase()));
-   else if(n==="admin.paymentDetail"){const payment=rows.find(p=>p.id===input.paymentId);json={payment,workflow:{records:[],warnings:[],internalTransactions:[],reviews:[...reviews],pendingNoticeAt:null,noticeAvailable:true,referencedPlan:null},reconciliationAvailable:true,linkedEcritureExists:payment.id===44,reconciliation:payment.id===44?{id:7,paymentId:44,status:"rapproche",amount:"77",currency:"EUR",ecritureId:88,createdAt:"2026-12-25T02:04:00Z",detail:"Fixture contrôle"}:null};}
+   else if(n==="admin.paymentDetail"){const payment=rows.find(p=>p.id===input.paymentId);json={payment,workflow:{records:[],warnings:[],internalTransactions:[],reviews:[...reviews],pendingNoticeAt:payment.id===42?pendingNoticeAt:null,noticeAvailable:true,referencedPlan:null},reconciliationAvailable:true,linkedEcritureExists:payment.id===44,reconciliation:payment.id===44?{id:7,paymentId:44,status:"rapproche",amount:"77",currency:"EUR",ecritureId:88,createdAt:"2026-12-25T02:04:00Z",detail:"Fixture contrôle"}:null};}
    else if(n==="admin.paymentProviderCheck")json={state:"partial",source:"session",status:"complete",paymentStatus:"paid",currency:"GNF",amountMinor:100000,amountComparison:"not_verified",checkedAt:"2026-12-25T02:05:00Z"};
    else if(n==="admin.recordPaymentReview"){assert.equal(input.paymentId,42);assert.equal(input.expectedStatus,"pending");assert.match(input.requestId,/^[a-f0-9-]{36}$/);reviews.push({id:1,actorId:1,createdAt:"2026-12-25T02:05:00Z",outcome:input.outcome,note:input.note});json={id:1,recorded:true};}
+   else if(n==="admin.notifyPendingPayment"){assert.equal(input.paymentId,42);assert.equal(pendingNoticeAt,null);pendingNoticeAt=new Date().toISOString();json={recorded:true};}
    else if(n==="paymentEngine.audit")json={totals:{transactions:4},countryRulesCount:null,checkoutKinds:["garage_prestation"],methods:["card"],gaps:["Registre pays indisponible"],cases:[{key:"garage",label:"Garage",observed:2,checkoutDeclared:true}],webhooks:[{event:"checkout.session.completed",label:"Paiement réussi",handled:true}],generatedAt:"2026-12-25T02:04:00Z"};
    else if(n==="paymentEngine.chainAudit")json={links:[{step:"confirmation",label:"Statuts locaux de paiement",state:"partiel",evidence:"Ni statut ni référence seuls ne prouvent un encaissement bancaire."}],incidents:[],generatedAt:"2026-12-25T02:04:00Z"};
    else if(n==="paymentEngine.productsAll")json=[{id:1,code:"fixture_period",name:"Fixture trimestre",univers:"garage",paymentCase:"garage",price:99,currency:"EUR",countryCode:"FR",paymentType:"recurring",periodicity:"quarterly",active:true,vatRate:20,commissionRate:0,validityDays:90,beneficiary:"mkapms"}];
@@ -52,11 +53,24 @@ try{
  await page.getByRole("button",{name:"Préparer la vérification interne",exact:true}).click();
  assert(!calls.some(c=>c.n==="admin.recordPaymentReview"));
  await page.getByRole("button",{name:"Confirmer la vérification interne",exact:true}).click();
+ await page.getByText("Vérification interne enregistrée. Aucun statut financier modifié.",{exact:true}).waitFor();
  await page.getByText("Contrôle fixture uniquement",{exact:true}).waitFor();
  assert(calls.some(c=>c.n==="admin.recordPaymentReview"&&c.input.note==="Contrôle fixture uniquement"));
  await page.getByRole("button",{name:"Préparer l'information du client",exact:true}).click();
  assert(!calls.some(c=>c.n==="admin.notifyPendingPayment"));
  await page.getByRole("button",{name:"Annuler",exact:true}).click();
+ await page.getByLabel("Étape de vérification").selectOption("justificatif_attendu");
+ await page.getByLabel("Note interne (5 à 500 caractères)").fill("Brouillon non enregistré à conserver");
+ await page.getByRole("button",{name:"Préparer l'information du client",exact:true}).click();
+ assert(!calls.some(c=>c.n==="admin.notifyPendingPayment"));
+ await page.getByRole("button",{name:"Confirmer l’information du client",exact:true}).click();
+ await page.getByText(/Dernière notification :/).waitFor();
+ assert.equal(await page.getByLabel("Note interne (5 à 500 caractères)").inputValue(),"Brouillon non enregistré à conserver");
+ assert.equal(await page.getByLabel("Étape de vérification").inputValue(),"justificatif_attendu");
+ await page.getByText("Correspondance partielle",{exact:true}).waitFor();
+ assert.equal(calls.filter(c=>c.n==="admin.notifyPendingPayment").length,1);
+ assert.equal(calls.filter(c=>c.n==="admin.recordPaymentReview").length,1);
+ assert.equal(await page.getByRole("button",{name:"Préparer l'information du client",exact:true}).isEnabled(),false);
  await page.getByRole("dialog",{name:"Détail du paiement"}).getByRole("button",{name:"Fermer",exact:true}).click();
  await page.getByRole("button",{name:/^Annulés/}).click();await page.getByText("Fixture annulé",{exact:true}).waitFor();
  await page.getByRole("button",{name:/^Tous/}).click();
@@ -66,6 +80,9 @@ try{
  await page.getByText("Fixture attente",{exact:true}).waitFor({state:"detached"});
  await page.getByRole("button",{name:/Fixture payé/}).click();
  await page.getByText("Paiement PAY-44",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Traiter ce paiement",exact:true}).click();
+ assert.equal(await page.getByLabel("Note interne (5 à 500 caractères)").inputValue(),"");
+ assert.equal(await page.getByText("Correspondance partielle",{exact:true}).count(),0);
  const link=page.getByRole("link",{name:"Consulter l’écriture #88",exact:true});
  await link.waitFor();assert.equal(await link.getAttribute("href"),"/comptabilite?tab=ecritures&id=88");
  await page.getByRole("dialog",{name:"Détail du paiement"}).getByRole("button",{name:"Fermer",exact:true}).click();
@@ -86,5 +103,5 @@ try{
  role="employee";const before=calls.length;await page.goto(base+"/superadmin/admin-paiements");
  await page.getByText(/Accès Direction requis|Accès refusé/).first().waitFor({timeout:30000});
  assert(!calls.slice(before).some(c=>c.n==="admin.paymentsList"||c.n==="admin.paymentDetail"||c.n==="admin.paymentsStats"||c.n==="paymentEngine.audit"||c.n==="paymentEngine.productsAll"));
- console.log("PASS actual 320px pending treatment: read-only provider, mock internal review, no notice submitted, statuses pending/cancelled, reference search, exact reconciliation, audit/registry, preserved confirmations without mutations, unauthorized role no data.");
+ console.log("PASS actual 320px pending treatment: read-only provider, mock internal review, mock notice only, draft and observation preserved, isolated next payment, statuses pending/cancelled, reference search, exact reconciliation, audit/registry, preserved confirmations without mutations, unauthorized role no data.");
 }finally{await browser.close();}
