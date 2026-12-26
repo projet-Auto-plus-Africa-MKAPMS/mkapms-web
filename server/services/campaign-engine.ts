@@ -4,7 +4,7 @@ import {db} from "../db.js";
 import {emailCampaigns as campaigns,emailCampaignRecipients as recipients,newsletterSubscribers as subscribers} from "../schema.js";
 import {logAction} from "../audit.js";
 import {audienceFingerprint,consentedAudience,type Segment} from "./marketing-consent-policy.js";
-import {campaignHtml,marketingMail,type MarketingMail} from "./marketing-mail.js";
+import {campaignHtml,marketingAttemptKey,marketingMail,type MarketingMail} from "./marketing-mail.js";
 export {unsubscribeByToken} from "./newsletter-consent.js";
 
 const conflict=(message:string)=>new TRPCError({code:"CONFLICT",message});
@@ -45,7 +45,7 @@ async function aggregate(campaignId:number){
     await tx.update(campaigns).set({...totals,status,...(complete?{sentAt:new Date()}:{})}).where(eq(campaigns.id,campaignId));
   });
 }
-/** Durable pending→sending claim per recipient. Aucun rejeu d'une tentative SMTP incertaine. */
+/** Durable pending→sending claim per recipient. Aucun rejeu d'une tentative de transport incertaine. */
 export async function sendCampaignBatch(campaignId:number,mail:MarketingMail=marketingMail()){
   if(!mail.available||!mail.base||!mail.legalName||!mail.postalAddress)return;
   const [campaign]=await db.select().from(campaigns).where(eq(campaigns.id,campaignId)).limit(1);
@@ -60,11 +60,11 @@ export async function sendCampaignBatch(campaignId:number,mail:MarketingMail=mar
     if(!job)break;
     let outcome:"accepted"|"failed"|"uncertain"|"skipped"="skipped";
     try{
-      // Relecture juste avant soumission SMTP, y compris révocation/version/segment.
+      // Relecture juste avant soumission au transport, y compris révocation/version/segment.
       // Un courriel déjà remis au transport ne peut plus être rappelé.
       const [active]=job.subscriberId===null?[]:await db.select({email:subscribers.email,unsubscribeToken:subscribers.unsubscribeToken}).from(subscribers)
         .where(and(eq(subscribers.id,job.subscriberId),eq(subscribers.consentConfirmedAt,job.consentConfirmedAt),consentedAudience(campaign))).limit(1);
-      if(active?.unsubscribeToken)outcome=await mail.send(active.email,campaign.subject,campaignHtml(campaign.message,mail.base,active.unsubscribeToken,mail.legalName,mail.postalAddress),mail.base+"/api/marketing/unsubscribe/"+encodeURIComponent(active.unsubscribeToken));
+      if(active?.unsubscribeToken)outcome=await mail.send(active.email,campaign.subject,campaignHtml(campaign.message,mail.base,active.unsubscribeToken,mail.legalName,mail.postalAddress),mail.base+"/api/marketing/unsubscribe/"+encodeURIComponent(active.unsubscribeToken),marketingAttemptKey("campaign",campaignId+":"+job.id+":"+active.unsubscribeToken));
     }catch{outcome="uncertain";}
     await db.update(recipients).set({status:outcome,finishedAt:new Date()}).where(and(eq(recipients.id,job.id),eq(recipients.status,"sending")));
     await aggregate(campaignId);

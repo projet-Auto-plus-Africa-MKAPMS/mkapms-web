@@ -23,7 +23,8 @@ const NATIVE_ADAPTERS: Readonly<Record<string, string>> = {
   postgres: "base_donnees", // server/db.ts
   railway: "hebergement", // current environment; no automatic infrastructure failover
   stripe: "paiement", // signed webhook + checkout preflight
-  smtp_prive: "email", // server/services/email.ts
+  smtp_prive: "email", // server/services/email.ts (when selected)
+  resend: "email", // server/services/transactional-mail.ts (when selected)
   analytique_interne: "analytique", // built-in audience engine
 };
 

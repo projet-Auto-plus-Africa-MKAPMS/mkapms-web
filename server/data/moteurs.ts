@@ -14203,7 +14203,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/marketing.ts exige une session Identity (procédure protégée)"
       ],
       "notification": [
-        "services/marketing-mail.ts importe services/email.ts"
+        "services/marketing-mail.ts importe services/email.ts",
+        "services/marketing-mail.ts importe services/resend-transport.ts"
       ],
       "partner_engine": [
         "routers/marketing.ts importe partner-engine/world-countries.ts"
@@ -14864,13 +14865,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "notification-os",
       "routers/notifications.ts",
       "modules/search-alerts.ts",
-      "services/email.ts"
+      "services/email.ts",
+      "services/transactional-mail.ts",
+      "services/resend-transport.ts"
     ],
     "routeurs": [
       "notifications",
       "notificationOs"
     ],
-    "fichiersServeur": 5,
+    "fichiersServeur": 7,
     "dependancesDeclarees": [
       "contract",
       "core",

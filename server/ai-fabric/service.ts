@@ -30,6 +30,7 @@ import { rsFailureLessons } from "../resilience/schema.js";
 import { smartActionTasks } from "../smart-engine/schema.js";
 import { logActivity } from "../smart-engine/services/activity-log.js";
 import { afCostEntries, afMemoryBackups, afProviders, afRoutes } from "./schema.js";
+import { transactionalMailConfig } from "../../shared/email-transport-config.js";
 import { assessDependency, type DependencyVerdict } from "./dependency-readiness.js";
 
 /** Point 84 — capacités externes dont MKA.P-MS ne doit dépendre d'aucun acteur unique. */
@@ -216,14 +217,14 @@ export const PROVIDER_CATALOG: {
   },
   {
     code: "resend",
-    label: "Resend",
+    label: "Resend transactionnel MAIN",
     capability: "email",
-    envKeys: ["RESEND_API_KEY"],
+    envKeys: ["TRANSACTIONAL_EMAIL_TRANSPORT", "TRANSACTIONAL_EMAIL_ENABLED", "TRANSACTIONAL_RESEND_API_KEY", "TRANSACTIONAL_RESEND_FROM", "TRANSACTIONAL_RESEND_DOMAIN_VERIFIED", "TRANSACTIONAL_RESEND_TRACKING_DISABLED"],
     dataResidency: null,
     confidentialityMax: "personnelle",
     unitCostCents: null,
     unitLabel: "1000 e-mails",
-    switchingNote: "Remplaçable : l'envoi passe par le moteur de notifications, pas par les pages.",
+    switchingNote: "Transport HTTPS transactionnel exclusivement sélectionné et configuré : domaine vérifié et suivi désactivé sur le portail Resend. Aucun repli marketing/SHOP/SMTP ; configuration déclarée, pas de preuve de remise.",
   },
   {
     code: "smtp_prive",
@@ -459,9 +460,15 @@ export async function providerStates(): Promise<ProviderState[]> {
   await ensureProvidersSeeded();
   const rows = await db.select().from(afProviders).orderBy(afProviders.capability, afProviders.code);
   const states: ProviderState[] = [];
+  const transactional=transactionalMailConfig(process.env);
 
   for (const r of rows) {
-    const { configured, missing } = envConfigured(r.envKeys);
+    let { configured, missing } = envConfigured(r.envKeys);
+    if(r.code==="smtp_prive"||r.code==="resend"){
+      const selected=r.code==="smtp_prive"?"smtp":"resend";
+      missing=[...(transactional.transport!==selected?["TRANSACTIONAL_EMAIL_TRANSPORT"]:[]),...(selected==="smtp"?transactional.smtpMissing:transactional.resendMissing)];
+      configured=transactional.transport===selected&&transactional.available;
+    }
     let status: ProviderState["status"];
     let statusReason: string;
 
@@ -471,6 +478,11 @@ export async function providerStates(): Promise<ProviderState[]> {
     } else if (!configured) {
       status = "non_configure";
       statusReason = `Aucun accès fourni — variable(s) manquante(s) : ${missing.join(", ")}.`;
+    } else if (r.code==="smtp_prive"||r.code==="resend") {
+      // Historic usage dates may refer to a previous configuration / candidate.
+      // The email adapter has no live delivery/usage attestation in this registry.
+      status = "configure";
+      statusReason = "Transport sélectionné et configuration déclarée ; aucune remise d’e-mail attestée par ce registre.";
     } else if (r.lastUsedAt) {
       status = "actif";
       statusReason = "Accès fourni et usage réellement constaté.";

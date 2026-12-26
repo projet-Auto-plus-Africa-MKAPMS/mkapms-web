@@ -42,11 +42,14 @@ test("plafond de confidentialité distinct : pas de remplacement intégral", () 
   const unavailable = candidate({code:"local",label:"Local",confidentialityMax:"confidentielle",status:"non_configure",missingEnv:["LOCAL_LLM_URL"]});
   assert.equal(assessDependency("ia_texte",[candidate(),low,unavailable]).verdict,"couverture_partielle");
 });
-test("SMTP connu n'est pas interchangeable avec le candidat Resend", () => {
+test("SMTP et HTTPS dédiés : seule la configuration du transport sélectionné compte", () => {
   const smtp = candidate({code:"smtp_prive",label:"SMTP",capability:"email",wireStatus:undefined});
   const resend = candidate({code:"resend",label:"Resend",capability:"email",wireStatus:undefined});
-  assert.equal(assessDependency("email",[smtp,resend]).verdict,"fournisseur_unique");
-  assert.equal(assessDependency("email",[{...smtp,missingEnv:["SMTP_PASS"]},resend]).verdict,"aucun_fournisseur");
+  const notSelected={status:"non_configure",missingEnv:["TRANSACTIONAL_EMAIL_TRANSPORT"]};
+  assert.deepEqual(assessDependency("email",[smtp,{...resend,...notSelected}]).disponibles,["SMTP"]);
+  assert.deepEqual(assessDependency("email",[{...smtp,...notSelected},resend]).disponibles,["Resend"]);
+  assert.equal(assessDependency("email",[{...smtp,...notSelected},{...resend,missingEnv:["TRANSACTIONAL_RESEND_TRACKING_DISABLED"]}]).verdict,"aucun_fournisseur");
+  assert.notEqual(assessDependency("email",[smtp,resend]).verdict,"remplacable");
 });
 test("webhook absent, voix à portée spécifique et capacité différente ne prouvent pas de couverture", () => {
   const stripe = candidate({code:"stripe",capability:"paiement",wireStatus:undefined,missingEnv:["STRIPE_WEBHOOK_SECRET"]});

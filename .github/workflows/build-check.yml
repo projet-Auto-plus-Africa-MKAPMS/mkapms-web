@@ -254,11 +254,13 @@ jobs:
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_password_recovery'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery npm run db:migrate
+          node --import tsx --test server/services/__tests__/transactional-https.test.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery node --import tsx server/routers/__tests__/password-recovery.integration.test.ts
       - name: Consentements marketing et remise des campagnes (fixture isolée)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_marketing_consent'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_marketing_consent npm run db:migrate
+          node --import tsx --test server/services/__tests__/marketing-https.test.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_marketing_consent node --import tsx server/services/__tests__/campaign-engine.test.ts
       - name: Signature documentaire — propriétaire et état atomique
         run: |
