@@ -80,14 +80,42 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/native-smoke"
-          printf 'no\n' | avdmanager create avd --name mka-native --package 'system-images;android-35;google_apis;x86_64' --force
+          # Les outils SDK et l'émulateur 37 ont utilisé des répertoires
+          # différents sur le runner (mka-native.ini introuvable). Imposer
+          # le même répertoire explicite et vérifier avant tout démarrage.
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | avdmanager create avd --name mka-native --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/mka-native.avd" --force | tee "$RUNNER_TEMP/native-smoke/avd-create.log"
+          avdmanager list avd | tee "$RUNNER_TEMP/native-smoke/avd-list.log"
+          emulator -list-avds | tee "$RUNNER_TEMP/native-smoke/emulator-list.log" | grep -Fx mka-native
+          test -s "$ANDROID_AVD_HOME/mka-native.ini"
+          test -s "$ANDROID_AVD_HOME/mka-native.avd/config.ini"
+          adb start-server
           nohup emulator -avd mka-native -port 5554 -no-window -no-audio -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/native-smoke/emulator.log" 2>&1 &
-          timeout 180 adb wait-for-device
-          for i in $(seq 1 90); do
-            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+          emu_pid=$!
+          # Échec immédiat si le processus sort au lieu d'attendre adb en vain.
+          booted=0
+          for i in $(seq 1 120); do
+            if ! kill -0 "$emu_pid" 2>/dev/null; then
+              echo "::error::Le processus Android Emulator est sorti avant la fin du démarrage"
+              tail -n 100 "$RUNNER_TEMP/native-smoke/emulator.log"
+              exit 1
+            fi
+            if [ "$(timeout 5 adb get-state 2>/dev/null || true)" = device ] &&
+               [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then
+              booted=1
+              break
+            fi
             sleep 3
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          if [ "$booted" != 1 ]; then
+            echo "::error::Android n'a pas terminé son démarrage"
+            adb devices -l
+            tail -n 100 "$RUNNER_TEMP/native-smoke/emulator.log"
+            exit 1
+          fi
           test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
           adb shell input keyevent 82
           adb shell settings put global window_animation_scale 0

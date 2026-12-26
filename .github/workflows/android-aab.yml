@@ -34,9 +34,6 @@ name: Android — App Bundles (5 applications)
 # variante si le besoin se présente un jour.
 
 on:
-  push:
-    branches:
-      - agent/android-verify-10709
   workflow_dispatch:
     inputs:
       variant:
@@ -130,13 +127,7 @@ jobs:
           MKAPMS_KEYSTORE_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEYSTORE_PASSWORD_COMMAND }}
           MKAPMS_KEY_ALIAS_COMMAND: ${{ secrets.MKAPMS_KEY_ALIAS_COMMAND }}
           MKAPMS_KEY_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEY_PASSWORD_COMMAND }}
-          MOBILE_BUILD_VARIANT: ${{ inputs.variant }}
-        run: |
-          case "$MOBILE_BUILD_VARIANT" in
-            "") npm run mobile:build ;;
-            grandpublic|pro|command|intelligence|investor) npm run mobile:build -- "$MOBILE_BUILD_VARIANT" ;;
-            *) echo "::error::Variante invalide"; exit 1 ;;
-          esac
+        run: npm run mobile:build -- ${{ inputs.variant }}
 
       - name: Supprimer les trousseaux restaurés
         if: always()
