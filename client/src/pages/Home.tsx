@@ -15,13 +15,14 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { SmartLink } from "../lib/redirect";
+import { isPublicMenuTarget, isExactAccountEntry } from "../lib/publicMenu";
 import MicroVocal from "../components/MicroVocal";
 import BoutonIntelligences from "../components/BoutonIntelligences";
 import { ALL_BRANDS_AUTO, getModelsForBrand } from "../lib/vehicleData";
 import { useAuth } from "../lib/auth";
 import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import { useCurrency } from "../lib/currency";
-import { Logo } from "../components/Logo";
+import HeaderBrandLogo from "../components/HeaderBrandLogo";
 import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
 import MarketplaceFooter from "../components/MarketplaceFooter";
@@ -376,10 +377,10 @@ function HomeHeaderDesktop() {
           {/* Gauche — logo (système inchangé : ouvert visiteur / fermé membre) */}
           <Link
             to="/"
-            className="flex shrink-0 flex-col items-center justify-center leading-none"
+            className="mka-home-header-logo flex shrink-0 flex-col items-center justify-center leading-none"
             aria-label="MKA.P-MS — Accueil"
           >
-            <Logo variant={user ? "closed" : "open"} size={40} withWordmark />
+            <HeaderBrandLogo testPrefix="desktop-header-logo" />
           </Link>
 
           {/* Droite — pays, devise, actions utilisateur */}
@@ -387,25 +388,25 @@ function HomeHeaderDesktop() {
             <DomainSelector />
             <CurrencySelect />
             <NotificationsBell />
-            <SmartLink redirKey="bouton_favoris" fallback="/favoris" aria-label="Favoris" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#D4AF37]">
+            <SmartLink redirKey="bouton_favoris" fallback="/favoris" allowTarget={(target,external)=>isExactAccountEntry("/favoris",target,external)} aria-label="Favoris" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#D4AF37]">
               <Heart size={17} />
             </SmartLink>
-            <SmartLink redirKey="bouton_messagerie" fallback="/messagerie" aria-label="Messages" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#D4AF37]">
+            <SmartLink redirKey="bouton_messagerie" fallback="/messagerie" allowTarget={(target,external)=>isExactAccountEntry("/messagerie",target,external)} aria-label="Messages" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#D4AF37]">
               <MessageSquare size={17} />
             </SmartLink>
-            <SmartLink redirKey="bouton_portefeuille" fallback="/compte" aria-label="Portefeuille" className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
+            <SmartLink redirKey="bouton_portefeuille" fallback="/compte" allowTarget={(target,external)=>["/compte","/compte?tab=wallet","/wallet"].some(path=>isExactAccountEntry(path,target,external))} aria-label="Portefeuille" className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
               <Wallet size={16} /> <span className="hidden xl:inline">Portefeuille</span>
             </SmartLink>
             {user && (
-              <SmartLink redirKey="bouton_compte" fallback="/compte" className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
+              <SmartLink redirKey="bouton_compte" fallback="/compte" allowTarget={(target,external)=>isExactAccountEntry("/compte",target,external)} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
                 <User size={16} /> Mon compte
               </SmartLink>
             )}
-            <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" className="whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-[#c9a430]">
+            <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} className="whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-[#c9a430]">
               + Déposer une annonce
             </SmartLink>
             {!user && (
-              <SmartLink redirKey="bouton_connexion" fallback="/connexion" className="whitespace-nowrap rounded-lg bg-[#111] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-black">
+              <SmartLink redirKey="bouton_connexion" fallback="/connexion" allowTarget={(target,external)=>isExactAccountEntry("/connexion",target,external)} className="whitespace-nowrap rounded-lg bg-[#111] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-black">
                 Connexion
               </SmartLink>
             )}

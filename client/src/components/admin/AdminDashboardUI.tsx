@@ -67,7 +67,7 @@ export function DashboardTabs({active,direction,onSelect,scope,sections,onSectio
  const tabs:{id:AdminDashboardTab;label:string}[]=[{id:"backoffice",label:"Back-office"},{id:"superadmin",label:"Super Admin"},{id:"direction",label:"Administrateur / Directeur"}];
  return <div className="admin-console-sticky"><nav className="admin-console-tabs" aria-label="Espaces d’administration">
   {tabs.filter(t=>direction||t.id==="backoffice").map(t=><button type="button" key={t.id} aria-current={active===t.id?"page":undefined} className={active===t.id?"is-current":""} onClick={()=>onSelect(t.id)}>{t.label}</button>)}
- </nav><div className="admin-workspace-top-controls"><button type="button" id="admin-section-menu-toggle" className="admin-workspace-menu-toggle" aria-expanded={menuOpen} aria-controls="admin-section-drawer" onClick={onMenuToggle}><Menu size={18} aria-hidden="true"/> Menu</button><DashboardSectionIndex scope={scope} items={sections} onSelect={onSectionSelect}/></div></div>;
+ </nav><div className="admin-workspace-top-controls"><button type="button" id="admin-section-menu-toggle" className="admin-workspace-menu-toggle" aria-expanded={menuOpen} aria-controls="admin-section-drawer" onClick={onMenuToggle}><Menu size={18} aria-hidden="true"/> <span>Menu administration</span></button><DashboardSectionIndex scope={scope} items={sections} onSelect={onSectionSelect}/></div></div>;
 }
 
 const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
@@ -80,7 +80,10 @@ export function DashboardSectionNavigation({scope,items,activeId,open,onClose,on
   if(!open)return;
   const root=drawer.current;
   const previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";
-  root?.querySelector<HTMLElement>("input")?.focus();
+  // Sur téléphone, ne pas forcer le clavier / zoom iOS au seul clic Menu.
+  // Le focus reste dans le dialogue et la recherche reste immédiatement accessible.
+  const coarse=window.matchMedia("(pointer: coarse)").matches;
+  root?.querySelector<HTMLElement>(coarse?".admin-workspace-close":"input")?.focus({preventScroll:true});
   function keydown(event:KeyboardEvent){
    if(event.key==="Escape"){event.preventDefault();closeRef.current();return;}
    if(event.key!=="Tab"||!root)return;

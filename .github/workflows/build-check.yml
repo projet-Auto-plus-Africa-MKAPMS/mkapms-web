@@ -83,6 +83,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-section-menu-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-touch-width-browser.mjs
           node --import tsx --test server/redirection-engine/__tests__/target-policy.test.ts client/src/lib/vehicleMedia.test.ts
           node scripts/test-redirect-policy.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-media-browser.mjs
@@ -130,6 +131,7 @@ jobs:
           node scripts/test-order-sale-service.mjs
           node scripts/test-order-sale-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-header-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
           ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-journal-pdf-browser.mjs )
@@ -229,6 +231,7 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_admin_payments'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_payments npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_payments node --import tsx server/routers/__tests__/admin-payments.test.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_payments node --import tsx server/routers/__tests__/session-current-role.integration.test.ts
       - name: Signature documentaire — propriétaire et état atomique
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_contract_sign_owner'

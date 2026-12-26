@@ -17,6 +17,7 @@ import { accountHubLinks, canSeeAccountTab, canSeeHubService, matchesHubSearch, 
 import FileUpload from "../components/FileUpload";
 import DocumentFileActions from "../components/DocumentFileActions";
 import ConnexionsSites from "../components/ConnexionsSites";
+import AccountInteriorMenu, {type AccountMenuGroup} from "../components/AccountInteriorMenu";
 
 type Tab = AccountTab;
 
@@ -272,8 +273,19 @@ function CompteContent() {
   const groupesFiltres=groups.map(g=>({...g,tabs:g.tabs.filter(t=>matchesHubSearch(hubQuery,g.label,TAB_LABELS[t]))})).filter(g=>g.tabs.length);
   const liensFiltres=liens.filter(l=>matchesHubSearch(hubQuery,l.label,l.description,l.section));
   const servicesFiltres=ALL_SERVICES.filter(s=>canSeeHubService(user.role,s.to)&&!liensFiltres.some(l=>l.to===s.to)&&matchesHubSearch(hubQuery,s.label,s.desc));
+  // The interior menu uses the complete existing account register, not
+  // the current dashboard-search results; no role or subscription changes.
+  const interiorGroups:AccountMenuGroup[]=[
+    {label:"Mon espace",items:[{label:"Vue d’ensemble",to:"/compte"},{label:"Messagerie",to:"/messagerie"},{label:"Centre de notifications",to:"/notifications"},{label:"Paramètres",to:"/parametres"},...(canSeeTab("annonces")?[{label:"Déposer une annonce",action:()=>setShowDepositChooser(true)}]:[])]},
+    {label:"Espace de pilotage",items:liens.filter(l=>l.section==="pilotage")},
+    {label:"Espace professionnel",items:liens.filter(l=>l.section==="metier")},
+    ...groups.map(g=>({label:g.label,items:g.tabs.map(t=>({label:TAB_LABELS[t],to:"/compte?tab="+t}))})),
+    {label:"Accès directs",items:liens.filter(l=>l.section==="services")},
+    {label:"Services de la plateforme",items:ALL_SERVICES.filter(s=>canSeeHubService(user.role,s.to)&&!liens.some(l=>l.to===s.to)).map(s=>({label:s.label,to:s.to,description:s.desc}))}
+  ];
   return (
     <div className="container-page relative py-4 md:py-7" data-testid="account-hub">
+      <div className="mb-3 flex justify-start"><AccountInteriorMenu administration={isAdmin(user.role)} groups={interiorGroups}/></div>
       {showSuccess && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-[90%] max-w-md animate-in fade-in slide-in-from-top-4 duration-500">
           <div className="flex items-center gap-3 rounded-2xl bg-green-600 p-4 text-white shadow-2xl">

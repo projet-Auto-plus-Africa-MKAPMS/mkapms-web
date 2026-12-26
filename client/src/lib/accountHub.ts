@@ -43,11 +43,13 @@ export function accountHubLinks(identity:AccountIdentity):HubLink[]{
   if(!role)return [];
   const liens:HubLink[]=[];
   const route=resolveAccountRoute(identity);
+  // Canonical entry in the private account hub. The generic administration
+  // landing path must not silently win de-duplication over "Back-office".
+  if(canAccessModule(role,"back_office"))liens.push({label:"Back-office",to:"/admin",description:"Gestion de vos modules autorisés",section:"pilotage",module:"back_office"});
   // L'intitulé de poste ne peut jamais accorder un accès à une destination interne.
   if((isPro(role)||isSupplierOrCarrier(role)||isAdmin(role))&&route.homePath!=="/compte"&&canSeeHubService(role,route.homePath)){
     liens.push({label:route.label,to:route.homePath,description:route.fallback?"Espace métier associé":"Votre espace métier",section:isAdmin(role)?"pilotage":"metier"});
   }
-  if(isAdmin(role))liens.push({label:"Back-office",to:"/admin",description:"Gestion de vos modules autorisés",section:"pilotage",module:"back_office"});
   if(role==="super_admin")liens.push({label:"Super Admin",to:"/superadmin",description:"Direction de la plateforme",section:"pilotage",module:"super_admin"});
   if(identity.staffPosition==="investisseur"&&role==="user")liens.push({label:"Espace investisseur",to:"/investisseurs/espace-investisseurs",description:"Suivi de vos droits et démarches",section:"metier"});
   // Services publics auparavant présentés sur la carte PDG restent accessibles.

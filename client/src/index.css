@@ -17,8 +17,10 @@ body {
   color: #1f2937;
   overflow-x: hidden;
   max-width: 100vw;
-  touch-action: pan-x pan-y;
-  -ms-touch-action: pan-x pan-y;
+  /* Garder le défilement et le zoom tactile natifs, même dans un espace connecté. */
+  touch-action: manipulation;
+  touch-action: pan-x pan-y pinch-zoom;
+  -ms-touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -445,5 +447,14 @@ details > summary::-webkit-details-marker {
   }
   body.impression-document .document-actions {
     display: none !important;
+  }
+}
+
+/* iPhone agrandit automatiquement les champs de saisie sous 16px. Une
+   taille lisible sur les écrans tactiles évite le changement brutal de zoom
+   au focus sans jamais interdire le zoom choisi par l'utilisateur. */
+@media (max-width: 1023px) and (hover: none) and (pointer: coarse) {
+  body :is(input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"],[type="button"],[type="submit"],[type="reset"]), textarea, select) {
+    font-size: max(16px, 1em) !important;
   }
 }

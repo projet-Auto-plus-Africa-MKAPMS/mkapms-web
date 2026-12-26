@@ -34,12 +34,12 @@ export async function sessionActive(token: string | null | undefined): Promise<(
   const payload = token ? verifyToken(token) : null;
   if (!payload) return null;
   const [compte] = await db
-    .select({ status: users.status, coffreAcces: users.coffreAcces })
+    .select({ status: users.status, role:users.role,email:users.email,coffreAcces: users.coffreAcces })
     .from(users)
     .where(eq(users.id, payload.uid))
     .limit(1);
   if (compte?.status !== "active") return null;
-  return { uid: payload.uid, role: payload.role, email: payload.email, coffreAcces: compte.coffreAcces };
+  return { uid: payload.uid, role: compte.role, email: compte.email, coffreAcces: compte.coffreAcces };
 }
 
 export async function hashPassword(plain: string): Promise<string> {

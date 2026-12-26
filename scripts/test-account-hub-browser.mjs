@@ -14,7 +14,7 @@ const roles=[
  {role:"user",label:"Particulier",staffPosition:"investisseur",path:"/investisseurs/espace-investisseurs"},
  {role:"supplier",label:"Fournisseur",path:"/espace-fournisseur"},
 ];
-for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]){
+for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,height:700}],["chromium-mobile",chromium,{width:390,height:844}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
@@ -37,6 +37,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
     else if(p==="currency.rates")json={rates:{EUR:1},live:false};
     else if(p==="resilience.acces")json={open:true};
     else if(p==="buttonEngine.resoudre")json={genre:"navigation",cible:"/",cibleCassee:false};
+    else if(p==="redirectionEngine.peek"){const targets={nav_acheter:"/superadmin",nav_sur_commande:"/vehicule-sur-commande/depot",bouton_deposer_annonce:"/admin",bouton_compte:"/admin",bouton_messagerie:"/admin",nav_garages:"/garages"};json=targets[data.key]?{matched:true,target:targets[data.key],external:false}:{matched:false};}
     else if(p==="notifications.unreadCount")json=0;
     else if(p==="intelligences.fonctions")json={resume:{actives:1,eteintes:2,impossibles:3}};
     else if(p==="reputationEngine.avisDeMesCibles")json={avis:[]};
@@ -50,6 +51,14 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   const hub=page.getByTestId("account-hub"),menu=page.getByTestId("global-account-menu");
   const login=async id=>{await page.goto(base+"/connexion?next=%2Fcompte",{waitUntil:"domcontentloaded"});await page.getByPlaceholder("votre@email.com").fill(users[id-1].email);await page.locator('input[type="password"]').fill("fixture-password");await page.getByRole("button",{name:"Se connecter",exact:true}).click();await page.waitForURL("**/compte");await hub.getByRole("heading",{name:"Compte test "+id}).waitFor();};
   await page.goto(base+"/compte");await page.getByText("Connectez-vous pour accéder à votre compte.").waitFor();
+  const publicLinks=()=>menu.locator('section[aria-label="Services de la plateforme"] a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute("href")).sort());
+  await page.getByRole("button",{name:"Menu",exact:true}).click();await menu.waitFor();
+  await menu.getByRole("link",{name:"Connexion",exact:true}).waitFor();
+  assert.equal(await menu.locator("a[href='/superadmin'],a[href='/admin']").count(),0);
+  await page.waitForFunction(()=>document.querySelector('[data-testid="global-account-menu"] a[href="/garages"]')?.textContent?.includes("Devis & Garage"));
+  const guestLinks=await publicLinks();
+  assert(guestLinks.includes("/acheter"));
+  await page.keyboard.press("Escape");await menu.waitFor({state:"detached"});
   await login(1);
   await hub.getByTestId("account-profile").locator("img").waitFor();await hub.getByRole("button",{name:"Modifier mon profil"}).click();await hub.getByRole("button",{name:"Supprimer",exact:true}).click();await hub.getByRole("button",{name:"Modifier mes informations"}).click();await hub.getByText("Profil mis à jour avec succès.").waitFor();await hub.getByRole("button",{name:"Retour",exact:true}).filter({visible:true}).click();await hub.getByTestId("account-profile").waitFor();assert.equal(await hub.getByTestId("account-profile").locator("img").count(),0);
   for(let i=0;i<roles.length;i++){
@@ -64,17 +73,36 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    const search=hub.getByRole("textbox",{name:"Rechercher dans mon compte"});
    await search.fill("mot inexistant xyz");await hub.getByText("Aucun accès correspondant. Essayez un autre terme.").waitFor();await hub.getByRole("button",{name:"Effacer la recherche"}).click();
    await page.getByRole("button",{name:"Menu",exact:true}).click();await menu.waitFor();
-   if(r.role!=="super_admin")assert.equal(await menu.locator("a[href='/superadmin']").count(),0);
-   if(r.path&&r.path!=="/louer")assert(await menu.locator("a[href='"+r.path+"']").count()>0,"menu missing "+r.path);
+   assert.equal(await menu.locator("a[href='/superadmin'],a[href='/admin'],a[href='/comptabilite'],a[href='/vehicule-sur-commande/depot'],a[href='/espace-fournisseur']").count(),0);
+   assert.deepEqual(await publicLinks(),guestLinks,"same discovery services for "+r.role);
+   await menu.getByRole("link",{name:"Mon compte",exact:true}).waitFor();
+   assert.equal(await menu.getByRole("link",{name:"Mon compte",exact:true}).getAttribute("href"),"/compte");
+   await menu.getByRole("link",{name:"Messagerie",exact:true}).waitFor();
    const box=await menu.boundingBox();assert(box.x>=0&&box.x+box.width<=viewport.width+1&&box.height<=viewport.height+1);
    await menu.getByRole("textbox",{name:"Rechercher dans le menu"}).fill("profil introuvable xyz");await menu.getByText("Aucun accès correspondant.").waitFor();
    await page.keyboard.press("Escape");await menu.waitFor({state:"detached"});
+   const interior=page.getByTestId("account-interior-menu"),toggle=hub.getByTestId("account-interior-menu-toggle");
+   await toggle.click();await interior.waitFor();
+   const ibox=await interior.boundingBox();assert(ibox.x>=0&&ibox.x+ibox.width<=viewport.width+1&&ibox.height<=viewport.height+1);
+   if(r.path)assert(await interior.locator("a[href='"+r.path+"']").count()>0,"interior missing "+r.path);
+   if(r.role!=="super_admin")assert.equal(await interior.locator("a[href='/superadmin']").count(),0);
+   if(!["admin","super_admin"].includes(r.role))assert.equal(await interior.locator("a[href='/comptabilite']").count(),0);
+   if(["employee","admin","super_admin"].includes(r.role))assert(await interior.getByRole("link",{name:/Back-office/}).count()>0);
+   await interior.getByRole("textbox",{name:"Rechercher dans le menu intérieur"}).fill("profil introuvable xyz");
+   await interior.getByText("Aucune rubrique correspondante.").waitFor();
+   await interior.getByRole("button",{name:"Effacer la recherche intérieure"}).click();
    if(r.role!=="supplier"){
-    await hub.getByRole("button",{name:"Mes annonces",exact:true}).click();await page.waitForURL("**/compte?tab=annonces");
+    await interior.locator("a[href='/compte?tab=annonces']").click();await interior.waitFor({state:"detached"});await page.waitForURL("**/compte?tab=annonces");
     if(id===1)await hub.getByText("Annonce privée compte 1",{exact:true}).waitFor();
     else assert.equal(await hub.getByText("Annonce privée compte 1",{exact:true}).count(),0);
     await hub.getByRole("button",{name:"Retour",exact:true}).filter({visible:true}).click();await page.waitForURL("**/compte");await hub.getByRole("heading",{name:"Compte test "+id}).waitFor();
-   }else assert.equal(await hub.getByRole("button",{name:"Mes annonces",exact:true}).count(),0);
+   }else{assert.equal(await interior.locator("a[href='/compte?tab=annonces']").count(),0);await page.keyboard.press("Escape");await interior.waitFor({state:"detached"});assert.equal(await hub.getByRole("button",{name:"Mes annonces",exact:true}).count(),0);}
+   if(["user","pro","garage","supplier"].includes(r.role)){
+    const before=calls.length;
+    await page.goto(base+"/admin");await page.getByText("Accès réservé au back-office.").waitFor();
+    await page.goto(base+"/superadmin");await page.getByText("Espace professionnel",{exact:true}).waitFor();
+    assert(!calls.slice(before).some(([_,p])=>p.startsWith("admin.")||p==="intelligences.fonctions"),"private request without role "+r.role);
+   }
    if(!["admin","super_admin","supplier"].includes(r.role)){
     await page.goto(base+"/compte?tab=toutes-annonces");await hub.getByRole("button",{name:"Retour",exact:true}).filter({visible:true}).waitFor();
     assert.equal(await hub.getByRole("button",{name:"Toutes les annonces",exact:true}).count(),0);

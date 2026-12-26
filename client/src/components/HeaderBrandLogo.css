@@ -1,0 +1,44 @@
+/* Même verrouillage visuel que le logo charte (32px blason / 34px nom,
+   recouvrement de 10px à 143,4px de largeur). Les deux images suivent
+   la même échelle sans étirement ; seul le vide extérieur est retiré.
+   Aucun filtre flou : le PNG maître est ramené directement à la largeur utile. */
+.mka-header-brand {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:168px;
+  max-width:100%;
+  min-width:0;
+  line-height:1;
+  flex:none;
+}
+.mka-header-brand-emblem-slot {
+  position:relative;
+  display:block;
+  width:100%;
+  aspect-ratio:143.4 / 32;
+  flex:none;
+}
+.mka-header-brand-emblem-slot img {
+  position:absolute;
+  top:0;
+  left:50%;
+  transform:translateX(-50%);
+  display:block;
+  height:100%;
+  width:auto;
+  max-width:100%;
+  object-fit:contain;
+}
+.mka-header-brand-wordmark {
+  display:block;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  margin-top:-6.974%;
+  filter:none;
+  object-fit:contain;
+  image-rendering:auto;
+}
+.mka-home-header-logo { width:160px; max-width:160px; min-width:0; }
+.mka-home-header-logo .mka-header-brand { width:160px; }
