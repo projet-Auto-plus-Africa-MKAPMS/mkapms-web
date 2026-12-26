@@ -54,6 +54,17 @@ export async function appliquerConservation(durees = dureesConservation()): Prom
   // des preuves : invalide après échéance, digest purgé par la routine quotidienne.
   await db.execute(sql`UPDATE delivery_handover_codes SET digest=NULL, revoked_at=coalesce(revoked_at,now()) WHERE consumed_at IS NULL AND digest IS NOT NULL AND expires_at <= now()`);
 
+  // OAuth material is short-lived, regardless of optional retention settings.
+  await db.execute(sql`DELETE FROM developer_consent_attempts WHERE expires_at <= now()`);
+  await db.execute(sql`DELETE FROM developer_github_connections WHERE expires_at <= now()`);
+  // Les clés anti-abus newsletter sont des HMAC à courte durée, sans adresse
+  // brute. Les purger même si aucun nouveau formulaire n'est reçu. Invalider
+  // et effacer aussi le justificatif temporaire de confirmation échu.
+  await db.execute(sql`DELETE FROM newsletter_rate_limits WHERE expires_at <= now()`);
+  await db.execute(sql`UPDATE newsletter_subscribers SET confirmation_hash=NULL, confirmation_expires_at=NULL,
+    pending_country=NULL, pending_language=NULL, pending_role=NULL, pending_source=NULL
+    WHERE confirmation_expires_at <= now()`);
+
   if (durees.piecesJours !== null) {
     const r = await db.execute(sql`
       DELETE FROM kyc_documents d USING kyc_profiles p

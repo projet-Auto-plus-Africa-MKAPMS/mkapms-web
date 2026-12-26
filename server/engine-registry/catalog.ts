@@ -35,7 +35,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "identity",
     label: "Identity OS",
     category: "transversal",
-    dependencies: ["core","country","language","account_routing","audit","media_authenticity","notification","smart","achat","depannage","garage","messaging","payment","pieces","pro_portal","search","support"],
+    dependencies: ["core","country","language","account_routing","audit","media_authenticity","notification","smart","achat","depannage","garage","messaging","payment","pieces","pro_portal","search","support","intelligences"],
     description: "Identités, sessions, MFA TOTP, vérifications, agents Intelligence, audit — 34 procédures.",
     state: "active",
   },
@@ -349,7 +349,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "partner_engine",
     label: "Partner Engine",
     category: "transversal",
-    dependencies: ["core","country","notification","visibility","pro_portal","smart"],
+    dependencies: ["core","country","notification","visibility","pro_portal","smart","marketing"],
     description:
       "Réseau partenaires (pays, métier, zone, contrat, leads, performance) et acquisition des professionnels là où la demande dépasse l'offre.",
     state: "active",
@@ -459,8 +459,8 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "marketing",
     label: "Publicité Engine",
     category: "univers",
-    dependencies: ["core", "identity", "seo", "smart", "notification"],
-    description: "Emplacements, campagnes, budgets, ciblage.",
+    dependencies: ["core", "identity", "seo", "smart", "notification", "audit", "partner_engine"],
+    description: "Emplacements, campagnes, budgets, ciblage, consentement explicite newsletter et journal de remise. Le transport marketing reste désactivé sans configuration légale et SMTP.",
     state: "active",
   },
   {
@@ -711,9 +711,9 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "intelligences",
     label: "MKA.P-MS AI",
     category: "transversal",
-    dependencies: ["core","smart","ai_fabric","command_center","code_graph","completion_center","connaissance_auto","continuous_test","document","event_bus","identity","monitoring","resilience","support"],
+    dependencies: ["core","smart","ai_fabric","command_center","code_graph","completion_center","connaissance_auto","continuous_test","document","event_bus","identity","monitoring","resilience","support","audit"],
     description:
-      "Seule couche qui appelle réellement un fournisseur de modèle. Deux côtés séparés côté serveur : direction (PDG seul — contexte interne, commandes, écriture de code proposée) et public (assistant automobile encadré, sans accès interne). Chaque échange conserve fournisseur, modèle, jetons, durée et motif d'échec ; un appel impossible affiche sa cause au lieu d'une réponse fabriquée.",
+      "Seule couche qui appelle réellement un fournisseur de modèle. Deux côtés séparés côté serveur : direction (PDG seul — contexte interne, commandes, écriture de code proposée) et public (assistant automobile encadré, sans accès interne). Chaque échange conserve fournisseur, modèle, jetons, durée et motif d'échec ; un appel impossible affiche sa cause au lieu d'une réponse fabriquée. Le consentement développeur est personnel, limité à la lecture des métadonnées autorisées et désactivé sans configuration OAuth explicite.",
     state: "active",
   },
   {

@@ -12,6 +12,7 @@ import { db } from "./db.js";
 import { annonces, users, notifications } from "./schema.js";
 import { sql, and, lt, eq } from "drizzle-orm";
 import { sendEmail, emailAnnonceExpiree } from "./services/email.js";
+import { unsubscribeByToken } from "./services/newsletter-consent.js";
 import { seedStructure } from "./seed.js";
 import { seedBadgesCatalogue } from "./routers/badges.js";
 import { bootstrapEngines, reportMigrationFailure } from "./engine-registry/bootstrap.js";
@@ -24,6 +25,7 @@ import { appRouter } from "./router.js";
 import { createContext } from "./trpc.js";
 import { sessionActive } from "./auth.js";
 import { googleApplicationRouter } from "./auth-google.js";
+import {developerConsentCallback} from "./connectors/developer-consent/index.js";
 import { handleStripeWebhook } from "./stripeWebhook.js";
 import { getStripe } from "./lib/stripe.js";
 import {
@@ -60,6 +62,12 @@ app.use(cookieParser());
 // Endpoints machine : ne pas les présenter comme des pages de découverte Google.
 app.use("/api", (_req,res,next)=>{res.set("X-Robots-Tag","noindex");next();});
 
+// RFC 8058 : seul un POST portant le jeton du destinataire désabonne.
+app.post("/api/marketing/unsubscribe/:token", express.urlencoded({extended:false,limit:"1kb"}), async(req,res)=>{
+  res.set({"Cache-Control":"no-store","Referrer-Policy":"no-referrer"});
+  if(req.body?.["List-Unsubscribe"]!=="One-Click")return res.sendStatus(400);
+  try{await unsubscribeByToken(req.params.token);return res.sendStatus(200);}catch{return res.sendStatus(503);}
+});
 // Webhook Stripe : corps brut, AVANT express.json()
 app.post("/api/stripe/webhook", express.raw({ type: "application/json" }), handleStripeWebhook);
 
@@ -296,6 +304,7 @@ app.use("/api/shop-link", publicWriteGate, shopLinkApi);
 
 // Connexion Google des applications Android (navigateur du téléphone → retour par le schéma de l'application).
 app.use("/api/auth/google/app", googleApplicationRouter);
+app.use("/api/developer-consent", developerConsentCallback);
 
 // LOT 4 du Plan Maître Fournisseurs — API MKA.P-MS pour transporteurs (§74).
 // Authentification par clé API dédiée (x-mka-carrier-key), jamais la session plateforme.

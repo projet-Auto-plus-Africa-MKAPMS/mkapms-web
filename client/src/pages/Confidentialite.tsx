@@ -178,9 +178,9 @@ export default function Confidentialite() {
             </p>
           </Donnee>
 
-          <Donnee titre="Position" base="votre accord, retirable à tout moment dans les réglages de l'appareil" duree="gardée avec la demande, effacée avec votre compte.">
+          <Donnee titre="Position" base="votre accord, retirable à tout moment dans les réglages de l'appareil" duree="gardée avec une demande d’assistance lorsqu’elle est nécessaire ; pour la recherche, utilisée pour répondre à la demande. Les journaux techniques de sécurité peuvent être traités selon les durées applicables.">
             <p>
-              Dans la recherche, la distance est calculée sur votre appareil : votre position ne nous est pas envoyée.
+              Quand vous choisissez une recherche autour de vous, les coordonnées nécessaires à la recherche peuvent être transmises à nos serveurs pour filtrer les résultats et calculer les distances. Sur l’accueil elles sont arrondies ; leur précision dans les autres services dépend de votre appareil et de vos autorisations. Vous pouvez effectuer une recherche manuelle par pays, ville ou code postal sans partager votre position GPS.
             </p>
             <p>
               Pour un dépannage ou une assistance, la position, l'adresse et les photos sont enregistrées avec votre

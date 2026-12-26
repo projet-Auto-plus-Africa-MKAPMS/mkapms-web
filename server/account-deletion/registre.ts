@@ -120,6 +120,8 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("perm_temporary_grants", de("user_id")),
   supprimer("in_deploy_approvers", de("user_id")),
   supprimer("in_coffre_codes", de("user_id")),
+  supprimer("developer_consent_attempts", de("owner_id")),
+  supprimer("developer_github_connections", de("owner_id")),
   vider("audit_logs", de("actor_id"), { ip_address: null, user_agent: null }),
   vider("audit_logs", ({ id }) => sql`entity_type = 'user' AND entity_id = ${id}`, { metadata: null }),
   vider("cg_audit_log", de("user_id"), { user_email: null, ip_address: null, user_agent: null }),
@@ -151,6 +153,9 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("ce_api_keys", de("user_id")),
   supprimer("formation_enrollments", de("user_id")),
   supprimer("payment_routing_decisions", de("user_id")),
+  // Le journal conserve l'issue de remise sans adresse ni lien vers l'abonné.
+  // Le détacher AVANT de supprimer le consentement, également protégé par ON DELETE SET NULL.
+  vider("email_campaign_recipients", dans("subscriber_id", "newsletter_subscribers", ({ email }) => sql`lower(email) = lower(${email})`), { subscriber_id: null }),
   supprimer("newsletter_subscribers", ({ email }) => sql`lower(email) = lower(${email})`),
   supprimer("outreach_contacts", ({ email }) => sql`lower(email) = lower(${email})`),
   supprimer("app_feedback", de("user_id")),

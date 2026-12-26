@@ -1,99 +1,102 @@
-/**
- * Campagnes e-mail (server/services/campaign-engine.ts) — demande Fondateur du 31
- * octobre 2026 : relier la base d'abonnés consentants (newsletterSubscribers) et
- * l'envoi transactionnel (server/services/email.ts), jamais en un seul geste.
- *
- * Nécessite une base de données accessible (DATABASE_URL) — non exécuté en
- * environnement sans accès réseau à Postgres. N'affirme rien sur l'état global
- * (d'autres abonnés réels peuvent exister) : insère ses propres abonnés marqués,
- * les nettoie à la fin, jamais de vraie donnée touchée.
- *
- * SMTP_USER/SMTP_PASS sont explicitement vidés avant tout appel : aucun e-mail réel
- * ne peut partir pendant ce test (server/services/email.ts no-op proprement quand
- * ils sont absents — même garantie que la validation manuelle du reste de ce lot).
- *
- * Lancement : npx tsx server/services/__tests__/campaign-engine.test.ts
- */
-process.env.SMTP_USER = "";
-process.env.SMTP_PASS = "";
-
+/** PostgreSQL disposable fixture only. No SMTP connection. */
 import assert from "node:assert/strict";
-import { eq, like } from "drizzle-orm";
-import { db } from "../../db.js";
-import { emailCampaigns, newsletterSubscribers } from "../../schema.js";
-import { prepareCampaign, createCampaign, confirmSend, sendCampaignBatch, unsubscribeByToken } from "../campaign-engine.js";
+import {eq,and} from "drizzle-orm";
+import {db} from "../../db.js";
+import {emailCampaigns as campaigns,emailCampaignRecipients as recipients,newsletterSubscribers as subscribers} from "../../schema.js";
+import {prepareCampaign,createCampaign,confirmSend,sendCampaignBatch,refreshAudience,resumeCampaign} from "../campaign-engine.js";
+import {requestNewsletter,confirmNewsletter,unsubscribeByToken} from "../newsletter-consent.js";
+import {CONSENT_VERSION,CONSENT_PURPOSE} from "../marketing-consent-policy.js";
+import {marketingMail,type MarketingMail} from "../marketing-mail.js";
 
-let ok = 0;
-let total = 0;
-function verif(nom: string, condition: boolean) {
-  total++;
-  if (condition) ok++;
-  else console.error(`ÉCHEC : ${nom}`);
-  assert.ok(condition, nom);
+async function main(){
+  const url=new URL(process.env.DATABASE_URL??"");
+  assert(["localhost","127.0.0.1","::1"].includes(url.hostname)&&url.pathname==="/test_marketing_consent","DB fixture isolée obligatoire");
+  process.env.MARKETING_EMAIL_ENABLED="false";
+  assert.equal(marketingMail().available,false);
+  const config={MARKETING_EMAIL_ENABLED:"true",MARKETING_SMTP_HOST:"smtp.example.invalid",MARKETING_SMTP_USER:"fixture",MARKETING_SMTP_PASS:"fixture",MARKETING_SMTP_FROM:"fixture@example.invalid",MARKETING_SMTP_PORT:"587",MARKETING_PUBLIC_URL:"https://www.mkapms.fr",MARKETING_LEGAL_NAME:"Entreprise fictive",MARKETING_POSTAL_ADDRESS:"Adresse de test non réelle"};
+  assert.equal(marketingMail(config).available,true);
+  for(const key of ["MARKETING_PUBLIC_URL","MARKETING_LEGAL_NAME","MARKETING_POSTAL_ADDRESS"])assert.equal(marketingMail({...config,[key]:""}).available,false);
+  assert.equal(marketingMail({...config,MARKETING_PUBLIC_URL:"http://www.mkapms.fr"}).available,false);
+  const marker="qa-newsletter-"+Date.now(), emails=Array.from({length:6},(_,i)=>marker+"-"+i+"@example.invalid");
+  const sends:{to:string;subject:string;html:string}[]=[];
+  let outcome:"accepted"|"failed"|"uncertain"="accepted";
+  const fake:MarketingMail={available:true,base:"https://www.mkapms.fr",legalName:"Entreprise fictive",postalAddress:"Adresse de test non réelle",async send(to,subject,html){assert(to.endsWith("@example.invalid"));sends.push({to,subject,html});return outcome;}};
+  async function optIn(i:number){
+    const response=await requestNewsletter({email:emails[i],source:"fixture",pays:"GN",langue:"fr",audienceRole:"pro"},"fixture-"+i,fake);
+    assert.deepEqual(response,{ok:true,confirmationAvailable:true});
+    const raw=sends.slice().reverse().find(v=>v.to===emails[i])?.html.match(/#confirmer=([A-Za-z0-9_-]{43})/)?.[1];
+    assert(raw);return raw;
+  }
+  async function row(i:number){return (await db.select().from(subscribers).where(eq(subscribers.email,emails[i])))[0]!;}
+  const segment={pays:"GN",langue:"fr",audienceRole:"pro"};
+  const blocked=await requestNewsletter({email:emails[5],source:"fixture"},"fixture-disabled",marketingMail());
+  assert.equal(blocked.confirmationAvailable,false);assert.equal(sends.length,0);
+  const [unrecorded]=await db.select().from(subscribers).where(eq(subscribers.email,emails[5]));assert.equal(unrecorded,undefined);
+  const firstRate=await optIn(5),secondRate=await optIn(5);const capped=sends.length;
+  assert.deepEqual(await requestNewsletter({email:emails[5],source:"fixture"},"different-ip",fake),{ok:true,confirmationAvailable:true});assert.equal(sends.length,capped);
+  assert.equal(await confirmNewsletter(firstRate),false);
+  await db.update(subscribers).set({confirmationExpiresAt:new Date(Date.now()-1000)}).where(eq(subscribers.email,emails[5]));
+  assert.equal(await confirmNewsletter(secondRate),false);assert.equal((await row(5)).active,false);
+  // Legacy marked active, never grant after migration; pending not eligible.
+  await db.insert(subscribers).values({email:emails[0],pays:"GN",langue:"fr",audienceRole:"pro",active:true,source:"legacy-fixture"});
+  const link=await optIn(1);
+  assert.equal((await row(1)).active,false);
+  assert.notEqual((await row(1)).confirmationHash,link);
+  assert.equal((await prepareCampaign(segment)).recipients,0);
+  assert.equal(await confirmNewsletter(link),true);
+  assert.equal(await confirmNewsletter(link),false);
+  assert.equal((await row(1)).consentVersion,CONSENT_VERSION);
+  assert.equal((await row(1)).consentPurpose,CONSENT_PURPOSE);
+  assert.equal((await prepareCampaign({pays:"FR"})).recipients,0);
+  assert.equal((await prepareCampaign({pays:"GN",audienceRole:"particulier"})).recipients,0);
+  const previousSends=sends.length;
+  await requestNewsletter({email:emails[1],source:"fixture",pays:"FR"},"fixture-repeat",fake);
+  assert.equal(sends.length,previousSends);assert.equal((await row(1)).pays,"GN");
+  const u1=(await row(1)).unsubscribeToken!;
+  const c=await createCampaign({...segment,subject:"Fixture",message:"Aperçu"});
+  assert.equal(c.totalRecipients,1);assert.equal(c.status,"draft");
+  await assert.rejects(()=>confirmSend(c.id,c.audienceHash!,null,marketingMail(),false),e=>(e as any).code==="PRECONDITION_FAILED");
+  // Same count but a different consent set invalidates the displayed draft.
+  assert.equal(await unsubscribeByToken(u1),true);
+  assert.equal(await unsubscribeByToken(u1),true);
+  await requestNewsletter({email:emails[1],source:"fixture",pays:"GN",langue:"fr",audienceRole:"pro"},"fixture-repeat",fake);
+  assert.equal((await row(1)).active,false);
+  const l2=await optIn(2);assert.equal(await confirmNewsletter(l2),true);
+  assert.equal((await prepareCampaign(segment)).recipients,1);
+  await assert.rejects(()=>confirmSend(c.id,c.audienceHash!,null,fake,false),e=>(e as any).code==="CONFLICT");
+  const fresh=await refreshAudience(c.id);
+  const both=await Promise.all([confirmSend(c.id,fresh.audienceHash!,null,fake,false),confirmSend(c.id,fresh.audienceHash!,null,fake,false)]);
+  assert.equal(both.filter(x=>x.started).length,1);
+  const l3=await optIn(3);assert.equal(await confirmNewsletter(l3),true);
+  // New opt-ins are not silently included; revoked snapshot rows are skipped.
+  assert.equal(await unsubscribeByToken((await row(2)).unsubscribeToken!),true);
+  const before=sends.length;
+  await Promise.all([sendCampaignBatch(c.id,fake),sendCampaignBatch(c.id,fake)]);
+  assert.equal(sends.length,before);
+  const [done]=await db.select().from(campaigns).where(eq(campaigns.id,c.id));
+  assert.equal(done.totalSkipped,1);assert.equal(done.status,"partial");
+  // Transport response lost: uncertainty is recorded and never retried.
+  const second=await createCampaign({...segment,subject:"Fixture2",message:"Test"});
+  assert.equal(second.totalRecipients,1);
+  await confirmSend(second.id,second.audienceHash!,null,fake,false);
+  outcome="uncertain";
+  const b=sends.length;
+  await Promise.all([sendCampaignBatch(second.id,fake),sendCampaignBatch(second.id,fake)]);
+  await sendCampaignBatch(second.id,fake);
+  assert.equal(sends.length,b+1);
+  assert(sends.at(-1)?.html.includes("Entreprise fictive"));assert(sends.at(-1)?.html.includes("Adresse de test non réelle"));assert(sends.at(-1)?.html.includes("#desabonner="));
+  const [finished]=await db.select().from(campaigns).where(eq(campaigns.id,second.id));
+  assert.equal(finished.totalUncertain,1);assert.equal(finished.totalSent,0);assert.equal(finished.status,"partial");
+  await assert.rejects(()=>resumeCampaign(second.id,null,fake,false));
+  // Stale claimed row is uncertain; resume only pending rows, never attempted one.
+  const l4=await optIn(4);assert(await confirmNewsletter(l4));
+  const third=await createCampaign({...segment,subject:"Fixture3",message:"Test"});
+  assert.equal(third.totalRecipients,2);
+  await confirmSend(third.id,third.audienceHash!,null,fake,false);
+  await db.update(recipients).set({status:"sending",claimedAt:new Date(Date.now()-11*60000)}).where(and(eq(recipients.campaignId,third.id),eq(recipients.subscriberId,(await row(3)).id)));
+  await resumeCampaign(third.id,null,fake,false);outcome="accepted";
+  const prior=sends.length;await sendCampaignBatch(third.id,fake);assert.equal(sends.length,prior+1);assert.equal(sends.at(-1)?.to,emails[4]);
+  const [final]=await db.select().from(campaigns).where(eq(campaigns.id,third.id));assert.equal(final.totalSent,1);assert.equal(final.totalUncertain,1);assert.equal(final.status,"partial");
+  console.log("PASS confirmation unique, anciens actifs exclus, suppression, segmentation, empreinte audience, concurrence, reprise durable, transport fictif uniquement");
 }
-
-async function main() {
-  const marker = `__test_campaign__${Date.now()}`;
-  const pays = "ZZ"; // code pays inutilisé en pratique, isole des vrais abonnés sans filtrer sur le marqueur
-  const emails = [`${marker}-1@example.invalid`, `${marker}-2@example.invalid`, `${marker}-3@example.invalid`];
-
-  await db.insert(newsletterSubscribers).values(emails.map((email) => ({ email, pays, active: true, source: "test" })));
-
-  // 1. prepareCampaign compte l'audience réelle sans rien envoyer.
-  const prepared = await prepareCampaign(pays);
-  verif("prepareCampaign compte exactement les 3 abonnés insérés", prepared.recipients === 3);
-
-  // 2. createCampaign enregistre un brouillon avec le bon total — rien n'est encore envoyé.
-  const campaign = await createCampaign({ subject: "Test campagne", message: "Bonjour,\n\nCeci est un test.", pays, createdBy: undefined });
-  verif("createCampaign fige totalRecipients=3", campaign.totalRecipients === 3);
-  verif("createCampaign crée un brouillon (status=draft)", campaign.status === "draft");
-  const [afterCreate] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, emails[0]));
-  verif("aucun jeton de désabonnement généré avant un envoi réel", afterCreate?.unsubscribeToken == null);
-
-  // 3. Désabonner un des trois avant l'envoi : il ne doit plus compter ni recevoir l'e-mail.
-  await db.update(newsletterSubscribers).set({ active: false }).where(eq(newsletterSubscribers.email, emails[2]));
-  const preparedAfterUnsub = await prepareCampaign(pays);
-  verif("prepareCampaign exclut un abonné désinscrit", preparedAfterUnsub.recipients === 2);
-
-  // 4. confirmSend démarre l'envoi une seule fois (transition atomique draft→sending).
-  const firstConfirm = await confirmSend(campaign.id);
-  verif("confirmSend démarre l'envoi la première fois", firstConfirm.started === true);
-  const secondConfirm = await confirmSend(campaign.id);
-  verif("un deuxième confirmSend sur la même campagne ne redémarre rien", secondConfirm.started === false);
-
-  // 5. Exécute l'envoi réel du lot (SMTP non configuré ci-dessus : chaque envoi échoue
-  // proprement, jamais une fausse réussite). sendCampaignBatch n'est normalement pas
-  // attendu par confirmSend (tâche de fond) ; on l'attend ici pour vérifier son résultat.
-  await sendCampaignBatch(campaign.id);
-  const [sentCampaign] = await db.select().from(emailCampaigns).where(eq(emailCampaigns.id, campaign.id));
-  verif("la campagne passe à 'sent' après l'envoi", sentCampaign?.status === "sent");
-  verif("totalRecipients reflète les 2 abonnés réellement actifs à l'envoi", sentCampaign?.totalRecipients === 2);
-  verif("totalSent est honnête : 0 envoi réussi sans SMTP configuré, jamais fabriqué", sentCampaign?.totalSent === 0);
-  verif("totalFailed compte les 2 tentatives réelles, jamais silencieusement absorbées", sentCampaign?.totalFailed === 2);
-  verif("l'abonné désinscrit n'a jamais reçu de jeton (jamais inclus dans l'envoi)", (await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, emails[2])))[0]?.unsubscribeToken == null);
-
-  const [activeSubscriber] = await db.select().from(newsletterSubscribers).where(eq(newsletterSubscribers.email, emails[0]));
-  verif("un jeton de désabonnement est généré pour chaque destinataire réel", !!activeSubscriber?.unsubscribeToken);
-
-  // 6. Désabonnement par jeton — fonctionne une fois, jamais deux fois sur le même jeton.
-  const unsub1 = await unsubscribeByToken(activeSubscriber!.unsubscribeToken!);
-  verif("unsubscribeByToken désabonne avec un jeton valide", unsub1 === true);
-  const unsub2 = await unsubscribeByToken(activeSubscriber!.unsubscribeToken!);
-  verif("un deuxième désabonnement avec le même jeton échoue (déjà inactif)", unsub2 === false);
-  const unsub3 = await unsubscribeByToken("jeton-qui-n-existe-pas");
-  verif("un jeton inconnu ne désabonne personne", unsub3 === false);
-
-  // Nettoyage : ne retire que les lignes de ce test, jamais de vraie donnée.
-  await db.delete(emailCampaigns).where(eq(emailCampaigns.id, campaign.id));
-  await db.delete(newsletterSubscribers).where(like(newsletterSubscribers.email, `${marker}%`));
-  const leftover = await db.select().from(newsletterSubscribers).where(like(newsletterSubscribers.email, `${marker}%`));
-  verif("nettoyage complet : aucune ligne de test ne subsiste", leftover.length === 0);
-
-  console.log(`\n${ok}/${total} vérifications réussies.`);
-  if (ok !== total) process.exitCode = 1;
-}
-
-main().catch((e) => {
-  console.error("ÉCHEC INATTENDU :", e);
-  process.exitCode = 1;
-});
+main().then(()=>process.exit(0)).catch(e=>{console.error(e);process.exit(1)});

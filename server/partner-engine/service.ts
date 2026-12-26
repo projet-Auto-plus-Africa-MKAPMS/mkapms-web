@@ -17,6 +17,7 @@ import { db } from "../db.js";
 import { requireOpenCountry } from "../country-os/index.js";
 import { isKnownCountryCode } from "./world-countries.js";
 import { newsletterSubscribers, partners, seoPages } from "../schema.js";
+import {consentedAudience} from "../services/marketing-consent-policy.js";
 import { smartSearchLogs } from "../smart-engine/schema.js";
 import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
 import { ingest } from "../visibility-os/index.js";
@@ -785,10 +786,7 @@ export async function prepareAcquisitionActions(opportunityId: number): Promise<
     .select({ subscribers: count() })
     .from(newsletterSubscribers)
     .where(
-      and(
-        eq(newsletterSubscribers.active, true),
-        eq(newsletterSubscribers.pays, o.countryCode.slice(0, 2)),
-      ),
+      consentedAudience({pays:o.countryCode.slice(0,2)}),
     );
   actions.push(
     Number(subscribers) > 0

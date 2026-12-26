@@ -298,8 +298,8 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "intelligences",
-    dossiers: ["intelligences", "governance", "estimate-gateway", "market-price-intelligence"],
-    routeurs: ["intelligences"],
+    dossiers: ["intelligences", "governance", "estimate-gateway", "market-price-intelligence", "connectors/developer-consent"],
+    routeurs: ["intelligences", "developerConsent"],
     routes: ["/admin/intelligences", "/intelligences", "/intelligence"],
   },
   {
@@ -618,7 +618,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "marketing",
-    dossiers: ["modules/marketing.ts", "routers/marketing.ts", "services/home-banner-rules.ts", "services/campaign-engine.ts"],
+    dossiers: ["modules/marketing.ts", "routers/marketing.ts", "services/home-banner-rules.ts", "services/campaign-engine.ts", "services/marketing-consent-policy.ts", "services/marketing-mail.ts", "services/newsletter-consent.ts"],
     routeurs: ["marketing", "loyalty"],
     routes: ["/marketing", "/marketing/*", "/demande-publicite", "/publicite/:id", "/publicite-interne", "/desabonnement", "/superadmin/campagnes-email", "/rewards"],
   },

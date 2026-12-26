@@ -8,6 +8,7 @@
  * système de clés créé ici.
  */
 import { useState } from "react";
+import {DeveloperConsent} from "./DeveloperConsent";
 import { Plug, KeyRound, Trash2 } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
 
@@ -46,6 +47,7 @@ export function IntegrationsApi() {
 
   return (
     <div className="space-y-4">
+      <DeveloperConsent />
       <div className="rounded-xl border border-black/10 p-4">
         <div className="mb-3 flex items-center gap-2">
           <Plug className="h-5 w-5 text-black/40" />

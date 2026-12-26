@@ -37,10 +37,11 @@ async function appelGraphQL(query: string, variables: Record<string, unknown>): 
       "Project-Access-Token": env.RAILWAY_TOKEN,
     },
     body: JSON.stringify({ query, variables }),
+    redirect:"error",signal:AbortSignal.timeout(10000),
   });
   const corps = (await reponse.json()) as ReponseGraphQL;
   if (!reponse.ok || corps.errors?.length) {
-    throw new Error(corps.errors?.[0]?.message ?? `Railway a répondu ${reponse.status}.`);
+    throw new Error("Railway : impossible de vérifier la requête.");
   }
   return corps.data;
 }

@@ -1,3 +1,4 @@
+import {DeveloperConsent} from "./DeveloperConsent";
 import { FonctionsControle } from "./FonctionsControle";
 import { DeploiementApprobateurs } from "./DeploiementApprobateurs";
 import { DeploiementSuivi } from "./DeploiementSuivi";
@@ -53,6 +54,7 @@ export function Parametres({ onChooseModule, niveauComplet = true }: { onChooseM
     ]},
     { title: "IA & plateforme principale", rows: [
       ["Plateforme principale", Sparkles, { type: "module", value: "conversation" }],
+      ["Connecter mes outils", Plug, { type: "anchor", value: "alhud-developer-consent" }],
       ["Mémoire IA", Database, { type: "module", value: "memoire" }],
       ["Documents & contrôle", FileCheck2, { type: "module", value: "documents" }],
       ...lignesDirection,
@@ -95,6 +97,7 @@ export function Parametres({ onChooseModule, niveauComplet = true }: { onChooseM
           )}</div>
         </div>)}
       </section>
+      <DeveloperConsent />
       {niveauComplet ? (<>
       <div id="alhud-voice-settings" className="scroll-mt-4"><VoiceSettingsPanel title="Voix AL-HUDHUD·M" /></div>
       <details id="alhud-live-settings" className="scroll-mt-4 rounded-xl border border-black/10 bg-white">
