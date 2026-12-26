@@ -29,6 +29,15 @@ test("explicit greeting retains courtesy, short real request with greeting is ne
  assert.equal(reponseCourtoisie(lireRegistre("Merci, je cherche une voiture"),"AL-HUDHUD·M","Merci, je cherche une voiture"),null);
 });
 
+test("thematic gratitude never consumes a model request; genuine short requests still do",()=>{
+ for(const q of ["Merci pour vos conseils sur la voiture","Merci pour le prix","Merci pour ce garage","Bravo pour la voiture","Bonsoir, merci pour les conseils"]){
+  const l=lireRegistre(q); assert.ok(l.pureCourtoisie,q);assert.ok(reponseCourtoisie(l,"AL-HUDHUD·M",q),q);
+ }
+ for(const q of ["Bonjour, prix Citroën C3","Merci, je cherche une voiture","Merci de me donner le prix","Bonjour, pouvez-vous me renseigner ?","Merci, quel modèle choisir ?","Bonjour, où trouver un garage ?"]){
+  assert.equal(reponseCourtoisie(lireRegistre(q),"AL-HUDHUD·M",q),null,q);
+ }
+});
+
 test("authenticated caller without paid IA pro period cannot invoke direct assistant or another identity's access",async()=>{
  const compte=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:{uid:123,role:"user",email:"fixture@example.test"}});
  const calls:string[]=[];

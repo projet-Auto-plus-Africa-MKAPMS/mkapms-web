@@ -63,8 +63,14 @@ const SOUTENU =
 const VOUS = /\b(vous|votre|vos|pouvez|pourriez|auriez|veuillez|avez)\b/;
 const TU = /\b(tu|toi|ton|ta|tes|peux|pourrais|t'es|stp)\b/;
 
-const MOTS_QUESTION =
-  /\b(comment|pourquoi|quel|quelle|quels|quelles|combien|ou|quand|est[- ]ce|peux|peut|pouvez|cherche|voudrais|veux|besoin|prix|probleme|panne|voiture|vehicule|piece|garage|location|louer|acheter|vendre)\b|\?/;
+// Une mention du sujet n'est pas une nouvelle demande. En particulier,
+// « merci pour vos conseils sur la voiture » ne doit jamais déclencher le
+// fournisseur. Les expressions interrogatives, verbes de demande et
+// questions elliptiques en début de proposition restent des demandes.
+const DEMANDE_EXPLICITE =
+  /\?|\b(comment|pourquoi|quel|quelle|quels|quelles|combien|quand|est[- ]ce|peux[- ]tu|peut[- ]on|pouvez[- ]vous|pourriez[- ]vous|pourrais[- ]tu|je cherche|je voudrais|je veux|j'aimerais|je souhaite|j'ai besoin|aidez[- ]moi|aide[- ]moi|dites[- ]moi|dis[- ]moi|donnez[- ]moi|donne[- ]moi|expliquez|explique|montrez|montre|trouvez|trouve|veuillez)\b|\bmerci de (?:me |nous )?(?:dire|donner|trouver|expliquer|indiquer|preciser|confirmer|montrer|chercher)\b/;
+const DEMANDE_ELLIPTIQUE =
+  /^(?:prix|tarif|cout|panne|probleme|garage|voiture|vehicule|piece|location|louer|acheter|vendre|ou)\b/;
 
 export function lireRegistre(question: string): LectureRegistre {
   const t = normaliser(question);
@@ -78,7 +84,8 @@ export function lireRegistre(question: string): LectureRegistre {
   const aCompliment = COMPLIMENT.test(t);
   const aExcuse = EXCUSE.test(t);
   // Une demande courte accompagnée d’une salutation reste une demande réelle.
-  const porteQuestion = MOTS_QUESTION.test(t);
+  const reste = t.replace(MERCI, "").replace(BONJOUR, "").replace(SALAM, "").replace(/^[\s.!]+/, "").trim();
+  const porteQuestion = DEMANDE_EXPLICITE.test(t) || DEMANDE_ELLIPTIQUE.test(reste);
 
   let intention: Intention = "question";
   if (!porteQuestion) {

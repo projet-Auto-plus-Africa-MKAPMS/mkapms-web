@@ -1,0 +1,33 @@
+/* Native date inputs have an intrinsic WebKit width unless the grid track,
+   label and input all allow shrinkage. Do not mask overflow globally. */
+.mka-rental-filter-grid { grid-template-columns: minmax(0, 1fr); }
+.mka-rental-filter-grid > label { min-width: 0; }
+.mka-rental-filter-grid :is(input,select):not([type=checkbox]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.mka-rental-filter-grid input[type=date] {
+  display:block;
+  min-height:44px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.mka-rental-filter-grid input[type=date]::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+.mka-rental-filter-grid input[type=date]::-webkit-datetime-edit {
+  min-width: 0;
+  padding: 0;
+}
+@media(min-width:768px) {
+  .mka-rental-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media(min-width:1024px) {
+  .mka-rental-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media(max-width:767px) {
+  .mka-rental-filter-grid :is(input,select):not([type=checkbox]) { font-size:16px; }
+}

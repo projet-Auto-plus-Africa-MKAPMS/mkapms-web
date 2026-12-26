@@ -67,10 +67,13 @@ jobs:
           node --import tsx server/__tests__/frontend-static.test.ts
           node scripts/test-historique-browser.mjs
           node scripts/test-investisseurs-portail-browser.mjs
-          node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
+          node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts shared/__tests__/ia-resume.test.ts
           node scripts/test-home-actions-quality-browser.mjs
           node scripts/test-home-hero-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-mic-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-premium-services-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-zone-browser.mjs
           node --import tsx --test shared/__tests__/home-proximity.test.ts
           node scripts/test-home-banner-lifecycle.mjs
@@ -98,6 +101,9 @@ jobs:
           ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs )
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-contact-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-metiers-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
+          node --import tsx --test shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
           node --import tsx --test client/src/lib/iaMetiers.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-browser.mjs
@@ -110,6 +116,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-annonce-assistee-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-domain-selector-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-location-parcours-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-rental-responsive-browser.mjs
           node --import tsx --test shared/__tests__/plan-navigation.test.ts shared/__tests__/annonce-assistance-preview.test.ts server/modules/annonce-assistance-rejeu.test.ts server/routers/__tests__/abonnements-checkout-guard.test.ts
           node scripts/test-aide-suppression-responsive.mjs
           node scripts/test-transport-browser.mjs
@@ -167,6 +174,8 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_wallet_operations'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations node --import tsx server/routers/__tests__/wallet-manual-transfer.integration.test.ts
+      - name: Comparables automobiles — accents normalisés avant limite SQL
+        run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
         run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
       - name: Vérifier la file de livraison sur base jetable

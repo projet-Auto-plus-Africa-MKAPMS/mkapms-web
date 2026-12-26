@@ -428,7 +428,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Univers ────────────────────────────────────────────────────────────
   {
     moteur: "achat",
-    dossiers: ["routers/annonces.ts", "modules/annonce-publique.ts", "routers/favoris.ts", "routers/favoris-projection.ts", "routers/reservations.ts", "routers/devis.ts"],
+    dossiers: ["routers/annonces.ts", "modules/annonce-publique.ts", "modules/comparable-exact.ts", "routers/favoris.ts", "routers/favoris-projection.ts", "routers/reservations.ts", "routers/devis.ts"],
     routeurs: ["annonces", "favoris", "reservations", "devis"],
     routes: ["/acheter", "/acheter/camions", "/acheter/camions-engins", "/acheter/minibus", "/acheter/moto", "/acheter/utilitaires", "/acheter/vtc-taxi", "/acheter/promotions", "/carburant/:valeur", "/marque/:valeur", "/acheter/historique-vehicule", "/vehicule/:id", "/voiture-occasion", "/moto-occasion", "/favoris", "/comparateur", "/devis", "/services", "/superadmin/admin-moderation-annonces", "/superadmin/admin-fraude"],
     sourcesBus: ["annonces"],

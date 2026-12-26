@@ -12,7 +12,9 @@ import {
 } from "lucide-react";
 import MetaSEO from "../components/MetaSEO";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken,useAuth } from "../lib/auth";
+import {useScopedRead} from "../lib/useScopedRead";
+import {iaPeriodEndMs,iaSubscriptionPeriodActive} from "@shared/ia-subscription-period";
 import { useCurrency } from "../lib/currency";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -67,12 +69,14 @@ function TierCard({
   onChoisir,
   codePending,
   format,
+  checking,
 }: {
   produits: TierProduct[];
   codesActifs: Set<string>;
   onChoisir: (code: string) => void;
   codePending: string | null;
   format: (eur: number) => string;
+  checking:boolean;
 }) {
   const durees = DUREE_ORDER.filter((d) => produits.some((p) => p.meta?.periodiciteLabel === d));
   const [duree, setDuree] = useState<string>(durees[0] ?? produits[0]?.meta?.periodiciteLabel ?? "mensuel");
@@ -126,26 +130,29 @@ function TierCard({
 
       <button
         type="button"
+        data-testid={"ia-choose-"+actuel.code}
         onClick={() => onChoisir(actuel.code)}
-        disabled={estActif || codePending === actuel.code}
+        disabled={checking || estActif || codePending !== null}
         className={`mt-4 rounded-lg py-2 text-xs font-bold transition disabled:opacity-70 ${
           estActif ? "bg-green-50 text-green-700" : "bg-[#111] text-white hover:bg-[#222]"
         }`}
       >
-        {estActif ? "Abonnement actif" : codePending === actuel.code ? "Redirection…" : "Choisir cette formule"}
+        {checking?"Vérification de la période…":estActif ? "Abonnement actif" : codePending === actuel.code ? "Redirection…" : "Choisir cette formule"}
       </button>
     </div>
   );
 }
 
 export default function OffresIA() {
-  const { user } = useAuth();
+  const { user,token,isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { format } = useCurrency();
 
   const catalog = trpc.iaCommerce.catalog.useQuery();
-  const mesAbonnements = trpc.iaCommerce.mine.useQuery(undefined, { enabled: !!user });
+  const utils=trpc.useUtils();
+  const mesAbonnements=useScopedRead(!!user,"ia-subscription-periods",signal=>utils.client.iaCommerce.mine.query(undefined,{signal}));
+  const [clock,setClock]=useState(Date.now);
 
   const produits = catalog.data ?? [];
   type P = (typeof produits)[number];
@@ -158,7 +165,22 @@ export default function OffresIA() {
   const essaiProduit = produits.find((p) => p.meta?.kind === "essai_gratuit");
   const aDesAbonnements = produits.some((p) => p.meta?.kind === "abonnement");
 
-  const codesActifs = new Set((mesAbonnements.data ?? []).filter((s) => s.status === "active").map((s) => s.planCode));
+  const now=Math.max(clock,Date.now());
+  const ownPeriods=(mesAbonnements.data??[]).filter(s=>s.userId===user?.id);
+  const codesActifs=new Set(ownPeriods.filter(s=>iaSubscriptionPeriodActive(s,now)).map(s=>s.planCode));
+  const nextExpiry=ownPeriods.reduce<number|null>((nearest,s)=>{
+    const end=iaPeriodEndMs(s.currentPeriodEnd);
+    return s.status==="active"&&end!==null&&end>now&&(nearest===null||end<nearest)?end:nearest;
+  },null);
+  // Re-evaluate the exact boundary even on a long-lived open page. Timer
+  // is capped to the browser maximum; validation is repeated on visibility.
+  useEffect(()=>{
+    const refresh=()=>setClock(Date.now());
+    const timer=nextExpiry===null?undefined:window.setTimeout(refresh,Math.min(2147483647,Math.max(1,nextExpiry-Date.now()+1)));
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return()=>{if(timer!==undefined)window.clearTimeout(timer);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh);};
+  },[nextExpiry,clock]);
 
   const parAudience = new Map<string, Map<string, P[]>>();
   for (const p of produits) {
@@ -192,40 +214,40 @@ export default function OffresIA() {
   const [essaiOk, setEssaiOk] = useState<{ creditsInclus: number; finPeriode: Date } | null>(null);
   const [essaiErr, setEssaiErr] = useState<string | null>(null);
 
-  const checkout = trpc.iaCommerce.checkoutAbonnement.useMutation({
-    onSuccess: (r) => {
-      if (r.url) window.location.href = r.url;
-    },
-    onError: (err) => {
-      setCheckoutErr(err.message || "Impossible de démarrer le paiement pour le moment.");
-      setPendingCode(null);
-    },
-  });
-  const essai = trpc.iaCommerce.startFreeTrial.useMutation({
-    onSuccess: (r) => {
-      setEssaiErr(null);
-      setEssaiOk({ creditsInclus: r.creditsInclus, finPeriode: new Date(r.finPeriode) });
-    },
-    onError: (err) => setEssaiErr(err.message || "Impossible d'activer l'essai gratuit pour le moment."),
-  });
+  const checkout=trpc.iaCommerce.checkoutAbonnement.useMutation();
+  useEffect(()=>{setPendingCode(null);setCheckoutErr(null);setEssaiOk(null);setEssaiErr(null);},[token]);
+  const essai = trpc.iaCommerce.startFreeTrial.useMutation();
 
   function lancerCheckout(code: string) {
     setCheckoutErr(null);
+    if(isSessionLoading)return;
     if (!user) {
-      navigate(`/connexion?return=${encodeURIComponent(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?"/ia/abonnements?audience="+audienceDemandee:"/ia/abonnements")}`);
+      navigate(`/connexion?next=${encodeURIComponent(AUDIENCE_ORDER.includes(tab)?"/ia/abonnements?audience="+tab:"/ia/abonnements")}`);
       return;
     }
+    if(!token||token!==getToken()||isSessionLoading||checkout.isPending)return;
+    const product=produits.find(p=>p.code===code);
+    if(product?.meta?.kind==="abonnement"&&(mesAbonnements.isLoading||codesActifs.has(code)))return;
     setPendingCode(code);
-    checkout.mutate({ code });
+    const credential=token;
+    checkout.mutate({code},{
+      onSuccess:r=>{if(credential!==getToken())return;if(r.configured&&r.url)window.location.href=r.url;else {setPendingCode(null);setCheckoutErr("Le paiement est momentanément indisponible. Aucun abonnement n’a été activé.");}},
+      onError:err=>{if(credential!==getToken())return;setCheckoutErr(err.message||"Impossible de démarrer le paiement pour le moment.");setPendingCode(null);},
+    });
   }
 
   function lancerEssai() {
     setEssaiErr(null);
     if (!user) {
-      navigate(`/connexion?return=${encodeURIComponent(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?"/ia/abonnements?audience="+audienceDemandee:"/ia/abonnements")}`);
+      navigate(`/connexion?next=${encodeURIComponent(AUDIENCE_ORDER.includes(tab)?"/ia/abonnements?audience="+tab:"/ia/abonnements")}`);
       return;
     }
-    essai.mutate();
+    if(!token||token!==getToken()||isSessionLoading||essai.isPending)return;
+    const credential=token;
+    essai.mutate(undefined,{
+      onSuccess:r=>{if(credential!==getToken())return;setEssaiErr(null);setEssaiOk({creditsInclus:r.creditsInclus,finPeriode:new Date(r.finPeriode)});},
+      onError:err=>{if(credential!==getToken())return;setEssaiErr(err.message||"Impossible d'activer l'essai gratuit pour le moment.");},
+    });
   }
 
   return (
@@ -255,6 +277,7 @@ export default function OffresIA() {
           <p className="mt-1">Rien n'a été débité, vous pouvez réessayer quand vous voulez.</p>
         </div>
       )}
+      {user&&mesAbonnements.isError&&<p role="status" className="mx-4 mt-4 text-sm text-slate-600">Impossible de vérifier vos périodes. Une souscription éventuelle sera vérifiée par le serveur avant paiement.</p>}
       {checkoutErr && (
         <div className="mx-4 mt-4 flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-800">
           <span>{checkoutErr}</span>
@@ -306,7 +329,7 @@ export default function OffresIA() {
                   <button
                     type="button"
                     onClick={() => lancerCheckout(decouverte.code)}
-                    disabled={checkout.isPending && pendingCode === decouverte.code}
+                    disabled={checkout.isPending}
                     className="mt-3 w-full rounded-lg bg-[#D4AF37] py-2 text-xs font-bold text-white transition hover:bg-[#c29f2f] disabled:opacity-70"
                   >
                     {checkout.isPending && pendingCode === decouverte.code ? "Redirection…" : `Découvrir pour ${format(decouverte.price)}`}
@@ -375,7 +398,7 @@ export default function OffresIA() {
 
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[...(parAudience.get(tab)?.entries() ?? [])].map(([tier, prods]) => (
-              <TierCard key={tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} />
+              <TierCard key={tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
             ))}
           </div>
 

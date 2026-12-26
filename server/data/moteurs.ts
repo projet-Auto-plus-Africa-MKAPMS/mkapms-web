@@ -434,6 +434,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dossiers": [
       "routers/annonces.ts",
       "modules/annonce-publique.ts",
+      "modules/comparable-exact.ts",
       "routers/favoris.ts",
       "routers/favoris-projection.ts",
       "routers/reservations.ts",
@@ -445,7 +446,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "reservations",
       "devis"
     ],
-    "fichiersServeur": 6,
+    "fichiersServeur": 7,
     "dependancesDeclarees": [
       "analytics",
       "audit",
@@ -2085,7 +2086,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 26,
-        "mots": 202
+        "mots": 199
       },
       {
         "fichier": "client/src/pages/SectionAccueil.tsx",
@@ -2183,7 +2184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg"
     ],
     "textes": 122,
-    "mots": 809,
+    "mots": 806,
     "battement": "sonde",
     "manques": [
       {
@@ -6666,11 +6667,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin"
         ],
-        "cliquables": 0,
+        "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 32,
-        "mots": 60
+        "textes": 47,
+        "mots": 86
       }
     ],
     "ecransHotes": [
@@ -7089,8 +7090,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 595,
-    "mots": 3120,
+    "textes": 610,
+    "mots": 3146,
     "battement": "contrat",
     "manques": [
       {
@@ -13151,8 +13152,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13179,8 +13180,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13193,8 +13194,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13207,8 +13208,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13221,8 +13222,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13373,8 +13374,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13455,8 +13456,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "connecte"
     ],
-    "textes": 546,
-    "mots": 1771,
+    "textes": 552,
+    "mots": 1783,
     "battement": "sonde",
     "manques": [
       {
@@ -13557,8 +13558,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13582,8 +13583,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 81,
-    "mots": 284,
+    "textes": 82,
+    "mots": 286,
     "battement": "sonde",
     "manques": [
       {
@@ -13708,8 +13709,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -13890,8 +13891,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 165,
-    "mots": 568,
+    "textes": 166,
+    "mots": 570,
     "battement": "sonde",
     "manques": [
       {
@@ -25609,8 +25610,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 53,
-        "mots": 152,
+        "textes": 54,
+        "mots": 154,
         "composantsRendus": [
           "client/src/components/location/RentalCatalog.tsx"
         ]
@@ -25642,8 +25643,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 114,
-    "mots": 430,
+    "textes": 115,
+    "mots": 432,
     "battement": "sonde",
     "manques": []
   },

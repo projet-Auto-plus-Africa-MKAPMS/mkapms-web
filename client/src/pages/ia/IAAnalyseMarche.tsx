@@ -10,9 +10,8 @@ import { comparablesExacts,type MarcheCritere } from "../../lib/iaMetiers";
 export default function IAAnalyseMarche(){
  const courant=useCurrency(),[marque,setMarque]=useState(""),[modele,setModele]=useState(""),[pays,setPays]=useState(courant.country??""),[devise,setDevise]=useState(courant.currency||""),[ville,setVille]=useState(""),[criteres,setCriteres]=useState<MarcheCritere|null>(null);
  const valid=marque.trim().length>0&&modele.trim().length>0&&!/[%_]/.test(marque+modele+ville)&&WORLD_COUNTRIES.some(c=>c.code===pays)&&/^[A-Z]{3}$/.test(devise);
- const demande=trpc.annonces.list.useQuery({type:"vente",limit:50,pays:criteres?.pays,devise:criteres?.devise,marque:criteres?.marque,modele:criteres?.modele,ville:criteres?.ville,villeExacte:!!criteres?.ville},{enabled:!!criteres,retry:false,staleTime:0});
- // Le moteur applique des filtres marque/modèle partiels. Le sous-échantillon
- // ci-dessous retient uniquement les valeurs exactes, même pays et devise.
+ const demande=trpc.annonces.list.useQuery({type:"vente",limit:50,pays:criteres?.pays,devise:criteres?.devise,marque:criteres?.marque,modele:criteres?.modele,ville:criteres?.ville,villeExacte:!!criteres?.ville,comparablesExacts:true},{enabled:!!criteres,retry:false,staleTime:0});
+ // Comparaison exacte côté serveur avant la limite, puis contrôle de périmètre côté client.
  const lignes=criteres&&!demande.isError?comparablesExacts(demande.data?.items??[],criteres):[];
  const format=(prix:string|number|null|undefined)=>prix!=null&&Number.isFinite(Number(prix))&&Number(prix)>0?Number(prix).toLocaleString("fr-FR")+" "+criteres?.devise:"Prix non renseigné";
  return <AssistantMetierLayout titre="Observation du marché" icone={TrendingUp} description="Consultez les annonces de vente publiées sur MKA.P-MS selon un périmètre choisi. Il s’agit d’un échantillon de prix affichés, pas de prix de transactions ni de mesure de la demande réelle.">

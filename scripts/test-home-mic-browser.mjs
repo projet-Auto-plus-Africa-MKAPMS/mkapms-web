@@ -47,7 +47,10 @@ try{
    const panel=p.getByTestId("home-intelligent-search"),mic=panel.getByRole("button",{name:/Dicter ma recherche/}),stop=panel.getByRole("button",{name:"Arrêter la dictée"});
    await mic.waitFor({timeout:90000});assert.equal(await p.evaluate(()=>window.fixtureStarts),0);
    const mainLink=panel.getByRole("link",{name:/Recherche intelligente/});assert.equal(await mainLink.getAttribute("href"),"/recherche-universelle");
-   assert(await panel.locator(".mka-home-assistant-launcher").isVisible());
+   await p.getByTestId("assistant-public-bulle").waitFor();
+   assert.equal(await panel.locator(".mka-home-assistant-launcher").count(),0);
+   await p.getByTestId("assistant-public-bulle").getByRole("button",{name:"Masquer la bulle AL-HUDHUD·M"}).click();
+   await panel.locator(".mka-home-assistant-launcher").waitFor();
    assert.equal(Math.round((await mic.boundingBox()).width),44);
    assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2)),width+" overflow");
    for(const [mode,message] of [["denied","Micro refusé"],["no-speech","Aucune parole détectée"],["network","problème réseau"],["end","Aucune recherche vocale reçue"]]){

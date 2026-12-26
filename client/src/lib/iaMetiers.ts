@@ -1,3 +1,4 @@
+import { normaliserComparable as normalise } from "@shared/comparable-exact";
 /** Outils préparatoires locaux, sans tarif, décision ou expertise inventés. */
 export function montantSaisi(texte:string):number|null{
   const t=texte.trim().replace(",",".");
@@ -29,7 +30,6 @@ export const VIGILANCES=[
  {id:"lien",label:"Lien inhabituel, changement de coordonnées ou demande de mot de passe",action:"N'ouvrez pas ce lien, ne transmettez aucun identifiant et utilisez les adresses officielles."},
  {id:"prix",label:"Prix exceptionnellement bas ou conditions difficiles à vérifier",action:"Comparez des annonces réellement similaires et demandez les conditions écrites avant tout engagement."},
 ] as const;
-const normalise=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase().replace(/\s+/g," ");
 export type MarcheCritere={marque:string;modele:string;pays:string;devise:string;ville?:string};
 export type MarcheAnnonce={id:number;marque?:string|null;modele?:string|null;pays?:string|null;devise?:string|null;ville?:string|null;prix?:string|number|null};
 export function comparablesExacts<T extends MarcheAnnonce>(rows:T[],c:MarcheCritere):T[]{

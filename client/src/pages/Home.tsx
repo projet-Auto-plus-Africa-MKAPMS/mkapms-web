@@ -98,15 +98,6 @@ const CATEGORIES_FILTRE = [
 ];
 const CARBURANTS_FILTRE = ["essence", "diesel", "hybride", "electrique", "gpl", "ethanol"];
 
-/* ── COMPOSANT SCROLL HORIZONTAL ── */
-function HScroll({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={`${className}`}>
-      <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide scroll-smooth">{children}</div>
-    </div>
-  );
-}
-
 function useAutoHomeRail(railRef: React.RefObject<HTMLDivElement>, interactionUntil: React.MutableRefObject<number>, onAllVisible?: () => void) {
   const onAllVisibleRef = useRef(onAllVisible);
   onAllVisibleRef.current = onAllVisible;
@@ -234,7 +225,7 @@ function HomeListingRail({ title, listings, zone, type, family, loading, error, 
       <div className="min-w-0"><h2 className="text-base font-bold text-[#111]">{title}</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}</p></div>
       <Link to={homeCatalogueHref(zone,type,family)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800">{zone.proximite ? "Catalogue complet" : "Catalogue"} <ArrowRight size={12} className="inline"/></Link>
     </div>
-    {listings.length > 0 ? <HScroll>{listings.map(a => <AnnonceCard key={a.id} a={a}/>)}</HScroll> :
+    {listings.length > 0 ? <div className="mka-home-listings-grid">{listings.map(a => <AnnonceCard key={a.id} a={a}/>)}</div> :
       <div role="status" className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <MapPin className="mt-1 shrink-0 text-slate-600" size={20}/>
         <div className="min-w-0"><p className="text-sm font-bold text-slate-800">{loading ? "Recherche des annonces…" : error ? "Consultation indisponible pour le moment" : zone.proximite ? "Aucune annonce géolocalisée dans ce rayon" : zone.pays ? "Aucune annonce dans cette zone" : "Aucune annonce disponible actuellement"}</p>
@@ -674,6 +665,8 @@ export default function Home() {
     setZoneOuverte(true);
   }
   function changerPays(pays:string) {
+    // Une nouvelle destination annule un GPS encore en attente, sans appliquer le brouillon.
+    gpsRequest.current++;setLocating(false);setGpsMessage("");
     setPaysSaisi(pays);setVilleSaisie("");setPostalSaisi("");
   }
   function appliquerVille() {
@@ -689,7 +682,7 @@ export default function Home() {
     setVilleSaisie("");setPostalSaisi("");
   }
 
-  async function meLocaliser() {
+  async function meLocaliser(paysRecherche=zone.pays) {
     // Une permission navigateur explicite est demandée uniquement au clic.
     // La position approximative reste dans cet écran (pas de stockage local).
     const request=++gpsRequest.current;
@@ -702,7 +695,8 @@ export default function Home() {
         setGpsMessage("Position trop imprécise pour cette recherche. Renseignez votre ville ou code postal.");
         return;
       }
-      setZoneManuelle({pays:zone.pays,ville:"",proximite});
+      // Le pays choisi pour ce clic devient le filtre, sans déduire le pays du GPS ni modifier la devise.
+      setZoneManuelle({pays:paysRecherche,ville:"",proximite});
       setGpsMessage("Position approximative (coordonnées arrondies), rayon 50 km. Les annonces sans coordonnées restent accessibles par ville ou code postal.");
     } catch { if(request===gpsRequest.current)setGpsMessage("Position refusée ou indisponible. Choisissez un pays, une ville ou un code postal."); }
     finally {if(request===gpsRequest.current)setLocating(false);}
@@ -804,11 +798,11 @@ export default function Home() {
   const officielles=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"officielle"});
   const boostees=trpc.annonces.list.useQuery({...scope,boosted:true});
   const premium=trpc.annonces.list.useQuery({...scope,selectionMka:true});
-  const recentes=trpc.annonces.list.useQuery({...scope,type:"vente"});
-  const locations=trpc.annonces.list.useQuery({...scope,type:"location"});
+  const recentes=trpc.annonces.list.useQuery({...scope,type:"vente",limit:32});
+  const locations=trpc.annonces.list.useQuery({...scope,type:"location",limit:24});
   const particuliers=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"particulier",type:"vente"});
   const professionnelles=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"professionnelle"});
-  const motos=trpc.annonces.list.useQuery({...scope,famille:"moto"});
+  const motos=trpc.annonces.list.useQuery({...scope,famille:"moto",limit:24});
   const sources=[boostees,premium,officielles,recentes,locations,professionnelles,particuliers,motos];
   const listings=Array.from(new Map(sources.flatMap(q=>(q.data?.items||[]) as HomeListing[])
       // Contrôle défensif : aucun résultat provenant d'une ancienne zone ni
@@ -821,6 +815,20 @@ export default function Home() {
   const listingsLoading=sources.some(q=>q.isLoading);
   const listingsError=sources.some(q=>q.isError);
   const railProps={zone,loading:listingsLoading,error:listingsError,onBroaden:elargirZone};
+  // Une page d’accueil s'étoffe en groupes de vraies annonces, jamais en cartes
+  // de remplissage. Les premières sélections restent réparties entre les écrans.
+  const pageSize=8;
+  const extraListingSections: { title:string; listings:HomeListing[]; type:"vente"|"location"; family?:"moto"; testId:string }[]=[];
+  for(let page=1; page*pageSize<Math.max(ventes.length-pageSize,locationsLocales.length,motosLocales.length);page++){
+    const offset=page*pageSize;
+    for(const group of [
+      { title:"D’autres véhicules à vendre", listings:ventes.slice(offset+pageSize,offset+2*pageSize), type:"vente" as const, testId:"sale" },
+      { title:"D’autres véhicules à louer", listings:locationsLocales.slice(offset,offset+pageSize), type:"location" as const, testId:"rental" },
+      { title:"D’autres motos et deux-roues", listings:motosLocales.slice(offset,offset+pageSize), type:"vente" as const, family:"moto" as const, testId:"moto" },
+    ]){
+      if(group.listings.length)extraListingSections.push({...group,testId:`home-listings-extra-${group.testId}-${page}`});
+    }
+  }
 
   return (
     <div className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
@@ -960,7 +968,7 @@ export default function Home() {
                     <button type="submit" className="rounded-lg bg-[#172f3e] px-3 py-2.5 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">Afficher les annonces</button>
                   </form>
                   <div className="mt-3 border-t border-slate-200 pt-2">
-                    <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
+                    <button type="button" onClick={()=>void meLocaliser(paysSaisi)} disabled={locating} className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
                     <p className="mt-1 text-[11px] leading-4 text-slate-600">Facultatif. La localisation automatique utilise uniquement une autorisation déjà accordée.</p>
                     {gpsMessage && <p role="status" className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{gpsMessage}</p>}
                     {zone.proximite && <button type="button" onClick={elargirZone} className="mt-2 text-xs font-bold underline text-slate-800">Revenir au filtre manuel</button>}
@@ -1214,7 +1222,7 @@ export default function Home() {
             </div>
           </section>
 
-          <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,10)} type="vente" testId="home-listings-sale" />
+          <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,pageSize)} type="vente" testId="home-listings-sale" />
 
           <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" />
 
@@ -1272,21 +1280,23 @@ export default function Home() {
             </div>
           </section>
 
-          <HomeListingRail {...railProps} title="Plus de véhicules à vendre" listings={ventes.slice(10)} type="vente" testId="home-listings-more" hideEmpty />
+          <HomeListingRail {...railProps} title="Plus de véhicules à vendre" listings={ventes.slice(pageSize,2*pageSize)} type="vente" testId="home-listings-more" hideEmpty />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 8 — PUBLICITÉ PREMIUM #1
               ═══════════════════════════════════════════════════════════════ */}
           <HomeAdScreen placementKey="ad_accueil_haut" />
 
-          <HomeListingRail {...railProps} title="Véhicules à louer" listings={locationsLocales} type="location" testId="home-listings-rental" />
+          <HomeListingRail {...railProps} title="Véhicules à louer" listings={locationsLocales.slice(0,pageSize)} type="location" testId="home-listings-rental" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 11B — PUBLICITÉ SERVICES
               ═══════════════════════════════════════════════════════════════ */}
           <HomeAdScreen placementKey="ad_accueil_milieu" />
 
-          <HomeListingRail {...railProps} title="Motos et deux-roues" listings={motosLocales} type="vente" family="moto" testId="home-listings-moto" />
+          <HomeListingRail {...railProps} title="Motos et deux-roues" listings={motosLocales.slice(0,pageSize)} type="vente" family="moto" testId="home-listings-moto" />
+
+          {extraListingSections.map(section=><HomeListingRail key={section.testId} {...railProps} {...section} hideEmpty />)}
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 12 — NOS SERVICES (TRÈS IMPORTANT)
@@ -1355,24 +1365,32 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 15 — SERVICES PREMIUM MKA.P-MS
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-5 bg-[#F5F3EF] border-t border-[#E5E7EB]">
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide max-w-4xl lg:max-w-none mx-auto">
+          <section className="mka-home-premium-services" aria-labelledby="home-premium-services-title" data-testid="home-premium-services">
+            <div className="mka-home-premium-heading">
+              <div>
+                <p className="mka-home-premium-eyebrow">Votre mobilité, au quotidien</p>
+                <h2 id="home-premium-services-title">Services complémentaires</h2>
+              </div>
+              <Link to="/services" className="mka-home-premium-all">Tout voir <ArrowRight size={14} aria-hidden="true" /></Link>
+            </div>
+            <div className="mka-home-premium-grid">
               {[
-                { icon: CreditCard, label: "Finance+", desc: "LOA, Crédit, Paiement jusqu'à 10x", to: "/finance" },
-                { icon: History, label: "Historique véhicule", desc: "Rapports officiels & Analyse Intelligence", to: "/historique" },
-                { icon: Package, label: "Livraison", desc: "Partout en France et à l'International", to: "/livraison" },
-                { icon: Truck, label: "Livraison véhicules", desc: "Voitures, camions, engins", to: "/livraison-vehicule" },
-                { icon: Shield, label: "Garantie", desc: "Jusqu'à 60 mois offerte", to: "/vente/garantie" },
-                { icon: ShieldCheck, label: "Contrôle technique", desc: "Prise de rendez-vous en ligne", to: "/garage/controle-technique" },
-                { icon: Cog, label: "Pièces auto", desc: "Pièces d'origine au meilleur prix", to: "/pieces" },
-                { icon: Headphones, label: "Assistance", desc: "Disponible 7/7 24h/24", to: "/depannage" },
+                { icon: CreditCard, label: "Finance+", desc: "Financement et paiement", to: "/finance", tone: "mint" },
+                { icon: History, label: "Historique véhicule", desc: "Consulter les données disponibles", to: "/historique", tone: "blue" },
+                { icon: Package, label: "Livraison", desc: "Préparer un envoi", to: "/livraison", tone: "gold" },
+                { icon: Truck, label: "Transport de véhicules", desc: "Voitures, camions et engins", to: "/livraison-vehicule", tone: "blue" },
+                { icon: Shield, label: "Garantie", desc: "Conditions et couvertures", to: "/vente/garantie", tone: "gold" },
+                { icon: ShieldCheck, label: "Contrôle technique", desc: "Trouver un centre", to: "/garage/controle-technique", tone: "mint" },
+                { icon: Cog, label: "Pièces auto", desc: "Rechercher vos pièces", to: "/pieces", tone: "slate" },
+                { icon: Headphones, label: "Assistance dépannage", desc: "Signaler un besoin", to: "/depannage", tone: "slate" },
               ].map((s) => (
-                <Link key={s.label} to={s.to} className="shrink-0 flex flex-col items-center text-center min-w-[110px] md:min-w-[130px] hover:opacity-80 transition">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#D4AF37]/30 bg-white">
-                    <s.icon size={20} className="text-[#D4AF37]" />
-                  </div>
-                  <h3 className="mt-2 text-[10px] md:text-xs font-bold text-[#111]">{s.label}</h3>
-                  <p className="mt-0.5 text-[8px] md:text-[9px] text-[#6B7280] leading-tight">{s.desc}</p>
+                <Link key={s.to} to={s.to} className="mka-home-premium-card" data-tone={s.tone}>
+                  <span className="mka-home-premium-card-top">
+                    <span className="mka-home-premium-icon"><s.icon size={20} aria-hidden="true" /></span>
+                    <ArrowRight size={15} className="mka-home-premium-arrow" aria-hidden="true" />
+                  </span>
+                  <h3>{s.label}</h3>
+                  <p>{s.desc}</p>
                 </Link>
               ))}
             </div>
@@ -1381,14 +1399,16 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               MKA.P-MS REWARDS BANNER
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-6 bg-gradient-to-r from-[#D4AF37] to-[#B8960C]">
-            <div className="max-w-3xl lg:max-w-none mx-auto flex flex-col md:flex-row items-center gap-4 text-center md:text-left">
-              <div className="flex-1">
-                <h3 className="text-lg font-black text-white">MKA.P-MS REWARDS</h3>
-                <p className="text-xs text-white/80 mt-1">Consultez vos points et les avantages disponibles.</p>
+          <section className="mka-home-rewards-section" aria-label="Programme de fidélité" data-testid="home-rewards-banner">
+            <Link to="/rewards" className="mka-home-rewards-link">
+              <span className="mka-home-rewards-icon"><Award size={28} aria-hidden="true" /></span>
+              <div className="mka-home-rewards-copy">
+                <p className="mka-home-rewards-kicker">Programme de fidélité</p>
+                <h2>MKA.P-MS Rewards</h2>
+                <p>Consultez vos points enregistrés, votre niveau et vos opérations.</p>
               </div>
-              <Link to="/rewards" className="shrink-0 rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#D4AF37] hover:bg-[#F5F3EF] transition">Decouvrir mes points</Link>
-            </div>
+              <span className="mka-home-rewards-action">Mes points <ArrowRight size={17} aria-hidden="true" /></span>
+            </Link>
           </section>
 
           <MarketplaceFooter home />

@@ -6,7 +6,7 @@ import PublicProAccess from "./PublicProAccess";
  * les sessions, la vision et la dictée navigateur existants. Aucun accès
  * aux commandes ou aux données privées de la Direction.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   AlertTriangle, ImagePlus, Mic, MicOff, Plus, Send, Sparkles, X, ArrowLeftRight, MessageCircle,
@@ -16,7 +16,7 @@ import { speechRecognitionConstructor, startDictation } from "../lib/speech";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
 import { getToken, useAuth } from "../lib/auth";
 import { useDomain } from "../lib/domain";
-import { useOrdreIntelligences, publierEtatPanneauIntelligences, routeAssistantPublic, type Ordre } from "../lib/assistantIntelligences";
+import { useOrdreIntelligences, publierEtatPanneauIntelligences, publierVisibiliteFlottantIntelligences, routeAssistantPublic, type Ordre } from "../lib/assistantIntelligences";
 import { useCurrency } from "../lib/currency";
 
 interface Bulle {
@@ -46,7 +46,7 @@ function lirePhoto(file: File): Promise<Photo> {
 }
 
 type Cote = "gauche" | "droite";
-type Etat = "ouvert" | "reduit" | "masque";
+type Etat = "ouvert" | "reduit" | "masque" | "masqueAccueil";
 const CLE_COTE = "mkapms_assistant_public_cote";
 function coteInitial(): Cote {
   try { return localStorage.getItem(CLE_COTE) === "gauche" ? "gauche" : "droite"; } catch { return "droite"; }
@@ -100,7 +100,11 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const { token } = useAuth();
   const { pathname, search } = useLocation();
   const { country } = useCurrency();
-  const [etat, setEtat] = useState<Etat>("reduit");
+  const [etatBrut, setEtat] = useState<Etat>("reduit");
+  const surAccueil = pathname === "/";
+  // Sur l'accueil, la croix rend l'accès à la recherche. Les autres pages
+  // conservent leur bulle, notamment lors d'une navigation depuis l'accueil.
+  const etat = etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
   const [cote, setCote] = useState<Cote>(coteInitial);
   const [note, setNote] = useState("");
   const fenetre = useFenetreAssistant();
@@ -126,6 +130,13 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const choisi = ouverts.find((d) => d.code === domaine) ?? ouverts[0] ?? null;
   const code = choisi?.code ?? domaine;
   const fil = fils[code] ?? FIL_VIDE;
+  const domainesDisponibles = domaines.isLoading || domaines.isError || ouverts.length > 0;
+  const flottantVisible = domainesDisponibles && etat !== "masque" && etat !== "masqueAccueil";
+  // Publication avant le rendu visuel : jamais deux accès d'ouverture affichés ensemble.
+  useLayoutEffect(() => {
+    publierVisibiliteFlottantIntelligences(flottantVisible);
+    return () => publierVisibiliteFlottantIntelligences(false);
+  }, [flottantVisible]);
   const proBloque=domainePublicPayant(code)&&!pro.access.disponible;
 
   useEffect(() => {
@@ -174,8 +185,8 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     if (routePrecedente.current === route) return;
     routePrecedente.current = route;
     dicteeRef.current?.stop();
-    setEtat(e => e === "ouvert" ? "reduit" : e);
-  }, [pathname, search]);
+    setEtat(e => e === "ouvert" || (e === "masqueAccueil" && !surAccueil) ? "reduit" : e);
+  }, [pathname, search, surAccueil]);
 
   function ouvrir(focus = false) {
     setEtat("ouvert");
@@ -184,8 +195,11 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   function reduire() {
     dicteeRef.current?.stop();
     entree.current?.blur();
-    setEtat("reduit");
-    requestAnimationFrame(() => boutonBulle.current?.focus({ preventScroll:true }));
+    setEtat(surAccueil ? "masqueAccueil" : "reduit");
+    requestAnimationFrame(() => {
+      if (surAccueil) document.querySelector<HTMLElement>(".mka-home-assistant-launcher button")?.focus({preventScroll:true});
+      else boutonBulle.current?.focus({ preventScroll:true });
+    });
   }
   function basculerCote() {
     const autre = cote === "gauche" ? "droite" : "gauche";
@@ -243,7 +257,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       if (envoyer(ordre.question,cible,false)) ordre.accepter();
     } else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); ordre.accepter(); }
   // Les références de l'état courant sont nécessaires à chaque ordre.
-  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible]));
+  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible,surAccueil]));
   async function choisirPhotos(files: FileList | null) {
     const nouvelles = Array.from(files ?? []);
     if (!nouvelles.length || bloque || !choisi || proBloque) return;
@@ -282,8 +296,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     setDictee(true);
   }
 
-  if (!domaines.isLoading && !domaines.isError && ouverts.length === 0) return null;
-  if (etat === "masque") return null;
+  if (!flottantVisible) return null;
 
   // Le viewport visuel (et non une hauteur CSS fixe) suit le clavier iOS/Android,
   // les changements d'orientation et le défilement du viewport lorsque Safari
@@ -297,7 +310,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     return <aside aria-label="Assistant public réduit" data-testid="assistant-public-bulle" className="fixed z-30 flex flex-col items-center gap-1" style={{ top:haut, left:cote==="gauche"?fenetre.left+3:fenetre.left+fenetre.width-49 }}>
       <button ref={boutonBulle} type="button" aria-label="Ouvrir la discussion AL-HUDHUD·M" title="Ouvrir AL-HUDHUD·M" onClick={()=>ouvrir()} className="grid h-11 w-11 place-items-center rounded-2xl bg-[#163d61] text-[#ecca76] shadow-lg ring-1 ring-white/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#163d61]"><Sparkles size={22}/></button>
       {assistant.isPending && <span className="sr-only" role="status">Une réponse est en préparation.</span>}
-      <button type="button" aria-label="Masquer la bulle AL-HUDHUD·M" title="Masquer la bulle" onClick={()=>setEtat("masque")} className="grid h-8 w-8 place-items-center rounded-full border border-[#d6e0e8] bg-white text-[#163d61] shadow-sm"><X size={15}/></button>
+      <button type="button" aria-label="Masquer la bulle AL-HUDHUD·M" title="Masquer la bulle" onClick={()=>surAccueil?reduire():setEtat("masque")} className="grid h-8 w-8 place-items-center rounded-full border border-[#d6e0e8] bg-white text-[#163d61] shadow-sm"><X size={15}/></button>
     </aside>;
   }
 
@@ -310,7 +323,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       <div className="min-w-0 flex-1"><h2 id="titre-mini-assistant" className="truncate text-sm font-bold">AL-HUDHUD·M</h2><p className="text-[10px] text-blue-100">Discussion · espace public</p></div>
       {fil.messages.length>0&&<button type="button" aria-label="Nouveau fil" title="Nouveau fil" disabled={bloque} onClick={nouvelleConversation} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 disabled:opacity-40"><Plus size={19}/></button>}
       <button type="button" aria-label={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} title={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} onClick={basculerCote} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><ArrowLeftRight size={18}/></button>
-      <button type="button" aria-label="Réduire la discussion" title="Réduire en bulle" onClick={reduire} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><X size={20}/></button>
+      <button type="button" aria-label={surAccueil?"Fermer la discussion":"Réduire la discussion"} title={surAccueil?"Revenir à la recherche":"Réduire en bulle"} onClick={reduire} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><X size={20}/></button>
     </header>
 
     <div className="shrink-0 border-b border-[#e5edf3] px-3 py-1.5">

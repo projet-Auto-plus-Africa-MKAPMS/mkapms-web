@@ -63,7 +63,7 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
     <section className="mx-auto min-h-[calc(100dvh-140px)] max-w-4xl min-w-0 px-3 py-4 md:px-7 md:py-7">
       <nav className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold md:text-sm" aria-label="Assistant : navigation">
         <Link to="/univers" className="inline-flex items-center gap-1 py-2 text-[#183f64]"><ChevronLeft size={17}/> Univers</Link>
-        <div className="flex flex-wrap items-center gap-3"><Link to="/ia/abonnements" className="py-2 text-[#183f64]">Tarifs</Link><Link to={connecte?"/intelligence":"/connexion"} className="inline-flex items-center gap-1 rounded-full bg-[#163d61] px-3 py-2 text-white"><LogIn size={15}/>{connecte?"Mon espace":"Connexion"}</Link></div>
+        <div className="flex flex-wrap items-center gap-3"><Link to="/ia/abonnements" className="py-2 text-[#183f64]">Tarifs</Link><Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligences"} className="inline-flex items-center gap-1 rounded-full bg-[#163d61] px-3 py-2 text-white"><LogIn size={15}/>{connecte?"Mon espace":"Connexion"}</Link></div>
       </nav>
       <header className="my-4 flex min-w-0 items-center gap-3 md:my-6">
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#163d61] text-[#ecca76] shadow-sm"><Sparkles size={26}/></span>

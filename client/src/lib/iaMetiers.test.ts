@@ -19,3 +19,9 @@ test("handoff is one-use and owner scoped, expires",()=>{
  const id2=preparerBrouillonMetier(42,"Texte privé",1000);assert(id2);assert.equal(retirerBrouillonMetier(id2,42,1001)?.texte,"Texte privé");assert.equal(retirerBrouillonMetier(id2,42,1002),null);
  const id3=preparerBrouillonMetier(42,"Ancien texte",1000);assert(id3);assert.equal(retirerBrouillonMetier(id3,42,62000),null);
 });
+
+test("accented exact comparables preserve model, city, currency, country",()=>{
+ const c={marque:"citroen",modele:"C3",ville:"Saint Étienne",devise:"EUR",pays:"FR"};
+ const a={id:1,marque:"Citroën",modele:" c3  ",ville:"Saint Etienne",devise:"EUR",pays:"FR"};
+ assert.deepEqual(comparablesExacts([a,{...a,id:2,modele:"C3 Aircross"},{...a,id:3,pays:"GN"},{...a,id:4,devise:"GNF"},{...a,id:5,ville:"Paris"}],c),[a]);
+});
