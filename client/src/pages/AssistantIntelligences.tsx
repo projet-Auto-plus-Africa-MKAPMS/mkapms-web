@@ -4,7 +4,7 @@ import PublicProAccess from "../components/PublicProAccess";
 /** Portail public AL-HUDHUD·M : découverte et recherche. Le seul fil
  * conversationnel est le mini-portail du Layout, partagé avec les autres pages. */
 import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   ArrowDownLeft, BriefcaseBusiness, Car, ChevronLeft,
   LogIn, MessageCircle, Send, Sparkles,
@@ -37,11 +37,7 @@ export default function AssistantIntelligences() {
 }
 
 function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolean}) {
-  const [params]=useSearchParams();
-  const task=params.get("tache");
-  const [question,setQuestion]=useState(()=>task==="devis"?"Aide-moi à expliquer un devis à un client. Quelles informations dois-je préciser ?":
-    task==="annonce"?"Aide-moi à rédiger une annonce automobile. Pose-moi les questions utiles.":
-    task==="trajet"?"Aide-moi à préparer un trajet de transport de véhicules. Pose-moi les questions utiles.":"");
+  const [question,setQuestion]=useState("");
   const [domaine,setDomaine]=useState("automobile");
   const ouvert = usePanneauIntelligencesOuvert();
   const champ = useRef<HTMLTextAreaElement>(null);

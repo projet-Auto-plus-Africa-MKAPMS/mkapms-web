@@ -45,11 +45,7 @@ function money(value: number, currency: string) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 }
 
-export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
-  const [query,search]=useState("");
-  const [expanded,expand]=useState(false);
-  const [notice,notify]=useState("");
-  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+export default function PortailPro() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const sessionKey = useSessionKey();
@@ -75,14 +71,14 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
     { professionCode: profession ?? "", countryCode: country ?? "" },
     { enabled: !!profession && !!country && step === "panier" },
   );
-  const saveDraft = trpc.proPortal.saveDraft.useMutation({scope:{id:"pro-draft-"+sessionKey}});
+  const saveDraft = trpc.proPortal.saveDraft.useMutation();
 
   // Reprise du parcours abandonné.
-  const draft = trpc.proPortal.draft.useQuery({ sessionKey },{refetchOnMount:"always"});
+  const draft = trpc.proPortal.draft.useQuery({ sessionKey });
   const offer = useLocation().state?.offer;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
-    if (embedded || restored || !offer || !countries.data || !professions.data) return;
+    if (restored || !offer || !countries.data || !professions.data) return;
     if (countries.data.some(c=>c.code===offer.country) && professions.data.some(p=>p.code===offer.job)) {
       setProfession(offer.job);
       setCountry(offer.country);
@@ -91,13 +87,13 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
     setRestored(true);
   }, [offer, countries.data, professions.data, restored]);
   useEffect(() => {
-    if (offer || restored || !draft.isFetchedAfterMount || draft.isError || !draft.data) return;
+    if (offer || restored || !draft.data) return;
     setRestored(true);
     if (draft.data.professionCode) setProfession(draft.data.professionCode);
     if (draft.data.countryCode) setCountry(draft.data.countryCode);
     if (draft.data.moduleCodes?.length) setSelected(draft.data.moduleCodes);
-    if (!embedded && draft.data.step) setStep(draft.data.step as Step);
-  }, [draft.data, draft.isFetchedAfterMount, draft.isError, restored, offer, embedded]);
+    if (draft.data.step) setStep(draft.data.step as Step);
+  }, [draft.data, restored, offer]);
 
   // Pré-cochage des services recommandés au premier passage sur l'étape.
   const [prefilled, setPrefilled] = useState(false);
@@ -105,34 +101,25 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
     if (prefilled || step !== "besoins" || !modules.data) return;
     setPrefilled(true);
     if (selected.length === 0) {
-      setSelected(modules.data.filter((m) => (m.recommended && m.code !== "mod_publicite") || m.required).map((m) => m.code));
+      setSelected(modules.data.filter((m) => m.recommended && m.code !== "mod_publicite").map((m) => m.code));
     }
   }, [step, modules.data, prefilled, selected.length]);
 
   function persist(next: Partial<{ step: Step; profession: string | null; country: string | null; selected: string[] }>) {
-    return saveDraft.mutateAsync({
+    saveDraft.mutate({
       sessionKey,
       professionCode: next.profession !== undefined ? next.profession : profession,
       countryCode: next.country !== undefined ? next.country : country,
       moduleCodes: next.selected ?? selected,
       step: next.step ?? step,
-    }).then(()=>true,()=>false);
+    });
   }
 
-  function goTo(next: Step, message="") {
-    setRestored(true);
-    search("");
-    notify(message);
+  function goTo(next: Step) {
     setStep(next);
     persist({ step: next });
-    requestAnimationFrame(()=>document.getElementById("bpSteps")?.scrollIntoView({block:"start"}));
   }
 
-  function goToSelection(next:Step,job:string|null,place:string|null){
-    setRestored(true);search("");notify("");setStep(next);
-    persist({profession:job,country:place,selected:job===profession&&place===country?selected:[],step:next});
-    requestAnimationFrame(()=>document.getElementById("bpSteps")?.scrollIntoView({block:"start"}));
-  }
   function toggleModule(code: string, required: boolean) {
     if (required) return;
     const next = selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code];
@@ -144,20 +131,8 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
   const selectedCountry = countries.data?.find((c) => c.code === country);
   const selectedProfession = professions.data?.find((p) => p.code === profession);
 
-  const jobs=(professions.data??[]).filter(p=>normalize(p.label+" "+(p.description||"")).includes(normalize(query.trim())));
-  const ready=!!selectedCountry && !!selectedProfession;
-  function openStep(next: Step){
-    if(next==="besoins" || next==="panier"){
-      if(!profession) return goTo("metier","Sélectionnez un métier pour personnaliser votre offre.");
-      if(!selectedCountry) return goTo("pays","Choisissez votre pays pour voir les services et leurs tarifs.");
-      if(!selectedProfession) return goTo("metier","Vérifiez votre métier pour ce pays.");
-      if(next==="panier" && (!modules.data?.length || (!selected.length && !modules.data.some(m=>m.required)))) return goTo("besoins","Choisissez vos services avant de consulter votre offre.");
-    }
-    goTo(next);
-  }
   return (
-    <div className={embedded?"pb-6":"min-h-screen bg-[#F5F3EF] pb-24"}>
-      {!embedded && <>
+    <div className="min-h-screen bg-[#F5F3EF] pb-24">
       {/* En-tête */}
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <Link to="/" className="flex items-center gap-1 text-sm text-white/60 mb-2">
@@ -178,62 +153,63 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
         </Link>
       </div>
 
-      </>}
-      <div id="bpSteps" style={{scrollMarginTop:125}}>
-      {embedded && <h2 style={{textAlign:"center"}}>Composez votre offre</h2>}
-      <div className="px-4 pt-3">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      {/* Fil des étapes */}
+      <div className="px-4 -mt-3">
+        <div className="rounded-xl bg-white border border-[#E5E7EB] p-2 flex items-center gap-1 overflow-x-auto">
           {STEPS.map((s, i) => {
             const Icon = s.icon;
+            const done = i < stepIndex;
             const active = i === stepIndex;
+            // On ne saute pas en avant : chaque étape a besoin de la précédente.
+            const reachable = i <= stepIndex;
             return (
               <button
                 key={s.id}
-                type="button" aria-pressed={active}
-                onClick={()=>openStep(s.id)}
-                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-1 border font-bold text-sm ${active?"bg-[#07182c] text-white":"bg-white text-[#07182c] border-[#adb7c1]"}`}
+                onClick={() => reachable && goTo(s.id)}
+                disabled={!reachable}
+                className={`shrink-0 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                  active
+                    ? "bg-[#111] text-[#D4AF37]"
+                    : done
+                      ? "bg-[#F5F3EF] text-[#111]"
+                      : "text-[#9CA3AF] cursor-not-allowed"
+                }`}
               >
-                <Icon size={19} color={active?"#efc474":"currentColor"}/> {s.label}
+                {done ? <Check size={12} /> : <Icon size={12} />} {s.label}
               </button>
             );
           })}
         </div>
       </div>
 
-      {notice && <div role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{notice}</div>}
-      {(countries.isError||professions.isError) && <div role="alert" className="p-4">Liste indisponible. <button onClick={()=>{void countries.refetch();void professions.refetch()}}>Réessayer</button></div>}
-      </div>
       {/* ── Étape 1 : métier ── */}
       {step === "metier" && (
         <div className="px-4 mt-4">
-          {!embedded && <h2 className="text-lg text-center font-black mb-3">Quel est votre métier ?</h2>}
-          <input type="search" aria-label="Rechercher un métier" placeholder="Rechercher un métier" className="w-full bg-white rounded-xl mb-3 border p-3" value={query} onChange={e=>search(e.target.value)}/>
-          {!jobs.length && !!professions.data?.length && <div role="status">Aucun métier trouvé. Modifiez la recherche.</div>}
+          <h2 className="text-sm font-black text-[#111] mb-2">Quel est votre métier ?</h2>
           {professions.isLoading && <Loading />}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {jobs.slice(0,embedded&&!expanded&&!query?4:jobs.length).map((p) => (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {(professions.data ?? []).map((p) => (
               <button
                 key={p.code}
                 onClick={() => {
-                  const next=country?"besoins":"pays";
                   setProfession(p.code);
-                  if(profession!==p.code){setPrefilled(false);setSelected([])}
-                  goToSelection(next,p.code,country);
+                  setPrefilled(false);
+                  setSelected([]);
+                  persist({ profession: p.code, step: "pays", selected: [] });
+                  setStep("pays");
                 }}
-                style={embedded?{backgroundImage:"linear-gradient(0deg,#03172bf5, #03172b11),url(/b2b-pro/"+(/garage|carros/i.test(p.label)?"garage":/transport|dépann/i.test(p.label)?"transport":/pièce/i.test(p.label)?"pieces":/loueur/i.test(p.label)?"interieur":"vente")+".webp)",backgroundSize:"cover",backgroundPosition:"center",display:"grid",alignContent:"end",minHeight:135}:undefined}
                 className={`text-left rounded-xl border p-3 transition hover:border-[#D4AF37] hover:shadow-sm ${
                   profession === p.code ? "border-[#D4AF37] bg-white ring-2 ring-[#D4AF37]/30" : "border-[#E5E7EB] bg-white"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className={embedded?"text-white font-bold text-sm":"text-sm font-bold text-[#111]"}>{p.label}</span>
+                  <span className="text-sm font-bold text-[#111]">{p.label}</span>
                   <ChevronRight size={14} className="text-[#D4AF37]" />
                 </div>
-                {!embedded && p.description && <p className="mt-0.5 text-[11px] text-[#6B7280]">{p.description}</p>}
+                {p.description && <p className="mt-0.5 text-[11px] text-[#6B7280]">{p.description}</p>}
               </button>
             ))}
           </div>
-          {embedded && !query && jobs.length>4 && <button className="mt-3 w-full py-3 font-bold" onClick={()=>expand(!expanded)}>{expanded?"Réduire la liste":"Tous les métiers ("+jobs.length+")"}</button>}
           {professions.data?.length === 0 && !professions.isLoading && (
             <Empty text="Aucun métier n'est encore ouvert pour ce pays." />
           )}
@@ -244,16 +220,16 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
       {step === "pays" && (
         <div className="px-4 mt-4">
           <h2 className="text-sm font-black text-[#111] mb-2">Dans quel pays exercez-vous ?</h2>
-          <input type="search" aria-label="Rechercher un pays" placeholder="Rechercher un pays" className="w-full bg-white rounded-xl mb-3 border p-3" value={query} onChange={e=>search(e.target.value)}/>
           {countries.isLoading && <Loading />}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {(countries.data ?? []).filter(c=>normalize(c.name+" "+c.code).includes(normalize(query.trim()))).map((c) => (
+            {(countries.data ?? []).map((c) => (
               <button
                 key={c.code}
                 onClick={() => {
                   setCountry(c.code);
-                  if(country!==c.code){setPrefilled(false);setSelected([])}
-                  goToSelection(profession?"besoins":"metier",profession,c.code);
+                  setPrefilled(false);
+                  persist({ country: c.code, step: "besoins" });
+                  setStep("besoins");
                 }}
                 className={`rounded-xl border bg-white p-3 text-left transition hover:border-[#D4AF37] ${
                   country === c.code ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/30" : "border-[#E5E7EB]"
@@ -276,14 +252,13 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
       )}
 
       {/* ── Étape 3 : besoins ── */}
-      {(step==="besoins"||step==="panier") && !ready && !professions.isLoading && !countries.isLoading && <div role="status" className="p-4">Choisissez un métier disponible dans ce pays. <button className="underline" onClick={()=>openStep(country?"metier":"pays")}>Modifier mon choix</button></div>}
-      {ready && step === "besoins" && (
+      {step === "besoins" && (
         <div className="px-4 mt-4">
           <h2 className="text-sm font-black text-[#111]">De quoi avez-vous besoin ?</h2>
           <p className="text-[11px] text-[#6B7280] mb-2">
             {selectedProfession?.label} · {selectedCountry?.name}. Cochez ce que vous voulez, retirez le reste.
           </p>
-          {modules.isLoading && <Loading />}{(modules.isError||modules.data?.length===0)&&<div role="status">Aucun service disponible pour cette sélection. Modifiez le métier ou le pays.</div>}
+          {modules.isLoading && <Loading />}
           <div className="space-y-2">
             {(modules.data ?? []).map((m) => {
               const isOn = selected.includes(m.code) || m.required;
@@ -332,7 +307,7 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
             })}
           </div>
           <button
-            onClick={() => openStep("panier")}
+            onClick={() => goTo("panier")}
             className="mt-4 w-full rounded-xl bg-[#111] py-3 text-sm font-black text-[#D4AF37]"
           >
             Voir mon offre
@@ -341,7 +316,7 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
       )}
 
       {/* ── Étape 4 : panier ── */}
-      {ready && step === "panier" && (
+      {step === "panier" && (
         <div className="px-4 mt-4 space-y-3">
           <h2 className="text-sm font-black text-[#111]">Votre offre MKA.P-MS Pro</h2>
           {quote.isLoading && <Loading />}
@@ -413,11 +388,9 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
                 </div>
               )}
 
-              {saveDraft.isError && <p role="alert">Votre sélection n’a pas pu être sauvegardée. Réessayez avant de continuer.</p>}
               <button
-                disabled={saveDraft.isPending}
-                onClick={async () => {
-                  if (!await persist({ step: "panier" })) return;
+                onClick={() => {
+                  persist({ step: "panier" });
                   // Le dossier légal précède le paiement : métier, pays et
                   // services choisis sont transmis pour ne rien ressaisir.
                   const q = new URLSearchParams({
@@ -425,15 +398,12 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
                     pays: country ?? "",
                     modules: selected.join(","),
                   });
-                  navigate(user ? `/pro/dossier?${q}` : "/connexion?tab=register&next=%2Fpro%2Fdemarrer");
+                  navigate(user ? `/pro/dossier?${q}` : "/connexion");
                 }}
                 className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-black text-white"
               >
                 {user ? "Créer mon dossier professionnel" : "Créer mon compte professionnel"}
               </button>
-              {!user && <button className="w-full py-3 underline" disabled={saveDraft.isPending} onClick={async()=>{
-                if(await persist({step:"panier"})) navigate("/connexion?next=%2Fpro%2Fdemarrer");
-              }}>Déjà inscrit ? Se connecter pour reprendre mon offre</button>}
               <button
                 onClick={() => goTo("besoins")}
                 className="w-full rounded-xl border border-[#E5E7EB] bg-white py-2.5 text-xs font-bold text-[#111]"
