@@ -67,7 +67,7 @@ jobs:
           node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
           node scripts/test-home-actions-quality-browser.mjs
           node scripts/test-home-hero-browser.mjs
-          node scripts/test-home-zone-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-zone-browser.mjs
           node --import tsx --test shared/__tests__/home-proximity.test.ts
           node scripts/test-home-banner-lifecycle.mjs
           node scripts/test-home-banner-admin-browser.mjs
