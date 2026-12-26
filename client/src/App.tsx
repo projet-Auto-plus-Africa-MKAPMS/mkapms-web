@@ -248,6 +248,7 @@ const CentreBusEvenements = lazy(() => import("./pages/CentreBusEvenements"));
 const CentreControleContinu = lazy(() => import("./pages/CentreControleContinu"));
 const CentreAutoBranchement = lazy(() => import("./pages/CentreAutoBranchement"));
 const SectionAccueil = lazy(() => import("./pages/SectionAccueil"));
+const IADirectoryHome = lazy(() => import("./pages/IADirectoryHome"));
 const MemoireTechnique = lazy(() => import("./pages/MemoireTechnique"));
 const CompletionCenter = lazy(() => import("./pages/CompletionCenter"));
 const AvisUnivers = lazy(() => import("./pages/AvisUnivers"));
@@ -1491,7 +1492,7 @@ export default function App() {
             <Route path="/entreprises" element={<U name="Entreprises et flottes"><SectionAccueil /></U>} />
             <Route path="/expansion" element={<U name="Expansion internationale"><SectionAccueil /></U>} />
             <Route path="/formations" element={<U name="Formations"><SectionAccueil /></U>} />
-            <Route path="/ia" element={<U name="AL-HUDHUD·M"><SectionAccueil /></U>} />
+            <Route path="/ia" element={<U name="AL-HUDHUD·M"><IADirectoryHome /></U>} />
             <Route path="/international" element={<U name="International"><SectionAccueil /></U>} />
             <Route path="/labs" element={<U name="Laboratoires MKA.P-MS"><SectionAccueil /></U>} />
             <Route path="/marketing" element={<U name="Marketing"><MarketingAccueil /></U>} />

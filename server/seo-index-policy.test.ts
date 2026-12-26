@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { excludedHtml, indexKind, NOINDEX_META, validProgrammaticPage, isPublicListingReference } from "./seo-index-policy.js";
+import { excludedHtml, excludedPageHtml, indexKind, NOINDEX_META, validProgrammaticPage, isPublicListingReference } from "./seo-index-policy.js";
 
 test("internal and unknown routes are excluded without changing access", () => {
   for (const p of ["/reset-password","/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/acheter/moto"]) {
@@ -34,4 +34,24 @@ test("noindex is delivered in initial HTML", () => {
 test("explicitly demo listings are not eligible for indexation", () => {
   for (const ref of ["DEMO-9093", "demo-9074", "TEST-1", "FIXTURE-2"]) assert.equal(isPublicListingReference(ref),false);
   for (const ref of [null,"MKA-A-000123","VO-339"]) assert.equal(isPublicListingReference(ref),true);
+});
+
+test("legacy IA directory receives truthful nonindexable metadata, without touching direct public services", () => {
+  const template = '<html><head><title>MKA.P-MS — Auto Plus Africa</title><meta name="description" content="50 000 véhicules" /><meta property="og:title" content="ancienne page" /><meta name="twitter:title" content="ancienne page" /><!--SEO--></head><body><div id="root"></div></body></html>';
+  for (const domain of ["fr", "pro", "site"]) {
+    assert.equal(indexKind("/ia", domain), "excluded");
+    assert.equal(indexKind("/intelligences", domain), "static");
+    assert.equal(indexKind("/ia/abonnements", domain), "static");
+    assert.equal(indexKind("/livraison-vehicule", domain), "static");
+    assert.equal(indexKind("/", domain), "static");
+  }
+  const output = excludedPageHtml(template, "/ia/");
+  assert.match(output, /<title>AL-HUDHUD·M — Outils et services IA MKA.P-MS<\/title>/);
+  assert.match(output, /Découvrez les parcours d’assistance IA/);
+  assert.equal((output.match(/<title>/g) ?? []).length, 1);
+  assert.equal((output.match(/<meta name="description"/g) ?? []).length, 1);
+  assert.equal((output.match(/<meta name="robots" content="noindex"/g) ?? []).length, 1);
+  assert.doesNotMatch(output, /50 000|ancienne page|Auto Plus Africa/);
+  assert.match(output, /<div id="root"><\/div>/);
+  assert.equal(excludedPageHtml(template, "/compte"), excludedHtml(template));
 });

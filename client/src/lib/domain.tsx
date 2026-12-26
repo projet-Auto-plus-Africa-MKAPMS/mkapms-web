@@ -55,9 +55,9 @@ const DOMAIN_META: Record<DomainKey, Omit<DomainContext, "key" | "hostname" | "i
     description:
       "Plateforme B2B professionnelle — Flottes, concessionnaires, importateurs, exportateurs, franchises et partenaires.",
     lang: "fr-FR",
-    seoTitle: "MKA.P-MS Pro — Plateforme Automobile Professionnelle B2B",
+    seoTitle: "Services automobiles pour les professionnels | MKA.P-MS Pro",
     seoDescription:
-      "La plateforme B2B dédiée aux professionnels de l'automobile : gestion de flotte, Garage+, Atelier Pro, Finance+, Marketplace B2B, API et outils professionnels.",
+      "Découvrez les services destinés aux garages, vendeurs, loueurs et entreprises automobiles, ainsi que les parcours de candidature et les outils accessibles selon votre activité.",
   },
   site: {
     label: "MKA.P-MS World",
