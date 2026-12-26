@@ -51,11 +51,13 @@ export const SUPPORTED_CHECKOUT_KINDS = [
   "garage_prestation",
   "kyc_verification",
   "carte_grise_service",
+  "reservation_acompte","rental_deposit","vehicule_sur_commande_acompte","vehicule_sur_commande_solde","ia_decouverte","ia_abonnement","ia_credits",
 ] as const;
 
 /** Événements webhook Stripe actuellement traités (voir stripeWebhook.ts). */
 export const HANDLED_WEBHOOK_EVENTS = [
   "checkout.session.completed",
+  "checkout.session.async_payment_succeeded", // subscription-only handler
   "checkout.session.expired",
   "charge.refunded",
   "payment_intent.payment_failed",
@@ -75,7 +77,8 @@ export const HANDLED_WEBHOOK_EVENTS = [
 
 /** Événements webhook attendus au cahier des charges (Phase 35). */
 export const REQUIRED_WEBHOOK_EVENTS: { event: string; label: string }[] = [
-  { event: "checkout.session.completed", label: "Paiement réussi" },
+  { event: "checkout.session.completed", label: "Paiement réussi — gestion déclarée dans le code" },
+  { event: "checkout.session.async_payment_succeeded", label: "Succès asynchrone — abonnements uniquement" },
   { event: "payment_intent.payment_failed", label: "Paiement échoué" },
   { event: "checkout.session.expired", label: "Paiement annulé / expiré" },
   { event: "charge.refunded", label: "Remboursement" },
@@ -98,7 +101,8 @@ export interface PaymentAuditItem {
   key: string;
   label: string;
   observed: number; // nb de transactions rapprochées de ce cas
-  covered: boolean; // au moins une transaction OU un kind checkout branché
+  covered: boolean; // observation locale ou chemin code; pas preuve de succès
+  checkoutDeclared: boolean;
 }
 
 export interface PaymentAuditReport {
@@ -107,7 +111,7 @@ export interface PaymentAuditReport {
   webhooks: { event: string; label: string; handled: boolean }[];
   statuses: string[];
   methods: string[];
-  countryRulesCount: number;
+  countryRulesCount: number|null;
   totals: { transactions: number; byStatus: { status: string; count: number }[] };
   gaps: string[];
   generatedAt: string;
@@ -144,6 +148,7 @@ function matchesCase(caseKey: string, row: { entityType: string | null; service:
 
 /** Cas déjà couverts par un kind de checkout branché (même sans transaction). */
 const CASE_HAS_CHECKOUT: Record<string, boolean> = {
+  achat_vehicule:true,reservation_vehicule:true,acompte:true,paiement_integral:true,location:true,devis:true,abonnement:true,
   boost_annonce: true,        // annonce_boost
   garage: true,               // garage_prestation
   photos_supplementaires: false,
@@ -164,7 +169,7 @@ export async function paymentAudit(): Promise<PaymentAuditReport> {
   const cases: PaymentAuditItem[] = REQUIRED_PAYMENT_CASES.map((c) => {
     const observed = rows.filter((r) => matchesCase(c.key, r)).length;
     const covered = observed > 0 || CASE_HAS_CHECKOUT[c.key] === true;
-    return { key: c.key, label: c.label, observed, covered };
+    return { key: c.key, label: c.label, observed, covered, checkoutDeclared:CASE_HAS_CHECKOUT[c.key]===true };
   });
 
   const byStatusRows = await db
@@ -172,7 +177,7 @@ export async function paymentAudit(): Promise<PaymentAuditReport> {
     .from(paymentTransactions)
     .groupBy(paymentTransactions.status);
 
-  let countryRulesCount = 0;
+  let countryRulesCount:number|null = null;
   try {
     const [cr] = await db
       .select({ n: sql<number>`count(*)::int` })
@@ -194,6 +199,7 @@ export async function paymentAudit(): Promise<PaymentAuditReport> {
   if (missingWebhooks.length > 0) {
     gaps.push(`${missingWebhooks.length} événements webhook non traités (Phase 35) : ${missingWebhooks.map((w) => w.label).join(", ")}.`);
   }
+  if (countryRulesCount === null) gaps.push("Registre pays indisponible : couverture non vérifiable.");
   if (countryRulesCount === 0) {
     gaps.push("Aucune règle par pays configurée (paiements internationaux non paramétrés).");
   }

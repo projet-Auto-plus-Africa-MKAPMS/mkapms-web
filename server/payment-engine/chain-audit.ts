@@ -12,6 +12,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { PAYMENT_STATUSES } from "./constants.js";
+import {orchestratorHealth} from "../payment-orchestrator/service.js";
 import { HANDLED_WEBHOOK_EVENTS, REQUIRED_WEBHOOK_EVENTS } from "./audit.js";
 
 export type LinkState = "conforme" | "partiel" | "non_verifiable" | "defaillant";
@@ -63,7 +64,7 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
       evidence:
         n > 0
           ? `${n} produit(s) au registre central — le prix vient du serveur, jamais du navigateur.`
-          : "Registre des prix vide : aucun montant ne peut être résolu côté serveur.",
+          : "Aucun produit actif dans ce registre : les autres sources de tarifs métier ne sont pas auditées ici.",
     })),
   );
 
@@ -76,24 +77,17 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
       evidence:
         n > 0
           ? `${n} pays paramétré(s) (devise + moyens autorisés).`
-          : "Aucune règle pays : la devise et les moyens autorisés ne sont pas encadrés.",
+          : "Aucune règle pays enregistrée dans ce registre.",
     })),
   );
 
-  const usableProviders = await count(
-    "SELECT count(*) AS n FROM payment_providers WHERE active = true AND integrated = true",
-  );
-  links.push(
-    link("prestataire", "Prestataire disponible", usableProviders, (n) => ({
-      step: "prestataire",
-      label: "Prestataire disponible",
-      state: n > 0 ? "conforme" : "defaillant",
-      evidence:
-        n > 0
-          ? `${n} prestataire(s) réellement branché(s) via l'orchestrateur.`
-          : "PAYS CONFIGURÉ — PRESTATAIRE DE PAIEMENT MANQUANT : aucun connecteur exécutable.",
-    })),
-  );
+  // Local configuration only, not a live payment or provider permission test.
+  let usableProviders:number|null=null;
+  try{usableProviders=(await orchestratorHealth()).prestatairesUtilisables;}catch{}
+  links.push(link("prestataire","Configuration prestataire",usableProviders,n=>({
+    step:"prestataire",label:"Configuration prestataire",state:n>0?"partiel":"defaillant",
+    evidence:n>0?n+" connecteur(s) actif(s), intégré(s) et configuré(s) selon le registre local. Aucune disponibilité bancaire ou livraison webhook vérifiée ici.":"Aucun connecteur actif et configuré pour une confirmation signée.",
+  })));
 
   const refusedRoutings = await count(
     "SELECT count(*) AS n FROM payment_routing_decisions WHERE provider_code IS NULL",
@@ -107,18 +101,12 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
     });
   }
 
-  const confirmed = await count("SELECT count(*) AS n FROM payments WHERE status = 'paid'");
-  links.push(
-    link("confirmation", "Confirmation serveur", confirmed, (n) => ({
-      step: "confirmation",
-      label: "Confirmation serveur",
-      state: n > 0 ? "conforme" : "non_verifiable",
-      evidence:
-        n > 0
-          ? `${n} paiement(s) confirmé(s) par le webhook, pas par le navigateur.`
-          : "Aucun paiement encaissé à ce jour : maillon non observable.",
-    })),
-  );
+  const confirmed=await count("SELECT count(*) AS n FROM payments WHERE status = 'paid'");
+  const referenced=await count("SELECT count(*) AS n FROM payments WHERE status = 'paid' AND (stripe_payment_intent_id IS NOT NULL OR stripe_session_id IS NOT NULL)");
+  links.push(link("confirmation","Statuts locaux de paiement",confirmed,n=>({
+    step:"confirmation",label:"Statuts locaux de paiement",state:n>0?"partiel":"non_verifiable",
+    evidence:n+" paiement(s) au statut payé dans le registre local ; "+(referenced===null?"nombre de références indisponible":referenced+" avec référence prestataire enregistrée")+". Ni statut ni référence seuls ne prouvent un encaissement bancaire ou une signature historique.",
+  })));
 
   const missingWebhooks = REQUIRED_WEBHOOK_EVENTS.filter(
     (w) => !(HANDLED_WEBHOOK_EVENTS as readonly string[]).includes(w.event),
@@ -126,10 +114,10 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
   links.push({
     step: "evenements",
     label: "Événements de paiement traités",
-    state: missingWebhooks.length === 0 ? "conforme" : "partiel",
+    state: "partiel",
     evidence:
       missingWebhooks.length === 0
-        ? "Tous les événements attendus sont traités (succès, échec, expiration, remboursement, abonnement)."
+        ? "Gestionnaires présents dans le code pour les événements attendus. Livraison, authentification historique et traitement effectif non audités ici."
         : `${missingWebhooks.length} événement(s) non traité(s) : ${missingWebhooks.map((w) => w.label).join(", ")}.`,
   });
 
@@ -143,7 +131,7 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
     step: "facture",
     label: "Facture",
     state:
-      invoices === null
+      invoices === null || invoicelessPaid === null
         ? "non_verifiable"
         : invoicelessPaid && invoicelessPaid > 0
           ? "partiel"
@@ -151,9 +139,9 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
             ? "conforme"
             : "non_verifiable",
     evidence:
-      invoices === null
-        ? "Table des transactions indisponible."
-        : `${invoices ?? 0} transaction(s) facturée(s), ${invoicelessPaid ?? 0} encaissée(s) sans facture.`,
+      invoices === null || invoicelessPaid === null
+        ? "Une mesure du registre de transactions est indisponible."
+        : `${invoices ?? 0} transaction(s) avec référence de facture, ${invoicelessPaid ?? 0} au statut validé/reçu sans référence. Aucun justificatif bancaire déduit.`,
   });
 
   const anomalies = await count("SELECT count(*) AS n FROM finance_anomalies WHERE status = 'ouverte'");
@@ -161,8 +149,8 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
     link("comptabilite", "Contrôle comptable", anomalies, (n) => ({
       step: "comptabilite",
       label: "Contrôle comptable",
-      state: "conforme",
-      evidence: `Surveillance active de l'intelligence financière — ${n} anomalie(s) ouverte(s) à traiter.`,
+      state: n>0?"partiel":"non_verifiable",
+      evidence: `Registre des anomalies — ${n} anomalie(s) ouverte(s) enregistrée(s). L’absence d’anomalie enregistrée ne constitue pas un rapprochement bancaire.`,
     })),
   );
 
@@ -176,20 +164,20 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
       state: n > 0 ? "conforme" : "non_verifiable",
       evidence:
         n > 0
-          ? `${n} notification(s) de paiement envoyée(s).`
+          ? `${n} notification(s) de paiement enregistrée(s) en base (réception non vérifiée).`
           : "Aucune notification de paiement observée pour l'instant.",
     })),
   );
 
   const activeSubs = await count("SELECT count(*) AS n FROM subscriptions WHERE status = 'active'");
   const expiredActive = await count(
-    "SELECT count(*) AS n FROM subscriptions WHERE status = 'active' AND current_period_end IS NOT NULL AND current_period_end < now()",
+    "SELECT count(*) AS n FROM subscriptions WHERE status = 'active' AND (current_period_end IS NULL OR current_period_end <= now())",
   );
   links.push({
     step: "activation",
     label: "Activation du service",
     state:
-      activeSubs === null
+      activeSubs === null || expiredActive === null
         ? "non_verifiable"
         : expiredActive && expiredActive > 0
           ? "defaillant"
@@ -197,9 +185,9 @@ export async function paymentChainAudit(): Promise<ChainAuditReport> {
             ? "conforme"
             : "non_verifiable",
     evidence:
-      activeSubs === null
-        ? "Table des abonnements indisponible."
-        : `${activeSubs ?? 0} service(s) actif(s), dont ${expiredActive ?? 0} au-delà de la période payée.`,
+      activeSubs === null || expiredActive === null
+        ? "Une mesure du registre d’abonnements est indisponible."
+        : `${activeSubs ?? 0} service(s) actif(s), dont ${expiredActive ?? 0} sans période future attestée dans le registre.`,
   });
 
   const incidents = links.filter((l) => l.state === "defaillant" || l.state === "partiel");

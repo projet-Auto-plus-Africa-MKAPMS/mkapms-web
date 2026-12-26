@@ -70,7 +70,7 @@ export const financeplusRouter = router({
         .from(finplusPaiements)
         .where(eq(finplusPaiements.contratId, contrat.id))
         .orderBy(finplusPaiements.numero);
-      const documents = await db.select().from(finplusDocuments).where(eq(finplusDocuments.contratId, contrat.id));
+      const documents = await db.select().from(finplusDocuments).where(and(eq(finplusDocuments.contratId, contrat.id),eq(finplusDocuments.clientId,ctx.user.uid)));
       return { ...contrat, paiements, documents };
     }),
 

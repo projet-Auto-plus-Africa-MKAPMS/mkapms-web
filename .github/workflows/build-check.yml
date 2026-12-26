@@ -74,6 +74,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-premium-services-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-payment-register-browser.mjs
+          node --import tsx --test server/routers/__tests__/admin-payment-register-guard.test.ts server/accounting-internal/__tests__/journal-currency.test.ts
           QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-home-standalone-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs
@@ -111,7 +113,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
-          ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs )
+          ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-journal-pdf-browser.mjs )
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-contact-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-metiers-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
@@ -203,6 +205,21 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_webhook_idempotence'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_webhook_idempotence npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_webhook_idempotence node --import tsx server/routers/__tests__/webhook-idempotence.test.ts
+      - name: Registre paiements Direction — filtres et rapprochement réel
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_admin_payments'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_payments npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_payments node --import tsx server/routers/__tests__/admin-payments.test.ts
+      - name: Signature documentaire — propriétaire et état atomique
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_contract_sign_owner'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner node --import tsx server/routers/__tests__/contract-sign-owner.integration.ts
+      - name: Documents financiers — projection propriétaire
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_financeplus_document_owner'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_financeplus_document_owner node --import tsx server/routers/__tests__/financeplus-document-owner.integration.ts
       - name: Comparables automobiles — accents normalisés avant limite SQL
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable

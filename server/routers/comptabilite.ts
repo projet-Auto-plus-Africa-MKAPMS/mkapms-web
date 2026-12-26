@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { and, between, desc, eq, sql } from "drizzle-orm";
+import { and, between, desc, eq, inArray, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, directionProcedure } from "../trpc.js";
 import { isDirection } from "@shared/roles.js";
 import { db } from "../db.js";
+import {comptaRapprochements} from "../accounting-internal/schema.js";
+import {journalCurrency} from "../accounting-internal/journal-currency.js";
 import {
   comptaEcritures, comptaDocuments, comptaRapports,
   cabinetsComptables, cabinetMembres, cabinetClients, cabinetDossiers, cabinetDocuments,
@@ -26,10 +28,14 @@ export const comptabiliteRouter = router({
       if (input.type) conds.push(eq(comptaEcritures.type, input.type as any));
       if (input.statut) conds.push(eq(comptaEcritures.statut, input.statut as any));
       if (input.sens) conds.push(eq(comptaEcritures.sens, input.sens));
-      return db.select().from(comptaEcritures)
+      const rows=await db.select().from(comptaEcritures)
         .where(conds.length ? and(...conds) : undefined)
         .orderBy(desc(comptaEcritures.dateEcriture))
         .limit(input.limit);
+      if(!rows.length)return [];
+      const links=await db.select({ecritureId:comptaRapprochements.ecritureId,currency:comptaRapprochements.currency,status:comptaRapprochements.status}).from(comptaRapprochements).where(inArray(comptaRapprochements.ecritureId,rows.map(r=>r.id)));
+      const devise=journalCurrency(links);
+      return rows.map(r=>({...r,...devise(r.id)}));
     }),
 
   createEcriture: directionProcedure
