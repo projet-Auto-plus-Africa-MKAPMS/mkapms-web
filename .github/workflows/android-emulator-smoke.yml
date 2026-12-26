@@ -3,6 +3,9 @@ name: Android — smoke APK debug sur émulateur
 # Manuel, sans signature de publication ni Play Console. Un échec du runner
 # (SDK, accélération KVM, démarrage) est un vrai échec, pas un test simulé.
 on:
+  push:
+    branches:
+      - agent/android-verify-10709
   workflow_dispatch:
 
 permissions:
