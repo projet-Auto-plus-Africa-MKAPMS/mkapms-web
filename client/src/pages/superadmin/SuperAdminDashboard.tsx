@@ -1,78 +1,89 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
-import { isDirection } from "@shared/roles";
-import { Shield, Users, FileText, BarChart3, Bell, Settings, Globe, Lock, ChevronRight, Car, Home, Wrench, Truck, Package, Euro, Megaphone, Calculator, UserCheck, Cpu, Brain, MapPin, MousePointerClick, Mail } from "lucide-react";
-const QUICK_LINKS = [
-  { l: "Utilisateurs", color: "#D4AF37", to: "/superadmin/admin-utilisateurs" },
-  { l: "Annonces", color: "#10B981", to: "/superadmin/admin-moderation-annonces" },
-  { l: "Locations", color: "#3B82F6", to: "/superadmin/admin-location" },
-  { l: "Ventes", color: "#8B5CF6", to: "/superadmin/admin-vente" },
-  { l: "Garages", color: "#F59E0B", to: "/superadmin/admin-garage" },
-  { l: "Démarches", color: "#EF4444", to: "/superadmin/admin-demarches" },
-  { l: "Pièces", color: "#14B8A6", to: "/superadmin/admin-pieces" },
+import { useScopedRead } from "../../lib/useScopedRead";
+import { trpc } from "../../lib/trpc";
+import { isAdmin, isDirection } from "@shared/roles";
+import { Shield, Users, FileText, Globe, Car, Home, Wrench, Truck, Package, Euro, Megaphone, Calculator, UserCheck, Cpu, Brain, MapPin, MousePointerClick, Mail, BadgeCheck, CreditCard, Search, type LucideIcon } from "lucide-react";
+import { DashboardHero, DashboardLinkTile, DashboardMetricsHeader, DashboardSectionIndex, MetricTile, type DashboardTone } from "../../components/admin/AdminDashboardUI";
+
+type Access = "team" | "direction" | "pdg";
+type Destination = { label:string; icon:LucideIcon; to:string; desc:string; tone:DashboardTone; access?:Access };
+const QUICK_LINKS:Destination[] = [
+  { label:"Utilisateurs",icon:Users,tone:"blue",to:"/superadmin/admin-utilisateurs",desc:"Comptes et vérifications" },
+  { label:"Annonces",icon:Car,tone:"green",to:"/superadmin/admin-moderation-annonces",desc:"Modération et validation" },
+  { label:"Locations",icon:Home,tone:"purple",to:"/superadmin/admin-location",desc:"Annonces de location" },
+  { label:"Ventes",icon:Car,tone:"teal",to:"/superadmin/admin-vente",desc:"Annonces de vente" },
+  { label:"Garages",icon:Wrench,tone:"gold",to:"/superadmin/admin-garage",desc:"Interventions enregistrées",access:"direction" },
+  { label:"Démarches",icon:FileText,tone:"rose",to:"/superadmin/admin-demarches",desc:"Dossiers administratifs" },
+  { label:"Pièces",icon:Package,tone:"teal",to:"/superadmin/admin-pieces",desc:"Interface historique · stock non relié" },
 ];
-const SECTIONS = [
-  { title: "Services", items: [
-    { label: "Vente", icon: Car, to: "/superadmin/admin-vente", desc: "Annonces, réservations, clients" },
-    { label: "Location", icon: Home, to: "/superadmin/admin-location", desc: "Contrats, cautions, véhicules" },
-    { label: "Garage", icon: Wrench, to: "/superadmin/admin-garage", desc: "Planning, mécaniciens, devis" },
-    { label: "Contrôle technique", icon: Shield, to: "/superadmin/admin-controle-technique", desc: "Centres référencés, vérification" },
-    { label: "Historique véhicule", icon: FileText, to: "/superadmin/admin-historique-vehicules", desc: "Dossiers et rapports sourcés" },
-    { label: "Dépannage", icon: Truck, to: "/superadmin/admin-depannage", desc: "Interventions, dépanneurs" },
-    { label: "Pièces", icon: Package, to: "/superadmin/admin-pieces", desc: "Stock, commandes, vendeurs" },
-    { label: "Démarches", icon: FileText, to: "/superadmin/admin-demarches", desc: "CG, cessions, dossiers" },
+const SECTIONS:{title:string;id:string;items:Destination[]}[] = [
+  { title:"Services",id:"superadmin-services",items:[
+    { label:"Vente",icon:Car,tone:"green",to:"/superadmin/admin-vente",desc:"Annonces, réservations, clients" },
+    { label:"Location",icon:Home,tone:"purple",to:"/superadmin/admin-location",desc:"Annonces de location et dossiers" },
+    { label:"Garage",icon:Wrench,tone:"gold",to:"/superadmin/admin-garage",desc:"Interventions, rendez-vous et historique",access:"direction" },
+    { label:"Contrôle technique",icon:Shield,tone:"blue",to:"/superadmin/admin-controle-technique",desc:"Centres référencés, vérification",access:"direction" },
+    { label:"Historique véhicule",icon:FileText,tone:"teal",to:"/superadmin/admin-historique-vehicules",desc:"Dossiers et rapports sourcés",access:"direction" },
+    { label:"Dépannage",icon:Truck,tone:"rose",to:"/superadmin/admin-depannage",desc:"Interventions, dépanneurs",access:"direction" },
+    { label:"Pièces",icon:Package,tone:"teal",to:"/superadmin/admin-pieces",desc:"Interface historique ; stock non connecté à ce tableau" },
+    { label:"Démarches",icon:FileText,tone:"purple",to:"/superadmin/admin-demarches",desc:"Certificats, cessions et dossiers" },
   ]},
-  { title: "Système Intelligent", items: [
-    { label: "Système Intelligent MKA.P-MS", icon: Brain, to: "/superadmin/smart-engine", desc: "14 fonctionnalités — recherches, doublons, fraude, santé" },
-    { label: "Visibilité & Croissance", icon: Globe, to: "/superadmin/visibilite-croissance", desc: "SEO · visibilité Intelligence · audience · réseaux · mots-clés · promos" },
-    { label: "Core Engine (Bêta)", icon: Cpu, to: "/superadmin/core-engine-beta", desc: "15 centres, santé, logs, orchestration" },
+  { title:"Système Intelligent",id:"superadmin-intelligence",items:[
+    { label:"Système Intelligent MKA.P-MS",icon:Brain,tone:"purple",to:"/superadmin/smart-engine",desc:"Recherches, doublons, fraude, santé",access:"direction" },
+    { label:"Visibilité & Croissance",icon:Globe,tone:"blue",to:"/superadmin/visibilite-croissance",desc:"SEO, audience, réseaux et publications",access:"direction" },
+    { label:"Core Engine (Bêta)",icon:Cpu,tone:"teal",to:"/superadmin/core-engine-beta",desc:"Centres, santé, logs, orchestration",access:"direction" },
   ]},
-  { title: "Gestion", items: [
-    { label: "Fournisseurs", icon: Truck, to: "/superadmin/fournisseurs", desc: "Créer, vérifier et activer un fournisseur (véhicule sur commande, dépôt manuel)" },
-    { label: "Plan Maître Fournisseurs", icon: Truck, to: "/superadmin/plan-maitre-fournisseurs", desc: "Fournisseurs, véhicules, pièces, logistique, versements, documents" },
-    { label: "Prospection partenaires", icon: Globe, to: "/superadmin/prospection-partenaires", desc: "Contacts approchés (fournisseurs, transporteurs, logisticiens, boutique) — avant candidature ou fiche fournisseur" },
-    { label: "Finance", icon: Euro, to: "/superadmin/admin-paiements", desc: "Paiements enregistrés et tarifs" },
-    { label: "Abonnements", icon: FileText, to: "/comptabilite/abonnements", desc: "Dossiers et facturation réels" },
-    { label: "Portefeuilles", icon: Euro, to: "/comptabilite/wallets", desc: "Soldes par devise et demandes de virement" },
-    { label: "Administration générale", icon: Shield, to: "/superadmin/admin-general", desc: "Files de validation réelles" },
-    { label: "Publicité", icon: Megaphone, to: "/admin#demandes-publicitaires", desc: "Demandes réellement enregistrées" },
-    { label: "Connecteur Google Business", icon: MapPin, to: "/superadmin/admin-google-business", desc: "Établissements, vérification, relevés d'avis" },
-    { label: "Campagnes e-mail", icon: Mail, to: "/superadmin/campagnes-email", desc: "Lettre d'information : audience consentante, composition, envoi confirmé" },
-    { label: "Moteur de boutons", icon: MousePointerClick, to: "/superadmin/moteur-boutons", desc: "Ghost buttons, actions non branchées, destinations cassées" },
-    { label: "Comptabilité", icon: Calculator, to: "/comptabilite", desc: "Écritures, rapports et rapprochements" },
-    { label: "Employés", icon: Users, to: "/superadmin/admin-employes", desc: "Rôles, droits, planning" },
-    { label: "Utilisateurs", icon: UserCheck, to: "/superadmin/admin-utilisateurs", desc: "Comptes, validation, badges" },
-    { label: "Sécurité", icon: Shield, to: "/superadmin/admin-securite", desc: "2FA, journal, sauvegardes" },
+  { title:"Gestion",id:"superadmin-gestion",items:[
+    { label:"Fournisseurs",icon:Truck,tone:"gold",to:"/superadmin/fournisseurs",desc:"Fiches, vérifications et suivi des fournisseurs" },
+    { label:"Plan Maître Fournisseurs",icon:Truck,tone:"teal",to:"/superadmin/plan-maitre-fournisseurs",desc:"Fournisseurs, véhicules, pièces, logistique et documents",access:"direction" },
+    { label:"Prospection partenaires",icon:Globe,tone:"blue",to:"/superadmin/prospection-partenaires",desc:"Contacts approchés, suivi avant candidature" },
+    { label:"Finance",icon:Euro,tone:"green",to:"/superadmin/admin-paiements",desc:"Paiements enregistrés et tarifs",access:"direction" },
+    { label:"Abonnements",icon:FileText,tone:"purple",to:"/comptabilite/abonnements",desc:"Dossiers et facturation",access:"direction" },
+    { label:"Portefeuilles",icon:Euro,tone:"gold",to:"/comptabilite/wallets",desc:"Soldes par devise et demandes de virement",access:"direction" },
+    { label:"Administration générale",icon:Shield,tone:"blue",to:"/superadmin/admin-general",desc:"Files de validation réelles" },
+    { label:"Publicité",icon:Megaphone,tone:"rose",to:"/admin#demandes-publicitaires",desc:"Demandes réellement enregistrées",access:"direction" },
+    { label:"Connecteur Google Business",icon:MapPin,tone:"green",to:"/superadmin/admin-google-business",desc:"Établissements, vérification, relevés d’avis",access:"direction" },
+    { label:"Campagnes e-mail",icon:Mail,tone:"teal",to:"/superadmin/campagnes-email",desc:"Audience consentante, composition, envoi confirmé",access:"direction" },
+    { label:"Moteur de boutons",icon:MousePointerClick,tone:"purple",to:"/superadmin/moteur-boutons",desc:"Actions non branchées et destinations cassées",access:"pdg" },
+    { label:"Comptabilité",icon:Calculator,tone:"blue",to:"/comptabilite",desc:"Écritures, rapports et rapprochements",access:"direction" },
+    { label:"Employés",icon:Users,tone:"gold",to:"/superadmin/admin-employes",desc:"Rôles, droits, planning",access:"direction" },
+    { label:"Utilisateurs",icon:UserCheck,tone:"blue",to:"/superadmin/admin-utilisateurs",desc:"Comptes, validation, badges" },
+    { label:"Sécurité",icon:Shield,tone:"rose",to:"/superadmin/admin-securite",desc:"Journal et sécurité des comptes",access:"direction" },
   ]},
 ];
-export default function SuperAdminDashboard() {
-  const {user}=useAuth();
-  const direction=isDirection(user?.role);
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-gradient-to-b from-[#111] to-[#1a1a1a] px-4 pt-6 pb-6">
-        <div className="flex items-center justify-between">
-          <div><h1 className="text-2xl font-black text-white flex items-center gap-2"><Shield size={22} className="text-[#D4AF37]" /> Super Admin</h1><p className="mt-0.5 text-xs text-white/50">{user?.role==="super_admin"?"Accès fondateur MKA.P-MS":"Accès selon les autorisations du compte"}</p></div>
-          <div className="bg-[#D4AF37]/20 rounded-full px-3 py-1"><span className="text-[10px] font-bold text-[#D4AF37]">{user?.role==="super_admin"?"FONDATEUR":"BACK-OFFICE"}</span></div>
-        </div>
-      </div>
-      <div className="px-4 -mt-3 relative z-10 grid grid-cols-4 gap-1.5 mb-4">
-        {QUICK_LINKS.map(s => (<Link key={s.l} to={s.to} className="rounded-lg bg-white border border-[#E5E7EB] p-2 text-center shadow-sm hover:shadow-md active:scale-95 transition"><p className="text-sm font-black" style={{ color: s.color }}>{s.l}</p><p className="mt-1 text-[10px] text-[#6B7280] font-semibold">Ouvrir</p></Link>))}
-      </div>
-      {SECTIONS.map(sec => (
-        <div key={sec.title} className="px-4 mb-4">
-          <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-2">{sec.title}</h2>
-          <div className="space-y-1.5">
-            {sec.items.filter(m=>direction||!["/comptabilite","/admin#demandes-publicitaires","/superadmin/admin-paiements","/comptabilite/abonnements","/comptabilite/wallets","/superadmin/admin-employes","/superadmin/campagnes-email"].includes(m.to)).map(m => { const Icon = m.icon; return (
-              <Link key={m.label} to={m.to} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 active:scale-[0.99] shadow-sm">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4AF37]/10"><Icon size={16} className="text-[#D4AF37]" /></div>
-                <div className="flex-1"><p className="text-sm font-semibold text-[#111]">{m.label}</p><p className="text-[10px] text-[#6B7280]">{m.desc}</p></div>
-                <ChevronRight size={14} className="text-red-500" />
-              </Link>); })}
-          </div>
-        </div>
-      ))}
-      <div className="px-4"><p className="text-center text-[10px] text-[#9CA3AF]">Les autorisations effectives de votre compte déterminent les actions disponibles.</p></div>
+const normalized=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+
+export default function SuperAdminDashboard(){
+  const {user,isSessionLoading}=useAuth();
+  const allowed=isAdmin(user?.role),direction=isDirection(user?.role),pdg=user?.role==="super_admin";
+  const [search,setSearch]=useState("");
+  const utils=trpc.useUtils();
+  const stats=useScopedRead(allowed,"superadmin-overview:"+user?.role,signal=>utils.client.admin.stats.query(undefined,{signal}));
+  const authorized=(d:Destination)=>!d.access||d.access==="team"||d.access==="direction"&&direction||d.access==="pdg"&&pdg;
+  const matches=(d:Destination)=>normalized(d.label+" "+d.desc).includes(normalized(search.trim()));
+  const visible=SECTIONS.map(s=>({...s,items:s.items.filter(d=>authorized(d)&&matches(d))})).filter(s=>s.items.length);
+  const shortcuts=QUICK_LINKS.filter(d=>authorized(d)&&matches(d));
+
+  if(!allowed)return <main className="container-page py-10" role="status">{isSessionLoading?"Vérification de vos accès…":"Accès réservé à l’équipe MKA.P-MS."}</main>;
+  const cards=[
+    {label:"Utilisateurs",value:stats.data?.users,icon:Users,tone:"blue",to:"/superadmin/admin-utilisateurs"},
+    {label:"Annonces",value:stats.data?.annonces,icon:Car,tone:"green",to:"/admin#gestion-annonces"},
+    {label:"Garages",value:stats.data?.garages,icon:Wrench,tone:"gold",to:"/admin#garages-a-valider"},
+    {label:"Abonnements",value:stats.data?.subscriptions,icon:BadgeCheck,tone:"purple",to:"/comptabilite/abonnements",directionOnly:true},
+    {label:"Paiements",value:stats.data?.payments,icon:CreditCard,tone:"teal",to:"/superadmin/admin-paiements",directionOnly:true},
+    {label:"Demandes de devis",value:stats.data?.devis,icon:FileText,tone:"rose",to:direction?"/admin#admin-devis-kpi":undefined},
+  ].filter(c=>direction||!c.directionOnly);
+  return <main className="mka-admin-dashboard">
+    <DashboardHero title="Super Admin" description="Répertoire des services et des fonctions de pilotage." role={pdg?"Fondateur / PDG":direction?"Direction":"Équipe back-office"}><Link className="admin-console-role" to="/admin">Back-office →</Link></DashboardHero>
+    <div className="admin-console-sticky"><div className="min-w-0 flex-1"><label className="admin-console-search !mt-0"><Search size={16} aria-hidden="true"/><input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Rechercher un accès" placeholder="Rechercher un accès…"/></label></div><DashboardSectionIndex scope={user?.role+":"+search}/></div>
+    <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
+    <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.label} {...c} tone={c.tone as DashboardTone} loading={stats.isLoading} error={stats.isError}/>)}</div>
+    <div id="admin-dashboard-content">
+      {shortcuts.length>0&&<section id="superadmin-raccourcis" data-admin-section><h2 className="font-bold mb-3">Accès rapides</h2><div className="admin-link-grid">{shortcuts.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>}
+      {visible.map(s=><section id={s.id} data-admin-section key={s.id}><h2 className="font-bold mb-3">{s.title}</h2><div className="admin-link-grid">{s.items.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>)}
+      {!visible.length&&!shortcuts.length&&<p role="status" className="admin-console-note">Aucun accès correspondant à votre recherche pour ce compte.</p>}
     </div>
-  );
+    <p className="admin-console-note">Les autorisations effectives de votre compte déterminent les actions disponibles. Les indicateurs non disponibles restent signalés.</p>
+  </main>;
 }

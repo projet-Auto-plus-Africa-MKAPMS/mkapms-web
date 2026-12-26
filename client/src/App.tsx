@@ -1001,6 +1001,7 @@ export default function App() {
             <Route path="/vente/clients" element={<V name="Clients"><CentreClientsVente /></V>} />
             <Route path="/vente/financement" element={<V name="Financement"><CentreFinancement /></V>} />
             <Route path="/vente/controle-qualite" element={<V name="Contr\u00f4le Qualit\u00e9"><CentreControleQualite /></V>} />
+            <Route path="/vente/centre-controle-qualite" element={<V name="Contr\u00f4le Qualit\u00e9"><CentreControleQualite /></V>} />
             <Route path="/vente/export" element={<V name="Export"><CentreExport /></V>} />
             <Route path="/vente/archives" element={<V name="Archives"><CentreArchives /></V>} />
             <Route path="/vente/securite" element={<V name="S\u00e9curit\u00e9"><CentreSecurite /></V>} />
@@ -1178,6 +1179,7 @@ export default function App() {
             <Route path="/garage/pneumatiques" element={<U name="Garage"><Pneumatiques /></U>} />
             <Route path="/garage/pneumatiques-avance" element={<U name="Garage"><PneumatiquesAvance /></U>} />
             <Route path="/garage/preparation-vente-v-o" element={<U name="Garage"><PreparationVenteVO /></U>} />
+            <Route path="/garage/preparation-vente-vo" element={<U name="Garage"><PreparationVenteVO /></U>} />
             <Route path="/garage/prise-rendez-vous" element={<U name="Garage"><PriseRendezVous /></U>} />
             <Route path="/garage/reception-vehicule" element={<U name="Garage"><ReceptionVehicule /></U>} />
             <Route path="/garage/recherche-pieces" element={<U name="Garage"><RecherchePieces /></U>} />

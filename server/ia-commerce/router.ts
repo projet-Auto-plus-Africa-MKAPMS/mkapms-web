@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gt } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, pdgProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { subscriptions } from "../schema.js";
 import { resolveProduct, upsertProduct } from "../payment-engine/products.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
+import {getStripe} from "../lib/stripe.js";
 import {
   listIaCatalog,
   seedIaCatalog,
@@ -113,8 +114,8 @@ export const iaCommerceRouter = router({
       .orderBy(desc(subscriptions.createdAt)),
   ),
 
-  // Découverte (5-7€, 3 jours) et périodes d'abonnement — paiement réel (ou simulation si
-  // Stripe non configuré), jamais de prélèvement récurrent automatique à ce stade : chaque
+  // Découverte et périodes d'abonnement — paiement réel uniquement,
+  // jamais de prélèvement récurrent automatique à ce stade : chaque
   // période se (re)souscrit explicitement, rien n'est tacitement reconduit.
   checkoutAbonnement: protectedProcedure
     .input(z.object({ code: z.string() }))
@@ -124,6 +125,13 @@ export const iaCommerceRouter = router({
       if (!produit.active) throw new TRPCError({ code: "FORBIDDEN", message: "Cette offre n'est pas encore activée par la Direction." });
       const meta = produit.metadata as unknown as IaPlanMeta | null;
       const kind = meta?.kind === "decouverte" ? "ia_decouverte" : meta?.kind === "credits" ? "ia_credits" : "ia_abonnement";
+      // The public professional gate uses the same strict future-period boundary.
+      // An expired or missing period never prevents an explicit new purchase.
+      if(kind==="ia_abonnement"){
+        const [current]=await db.select({id:subscriptions.id}).from(subscriptions).where(and(eq(subscriptions.userId,ctx.user.uid),eq(subscriptions.category,"ia_abonnement"),eq(subscriptions.planCode,produit.code),eq(subscriptions.status,"active"),gt(subscriptions.currentPeriodEnd,new Date()))).limit(1);
+        if(current) throw new TRPCError({code:"CONFLICT",message:"Cette formule est déjà active pour votre période en cours."});
+      }
+      if(!getStripe())throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement IA est momentanément indisponible. Aucun paiement ni abonnement n’a été enregistré."});
       return createPaymentCheckout({
         userId: ctx.user.uid,
         kind,

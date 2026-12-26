@@ -38,6 +38,7 @@ export interface SpeechRecognitionLike {
   start(): void;
   stop(): void;
   abort(): void;
+  onstart?: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -323,4 +324,68 @@ export function startDictation(
       actuel.stop();
     },
   };
+}
+
+/**
+ * Une recherche est une phrase, pas une conversation continue. Aucun
+ * redémarrage ni enregistrement/transmission audio par MKA.P-MS :
+ * seule l'API de dictée intégrée au navigateur est sollicitée au clic.
+ */
+export function startSearchDictation(
+  lang: string,
+  handlers: DictationHandlers & { onListening?: () => void },
+  timeoutMs = 15_000,
+): { stop: () => void } | null {
+  const Ctor = speechRecognitionConstructor();
+  if (!Ctor) {
+    handlers.onError("Dictée non disponible sur ce navigateur.");
+    handlers.onEnd();
+    return null;
+  }
+  let reco: SpeechRecognitionLike;
+  try { reco = new Ctor(); } catch {
+    handlers.onError("La dictée n’a pas pu démarrer.");
+    handlers.onEnd();
+    return null;
+  }
+  reco.lang = lang;
+  reco.continuous = false;
+  reco.interimResults = true;
+  let active = true;
+  let timer: ReturnType<typeof setTimeout>;
+  function close(error?: string, finalText?: string) {
+    if (!active) return;
+    active = false;
+    clearTimeout(timer);
+    reco.onstart = null;
+    reco.onresult = null;
+    reco.onerror = null;
+    reco.onend = null;
+    try { reco.abort(); } catch { /* la session est déjà arrêtée */ }
+    if (error) handlers.onError(error);
+    handlers.onEnd();
+    if (finalText) handlers.onText(finalText, true);
+  }
+  reco.onstart = () => { if (active) handlers.onListening?.(); };
+  reco.onresult = event => {
+    if (!active) return;
+    const final: string[] = [], interim: string[] = [];
+    for (let i = 0; i < event.results.length; i++) {
+      const result = event.results[i];
+      const text = result[0]?.transcript?.trim();
+      if (text) (result.isFinal ? final : interim).push(text);
+    }
+    if (final.length) close(undefined, final.join(" "));
+    else if (interim.length) handlers.onText(interim.join(" "), false);
+  };
+  reco.onerror = event => close(MESSAGES[event.error] || "Dictée interrompue par le navigateur.");
+  reco.onend = () => close("Aucune recherche vocale reçue.");
+  timer = setTimeout(() => close("Aucune recherche vocale reçue dans le délai imparti."), timeoutMs);
+  try {
+    reco.start();
+  } catch {
+    close("La dictée n’a pas pu démarrer. Vérifiez l’autorisation du microphone.");
+    return null;
+  }
+  return active ? { stop: () => close() } : null;
 }

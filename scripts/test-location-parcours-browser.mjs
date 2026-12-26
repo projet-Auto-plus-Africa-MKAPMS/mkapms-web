@@ -30,6 +30,15 @@ for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
  await page.getByText("FIXTURE location Conakry",{exact:true}).waitFor({timeout:30000});
  assert(requests.some(r=>r.p==="annonces.list"&&r.input.pays==="GN"&&r.input.ville==="Conakry"&&r.input.segmentLocation==="particulier"));
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ const rentalForm=page.getByTestId("rental-search"),toggle=rentalForm.getByRole("button",{name:/Rechercher une location/});
+ assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+ await toggle.click();
+ assert.equal(await rentalForm.getByLabel("Départ souhaité").inputValue(),"2027-01-03");
+ assert.equal(await rentalForm.getByLabel("Retour souhaité").inputValue(),"2027-01-05");
+ assert.equal(await rentalForm.getByLabel("Pays de location").inputValue(),"GN");
+ assert.equal(await rentalForm.getByRole("textbox",{name:"Ville",exact:true}).inputValue(),"Conakry");
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
+ await toggle.click();assert.equal(await toggle.getAttribute("aria-expanded"),"false");
  await page.getByRole("link",{name:/FIXTURE location Conakry/}).click();
  await page.getByRole("heading",{name:"FIXTURE location Conakry"}).waitFor();
  assert(page.url().includes("/louer/particulier/vehicule/12345?debut=2027-01-03&fin=2027-01-05"));

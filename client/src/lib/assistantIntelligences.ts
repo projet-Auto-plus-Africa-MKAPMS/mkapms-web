@@ -1,11 +1,25 @@
 /** Signaux entre les accès publics et l’unique conversation du Layout MAIN. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { WORLD_COUNTRIES } from "@shared/countries";
 
 const EVENEMENT = "mkapms:intelligences";
 const ETAT_PANNEAU = "mkapms:intelligences-panneau";
 export type Ordre = "ouvrir" | "fermer" | { type: "question"; question: string; domaine: string; envoyer: boolean; accepter: () => void };
 let panneauOuvert = false;
+let flottantVisible = false;
+const abonnementsVisibilite = new Set<() => void>();
+function abonnerVisibilite(notifier: () => void): () => void {
+  abonnementsVisibilite.add(notifier);
+  return () => { abonnementsVisibilite.delete(notifier); };
+}
+export function publierVisibiliteFlottantIntelligences(visible: boolean): void {
+  if (visible === flottantVisible) return;
+  flottantVisible = visible;
+  abonnementsVisibilite.forEach(notifier => notifier());
+}
+export function useFlottantIntelligencesVisible(): boolean {
+  return useSyncExternalStore(abonnerVisibilite, () => flottantVisible, () => false);
+}
 
 export function ouvrirIntelligences(): void {
   window.dispatchEvent(new CustomEvent<Ordre>(EVENEMENT, { detail: "ouvrir" }));

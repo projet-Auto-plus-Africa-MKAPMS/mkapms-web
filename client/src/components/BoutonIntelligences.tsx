@@ -7,7 +7,7 @@
 import { Sparkles } from "lucide-react";
 import "./BoutonIntelligences.css";
 import { BoutonMoteur } from "../lib/boutonMoteur";
-import { ouvrirIntelligences } from "../lib/assistantIntelligences";
+import { ouvrirIntelligences, useFlottantIntelligencesVisible } from "../lib/assistantIntelligences";
 
 interface Props {
   code: string;
@@ -15,6 +15,8 @@ interface Props {
 }
 
 export default function BoutonIntelligences({ code, className = "" }: Props) {
+  const flottantVisible = useFlottantIntelligencesVisible();
+  if (code === "accueil_intelligences_ouvrir" && flottantVisible) return null;
   return (
     <div
       className={`relative inline-flex shrink-0 ${className}`}

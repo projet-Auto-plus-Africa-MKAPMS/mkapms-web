@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Lock, Check, Crown, ShieldCheck } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { trpc } from "../lib/trpc";
+import {useOwnerResource} from "../lib/useOwnerResource";
 
 /**
  * Verrou d'accès à l'espace VO professionnel.
@@ -19,7 +20,8 @@ import { trpc } from "../lib/trpc";
  */
 export default function VoProGate({ children }: { children: ReactNode }) {
   const { user, isSessionLoading } = useAuth();
-  const acces = trpc.voEspaces.acces.useQuery(undefined, { enabled: !!user });
+  const client=trpc.useUtils().client;
+  const acces=useOwnerResource(signal=>client.voEspaces.acces.query(undefined,{signal}));
 
   if (isSessionLoading) {
     return <div className="p-8 text-center text-[#6B7280]">Chargement…</div>;
@@ -31,7 +33,9 @@ export default function VoProGate({ children }: { children: ReactNode }) {
     return <div className="p-8 text-center text-[#6B7280]">Vérification de l'accès VO…</div>;
   }
 
-  if (acces.data?.autorise) return <>{children}</>;
+  if(acces.isError||!acces.data)return <div role="alert" className="p-8 text-center text-sm text-slate-700">Impossible de vérifier l’accès VO. <button type="button" className="font-bold underline" onClick={acces.refetch}>Réessayer</button></div>;
+
+  if (acces.data.autorise) return <>{children}</>;
 
   return (
     <VoVerrouille

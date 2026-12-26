@@ -60,7 +60,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Core & registre ────────────────────────────────────────────────────
   {
     moteur: "core",
-    dossiers: ["engine-registry", "central-engines", "db.ts", "domain.ts", "env.ts", "index.ts", "migrate.ts", "reference.ts", "router.ts", "schema.ts", "seed.ts", "trpc.ts", "types", "data/moteurs.ts", "modules/core.ts", "modules/coreEngine.ts", "routers/coreEngine.ts", "routers/modules.ts", "routers/admin.ts", "routers/meta.ts"],
+    dossiers: ["engine-registry", "central-engines", "probe-paths-guard.ts", "frontend-static.ts", "__tests__/frontend-static.test.ts", "db.ts", "domain.ts", "env.ts", "index.ts", "migrate.ts", "reference.ts", "router.ts", "schema.ts", "seed.ts", "trpc.ts", "types", "data/moteurs.ts", "modules/core.ts", "modules/coreEngine.ts", "routers/coreEngine.ts", "routers/modules.ts", "routers/admin.ts", "routers/meta.ts"],
     routeurs: ["coreEngine", "engineRegistry", "centralEngines", "modules", "admin", "meta"],
     routes: ["/", "/admin", "/admin/*", "/superadmin", "/superadmin/core-engine-beta", "/superadmin/plan-maitre-fournisseurs", "/admin/moteurs", "/mk-global-engine"],
     sourcesBus: ["engine_registry"],
@@ -75,7 +75,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Transversaux fondateurs ────────────────────────────────────────────
   {
     moteur: "identity",
-    dossiers: ["identity-os", "auth.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
+    dossiers: ["identity-os", "auth.ts", "auth-google.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
     routeurs: ["auth", "identity", "kyc", "suppressionCompte", "preferencesUtilisateur"],
     routes: ["/superadmin/identity-os", "/connexion", "/inscription", "/verify-email", "/suppression-compte", "/utilisateurs/*", "/compte", "/compte/*", "/parametres", "/parametres/*", "/mon-espace", "/superadmin/admin-utilisateurs", "/superadmin/admin-securite", "/admin/demandes-suppression", "/confidentialite"],
   },
@@ -232,7 +232,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Métier transversal ─────────────────────────────────────────────────
   {
     moteur: "seo",
-    dossiers: ["seo.ts", "seo-analyze.ts", "seo-dashboard.ts", "seo-generator.ts", "seo-geo.ts", "seo-hooks.ts", "seo-indexing.ts", "seo-index-policy.ts", "seo-index-policy.test.ts", "seo-keywords-catalog.ts", "seo-manager.ts", "seo-static.ts", "seo-verify.ts", "routers/seo.ts", "modules/seo.ts"],
+    dossiers: ["seo.ts", "seo-intent.test.ts", "seo-analyze.ts", "seo-dashboard.ts", "seo-generator.ts", "seo-geo.ts", "seo-hooks.ts", "seo-indexing.ts", "seo-index-policy.ts", "seo-index-policy.test.ts", "seo-keywords-catalog.ts", "seo-manager.ts", "seo-static.ts", "seo-verify.ts", "routers/seo.ts", "modules/seo.ts"],
     routeurs: ["seo"],
     routes: ["/superadmin/admin-s-e-o", "/seo-abonnements", "/garages/:slug", "/marque/:marque", "/marque/:marque/:modele", "/pays/:slug", "/pays/:slug/:ville", "/piece/:slug", "/region/:slug", "/reparation/:slug", "/reparation/:slug/:vehicule", "/service/:slug", "/service/:slug/:ville", "/ville/:slug"],
   },
@@ -347,9 +347,9 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Paiement & finance ─────────────────────────────────────────────────
   {
     moteur: "payment",
-    dossiers: ["payment-engine", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
+    dossiers: ["payment-engine", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/annonce-assistance-rejeu.test.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
     routeurs: ["paymentEngine", "iaCommerce", "wallet", "installments", "abonnements", "badges"],
-    routes: ["/wallet", "/abonnements", "/abonnements-definitifs", "/paiement/*", "/paiement-vehicule/:id", "/superadmin/admin-paiements", "/superadmin/admin-abonnements", "/superadmin/admin-commissions", "/badges-definitifs", "/superadmin/admin-badges"],
+    routes: ["/wallet", "/abonnements", "/abonnements-definitifs", "/paiement/*", "/paiement-vehicule/:id", "/superadmin/admin-paiements", "/superadmin/admin-abonnements", "/superadmin/admin-commissions", "/superadmin/tarifs-ia", "/badges-definitifs", "/superadmin/admin-badges"],
   },
   {
     moteur: "payment_orchestrator",
@@ -428,9 +428,9 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Univers ────────────────────────────────────────────────────────────
   {
     moteur: "achat",
-    dossiers: ["routers/annonces.ts", "routers/favoris.ts", "routers/favoris-projection.ts", "routers/reservations.ts", "routers/devis.ts"],
+    dossiers: ["routers/annonces.ts", "modules/annonce-publique.ts", "modules/comparable-exact.ts", "routers/favoris.ts", "routers/favoris-projection.ts", "routers/reservations.ts", "routers/devis.ts"],
     routeurs: ["annonces", "favoris", "reservations", "devis"],
-    routes: ["/acheter", "/acheter/camions", "/acheter/camions-engins", "/acheter/minibus", "/acheter/moto", "/acheter/utilitaires", "/acheter/vtc-taxi", "/acheter/promotions", "/acheter/historique-vehicule", "/vehicule/:id", "/voiture-occasion", "/moto-occasion", "/favoris", "/comparateur", "/devis", "/services", "/superadmin/admin-moderation-annonces", "/superadmin/admin-fraude"],
+    routes: ["/acheter", "/acheter/camions", "/acheter/camions-engins", "/acheter/minibus", "/acheter/moto", "/acheter/utilitaires", "/acheter/vtc-taxi", "/acheter/promotions", "/carburant/:valeur", "/marque/:valeur", "/acheter/historique-vehicule", "/vehicule/:id", "/voiture-occasion", "/moto-occasion", "/favoris", "/comparateur", "/devis", "/services", "/superadmin/admin-moderation-annonces", "/superadmin/admin-fraude"],
     sourcesBus: ["annonces"],
   },
   {
@@ -547,7 +547,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "garage",
     dossiers: ["routers/garages.ts"],
     routeurs: ["garages"],
-    routes: ["/garages", "/reparer", "/garage", "/garage-auto", "/garage-plus", "/superadmin/admin-garage", "/garage/assistance-routiere", "/garage/boutique-pieces", "/garage/carrosserie-garage", "/garage/centre-lavage", "/garage/centre-reclamations", "/garage/commande-pieces", "/garage/contrats-flottes", "/garage/demande-devis", "/garage/depannage-avance", "/garage/depannage-garage", "/garage/diagnostic-avance", "/garage/diagnostic-garage", "/garage/dossiers-flottes", "/garage/entretiens-preventifs", "/garage/esthetique-auto", "/garage/flottes-entreprises", "/garage/fournisseurs-garage", "/garage/garage-particulier", "/garage/garage-professionnel", "/garage/garantie-travaux", "/garage/lavage-preparation", "/garage/multi-garages", "/garage/objectif-final-garage", "/garage/objectif-garage", "/garage/panier-pieces", "/garage/pneumatiques", "/garage/pneumatiques-avance", "/garage/preparation-vente-v-o", "/garage/prise-rendez-vous", "/garage/recherche-pieces", "/garage/relance-client", "/garage/reseau-partenaires", "/garage/reservation-atelier", "/garage/statistiques-garage", "/garage/transfert-dossiers", "/garage/vehicules-attente", "/garage/historique-garage", "/garage/photos-intervention", "/garage/photos-techniques", "/garage/suivi-temps-reel"],
+    routes: ["/garages", "/reparer", "/garage", "/garage-auto", "/garage-plus", "/superadmin/admin-garage", "/garage/assistance-routiere", "/garage/boutique-pieces", "/garage/carrosserie-garage", "/garage/centre-lavage", "/garage/centre-reclamations", "/garage/commande-pieces", "/garage/contrats-flottes", "/garage/demande-devis", "/garage/depannage-avance", "/garage/depannage-garage", "/garage/diagnostic-avance", "/garage/diagnostic-garage", "/garage/dossiers-flottes", "/garage/entretiens-preventifs", "/garage/esthetique-auto", "/garage/flottes-entreprises", "/garage/fournisseurs-garage", "/garage/garage-particulier", "/garage/garage-professionnel", "/garage/garantie-travaux", "/garage/lavage-preparation", "/garage/multi-garages", "/garage/objectif-final-garage", "/garage/objectif-garage", "/garage/panier-pieces", "/garage/pneumatiques", "/garage/pneumatiques-avance", "/garage/preparation-vente-v-o", "/garage/preparation-vente-vo", "/garage/prise-rendez-vous", "/garage/recherche-pieces", "/garage/relance-client", "/garage/reseau-partenaires", "/garage/reservation-atelier", "/garage/statistiques-garage", "/garage/transfert-dossiers", "/garage/vehicules-attente", "/garage/historique-garage", "/garage/photos-intervention", "/garage/photos-techniques", "/garage/suivi-temps-reel"],
   },
   {
     moteur: "atelier",
@@ -618,9 +618,9 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "marketing",
-    dossiers: ["modules/marketing.ts", "routers/marketing.ts", "services/home-banner-rules.ts"],
+    dossiers: ["modules/marketing.ts", "routers/marketing.ts", "services/home-banner-rules.ts", "services/campaign-engine.ts"],
     routeurs: ["marketing", "loyalty"],
-    routes: ["/marketing", "/marketing/*", "/demande-publicite", "/publicite/:id", "/publicite-interne", "/rewards"],
+    routes: ["/marketing", "/marketing/*", "/demande-publicite", "/publicite/:id", "/publicite-interne", "/desabonnement", "/superadmin/campagnes-email", "/rewards"],
   },
   {
     moteur: "cartegrise",
@@ -670,7 +670,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "partner_engine",
     dossiers: ["partner-engine"],
     routeurs: ["partnerEngine", "partners", "partnerApi"],
-    routes: ["/partenaires", "/partenaires/*", "/superadmin/partenaires"],
+    routes: ["/partenaires", "/partenaires/*", "/rejoindre", "/superadmin/partenaires"],
   },
   {
     // LOT 1 du Plan Maître Fournisseurs — registre, onboarding, connecteurs,
@@ -680,7 +680,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "supplier_engine",
     dossiers: ["supplier-engine", "routers/supplier-portal.ts"],
     routeurs: ["supplierEngine", "supplierPortal"],
-    routes: ["/espace-fournisseur", "/espace-transporteur"],
+    routes: ["/espace-fournisseur", "/espace-transporteur", "/superadmin/fournisseurs"],
   },
   {
     // LOT 1bis — Partner Outreach Engine (mission Direction 26/10) : registre
@@ -725,9 +725,9 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "pro_portal",
-    dossiers: ["pro-portal", "modules/pro.ts", "routers/pro.ts", "routers/api.ts", "services/apiIntegration.ts"],
-    routeurs: ["proPortal", "pro", "api", "formation"],
-    routes: ["/pro", "/pro/*", "/espace-pro", "/mobile", "/mobile/*"],
+    dossiers: ["pro-portal", "professional-marketplace", "modules/pro.ts", "routers/pro.ts", "routers/api.ts", "services/apiIntegration.ts"],
+    routeurs: ["proPortal", "professionalMarketplace", "pro", "api", "formation"],
+    routes: ["/pro", "/pro/*", "/b2b", "/missions-professionnelles", "/espace-pro", "/mobile", "/mobile/*"],
   },
   {
     moteur: "pro_account",
@@ -746,6 +746,6 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "auction_engine",
     dossiers: ["auction-engine"],
     routeurs: ["auctionEngine"],
-    routes: ["/acheter/encheres", "/encheres", "/encheres/*", "/encheres/live"],
+    routes: ["/acheter/encheres", "/acheter/encheres/operations", "/encheres", "/encheres/*", "/encheres/live"],
   },
 ];

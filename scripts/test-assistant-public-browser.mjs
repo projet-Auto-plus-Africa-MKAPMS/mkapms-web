@@ -5,7 +5,8 @@ const base = process.env.QA_BASE_URL || "http://127.0.0.1:5186";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const domains = [
   { code:"automobile", libelle:"Automobile & plateforme", effet:"Véhicules et entretien", limite:"Aucun diagnostic certain." },
-  { code:"professionnel", libelle:"Travail & activité professionnelle", effet:"Devis et organisation", limite:"Ne remplace pas un comptable." },
+  { code:"professionnel", libelle:"Travail & activité professionnelle", effet:"Devis et organisation", limite:"Ne remplace pas un comptable.",abonnementRequis:true },
+  { code:"vie_quotidienne",libelle:"Vie quotidienne",effet:"Fixture cache obsolète",limite:"N/A" },
   { code:"sante", libelle:"Santé — information et prudence", effet:"Information générale", limite:"Aucun diagnostic. Urgence : services locaux." },
 ];
 for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]) {
@@ -13,20 +14,25 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
   const browser = await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
   try {
     const page = await browser.newPage({viewport,locale:"fr-FR"});
-    const requests=[]; let fail=false;
+    const requests=[]; let fail=false,granted=true;
     await page.route("**/api/trpc/**",async route=>{
       const u=new URL(route.request().url()), names=u.pathname.split("/api/trpc/")[1].split(",");
       const inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+      const paid=route.request().headers().authorization==="Bearer fixture-pro";
       const result=names.map((proc,i)=>{
         const input=inputs[i]?.json??inputs.json??{};let json;
-        if(proc==="auth.me")json=null;
+        if(proc==="auth.me")json=paid?{id:7,role:"user",name:"Compte IA fixture",email:"fixture@example.test",accountType:"particulier",country:"FR"}:null;
         else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
         else if(proc==="resilience.acces")json={open:true};
         else if(proc==="buttonEngine.resoudre")json=input.code==="accueil_intelligences_ouvrir"?{genre:"formulaire",cible:"assistant",cibleCassee:false}:{genre:"navigation",cible:"/intelligences",cibleCassee:false};
         else if(proc==="buttonEngine.signaler")json={ok:true};
         else if(proc==="intelligences.domainesPublics")json=domains;
+        else if(proc==="intelligences.accesPublicPro"){assert(paid);assert.equal(input.sessionUserId,7);json={disponible:granted,raison:granted?"accorde":"abonnement"};}
+        else if(proc==="iaCommerce.catalog")json=[{code:"ia_pro_essentiel_mensuel",name:"Professionnel Essentiel fixture",univers:"ia",paymentCase:"ia_abonnement",active:true,price:49,currency:"EUR",metadata:{kind:"abonnement",audience:"professionnel"},meta:{kind:"abonnement",audience:"professionnel",periodiciteLabel:"mensuel"}}];
+        else if(proc==="notifications.unreadCount")json=0;
         else if(proc==="intelligences.configStatus")json={etat:"available",nom:"AL-HUDHUD·M"};
         else if(proc==="intelligences.assistant"){
+          if(input.domaine==="professionnel")assert(paid&&granted,"paid domain must not be sent unauthorised");
           requests.push(input);
           if(fail)return {error:{json:{message:"Détail technique fixture à masquer",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:proc}}}};
           json={sessionId:input.sessionId||100+requests.length,reponse:"Réponse de test au message "+requests.length,ok:true,motif:"",motifPublic:""};
@@ -49,6 +55,24 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     await page.goto(base+"/intelligences",{waitUntil:"domcontentloaded"});
     await page.getByRole("heading",{name:"AL-HUDHUD·M",exact:true}).waitFor({timeout:30000});
     const panel=page.getByTestId("assistant-public-panel");
+    // Guest: locked paid domain exposes the real catalog link and cannot send.
+    await page.getByRole("button",{name:"Explorer Travail & activité professionnelle",exact:true}).click();
+    await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA professionnelles"}).waitFor();
+    assert.equal(await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA professionnelles"}).getAttribute("href"),"/ia/abonnements?audience=professionnel");
+    assert.equal(await page.locator("#question-assistant-portail").count(),0);
+    await page.getByRole("button",{name:"Explorer Automobile & plateforme",exact:true}).click();
+    await page.getByRole("button",{name:"Ouvrir la discussion",exact:true}).click();
+    await panel.getByRole("button",{name:"Travail & activité professionnelle",exact:true}).click();
+    await panel.getByTestId("public-pro-access").getByText("Professionnel Essentiel fixture").waitFor();
+    assert.equal(await panel.getByRole("button",{name:"Envoyer",exact:true}).isDisabled(),true);
+    assert.equal(requests.length,0);
+    assert.equal(await page.getByRole("button",{name:/Vie quotidienne|Santé/}).count(),0);
+    // Existing regression path with a real paid entitlement simulated.
+    await page.evaluate(()=>localStorage.setItem("mkapms_token","fixture-pro"));
+    await page.reload({waitUntil:"domcontentloaded"});
+    await page.getByRole("heading",{name:"AL-HUDHUD·M",exact:true}).waitFor();
+    await page.getByRole("link",{name:"Mon espace",exact:true}).first().waitFor();
+
     const question=panel.getByRole("textbox",{name:"Votre question"});
     const send=panel.getByRole("button",{name:"Envoyer",exact:true});
     const composer=page.getByTestId("assistant-public-composer");
@@ -94,6 +118,7 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     assert.notEqual(await page.evaluate(()=>document.body.style.overflow),"hidden");
     assert.equal(requests[1].sessionId,101,"follow-up must retain session");
     await page.getByRole("button",{name:"Travail & activité professionnelle",exact:true}).click();
+    await page.waitForFunction(()=>!document.querySelector("#question-assistant")?.disabled);
     assert.equal(await panel.getByRole("button",{name:"Travail & activité professionnelle",exact:true}).getAttribute("aria-pressed"),"true");
     assert.equal(await page.getByText("Réponse de test au message 1",{exact:true}).count(),0);
     await question.fill("Préparer une comparaison des fournisseurs");
@@ -126,8 +151,7 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     fail=true;await send.click();await page.getByText("Le service AL-HUDHUD·M est temporairement indisponible. Réessayez dans un instant.",{exact:true}).waitFor();
     assert.equal(requests[3].sessionId,null);
     assert.equal(await page.getByText("Détail technique fixture à masquer",{exact:true}).count(),0);
-    await page.getByRole("button",{name:"Santé — information et prudence",exact:true}).click();
-    await page.getByText("Aucun diagnostic. Urgence : services locaux.",{exact:true}).last().waitFor();
+    assert.equal(await page.getByRole("button",{name:/Santé|Vie quotidienne/}).count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
     await panel.getByRole("button",{name:"Réduire la discussion"}).click();
     await page.getByTestId("assistant-public-bulle").getByRole("button",{name:"Masquer la bulle AL-HUDHUD·M"}).click();
@@ -137,10 +161,24 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     await page.goto(base+"/");
     await page.getByTestId("assistant-public-bulle").waitFor();
     const sparkle=page.locator('svg[aria-label="Ouvrir AL-HUDHUD·M"]').locator("..");
+    await page.getByTestId("home-intelligent-search").waitFor();
+    assert.equal(await sparkle.count(),0,"home search launcher must not duplicate floating bubble");
+    await page.getByTestId("assistant-public-bulle").getByRole("button",{name:"Masquer la bulle AL-HUDHUD·M"}).click();
     await sparkle.waitFor({timeout:30000});
+    assert.equal(await page.getByTestId("assistant-public-bulle").count(),0);
     await sparkle.click();
     await panel.waitFor();
     assert.equal(new URL(page.url()).pathname,"/");
+    assert.equal(await sparkle.count(),0,"search launcher must hide while panel open");
+    await question.fill("Brouillon accueil");
+    await panel.getByRole("button",{name:"Fermer la discussion"}).click();
+    await sparkle.waitFor();
+    assert.equal(await panel.count(),0);
+    assert.equal(await page.getByTestId("assistant-public-bulle").count(),0);
+    await sparkle.click();
+    await panel.waitFor();
+    assert.equal(await question.inputValue(),"Brouillon accueil");
+    assert.equal(await sparkle.count(),0);
     fail=false;
     await question.fill("Conversation depuis la page d’accueil");
     await send.click();
@@ -156,6 +194,7 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     await page.waitForTimeout(600);
     assert.equal(await page.getByTestId("assistant-public-bulle").count(),0);
     assert.equal(await panel.count(),0);
-    console.log(name,"PASS domaine réel, suggestion modifiable, fil indépendant, vision, dictée navigateur simulée, motif public, mobile sans débordement");
+    granted=false;await page.goto(base+"/intelligences");await page.getByRole("button",{name:"Explorer Travail & activité professionnelle",exact:true}).click();await page.getByTestId("public-pro-access").getByText(/abonnement AL-HUDHUD/).waitFor();assert.equal(requests.length,5);
+    console.log(name,"PASS verrou abonnement IA, domaines publics limités, domaine réel, suggestion modifiable, fil indépendant, vision, dictée navigateur simulée, motif public, mobile sans débordement");
   }finally{await browser.close();}
 }

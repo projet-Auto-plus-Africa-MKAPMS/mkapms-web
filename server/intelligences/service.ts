@@ -32,6 +32,9 @@ import { appeler, verifierAcces, TARIFS_TEXTE_CENTS_PAR_1000_JETONS } from "./pr
 import { walletBalanceIfExists, debitWallet, coutCentsVersUnites } from "../ia-commerce/service.js";
 import { UNITE_COUT_REEL_EUR } from "../ia-commerce/catalog.js";
 import { lireRegistre, reponseCourtoisie } from "./registre.js";
+import { TRPCError } from "@trpc/server";
+import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy.js";
+import { accesPublicProfessionnel } from "./acces-public-pro.js";
 import { engineRegistry } from "../engine-registry/schema.js";
 import { smartAlerts } from "../smart-engine/schema.js";
 import { emitSafe } from "../event-bus/service.js";
@@ -556,7 +559,7 @@ export async function supprimerConversation(sessionId: number): Promise<{ ok: bo
 async function session(input: DemandeInput): Promise<number> {
   if (input.sessionId) {
     const [existante] = await db
-      .select({ id: inSessions.id, cote: inSessions.cote, userId: inSessions.userId, visiteur: inSessions.visiteur })
+      .select({ id: inSessions.id, cote: inSessions.cote, userId: inSessions.userId, visiteur: inSessions.visiteur, domaine: inSessions.domaine })
       .from(inSessions)
       .where(eq(inSessions.id, input.sessionId))
       .limit(1);
@@ -564,7 +567,7 @@ async function session(input: DemandeInput): Promise<number> {
       input.cote === "direction"
         ? existante?.userId === (input.userId ?? null)
         : Boolean(input.visiteur && existante?.visiteur === input.visiteur);
-    if (existante && existante.cote === input.cote && memeProprietaire) return existante.id;
+    if (existante && existante.cote === input.cote && memeProprietaire && (input.cote!=="public"||existante.domaine===(input.domaine??DOMAINE_DEFAUT))) return existante.id;
   }
   const [creee] = await db
     .insert(inSessions)
@@ -621,8 +624,20 @@ export async function enregistrerEchangeVocal(input: {
 
 /** Une question, une réponse réelle — ou le motif exact de l'absence de réponse. */
 export async function demander(input: DemandeInput): Promise<DemandeResultat> {
-  const sessionId = await session(input);
   const question = input.question.trim();
+  const domainePublic=input.domaine??DOMAINE_DEFAUT;
+  if(input.cote==="public"){
+    // Avant création/session, conservation ou appel de modèle : aucun droit
+    // n'est déduit de l'interface ni d'un ancien identifiant de conversation.
+    if(!domainePublicAutorise(domainePublic))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas disponible dans l’assistant public."});
+    if(domainePublicPayant(domainePublic)){
+      const acces=await accesPublicProfessionnel(input.userId);
+      if(!acces.disponible)throw new TRPCError({code:"FORBIDDEN",message:"Un abonnement IA professionnel actif et des crédits disponibles sont requis."});
+    }
+    const etat=await domaineOuvert(domainePublic);
+    if(!etat?.actif||!etat.spec.cotes.includes("public"))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas actuellement ouvert."});
+  }
+  const sessionId = await session(input);
   const traceId = randomUUID();
 
   await db.insert(inMessages).values({
@@ -680,7 +695,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
         `Le domaine « ${etat.spec.libelle} » est construit mais fermé. Seul le PDG peut l'ouvrir depuis le centre MKA.P-MS AI ; tant qu'il est fermé, aucune réponse n'est produite dans ce domaine.`,
       );
     }
-    consigneDomaine = etat.spec.consigne;
+    consigneDomaine = etat.spec.consigne + (input.cote==="public" && code==="automobile" ? "\nPérimètre automobile strict : automobile et utilisation réelle de la plateforme. Ne réponds à aucun travail général, santé, vie quotidienne ou autre sujet extérieur. Oriente vers l’espace adapté en une phrase sans prétendre qu’il est activé." : "");
   }
 
   // Lecture du registre : comment le visiteur parle décide du ton de la réponse.

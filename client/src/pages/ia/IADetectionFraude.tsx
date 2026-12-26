@@ -1,18 +1,12 @@
+import { useState } from "react";
 import { Shield } from "lucide-react";
-import OutilIntelligencePro from "../../components/OutilIntelligencePro";
-
-export default function IADetectionFraude() {
-  return (
-    <OutilIntelligencePro
-      titre="Détection fraude"
-      Icone={Shield}
-      description="Décrivez une situation qui vous semble suspecte (annonce, acheteur, paiement) : l'assistant vous donne des conseils de prudence. Il n'analyse pas automatiquement vos annonces ou vos comptes."
-      placeholder="Ex. : Un acheteur insiste pour payer par virement avant de voir le véhicule, est-ce normal ?"
-      suggestions={[
-        "Un acheteur propose un paiement en dehors de la plateforme, dois-je accepter ?",
-        "Comment reconnaître une fausse demande de réservation ?",
-        "Que faire si un paiement semble suspect ?",
-      ]}
-    />
-  );
+import { AssistantMetierLayout,PasserAIA,LienMetier,carteMetier } from "../../components/AssistantMetierLayout";
+import { VIGILANCES } from "../../lib/iaMetiers";
+export default function IADetectionFraude(){
+ const [signaux,setSignaux]=useState<string[]>([]);const choisis=VIGILANCES.filter(v=>signaux.includes(v.id));
+ return <AssistantMetierLayout titre="Prévention de la fraude" icone={Shield} description="Examinez les points de vigilance avant de poursuivre. Cet outil ne certifie pas une annonce, une identité ou un paiement et ne prononce aucun verdict de fraude.">
+ <section className={carteMetier}><h2 className="font-bold">Vérifiez la situation</h2><p className="mt-1 text-xs text-slate-600">Sélectionnez les faits observés, sans nom ni donnée personnelle. L’absence de signal sélectionné ne prouve pas l’absence de fraude.</p><div className="mt-3 grid gap-2">{VIGILANCES.map(v=><label key={v.id} className="flex items-start gap-2 rounded-xl border border-[#d6e0e8] bg-[#f7fafc] p-3 text-sm"><input type="checkbox" className="mt-1" checked={signaux.includes(v.id)} onChange={e=>setSignaux(s=>e.target.checked?[...s,v.id]:s.filter(id=>id!==v.id))}/><span>{v.label}</span></label>)}</div></section>
+ <section className={carteMetier} aria-live="polite"><h2 className="font-bold">Mesures de prudence</h2>{choisis.length===0?<p className="mt-2 text-sm text-slate-600">Aucun signal n’a été sélectionné. Vérifiez le dossier auprès des interlocuteurs officiels avant toute décision.</p>:<ul className="mt-3 space-y-2">{choisis.map(v=><li key={v.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950"><strong className="block">{v.label}</strong><span className="mt-1 block">{v.action}</span></li>)}</ul>}<div className="mt-3 grid gap-2 md:grid-cols-2"><LienMetier to="/aide?topic=securite&motif=securite#contact">Enregistrer une demande de sécurité au support</LienMetier><LienMetier to="/confiance">Centre de confiance</LienMetier><LienMetier to="/historique">Vérifier l’historique d’un véhicule</LienMetier></div></section>
+ <PasserAIA texte={"Donne des conseils généraux de prudence à partir des situations sélectionnées. Ne conclus pas à une fraude, ne vérifie ni identité ni paiement et ne prends aucune action.\n"+(choisis.length?choisis.map(v=>"- "+v.label).join("\n"):"Aucun signal sélectionné ; explique les vérifications de base.")}/>
+ </AssistantMetierLayout>;
 }

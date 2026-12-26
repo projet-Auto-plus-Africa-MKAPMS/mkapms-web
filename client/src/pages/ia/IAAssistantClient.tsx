@@ -1,18 +1,14 @@
+import { useState } from "react";
 import { MessageSquare } from "lucide-react";
-import OutilIntelligencePro from "../../components/OutilIntelligencePro";
-
-export default function IAAssistantClient() {
-  return (
-    <OutilIntelligencePro
-      titre="Assistant client"
-      Icone={MessageSquare}
-      description="De l'aide pour répondre à un client, rédiger une relance ou préparer un message — à vous d'envoyer, l'assistant ne contacte personne à votre place."
-      placeholder="Ex. : Un client demande un remboursement, comment lui répondre poliment ?"
-      suggestions={[
-        "Rédige une réponse à un client mécontent",
-        "Comment relancer un client qui n'a pas payé ?",
-        "Aide-moi à présenter un retard de livraison",
-      ]}
-    />
-  );
+import { useAuth } from "../../lib/auth";
+import { AssistantMetierLayout,ApercuLocal,PasserAIA,LienMetier,champMetier,carteMetier } from "../../components/AssistantMetierLayout";
+import { THEMES_CLIENT,brouillonClient,type ThemeClient } from "../../lib/iaMetiers";
+export default function IAAssistantClient(){
+ const {user}=useAuth();const [theme,setTheme]=useState<ThemeClient>("suivi"),[faits,setFaits]=useState(""),[suite,setSuite]=useState(""),[apercu,setApercu]=useState(false);
+ const texte=brouillonClient(theme,faits,suite);
+ return <AssistantMetierLayout titre="Assistant relation client" icone={MessageSquare} description="Préparez un message professionnel pour vos échanges, sans engager de remboursement, de délai ou de contact automatique.">
+ <section className={carteMetier}><h2 className="font-bold">Accéder à vos échanges</h2><div className="mt-2 grid gap-2 md:grid-cols-2">{user?<LienMetier to="/messagerie">Ouvrir ma messagerie</LienMetier>:<LienMetier to="/connexion?next=%2Fmessagerie">Se connecter à la messagerie</LienMetier>}<LienMetier to="/aide#contact">Contacter l’assistance</LienMetier>{user&&<LienMetier to="/compte?tab=devis">Consulter mes devis</LienMetier>}</div></section>
+ <section className={carteMetier}><h2 className="font-bold">Composer un brouillon local</h2><p className="mt-1 text-xs text-slate-600">N’insérez pas de nom, coordonnées, références personnelles ou données de paiement. Renseignez seulement les faits confirmés.</p><form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();setApercu(true);}}><label className="block text-xs font-semibold">Type d’échange<select className={champMetier} value={theme} onChange={e=>{setTheme(e.target.value as ThemeClient);setApercu(false);}}>{THEMES_CLIENT.map(t=><option key={t.id} value={t.id}>{t.label}</option>)}</select></label><label className="block text-xs font-semibold">Faits vérifiés<textarea className={champMetier} rows={4} maxLength={1000} value={faits} onChange={e=>{setFaits(e.target.value);setApercu(false);}} placeholder="Décrivez les faits sans identifiants personnels."/></label><label className="block text-xs font-semibold">Prochaine étape réellement prévue (facultatif)<textarea className={champMetier} rows={2} maxLength={500} value={suite} onChange={e=>{setSuite(e.target.value);setApercu(false);}} placeholder="Une vérification, un retour après contrôle…"/></label><button className="min-h-11 rounded-xl bg-[#163d61] px-4 text-sm font-bold text-white">Préparer le message</button></form></section>
+ {apercu&&<><ApercuLocal texte={texte}/><PasserAIA texte={"Améliore la formulation du brouillon suivant, sans inventer de faits ni promettre un paiement, remboursement ou délai. Ne contacte personne et n'envoie rien.\n\n"+texte}/></>}
+ </AssistantMetierLayout>;
 }

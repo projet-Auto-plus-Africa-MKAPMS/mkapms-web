@@ -3,8 +3,8 @@
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
@@ -12,7 +12,8 @@ import {
   Workflow, Database, ShoppingCart, Cloud, SlidersHorizontal, Library, Clock3,
   Laptop, Grid2X2, ClipboardCheck, KeyRound, X, Lock, UserRound
 } from "lucide-react";
-import { useAuth } from "../../lib/auth";
+import { getToken, useAuth } from "../../lib/auth";
+import { retirerBrouillonMetier, effacerBrouillonMetier, type BrouillonMetier } from "../../lib/iaMetiersDraft";
 import { trpc } from "../../lib/trpc";
 import { useInstallPrompt } from "../../lib/useInstallPrompt";
 import { niveauDepuis, NIVEAUX_INTELLIGENCE, type NiveauIntelligence } from "./niveaux";
@@ -158,13 +159,26 @@ function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModul
 type BoutiqueAcces = { url: string | null; chargement: boolean };
 
 export default function MKAPMSIntelligence() {
-  const { user } = useAuth();
+  const { user,token,isSessionLoading } = useAuth();
+  const location=useLocation(),navigate=useNavigate();
+  const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
   const [module, setModule] = useState<CleModule>("conversation");
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
+  useEffect(()=>{
+    const id=(location.state as {brouillonMetier?:unknown}|null)?.brouillonMetier;
+    if(typeof id!=="string"||isSessionLoading)return;
+    if(user&&token&&getToken()===token){
+      const draft=retirerBrouillonMetier(id,user.id);
+      if(draft){setBrouillonMetier(draft);setWorkMode(false);setModule("conversation");}
+    }else effacerBrouillonMetier();
+    // L'historique ne conserve même pas l'identifiant de passage après usage.
+    navigate(location.pathname,{replace:true,state:null});
+  },[location.key,user?.id,token,isSessionLoading]);
+
   const installPrompt = useInstallPrompt();
   const niveau = useMemo(() => niveauDepuis({ role: user?.role ?? null }), [user?.role]);
   // Correction de portail (demande PDG, 30/10) : même portail pour tout compte
@@ -312,6 +326,8 @@ export default function MKAPMSIntelligence() {
           historySlot={menuOpen ? historySlot : null}
           onHistoryAction={()=>setMenuOpen(false)}
           dicteeServeur={estDirection}
+          brouillonMetier={brouillonMetier?.ownerId===user?.id&&token===getToken()?brouillonMetier:null}
+          onBrouillonMetierLu={()=>setBrouillonMetier(null)}
         >{module === "parametres"
           ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={estDirection} />
           : module !== "conversation" && module !== "accueil" && module !== "developpeur"

@@ -198,6 +198,9 @@ export const pendingServices = new Set<string>([
 
 const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 resume.add("/abonnements");
+// Closed IA destinations; audience values are the existing public catalogue tabs.
+for(const target of ["/intelligence","/intelligences","/ia/abonnements"]) resume.add(target);
+for(const audience of ["particulier","professionnel","developpeur","automobile","marchand","equipe","specialise"]) resume.add(`/ia/abonnements?audience=${audience}`);
 for(const target of ["/vendre?depot=1&famille=auto&categorie=berline&type=vente","/vendre?depot=1&famille=moto&categorie=scooter&type=vente","/vendre?depot=1&famille=auto&categorie=utilitaire&type=vente","/vendre?depot=1&famille=auto&categorie=camion&type=vente","/vendre?depot=1&famille=auto&type=location","/vendre?depot=1&famille=auto&type=location&segment=vtc_taxi"]) resume.add(target);
 resume.add("/utilisateurs/abonnements-utilisateur");
 for (const path of ["/louer/pro/candidature","/location/mes-candidatures","/louer/historique","/louer/liste-attente","/louer/tableau-bord-loueur","/louer/renouvellement-flotte","/louer/remplacement","/louer/renouvellement"]) resume.add(path);

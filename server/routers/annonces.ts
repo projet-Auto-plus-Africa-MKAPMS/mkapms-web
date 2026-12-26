@@ -6,6 +6,7 @@ import { ACHAT_CATEGORIES } from "@shared/achat-catalogue.js";
 import { proximityInputSchema } from "@shared/home-proximity.js";
 import { distanceKmSql } from "../proximity-engine/distance.js";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { comparableExactSql } from "../modules/comparable-exact.js";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
@@ -202,6 +203,7 @@ export const annoncesRouter = router({
         modele: z.string().optional(),
         ville: z.string().optional(),
         villeExacte: z.boolean().optional(),
+        comparablesExacts: z.boolean().optional(),
         proximite: proximityInputSchema.optional(),
         pays: z.string().optional(),
         devise: z.string().regex(/^[A-Z]{3}$/).optional(),
@@ -296,13 +298,15 @@ export const annoncesRouter = router({
         );
       }
       if (input.codePostal) conds.push(ilike(annonces.codePostal, `${input.codePostal}%`));
-      if (input.marque) conds.push(ilike(annonces.marque, `%${input.marque}%`));
-      if (input.modele) conds.push(ilike(annonces.modele, `%${input.modele}%`));
+      if (input.marque) conds.push(input.comparablesExacts ? comparableExactSql(annonces.marque, input.marque) : ilike(annonces.marque, `%${input.marque}%`));
+      if (input.modele) conds.push(input.comparablesExacts ? comparableExactSql(annonces.modele, input.modele) : ilike(annonces.modele, `%${input.modele}%`));
       // Le portail ville demande une correspondance exacte (accents latins,
       // casse, espaces et traits d’union normalisés). Les autres portails
       // conservent leur recherche historique par correspondance partielle.
       if (input.ville) {
-        if (input.villeExacte) {
+        if (input.comparablesExacts) {
+          conds.push(comparableExactSql(annonces.ville, input.ville));
+        } else if (input.villeExacte) {
           const ville = input.ville.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
           conds.push(sql`btrim(regexp_replace(translate(lower(${annonces.ville}), 'àâäáãåéèêëíìîïóòôöõúùûüçñÿý', 'aaaaaaeeeeiiiiooooouuuucnyy'), '[[:space:][:punct:]]+', ' ', 'g')) = ${ville}`);
         } else conds.push(ilike(annonces.ville, `%${input.ville}%`));

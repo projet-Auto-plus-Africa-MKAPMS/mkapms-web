@@ -1,34 +1,7 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, BarChart3 } from "lucide-react";
-
-/**
- * L'estimation de véhicule est déjà un moteur réel et complet
- * (VehicleIdentification + trpc.voEngine.estimate, page /acheter/estimation)
- * — cette vitrine y renvoie directement plutôt que d'en bâtir une seconde.
- */
-export default function IAEstimation() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <h1 className="flex items-center gap-2 text-xl font-black text-white">
-          <BarChart3 size={20} className="text-[#D4AF37]" /> Estimation
-        </h1>
-        <p className="mt-1 text-xs text-white/60">
-          Valeur de marché d'un véhicule à partir de sa plaque, son VIN ou ses caractéristiques.
-        </p>
-      </div>
-      <div className="mx-4 mt-4 rounded-xl border border-[#E5E7EB] bg-white p-5 text-center">
-        <p className="text-sm text-[#6B7280]">
-          L'outil d'estimation complet de MKA.P-MS vit sur sa propre page, avec identification du
-          véhicule et niveau de confiance de la réponse.
-        </p>
-        <Link
-          to="/acheter/estimation"
-          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-bold text-white hover:bg-[#C5A028]"
-        >
-          Ouvrir l'estimation de véhicule <ArrowRight size={16} />
-        </Link>
-      </div>
-    </div>
-  );
+import { BarChart3 } from "lucide-react";
+import { AssistantMetierLayout,LienMetier,carteMetier } from "../../components/AssistantMetierLayout";
+export default function IAEstimation(){
+ return <AssistantMetierLayout titre="Estimation automobile" icone={BarChart3} description="Identifiez votre véhicule et accédez au moteur d’estimation existant. Une estimation reste indicative, jamais une offre ferme de rachat.">
+ <section className={carteMetier}><h2 className="font-bold">Ouvrir le moteur d’estimation</h2><ol className="mt-3 grid gap-2 md:grid-cols-3">{["Renseigner les caractéristiques du véhicule ; vérifier les données d’identification disponibles.","Confirmer l’état et le kilométrage ; lancer le calcul dans le service d’estimation.","Examiner la méthode, les comparables disponibles et le niveau de confiance avant toute décision."].map((t,i)=><li key={t} className="flex gap-2 rounded-xl bg-[#edf4f8] p-3 text-sm"><strong className="shrink-0 text-[#17456b]">{i+1}.</strong><span>{t}</span></li>)}</ol><div className="mt-3 grid gap-2 md:grid-cols-2"><LienMetier to="/acheter/estimation">Lancer mon estimation</LienMetier><LienMetier to="/ia/i-a-analyse-marche">Comparer des annonces publiées</LienMetier><LienMetier to="/historique">Vérifier les sources historiques disponibles</LienMetier></div><p className="mt-3 text-xs leading-relaxed text-slate-600">Les sources, leur couverture et leur disponibilité varient selon le territoire. Aucun rapport, prix ni certification n’est généré dans cet écran.</p></section>
+ </AssistantMetierLayout>;
 }
