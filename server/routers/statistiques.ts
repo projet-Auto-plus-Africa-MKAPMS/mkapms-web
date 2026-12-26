@@ -21,7 +21,7 @@
  * données réelles — jamais un motif de désabonnement inventé.
  */
 import { desc, eq, and, sql } from "drizzle-orm";
-import { router, adminProcedure } from "../trpc.js";
+import { router, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { payments, users, annonces, subscriptions } from "../schema.js";
 
@@ -38,7 +38,7 @@ function variation(actuel: number, precedent: number): number | null {
 }
 
 export const statistiquesRouter = router({
-  globales: adminProcedure.query(async () => {
+  globales: directionProcedure.query(async () => {
     const moisEnCours = debutMois(0);
     const moisPrecedent = debutMois(-1);
 

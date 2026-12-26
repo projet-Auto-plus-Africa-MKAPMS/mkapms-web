@@ -1,3 +1,6 @@
+import DocumentFileActions from "../components/DocumentFileActions";
+import OwnerPage from "../components/OwnerPage";
+import { useOwnerResource } from "../lib/useOwnerResource";
 import { Link } from "react-router-dom";
 import { ChevronLeft, FileText, ShieldCheck, Download } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -27,8 +30,10 @@ interface DocumentsVaultProps {
   sousTitre?: string;
 }
 
-export default function DocumentsVault({ docTypes, titre = "Coffre-fort numérique", sousTitre }: DocumentsVaultProps) {
-  const monProfil = trpc.kyc.myProfile.useQuery();
+export default function DocumentsVault(props: DocumentsVaultProps) { return <OwnerPage><DocumentsVaultContent {...props}/></OwnerPage>; }
+function DocumentsVaultContent({ docTypes, titre = "Coffre-fort numérique", sousTitre }: DocumentsVaultProps) {
+  const client = trpc.useUtils().client;
+  const monProfil=useOwnerResource(signal=>client.kyc.myProfile.query(undefined,{signal}));
   const documents = (monProfil.data?.documents ?? []).filter((d) => !docTypes || docTypes.includes(d.docType));
 
   return (
@@ -39,11 +44,13 @@ export default function DocumentsVault({ docTypes, titre = "Coffre-fort numériq
         <p className="mt-1 text-sm text-white/60">{sousTitre ?? "Vos documents envoyés pour vérification"}</p>
       </div>
 
+      {monProfil.isError && <p role="alert" className="p-4 text-sm text-red-700">{monProfil.error} <button className="underline" onClick={monProfil.refetch}>Réessayer</button></p>}
       {monProfil.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
+      <div className="px-4 mt-4"><Link className="text-sm font-bold underline" to="/documents">Centre des documents</Link></div>
       <div className="px-4 mt-4 space-y-2">
         {documents.map((d) => (
-          <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex items-center gap-3">
+          <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex flex-wrap items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#D4AF37]/10">
               <FileText size={16} className="text-[#D4AF37]" />
             </div>
@@ -51,18 +58,16 @@ export default function DocumentsVault({ docTypes, titre = "Coffre-fort numériq
               <h3 className="text-sm font-bold text-[#111] truncate">{DOC_TYPE_LABEL[d.docType] ?? d.docType}</h3>
               <p className="text-[10px] text-[#6B7280] truncate">{d.fileName ?? "Sans nom"} · {new Date(d.uploadedAt).toLocaleDateString("fr-FR")}</p>
             </div>
-            <a href={d.fileUrl} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#6B7280] hover:text-[#D4AF37]">
-              <Download size={14} />
-            </a>
+            <DocumentFileActions url={d.fileUrl} name={d.fileName}/>
           </div>
         ))}
       </div>
 
-      {!monProfil.isLoading && documents.length === 0 && (
+      {!monProfil.isLoading && !monProfil.isError && documents.length === 0 && (
         <div className="px-4 mt-8 text-center">
           <ShieldCheck size={32} className="mx-auto text-[#D4AF37]" />
           <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucun document {docTypes ? "dans cette catégorie" : "envoyé"} pour le moment.</p>
-          <Link to="/louer/controle-documents" className="mt-3 inline-block text-xs font-bold text-[#D4AF37] underline">Envoyer un document</Link>
+          <Link to="/compte/validation" className="mt-3 inline-block text-xs font-bold text-[#D4AF37] underline">Envoyer un document</Link>
         </div>
       )}
     </div>

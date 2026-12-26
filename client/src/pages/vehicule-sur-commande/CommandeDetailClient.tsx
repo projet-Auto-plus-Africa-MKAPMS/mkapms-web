@@ -1,23 +1,14 @@
 import { useParams, Link } from "react-router-dom";
 import { ChevronLeft, Package, Euro, FileText, AlertTriangle, Loader2, MapPin } from "lucide-react";
 import { trpc } from "../../lib/trpc";
-import { StepTracker } from "../../components/StepTracker";
+import { CLIENT_LABELS } from "./MesCommandes";
+import { useAuth } from "../../lib/auth";
 
 /* ══════════════════════════════════════════════════════════════════════════
    DÉTAIL COMMANDE — Véhicule sur commande (vue client, section 9 demande PDG)
    7 étapes simplifiées, jamais le vocabulaire interne. Paiement acompte/
    solde via le Checkout Stripe unifié existant (createPaymentCheckout).
    ══════════════════════════════════════════════════════════════════════════ */
-
-const ETAPES_CLIENT = [
-  { key: "paiement_recu", label: "Paiement reçu" },
-  { key: "vehicule_reserve", label: "Véhicule réservé" },
-  { key: "vehicule_en_preparation", label: "Véhicule en préparation" },
-  { key: "pret_inspection_livraison", label: "Prêt à être inspecté ou livré" },
-  { key: "solde_valide", label: "Solde validé" },
-  { key: "vehicule_remis_livre", label: "Véhicule remis ou livré" },
-  { key: "documents_disponibles", label: "Documents finaux disponibles" },
-];
 
 const DOCUMENT_LABEL: Record<string, string> = {
   devis: "Devis", reservation: "Réservation", contrat: "Contrat", recu_acompte: "Reçu d'acompte",
@@ -31,8 +22,8 @@ const DOCUMENT_LABEL: Record<string, string> = {
 export default function CommandeDetailClient() {
   const { orderItemId } = useParams();
   const id = Number(orderItemId);
-  const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.orderEngine.detailCommandeClient.useQuery({ orderItemId: id });
+  const { user,isSessionLoading } = useAuth();
+  const { data, isLoading,isError } = trpc.orderEngine.detailCommandeClient.useQuery({ orderItemId: id },{enabled:!!user&&Number.isSafeInteger(id)&&id>0&&!isSessionLoading});
 
   const checkoutAcompte = trpc.orderEngine.creerCheckoutAcompte.useMutation({
     onSuccess: (r) => { window.location.href = r.url; },
@@ -41,11 +32,11 @@ export default function CommandeDetailClient() {
     onSuccess: (r) => { window.location.href = r.url; },
   });
 
-  if (isLoading) return <div className="min-h-screen bg-[#F5F3EF] flex items-center justify-center"><Loader2 className="animate-spin text-[#D4AF37]" /></div>;
-  if (!data) return null;
+  if (isSessionLoading || (isLoading&&!!user)) return <div className="min-h-screen bg-[#F5F3EF] flex items-center justify-center"><Loader2 className="animate-spin text-[#D4AF37]" /></div>;
+  if (!data||isError) return <div className="p-5 min-h-screen"><p>{user?"Dossier inaccessible ou indisponible.":"Connectez-vous pour retrouver votre dossier."}</p><Link className="underline" to={user?"/vehicule-sur-commande/mes-commandes":"/connexion"}>{user?"Mes commandes":"Connexion"}</Link></div>;
 
   const exception = ["annulee", "litige_en_cours", "rembourse"].includes(data.statutClient);
-  const currentIndex = ETAPES_CLIENT.findIndex((e) => e.key === data.statutClient);
+
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
@@ -67,7 +58,7 @@ export default function CommandeDetailClient() {
           </div>
         ) : (
           <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-            <StepTracker steps={ETAPES_CLIENT} currentIndex={currentIndex < 0 ? 0 : currentIndex} />
+            <h2 className="font-bold text-slate-900">État actuel : {CLIENT_LABELS[data.statutClient]??"À confirmer"}</h2><p className="mt-2 text-sm text-slate-600">{data.etapes} événement(s) enregistré(s). Les paiements et documents sont confirmés séparément ci-dessous.</p>
           </div>
         )}
 
@@ -76,12 +67,12 @@ export default function CommandeDetailClient() {
           {data.totalAmount && (
             <p className="text-sm text-[#111]">Montant total : <span className="font-bold">{Number(data.totalAmount).toLocaleString("fr-FR")} {data.currency}</span></p>
           )}
-          {data.depositAmount && (
-            <div className="flex items-center justify-between">
+          {data.depositAmount && Number(data.depositAmount)>0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-[#374151]">Acompte : {Number(data.depositAmount).toLocaleString("fr-FR")} {data.currency}</span>
               {data.depositPaid ? (
                 <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[10px] font-bold text-green-700">Payé</span>
-              ) : (
+              ) : exception ? <span className="text-xs text-slate-600">Dossier non actif</span> : (
                 <button
                   onClick={() => checkoutAcompte.mutate({ orderItemId: id, successPath: `/vehicule-sur-commande/mes-commandes/${id}?paid=1`, cancelPath: `/vehicule-sur-commande/mes-commandes/${id}` })}
                   disabled={checkoutAcompte.isPending}
@@ -92,12 +83,12 @@ export default function CommandeDetailClient() {
               )}
             </div>
           )}
-          {data.balanceAmount && data.depositPaid && (
-            <div className="flex items-center justify-between">
+          {data.balanceAmount && Number(data.balanceAmount)>0 && (data.depositPaid||data.depositAmount!==null&&Number(data.depositAmount)===0) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-[#374151]">Solde : {Number(data.balanceAmount).toLocaleString("fr-FR")} {data.currency}</span>
               {data.balancePaid ? (
                 <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[10px] font-bold text-green-700">Payé</span>
-              ) : (
+              ) : exception ? <span className="text-xs text-slate-600">Dossier non actif</span> : (
                 <button
                   onClick={() => checkoutSolde.mutate({ orderItemId: id, successPath: `/vehicule-sur-commande/mes-commandes/${id}?paid=1`, cancelPath: `/vehicule-sur-commande/mes-commandes/${id}` })}
                   disabled={checkoutSolde.isPending}
@@ -108,6 +99,7 @@ export default function CommandeDetailClient() {
               )}
             </div>
           )}
+          {(checkoutAcompte.error||checkoutSolde.error)&&<p role="alert" className="text-sm text-red-700">{checkoutAcompte.error?.message??checkoutSolde.error?.message}</p>}
           {!data.totalAmount && <p className="text-xs text-[#9CA3AF]">Le prix est en cours de validation par notre équipe.</p>}
         </div>
 

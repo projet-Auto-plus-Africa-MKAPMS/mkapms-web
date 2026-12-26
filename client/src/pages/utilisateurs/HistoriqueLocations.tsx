@@ -1,3 +1,5 @@
+import OwnerPage from "../../components/OwnerPage";
+import { useOwnerResource } from "../../lib/useOwnerResource";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Home } from "lucide-react";
 import { trpc } from "../../lib/trpc";
@@ -17,8 +19,10 @@ const STATUT_LABEL: Record<string, string> = {
   completed: "Terminée",
 };
 
-export default function HistoriqueLocations() {
-  const mine = trpc.reservations.mine.useQuery();
+export default function HistoriqueLocations() { return <OwnerPage><HistoriqueLocationsContent/></OwnerPage>; }
+function HistoriqueLocationsContent() {
+  const client = trpc.useUtils().client;
+  const mine=useOwnerResource(signal=>client.reservations.mine.query(undefined,{signal}));
   const locations = (mine.data ?? []).filter((b) => b.type === "rental");
 
   return (
@@ -29,11 +33,13 @@ export default function HistoriqueLocations() {
         <p className="mt-1 text-sm text-white/60">Vos réservations de location</p>
       </div>
 
+      {mine.isError && <p role="alert" className="p-4 text-sm text-red-700">{mine.error} <button className="underline" onClick={mine.refetch}>Réessayer</button></p>}
       {mine.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
+      <div className="px-4 mt-4"><Link className="text-sm font-bold underline" to="/compte?tab=reservations">Consulter mes réservations</Link></div>
       <div className="px-4 mt-4 space-y-2">
         {locations.map((b) => (
-          <Link key={b.id} to={`/vehicule/${b.vehicleId}`} className="block rounded-xl bg-white border border-[#E5E7EB] p-4">
+          <Link key={b.id} to="/compte?tab=reservations" className="block rounded-xl bg-white border border-[#E5E7EB] p-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[#111]">Véhicule #{b.vehicleId}</h3>
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{STATUT_LABEL[b.status] ?? b.status}</span>
@@ -48,7 +54,7 @@ export default function HistoriqueLocations() {
         ))}
       </div>
 
-      {!mine.isLoading && locations.length === 0 && (
+      {!mine.isLoading && !mine.isError && locations.length === 0 && (
         <div className="px-4 mt-8 text-center">
           <Home size={32} className="mx-auto text-[#D4AF37]" />
           <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucune location pour le moment.</p>

@@ -9,9 +9,16 @@ export function matchesFilters(a: AnnonceRow, f: Record<string, unknown>): boole
   if (f.marque && !contains(a.marque, f.marque)) return false;
   if (f.modele && !contains(a.modele, f.modele)) return false;
   if (f.categorie && a.categorie !== f.categorie) return false;
+  if (Array.isArray(f.categories) && !f.categories.includes(a.categorie)) return false;
+  if (f.categorieAnnonce && a.categorieAnnonce !== f.categorieAnnonce) return false;
+  if (f.etat && a.etat !== f.etat) return false;
+  if (f.devise && a.devise !== f.devise) return false;
+  if (f.pays && a.pays !== f.pays) return false;
+  if (f.codePostal && !(a.codePostal??"").toLowerCase().startsWith(String(f.codePostal).toLowerCase())) return false;
   if (f.famille && a.famille !== f.famille) return false;
   if (f.vendeurType && a.vendeurType !== f.vendeurType) return false;
-  if (f.ville && !contains(a.ville, f.ville)) return false;
+  const villeNormalisee=(s:unknown)=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s\p{P}]+/gu," ").trim();
+  if (f.ville && (f.villeExacte ? villeNormalisee(a.ville)!==villeNormalisee(f.ville) : !contains(a.ville,f.ville))) return false;
   if (f.prixMax != null && Number(a.prix) > Number(f.prixMax)) return false;
   if (f.q) {
     const hay = `${a.titre} ${a.marque} ${a.modele} ${a.version ?? ""}`.toLowerCase();

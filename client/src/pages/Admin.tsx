@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import { useScopedRead } from "../lib/useScopedRead";
 import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
 import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, Instagram, Youtube, Linkedin } from "lucide-react";
 import CommandDemo from "./CommandDemo";
@@ -57,7 +58,8 @@ export default function Admin() {
   const { hash } = useLocation();
 
   const stats = trpc.admin.stats.useQuery(undefined, { enabled });
-  const dashboard = trpc.admin.dashboard.useQuery(undefined, { enabled });
+  const readUtils=trpc.useUtils();
+  const dashboard=useScopedRead(direction,"admin-finance-dashboard",signal=>readUtils.client.admin.dashboard.query(undefined,{signal}));
   const disputesList = trpc.disputes.listAll.useQuery(undefined, { enabled });
   const partnersList = trpc.partners.list.useQuery(undefined, { enabled: direction });
   const warehousesList = trpc.warehouses.list.useQuery(undefined, { enabled: direction });
@@ -67,7 +69,7 @@ export default function Admin() {
   const annoncesAll = trpc.admin.annoncesAll.useQuery({ limit: 50, offset: 0, type: annoncesFilter }, { enabled });
   const garagesPending = trpc.admin.garagesPending.useQuery(undefined, { enabled });
   const kycPending = trpc.admin.kycPending.useQuery(undefined, { enabled });
-  const payments = trpc.admin.paymentsList.useQuery({ limit: 20 }, { enabled });
+  const payments=useScopedRead(direction,"admin-payments",signal=>readUtils.client.admin.paymentsList.query({limit:20},{signal}));
   const reservations = trpc.admin.reservationsList.useQuery({ limit: 20 }, { enabled });
   const staffList = trpc.admin.staffList.useQuery(undefined, { enabled: direction });
   const promoList = trpc.admin.promoList.useQuery(undefined, { enabled });
@@ -222,11 +224,11 @@ export default function Admin() {
   // Lien direct depuis le centre qualité public, uniquement pour une session de direction.
   useEffect(() => {
     if (direction && ["#centre-qualite","#demandes-publicitaires"].includes(hash)) setAdminTab("superadmin");
-    if (hash === "#gestion-annonces") setAdminTab("backoffice");
+    if (["#gestion-annonces","#garages-a-valider"].includes(hash)) setAdminTab("backoffice");
   }, [direction, hash]);
   useEffect(() => {
-    if (!enabled || !["#gestion-annonces","#demandes-publicitaires","#centre-qualite"].includes(hash)) return;
-    if (hash !== "#gestion-annonces" && !direction) return;
+    if (!enabled || !["#gestion-annonces","#garages-a-valider","#demandes-publicitaires","#centre-qualite"].includes(hash)) return;
+    if (!["#gestion-annonces","#garages-a-valider"].includes(hash) && !direction) return;
     const timer=setTimeout(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:"start"}),100);
     return ()=>clearTimeout(timer);
   }, [adminTab, direction, enabled, hash]);
@@ -257,7 +259,7 @@ export default function Admin() {
     { l: "Abonnements", v: stats.data?.subscriptions },
     { l: "Paiements", v: stats.data?.payments },
     { l: "Devis", v: stats.data?.devis },
-  ];
+  ].filter(c=>direction||!["Abonnements","Paiements"].includes(c.l));
 
   return (
     <div className="container-page py-8">
@@ -316,13 +318,12 @@ export default function Admin() {
           return (
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
           {[
-            { l: "CA du jour", v: eur(dashboard.data?.caJour) },
-            { l: "CA semaine", v: eur(dashboard.data?.caSemaine) },
-            { l: "CA du mois", v: eur(dashboard.data?.caMois) },
-            { l: "CA de l'année", v: eur(dashboard.data?.caAnnee) },
-            { l: "Bénéfice estimé (mois)", v: eur(dashboard.data?.beneficeEstime) },
-            { l: "Commissions (mois)", v: eur(dashboard.data?.commissionsMois) },
-            { l: "Remboursements (mois)", v: eur(dashboard.data?.remboursementsMois) },
+            { l: "Paiements EUR du jour", v: eur(dashboard.data?.caJour) },
+            { l: "Paiements EUR semaine", v: eur(dashboard.data?.caSemaine) },
+            { l: "Paiements EUR du mois", v: eur(dashboard.data?.caMois) },
+            { l: "Paiements EUR de l’année", v: eur(dashboard.data?.caAnnee) },
+            { l: "Abonnements payés EUR (mois)", v: eur(dashboard.data?.commissionsMois) },
+            { l: "Remboursements EUR (mois)", v: eur(dashboard.data?.remboursementsMois) },
             { l: "Abonnements actifs", v: dashboard.data?.abonnementsActifs },
             { l: "Nouveaux comptes (mois)", v: dashboard.data?.nouveauxComptes },
             { l: "dont particuliers / pros", v: dashboard.data ? `${dashboard.data.nouveauxParticuliers} / ${dashboard.data.nouveauxPros}` : "—" },
@@ -841,9 +842,9 @@ export default function Admin() {
             <div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Vente</div>
               <div className="mt-1 text-xs text-slate-600">Vendus : <b>{kpis.data.vente.vendus}</b> / {kpis.data.vente.total}</div>
-              <div className="text-xs text-slate-600">Conversion : <b>{kpis.data.vente.tauxConversion}%</b></div>
-              <div className="text-xs text-slate-600">Panier moyen : <b>{kpis.data.vente.panierMoyen} €</b></div>
-              <div className="text-xs text-slate-600">Délai moyen : <b>{kpis.data.vente.delaiMoyenJours} j</b></div>
+              <div className="text-xs text-slate-600">Part d’annonces vendues : <b>{kpis.data.vente.tauxConversion}%</b></div>
+              <div className="text-xs text-slate-600">Prix moyen affiché EUR : <b>{kpis.data.vente.panierMoyen} €</b></div>
+              
             </div>
             <div className="card p-3">
               <div className="text-sm font-bold text-slate-800">Garage</div>
@@ -975,7 +976,7 @@ export default function Admin() {
       </section>
 
       {/* Garages à valider */}
-      <section className="mt-10">
+      <section id="garages-a-valider" className="mt-10">
         <h2 className="text-lg font-bold text-slate-800">Garages à valider</h2>
         <div className="mt-3 space-y-2">
           {garagesPending.data?.map((g) => (
@@ -1108,7 +1109,7 @@ export default function Admin() {
 
       {/* Paiements & réservations */}
       <div className="mt-10 grid gap-8 md:grid-cols-2">
-        <section>
+        {direction&&<section>
           <h2 className="text-lg font-bold text-slate-800">Derniers paiements</h2>
           <div className="mt-3 space-y-1">
             {payments.data?.map((p) => (
@@ -1120,7 +1121,7 @@ export default function Admin() {
             ))}
             {payments.data?.length === 0 && <p className="text-sm text-slate-500">Aucun paiement.</p>}
           </div>
-        </section>
+        </section>}
         <section>
           <h2 className="text-lg font-bold text-slate-800">Dernières réservations</h2>
           <div className="mt-3 space-y-1">

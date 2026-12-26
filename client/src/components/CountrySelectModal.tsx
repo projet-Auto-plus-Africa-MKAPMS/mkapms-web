@@ -199,9 +199,9 @@ export default function CountrySelectModal({ onClose }: Props) {
   }
 
   function handleClose() {
-    // Fermer sans sélection → on garde France par défaut
-    const france = COUNTRIES.find((c) => c.code === "FR")!;
-    handleSelect(france);
+    // Fermer sans sélection ne constitue pas un choix de pays.
+    setVisible(false);
+    onClose?.();
   }
 
   const filtered = COUNTRIES.filter((c) => {

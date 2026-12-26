@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Wrench, Calendar, Package, FileText, Users, Car, Search, Eye,
@@ -6,7 +6,9 @@ import {
   Phone, Mail, ExternalLink, Loader2,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useAuth,getToken } from "../lib/auth";
+import {useScopedRead} from "../lib/useScopedRead";
+import {isAdmin,isPro} from "@shared/roles";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 
 /**
@@ -82,7 +84,8 @@ function NonBranchee({ titre, children }: { titre: string; children: ReactNode }
 }
 
 export default function AtelierPro() {
-  const { user } = useAuth();
+  const { user,token } = useAuth();
+  const allowed=isAdmin(user?.role)||isPro(user?.role);
   const [params] = useSearchParams();
   const [tab, setTab] = useState<AtelierTab>(() => TABS_ATELIER.find(t => t.id === params.get("onglet"))?.id ?? "suivi");
   const [suiviFilter, setSuiviFilter] = useState<string>("actives");
@@ -93,12 +96,15 @@ export default function AtelierPro() {
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
   const utils = trpc.useUtils();
-  const synthese = trpc.garages.atelierSynthese.useQuery(undefined, { enabled: !!user, staleTime: 30_000 });
-  const stock = trpc.atelierEngine.stock.useQuery(undefined, { enabled: !!user, staleTime: 30_000 });
+  const synthese=useScopedRead(allowed,"atelier-synthese",signal=>utils.client.garages.atelierSynthese.query(undefined,{signal}));
+  const stock=useScopedRead(allowed,"atelier-stock",signal=>utils.client.atelierEngine.stock.query(undefined,{signal}));
+  useEffect(()=>{setSelection(null);setClientQ("");setVehQ("");setToast(null);},[token]);
+  useEffect(()=>{const target=TABS_ATELIER.find(t=>t.id===params.get("onglet"));if(target){setTab(target.id);setSelection(null);}},[params]);
 
   const changerEtape = trpc.garages.updateIntervention.useMutation({
     onSuccess: (_r, v) => {
-      void utils.garages.atelierSynthese.invalidate();
+      if(token!==getToken())return;
+      synthese.refetch();
       const lib = synthese.data?.etapes.find((e) => e.code === v.status)?.libelle ?? v.status;
       showToast(`Intervention #${v.rdvId} → ${lib}. Client notifié.`);
     },
@@ -106,8 +112,8 @@ export default function AtelierPro() {
   });
   const mouvement = trpc.atelierEngine.enregistrerStock.useMutation({
     onSuccess: (_r, v) => {
-      void utils.atelierEngine.stock.invalidate();
-      void utils.garages.atelierSynthese.invalidate();
+      if(token!==getToken())return;
+      stock.refetch();synthese.refetch();
       showToast(`${v.designation} — stock : ${v.quantite}`);
     },
     onError: (e) => showToast(e.message),
@@ -161,7 +167,7 @@ export default function AtelierPro() {
   const chargement = synthese.isLoading || stock.isLoading;
   const sansGarage = !!synthese.data && synthese.data.garages.length === 0;
 
-  if (!user) {
+  if (!user || !allowed) {
     return (
       <div className="min-h-screen bg-[#F5F3EF] p-6 text-center">
         <p className="text-sm text-[#6B7280]">Connectez-vous avec un compte professionnel pour ouvrir l'atelier.</p>
@@ -195,7 +201,7 @@ export default function AtelierPro() {
               }}
               className="rounded-lg bg-white/5 p-2 text-center hover:bg-white/10 transition cursor-pointer"
             >
-              <p className={`text-lg font-black ${s.color}`}>{chargement ? "…" : s.val}</p>
+              <p className={`text-lg font-black ${s.color}`}>{chargement ? "…" : synthese.isError||stock.isError?"—":s.val}</p>
               <p className="text-[8px] text-white/50">{s.label}</p>
             </button>
           ))}
@@ -220,8 +226,8 @@ export default function AtelierPro() {
         {chargement && (
           <div className="flex items-center gap-2 text-xs text-[#6B7280] mb-3"><Loader2 size={14} className="animate-spin" /> Lecture du moteur d'atelier…</div>
         )}
-        {synthese.error && <Vide texte={synthese.error.message} />}
-        {sansGarage && !synthese.error && (
+        {(synthese.isError||stock.isError)&&<div role="alert" className="rounded-xl bg-red-50 text-red-800 p-3 text-sm">Données de l’atelier indisponibles. <button className="underline" onClick={()=>{synthese.refetch();stock.refetch();}}>Réessayer</button></div>}
+        {sansGarage && !synthese.isError && (
           <div className="rounded-xl bg-white p-4 border border-[#E5E7EB] mb-3 text-xs text-[#6B7280]">
             Aucun garage n'est rattaché à ce compte. Créez votre fiche garage pour activer l'atelier.
             <Link to="/garage-plus" className="ml-1 font-bold text-[#111] underline">Garage Pro</Link>
@@ -356,7 +362,7 @@ export default function AtelierPro() {
               <BoutonMoteur code="atelier_ouvrir_stock" className={btnPrimaire}>Gérer le stock</BoutonMoteur>
               <BoutonMoteur code="atelier_ouvrir_reappro" className={btnSecond}>Réapprovisionnement</BoutonMoteur>
             </div>
-            {!chargement && (stock.data?.lignes.length ?? 0) === 0 && <Vide texte="Aucune référence en stock. Enregistrez vos pièces depuis « Gérer le stock »." />}
+            {!chargement && !stock.isError && (stock.data?.lignes.length ?? 0) === 0 && <Vide texte="Aucune référence en stock. Enregistrez vos pièces depuis « Gérer le stock »." />}
             {stock.data?.lignes.map((l) => {
               const alerte = l.seuil > 0 && l.quantite <= l.seuil;
               const ouverte = selection === l.id;

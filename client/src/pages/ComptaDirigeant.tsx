@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { imprimerFeuille, telechargerCSV } from "../lib/documents";
 import { trpc } from "../lib/trpc";
-import { ROLE_LABELS } from "@shared/roles";
+import { useAuth } from "../lib/auth";
+import { useScopedRead } from "../lib/useScopedRead";
+import { isDirection, ROLE_LABELS } from "@shared/roles";
 import {
   ChevronLeft, BarChart3, TrendingUp, CreditCard,
   Users, Clock, Bell, AlertTriangle, CheckCircle, Eye, Download,
@@ -77,10 +79,13 @@ export default function ComptaDirigeant() {
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500); };
 
-  const dashboard = trpc.admin.dashboard.useQuery();
-  const paiementsQuery = trpc.admin.paymentsList.useQuery({ limit: 50 });
+  const {user}=useAuth();
+  const allowed=isDirection(user?.role);
+  const readUtils=trpc.useUtils();
+  const dashboard=useScopedRead(allowed,"direction-dashboard",signal=>readUtils.client.admin.dashboard.query(undefined,{signal}));
+  const paiementsQuery=useScopedRead(allowed,"direction-payments",signal=>readUtils.client.admin.paymentsList.query({limit:50},{signal}));
   const paiements = paiementsQuery.data ?? [];
-  const staffQuery = trpc.admin.staffList.useQuery();
+  const staffQuery=useScopedRead(allowed,"direction-staff",signal=>readUtils.client.admin.staffList.query(undefined,{signal}));
   const staff: Employe[] = staffQuery.data ?? [];
   const alertesQuery = trpc.smartEngine.alerts.useQuery(alerteFilter === "tous" ? {} : { category: alerteFilter });
   const alertes: Alerte[] = (alertesQuery.data as Alerte[] | undefined) ?? [];
@@ -190,7 +195,7 @@ export default function ComptaDirigeant() {
         >
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] text-white/40 uppercase tracking-wider">Chiffre d'affaires encaissé</p>
+              <p className="text-[10px] text-white/40 uppercase tracking-wider">Paiements enregistrés · EUR</p>
               <p className="text-2xl font-black text-[#D4AF37]">{dashboard.isLoading ? "…" : caPeriode !== null ? euros(caPeriode) : "—"}</p>
             </div>
             <div className="flex gap-1">
@@ -226,18 +231,15 @@ export default function ComptaDirigeant() {
             {d && (
               <>
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => navigate("/comptabilite?tab=ecritures&type=commission")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
-                    <p className="text-[10px] text-slate-400">Commissions ce mois</p>
+                  <button onClick={() => navigate("/comptabilite/abonnements")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
+                    <p className="text-[10px] text-slate-400">Abonnements payés · EUR</p>
                     <p className="text-base font-black text-[#D4AF37]">{euros(d.commissionsMois)}</p>
                   </button>
                   <button onClick={() => navigate("/comptabilite?tab=ecritures")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
-                    <p className="text-[10px] text-slate-400">Remboursements ce mois</p>
+                    <p className="text-[10px] text-slate-400">Remboursements · EUR</p>
                     <p className="text-base font-black text-red-500">{euros(d.remboursementsMois)}</p>
                   </button>
-                  <div className="rounded-xl bg-white border border-[#E5E7EB] p-3">
-                    <p className="text-[10px] text-slate-400">Bénéfice estimé (mois)</p>
-                    <p className="text-base font-black text-[#111]">{euros(d.beneficeEstime)}</p>
-                  </div>
+                  <Link to="/comptabilite?tab=rapports" className="rounded-xl border bg-white p-3 text-sm text-sky-800 font-bold">Consulter le résultat dans les rapports comptables</Link>
                   <button onClick={() => navigate("/superadmin/admin-vente?statut=vendue")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
                     <p className="text-[10px] text-slate-400">Véhicules vendus</p>
                     <p className="text-base font-black text-[#111]">{d.vehiculesVendus}</p>
@@ -246,7 +248,7 @@ export default function ComptaDirigeant() {
                 </div>
 
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-                  Le chiffre d'affaires par univers (vente / location / garage / enchères / publicité) n'est pas encore disponible : aucun type de paiement ne distingue aujourd'hui ces univers entre eux. Suivi en cours (voir tâche dédiée).
+                  Les montants ci-dessus correspondent aux paiements enregistrés en EUR, pas à un chiffre d’affaires certifié ni à un bénéfice. Les autres devises restent séparées dans le registre des paiements.
                 </div>
               </>
             )}
@@ -261,7 +263,7 @@ export default function ComptaDirigeant() {
                 <>
                   <button onClick={() => navigate("/comptabilite?tab=ecritures")} className="w-full text-left rounded-xl bg-white border border-[#E5E7EB] p-3 hover:border-[#D4AF37] transition">
                     <div className="h-8 w-8 rounded-lg bg-green-50 grid place-items-center mb-2"><TrendingUp size={14} className="text-green-600" /></div>
-                    <p className="text-[10px] text-slate-400">Encaissé ce mois</p>
+                    <p className="text-[10px] text-slate-400">Paiements enregistrés · EUR</p>
                     <p className="text-sm font-black text-[#111]">{euros(d.caMois)}</p>
                   </button>
                   <div className="rounded-xl bg-white border border-[#E5E7EB] p-3">

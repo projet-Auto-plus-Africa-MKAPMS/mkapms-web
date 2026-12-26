@@ -1,270 +1,49 @@
-import { useState } from "react";
-import { trpc } from "../../lib/trpc";
-import { Wallet, ArrowUpRight, ArrowDownLeft, Users, TrendingUp, CheckCircle2, XCircle, Clock, Search, RefreshCw } from "lucide-react";
-
-const STATUS_COLORS: Record<string, string> = {
-  demande: "bg-amber-50 text-amber-700 border-amber-200",
-  en_cours: "bg-blue-50 text-blue-700 border-blue-200",
-  paye: "bg-green-50 text-green-700 border-green-200",
-  echoue: "bg-red-50 text-red-700 border-red-200",
-  annule: "bg-slate-50 text-slate-500 border-slate-200",
-};
-const STATUS_LABELS: Record<string, string> = {
-  demande: "En attente", en_cours: "En cours", paye: "Payé", echoue: "Échoué", annule: "Annulé",
-};
-
-export default function WalletAdmin() {
-  const allWallets = trpc.wallet.adminAllWallets.useQuery();
-  const allPayouts = trpc.wallet.adminAllPayouts.useQuery({ status: undefined });
-  const updateStatus = trpc.wallet.adminUpdatePayoutStatus.useMutation({ onSuccess: () => allPayouts.refetch() });
-  const creditWallet = trpc.wallet.adminCreditWallet.useMutation({ onSuccess: () => { setCreditForm({ userId: "", montant: "", description: "" }); void allWallets.refetch(); } });
-
-  const [view, setView] = useState<"wallets" | "virements" | "credit">("wallets");
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("tous");
-  const [creditForm, setCreditForm] = useState({ userId: "", montant: "", description: "" });
-
-  const wallets = allWallets.data?.wallets ?? [];
-  const payouts = allPayouts.data ?? [];
-
-  // Stats globales
-  const totalDisponible = wallets.reduce((s, w) => s + Number(w.soldeDisponible ?? 0), 0);
-  const totalAttente = wallets.reduce((s, w) => s + Number(w.soldeAttente ?? 0), 0);
-  const totalVire = wallets.reduce((s, w) => s + Number(w.totalVire ?? 0), 0);
-  const payoutsEnAttente = payouts.filter((p) => p.status === "demande").length;
-
-  const filteredWallets = wallets.filter((w) =>
-    !search || (w as any).userName?.toLowerCase().includes(search.toLowerCase()) || (w as any).userEmail?.toLowerCase().includes(search.toLowerCase())
-  );
-  const filteredPayouts = payouts.filter((p) =>
-    (filterStatus === "tous" || p.status === filterStatus) &&
-    (!search || (p as any).userName?.toLowerCase().includes(search.toLowerCase()))
-  );
-
-  return (
-    <div className="space-y-6 p-4 md:p-6">
-      {/* ── En-tête ── */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-black text-[#111] flex items-center gap-2">
-            <Wallet size={24} className="text-[#D4AF37]" /> Portefeuilles — Vue Comptabilité
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">Contrôle global de tous les wallets utilisateurs</p>
-        </div>
-        <button onClick={() => { allWallets.refetch(); allPayouts.refetch(); }} className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">
-          <RefreshCw size={14} /> Actualiser
-        </button>
-      </div>
-
-      {/* ── KPIs ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-gradient-to-br from-[#D4AF37] to-[#B8960C] p-4 text-white">
-          <p className="text-[10px] font-bold uppercase opacity-80">Total disponible</p>
-          <p className="text-2xl font-black mt-1">{totalDisponible.toFixed(2)} €</p>
-        </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <p className="text-[10px] font-bold uppercase text-slate-500">En attente</p>
-          <p className="text-xl font-black text-slate-700 mt-1">{totalAttente.toFixed(2)} €</p>
-        </div>
-        <div className="rounded-2xl bg-white border border-slate-200 p-4">
-          <p className="text-[10px] font-bold uppercase text-slate-500">Total viré</p>
-          <p className="text-xl font-black text-slate-700 mt-1">{totalVire.toFixed(2)} €</p>
-        </div>
-        <div className={`rounded-2xl border p-4 ${payoutsEnAttente > 0 ? "border-amber-200 bg-amber-50" : "border-slate-200 bg-white"}`}>
-          <p className="text-[10px] font-bold uppercase text-slate-500">Virements à traiter</p>
-          <p className={`text-xl font-black mt-1 ${payoutsEnAttente > 0 ? "text-amber-700" : "text-slate-700"}`}>{payoutsEnAttente}</p>
-        </div>
-      </div>
-
-      {/* ── Navigation ── */}
-      <div className="flex gap-2 flex-wrap">
-        {([
-          { key: "wallets", label: "Tous les wallets", icon: Users },
-          { key: "virements", label: "Virements", icon: ArrowUpRight },
-          { key: "credit", label: "Crédit manuel", icon: TrendingUp },
-        ] as const).map((v) => (
-          <button
-            key={v.key}
-            onClick={() => setView(v.key)}
-            className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${view === v.key ? "bg-[#D4AF37] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-          >
-            <v.icon size={14} /> {v.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Barre de recherche ── */}
-      <div className="relative">
-        <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-        <input
-          className="input pl-8 w-full max-w-sm"
-          placeholder="Rechercher un utilisateur…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      {/* ── Vue Wallets ── */}
-      {view === "wallets" && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr>
-                  <th className="text-left p-3 font-bold text-slate-600">Utilisateur</th>
-                  <th className="text-right p-3 font-bold text-slate-600">Disponible</th>
-                  <th className="text-right p-3 font-bold text-slate-600">En attente</th>
-                  <th className="text-right p-3 font-bold text-slate-600">Bloqué</th>
-                  <th className="text-right p-3 font-bold text-slate-600">Total viré</th>
-                  <th className="text-center p-3 font-bold text-slate-600">Fréquence</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredWallets.map((w) => (
-                  <tr key={w.id} className="hover:bg-slate-50 transition">
-                    <td className="p-3">
-                      <p className="font-semibold text-slate-800">{(w as any).userName || "—"}</p>
-                      <p className="text-[10px] text-slate-400">{(w as any).userEmail || ""}</p>
-                    </td>
-                    <td className="p-3 text-right font-black text-green-700">{Number(w.soldeDisponible ?? 0).toFixed(2)} €</td>
-                    <td className="p-3 text-right text-amber-600">{Number(w.soldeAttente ?? 0).toFixed(2)} €</td>
-                    <td className="p-3 text-right text-red-500">{Number(w.soldeBloque ?? 0).toFixed(2)} €</td>
-                    <td className="p-3 text-right text-slate-600">{Number(w.totalVire ?? 0).toFixed(2)} €</td>
-                    <td className="p-3 text-center">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">{w.payoutFrequency || "manuel"}</span>
-                    </td>
-                  </tr>
-                ))}
-                {!filteredWallets.length && (
-                  <tr><td colSpan={6} className="p-8 text-center text-slate-400">Aucun wallet trouvé</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* ── Vue Virements ── */}
-      {view === "virements" && (
-        <div className="space-y-4">
-          {/* Filtre statut */}
-          <div className="flex gap-2 flex-wrap">
-            {["tous", "demande", "en_cours", "paye", "echoue"].map((s) => (
-              <button
-                key={s}
-                onClick={() => setFilterStatus(s)}
-                className={`rounded-xl px-3 py-1.5 text-[11px] font-bold transition ${filterStatus === s ? "bg-[#D4AF37] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-              >
-                {s === "tous" ? "Tous" : STATUS_LABELS[s] || s}
-              </button>
-            ))}
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200">
-                  <tr>
-                    <th className="text-left p-3 font-bold text-slate-600">Utilisateur</th>
-                    <th className="text-right p-3 font-bold text-slate-600">Montant</th>
-                    <th className="text-center p-3 font-bold text-slate-600">Statut</th>
-                    <th className="text-left p-3 font-bold text-slate-600">Date</th>
-                    <th className="text-center p-3 font-bold text-slate-600">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPayouts.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50 transition">
-                      <td className="p-3">
-                        <p className="font-semibold text-slate-800">{(p as any).userName || "—"}</p>
-                      </td>
-                      <td className="p-3 text-right font-black text-slate-800">{Number(p.montant).toFixed(2)} €</td>
-                      <td className="p-3 text-center">
-                        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${STATUS_COLORS[p.status] || ""}`}>
-                          {STATUS_LABELS[p.status] || p.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-slate-500">{new Date(p.createdAt).toLocaleDateString("fr-FR")}</td>
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-2">
-                          {p.status === "demande" && (
-                            <>
-                              <button
-                                disabled={updateStatus.isPending}
-                                onClick={() => updateStatus.mutate({ payoutId: p.id, status: "paye" })}
-                                className="flex items-center gap-1 rounded-lg bg-green-50 border border-green-200 px-2.5 py-1 text-[10px] font-bold text-green-700 hover:bg-green-100"
-                              >
-                                <CheckCircle2 size={11} /> Valider
-                              </button>
-                              <button
-                                disabled={updateStatus.isPending}
-                                onClick={() => updateStatus.mutate({ payoutId: p.id, status: "annule" })}
-                                className="flex items-center gap-1 rounded-lg bg-red-50 border border-red-200 px-2.5 py-1 text-[10px] font-bold text-red-600 hover:bg-red-100"
-                              >
-                                <XCircle size={11} /> Annuler
-                              </button>
-                            </>
-                          )}
-                          {p.status === "en_cours" && (
-                            <button
-                              disabled={updateStatus.isPending}
-                                onClick={() => updateStatus.mutate({ payoutId: p.id, status: "paye" })}
-                              className="flex items-center gap-1 rounded-lg bg-green-50 border border-green-200 px-2.5 py-1 text-[10px] font-bold text-green-700 hover:bg-green-100"
-                            >
-                              <CheckCircle2 size={11} /> Marquer payé
-                            </button>
-                          )}
-                          {(p.status === "paye" || p.status === "annule") && (
-                            <span className="text-[10px] text-slate-400 italic">—</span>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {!filteredPayouts.length && (
-                    <tr><td colSpan={5} className="p-8 text-center text-slate-400">Aucun virement trouvé</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Vue Crédit manuel ── */}
-      {view === "credit" && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 max-w-md">
-          <p className="text-sm font-bold text-[#111] mb-1">Crédit manuel d'un portefeuille</p>
-          <p className="text-xs text-slate-500 mb-4">Ajoutez des fonds directement sur le wallet d'un utilisateur (remboursement, bonus, correction).</p>
-          <div className="space-y-3">
-            <div>
-              <label className="label">ID utilisateur</label>
-              <input className="input" value={creditForm.userId} onChange={(e) => setCreditForm((f) => ({ ...f, userId: e.target.value }))} inputMode="numeric" placeholder="Identifiant numérique de l’utilisateur" />
-            </div>
-            <div>
-              <label className="label">Montant (€)</label>
-              <input type="number" min="0.01" step="0.01" className="input" value={creditForm.montant} onChange={(e) => setCreditForm((f) => ({ ...f, montant: e.target.value }))} placeholder="50.00" />
-            </div>
-            <div>
-              <label className="label">Description</label>
-              <input className="input" value={creditForm.description} onChange={(e) => setCreditForm((f) => ({ ...f, description: e.target.value }))} placeholder="Remboursement, bonus…" />
-            </div>
-            <button
-              onClick={() => {
-                const userId = Number(creditForm.userId), montant = Number(creditForm.montant);
-                if (!Number.isSafeInteger(userId) || userId <= 0 || !Number.isFinite(montant) || montant <= 0 || creditWallet.isPending) return;
-                creditWallet.mutate({ userId, montant, description: creditForm.description });
-              }}
-              disabled={creditWallet.isPending || !Number.isSafeInteger(Number(creditForm.userId)) || Number(creditForm.userId) <= 0 || !Number.isFinite(Number(creditForm.montant)) || Number(creditForm.montant) <= 0}
-              className="btn-primary w-full"
-            >
-              {creditWallet.isPending ? "Envoi…" : "Créditer le wallet"}
-            </button>
-            {creditWallet.isError && <p role="alert" className="text-sm text-red-700">Le crédit n’a pas été confirmé. Les champs sont conservés ; vérifiez l’historique avant de réessayer.</p>}
-            {creditWallet.isSuccess && <p className="text-xs text-green-600 font-semibold text-center">Wallet crédité avec succès</p>}
-            {creditWallet.isError && <p className="text-xs text-red-500 text-center">Erreur : {creditWallet.error?.message}</p>}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+import {useState,useEffect} from "react";
+import {Link} from "react-router-dom";
+import {trpc} from "../../lib/trpc";
+import {useAuth,getToken} from "../../lib/auth";
+import {useScopedRead} from "../../lib/useScopedRead";
+import {isDirection} from "@shared/roles";
+const statuses:Record<string,string>={demande:"Demandé",en_cours:"En cours",paye:"Payé",echoue:"Échoué",annule:"Annulé"};
+const val=(v:unknown)=>Number(v).toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+export default function WalletAdmin(){
+ const {user,token,isSessionLoading}=useAuth(), allowed=isDirection(user?.role);
+ const utils=trpc.useUtils();
+ const [tab,setTab]=useState<"wallets"|"payouts"|"credit">("wallets");
+ const [offset,setOffset]=useState(0),[search,setSearch]=useState(""),[status,setStatus]=useState("tous");
+ const [selected,setSelected]=useState<number|null>(null),[reference,setReference]=useState("");
+ const [form,setForm]=useState({id:"",amount:"",note:""}),[feedback,setFeedback]=useState("");
+ useEffect(()=>{setSelected(null);setReference("");setForm({id:"",amount:"",note:""});setFeedback("");setOffset(0);setSearch("");},[token]);
+ const wallets=useScopedRead(allowed,"wallet:"+offset,signal=>utils.client.wallet.adminAllWallets.query({limit:50,offset},{signal}));
+ const payouts=useScopedRead(allowed,"payouts:"+status,signal=>utils.client.wallet.adminAllPayouts.query({limit:100,status:status==="tous"?undefined:status as keyof typeof statuses & ("demande"|"en_cours"|"paye"|"echoue"|"annule")},{signal}));
+ const update=trpc.wallet.adminUpdatePayoutStatus.useMutation(),credit=trpc.wallet.adminCreditWallet.useMutation();
+ const filter=(...x:unknown[])=>x.join(" ").toLowerCase().includes(search.toLowerCase().trim());
+ const selectedWallet=wallets.data?.wallets.find(w=>w.userId===Number(form.id)&&w.ownerType==="user");
+ const ready=allowed&&token===getToken();
+ const mutateStatus=(id:number,next:"en_cours"|"paye"|"annule")=>{
+  if(!ready||update.isPending||(next==="paye"&&reference.trim().length<5))return;
+  const credential=token;
+  update.mutate({payoutId:id,status:next,...(next==="paye"?{transferReference:reference.trim()}:{})},{onSuccess:()=>{if(credential!==getToken())return;setSelected(null);setReference("");setFeedback("Statut enregistré. Aucun transfert bancaire n’a été initié depuis cet écran.");payouts.refetch();wallets.refetch();},onError:e=>{if(credential===getToken())setFeedback(e.message);}});
+ };
+ const scopedRows=wallets.data?.wallets.filter(w=>filter(w.id,w.ownerType,w.userId,w.supplierProfileId,w.carrierCode,w.currency));
+ const sums=scopedRows?.reduce<Record<string,{available:number;pending:number;paid:number}>>((a,w)=>{const entry=a[w.currency]??={available:0,pending:0,paid:0};entry.available+=Number(w.soldeDisponible);entry.pending+=Number(w.soldeAttente);entry.paid+=Number(w.totalVire);return a;},{});
+ function addCredit(){
+  if(!ready||credit.isPending||!selectedWallet||!Number.isFinite(Number(form.amount))||Number(form.amount)<=0||form.note.trim().length<5)return;
+  if(!window.confirm("Confirmer l’ajustement du registre "+form.amount+" "+selectedWallet.currency+" du compte #"+form.id+" ? Cette opération ne transfère aucun fonds bancaire."))return;
+  const credential=token;credit.mutate({userId:Number(form.id),montant:Number(form.amount),description:form.note.trim()},{onSuccess:()=>{if(credential===getToken()){setForm({id:"",amount:"",note:""});setFeedback("Ajustement du registre enregistré.");wallets.refetch();}},onError:e=>{if(credential===getToken())setFeedback(e.message);}});
+ }
+ return <main className="min-h-screen bg-[#f4f3ef] pb-24"><header className="bg-[#102638] text-white px-4 py-6"><Link to="/comptabilite" className="underline text-sm">Comptabilité interne</Link><h1 className="mt-2 text-2xl font-black">Portefeuilles et virements</h1><p className="text-sm text-slate-200 mt-2">Registre des soldes et des demandes, sans transfert automatique.</p></header><div className="max-w-6xl mx-auto p-3 space-y-3">{isSessionLoading?<p>Vérification…</p>:!allowed?<p role="alert">Accès comptable autorisé requis.</p>:<>
+ <div className="flex flex-wrap gap-2">{([["wallets","Portefeuilles"],["payouts","Demandes de virement"],["credit","Ajustement du registre"]] as const).map(([v,l])=><button key={v} onClick={()=>setTab(v)} aria-pressed={tab===v} className={"rounded-xl px-3 py-2 text-sm font-bold "+(tab===v?"bg-[#12334d] text-white":"bg-white border")}>{l}</button>)}</div>
+ <button className="text-sm underline font-bold text-sky-800" onClick={()=>{wallets.refetch();payouts.refetch();}}>Actualiser</button>
+ <input aria-label="Rechercher un portefeuille" placeholder="Identifiant, titulaire, devise…" className="block rounded-xl border bg-white w-full p-3 text-sm" value={search} onChange={e=>setSearch(e.target.value)}/>
+ {feedback&&<p role="status" className="rounded-xl bg-white border p-3 text-sm">{feedback}</p>}
+ {tab==="wallets"&&<>{wallets.isLoading?<p>Chargement…</p>:wallets.isError?<p role="alert">Registre indisponible.</p>:<>
+ <p className="text-xs text-slate-600">{wallets.data?.total??"—"} portefeuilles enregistrés ; les montants ci-dessous concernent cette page et cette recherche, séparés par devise.</p>
+ <div className="grid md:grid-cols-2 gap-2">{Object.entries(sums??{}).map(([currency,s])=><div key={currency} className="p-3 rounded-xl bg-white border text-sm"><strong>{currency}</strong><p>Disponible {val(s.available)} · En attente {val(s.pending)} · Viré enregistré {val(s.paid)}</p></div>)}</div>
+ {scopedRows?.map(w=><article key={w.id} className="rounded-xl bg-white border p-3 text-sm"><strong>Portefeuille #{w.id} · {w.ownerType}</strong><p>{w.ownerType==="user"?"Compte #"+w.userId:w.ownerType==="supplier"?"Fournisseur #"+w.supplierProfileId:w.ownerType==="carrier"?"Transporteur "+w.carrierCode:"Plateforme"}</p><p>Disponible {val(w.soldeDisponible)} {w.currency} · Bloqué {val(w.soldeBloque)} {w.currency}</p></article>)}
+ {!scopedRows?.length&&<p>Aucun portefeuille correspondant.</p>}<div className="flex gap-2"><button disabled={offset===0} className="rounded-lg border bg-white p-2 text-sm" onClick={()=>setOffset(x=>Math.max(0,x-50))}>Précédent</button><button disabled={offset+50>=(wallets.data?.total??0)} className="rounded-lg border bg-white p-2 text-sm" onClick={()=>setOffset(x=>x+50)}>Suivant</button></div>
+ </>}</>}
+ {tab==="payouts"&&<><select aria-label="Statut du virement" className="rounded-xl border p-2 bg-white text-sm" value={status} onChange={e=>setStatus(e.target.value)}><option value="tous">Dernières demandes</option>{Object.entries(statuses).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>{payouts.isLoading?<p>Chargement…</p>:payouts.isError?<p role="alert">Demandes indisponibles.</p>:payouts.data?.filter(p=>filter(p.id,p.userId,p.walletId,p.currency)).map(p=><article key={p.id} className="rounded-xl border bg-white p-3 text-sm"><strong>Demande #{p.id} · Compte #{p.userId}</strong><p>{val(p.montant)} {p.currency} · {statuses[p.status]} · {new Date(p.createdAt).toLocaleDateString("fr-FR")}</p>{p.note&&<p>{p.note}</p>}{["demande","en_cours"].includes(p.status)&&!p.stripePayoutId&&<><button className="text-sm font-bold underline text-sky-800 mt-2" onClick={()=>{setSelected(selected===p.id?null:p.id);setReference("");}}>Suivre le dossier</button>{selected===p.id&&<div className="mt-2 rounded-lg bg-slate-50 p-3 space-y-2"><p className="text-xs">Ce suivi n’envoie aucun argent. Inscrivez la référence d’un virement bancaire effectivement exécuté. Une annulation n’opère pas de remboursement automatique.</p>{p.status==="demande"&&<button disabled={update.isPending} className="block underline text-sm" onClick={()=>mutateStatus(p.id,"en_cours")}>Enregistrer le traitement</button>}<label className="block text-xs font-bold">Référence bancaire externe<input className="block p-2 bg-white border rounded-lg w-full" value={reference} onChange={e=>setReference(e.target.value)}/></label><button disabled={reference.trim().length<5||update.isPending} className="block rounded-xl bg-[#12334d] text-white px-3 py-2 text-sm font-bold disabled:opacity-50" onClick={()=>{if(window.confirm("Confirmer que le virement bancaire a réellement été exécuté ?"))mutateStatus(p.id,"paye");}}>Enregistrer un virement déjà exécuté</button><button className="text-sm text-red-700 underline" disabled={update.isPending} onClick={()=>{if(window.confirm("Clôturer la demande sans remboursement automatique ?"))mutateStatus(p.id,"annule");}}>Clôturer / annuler la demande</button></div>}</>}</article>)}{payouts.data?.length===0&&<p>Aucune demande enregistrée.</p>}</>}
+ {tab==="credit"&&<section className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-bold">Ajustement manuel d’un portefeuille existant</h2><p className="text-xs text-slate-600">Enregistrer une correction justifiée du registre, dans la devise du compte. Aucun transfert externe.</p><label className="block text-sm">Compte de cette page<select className="block rounded-xl border p-2 w-full bg-white" value={form.id} onChange={e=>setForm(f=>({...f,id:e.target.value}))}><option value="">Choisir un portefeuille utilisateur</option>{scopedRows?.filter(w=>w.ownerType==="user"&&w.userId!==null).map(w=><option key={w.id} value={w.userId!}>Compte #{w.userId} · {w.currency}</option>)}</select></label><label className="block text-sm">Montant {selectedWallet?.currency??""}<input type="number" step=".01" min=".01" className="block rounded-xl border p-2 w-full" value={form.amount} onChange={e=>setForm(f=>({...f,amount:e.target.value}))}/></label><label className="block text-sm">Motif ou référence justificative<input className="block rounded-xl border p-2 w-full" value={form.note} onChange={e=>setForm(f=>({...f,note:e.target.value}))}/></label><button disabled={!selectedWallet||Number(form.amount)<=0||form.note.trim().length<5||credit.isPending} className="rounded-xl bg-[#12334d] px-4 py-3 text-white font-bold text-sm disabled:opacity-50" onClick={addCredit}>Vérifier et confirmer l’ajustement</button></section>}
+ </>}</div></main>;
 }

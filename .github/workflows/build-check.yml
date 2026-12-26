@@ -77,6 +77,19 @@ jobs:
           node scripts/test-seo-nearby-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
+          node scripts/test-encheres-portal-browser.mjs
+          node scripts/test-auction-service-authorization.mjs
+          node scripts/test-order-portal-browser.mjs
+          node scripts/test-order-portal-service.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-browser.mjs
+          node --import tsx --test shared/__tests__/achat-catalogue.test.ts scripts/test-auction-access.ts scripts/test-order-portal-access.ts client/src/lib/accountHub.test.ts
+          node --import tsx server/routers/__tests__/account-operations-permissions.test.ts
+          node --import tsx server/routers/__tests__/wallet-manual-transfer-guard.test.ts
+          node --import tsx server/routers/__tests__/favoris-projection.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-depot-responsive-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-annonce-assistee-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-domain-selector-browser.mjs
@@ -123,6 +136,16 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_boost_settlement'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_boost_settlement npm run db:migrate
           BOOST_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_boost_settlement node --import tsx --test server/routers/__tests__/boost-settlement.integration.test.ts
+      - name: Enchères — catalogue et qualification sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_auction_operations'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npx tsx server/auction-engine/__tests__/auction-engine.test.ts
+      - name: Portefeuille — référence externe et concurrence sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_wallet_operations'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations node --import tsx server/routers/__tests__/wallet-manual-transfer.integration.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
         run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
       - name: Vérifier la file de livraison sur base jetable

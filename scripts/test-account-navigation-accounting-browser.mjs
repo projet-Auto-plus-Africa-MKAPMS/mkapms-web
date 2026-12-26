@@ -46,8 +46,12 @@ try{
  if(!process.env.QA_ROLE||process.env.QA_ROLE==="user"){
  const u=await setup("user");
  await u.page.goto(base+"/compte?tab=publicites",{waitUntil:"domcontentloaded"});
- await u.page.getByText("Annonce publiée fixture",{exact:true}).waitFor({timeout:30000});
+ const hub=u.page.getByTestId("account-hub");
+ await hub.getByRole("button",{name:"Retour",exact:true}).filter({visible:true}).waitFor({timeout:30000});
  assert.equal(await u.page.getByText("Consulter les demandes publicitaires",{exact:false}).count(),0);
+ await hub.getByRole("button",{name:"Retour",exact:true}).filter({visible:true}).click();
+ await hub.getByRole("button",{name:"Mes annonces",exact:true}).click();
+ await u.page.getByText("Annonce publiée fixture",{exact:true}).waitFor({timeout:30000});
  await u.page.goto(base+"/comptabilite?tab=rapprochements",{waitUntil:"domcontentloaded"});
  await u.page.getByText("Cet espace est réservé aux comptes professionnels ou aux équipes MKA.P-MS.",{exact:true}).waitFor();
  assert.equal(calls.filter(([r,m])=>r==="user"&&m.startsWith("accountingInternal.")).length,0);

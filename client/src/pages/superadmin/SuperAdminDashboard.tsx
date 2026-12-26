@@ -31,7 +31,10 @@ const SECTIONS = [
     { label: "Fournisseurs", icon: Truck, to: "/superadmin/fournisseurs", desc: "Créer, vérifier et activer un fournisseur (véhicule sur commande, dépôt manuel)" },
     { label: "Plan Maître Fournisseurs", icon: Truck, to: "/superadmin/plan-maitre-fournisseurs", desc: "Fournisseurs, véhicules, pièces, logistique, versements, documents" },
     { label: "Prospection partenaires", icon: Globe, to: "/superadmin/prospection-partenaires", desc: "Contacts approchés (fournisseurs, transporteurs, logisticiens, boutique) — avant candidature ou fiche fournisseur" },
-    { label: "Finance", icon: Euro, to: "/superadmin/admin-paiements", desc: "Paiements, commissions, CA" },
+    { label: "Finance", icon: Euro, to: "/superadmin/admin-paiements", desc: "Paiements enregistrés et tarifs" },
+    { label: "Abonnements", icon: FileText, to: "/comptabilite/abonnements", desc: "Dossiers et facturation réels" },
+    { label: "Portefeuilles", icon: Euro, to: "/comptabilite/wallets", desc: "Soldes par devise et demandes de virement" },
+    { label: "Administration générale", icon: Shield, to: "/superadmin/admin-general", desc: "Files de validation réelles" },
     { label: "Publicité", icon: Megaphone, to: "/admin#demandes-publicitaires", desc: "Demandes réellement enregistrées" },
     { label: "Connecteur Google Business", icon: MapPin, to: "/superadmin/admin-google-business", desc: "Établissements, vérification, relevés d'avis" },
     { label: "Campagnes e-mail", icon: Mail, to: "/superadmin/campagnes-email", desc: "Lettre d'information : audience consentante, composition, envoi confirmé" },
@@ -60,7 +63,7 @@ export default function SuperAdminDashboard() {
         <div key={sec.title} className="px-4 mb-4">
           <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-2">{sec.title}</h2>
           <div className="space-y-1.5">
-            {sec.items.filter(m=>direction||!["/comptabilite","/admin#demandes-publicitaires"].includes(m.to)).map(m => { const Icon = m.icon; return (
+            {sec.items.filter(m=>direction||!["/comptabilite","/admin#demandes-publicitaires","/superadmin/admin-paiements","/comptabilite/abonnements","/comptabilite/wallets","/superadmin/admin-employes","/superadmin/campagnes-email"].includes(m.to)).map(m => { const Icon = m.icon; return (
               <Link key={m.label} to={m.to} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 active:scale-[0.99] shadow-sm">
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4AF37]/10"><Icon size={16} className="text-[#D4AF37]" /></div>
                 <div className="flex-1"><p className="text-sm font-semibold text-[#111]">{m.label}</p><p className="text-[10px] text-[#6B7280]">{m.desc}</p></div>

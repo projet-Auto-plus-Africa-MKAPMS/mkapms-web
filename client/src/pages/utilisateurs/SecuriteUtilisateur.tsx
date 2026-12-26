@@ -1,137 +1,53 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, Shield, Lock, Smartphone, Monitor, Check } from "lucide-react";
-import { trpc } from "../../lib/trpc";
+import {useState,useEffect} from "react";
+import {Link,useSearchParams} from "react-router-dom";
+import {ChevronLeft,Shield,Lock,Smartphone,Monitor} from "lucide-react";
+import {trpc} from "../../lib/trpc";
+import {getToken,useAuth} from "../../lib/auth";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
 
-/* ══════════════════════════════════════════════════════════════════════════
-   SÉCURITÉ (/utilisateurs/securite)
-   Données réelles : server/identity-os/router.ts — changePassword,
-   mfa.status/setup/enable/disable, sessions.list/revoke, audit.recent.
-   Moteur déjà entièrement construit côté serveur, jamais utilisé par un
-   écran client jusqu'ici. Aucun second système de sécurité inventé.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-export default function SecuriteUtilisateur() {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [changed, setChanged] = useState(false);
-  const changePassword = trpc.identity.changePassword.useMutation({
-    onSuccess: () => { setChanged(true); setCurrentPassword(""); setNewPassword(""); },
-  });
-
-  const mfaStatus = trpc.identity.mfa.status.useQuery();
-  const [mfaSetup, setMfaSetup] = useState<{ otpauth: string; secret: string; backupCodes: string[] } | null>(null);
-  const [mfaCode, setMfaCode] = useState("");
-  const [mfaDisablePassword, setMfaDisablePassword] = useState("");
-  const setup = trpc.identity.mfa.setup.useMutation({
-    onSuccess: (r) => {
-      if (r.otpauth && r.secret && r.backupCodes) setMfaSetup({ otpauth: r.otpauth, secret: r.secret, backupCodes: r.backupCodes });
-    },
-  });
-  const enable = trpc.identity.mfa.enable.useMutation({
-    onSuccess: () => { setMfaSetup(null); setMfaCode(""); mfaStatus.refetch(); },
-  });
-  const disable = trpc.identity.mfa.disable.useMutation({
-    onSuccess: () => { setMfaDisablePassword(""); mfaStatus.refetch(); },
-  });
-
-  const sessions = trpc.identity.sessions.list.useQuery();
-  const revoke = trpc.identity.sessions.revoke.useMutation({ onSuccess: () => sessions.refetch() });
-
-  const audit = trpc.identity.audit.recent.useQuery({ limit: 15 });
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/utilisateurs" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Mon compte</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><Shield size={20} className="text-[#D4AF37]" /> Sécurité</h1>
-        <p className="mt-1 text-sm text-white/60">Mot de passe, double authentification, sessions actives</p>
-      </div>
-
-      {/* Mot de passe */}
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-        <h3 className="text-sm font-bold text-[#111] flex items-center gap-2"><Lock size={14} /> Mot de passe</h3>
-        <input type="password" placeholder="Mot de passe actuel" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm" />
-        <input type="password" placeholder="Nouveau mot de passe (8 caractères min.)" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm" />
-        <button
-          onClick={() => { setChanged(false); changePassword.mutate({ currentPassword, newPassword }); }}
-          disabled={changePassword.isPending || currentPassword.length < 6 || newPassword.length < 8}
-          className="w-full rounded-xl bg-[#D4AF37] py-2.5 text-sm font-bold text-white disabled:opacity-50"
-        >
-          {changePassword.isPending ? "Modification…" : "Changer mon mot de passe"}
-        </button>
-        {changed && <p className="text-xs text-green-600 text-center">Mot de passe modifié.</p>}
-        {changePassword.error && <p className="text-xs text-red-600 text-center">{changePassword.error.message}</p>}
-      </div>
-
-      {/* MFA */}
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-        <h3 className="text-sm font-bold text-[#111] flex items-center gap-2"><Smartphone size={14} /> Double authentification</h3>
-        {mfaStatus.data?.activated ? (
-          <div className="space-y-2">
-            <p className="text-xs text-green-600 flex items-center gap-1"><Check size={12} /> Activée</p>
-            <input type="password" placeholder="Mot de passe actuel pour désactiver" value={mfaDisablePassword} onChange={(e) => setMfaDisablePassword(e.target.value)} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
-            <button
-              onClick={() => disable.mutate({ currentPassword: mfaDisablePassword })}
-              disabled={disable.isPending || mfaDisablePassword.length < 6}
-              className="w-full rounded-xl border-2 border-red-200 py-2.5 text-sm font-bold text-red-600 disabled:opacity-50"
-            >
-              {disable.isPending ? "Désactivation…" : "Désactiver la double authentification"}
-            </button>
-            {disable.error && <p className="text-xs text-red-600 text-center">{disable.error.message}</p>}
-          </div>
-        ) : mfaSetup ? (
-          <div className="space-y-2">
-            <p className="text-xs text-[#6B7280]">Ajoutez cette clé dans votre application d'authentification, puis saisissez le code à 6 chiffres :</p>
-            <p className="text-[10px] font-mono bg-[#F5F3EF] rounded-lg p-2 break-all">{mfaSetup.secret}</p>
-            <p className="text-[10px] text-[#6B7280]">Codes de secours (à conserver) : {mfaSetup.backupCodes.join(", ")}</p>
-            <input type="text" placeholder="Code à 6 chiffres" value={mfaCode} onChange={(e) => setMfaCode(e.target.value)} maxLength={6} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
-            <button
-              onClick={() => enable.mutate({ code: mfaCode })}
-              disabled={enable.isPending || mfaCode.length !== 6}
-              className="w-full rounded-xl bg-[#D4AF37] py-2.5 text-sm font-bold text-white disabled:opacity-50"
-            >
-              {enable.isPending ? "Activation…" : "Confirmer et activer"}
-            </button>
-            {enable.error && <p className="text-xs text-red-600 text-center">{enable.error.message}</p>}
-          </div>
-        ) : (
-          <button onClick={() => setup.mutate()} disabled={setup.isPending} className="w-full rounded-xl bg-[#111] py-2.5 text-sm font-bold text-white disabled:opacity-50">
-            {setup.isPending ? "Préparation…" : "Activer la double authentification"}
-          </button>
-        )}
-      </div>
-
-      {/* Sessions actives */}
-      <div className="px-4 mt-4">
-        <h3 className="text-sm font-bold text-[#111] flex items-center gap-2"><Monitor size={14} /> Sessions actives</h3>
-        <div className="mt-2 space-y-2">
-          {(sessions.data ?? []).map((s) => (
-            <div key={s.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-[#111]">{s.userAgent ?? "Appareil inconnu"}</p>
-                <p className="text-[10px] text-[#9CA3AF]">{s.ipAddress ?? ""} · Actif {new Date(s.lastActiveAt).toLocaleString("fr-FR")}</p>
-              </div>
-              <button onClick={() => revoke.mutate({ sessionId: s.id })} disabled={revoke.isPending} className="text-xs font-bold text-red-500 disabled:opacity-50">Déconnecter</button>
-            </div>
-          ))}
-          {!sessions.isLoading && (sessions.data ?? []).length === 0 && <p className="text-xs text-[#6B7280]">Aucune session active.</p>}
-        </div>
-      </div>
-
-      {/* Activité récente */}
-      <div className="px-4 mt-6">
-        <h3 className="text-sm font-bold text-[#111]">Activité récente</h3>
-        <div className="mt-2 space-y-1.5">
-          {(audit.data ?? []).map((a) => (
-            <div key={a.id} className="flex items-center justify-between rounded-lg bg-white border border-[#E5E7EB] px-3 py-2">
-              <span className="text-xs text-[#374151]">{a.action}</span>
-              <span className="text-[10px] text-[#9CA3AF]">{new Date(a.createdAt).toLocaleString("fr-FR")}</span>
-            </div>
-          ))}
-          {!audit.isLoading && (audit.data ?? []).length === 0 && <p className="text-xs text-[#6B7280]">Aucune activité récente.</p>}
-        </div>
-      </div>
-    </div>
-  );
+export default function SecuriteUtilisateur(){return <OwnerPage><SecurityContent/></OwnerPage>;}
+function SecurityContent(){
+ const client=trpc.useUtils().client;
+ const {token,logout}=useAuth();
+ const [params]=useSearchParams();
+ const [currentPassword,setCurrentPassword]=useState("");
+ const [newPassword,setNewPassword]=useState("");
+ const [confirm,setConfirm]=useState("");
+ const [changed,setChanged]=useState(false);
+ const changePassword=trpc.identity.changePassword.useMutation({onSuccess:()=>{if(token===getToken()){setChanged(true);setCurrentPassword("");setNewPassword("");setConfirm("");}}});
+ const mfa=useOwnerResource(signal=>client.identity.mfa.status.query(undefined,{signal}));
+ const sessions=useOwnerResource(signal=>client.identity.sessions.list.query(undefined,{signal}));
+ const audit=useOwnerResource(signal=>client.identity.audit.recent.query({limit:15},{signal}));
+ const revoke=trpc.identity.sessions.revoke.useMutation({onSuccess:()=>{if(token===getToken())sessions.refetch();}});
+ useEffect(()=>{const section=params.get("section");if(section&&["password","mfa","sessions"].includes(section)){const timer=setTimeout(()=>document.getElementById(section)?.scrollIntoView({block:"start"}),100);return()=>clearTimeout(timer);}},[params]);
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24">
+  <header className="bg-[#111] p-5 text-white"><Link to="/parametres" className="flex items-center gap-1 text-sm text-white/70"><ChevronLeft size={15}/> Paramètres</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><Shield size={20} className="text-[#D4AF37]"/> Sécurité et connexion</h1><p className="mt-1 text-sm text-white/70">Mot de passe, authentification et activité enregistrée.</p></header>
+  <main className="mx-auto max-w-3xl space-y-4 p-4">
+   <form id="password" className="scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4" onSubmit={e=>{e.preventDefault();setChanged(false);if(token===getToken()&&currentPassword.length>=6&&newPassword.length>=8&&confirm===newPassword)changePassword.mutate({currentPassword,newPassword});}}>
+    <h2 className="flex gap-2 font-bold"><Lock size={19}/> Modifier mon mot de passe</h2>
+    <label className="block text-xs font-semibold">Mot de passe actuel<input type="password" autoComplete="current-password" className="mt-1 w-full rounded-lg border p-3 text-sm" required value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)}/></label>
+    <label className="block text-xs font-semibold">Nouveau mot de passe<input type="password" autoComplete="new-password" className="mt-1 w-full rounded-lg border p-3 text-sm" required minLength={8} value={newPassword} onChange={e=>setNewPassword(e.target.value)}/></label>
+    <label className="block text-xs font-semibold">Confirmer le nouveau mot de passe<input type="password" autoComplete="new-password" className="mt-1 w-full rounded-lg border p-3 text-sm" required value={confirm} onChange={e=>setConfirm(e.target.value)}/></label>
+    {confirm&&confirm!==newPassword&&<p role="alert" className="text-xs text-red-600">Les mots de passe ne correspondent pas.</p>}
+    <button type="submit" disabled={changePassword.isPending||currentPassword.length<6||newPassword.length<8||confirm!==newPassword} className="w-full rounded-xl bg-[#102334] p-3 text-sm font-bold text-white disabled:opacity-40">{changePassword.isPending?"Modification…":"Changer mon mot de passe"}</button>
+    {changed&&<p role="status" className="text-sm font-bold text-emerald-700">Mot de passe modifié par le serveur.</p>}
+    {changePassword.error&&<p role="alert" className="text-sm text-red-700">{changePassword.error.message==="wrong_current"?"Mot de passe actuel incorrect.":changePassword.error.message==="no_password_set"?"Ce compte ne possède pas de mot de passe local.": "Modification non confirmée. Réessayez ou contactez l’assistance."}</p>}
+    <Link to="/aide?topic=securite#contact" className="block text-xs font-semibold text-sky-800 underline">Besoin d’aide pour retrouver l’accès ?</Link>
+   </form>
+   <section id="mfa" className="scroll-mt-24 space-y-2 rounded-xl border border-slate-200 bg-white p-4">
+    <h2 className="flex gap-2 font-bold"><Smartphone size={19}/> Double authentification</h2>
+    {mfa.isLoading?<p role="status" className="text-xs">Lecture du registre…</p>:mfa.error?<p role="alert" className="text-xs text-red-700">{mfa.error} <button type="button" className="underline" onClick={mfa.refetch}>Réessayer</button></p>:mfa.data&&<p className="text-sm font-bold">Registre Identity : {mfa.data.activated?"configuration enregistrée":"aucune configuration enregistrée"}</p>}
+    <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">La demande de code à la connexion principale n’est pas encore vérifiée de bout en bout. L’activation depuis cet écran n’est donc pas proposée ; une configuration existante n’est pas modifiée.</p>
+    <Link to="/aide?topic=securite&motif=question#contact" className="block text-sm font-bold text-sky-800 underline">Contacter l’équipe sécurité</Link>
+   </section>
+   <section id="sessions" className="scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
+    <h2 className="flex gap-2 font-bold"><Monitor size={19}/> Sessions et appareils</h2><p className="text-xs text-slate-600">Le registre Identity ne représente pas encore toutes les connexions de la plateforme principale. Révoquer une session dans ce registre ne garantit pas la déconnexion à distance d’un ancien jeton MAIN.</p>
+    <button type="button" onClick={()=>{if(window.confirm("Se déconnecter de cet appareil ?"))logout();}} className="rounded-lg bg-red-50 px-3 py-2 text-sm font-bold text-red-700">Se déconnecter de cet appareil</button>
+    {sessions.isLoading?<p role="status">Chargement…</p>:sessions.error?<p role="alert" className="text-xs text-red-700">{sessions.error} <button onClick={sessions.refetch} className="underline">Réessayer</button></p>:sessions.data?.length?sessions.data.map(s=><div key={s.id} className="min-w-0 rounded-lg bg-slate-50 p-3"><p className="break-all text-xs font-semibold">{s.userAgent??"Appareil non renseigné"}</p><p className="text-xs text-slate-500">{s.ipAddress??"Adresse non renseignée"} · Activité {new Date(s.lastActiveAt).toLocaleString("fr-FR")}</p><button disabled={revoke.isPending} type="button" onClick={()=>{if(token===getToken()&&window.confirm("Révoquer cette session du registre Identity ?"))revoke.mutate({sessionId:s.id});}} className="mt-2 text-xs font-bold text-red-700">Révoquer dans le registre</button></div>):<p className="text-xs text-slate-600">Aucune session enregistrée dans ce registre.</p>}
+    {revoke.error&&<p role="alert" className="text-xs text-red-700">Révocation non confirmée.</p>}
+   </section>
+   <section className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-bold">Activité du registre</h2>{audit.isLoading?<p role="status">Chargement…</p>:audit.error?<p role="alert" className="text-xs">{audit.error} <button onClick={audit.refetch} className="underline">Réessayer</button></p>:audit.data?.length?audit.data.map(a=><div key={a.id} className="mt-2 flex flex-wrap justify-between gap-2 border-b pb-2 text-xs"><span className="break-all">{a.action}</span><span>{new Date(a.createdAt).toLocaleString("fr-FR")}</span></div>):<p className="mt-2 text-xs text-slate-600">Aucune activité enregistrée dans ce registre.</p>}</section>
+  </main>
+ </div>;
 }

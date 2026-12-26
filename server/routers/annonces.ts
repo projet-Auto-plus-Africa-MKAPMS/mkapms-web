@@ -2,6 +2,7 @@ import { statutAnnonceIA, preparerAnnonceIA, demandeAnnonceIA } from "../modules
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
+import { ACHAT_CATEGORIES } from "@shared/achat-catalogue.js";
 import { proximityInputSchema } from "@shared/home-proximity.js";
 import { distanceKmSql } from "../proximity-engine/distance.js";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
@@ -118,15 +119,7 @@ async function quotaInfo(userId: number) {
 // manquants avant, bien présents dans la liste déroulante du dépôt).
 // Anciennes valeurs courtes ("suv", "coupe", "luxe"…) conservées pour ne pas
 // invalider des annonces déjà enregistrées avec ces valeurs.
-const categorieEnum = z.enum([
-  "citadine", "berline", "break", "suv", "suv / crossover", "coupe", "coupé",
-  "cabriolet", "monospace", "ludospace", "pick-up", "utilitaire", "fourgon",
-  "camion", "minibus", "camping-car", "4x4", "limousine", "luxe", "luxe / prestige",
-  "moto", "scooter", "scooter 125", "scooter 3 roues", "quad", "roadster / naked",
-  "sportive", "trail / adventure", "custom / cruiser", "touring / gt", "enduro",
-  "supermotard", "café racer", "scrambler", "trike", "électrique", "autre",
-  "engin", "machine", "tracteur", "pelleteuse", "grue", "chariot", "nacelle", "compacteur",
-]);
+const categorieEnum = z.enum(ACHAT_CATEGORIES);
 
 // Partagé entre `create` (bouton « Manuel » du portail « Véhicule sur
 // commande ») et `update` (transformation d'une annonce existante en
@@ -177,8 +170,9 @@ export const annoncesRouter = router({
         type: z.enum(["vente", "location"]).optional(),
         q: z.string().optional(),
         categorie: categorieEnum.optional(),
+        categories: z.array(categorieEnum).min(1).max(44).optional(),
         categoriesLocation: z.array(categorieEnum).min(1).max(30).optional(),
-        famille: z.enum(["auto", "moto"]).optional(),
+        famille: z.enum(["auto", "moto", "engin"]).optional(),
         vendeurType: z.enum(["particulier", "professionnel", "concession"]).optional(),
         ownership: z.enum(["client", "plateforme", "partenaire"]).optional(),
         categorieAnnonce: z.enum(["officielle", "professionnelle", "particulier"]).optional(),
@@ -223,6 +217,7 @@ export const annoncesRouter = router({
       const conds = [eq(annonces.status, "publiee")];
       if (input.type) conds.push(eq(annonces.type, input.type));
       if (input.categorie) conds.push(eq(annonces.categorie, input.categorie));
+      if (input.categories) conds.push(inArray(annonces.categorie, input.categories));
       if (input.type === "location" && input.categoriesLocation) conds.push(inArray(annonces.categorie, input.categoriesLocation));
       if (input.famille) conds.push(eq(annonces.famille, input.famille));
       if (input.vendeurType) conds.push(eq(annonces.vendeurType, input.vendeurType));

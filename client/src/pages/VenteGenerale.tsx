@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import Breadcrumb from "../components/Breadcrumb";
-import Acheter from "./Acheter";
+import Acheter, { AchatGuide } from "./Acheter";
 import {
   ChevronLeft, Search, Truck, Shield, Tag, Gavel, HardHat,
   Calculator, History, ArrowRightLeft, PlusCircle, Building2,
@@ -15,22 +15,22 @@ import {
    ══════════════════════════════════════════════════════════════════════════ */
 
 const UNIVERS = [
-  { id: "mkapms", label: "Acheter un véhicule certifié MKA.P-MS", desc: "Véhicules MKA.P-MS : contrôle qualité, historique complet, Finance+, garantie.", photo: "/categories/cover_mkapms.jpg", to: "/acheter/mkapms-officiel", badge: "MKA.P-MS Officiel", badgeColor: "bg-[#111] text-[#D4AF37] border border-[#D4AF37]", icon: Star },
-  { id: "pro", label: "Acheter un véhicule professionnel", desc: "Garages, marchands, concessionnaires. Garantie, historique, factures.", photo: "/categories/cover_pro.jpg", to: "/acheter/professionnel", badge: "Professionnel", badgeColor: "bg-blue-800 text-white border-transparent", icon: Building2 },
+  { id: "mkapms", label: "Véhicules MKA.P-MS", desc: "Annonces officielles et conditions de vente disponibles.", photo: "/categories/cover_mkapms.jpg", to: "/acheter/mkapms-officiel", badge: "MKA.P-MS Officiel", badgeColor: "bg-[#111] text-[#D4AF37] border border-[#D4AF37]", icon: Star },
+  { id: "pro", label: "Acheter un véhicule professionnel", desc: "Garages, marchands, concessionnaires.", photo: "/categories/cover_pro.jpg", to: "/acheter/professionnel", badge: "Professionnel", badgeColor: "bg-blue-800 text-white border-transparent", icon: Building2 },
   { id: "particulier", label: "Acheter un véhicule", desc: "Citadines, berlines, SUV, monospaces entre particuliers et pros.", photo: "/categories/cover_particulier.jpg", to: "/acheter/particulier", badge: "Particulier", badgeColor: "bg-[#D4AF37] text-white border-transparent", icon: Car },
   { id: "moto", label: "Acheter une moto", desc: "Scooters, 125, routières, trail, sportives, cross.", photo: "/categories/cover_moto.jpg", to: "/acheter/moto", badge: "Moto", badgeColor: "bg-red-600 text-white border-transparent", icon: Bike },
   { id: "utilitaires", label: "Acheter un utilitaire", desc: "Kangoo, Berlingo, Partner, Trafic, Master, Boxer.", photo: "/categories/cover_utilitaires.jpg", to: "/acheter/utilitaires", badge: "Utilitaires", badgeColor: "bg-orange-600 text-white border-transparent", icon: Truck },
   { id: "camions", label: "Acheter un camion", desc: "Porte-voitures, bennes, frigorifiques, poids lourds.", photo: "/categories/cover_camions.jpg", to: "/acheter/camions", badge: "Camions", badgeColor: "bg-gray-700 text-white border-transparent", icon: Truck },
   { id: "minibus", label: "Acheter un minibus", desc: "Pour groupes, familles, associations et transport collectif.", photo: "/categories/loc_cover_minibus.jpg", to: "/acheter/minibus", badge: "Minibus", badgeColor: "bg-purple-700 text-white border-transparent", icon: Truck },
-  { id: "camions-engins", label: "Engins & Machines", desc: "Chantier, TP, agricole, forestier, industriel, minier — tout ce qui roule sur terre.", photo: "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=600&h=400&fit=crop", to: "/acheter/camions-engins", badge: "Engins & Machines", badgeColor: "bg-[#1a1a2e] text-white border-transparent", icon: HardHat },
-  { id: "vtc", label: "Acheter un véhicule VTC / Taxi", desc: "Véhicules adaptés à l'activité VTC et Taxi avec revenus estimés.", photo: "/categories/cover_vtc_taxi.jpg", to: "/acheter/vtc-taxi", badge: "VTC & Taxi", badgeColor: "bg-[#111] text-[#D4AF37] border border-[#D4AF37]", icon: Shield },
+  { id: "camions-engins", label: "Engins & Machines", desc: "Chantier, TP, agricole, forestier, industriel, minier — tout ce qui roule sur terre.", photo: "/categories/engin_pelleteuse.jpg", to: "/acheter/camions-engins", badge: "Engins & Machines", badgeColor: "bg-[#1a1a2e] text-white border-transparent", icon: HardHat },
+  { id: "vtc", label: "Acheter un véhicule VTC / Taxi", desc: "Véhicules à examiner selon les exigences de votre activité.", photo: "/categories/cover_vtc_taxi.jpg", to: "/acheter/vtc-taxi", badge: "VTC & Taxi", badgeColor: "bg-[#111] text-[#D4AF37] border border-[#D4AF37]", icon: Shield },
   { id: "promo", label: "Promotions & Déstockage", desc: "Offres limitées, fins de série, déstockage, prix réduits.", photo: "/categories/cover_promo.jpg", to: "/acheter/promotions", badge: "Promo", badgeColor: "bg-green-600 text-white border-transparent", icon: Tag },
   { id: "encheres", label: "Vente aux enchères", desc: "Réservé aux professionnels validés. Lots, reprises, vente rapide.", photo: "/categories/cover_encheres.jpg", to: "/acheter/encheres", badge: "Enchères", badgeColor: "bg-purple-700 text-white border-transparent", icon: Gavel },
 ];
 
 const SERVICES = [
-  { label: "Estimation automobile", desc: "Estimez la valeur de votre véhicule en 30 secondes.", icon: Calculator, to: "/acheter/estimation" },
-  { label: "Historique véhicule", desc: "VIN ou immatriculation : km, CT, sinistres, gage.", icon: History, to: "/acheter/historique-vehicule" },
+  { label: "Estimation automobile", desc: "Consultez une fourchette de valeur indicative.", icon: Calculator, to: "/acheter/estimation" },
+  { label: "Historique véhicule", desc: "Sources disponibles selon le véhicule et le pays.", icon: History, to: "/acheter/historique-vehicule" },
   { label: "Reprise véhicule", desc: "Déposez votre véhicule, recevez une proposition.", icon: ArrowRightLeft, to: "/acheter/reprise" },
   { label: "Déposer une annonce", desc: "Vendez votre véhicule sur MKA.P-MS.", icon: PlusCircle, to: "/vendre" },
   { label: "Espace professionnels", desc: "Garages, marchands : abonnements et gestion.", icon: Building2, to: "/acheter/espace-pro" },
@@ -38,10 +38,10 @@ const SERVICES = [
 
 const FAQ_VENTE = [
   { q: "Comment acheter un véhicule sur MKA.P-MS ?", r: "Choisissez un type de vendeur, consultez les annonces et les informations disponibles sur le véhicule, puis contactez le vendeur pour connaître les modalités de transaction." },
-  { q: "Comment vérifier l'historique d'un véhicule ?", r: "Utilisez notre outil Historique Véhicule avec le VIN ou l'immatriculation. Vous obtiendrez km, CT, sinistres, gage et propriétaires." },
-  { q: "Puis-je financer mon achat ?", r: "Oui, MKA.P-MS propose Finance+ avec simulation de crédit, LOA et paiement fractionné directement dans la plateforme." },
-  { q: "Comment fonctionne la garantie ?", r: "Les véhicules professionnels et certifiés MKA.P-MS sont couverts par une garantie. Les ventes entre particuliers dépendent du vendeur." },
-  { q: "Comment vendre mon véhicule ?", r: "Déposez votre annonce gratuitement ou utilisez notre service de reprise pour une vente rapide et sécurisée." },
+  { q: "Comment vérifier l'historique d'un véhicule ?", r: "Utilisez notre outil Historique Véhicule avec le VIN ou l'immatriculation. Les résultats dépendent des bases disponibles et du pays." },
+  { q: "Puis-je financer mon achat ?", r: "Consultez les services Finance+ disponibles et leurs conditions. Une simulation ne vaut pas accord de financement." },
+  { q: "Comment fonctionne la garantie ?", r: "Consultez les garanties réellement proposées, les documents et règles applicables dans votre pays." },
+  { q: "Comment vendre mon véhicule ?", r: "Déposez votre annonce ou consultez les modalités de reprise." },
 ];
 
 const CATEGORIE_REDIRECT: Record<string, string> = {
@@ -50,17 +50,13 @@ const CATEGORIE_REDIRECT: Record<string, string> = {
   particulier: "/acheter/particulier",
 };
 
-const STATS = [
-  { val: "+120 000", label: "véhicules disponibles" },
-  { val: "4,8/5", label: "satisfaction client" },
-  { val: "100%", label: "paiement sécurisé" },
-];
+const STATS = [{val:"Vente",label:"Annonces publiées"},{val:"Recherche",label:"Pays et ville"},{val:"Services",label:"Accompagnement"}];
 
 const GARANTIES = [
-  { icon: CheckCircle2, label: "Véhicules vérifiés", desc: "Contrôle qualité sur chaque annonce certifiée" },
-  { icon: Lock, label: "Transaction sécurisée", desc: "Paiement protégé Stripe & SSL 256 bits" },
-  { icon: Zap, label: "Rapport instantané", desc: "Historique complet en quelques secondes" },
-  { icon: Award, label: "Garantie satisfait", desc: "Ou remboursé sous 14 jours" },
+  { icon: CheckCircle2, label: "Informations du véhicule", desc: "Vérifications selon le dossier" },
+  { icon: Lock, label: "Conditions de paiement", desc: "Conditions de paiement à consulter" },
+  { icon: Zap, label: "Historique disponible", desc: "Sources disponibles selon le véhicule" },
+  { icon: Award, label: "Conditions de vente", desc: "Selon vendeur et pays" },
 ];
 
 const HERO_VIDEOS = [
@@ -77,11 +73,6 @@ export default function VenteGenerale() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [heroIdx, setHeroIdx] = useState(0);
   const [heroProgress, setHeroProgress] = useState(0);
-  const [budget, setBudget] = useState("");
-  const [typeVeh, setTypeVeh] = useState("");
-  const [zone, setZone] = useState("");
-  const [q, setQ] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
   const progressRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
@@ -115,10 +106,10 @@ export default function VenteGenerale() {
     "q", "type", "categorie", "famille", "marque", "modele", "prixMin", "prixMax",
     "annee", "anneeMin", "anneeMax", "kmMin", "kmMax", "carburant", "carburants",
     "boite", "etat", "couleur", "portes", "places", "puissanceMin", "puissanceMax",
-    "ville", "codePostal", "zone", "equipements", "avecPhotos", "avecVideo",
+    "ville", "villeExacte", "pays", "groupe", "codePostal", "zone", "equipements", "avecPhotos", "avecVideo",
     "publieDepuisHeures", "cylindreeMin", "cylindreeMax", "boost", "premium",
   ].some((key) => sp.has(key));
-  if (recherche) return <Acheter key={sp.toString()} />;
+  if (recherche) return <Acheter />;
   if (cat && CATEGORIE_REDIRECT[cat]) {
     return <Navigate to={CATEGORIE_REDIRECT[cat]} replace />;
   }
@@ -163,7 +154,7 @@ export default function VenteGenerale() {
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pt-10 pb-12 gap-2">
           <h1 className="text-[26px] md:text-3xl font-black text-white leading-tight text-center">
             Acheter un véhicule<br />
-            <span className="text-[#D4AF37]">près de chez vous</span>
+            <span className="text-[#D4AF37]">sur votre marché</span>
           </h1>
           <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto text-center">
             Recherchez les annonces disponibles selon votre pays, votre ville et votre budget.
@@ -205,87 +196,7 @@ export default function VenteGenerale() {
           </div>
         </div>
 
-      {/* ═══════════════════════════════════════════════════════════════════
-          SECTION 2 — BARRE DE RECHERCHE RAPIDE
-          ═══════════════════════════════════════════════════════════════════ */}
-      <div className="mx-4 -mt-2 relative z-10 rounded-2xl bg-white border border-[#E5E7EB] p-4 shadow-md">
-        <div className="space-y-3">
-          {/* Recherche texte */}
-          <div className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] px-3 py-2.5 bg-[#FAFAF8]">
-            <Search size={14} className="text-[#6B7280] shrink-0" />
-            <input
-              type="text"
-              placeholder="Marque, modèle, référence…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              className="w-full bg-transparent text-sm text-[#111] placeholder:text-[#9CA3AF] outline-none"
-            />
-            <button onClick={() => setShowFilters(!showFilters)} aria-label="Afficher les filtres">
-              <ChevronDown size={16} className={`text-[#6B7280] transition-transform duration-200 ${showFilters ? "rotate-180" : ""}`} />
-            </button>
-          </div>
-          {/* Filtres dépliants */}
-          {showFilters && (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[10px] font-semibold text-[#6B7280] uppercase tracking-wide">Budget</label>
-                <select value={budget} onChange={(e) => setBudget(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm bg-[#FAFAF8] text-[#111] outline-none">
-                  <option value="">Tous budgets</option>
-                  <option value="5000">Moins de 5 000 €</option>
-                  <option value="10000">5 000 – 10 000 €</option>
-                  <option value="20000">10 000 – 20 000 €</option>
-                  <option value="50000">20 000 – 50 000 €</option>
-                  <option value="999999">50 000 € et +</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-semibold text-[#6B7280] uppercase tracking-wide">Type</label>
-                <select value={typeVeh} onChange={(e) => setTypeVeh(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm bg-[#FAFAF8] text-[#111] outline-none">
-                  <option value="">Tous types</option>
-                  <option value="voiture">Voiture</option>
-                  <option value="moto">Moto</option>
-                  <option value="utilitaire">Utilitaire</option>
-                  <option value="camion">Camion</option>
-                  <option value="vtc">VTC & Taxi</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="text-[10px] font-semibold text-[#6B7280] uppercase tracking-wide flex items-center gap-1"><MapPin size={10} /> Zone</label>
-              <select value={zone} onChange={(e) => setZone(e.target.value)} className="mt-1 w-full rounded-xl border border-[#E5E7EB] px-3 py-2.5 text-sm bg-[#FAFAF8] text-[#111] outline-none">
-                <option value="">Toute la France</option>
-                <option value="75">75 — Paris</option>
-                <option value="13">13 — Bouches-du-Rhône</option>
-                <option value="69">69 — Rhône (Lyon)</option>
-                <option value="31">31 — Haute-Garonne (Toulouse)</option>
-                <option value="33">33 — Gironde (Bordeaux)</option>
-                <option value="06">06 — Alpes-Maritimes (Nice)</option>
-                <option value="59">59 — Nord (Lille)</option>
-                <option value="67">67 — Bas-Rhin (Strasbourg)</option>
-                <option value="44">44 — Loire-Atlantique (Nantes)</option>
-                <option value="34">34 — Hérault (Montpellier)</option>
-              </select>
-            </div>
-          </div>
-          )}
-          {/* Bouton */}
-          <Link
-            to={(() => {
-              const params = new URLSearchParams();
-              if (q) params.set("q", q);
-              if (budget) params.set("prixMax", budget);
-              if (typeVeh) params.set("categorie", typeVeh);
-              if (zone) params.set("zone", zone);
-              const qs = params.toString();
-              return `/acheter${qs ? `?${qs}` : ""}`;
-            })()}
-            className="w-full rounded-xl bg-[#D4AF37] py-3.5 text-sm font-extrabold text-white flex items-center justify-center gap-2 active:scale-[0.98] transition shadow-md"
-          >
-            <Search size={16} /> Rechercher un véhicule
-          </Link>
-        </div>
-      </div>
+      <Acheter embedded guide={false} />
 
       {/* ═══════════════════════════════════════════════════════════════════
           SECTION 3 — UNIVERS VENTE
@@ -295,7 +206,7 @@ export default function VenteGenerale() {
         <p className="text-xs text-[#6B7280] mt-0.5 text-center">Chaque univers a ses propres véhicules, filtres et parcours.</p>
         <p className="mt-2 text-center text-xs text-[#475569]">Vous souhaitez vendre votre véhicule ? <Link to="/vendre" className="font-bold underline">Déposer une annonce de vente</Link>.</p>
 
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="mt-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 md:gap-3">
           {UNIVERS.map((u) => {
             const Icon = u.icon;
             return (
@@ -305,7 +216,7 @@ export default function VenteGenerale() {
                 className="group block rounded-2xl bg-white overflow-hidden border border-[#E5E7EB] transition hover:shadow-lg active:scale-[0.99]"
               >
                 {/* Photo */}
-                <div className="relative h-[180px] md:h-[200px] overflow-hidden">
+                <div className="relative h-[128px] md:h-[164px] overflow-hidden">
                   <img
                     src={u.photo}
                     alt={u.label}
@@ -314,18 +225,18 @@ export default function VenteGenerale() {
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
                   {/* Badge */}
-                  <span className={`absolute top-3 left-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${u.badgeColor}`}>
+                  <span className={`absolute top-2 left-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${u.badgeColor}`}>
                     <Icon size={11} /> {u.badge}
                   </span>
                   {/* Titre sur photo */}
-                  <div className="absolute bottom-3 left-3 right-3">
-                    <h3 className="text-base font-extrabold text-white drop-shadow-lg leading-tight">{u.label}</h3>
-                    <p className="text-[10px] text-white/80 mt-0.5">{u.desc}</p>
+                  <div className="absolute bottom-2 left-2 right-2">
+                    <h3 className="text-xs md:text-sm font-extrabold text-white drop-shadow-lg leading-tight">{u.label}</h3>
+                    <p className="text-[10px] text-white/90 mt-0.5 line-clamp-2">{u.desc}</p>
                   </div>
                 </div>
                 {/* Bouton */}
-                <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-sm font-bold text-[#D4AF37]">Voir les véhicules</span>
+                <div className="flex items-center justify-between px-2 py-2">
+                  <span className="text-xs font-bold text-[#886514]">Voir le catalogue</span>
                   <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37]/10">
                     <ChevronRight size={16} className="text-[#D4AF37]" />
                   </div>
@@ -368,9 +279,9 @@ export default function VenteGenerale() {
           {[
             { n: "1", title: "Choisissez votre univers", desc: "MKA.P-MS Officiel, Particulier, Pro, Moto, Utilitaire…" },
             { n: "2", title: "Trouvez votre véhicule", desc: "Filtrez par budget, type, zone et consultez les annonces." },
-            { n: "3", title: "Vérifiez l'historique", desc: "Rapport complet : km, CT, sinistres, gage, propriétaires." },
+            { n: "3", title: "Vérifiez l'historique", desc: "Consultez les données disponibles selon le pays et le dossier." },
             { n: "4", title: "Contactez le vendeur", desc: "Messagerie sécurisée directement dans MKA.P-MS." },
-            { n: "5", title: "Finalisez en toute sécurité", desc: "Finance+, LOA, crédit ou paiement fractionné disponibles." },
+            { n: "5", title: "Finalisez en toute sécurité", desc: "Consultez les conditions et options de paiement disponibles." },
           ].map((step, i, arr) => (
             <div key={step.n} className={`flex gap-3 py-3 ${i < arr.length - 1 ? "border-b border-[#F3F4F6]" : ""}`}>
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] text-sm font-black text-white">{step.n}</div>
@@ -465,17 +376,16 @@ export default function VenteGenerale() {
           <Phone size={22} className="text-[#D4AF37]" />
         </div>
         <h3 className="text-sm font-bold text-white">Besoin d'aide ?</h3>
-        <p className="text-xs text-white/60 mt-1">09 70 70 50 50 · 7j/7 de 8h à 20h</p>
+        <p className="text-xs text-white/60 mt-1">Retrouvez les moyens de contact et l’accompagnement disponibles.</p>
         <div className="mt-3 flex justify-center gap-3">
-          <a href="tel:0970705050" className="rounded-xl bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-white">
-            Appeler
-          </a>
+          <Link to="/aide" className="rounded-xl bg-[#D4AF37] px-5 py-2.5 text-xs font-bold text-[#111]">Centre d’aide</Link>
           <Link to="/messagerie" className="rounded-xl bg-white/10 border border-white/20 px-5 py-2.5 text-xs font-bold text-white">
             Messagerie
           </Link>
         </div>
       </div>
 
+      <div className="px-4"><AchatGuide /></div>
     </div>
   );
 }

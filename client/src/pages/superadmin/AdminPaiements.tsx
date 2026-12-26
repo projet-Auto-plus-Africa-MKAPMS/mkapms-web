@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Euro, ArrowDown, AlertCircle, ChevronDown, Check, Clock, ShieldCheck, X, RotateCcw } from "lucide-react";
-import { DocumentView, buildFactureData } from "../../components/DocumentPDF";
+import { useAuth } from "../../lib/auth";
+import { useScopedRead } from "../../lib/useScopedRead";
+import { isDirection } from "@shared/roles";
 import { trpc } from "../../lib/trpc";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@server/router.js";
@@ -33,45 +35,48 @@ function reference(p: Paiement) {
 export default function AdminPaiements() {
   const [expanded, setExpanded] = useState<number | null>(null);
   const [filter, setFilter] = useState<"tous" | "paid" | "failed" | "refunded" | "pending">("tous");
-  const [viewFacture, setViewFacture] = useState<Paiement | null>(null);
+  const {user,token,isSessionLoading}=useAuth();
+  const allowed=isDirection(user?.role),pdg=user?.role==="super_admin";
   const [selectedPaiement, setSelectedPaiement] = useState<Paiement | null>(null);
   const [showAudit, setShowAudit] = useState(false);
-  const audit = trpc.paymentEngine.audit.useQuery(undefined, { enabled: showAudit });
+  const audit = trpc.paymentEngine.audit.useQuery(undefined, { enabled: pdg&&showAudit });
   const [showRegistry, setShowRegistry] = useState(false);
   const [registrySearch,setRegistrySearch]=useState("");
-  const products = trpc.paymentEngine.productsAll.useQuery(undefined, { enabled: showRegistry });
+  const products = trpc.paymentEngine.productsAll.useQuery(undefined, { enabled: pdg&&showRegistry });
   const utils = trpc.useUtils();
   const seedProducts = trpc.paymentEngine.seedProducts.useMutation({
     onSuccess: () => utils.paymentEngine.productsAll.invalidate(),
   });
 
-  const statsQ = trpc.admin.paymentsStats.useQuery();
-  const listQ = trpc.admin.paymentsList.useQuery({ limit: 100, status: filter === "tous" ? undefined : filter });
+  const statsQ=useScopedRead(allowed,"payment-stats",signal=>utils.client.admin.paymentsStats.query(undefined,{signal}));
+  const listQ=useScopedRead(allowed,"payment-list:"+filter,signal=>utils.client.admin.paymentsList.query({limit:100,status:filter==="tous"?undefined:filter},{signal}));
   const relancer = trpc.admin.relancerPaiement.useMutation({
     onSuccess: () => { setActionDone("Notification envoyée au client"); setTimeout(() => setActionDone(null), 2500); },
     onError: (e) => alert(e.message),
   });
   const [actionDone, setActionDone] = useState<string | null>(null);
 
+  useEffect(()=>{setExpanded(null);setSelectedPaiement(null);setShowAudit(false);setShowRegistry(false);setActionDone(null);},[token]);
   const paiements = listQ.data ?? [];
+  if(!allowed)return <main className="p-4">{isSessionLoading?"Vérification…":"Accès Direction requis."}</main>;
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <Link to="/superadmin" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Super Admin</Link>
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Euro size={20} className="text-[#D4AF37]" /> Gestion paiements</h1>
-        <button
+        {pdg&&<button
           onClick={() => setShowAudit(true)}
           className="mt-3 w-full rounded-lg bg-white/10 py-2 text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98]"
         >
           <ShieldCheck size={14} className="text-[#D4AF37]" /> Audit du Payment OS (couverture réelle)
-        </button>
-        <button
+        </button>}
+        {pdg&&<button
           onClick={() => setShowRegistry(true)}
           className="mt-2 w-full rounded-lg bg-white/10 py-2 text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98]"
         >
           <Euro size={14} className="text-[#D4AF37]" /> Registre produits & tarifs (prix serveur)
-        </button>
+        </button>}
       </div>
 
       {actionDone && (
@@ -80,7 +85,7 @@ export default function AdminPaiements() {
         </div>
       )}
 
-      {showRegistry && (
+      {pdg && showRegistry && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60" onClick={() => setShowRegistry(false)}>
           <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
@@ -128,7 +133,7 @@ export default function AdminPaiements() {
         </div>
       )}
 
-      {showAudit && (
+      {pdg && showAudit && (
         <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60" onClick={() => setShowAudit(false)}>
           <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-t-3xl bg-white p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
@@ -193,8 +198,8 @@ export default function AdminPaiements() {
       {/* Stats grille */}
       <div className="px-4 mt-4 grid grid-cols-2 gap-2">
         {[
-          { id: "paid" as const, l: "CA du jour", v: statsQ.data ? `${Number(statsQ.data.caJourEur).toLocaleString("fr-FR")} EUR` : "—", icon: ArrowDown, c: "text-green-500", bg: "bg-green-50" },
-          { id: "paid" as const, l: "CA du mois", v: statsQ.data ? `${Number(statsQ.data.caMoisEur).toLocaleString("fr-FR")} EUR` : "—", icon: Euro, c: "text-[#D4AF37]", bg: "bg-[#D4AF37]/10" },
+          { id: "paid" as const, l: "Paiements EUR du jour", v: statsQ.data ? `${Number(statsQ.data.caJourEur).toLocaleString("fr-FR")} EUR` : "—", icon: ArrowDown, c: "text-green-500", bg: "bg-green-50" },
+          { id: "paid" as const, l: "Paiements EUR du mois", v: statsQ.data ? `${Number(statsQ.data.caMoisEur).toLocaleString("fr-FR")} EUR` : "—", icon: Euro, c: "text-[#D4AF37]", bg: "bg-[#D4AF37]/10" },
           { id: "failed" as const, l: "Échoués", v: statsQ.data ? String(statsQ.data.echoues) : "—", icon: AlertCircle, c: "text-red-500", bg: "bg-red-50" },
           { id: "pending" as const, l: "En attente", v: statsQ.data ? String(statsQ.data.enAttente) : "—", icon: Clock, c: "text-amber-500", bg: "bg-amber-50" },
         ].map((s, i) => {
@@ -220,7 +225,8 @@ export default function AdminPaiements() {
       {/* Liste paiements */}
       <div className="px-4 mt-3 space-y-2">
         {listQ.isLoading && <p className="text-center text-xs text-[#9CA3AF] py-8">Chargement…</p>}
-        {!listQ.isLoading && paiements.length === 0 && <p className="text-center text-xs text-[#9CA3AF] py-8">Aucun paiement trouvé.</p>}
+        {listQ.isError&&<p role="alert" className="p-3 text-red-700 text-sm">Paiements momentanément indisponibles.</p>}
+        {!listQ.isLoading && !listQ.isError && paiements.length === 0 && <p className="text-center text-xs text-[#9CA3AF] py-8">Aucun paiement trouvé.</p>}
         {paiements.map((p) => {
           const isExp = expanded === p.id;
           return (
@@ -253,7 +259,7 @@ export default function AdminPaiements() {
                         <RotateCcw size={10} /> Relancer
                       </button>
                     )}
-                    {(p.status === "paid" || p.status === "refunded") && <button onClick={() => setViewFacture(p)} className="flex-1 rounded-lg bg-[#111] py-1.5 text-[9px] font-bold text-[#D4AF37] active:scale-[0.97]">Facture</button>}
+                    {(p.status === "paid" || p.status === "refunded") && <Link to="/comptabilite/facturation" className="flex-1 rounded-lg bg-[#111] py-1.5 text-center text-xs font-bold text-[#D4AF37]">Pièces comptables</Link>}
                   </div>
                 </div>
               )}
@@ -261,22 +267,7 @@ export default function AdminPaiements() {
           );
         })}
       </div>
-      {viewFacture && (
-        <DocumentView
-          doc={buildFactureData({
-            ref: reference(viewFacture),
-            objet: viewFacture.type,
-            client: viewFacture.clientName || viewFacture.clientEmail || `Utilisateur #${viewFacture.userId}`,
-            montant: `${viewFacture.amount} ${viewFacture.currency}`,
-            date: new Date(viewFacture.createdAt).toLocaleString("fr-FR"),
-            statut: viewFacture.status === "paid" ? "Payé" : viewFacture.status === "refunded" ? "Remboursé" : viewFacture.status,
-            type: "Paiement",
-          })}
-          onClose={() => setViewFacture(null)}
-        />
-      )}
-
-      {selectedPaiement && (
+      {allowed && selectedPaiement && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-4" onClick={() => setSelectedPaiement(null)}>
           <div className="w-full max-w-sm rounded-t-3xl bg-white p-6 animate-in slide-in-from-bottom" onClick={(e) => e.stopPropagation()}>
             <div className="w-12 h-1 bg-slate-200 rounded-full mx-auto mb-4" />
@@ -318,7 +309,7 @@ export default function AdminPaiements() {
             <div className="flex gap-3">
               <button onClick={() => setSelectedPaiement(null)} className="flex-1 rounded-xl border border-[#E5E7EB] py-3 text-xs font-bold text-[#6B7280]">Fermer</button>
               {(selectedPaiement.status === "paid" || selectedPaiement.status === "refunded") && (
-                <button onClick={() => { setViewFacture(selectedPaiement); setSelectedPaiement(null); }} className="flex-1 rounded-xl bg-[#111] py-3 text-xs font-bold text-[#D4AF37]">Voir la facture</button>
+                <Link to="/comptabilite/facturation" className="flex-1 rounded-xl bg-[#111] py-3 text-xs text-center font-bold text-[#D4AF37]">Consulter les pièces comptables</Link>
               )}
             </div>
           </div>

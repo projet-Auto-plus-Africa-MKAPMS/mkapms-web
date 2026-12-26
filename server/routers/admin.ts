@@ -4,7 +4,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { desc, eq, ne, sql, and } from "drizzle-orm";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
-import { POSITIONS_ATTRIBUABLES, isPositionExterne } from "@shared/roles.js";
+import { POSITIONS_ATTRIBUABLES, isPositionExterne, isDirection } from "@shared/roles.js";
 import { randomBytes } from "node:crypto";
 import { db } from "../db.js";
 import { hashPassword } from "../auth.js";
@@ -53,7 +53,7 @@ function assertPeutModererCible(actorRole: string, target: { role: string; accou
 
 // Back-office (§10)
 export const adminRouter = router({
-  stats: adminProcedure.query(async () => {
+  stats: adminProcedure.query(async ({ctx}) => {
     const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(ne(users.status, "deleted"));
     const [a] = await db.select({ c: sql<number>`count(*)::int` }).from(annonces);
     const [g] = await db.select({ c: sql<number>`count(*)::int` }).from(garagesPublics);
@@ -62,12 +62,12 @@ export const adminRouter = router({
     const [d] = await db.select({ c: sql<number>`count(*)::int` }).from(devisGarageRequests);
     return {
       users: u.c, annonces: a.c, garages: g.c,
-      subscriptions: s.c, payments: p.c, devis: d.c,
+      subscriptions: isDirection(ctx.user.role)?s.c:null, payments: isDirection(ctx.user.role)?p.c:null, devis: d.c,
     };
   }),
 
   // Parties 13 & 16 — Centre de commandement PDG : tout en un écran.
-  dashboard: adminProcedure.query(async () => {
+  dashboard: directionProcedure.query(async () => {
     const startDay = new Date(); startDay.setHours(0, 0, 0, 0);
     const startWeek = new Date(); startWeek.setDate(startWeek.getDate() - 7);
     const startMonth = new Date(); startMonth.setDate(1); startMonth.setHours(0, 0, 0, 0);
@@ -76,7 +76,7 @@ export const adminRouter = router({
 
     const sumPaid = async (from: Date) => {
       const [r] = await db.select({ v: dsql<number>`coalesce(sum(${payments.amount}),0)` })
-        .from(payments).where(dsql`${payments.status} = 'paid' and ${payments.createdAt} >= ${from}`);
+        .from(payments).where(dsql`${payments.status} = 'paid' and ${payments.currency} = 'EUR' and ${payments.createdAt} >= ${from}`);
       return num(r?.v);
     };
     const countUsersSince = async (from: Date, type: string) => {
@@ -92,9 +92,9 @@ export const adminRouter = router({
 
     // Commissions estimées (abonnements ≈ revenu plateforme) + remboursements.
     const [commission] = await db.select({ v: dsql<number>`coalesce(sum(${payments.amount}),0)` })
-      .from(payments).where(dsql`${payments.status} = 'paid' and ${payments.type} = 'pro_subscription' and ${payments.createdAt} >= ${startMonth}`);
+      .from(payments).where(dsql`${payments.status} = 'paid' and ${payments.currency} = 'EUR' and ${payments.type} = 'pro_subscription' and ${payments.createdAt} >= ${startMonth}`);
     const [refunded] = await db.select({ v: dsql<number>`coalesce(sum(${payments.amount}),0)` })
-      .from(payments).where(dsql`${payments.status} = 'refunded' and ${payments.createdAt} >= ${startMonth}`);
+      .from(payments).where(dsql`${payments.status} = 'refunded' and ${payments.currency} = 'EUR' and ${payments.createdAt} >= ${startMonth}`);
 
     const [pPending] = await db.select({ c: dsql<number>`count(*)::int` })
       .from(payments).where(eq(payments.status, "pending"));
@@ -120,7 +120,8 @@ export const adminRouter = router({
       caJour, caSemaine, caMois, caAnnee,
       commissionsMois: num(commission?.v),
       remboursementsMois: num(refunded?.v),
-      beneficeEstime: caMois - num(refunded?.v),
+      // Gross payment records do not establish profit; legacy field is no longer a financial estimate.
+      beneficeEstime: null,
       paiementsEnAttente: num(pPending?.c),
       paiementsEchoues: num(pFailed?.c),
       abonnementsActifs: num(subsActive?.c),
@@ -143,7 +144,7 @@ export const adminRouter = router({
     // Vente
     const [annTotal] = await db.select({ c: dsql<number>`count(*)::int` }).from(annonces);
     const [annSold] = await db.select({ c: dsql<number>`count(*)::int` }).from(annonces).where(eq(annonces.status, "vendue"));
-    const [annAvg] = await db.select({ v: dsql<number>`coalesce(avg(${annonces.prix}),0)` }).from(annonces).where(dsql`${annonces.prix} > 0`);
+    const [annAvg] = await db.select({ v: dsql<number>`coalesce(avg(${annonces.prix}),0)` }).from(annonces).where(dsql`${annonces.prix} > 0 AND ${annonces.devise} = 'EUR'`);
     const [delaiVente] = await db.select({ v: dsql<number>`coalesce(avg(extract(epoch from (${annonces.updatedAt} - ${annonces.createdAt}))/86400),0)` }).from(annonces).where(eq(annonces.status, "vendue"));
 
     // Garage / Devis
@@ -196,6 +197,7 @@ export const adminRouter = router({
         limit: z.number().default(50),
         offset: z.number().default(0),
         search: z.string().trim().min(1).optional(),
+        professionalOnly: z.boolean().optional(),
         status: z.enum(["active", "suspended", "deleted"]).optional(),
       }),
     )
@@ -205,6 +207,7 @@ export const adminRouter = router({
         const q = `%${input.search.toLowerCase()}%`;
         conds.push(dsql`(lower(${users.name}) like ${q} or lower(${users.email}) like ${q})`);
       }
+      if(input.professionalOnly) conds.push(dsql`(${users.accountType} = 'professionnel' OR ${users.role} IN ('pro','garage','society'))`);
       // Un compte supprimé n'est plus qu'un numéro qui tient les factures : il n'a rien à faire dans la liste.
       conds.push(input.status ? eq(users.status, input.status) : ne(users.status, "deleted"));
       const where = and(...conds);
@@ -354,7 +357,7 @@ export const adminRouter = router({
     .mutation(async ({ ctx, input }) => deciderKyc(ctx.user.uid, input)),
 
   // Suivi des paiements (§3.2)
-  paymentsList: adminProcedure
+  paymentsList: directionProcedure
     .input(
       z.object({
         limit: z.number().default(50),
@@ -383,7 +386,7 @@ export const adminRouter = router({
         .limit(input.limit);
     }),
 
-  paymentsStats: adminProcedure.query(async () => {
+  paymentsStats: directionProcedure.query(async () => {
     const debutJour = new Date();
     debutJour.setHours(0, 0, 0, 0);
     const debutMois = new Date();
@@ -410,7 +413,7 @@ export const adminRouter = router({
   // jamais une nouvelle session Stripe recréée à partir d'un identifiant
   // deviné : l'audit externe a signalé le risque de réutiliser des
   // identifiants de paiement de démonstration pour une relance.
-  relancerPaiement: adminProcedure
+  relancerPaiement: directionProcedure
     .input(z.object({ paymentId: z.number() }))
     .mutation(async ({ ctx, input }) => {
       const [p] = await db

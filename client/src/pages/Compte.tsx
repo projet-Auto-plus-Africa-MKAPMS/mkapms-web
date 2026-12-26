@@ -2,27 +2,29 @@ import { usePrivateSubscriptions } from "../lib/privateSubscriptions";
 import { getPlan } from "@shared/plans";
 import { planHref } from "@shared/plan-navigation";
 import { useState, useRef, useEffect } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { getAnnonceUrl } from "../lib/annonceUrl";
+import { getAnnonceUrl, getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import { Camera, CheckCircle2, Pencil, Trash2, X, RefreshCw, Clock, ChevronDown, ChevronLeft, LogOut, User as UserIcon, Bell, Grid3x3, Megaphone, FileText, Search as SearchIcon, CalendarCheck, Crown, FolderLock, HelpCircle, Plus, Car, Bike, Truck, Bus, KeyRound, Settings, Wallet, Star, Info, Download, RefreshCcw, Bot } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken, useAuth } from "../lib/auth";
 import { usePrivateRewards } from "../lib/privateRewards";
 import { useCurrency } from "../lib/currency";
 import { isAdmin, isPro, ROLE_LABELS } from "@shared/roles";
 import type { UserRole } from "@shared/roles";
-import { canAccessModule, canAccessServicePath } from "@shared/permissions";
-import { routeForSession } from "../lib/accountRoute";
+import { accountHubLinks, canSeeAccountTab, canSeeHubService, matchesHubSearch, type AccountTab } from "../lib/accountHub";
 import FileUpload from "../components/FileUpload";
 import DocumentFileActions from "../components/DocumentFileActions";
 import ConnexionsSites from "../components/ConnexionsSites";
 
-type Tab = "annonces" | "toutes-annonces" | "publicites" | "favoris" | "recherches" | "reservations" | "devis" | "abonnements" | "litiges" | "fidelite" | "coffre" | "vehicules" | "rapports" | "services" | "profil" | "notifications" | "wallet" | "notes" | "version" | "assistant-ia";
+type Tab = AccountTab;
 
 const RAPPORT_STATUT_LABEL: Record<string, string> = { en_attente: "En attente", pret: "Pr\u00eat", echec: "Indisponible" };
 
 const ALL_SERVICES = [
+  { label: "Véhicules sur commande", to: "/vehicule-sur-commande", emoji: "🚘", desc: "Catalogue des véhicules disponibles sur commande" },
+  { label: "Mes commandes de véhicules", to: "/vehicule-sur-commande/mes-commandes", emoji: "📦", desc: "Suivre mes dossiers et les étapes enregistrées" },
   { label: "Acheter un v\u00e9hicule", to: "/acheter", emoji: "\ud83d\ude97", desc: "Parcourez les annonces et trouvez votre v\u00e9hicule id\u00e9al" },
   { label: "Vendre un v\u00e9hicule", to: "/vendre", emoji: "\ud83d\udcb0", desc: "D\u00e9posez une annonce et vendez rapidement" },
   { label: "Location", to: "/louer", emoji: "\ud83d\udd11", desc: "Louez un v\u00e9hicule en toute confiance" },
@@ -39,9 +41,9 @@ const ALL_SERVICES = [
   { label: "Notifications", to: "/notifications", emoji: "\ud83d\udd14", desc: "Centre de notifications unifi\u00e9" },
   { label: "Comptabilit\u00e9", to: "/comptabilite", emoji: "\ud83d\udcb9", desc: "Tableau de bord dirigeant CA, finances" },
   { label: "Investisseur", to: "/investisseurs/espace-investisseurs", emoji: "\ud83d\udcc8", desc: "Droit \u00e9conomique temporaire, versements, KYC" },
-  { label: "D\u00e9pannage", to: "/depannage", emoji: "\ud83d\ude91", desc: "Assistance routi\u00e8re 24h/24, 7j/7" },
+  { label: "D\u00e9pannage", to: "/depannage", emoji: "\ud83d\ude91", desc: "Assistance routi\u00e8re selon disponibilité" },
   { label: "Carte Grise", to: "/demarches/carte-grise-demarche", emoji: "\ud83d\udcc4", desc: "D\u00e9marches carte grise en ligne" },
-  { label: "Livraison", to: "/livraison", emoji: "\ud83d\ude9a", desc: "Livraison France & Afrique" },
+  { label: "Livraison", to: "/livraison", emoji: "\ud83d\ude9a", desc: "Livraison selon destination et disponibilité" },
   { label: "Historique V\u00e9hicule", to: "/historique", emoji: "\ud83d\udcca", desc: "Rapport complet kilom\u00e9trage, entretien, CT" },
   { label: "Pi\u00e8ces Auto", to: "/pieces", emoji: "\u2699\ufe0f", desc: "Catalogue pi\u00e8ces d\u00e9tach\u00e9es" },
   { label: "Moto & Scooter", to: "/acheter?resultats=1&famille=moto", emoji: "\ud83c\udfcd\ufe0f", desc: "V\u00e9hicules deux roues" },
@@ -51,7 +53,7 @@ const ALL_SERVICES = [
   { label: "Centre de documents", to: "/documents", emoji: "📁", desc: "Retrouvez vos documents réellement rattachés au compte" },
   { label: "Démarches administratives", to: "/demarches", emoji: "📋", desc: "Choisissez votre pays et préparez une démarche" },
   { label: "Cabinets comptables", to: "/comptables", emoji: "📚", desc: "Annuaire des cabinets indépendants" },
-  { label: "Support", to: "/aide", emoji: "\ud83d\udcde", desc: "Aide et assistance 7j/7" },
+  { label: "Support", to: "/aide", emoji: "\ud83d\udcde", desc: "Aide et assistance" },
 ];
 
 const TIER_LABELS: Record<string, string> = { bronze: "Bronze", silver: "Silver", gold: "Gold", platinum: "Platinum", elite: "Elite" };
@@ -139,22 +141,33 @@ const GROUP_DEFS: { key: string; label: string; icon: LucideIcon; tabs: Tab[] }[
   { key: "notes", label: "Noter l'application", icon: Star, tabs: ["notes"] },
   { key: "version", label: "Version & mise à jour", icon: RefreshCcw, tabs: ["version"] },
 ];
-function canSeeAccountTab(role: string | null | undefined, t: Tab): boolean {
-  if (t === "toutes-annonces") return canAccessModule(role, "toutes_annonces");
-  if (t === "publicites") return canAccessModule(role, "publicites");
-  return true;
-}
 const TAB_TO_GROUP: Record<string, string> = GROUP_DEFS.reduce((acc, g) => {
   g.tabs.forEach((t) => (acc[t] = g.key));
   return acc;
 }, {} as Record<string, string>);
 
 export default function Compte() {
+  const {user,token,isSessionLoading}=useAuth();
+  const utils=trpc.useUtils();
+  if(isSessionLoading||token!==getToken())return <div className="container-page py-16 text-center text-slate-500" role="status">Chargement de votre espace…</div>;
+  if(!user||!token)return <div className="container-page py-16 text-center"><p className="text-slate-500">Connectez-vous pour accéder à votre compte.</p><Link to="/connexion?next=%2Fcompte" className="btn-primary mt-4 inline-flex">Se connecter</Link></div>;
+  return <CompteSession key={user.id} client={utils.client}/>;
+}
+/** Toutes les requêtes privées du hub et de ses sous-écrans ont un cache dédié
+ * au compte authentifié; jamais de données de l'ancien compte dans ce hub. */
+function CompteSession({client}:{client:ReturnType<typeof trpc.useUtils>["client"]}) {
+  const [queryClient]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFocus:false}}}));
+  useEffect(()=>()=>queryClient.clear(),[queryClient]);
+  return <trpc.Provider client={client} queryClient={queryClient}><QueryClientProvider client={queryClient}><CompteContent/></QueryClientProvider></trpc.Provider>;
+}
+function CompteContent() {
   const { format: formatPrice } = useCurrency();
   const { user, isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [tab, setTab] = useState<Tab>("annonces");
+  const [tab, setTab] = useState<Tab>("profil");
+  const [hubQuery,setHubQuery]=useState("");
+  const [serviceQuery,setServiceQuery]=useState("");
   const [showSuccess, setShowSuccess] = useState(false);
   const [deleteAnnonceId, setDeleteAnnonceId] = useState<number | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
@@ -165,21 +178,20 @@ export default function Compte() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get("success") === "1") {
+    if (params.get("success") === "1" && canSeeAccountTab(user?.role,"abonnements")) {
       setTab("abonnements");
       setActiveGroup("abo");
-      setContentOpen(true);
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 5000);
     }
     const requestedTab = params.get("tab") as Tab | null;
     if (requestedTab && Object.hasOwn(TAB_LABELS, requestedTab)) {
-      const t = canSeeAccountTab(user?.role, requestedTab) ? requestedTab : "annonces";
+      const t = canSeeAccountTab(user?.role, requestedTab) ? requestedTab : "profil";
       setTab(t);
-      setContentOpen(true);
       const grp = TAB_TO_GROUP[t];
       if (grp) setActiveGroup(grp);
     }
+    if ((!requestedTab||!Object.hasOwn(TAB_LABELS,requestedTab)) && !(params.get("success")==="1"&&canSeeAccountTab(user?.role,"abonnements"))) { setActiveGroup(null); setTab("profil"); }
     const status = params.get("statut");
     if (status && ["all","publiee","en_validation","brouillon","expiree","vendue"].includes(status)) setAnnonceFilter(status);
   }, [location.search, user?.role]);
@@ -188,6 +200,7 @@ export default function Compte() {
   const removeMut = trpc.annonces.remove.useMutation({ onSuccess: () => { mineAnnonces.refetch(); setDeleteAnnonceId(null); setDeleteReason(""); } });
   const prolongMut = trpc.annonces.prolong.useMutation({ onSuccess: () => mineAnnonces.refetch() });
   const favoris = trpc.favoris.mine.useQuery(undefined, { enabled: !!user && tab === "favoris" });
+  const retirerFavori = trpc.favoris.set.useMutation({ onSuccess: () => favoris.refetch() });
   const reservations = trpc.reservations.mine.useQuery(undefined, { enabled: !!user && tab === "reservations" });
   const devis = trpc.devis.mine.useQuery(undefined, { enabled: !!user && tab === "devis" });
   const abos = usePrivateSubscriptions(tab === "abonnements");
@@ -207,38 +220,19 @@ export default function Compte() {
   const createDossier = trpc.dossiers.create.useMutation({ onSuccess: () => { utils.dossiers.list.invalidate(); setDossier({ marque: "", modele: "", immatriculation: "" }); } });
   const [doc, setDoc] = useState<{ category: string; title: string; fileUrl: string; fileName: string; plaque: string }>({ category: "carte_grise", title: "", fileUrl: "", fileName: "", plaque: "" });
   const [dossier, setDossier] = useState({ marque: "", modele: "", immatriculation: "" });
-  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const [showDepositChooser, setShowDepositChooser] = useState(false);
   const [annonceFilter, setAnnonceFilter] = useState<string>("all");
   // activeGroup = groupe actuellement ouvert en plein écran (null = vue liste)
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
-  // contentOpen reste pour compatibilité avec les refs existants
-  const [contentOpen, setContentOpen] = useState(true);
   const contentRef = useRef<HTMLDivElement>(null);
-  function toggleGroup(k: string) {
-    // Ouvre le groupe en plein écran
-    setActiveGroup(k);
-    // Sélectionne automatiquement le premier onglet du groupe
-    const grp = groups.find((g) => g.key === k);
-    if (grp && grp.tabs.length > 0) {
-      setTab(grp.tabs[0]);
-    }
-    setContentOpen(true);
-    window.scrollTo(0, 0);
+  function selectItem(t:Tab) {
+    if(!canSeeAccountTab(user?.role,t))return;
+    setTab(t);setActiveGroup(TAB_TO_GROUP[t]);
+    navigate({pathname:"/compte",search:`?tab=${encodeURIComponent(t)}`});
+    window.scrollTo(0,0);
   }
-  function selectItem(t: Tab) {
-    setTab(t);
-    setContentOpen(true);
-    window.scrollTo(0, 0);
-  }
-  function goBack() {
-    setActiveGroup(null);
-    setContentOpen(false);
-    window.scrollTo(0, 0);
-  }
+  function goBack() {setActiveGroup(null);navigate("/compte");window.scrollTo(0,0);}
 
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
   // Demandes d'avis ouvertes après une prestation réellement terminée (point 48)
   const demandesAvis = trpc.reputationEngine.mesDemandes.useQuery(undefined, { enabled: !!user });
   const nbDemandesAvis = demandesAvis.data?.length ?? 0;
@@ -269,128 +263,54 @@ export default function Compte() {
   // Groupes visibles = ceux qui ont au moins un onglet autorisé pour ce rôle.
   const groups = GROUP_DEFS.map((g) => ({ ...g, tabs: g.tabs.filter(canSeeTab) })).filter((g) => g.tabs.length > 0);
 
-  function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setProfilePhoto(ev.target?.result as string);
-    reader.readAsDataURL(file);
-  }
-
+  const position=(user as {staffPosition?:string|null}).staffPosition;
+  const metier=(user as {proCategory?:string|null}).proCategory;
+  const liens=accountHubLinks({role:user.role,staffPosition:position,proCategory:metier,accountType:user.accountType});
+  const roleLabel=ROLE_LABELS[user.role as UserRole]||user.role;
+  const imageCompte=((user.accountType==="professionnel"||user.accountType==="pro")?(user as {logoUrl?:string|null}).logoUrl:null)||user.avatarUrl;
+  const positions:Record<string,string>={pdg:"PDG / Fondateur",directeur:"Directeur",adjoint:"Adjoint de direction",sous_directeur:"Sous-directeur",comptable:"Comptable",chef_equipe:"Chef d’équipe",investisseur:"Investisseur",partenaire:"Partenaire"};
+  const groupesFiltres=groups.map(g=>({...g,tabs:g.tabs.filter(t=>matchesHubSearch(hubQuery,g.label,TAB_LABELS[t]))})).filter(g=>g.tabs.length);
+  const liensFiltres=liens.filter(l=>matchesHubSearch(hubQuery,l.label,l.description,l.section));
+  const servicesFiltres=ALL_SERVICES.filter(s=>canSeeHubService(user.role,s.to)&&!liensFiltres.some(l=>l.to===s.to)&&matchesHubSearch(hubQuery,s.label,s.desc));
   return (
-    <div className="container-page py-8 relative">
+    <div className="container-page relative py-4 md:py-7" data-testid="account-hub">
       {showSuccess && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[100] w-[90%] max-w-md animate-in fade-in slide-in-from-top-4 duration-500">
           <div className="flex items-center gap-3 rounded-2xl bg-green-600 p-4 text-white shadow-2xl">
             <CheckCircle2 className="h-6 w-6 shrink-0" />
             <div>
-              <p className="text-sm font-black">Paiement réussi !</p>
-              <p className="text-[10px] opacity-90">Votre service est activé. Merci de votre confiance.</p>
+              <p className="text-sm font-black">Retour du paiement</p>
+              <p className="text-[10px] opacity-90">Vérifiez le statut enregistré dans vos abonnements.</p>
             </div>
           </div>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          {/* Photo de profil cliquable */}
-          <button
-            onClick={() => photoRef.current?.click()}
-            className="relative shrink-0 h-16 w-16 rounded-full bg-gradient-to-br from-[#D4AF37] to-[#111] flex items-center justify-center overflow-hidden border-2 border-[#D4AF37] hover:opacity-90 transition active:scale-95 group"
-          >
-            {profilePhoto ? (
-              <img src={profilePhoto} alt="Photo profil" className="h-full w-full object-cover" />
-            ) : (
-              <span className="text-2xl font-black text-white">{user.name?.charAt(0)?.toUpperCase() || "U"}</span>
-            )}
-            <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
-              <Camera size={18} className="text-white" />
-            </div>
+      {!activeGroup && <>
+      <header className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#112c44] to-[#20547b] p-4 text-white shadow-sm md:p-5" data-testid="account-profile">
+        <div className="flex min-w-0 items-center gap-3">
+          <button type="button" onClick={()=>selectItem("profil")} aria-label="Modifier mon profil" className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#eaca76]/70 bg-white/10 text-xl font-black text-[#eaca76]">
+            {imageCompte?<img src={imageCompte} alt="" className="h-full w-full object-cover"/>:(user.name?.charAt(0)?.toUpperCase()||"U")}
+            <span className="absolute bottom-0 right-0 grid h-5 w-5 place-items-center rounded-tl-md bg-[#eaca76] text-[#173c5b]"><Pencil size={12}/></span>
           </button>
-          <input ref={photoRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoChange} />
-          <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Bonjour, {user.name?.split(" ")[0]}</h1>
-          <p className="text-sm text-slate-500">
-            {ROLE_LABELS[(user.role as UserRole)] || user.role}
-            {(user as any).staffPosition === "pdg" && " — PDG / Fondateur"}
-            {(user as any).staffPosition === "directeur" && " — Directeur"}
-            {(user as any).staffPosition === "adjoint" && " — Adjoint de direction"}
-            {(user as any).staffPosition === "sous_directeur" && " — Sous-directeur"}
-            {(user as any).staffPosition === "comptable" && " — Comptable"}
-            {(user as any).staffPosition === "chef_equipe" && " — Chef d'équipe"}
-            {(user as any).staffPosition === "investisseur" && " — Investisseur"}
-            {(user as any).staffPosition === "partenaire" && " — Partenaire"}
-            {user.email ? ` · ${user.email}` : ""}
-          </p>
-          {/* Badge email vérifié */}
-          <div className="mt-1 flex items-center gap-2 flex-wrap">
-            {user.emailVerified ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700 border border-green-200">
-                <CheckCircle2 size={12} className="text-green-500" />
-                Email vérifié
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 border border-amber-200">
-                Email non vérifié — vérifiez votre boîte mail
-              </span>
-            )}
+          <div className="min-w-0 flex-1"><p className="text-[11px] font-bold uppercase tracking-wider text-[#eaca76]">MKA.P-MS · Mon espace</p><h1 className="mt-1 break-words text-xl font-black md:text-2xl">{user.name||"Mon compte"}</h1>
+            <p className="mt-1 text-xs text-slate-200">{roleLabel}{position&&positions[position]?` · ${positions[position]}`:""}</p>
+            {user.email&&<p className="mt-1 break-all text-xs text-slate-200">{user.email}</p>}
           </div>
-          {(user as { reference?: string | null }).reference && (
-            <p className="text-xs font-medium text-slate-400">
-              Réf. compte : {(user as { reference?: string | null }).reference}
-            </p>
-          )}
-          </div>
+          <Link to="/parametres" aria-label="Paramètres du compte" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white"><Settings size={19}/></Link>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {/* Account Routing Engine : chaque métier revient dans SON espace
-              (un vendeur n'est plus envoyé vers Garage+). */}
-          {isPro(user.role) && (
-            <Link to={routeForSession(user).homePath} className="btn-outline">
-              {routeForSession(user).label}
-            </Link>
-          )}
-          {isAdmin(user.role) && <Link to="/admin" className="btn-primary">Back-office</Link>}
-          {user.role === "super_admin" && <Link to="/superadmin" className="rounded-lg bg-[#111] px-4 py-2 text-xs font-bold text-[#D4AF37] hover:bg-[#222]">Super Admin</Link>}
-          <Link to="/parametres" className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
-            <Settings size={14} />
-            Paramètres
-          </Link>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+          <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 font-semibold ${user.emailVerified?"bg-emerald-100 text-emerald-800":"bg-amber-100 text-amber-800"}`}>{user.emailVerified?<CheckCircle2 size={12}/>:<Bell size={12}/>} {user.emailVerified?"Email vérifié":"Email à vérifier"}</span>
+          {user.reference&&<span className="break-all text-slate-200">Réf. {user.reference}</span>}
         </div>
+      </header>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {canSeeTab("annonces")&&<button type="button" onClick={()=>setShowDepositChooser(true)} className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#163d61] px-3 py-2 text-xs font-bold text-white md:flex-none"><Plus size={17}/> Déposer une annonce</button>}
+        <Link to="/messagerie" className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#d6e0e8] bg-white px-3 py-2 text-xs font-bold text-[#17456b] md:flex-none"><Bell size={16}/> Messagerie</Link>
+        <Link to="/notifications" className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#d6e0e8] bg-white px-3 py-2 text-xs font-bold text-[#17456b] md:flex-none"><Bell size={16}/> Notifications</Link>
       </div>
-
-      {/* Dashboard PDG — accès rapide à tous les modules (visible uniquement pour le PDG) */}
-      {user.role === "super_admin" && (
-        <div className="mt-4 rounded-2xl border-2 border-[#D4AF37]/30 bg-gradient-to-r from-[#111] to-[#1a1a1a] p-5">
-          <h2 className="text-sm font-black text-[#D4AF37] mb-3">Acc&egrave;s PDG — Tous les modules</h2>
-          <div className="grid grid-cols-3 gap-2 md:grid-cols-5 lg:grid-cols-7">
-            {[
-              { label: "Super Admin", to: "/superadmin", emoji: "\ud83d\udc51" },
-              { label: "Back-office", to: "/admin", emoji: "\ud83d\udee1\ufe0f" },
-              { label: "Comptabilit\u00e9", to: "/compta-dirigeant", emoji: "\ud83d\udcb9" },
-              { label: "Pilotage dirigeant", to: "/compta-dirigeant", emoji: "📊" },
-              { label: "Rapprochements", to: "/comptabilite?tab=rapprochements", emoji: "📑" },
-              { label: "Atelier Pro", to: "/atelier-pro", emoji: "\ud83d\udee0\ufe0f" },
-              { label: "Catalogue", to: "/catalogue-technique", emoji: "\ud83d\udcd6" },
-              { label: "Suivi v\u00e9hicule", to: "/suivi-vehicule", emoji: "\ud83d\udccd" },
-              { label: "Ench\u00e8res Pro", to: "/acheter/encheres", emoji: "\ud83d\udd28" },
-              { label: "Journal", to: "/journal-activite", emoji: "\ud83d\udcdc" },
-              { label: "Notifications", to: "/notifications", emoji: "\ud83d\udd14" },
-              { label: "Dossier Client", to: "/dossier-client", emoji: "\ud83d\udcc1" },
-              { label: "Dossier V\u00e9hicule", to: "/dossier-vehicule-numerique", emoji: "\ud83d\udcdd" },
-              { label: "Favoris", to: "/favoris", emoji: "\u2764\ufe0f" },
-              { label: "Comparateur", to: "/comparateur", emoji: "\ud83d\udd0d" },
-              { label: "Abonnements", to: "/abonnements", emoji: "\ud83d\udcb3" },
-              { label: "AL-HUDHUD·M", to: "/admin/intelligences", emoji: "\u2728" },
-            ].map((m) => (
-              <Link key={m.to} to={m.to} className="flex flex-col items-center gap-1 rounded-xl bg-white/5 border border-white/10 p-2.5 text-center transition hover:bg-white/10 hover:border-[#D4AF37]/50">
-                <span className="text-lg">{m.emoji}</span>
-                <span className="text-[9px] font-bold text-white/80 leading-tight">{m.label}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
+      <label className="mt-4 flex min-w-0 items-center gap-2 rounded-xl border border-[#c7d7e5] bg-white px-3 py-2.5 text-[#17456b]"><SearchIcon size={20} className="shrink-0"/><input aria-label="Rechercher dans mon compte" value={hubQuery} onChange={e=>setHubQuery(e.target.value)} placeholder="Rechercher un service, un espace…" className="min-w-0 flex-1 bg-transparent text-sm outline-none"/>{hubQuery&&<button type="button" aria-label="Effacer la recherche" onClick={()=>setHubQuery("")} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100"><X size={15}/></button>}</label>
+      {(["pilotage","metier","services"] as const).map(section=>{const ls=liensFiltres.filter(l=>l.section===section);return ls.length>0&&<section key={section} className="mt-4 rounded-xl border border-[#d6e0e8] bg-white p-3" aria-label={section==="pilotage"?"Espace de pilotage":section==="metier"?"Espace professionnel":"Accès directs"}><h2 className="mb-2 text-sm font-black text-[#173c5b]">{section==="pilotage"?"Espace de pilotage":section==="metier"?"Espace professionnel":"Accès directs"}</h2><div className="grid gap-1.5 sm:grid-cols-2 md:grid-cols-3">{ls.map(l=><Link key={l.to} to={l.to} className="group flex min-h-12 min-w-0 items-center gap-2 rounded-lg border border-[#e1e9ef] bg-[#f7fafc] p-2 text-[#173c5b] hover:border-[#9bb4c9]"><span className="min-w-0 flex-1"><span className="block break-words text-xs font-bold">{l.label}</span><span className="block text-[11px] leading-snug text-slate-600">{l.description}</span></span><ChevronLeft size={15} className="shrink-0 rotate-180 text-slate-400"/></Link>)}</div></section>})}
+      </>}
       {/*
        * R\u00e9glages MKA.P-MS AI \u2014 demand\u00e9 explicitement par le PDG (\u00ab quand tu
        * cliques sur le compte, il y a des param\u00e8tres, des r\u00e9glages et des
@@ -401,8 +321,8 @@ export default function Compte() {
        * depuis cette carte elle-m\u00eame, pour ne jamais avoir deux endroits qui
        * d\u00e9cident de la m\u00eame chose.
        */}
-      {user.role === "super_admin" && (
-        <div className="mt-4 rounded-2xl border border-black/5 bg-white p-5">
+      {!activeGroup && !hubQuery && user.role === "super_admin" && (
+        <div className="mt-3 rounded-xl border border-[#d6e0e8] bg-white p-3">
           <div className="flex items-center justify-between gap-3">
             <h2 className="flex items-center gap-2 text-sm font-black text-[#111]">
               <Settings className="h-4 w-4 text-[#8B7500]" /> {"AL-HUDHUD·M \u2014 R\u00e9glages & r\u00e8gles"}
@@ -437,7 +357,7 @@ export default function Compte() {
         </div>
       )}
 
-      {nbDemandesAvis > 0 && (
+      {!activeGroup && !hubQuery && nbDemandesAvis > 0 && (
         <Link
           to="/compte/avis"
           className="mt-4 flex items-center justify-between rounded-xl border border-[#D4AF37]/40 bg-[#FFFBEB] px-4 py-3 text-sm text-[#111]"
@@ -450,7 +370,7 @@ export default function Compte() {
         </Link>
       )}
 
-      {nbAvisSansReponse > 0 && (
+      {!activeGroup && !hubQuery && nbAvisSansReponse > 0 && (
         <Link
           to="/pro/avis"
           className="mt-4 flex items-center justify-between rounded-xl border border-[#111]/15 bg-white px-4 py-3 text-sm text-[#111]"
@@ -463,51 +383,33 @@ export default function Compte() {
         </Link>
       )}
 
-      {isPro(user.role) && (
+      {!activeGroup && !hubQuery && isPro(user.role) && (
         <Link to="/compte/validation" className="mt-4 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <span>Validez votre compte professionnel en soumettant vos documents (KBIS, RIB, identité…).</span>
           <span className="font-semibold underline">Compléter ma validation →</span>
         </Link>
       )}
 
-      {/* Bouton principal — Déposer une annonce (choix du type d'abord) */}
-      <button
-        onClick={() => setShowDepositChooser(true)}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#C5A028] active:scale-[0.99] sm:w-auto"
-      >
-        <Plus size={18} /> Déposer une annonce
-      </button>
-
-      {/* ── Vue liste des groupes (page d'accueil du compte) ── */}
-      {!activeGroup && (
-      <div className="mt-6 space-y-2">
-        {groups.map((g) => {
-          const Icon = g.icon;
-          return (
-            <button
-              key={g.key}
-              onClick={() => toggleGroup(g.key)}
-              className="flex w-full items-center gap-3 px-4 py-3.5 text-left rounded-xl border border-slate-200 bg-white transition hover:bg-slate-50 hover:border-[#D4AF37]/40 active:scale-[0.99]"
-            >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#D4AF37]/10 text-[#D4AF37]">
-                <Icon size={18} />
-              </span>
-              <span className="flex-1 font-semibold text-slate-800">{g.label}</span>
-              <ChevronLeft size={18} className="shrink-0 text-slate-400 rotate-180" />
-            </button>
-          );
-        })}
-      </div>
-      )}
+      {!activeGroup&&<section className="mt-4" aria-label="Sections de mon compte">
+        <h2 className="mb-3 text-base font-black text-[#173c5b]">Mes activités et services</h2>
+        <div className="grid gap-2 md:grid-cols-2">
+          {groupesFiltres.map(g=>{const Icon=g.icon;return <article key={g.key} className="min-w-0 rounded-xl border border-[#d6e0e8] bg-white p-3 shadow-sm">
+            <button type="button" onClick={()=>selectItem(g.tabs[0])} className="flex w-full min-w-0 items-center gap-2 text-left"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#edf4f8] text-[#17456b]"><Icon size={18}/></span><span className="min-w-0 flex-1 break-words text-sm font-bold text-[#173c5b]">{g.label}</span><ChevronLeft size={15} className="shrink-0 rotate-180 text-slate-400"/></button>
+            <div className="mt-2 flex flex-wrap gap-1.5">{g.tabs.map(t=><button type="button" key={t} onClick={()=>selectItem(t)} className="min-h-9 rounded-lg border border-[#e1e9ef] bg-[#f7fafc] px-2.5 py-1.5 text-left text-xs font-semibold text-[#17456b] hover:border-[#9bb4c9]">{TAB_LABELS[t]}</button>)}</div>
+          </article>})}
+        </div>
+        {hubQuery&&servicesFiltres.length>0&&<div className="mt-3 rounded-xl border border-[#d6e0e8] bg-white p-3"><h2 className="font-bold text-sm">Services correspondants</h2><div className="mt-2 grid gap-1.5 md:grid-cols-2">{servicesFiltres.map(l=><Link key={l.to} to={l.to} className="flex min-h-11 items-center gap-2 rounded-lg border border-[#e1e9ef] p-2 text-xs font-bold text-[#17456b]"><span className="shrink-0">{l.emoji}</span><span className="min-w-0 flex-1 break-words">{l.label}</span><ChevronLeft size={15} className="shrink-0 rotate-180"/></Link>)}</div></div>}
+        {hubQuery&&!groupesFiltres.length&&!liensFiltres.length&&!servicesFiltres.length&&<p role="status" className="rounded-xl border border-[#d6e0e8] bg-white p-4 text-sm text-slate-600">Aucun accès correspondant. Essayez un autre terme.</p>}
+      </section>}
 
       {/* ── Vue sous-page plein écran (groupe actif) ── */}
       {activeGroup && (
       <div
         ref={contentRef}
-        className="mt-0 fixed inset-0 z-50 overflow-y-auto bg-white"
+        className="min-w-0 rounded-xl border border-[#d6e0e8] bg-white shadow-sm"
       >
         {/* En-tête : bouton Retour + titre du groupe + sous-onglets si plusieurs */}
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-100 px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}>
+        <div className="rounded-t-xl border-b border-[#e1e9ef] bg-[#f7fafc] p-3">
           <div className="flex items-center gap-3">
             <button
               onClick={goBack}
@@ -515,7 +417,7 @@ export default function Compte() {
             >
               <ChevronLeft size={16} /> Retour
             </button>
-            <span className="font-bold text-slate-900 text-base">{groups.find((g) => g.key === activeGroup)?.label}</span>
+            <span className="min-w-0 break-words font-bold text-slate-900 text-base">{groups.find((g) => g.key === activeGroup)?.label}</span>
           </div>
           {/* Sous-onglets si le groupe a plusieurs tabs */}
           {(groups.find((g) => g.key === activeGroup)?.tabs.length ?? 0) > 1 && (
@@ -534,7 +436,7 @@ export default function Compte() {
             </div>
           )}
         </div>
-        <div className="p-4">
+        <div className="min-w-0 p-3 md:p-4">
         {/* ← DEBUT CONTENU (le bloc if/else des onglets suit ici) */}
         {/* En-tête plein écran (mobile) : titre + retour pour refermer. */}
         <div className="mb-4 flex items-center gap-2 hidden">
@@ -630,11 +532,13 @@ export default function Compte() {
 
         {tab === "favoris" && (
           <div className="grid gap-3 md:grid-cols-2">
-            {favoris.data?.map((f) => (
-              <Link key={f.annonce.id} to={getAnnonceUrl(f.annonce.id, (f.annonce as any).categorieAnnonce, (f.annonce as any).vendeurType)} className="card p-4">
-                <p className="font-semibold text-slate-800">{f.annonce.titre}</p>
-                <p className="text-sm text-gold-dark">{formatPrice(Number(f.annonce.prix))}</p>
-              </Link>
+            {favoris.isError && <p role="alert" className="text-sm text-red-700">Favoris indisponibles. <button onClick={()=>favoris.refetch()} className="underline">Réessayer</button></p>}
+            {retirerFavori.isError && <p role="alert" className="text-sm text-red-700">Retrait non confirmé.</p>}
+            {favoris.data?.map(({annonce}) => (
+              <div key={annonce.id} className="card p-4">
+                {annonce.status === "publiee" ? <Link to={getMarketplaceAnnonceUrl(annonce)}><p className="font-semibold text-slate-800">{annonce.titre}</p><p className="text-sm text-gold-dark">{Number(annonce.prix).toLocaleString("fr-FR")} {annonce.devise}</p></Link> : <p className="font-semibold text-slate-600">Annonce indisponible</p>}
+                <button type="button" className="mt-2 text-sm text-red-700 underline" disabled={retirerFavori.isPending} onClick={()=>retirerFavori.mutate({annonceId:annonce.id,favori:false})}>Retirer des favoris</button>
+              </div>
             ))}
             {favoris.data?.length === 0 && <p className="text-sm text-slate-500">Aucun favori.</p>}
           </div>
@@ -966,13 +870,11 @@ export default function Compte() {
         {tab === "services" && (
           <div>
             <h2 className="text-lg font-bold text-slate-900">Tous les services MKA.P-MS</h2>
-            <p className="mt-1 text-sm text-slate-500">Accédez à tous nos services depuis votre compte</p>
-            <div className="mt-4 grid gap-3 grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-              {ALL_SERVICES.filter((s) => canAccessServicePath(user.role, s.to)).map((s) => (
-                <Link key={s.to} to={s.to} className="group flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-[#D4AF37] hover:shadow-md">
-                  <span className="text-3xl">{s.emoji}</span>
-                  <h3 className="text-xs font-bold text-[#111]">{s.label}</h3>
-                  <p className="text-[10px] text-slate-500 leading-tight">{s.desc}</p>
+            <p className="mt-1 text-sm text-slate-500">Accédez directement aux services disponibles pour votre compte.</p><label className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 p-2"><SearchIcon size={16}/><input aria-label="Rechercher un service" value={serviceQuery} onChange={e=>setServiceQuery(e.target.value)} placeholder="Rechercher un service…" className="min-w-0 flex-1 text-sm outline-none"/></label>
+            <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
+              {ALL_SERVICES.filter(s=>canSeeHubService(user.role,s.to)&&matchesHubSearch(serviceQuery,s.label,s.desc)).map((s) => (
+                <Link key={s.to} to={s.to} className="group flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#D4AF37]">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#edf4f8] text-lg">{s.emoji}</span><span className="min-w-0 flex-1"><h3 className="break-words text-xs font-bold text-[#111]">{s.label}</h3><p className="mt-1 text-[11px] text-slate-500 leading-tight">{s.desc}</p></span><ChevronLeft size={15} className="shrink-0 rotate-180"/>
                 </Link>
               ))}
               {/* Bloc Publicités — dans la grille comme les autres */}
@@ -1266,13 +1168,13 @@ function ProfilForm() {
       companySiren: form.companySiren,
       hasVat: form.hasVat,
       vatNumber: form.hasVat ? form.vatNumber : "",
-      avatarUrl: form.avatarUrl || undefined,
-      logoUrl: form.logoUrl || undefined,
+      avatarUrl: !isProfessionnel ? form.avatarUrl : undefined,
+      logoUrl: isProfessionnel ? form.logoUrl : undefined,
     } as any);
   }
 
   return (
-    <div className="card max-w-lg space-y-5 p-6">
+    <div className="card w-full max-w-2xl space-y-4 p-3 md:p-5">
       {/* ── Photo de profil / Logo ── */}
       {!isProfessionnel ? (
         <div>

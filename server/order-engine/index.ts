@@ -14,14 +14,17 @@ import { INTERNAL_ORDER_STATUSES, LISTING_CREATION_MODES, ORDER_DECISIONS, ORDER
 import {
   OrderEngineError,
   VERSION,
-  attribuerEmploye,
+  attribuerCommandeAutorisee,
+  assertAssignedOrderAccess,
+  listerFileAttributions,
+  projectCustomerOrderStatus,
   avancerStatut,
   controlCenterFeed,
   creerCheckoutAcompte,
   creerCheckoutSolde,
   creerCommande,
   dashboard,
-  deriveCustomerStatus,
+
   enregistrerAnnonceSurCommande,
   enregistrerDocument,
   genererDocumentCommande,
@@ -132,7 +135,7 @@ export const orderEngineRouter = router({
     .input(z.object({ orderItemId: z.number().int().positive(), employeeId: z.number().int().positive() }))
     .mutation(async ({ input, ctx }) => {
       try {
-        await attribuerEmploye({ orderItemId: input.orderItemId, employeeId: input.employeeId, actorId: ctx.user.uid });
+        await attribuerCommandeAutorisee({ orderItemId: input.orderItemId, employeeId: input.employeeId, actorId: ctx.user.uid, role:ctx.user.role });
         return { ok: true };
       } catch (e) {
         toTrpcError(e);
@@ -150,7 +153,8 @@ export const orderEngineRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
-        return await avancerStatut({ orderItemId: input.orderItemId, to: input.to, actorType: input.actorType, actorId: ctx.user.uid, note: input.note });
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
+        return await avancerStatut({ orderItemId: input.orderItemId, to: input.to, actorType: "employe", actorId: ctx.user.uid, note: input.note });
       } catch (e) {
         toTrpcError(e);
       }
@@ -167,6 +171,7 @@ export const orderEngineRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         await poserDecision({ orderItemId: input.orderItemId, decision: input.decision, decidedBy: ctx.user.uid, note: input.note, returnReference: input.returnReference });
         return { ok: true };
       } catch (e) {
@@ -189,6 +194,7 @@ export const orderEngineRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         return await validerPrixEtMarge({ ...input, actorId: ctx.user.uid });
       } catch (e) {
         toTrpcError(e);
@@ -222,6 +228,7 @@ export const orderEngineRouter = router({
     .input(z.object({ orderItemId: z.number().int().positive(), documentType: z.enum(ORDER_DOCUMENT_TYPES) }))
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         return await genererDocumentCommande({ orderItemId: input.orderItemId, documentType: input.documentType, actorId: ctx.user.uid });
       } catch (e) {
         toTrpcError(e);
@@ -239,6 +246,7 @@ export const orderEngineRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         await rembourserCommande({ orderItemId: input.orderItemId, amount: input.amount, currency: input.currency, actorId: ctx.user.uid, note: input.note });
         return { ok: true };
       } catch (e) {
@@ -256,6 +264,7 @@ export const orderEngineRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         return await enregistrerDocument({ orderItemId: input.orderItemId, documentType: input.documentType, docDocumentId: input.docDocumentId, generatedBy: ctx.user.uid });
       } catch (e) {
         toTrpcError(e);
@@ -264,11 +273,13 @@ export const orderEngineRouter = router({
 
   // ── Vue employé (section 7, demande PDG) ────────────────────────────
   mesVehiculesAttribues: adminProcedure.query(({ ctx }) => listerCommandesEmploye(ctx.user.uid)),
+  fileAttributions: adminProcedure.query(({ ctx }) => listerFileAttributions(ctx.user.role)),
 
   detailCommandeEmploye: adminProcedure
     .input(z.object({ orderItemId: z.number().int().positive() }))
-    .query(async ({ input }) => {
+    .query(async ({ input,ctx }) => {
       try {
+        await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         const detail = await obtenirCommandeDetail(input.orderItemId);
         const documents = await listerDocuments(input.orderItemId, { employeeView: true });
         return { ...detail, documents };
@@ -277,7 +288,7 @@ export const orderEngineRouter = router({
       }
     }),
 
-  journalAudit: adminProcedure.input(z.object({ orderItemId: z.number().int().positive() })).query(({ input }) => journalAudit(input.orderItemId)),
+  journalAudit: adminProcedure.input(z.object({ orderItemId: z.number().int().positive() })).query(async ({ input,ctx }) => { await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);return journalAudit(input.orderItemId); }),
 
   // ── Vue client (section 9, demande PDG) : jamais les étapes internes ──
   mesCommandes: protectedProcedure.query(({ ctx }) => listerCommandesClient(ctx.user.uid)),
@@ -297,7 +308,7 @@ export const orderEngineRouter = router({
         return {
           orderItemId: commande.id,
           reference: commande.reference,
-          statutClient: deriveCustomerStatus(commande.status as never, decision?.decision as never),
+          statutClient: projectCustomerOrderStatus(commande.status as never,commande.depositPaymentRef!==null,commande.balancePaymentRef!==null),
           estimatedReadyAt: commande.estimatedReadyAt,
           totalAmount: commande.totalAmount,
           depositAmount: commande.depositAmount,

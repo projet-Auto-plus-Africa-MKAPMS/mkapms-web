@@ -6,10 +6,12 @@
  * minimal et le gagnant sont décidés côté serveur, jamais ici.
  */
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { auctionParticipation } from "@shared/auction-access";
 import { Gavel, Clock, Users, Lock, Loader2, AlertCircle, Plus } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
-import MediaAdSlot from "../components/MediaAdSlot";
+
 import EncheresTrustSection from "../components/editorial/EncheresTrustSection";
 
 type Audience = "particulier" | "professionnel";
@@ -33,12 +35,13 @@ const STATUT_LABEL: Record<string, string> = {
 
 export default function Encheres() {
   const { user } = useAuth();
-  const [audience, setAudience] = useState<Audience>("particulier");
+  const [audience, setAudience] = useState<Audience>("professionnel");
   const [openId, setOpenId] = useState<number | null>(null);
   const [amount, setAmount] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const list = trpc.auctionEngine.list.useQuery({ audience });
+  const access = trpc.auctionEngine.buyerAccess.useQuery(undefined,{enabled:!!user&&audience==="professionnel"});
   const detail = trpc.auctionEngine.detail.useQuery(
     { id: openId ?? 0 },
     { enabled: openId !== null },
@@ -66,7 +69,7 @@ export default function Encheres() {
         éventuel n'est jamais dévoilé.
         </p>
       </section>
-      <div className="mt-5"><MediaAdSlot label="Visibilité automobile et partenaires" /></div>
+      <div className="mt-5 rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">Catalogue historique distinct. <Link className="font-bold underline" to="/acheter/encheres">Portail professionnel et véhicules sur commande</Link>.</div>
 
       <div className="mt-6 grid w-full grid-cols-1 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:grid-cols-2">
         {(["particulier", "professionnel"] as Audience[]).map((a) => (
@@ -162,7 +165,7 @@ export default function Encheres() {
                       </ul>
                     )}
 
-                    {user ? (
+                    {user && (audience === "particulier" || (access.data && auctionParticipation(a.audience,a.allowedProfiles,access.data) === null)) ? (
                       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                         <input
                           type="number"
@@ -184,7 +187,7 @@ export default function Encheres() {
                       </div>
                     ) : (
                       <p className="text-sm text-gray-500 mt-4">
-                        Connectez-vous pour enchérir.
+                        {user ? (access.data?.reason || "Votre accès à ce lot doit être vérifié.") : "Connectez-vous pour enchérir."} <Link className="underline" to={user?"/compte/validation":"/connexion"}>{user?"Vérifier mon dossier":"Connexion"}</Link>
                       </p>
                     )}
 

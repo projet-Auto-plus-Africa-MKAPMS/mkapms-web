@@ -66,7 +66,7 @@ export default function CommandeDetailEmploye() {
   const id = Number(orderItemId);
   const { user } = useAuth();
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.orderEngine.detailCommandeEmploye.useQuery({ orderItemId: id });
+  const { data, isLoading, isError } = trpc.orderEngine.detailCommandeEmploye.useQuery({ orderItemId: id });
 
   const [prix, setPrix] = useState({ totalAmount: "", depositAmount: "", balanceAmount: "", supplierPrice: "" });
 
@@ -79,7 +79,7 @@ export default function CommandeDetailEmploye() {
   const genererDocument = trpc.orderEngine.genererDocument.useMutation({ onSuccess: invalider, onError: (e) => alert(e.message) });
 
   if (isLoading) return <div className="min-h-screen bg-[#F5F3EF] flex items-center justify-center"><Loader2 className="animate-spin text-[#D4AF37]" /></div>;
-  if (!data) return null;
+  if (isError || !data) return <div className="p-5 min-h-screen"><p>Dossier indisponible ou non attribué à votre compte.</p><Link to="/vehicule-sur-commande/mes-vehicules" className="underline">Retour aux dossiers autorisés</Link></div>;
 
   const { commande, decision, documents } = data;
   const currentIndex = ETAPES_INTERNES.findIndex((e) => e.key === commande.status);
@@ -96,11 +96,7 @@ export default function CommandeDetailEmploye() {
       </div>
 
       <div className="px-4 mt-4 space-y-3">
-        {!commande.assignedEmployeeId && (
-          <button onClick={() => user && attribuer.mutate({ orderItemId: id, employeeId: user.id })} className="w-full rounded-xl bg-[#111] py-3 text-sm font-bold text-[#D4AF37]">
-            S'attribuer ce véhicule
-          </button>
-        )}
+        {!commande.assignedEmployeeId && <Link className="flex justify-center rounded-xl bg-[#111] py-3 text-sm font-bold text-[#D4AF37]" to="/vehicule-sur-commande/mes-vehicules?vue=attributions">Ouvrir la file d’attribution</Link>}
 
         {estTerminale ? (
           <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">

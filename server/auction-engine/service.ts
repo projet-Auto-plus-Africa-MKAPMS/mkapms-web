@@ -14,7 +14,8 @@ import { and, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
 import { db } from "../db.js";
 import { requireOpenCountry } from "../country-os/index.js";
 import { notifyEvent } from "../notification-os/triggers.js";
-import { users } from "../schema.js";
+import { users, kycProfiles } from "../schema.js";
+import { auctionQualification, auctionParticipation, auctionMayManage } from "../../shared/auction-access.js";
 import { auctionBids, auctionEvents, auctions } from "./schema.js";
 import type { CatalogCategory, LotDetails } from "./contract.js";
 
@@ -98,9 +99,9 @@ export async function createAuction(input: CreateAuctionInput) {
  * Publication : rend l'enchère visible et alimente les canaux de visibilité.
  * L'injection visibilité est best-effort, elle ne bloque jamais la publication.
  */
-export async function publishAuction(id: number, userId: number) {
+export async function publishAuction(id: number, userId: number, role?: string) {
   const [row] = await db.select().from(auctions).where(eq(auctions.id, id)).limit(1);
-  if (!row) throw new Error("Enchère introuvable.");
+  if (!row || !auctionMayManage(row.sellerId,userId,role)) throw new Error("Enchère introuvable ou accès non autorisé.");
   if (row.published) return row;
 
   const now = new Date();
@@ -137,6 +138,13 @@ export interface BidResult {
   endsAt?: Date;
 }
 
+/** Source unique d'accès, partagée entre présentation et écriture d'offre. */
+export async function auctionBuyerAccess(userId: number) {
+  const [account] = await db.select({ accountType: users.accountType, role: users.role, status: users.status, proCategory: users.proCategory }).from(users).where(eq(users.id, userId)).limit(1);
+  const [kyc] = await db.select({status: kycProfiles.status}).from(kycProfiles).where(eq(kycProfiles.userId,userId)).orderBy(desc(kycProfiles.createdAt),desc(kycProfiles.id)).limit(1);
+  return auctionQualification(account,kyc?.status);
+}
+
 /**
  * Dépôt d'une offre. Toutes les vérifications sont faites en base : montant
  * minimal, période, statut, vendeur, et surenchère sur l'offre courante.
@@ -148,6 +156,11 @@ export async function placeBid(input: {
 }): Promise<BidResult> {
   const [auction] = await db.select().from(auctions).where(eq(auctions.id, input.auctionId)).limit(1);
   if (!auction) return { accepted: false, reason: "Enchère introuvable." };
+  if (auction.audience === "professionnel") {
+    const access = await auctionBuyerAccess(input.bidderId);
+    const participationDenied = auctionParticipation(auction.audience, auction.allowedProfiles, access);
+    if (participationDenied) return { accepted: false, reason: participationDenied };
+  }
 
   const now = new Date();
   const reject = async (reason: string): Promise<BidResult> => {
@@ -320,7 +333,9 @@ export async function closeExpiredAuctions(): Promise<CloseResult[]> {
   return results;
 }
 
-export async function cancelAuction(id: number, userId: number, reason: string) {
+export async function cancelAuction(id: number, userId: number, reason: string, role?: string) {
+  const [existing] = await db.select({sellerId:auctions.sellerId}).from(auctions).where(eq(auctions.id,id)).limit(1);
+  if (!existing || !auctionMayManage(existing.sellerId,userId,role)) throw new Error("Enchère introuvable ou accès non autorisé.");
   const [row] = await db
     .update(auctions)
     .set({ status: "annulee", closedAt: new Date(), updatedAt: new Date() })
@@ -377,7 +392,7 @@ export async function listAuctions(input: {
 
 export async function auctionDetail(id: number) {
   const [row] = await db.select().from(auctions).where(eq(auctions.id, id)).limit(1);
-  if (!row) return null;
+  if (!row || !row.published) return null;
   const bids = await db
     .select({
       id: auctionBids.id,

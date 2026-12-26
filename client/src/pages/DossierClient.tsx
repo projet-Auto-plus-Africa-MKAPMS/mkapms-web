@@ -1,3 +1,4 @@
+import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { imprimerFeuille } from "../lib/documents";
@@ -122,7 +123,7 @@ export default function DossierClient() {
     vehicleId ? interventions.filter((r) => r.annonceId === vehicleId) : [];
 
   const favorisQuery = trpc.favoris.mine.useQuery();
-  const favorisToggle = trpc.favoris.toggle.useMutation({ onSuccess: () => favorisQuery.refetch() });
+  const favorisToggle = trpc.favoris.set.useMutation({ onSuccess: () => favorisQuery.refetch() });
   const favoris = favorisQuery.data ?? [];
 
   const threadsQuery = trpc.messages.listThreads.useQuery();
@@ -408,17 +409,19 @@ export default function DossierClient() {
         {tab === "favoris" && (
           <>
             {favorisQuery.isLoading && <p className="text-sm text-[#6B7280] text-center py-6">Chargement…</p>}
-            {favoris.map(({ annonce }) => (
+            {favorisToggle.isError && <p role="alert" className="text-sm text-red-700">Retrait non confirmé.</p>}
+            {favorisQuery.isError && <p role="alert" className="text-sm text-red-700">Favoris indisponibles. <button onClick={()=>favorisQuery.refetch()} className="underline">Réessayer</button></p>}
+            {favoris.map(({ annonce }) => annonce.status !== "publiee" ? <div key={annonce.id} className="card p-3"><p>Annonce indisponible</p><button disabled={favorisToggle.isPending} onClick={()=>favorisToggle.mutate({annonceId:annonce.id,favori:false})} className="mt-2 text-sm text-red-700 underline">Retirer des favoris</button></div> : (
               <div key={annonce.id} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3">
-                <Link to={`/vehicule/${annonce.id}`} className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100 overflow-hidden">
+                <Link to={getMarketplaceAnnonceUrl(annonce)} className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100 overflow-hidden">
                   {annonce.photoPrincipale ? <img src={annonce.photoPrincipale} alt="" className="h-full w-full object-cover" /> : <Heart size={20} className="text-slate-400" />}
                 </Link>
-                <Link to={`/vehicule/${annonce.id}`} className="flex-1 min-w-0">
+                <Link to={getMarketplaceAnnonceUrl(annonce)} className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-[#111] truncate">{[annonce.marque, annonce.modele].filter(Boolean).join(" ") || "Véhicule"}</h3>
-                  <p className="text-[10px] text-[#6B7280]">{annonce.prix ? `${Number(annonce.prix).toLocaleString("fr-FR")} €` : ""}</p>
+                  <p className="text-[10px] text-[#6B7280]">{annonce.prix ? `${Number(annonce.prix).toLocaleString("fr-FR")} ${annonce.devise}` : ""}</p>
                 </Link>
                 <button
-                  onClick={() => favorisToggle.mutate({ annonceId: annonce.id })}
+                  onClick={() => favorisToggle.mutate({ annonceId: annonce.id, favori: false })}
                   disabled={favorisToggle.isPending}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#D4AF37] disabled:opacity-50"
                 >
@@ -426,7 +429,7 @@ export default function DossierClient() {
                 </button>
               </div>
             ))}
-            {!favorisQuery.isLoading && favoris.length === 0 && (
+            {!favorisQuery.isLoading && !favorisQuery.isError && favoris.length === 0 && (
               <div className="text-center py-6">
                 <Heart size={32} className="mx-auto text-[#D4AF37]" />
                 <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucun favori pour le moment.</p>
