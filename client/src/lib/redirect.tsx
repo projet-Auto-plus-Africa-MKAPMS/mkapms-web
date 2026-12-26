@@ -27,11 +27,19 @@ interface SmartLinkProps {
   className?: string;
   children: React.ReactNode;
   onClick?: () => void;
+  /** Optional presentation guard for explicitly public navigation. */
+  allowTarget?: (target: string, external: boolean) => boolean;
+  "aria-label"?: string;
+  title?: string;
 }
 
 export const SmartLink = forwardRef<HTMLAnchorElement, SmartLinkProps>(
-  ({ redirKey, fallback, className, children, onClick }, ref) => {
-    const { target, external } = useResolvedTarget(redirKey, fallback);
+  ({ redirKey, fallback, className, children, onClick, allowTarget, "aria-label": ariaLabel, title }, ref) => {
+    const resolved = useResolvedTarget(redirKey, fallback);
+    // Keep the existing motor/reporting; an unsafe override of this specific
+    // link falls back to its approved and operational destination.
+    const { target, external } = allowTarget && !allowTarget(resolved.target,resolved.external)
+      ? {target:fallback,external:/^https?:\/\//.test(fallback)} : resolved;
     const report = trpc.redirectionEngine.reportOutcome.useMutation();
     // Journalise la source du clic → destination réelle (§5). Best-effort :
     // n'empêche jamais la navigation.
@@ -48,13 +56,13 @@ export const SmartLink = forwardRef<HTMLAnchorElement, SmartLinkProps>(
     }
     if (external) {
       return (
-        <a ref={ref} href={target} target="_blank" rel="noreferrer" className={className} onClick={handleClick}>
+        <a ref={ref} href={target} target="_blank" rel="noreferrer" className={className} aria-label={ariaLabel} title={title} onClick={handleClick}>
           {children}
         </a>
       );
     }
     return (
-      <Link ref={ref} to={target} className={className} onClick={handleClick}>
+      <Link ref={ref} to={target} className={className} aria-label={ariaLabel} title={title} onClick={handleClick}>
         {children}
       </Link>
     );

@@ -94,3 +94,25 @@
 }
 
 .admin-workspace-drawer button:focus-visible,.admin-workspace-drawer input:focus-visible{outline:2px solid #bd8f30;outline-offset:2px}
+
+/* Le tiroir est un portail dans body : ses propres insets restent valables
+   quand le contenu principal a déjà reçu les insets de Layout. */
+.admin-workspace-drawer{width:min(88vw,345px);max-width:100%;max-height:100dvh;min-width:0;padding:max(16px,env(safe-area-inset-top,0px)) max(13px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(13px,env(safe-area-inset-left,0px))}
+.admin-workspace-drawer .admin-workspace-nav{min-height:0;max-width:100%;overflow-y:auto}
+.admin-workspace-sidebar-head strong{min-width:0;overflow-wrap:anywhere}
+.admin-workspace-search input{flex:1 1 0;width:0;max-width:100%;min-width:0}
+.admin-workspace-search svg,.admin-console-jump-control svg{flex:none}
+.admin-console-jump-control select{flex:1 1 0;width:0;min-width:0;max-width:100%}
+.admin-workspace-main #admin-dashboard-content>[data-admin-section]{max-width:100%}
+.mka-admin-dashboard [data-admin-section] .overflow-x-auto{min-width:0;max-width:100%}
+@media(max-width:1023px) and (hover:none) and (pointer:coarse){
+ .admin-workspace-search input,.admin-console-jump-control select,.admin-console-search input,.mka-admin-dashboard [data-admin-section] :is(input:not([type="checkbox"],[type="radio"],[type="range"]),textarea,select){font-size:max(16px,1em)}
+ .admin-console-jump-control select{min-height:44px}
+}
+@media(max-width:479px){
+ .admin-workspace-top-controls{flex-wrap:wrap}
+ .admin-workspace-top-controls .admin-console-jump{flex:1 1 160px}
+}
+
+.admin-workspace-menu-toggle{max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.admin-workspace-menu-toggle svg{flex:none}

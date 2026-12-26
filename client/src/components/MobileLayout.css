@@ -46,13 +46,13 @@
   .mka-shared-header .mka-shared-header-row {
     display:grid;
     grid-template-columns:minmax(0,1fr) auto;
-    gap:8px;
+    gap:6px;
     height:72px;
     width:100%;
-    padding-left:max(10px,var(--mka-layout-safe-left));
-    padding-right:max(10px,var(--mka-layout-safe-right));
+    padding-left:max(8px,var(--mka-layout-safe-left));
+    padding-right:max(8px,var(--mka-layout-safe-right));
   }
-  .mka-shared-header-logo { flex-shrink:1; min-width:0; width:100%; max-width:144px; }
+  .mka-shared-header-logo { flex-shrink:1; min-width:0; width:100%; max-width:168px; }
   .mka-shared-header-logo > span { width:100%; min-width:0; max-width:100%; }
   .mka-shared-header-logo img { max-width:100%; object-fit:contain; }
 }
@@ -65,3 +65,21 @@
     padding:0;
   }
 }
+
+@media (min-width:360px) and (max-width:767px) {
+  .mka-shared-header-actions > button, .mka-shared-header-actions > div > button {
+    width:44px;
+    height:44px;
+  }
+}
+@media (min-width:768px) and (max-width:1023px) {
+  .mka-shared-header-actions > button, .mka-shared-header-actions > div > button {
+    min-width:44px;
+    min-height:44px;
+  }
+}
+
+/* Navigation desktop : les liens restent tous accessibles et ne débordent
+   jamais sur les actions à droite, même avec une identité de compte longue. */
+.mka-shared-desktop-nav { flex:1 1 auto; overflow-x:auto; scrollbar-width:thin; }
+.mka-shared-desktop-nav > a { flex:none; white-space:nowrap; padding-inline:8px; }

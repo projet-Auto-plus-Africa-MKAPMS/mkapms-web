@@ -15,7 +15,7 @@ import {
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
 import DomainSelector from "./DomainSelector";
-import { Logo } from "./Logo";
+import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
 import { useState, useEffect, useRef } from "react";
@@ -23,7 +23,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { NotificationsBell } from "./NotificationsBell";
 import GlobalAccountMenu from "./GlobalAccountMenu";
-import { isAdmin } from "@shared/roles";
+import { isPublicMenuTarget, isExactAccountEntry } from "../lib/publicMenu";
 import { canAccessModule } from "@shared/permissions";
 import { useCurrency } from "../lib/currency";
 import { CURRENCIES } from "@shared/currency";
@@ -47,7 +47,8 @@ const NAV = [
 
 // Élément de menu résolu par le Moteur de Redirection (garde l'état actif).
 function NavItem({ to, label, redirKey }: { to: string; label: string; redirKey: string }) {
-  const { target } = useResolvedTarget(redirKey, to);
+  const resolved = useResolvedTarget(redirKey, to);
+  const target = isPublicMenuTarget(resolved.target) ? resolved.target : to;
   return (
     <NavLink
       to={target}
@@ -81,21 +82,10 @@ function Header() {
           aria-label="MKA.P-MS — Accueil"
           data-testid="header-logo-link"
         >
-          {/* Blason : ÉTAT OUVERT pour les visiteurs, ÉTAT FERMÉ dès qu'un
-              compte est créé / l'utilisateur connecté (charte de marque).
-              Le nom officiel « MKA.P-MS » (image charte exacte) est sous le blason.
-              Taille du blason réduite pour rentrer proprement dans le cadre
-              du header sur toutes les tailles d'appareils (mobile + PWA). */}
-          <Logo
-            variant={user ? "closed" : "open"}
-            size={32}
-            withWordmark
-            className="shrink-0"
-            data-testid={user ? "header-logo-closed" : "header-logo-open"}
-          />
+          <HeaderBrandLogo />
         </Link>
 
-        <nav className="hidden min-w-0 items-center gap-1 xl:flex">
+        <nav className="mka-shared-desktop-nav hidden min-w-0 items-center gap-1 xl:flex">
           {navVisible.map((n) => (
             <NavItem key={n.to} to={n.to} label={n.label} redirKey={n.redirKey} />
           ))}
@@ -106,8 +96,8 @@ function Header() {
           <CurrencySelect />
           <SupportWidget />
           <NotificationsBell />
-          <GlobalAccountMenu navigation={navVisible} />
-          <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" className="btn-gold">
+          <GlobalAccountMenu navigation={NAV} />
+          <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} className="btn-gold">
             Déposer une annonce
           </SmartLink>
           {user ? (
@@ -115,24 +105,21 @@ function Header() {
               <SmartLink
                 redirKey="bouton_messagerie"
                 fallback="/messagerie"
+                aria-label="Messages"
+                allowTarget={(target,external)=>isExactAccountEntry("/messagerie",target,external)}
                 className="relative grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-brand"
               >
                 <MessageSquare size={18} />
               </SmartLink>
-              {isAdmin(user.role) && (
-                <SmartLink redirKey="bouton_admin" fallback="/admin" className="rounded-lg bg-[#111] px-3 py-1.5 text-xs font-bold text-[#D4AF37] hover:bg-[#222]">
-                  Admin
-                </SmartLink>
-              )}
-              <SmartLink redirKey="bouton_compte" fallback="/compte" className="btn-outline">
-                {user.name?.split(" ")[0] || "Compte"}
+              <SmartLink redirKey="bouton_compte" fallback="/compte" allowTarget={(target,external)=>isExactAccountEntry("/compte",target,external)} className="btn-outline min-w-0 max-w-[116px] overflow-hidden" aria-label={"Mon compte · "+(user.name||"Compte")} title={user.name||"Compte"}>
+                <span className="block min-w-0 truncate">{user.name?.split(" ")[0] || "Compte"}</span>
               </SmartLink>
               <button onClick={logout} className="text-sm text-slate-500 hover:text-slate-800">
                 Quitter
               </button>
             </div>
           ) : (
-            <SmartLink redirKey="bouton_connexion" fallback="/connexion" className="btn-primary">
+            <SmartLink redirKey="bouton_connexion" fallback="/connexion" allowTarget={(target,external)=>isExactAccountEntry("/connexion",target,external)} className="btn-primary">
               Connexion
             </SmartLink>
           )}
@@ -148,7 +135,7 @@ function Header() {
                 user est supprimée, l'icône est stable dès le premier rendu). */}
           <NotificationsBell />
           <SupportWidget />
-          <GlobalAccountMenu navigation={navVisible} />
+          <GlobalAccountMenu navigation={NAV} />
         </div>
       </div>
 
