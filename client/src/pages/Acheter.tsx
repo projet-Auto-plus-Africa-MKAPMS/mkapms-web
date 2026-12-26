@@ -1,6 +1,6 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useId, useMemo, useState, useEffect, useRef } from "react";
 import { Link,useSearchParams,useNavigate } from "react-router-dom";
-import { BellPlus, Search, MapPin, Car, Bike, Truck, Bus, HardHat, Caravan, ChevronRight, ShieldCheck, FileSearch, Calculator, HelpCircle, ArrowRight } from "lucide-react";
+import { BellPlus, Search, MapPin, Car, Bike, Truck, Bus, HardHat, Caravan, ChevronDown, ChevronRight, ShieldCheck, FileSearch, Calculator, HelpCircle, ArrowRight } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { useCurrency } from "../lib/currency";
@@ -117,6 +117,8 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const [draft,setDraft]=useState({q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)});
  useEffect(()=>setDraft({q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)}),[q,seller,categorie,group,pays,ville,villeExacte,postal,prixMax,deviseBudget]);
  const [advanced,setAdvanced]=useState(false);
+ const [searchOpen,setSearchOpen]=useState(false);
+ const searchId=useId();
  const scrollResultsOnClick=useRef(false);
  const [savedKey,setSavedKey]=useState<string|null>(null);
  const saveSearch=trpc.searches.create.useMutation();
@@ -178,6 +180,15 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const activeAdvanced=Object.entries(criteresURL).filter(([k,v])=>v!==undefined&&v!==""&&k!=="villeExacte"&&k!=="codePostal"&&!(k==="etat"&&scope.etat&&!params.has("etat")));
  const appliedDraft={q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)};
  const dirty=Object.keys(appliedDraft).some(k=>draft[k as keyof typeof draft]!==appliedDraft[k as keyof typeof appliedDraft])||advancedKeys.some(k=>(advancedDraft[k]||"")!==(params.get(k)||""));
+ // Summary shows applied criteria, never presents an unsaved draft as a result.
+ const appliedSummary=[
+   [ville,postal,pays?countryName(pays):"Toutes destinations"].filter(Boolean).join(" · "),
+   q, seller?VENDEURS.find(v=>v.value===seller)?.label:null,
+   categorie?labelCat(categorie):group?GROUPS.find(g=>g.id===group)?.label:null,
+   prixMax!==undefined?`Budget max. ${prixMax.toLocaleString("fr-FR")} ${deviseBudget}`:null,
+   activeAdvanced.length?`${activeAdvanced.length} critère(s) complémentaire(s)`:null,
+ ].filter(Boolean).join(" · ");
+ const searchSummary=dirty?"Critères non appliqués · reprenez votre recherche":appliedSummary;
  const alertKey=JSON.stringify({...input,limit:undefined,offset:undefined});
  const saved=savedKey===alertKey;
  const unsupportedAlert=activeAdvanced.some(([k])=>k!=="marque"&&k!=="modele"&&k!=="etat")||boost||premium||typeURL===undefined;
@@ -242,8 +253,14 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
        </button>)}
       </div>
    </section>}
-   <form onSubmit={e=>{e.preventDefault();apply();}} className="mt-3 rounded-xl border border-slate-200 bg-white p-3 md:p-4">
-     <h2 className="text-sm font-bold text-slate-900">Rechercher un véhicule</h2>
+   <form onSubmit={e=>{e.preventDefault();if(searchOpen)apply();}} className="mt-3 min-w-0 rounded-xl border border-slate-200 bg-white p-3 md:p-4" data-testid="achat-search" data-expanded={searchOpen}>
+     <h2><button type="button" onClick={()=>setSearchOpen(open=>!open)} aria-expanded={searchOpen} aria-controls={searchId} className="flex min-h-[44px] w-full min-w-0 items-center gap-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-amber-400/60 bg-slate-900 text-amber-300"><Search size={18} aria-hidden="true"/></span>
+       <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold leading-tight text-slate-900">Rechercher un véhicule</span><span className="block truncate text-xs font-medium leading-tight text-slate-600" title={searchSummary}>{searchSummary}</span></span>
+       <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-amber-700 transition-transform motion-reduce:transition-none ${searchOpen?"rotate-180":""}`}/>
+     </button></h2>
+     <div id={searchId} hidden={!searchOpen}>
+     {searchOpen&&<>
      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
       <label className="text-xs font-semibold text-slate-700">Marque, modèle ou référence<input aria-label="Marque, modèle ou référence" value={draft.q} onChange={e=>modifier("q",e.target.value)} placeholder="Marque, modèle…" className={FIELD}/></label>
       <label className="text-xs font-semibold text-slate-700">Vendeur<select aria-label="Vendeur" value={draft.seller} onChange={e=>modifier("seller",e.target.value)} className={FIELD}>{VENDEURS.map(v=><option key={v.value} value={v.value}>{v.label}</option>)}</select></label>
@@ -263,7 +280,9 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
      <div className="mt-3 flex flex-wrap items-center gap-2"><button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#183B56] px-4 py-2.5 text-sm font-bold text-white"><Search size={16}/> Rechercher</button><button type="button" onClick={reset} className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-bold">Réinitialiser</button>
        {user?(dirty?<span role="status" className="text-xs font-semibold text-slate-600">Appliquez les critères pour créer une alerte.</span>:!unsupportedAlert?(!saved?<button type="button" disabled={saveSearch.isPending} onClick={save} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold text-blue-800"><BellPlus size={14}/> {saveSearch.isPending?"En cours…":"Créer une alerte"}</button>:<span role="status" className="text-xs font-bold text-emerald-700">Alerte activée</span>):<span className="text-xs text-slate-600">Alerte disponible pour les critères principaux.</span>):<Link to="/connexion" className="text-xs font-bold text-blue-800"><BellPlus size={14} className="inline"/> Connectez-vous pour créer une alerte</Link>}
      </div>{saveSearch.isError&&<p role="alert" className="mt-2 text-xs text-red-700">{saveSearch.error.message}</p>}
-     {activeAdvanced.length>0&&<div className="mt-3 flex flex-wrap gap-2">{activeAdvanced.map(([key,v])=><button type="button" onClick={()=>remove(key)} key={key} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{LIBELLE_CRITERE[key]||key} : {Array.isArray(v)?v.join(", "):v===true?"oui":v} ×</button>)}</div>}
+     </>}
+     </div>
+     {activeAdvanced.length>0&&<div role="group" aria-label="Critères complémentaires appliqués" className={`mt-2 flex min-w-0 gap-2 ${searchOpen?"flex-wrap":"overflow-x-auto pb-1"}`}>{activeAdvanced.map(([key,v])=><button type="button" onClick={()=>remove(key)} key={key} className="min-h-8 max-w-full shrink-0 break-words rounded-full bg-slate-100 px-2.5 py-1 text-left text-xs font-bold">{LIBELLE_CRITERE[key]||key} : {Array.isArray(v)?v.join(", "):v===true?"oui":v} ×</button>)}</div>}
    </form>
    <section id="achat-results" className="mt-4 scroll-mt-24" aria-labelledby="achat-results-heading">
      <div className="flex flex-wrap items-baseline justify-between gap-2"><div><h2 id="achat-results-heading" className="text-lg font-black text-slate-900">{list.isLoading?"Recherche en cours…":list.isError?"Recherche indisponible":`${total} véhicule(s) trouvé(s)`}</h2><p className="mt-1 flex items-center gap-1 text-xs text-slate-600"><MapPin size={12}/> {[ville,postal,pays?countryName(pays):"Toutes destinations"].filter(Boolean).join(" · ")}</p></div><span className="text-xs text-slate-600">Annonces réellement publiées</span></div>

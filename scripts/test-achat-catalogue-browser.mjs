@@ -43,12 +43,45 @@ try{
   await p.goto(base+"/acheter",{waitUntil:"domcontentloaded"});
   await p.getByTestId("achat-vehicle-card").first().waitFor({timeout:90000});
   assert.equal(await p.getByTestId("achat-vehicle-card").count(),7);
+  const form=p.getByTestId("achat-search"),toggle=form.getByRole("button",{name:/Rechercher un véhicule/});
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+  assert.equal(await form.locator("input,select").count(),0);
+  assert((await form.boundingBox()).height<=81,"compact collapsed purchase search");
+  await toggle.focus();await p.keyboard.press("Enter");
+  assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+  const originalURL=p.url();const originalCallCount=calls.filter(([m])=>m==="annonces.list").length;
+  await form.getByLabel("Marque, modèle ou référence",{exact:true}).fill("Texte du brouillon");
+  await form.getByLabel("Pays",{exact:true}).selectOption("GN");
+  await form.getByLabel("Ville",{exact:true}).fill("Conakry");
+  await form.getByLabel("Ville exacte uniquement").check();
+  await form.getByRole("button",{name:/Critères complémentaires/}).click();
+  await form.getByLabel("Marque",{exact:true}).fill("Fixture");
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+  assert.equal(await form.locator("input,select").count(),0);
+  assert.match(await toggle.innerText(),/Critères non appliqués/);
+  assert.equal(p.url(),originalURL);
+  await toggle.click();
+  assert.equal(await form.getByLabel("Marque, modèle ou référence",{exact:true}).inputValue(),"Texte du brouillon");
+  assert.equal(await form.getByLabel("Pays",{exact:true}).inputValue(),"GN");
+  assert.equal(await form.getByLabel("Ville",{exact:true}).inputValue(),"Conakry");
+  assert(await form.getByLabel("Ville exacte uniquement").isChecked());
+  assert.equal(await form.getByLabel("Marque",{exact:true}).inputValue(),"Fixture");
+  assert.equal(calls.filter(([m])=>m==="annonces.list").length,originalCallCount,"folding and drafting do not search");
+  assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2)),width+" open search overflow");
+  // Restore the draft without submitting or affecting the existing catalogue checks.
+  await form.getByLabel("Marque, modèle ou référence",{exact:true}).fill("");
+  await form.getByLabel("Pays",{exact:true}).selectOption("");
+  await form.getByLabel("Marque",{exact:true}).fill("");
+  await toggle.click();
+
   assert(!/120 000|4,8\/5|remboursé sous 14 jours/.test(await p.locator("body").innerText()));
   assert.equal(await p.getByTestId("achat-vehicle-card").filter({hasText:"Voiture officielle fixture"}).getAttribute("href"),"/acheter/mkapms-officiel/vehicule/900");
   await p.getByRole("button",{name:"Engins et machines",exact:true}).click();
   await p.getByTestId("achat-vehicle-card").filter({hasText:"Pelleteuse fixture"}).waitFor();
   assert.equal(await p.getByTestId("achat-vehicle-card").count(),1);
   assert(calls.some(([m,a])=>m==="annonces.list"&&a.categories?.includes("pelleteuse")&&a.type==="vente"));
+  if(await toggle.getAttribute("aria-expanded")==="false")await toggle.click();
   await p.getByLabel("Pays",{exact:true}).selectOption("GN");
   await p.getByLabel("Ville",{exact:true}).fill("Kankan");
   await p.getByLabel("Ville exacte uniquement").check();
@@ -68,11 +101,21 @@ try{
  ]){
   await p.goto(base+"/acheter/"+route,{waitUntil:"domcontentloaded"});
   await p.getByTestId("achat-vehicle-card").filter({hasText:title}).waitFor();
+  const scoped=p.getByTestId("achat-search"),scopedToggle=scoped.getByRole("button",{name:/Rechercher un véhicule/});
+  assert.equal(await scopedToggle.getAttribute("aria-expanded"),"false",route);
+  await scopedToggle.click();assert(await scoped.getByLabel("Pays",{exact:true}).isVisible());
+  await scopedToggle.click();assert.equal(await scoped.locator("input,select").count(),0,route);
   assert(!/DEMO|TEST|91 100|59 900/.test(await p.locator("#achat-results").innerText()),route);
  }
  await p.goto(base+"/acheter/promotions",{waitUntil:"domcontentloaded"});await p.getByRole("heading",{name:"Offres promotionnelles vérifiées"}).waitFor();assert.equal(await p.getByTestId("achat-vehicle-card").count(),0);
  await p.goto(base+"/acheter?resultats=1&q=pagination&pays=monde",{waitUntil:"domcontentloaded"});
  await p.getByTestId("achat-vehicle-card").first().waitFor();assert.equal(await p.getByTestId("achat-vehicle-card").count(),24);
+ const linked=p.getByTestId("achat-search"),linkedToggle=linked.getByRole("button",{name:/Rechercher un véhicule/});
+ assert.equal(await linkedToggle.getAttribute("aria-expanded"),"false");
+ assert.match(await linkedToggle.innerText(),/pagination/);
+ await linkedToggle.click();
+ assert.equal(await linked.getByLabel("Marque, modèle ou référence",{exact:true}).inputValue(),"pagination");
+ await linkedToggle.click();
  await p.getByRole("button",{name:"Suivant",exact:true}).click();await p.getByText("Pagination 24",{exact:true}).waitFor();assert.equal(await p.getByTestId("achat-vehicle-card").count(),1);
  assert(calls.some(([m,a])=>m==="annonces.list"&&a.offset===24));
  await ctx.close();console.log("PASS all seller/category routes and pagination, promotions truthful");

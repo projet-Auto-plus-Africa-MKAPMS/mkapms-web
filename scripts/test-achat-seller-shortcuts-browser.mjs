@@ -41,6 +41,8 @@ try {
     assert(await card.filter({hasText:"Fixture 903"}).getByText("Semi-automatique",{exact:true}).isVisible());
     // On load and while editing a draft, no automatic result scroll occurs.
     await p.evaluate(()=>{window.fixtureResultScrolls=0;const native=Element.prototype.scrollIntoView;Element.prototype.scrollIntoView=function(...args){if(this.id==="achat-results")window.fixtureResultScrolls++;return native.apply(this,args);};});
+    const toggle=p.getByTestId("achat-search").getByRole("button",{name:/Rechercher un véhicule/});
+    assert.equal(await toggle.getAttribute("aria-expanded"),"false");await toggle.click();
     await p.getByLabel("Marque, modèle ou référence").fill("draft");assert.equal(await p.evaluate(()=>window.fixtureResultScrolls),0);
     await q.getByRole("button",{name:"Citadines"}).click();
     await p.waitForFunction(()=>document.querySelectorAll('[data-testid="achat-vehicle-card"]').length===1);assert.equal(await card.first().getAttribute("data-annonce-id"),"902");
