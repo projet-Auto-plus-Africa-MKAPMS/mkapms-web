@@ -37,7 +37,8 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   });
   await page.goto(base+"/aide",{waitUntil:"domcontentloaded"});
   const bell=page.getByRole("button",{name:"Notifications",exact:true});
-  await bell.waitFor({timeout:30000});await page.waitForFunction(()=>[...document.querySelectorAll('button[aria-label="Notifications"]')].some(b=>b.getClientRects().length&&b.getAttribute("aria-busy")==="false"));await bell.click();
+  async function readyBell(){await page.waitForFunction(()=>{const visible=[...document.querySelectorAll('button[aria-label="Notifications"]')].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=="hidden");return visible.length===1&&visible[0].getAttribute("aria-busy")==="false";},{},{timeout:30000});assert.equal(await bell.count(),1,"une seule cloche accessible après stabilisation");await bell.waitFor({timeout:30000});}
+  await readyBell();await bell.click();
   const panel=page.getByTestId("notifications-bell-panel"),cross=panel.getByRole("button",{name:"Fermer les notifications"});
   await panel.getByText("Notification test 1",{exact:true}).waitFor();
   const box=await panel.boundingBox(),x=await cross.boundingBox();
@@ -65,10 +66,10 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   const d=await detail.getByRole("button",{name:"Fermer la notification"}).boundingBox();assert(d.width>=44&&d.height>=44);
   await detail.getByRole("button",{name:"Fermer la notification"}).click();
   await page.evaluate(()=>localStorage.setItem("mkapms_token","fixture-2"));
-  await page.goto(base+"/aide");await bell.waitFor();await page.waitForFunction(()=>[...document.querySelectorAll('button[aria-label="Notifications"]')].some(b=>b.getClientRects().length&&b.getAttribute("aria-busy")==="false"));await bell.click();await panel.getByText("Second compte uniquement").waitFor();
+  await page.goto(base+"/aide");await readyBell();await bell.click();await panel.getByText("Second compte uniquement").waitFor();
   assert.equal(await panel.getByText("Notification test 1",{exact:true}).count(),0);
   await cross.click();
-  await page.goto(base+"/",{waitUntil:"domcontentloaded"});await bell.waitFor({timeout:30000});await page.waitForFunction(()=>[...document.querySelectorAll('button[aria-label="Notifications"]')].some(b=>b.getClientRects().length&&b.getAttribute("aria-busy")==="false"));await bell.click();await panel.getByText("Second compte uniquement").waitFor();await cross.click();
+  await page.goto(base+"/",{waitUntil:"domcontentloaded"});await readyBell();await bell.click();await panel.getByText("Second compte uniquement").waitFor();await cross.click();
   console.log(name,"PASS cloche réelle, débordement/scroll/croix, actions simulées, erreurs, isolation, page complète");
  }finally{await browser.close();}
 }
