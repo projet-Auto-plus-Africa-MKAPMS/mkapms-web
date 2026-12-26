@@ -7,7 +7,7 @@
  * qu'un bouton absent : le client croit détenir sa facture.
  *
  * Deux sorties réelles, sans dépendance externe :
- *  - `telechargerCSV` : un fichier réellement enregistré sur l'appareil, qui
+ *  - `telechargerCSV` : un fichier réel proposé au navigateur, qui
  *    s'ouvre dans Excel, LibreOffice ou Numbers ;
  *  - `imprimerFeuille` : une feuille A4 mise en page, envoyée à l'impression,
  *    que le navigateur permet d'enregistrer en PDF.
@@ -106,7 +106,7 @@ function champCSV(valeurBrute: string): string {
 }
 
 /**
- * Enregistre réellement un fichier sur l'appareil. Le séparateur point-virgule
+ * Propose un fichier réel au navigateur (la sauvegarde dépend de l’appareil). Le séparateur point-virgule
  * et le BOM sont nécessaires pour qu'Excel ouvre correctement les accents et
  * les colonnes dans les réglages français.
  */
@@ -132,7 +132,7 @@ export function telechargerCSV(
     document.body.appendChild(lien);
     lien.click();
     document.body.removeChild(lien);
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
     tracerEdition({
       typeCode: typeDocument,
       canal: "fichier",

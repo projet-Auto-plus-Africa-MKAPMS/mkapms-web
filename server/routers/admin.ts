@@ -2,7 +2,9 @@ import { notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { deciderKyc } from "../modules/kyc-decision.js";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { desc, eq, ne, sql, and } from "drizzle-orm";
+import { desc, eq, ne, sql, and, or } from "drizzle-orm";
+import {comptaRapprochements} from "../accounting-internal/schema.js";
+import {comptaEcritures} from "../modules/comptabilite.js";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { POSITIONS_ATTRIBUABLES, isPositionExterne, isDirection } from "@shared/roles.js";
 import { randomBytes } from "node:crypto";
@@ -356,57 +358,79 @@ export const adminRouter = router({
     .input(z.object({ profileId: z.number(), action: z.enum(["valide", "refuse"]), reason: z.string().optional() }))
     .mutation(async ({ ctx, input }) => deciderKyc(ctx.user.uid, input)),
 
-  // Suivi des paiements (§3.2)
+  // Registre Direction : pagination stable, filtres côté serveur, pas de
+  // regroupement de devises ni de lecture d'objets sensibles du prestataire.
   paymentsList: directionProcedure
-    .input(
-      z.object({
-        limit: z.number().default(50),
-        status: z.enum(["pending", "paid", "failed", "refunded", "cancelled"]).optional(),
-      }),
-    )
-    .query(async ({ input }) => {
-      const where = input.status ? eq(payments.status, input.status) : undefined;
-      return db
-        .select({
-          id: payments.id,
-          userId: payments.userId,
-          clientName: users.name,
-          clientEmail: users.email,
-          type: payments.type,
-          amount: payments.amount,
-          currency: payments.currency,
-          status: payments.status,
-          stripePaymentIntentId: payments.stripePaymentIntentId,
-          createdAt: payments.createdAt,
-        })
-        .from(payments)
-        .leftJoin(users, eq(users.id, payments.userId))
-        .where(where)
-        .orderBy(desc(payments.createdAt))
-        .limit(input.limit);
+    .input(z.object({
+      limit:z.number().int().min(1).max(100).default(50),
+      offset:z.number().int().min(0).max(1000000).default(0),
+      status:z.enum(["pending","paid","failed","refunded","cancelled"]).optional(),
+      currency:z.string().regex(/^[A-Za-z0-9]{2,8}$/).transform(v=>v.toUpperCase()).optional(),
+      search:z.string().trim().max(120).optional(),
+    }))
+    .query(async ({input})=>{
+      const search=input.search?.toLowerCase();
+      const numeric=search?.match(/^(?:pay-?|#)?([0-9]{1,15})$/)?.[1];
+      const predicates=[
+        input.status?eq(payments.status,input.status):undefined,
+        input.currency?sql`upper(${payments.currency})=${input.currency}`:undefined,
+        search?or(
+          sql`strpos(lower(coalesce(${users.name},'')),${search})>0`,
+          sql`strpos(lower(coalesce(${users.email},'')),${search})>0`,
+          sql`strpos(lower(coalesce(${payments.stripePaymentIntentId},'')),${search})>0`,
+          sql`strpos(lower(coalesce(${payments.stripeSessionId},'')),${search})>0`,
+          numeric&&Number.isSafeInteger(Number(numeric))?eq(payments.id,Number(numeric)):undefined,
+        ):undefined,
+      ];
+      return db.select({
+        id:payments.id,userId:payments.userId,clientName:users.name,clientEmail:users.email,
+        type:payments.type,amount:payments.amount,currency:payments.currency,status:payments.status,
+        stripePaymentIntentId:payments.stripePaymentIntentId,stripeSessionId:payments.stripeSessionId,
+        createdAt:payments.createdAt,updatedAt:payments.updatedAt,
+      }).from(payments).leftJoin(users,eq(users.id,payments.userId))
+        .where(and(...predicates)).orderBy(desc(payments.createdAt),desc(payments.id)).limit(input.limit).offset(input.offset);
     }),
 
-  paymentsStats: directionProcedure.query(async () => {
-    const debutJour = new Date();
-    debutJour.setHours(0, 0, 0, 0);
-    const debutMois = new Date();
-    debutMois.setDate(1);
-    debutMois.setHours(0, 0, 0, 0);
-    const caSur = async (debut: Date) => {
-      const [r] = await db
-        .select({ v: sql<string>`coalesce(sum(${payments.amount}), 0)` })
-        .from(payments)
-        .where(and(eq(payments.status, "paid"), eq(payments.currency, "EUR"), sql`${payments.createdAt} >= ${debut}`));
-      return r?.v ?? "0";
-    };
-    const [echoues] = await db.select({ n: sql<number>`count(*)::int` }).from(payments).where(eq(payments.status, "failed"));
-    const [enAttente] = await db.select({ n: sql<number>`count(*)::int` }).from(payments).where(eq(payments.status, "pending"));
-    return {
-      caJourEur: await caSur(debutJour),
-      caMoisEur: await caSur(debutMois),
-      echoues: echoues?.n ?? 0,
-      enAttente: enAttente?.n ?? 0,
-    };
+  paymentDetail: directionProcedure
+    .input(z.object({paymentId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}))
+    .query(async ({input})=>{
+      const [p]=await db.select({
+        id:payments.id,userId:payments.userId,clientName:users.name,clientEmail:users.email,
+        type:payments.type,amount:payments.amount,currency:payments.currency,status:payments.status,
+        stripePaymentIntentId:payments.stripePaymentIntentId,stripeSessionId:payments.stripeSessionId,
+        createdAt:payments.createdAt,updatedAt:payments.updatedAt,bookingId:payments.bookingId,
+        vehicleId:payments.vehicleId,rentalApplicationId:payments.rentalApplicationId,subscriptionId:payments.subscriptionId,
+      }).from(payments).leftJoin(users,eq(users.id,payments.userId)).where(eq(payments.id,input.paymentId)).limit(1);
+      if(!p)throw new TRPCError({code:"NOT_FOUND",message:"Paiement introuvable."});
+      let reconciliation:typeof comptaRapprochements.$inferSelect|null=null;
+      let reconciliationAvailable=true;
+      try{if(p.id<=2147483647){const [record]=await db.select().from(comptaRapprochements).where(eq(comptaRapprochements.paymentId,p.id)).limit(1);reconciliation=record??null;}}catch{reconciliationAvailable=false;}
+      let linkedEcritureExists:boolean|null=null;
+      if(reconciliation?.ecritureId){try{const [entry]=await db.select({id:comptaEcritures.id}).from(comptaEcritures).where(eq(comptaEcritures.id,reconciliation.ecritureId)).limit(1);linkedEcritureExists=!!entry;}catch{}}
+      return {payment:p,reconciliation,reconciliationAvailable,linkedEcritureExists};
+    }),
+
+  paymentsStats: directionProcedure.query(async ()=>{
+    // Creation date and CURRENT local status, never a bank settlement date.
+    const debutJour=new Date();debutJour.setUTCHours(0,0,0,0);
+    const debutMois=new Date(debutJour);debutMois.setUTCDate(1);
+    const rows=await db.select({
+      currency:sql<string>`upper(${payments.currency})`,
+      total:sql<number>`count(*)::int`,
+      paid:sql<number>`count(*) filter(where ${payments.status}='paid')::int`,
+      pending:sql<number>`count(*) filter(where ${payments.status}='pending')::int`,
+      failed:sql<number>`count(*) filter(where ${payments.status}='failed')::int`,
+      refunded:sql<number>`count(*) filter(where ${payments.status}='refunded')::int`,
+      cancelled:sql<number>`count(*) filter(where ${payments.status}='cancelled')::int`,
+      paidAmount:sql<string>`coalesce(sum(${payments.amount}) filter(where ${payments.status}='paid'),0)::text`,
+      paidCreatedToday:sql<string>`coalesce(sum(${payments.amount}) filter(where ${payments.status}='paid' AND ${payments.createdAt}>=${debutJour}),0)::text`,
+      paidCreatedMonth:sql<string>`coalesce(sum(${payments.amount}) filter(where ${payments.status}='paid' AND ${payments.createdAt}>=${debutMois}),0)::text`,
+      pendingAmount:sql<string>`coalesce(sum(${payments.amount}) filter(where ${payments.status}='pending'),0)::text`,
+    }).from(payments).groupBy(sql`upper(${payments.currency})`).orderBy(sql`upper(${payments.currency})`);
+    const statusCounts=rows.reduce((a,r)=>({total:a.total+r.total,paid:a.paid+r.paid,pending:a.pending+r.pending,failed:a.failed+r.failed,refunded:a.refunded+r.refunded,cancelled:a.cancelled+r.cancelled}),{total:0,paid:0,pending:0,failed:0,refunded:0,cancelled:0});
+    const eur=rows.find(r=>r.currency==="EUR");
+    return {byCurrency:rows,statusCounts,asOf:new Date().toISOString(),dateBasis:"createdAt (UTC)" as const,
+      caJourEur:eur?.paidCreatedToday??"0",caMoisEur:eur?.paidCreatedMonth??"0",echoues:statusCounts.failed,enAttente:statusCounts.pending};
   }),
 
   // Relance d'un paiement échoué (§10) — une vraie notification au client,

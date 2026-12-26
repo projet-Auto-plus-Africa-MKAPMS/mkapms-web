@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import {useOwnerResource} from "../lib/useOwnerResource";
 import DocumentFileActions from "../components/DocumentFileActions";
 import { isStoredDocumentReference } from "@shared/document-files";
 
@@ -79,15 +80,17 @@ function taille(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
 }
 
-export default function CentreDocuments() {
+export default function CentreDocuments(){const {token}=useAuth();return <CentreDocumentsContent key={token??"guest"}/>;}
+function CentreDocumentsContent() {
   const { user } = useAuth();
   const [cat, setCat] = useState("tous");
   const [search, setSearch] = useState("");
-  const dossier = trpc.kyc.myProfile.useQuery(undefined, { enabled: !!user });
-  const pro = trpc.pro.listDocuments.useQuery(undefined, { enabled: !!user });
-  const candidature = trpc.proAccount.mine.useQuery(undefined, { enabled: !!user });
-  const coffre = trpc.documents.list.useQuery(undefined, { enabled: !!user });
-  const editions = trpc.documentOs.documents.mine.useQuery({limit:100}, { enabled: !!user });
+  const client=trpc.useUtils().client;
+  const dossier=useOwnerResource(signal=>client.kyc.myProfile.query(undefined,{signal}));
+  const pro=useOwnerResource(signal=>client.pro.listDocuments.query(undefined,{signal}));
+  const candidature=useOwnerResource(signal=>client.proAccount.mine.query(undefined,{signal}));
+  const coffre=useOwnerResource(signal=>client.documents.list.query(undefined,{signal}));
+  const editions=useOwnerResource(signal=>client.documentOs.documents.mine.query({limit:100},{signal}));
   const sources = [dossier,pro,candidature,coffre,editions];
   const chargement = sources.some(q=>q.isLoading);
   const indisponible = sources.some(q=>q.isError);

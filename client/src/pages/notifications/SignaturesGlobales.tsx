@@ -1,100 +1,20 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, PenLine, FileText, Check, Download } from "lucide-react";
-import { trpc } from "../../lib/trpc";
-
-/* ══════════════════════════════════════════════════════════════════════════
-   SIGNATURES GLOBALES (/notifications/signatures-globales)
-   Données réelles : trpc.contracts.mine (generated_documents) +
-   trpc.contracts.sign (document_signatures) — moteur de contrats déjà
-   construit, jamais un second système de signature inventé pour cet écran.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-const STATUT_LABEL: Record<string, string> = {
-  brouillon: "Brouillon",
-  genere: "En attente de signature",
-  envoye: "Envoyé pour signature",
-  signe: "Signé",
-  archive: "Archivé",
-  annule: "Annulé",
-};
-
-export default function SignaturesGlobales() {
-  const mesDocuments = trpc.contracts.mine.useQuery();
-  const sign = trpc.contracts.sign.useMutation({ onSuccess: () => mesDocuments.refetch() });
-  const [signingId, setSigningId] = useState<number | null>(null);
-
-  const documents = mesDocuments.data ?? [];
-  const aSigner = documents.filter((d) => d.status === "genere" || d.status === "envoye");
-  const signes = documents.filter((d) => d.status === "signe" || d.status === "archive");
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/compte" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Mon compte</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><PenLine size={20} className="text-[#D4AF37]" /> Signatures</h1>
-        <p className="mt-1 text-sm text-white/60">Vos contrats et documents à signer</p>
-      </div>
-
-      {mesDocuments.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
-
-      {aSigner.length > 0 && (
-        <div className="px-4 mt-4">
-          <h2 className="text-sm font-bold text-[#111]">En attente de signature</h2>
-          <div className="mt-2 space-y-2">
-            {aSigner.map((d) => (
-              <div key={d.id} className="rounded-xl bg-white border border-amber-200 p-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-50">
-                    <FileText size={16} className="text-amber-600" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h3 className="text-sm font-bold text-[#111] truncate">{d.titre ?? d.type}</h3>
-                    <p className="text-[10px] text-[#6B7280]">{STATUT_LABEL[d.status] ?? d.status} · {new Date(d.createdAt).toLocaleDateString("fr-FR")}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => { setSigningId(d.id); sign.mutate({ documentId: d.id }, { onSettled: () => setSigningId(null) }); }}
-                  disabled={sign.isPending && signingId === d.id}
-                  className="mt-3 w-full rounded-xl bg-[#D4AF37] py-2.5 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50"
-                >
-                  {sign.isPending && signingId === d.id ? "Signature…" : "Signer maintenant"}
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="px-4 mt-6">
-        <h2 className="text-sm font-bold text-[#111]">Documents signés</h2>
-        {signes.length === 0 && <p className="mt-2 text-xs text-[#6B7280]">Aucun document signé pour le moment.</p>}
-        <div className="mt-2 space-y-2">
-          {signes.map((d) => (
-            <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-50">
-                <Check size={16} className="text-green-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <h3 className="text-sm font-bold text-[#111] truncate">{d.titre ?? d.type}</h3>
-                <p className="text-[10px] text-[#6B7280]">{new Date(d.updatedAt).toLocaleDateString("fr-FR")}</p>
-              </div>
-              {d.pdfUrl && (
-                <a href={d.pdfUrl} target="_blank" rel="noopener noreferrer" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#6B7280] hover:text-[#D4AF37]">
-                  <Download size={14} />
-                </a>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {!mesDocuments.isLoading && documents.length === 0 && (
-        <div className="px-4 mt-8 text-center">
-          <PenLine size={32} className="mx-auto text-[#D4AF37]" />
-          <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucun document à signer pour le moment.</p>
-        </div>
-      )}
-    </div>
-  );
+import {useState} from "react";
+import {Link} from "react-router-dom";
+import {ChevronLeft,PenLine,FileText,Check} from "lucide-react";
+import {trpc} from "../../lib/trpc";
+import {useAuth,getToken} from "../../lib/auth";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
+import DocumentFileActions from "../../components/DocumentFileActions";
+import {isStoredDocumentReference} from "@shared/document-files";
+const STATUT_LABEL:Record<string,string>={brouillon:"Brouillon",genere:"En attente de signature",envoye:"Envoyé pour signature",signe:"Signé",archive:"Archivé",annule:"Annulé"};
+export default function SignaturesGlobales(){return <OwnerPage><Signatures/></OwnerPage>;}
+function Signatures(){
+ const {token}=useAuth();const client=trpc.useUtils().client;
+ const docs=useOwnerResource(signal=>client.contracts.mine.query(undefined,{signal}));
+ const [confirmed,setConfirmed]=useState<Record<number,boolean>>({});const [message,setMessage]=useState("");
+ const sign=trpc.contracts.sign.useMutation({onSuccess:()=>{if(token===getToken()){setConfirmed({});docs.refetch();setMessage("Signature enregistrée par le serveur.");}},onError:()=>{if(token===getToken())setMessage("Signature non confirmée. Réactualisez ou contactez l’assistance.");}});
+ const documents=docs.data??[];const aSigner=documents.filter(d=>d.status==="genere"||d.status==="envoye");const signes=documents.filter(d=>d.status==="signe"||d.status==="archive");const autres=documents.filter(d=>!["genere","envoye","signe","archive"].includes(d.status));
+ function documentContent(d:typeof documents[number]){return <div className="space-y-2">{isStoredDocumentReference(d.pdfUrl)&&<DocumentFileActions url={d.pdfUrl} name={d.titre??`document-${d.id}.pdf`}/>} {d.contenu?.trim()&&<details className="rounded-lg border p-3"><summary className="text-sm font-bold">Lire le contenu enregistré</summary><p className="mt-2 whitespace-pre-wrap break-words max-h-[45vh] overflow-y-auto text-sm">{d.contenu}</p></details>}{!isStoredDocumentReference(d.pdfUrl)&&!d.contenu?.trim()&&<p className="text-sm text-slate-600">Aucun fichier ni contenu consultable enregistré. <Link className="font-bold underline" to="/aide">Contacter l’assistance</Link></p>}</div>;}
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24"><header className="bg-[#102334] p-5 text-white"><Link to="/compte" className="flex items-center gap-1 text-sm text-white/75"><ChevronLeft size={16}/> Mon compte</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><PenLine size={22} className="text-[#D4AF37]"/> Mes signatures</h1><p className="mt-2 text-sm text-white/80">Consultez le document original enregistré avant toute signature explicite.</p></header><main className="mx-auto max-w-3xl space-y-4 p-4">{docs.isLoading?<p role="status">Chargement…</p>:docs.error?<p role="alert" className="text-sm text-red-700">{docs.error} <button type="button" className="underline" onClick={docs.refetch}>Réessayer</button></p>:<>{message&&<p role={sign.isError?"alert":"status"} className="rounded-lg bg-white p-3 text-sm">{message}</p>}<section><h2 className="font-bold">En attente de signature</h2>{aSigner.length===0&&<p className="mt-2 text-sm text-slate-600">Aucun document en attente de signature.</p>}<div className="mt-3 space-y-3">{aSigner.map(d=>{const readable=isStoredDocumentReference(d.pdfUrl)||!!d.contenu?.trim();return <article key={d.id} className="space-y-3 rounded-xl border border-amber-200 bg-white p-4"><h3 className="flex gap-2 font-bold break-words"><FileText size={18} className="shrink-0 text-amber-600"/>{d.titre??d.type}</h3><p className="text-xs text-slate-600">{STATUT_LABEL[d.status]??d.status} · #{d.id} · {new Date(d.createdAt).toLocaleDateString("fr-FR")}</p>{documentContent(d)}{readable?<><label className="flex items-start gap-2 text-sm"><input className="mt-1" type="checkbox" checked={!!confirmed[d.id]} onChange={e=>setConfirmed(p=>({...p,[d.id]:e.target.checked}))}/> J’ai consulté le document et je confirme ma décision de le signer.</label><button type="button" disabled={!confirmed[d.id]||sign.isPending} onClick={()=>{if(token===getToken()&&confirmed[d.id]&&!sign.isPending){setMessage("");sign.mutate({documentId:d.id});}}} className="w-full rounded-lg bg-[#102334] p-3 text-sm font-bold text-white disabled:opacity-40">Signer le document</button></>:<p className="text-sm text-amber-800">Signature indisponible tant que le contenu n’est pas accessible.</p>}</article>})}</div></section><section><h2 className="font-bold">Documents signés ou archivés</h2>{!signes.length&&<p className="mt-2 text-sm text-slate-600">Aucun document signé ou archivé enregistré.</p>}<div className="mt-3 space-y-3">{signes.map(d=><article key={d.id} className="space-y-2 rounded-xl border bg-white p-4"><h3 className="flex gap-2 font-bold break-words"><Check size={18} className="shrink-0 text-slate-600"/>{d.titre??d.type}</h3><p className="text-xs text-slate-600">{STATUT_LABEL[d.status]??d.status} · #{d.id} · {new Date(d.updatedAt).toLocaleDateString("fr-FR")}</p>{documentContent(d)}</article>)}</div></section>{autres.length>0&&<section><h2 className="font-bold">Autres documents enregistrés</h2><div className="mt-2 space-y-2">{autres.map(d=><article key={d.id} className="rounded-xl bg-white border p-3 space-y-2"><p className="font-bold break-words">{d.titre??d.type}</p><p className="text-xs text-slate-600">{STATUT_LABEL[d.status]??d.status}</p>{documentContent(d)}</article>)}</div></section>}</>}<Link className="inline-block text-sm font-bold underline text-sky-800" to="/documents">Centre des documents</Link></main></div>;
 }

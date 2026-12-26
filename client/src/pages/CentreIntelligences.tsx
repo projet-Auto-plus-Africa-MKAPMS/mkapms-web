@@ -2599,9 +2599,13 @@ export default function CentreIntelligences() {
               <ul className="mt-2 space-y-1">
                 {dossier.data.etapes.map((e) => (
                   <li key={e.etape} className="text-[12px] text-black/65">
-                    <span className={e.lu ? "text-emerald-700" : "text-amber-700"}>
-                      {e.lu ? "✓" : "—"}
-                    </span>{" "}
+                    {e.etat ? (
+                      <span className={e.etat==="defaillant"?"text-red-700":e.etat==="partiel"?"text-amber-800":e.etat==="non_verifiable"?"text-slate-600":"text-emerald-800"}>
+                        {e.etat==="defaillant"?"Défaut constaté":e.etat==="partiel"?"Partiel":e.etat==="non_verifiable"?"Non vérifiable":"Observation locale"}
+                      </span>
+                    ) : (
+                      <span className={e.lu ? "text-emerald-700" : "text-amber-700"}>{e.lu?"Lu":"Non lu"}</span>
+                    )}{" · "}
                     <span className="font-bold">{e.libelle} :</span> {e.constat}
                   </li>
                 ))}
@@ -2624,7 +2628,7 @@ export default function CentreIntelligences() {
               ) : null}
               {dossier.data.manques.map((m) => (
                 <p key={m} className="mt-1 text-[11px] text-black/45">
-                  Non lu : {m}
+                  À vérifier : {m}
                 </p>
               ))}
             </div>

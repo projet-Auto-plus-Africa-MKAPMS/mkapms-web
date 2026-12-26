@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useState,useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
-import {useAuth} from "../lib/auth";
+import {useAuth,getToken} from "../lib/auth";
 import {isDirection} from "@shared/roles";
 import {useScopedRead} from "../lib/useScopedRead";
 import { FileText, ChevronLeft, ChevronRight, Printer, ShieldCheck } from "lucide-react";
 import DocumentFileActions from "../components/DocumentFileActions";
+import ConsultationPdfActions from "../components/ConsultationPdfActions";
+import type {ConsultationSheet} from "../lib/documentPdfBinary";
 import { imprimerFeuille, telechargerCSV } from "../lib/documents";
 import { useReportNavigation } from "../lib/redirect";
 
@@ -66,26 +68,31 @@ function Dashboard(){
   })}</div><Link to="/comptabilite?tab=rapprochements" className="mt-4 flex items-center gap-2 rounded-xl bg-[#102334] p-4 text-sm font-bold text-white"><ShieldCheck size={18}/> Contrôle des paiements et écritures rapprochées <ChevronRight size={16}/></Link></section>;
 }
 
-function Ecritures(){
+function Ecritures(){const {token}=useAuth();return <EcrituresContent key={token??"guest"}/>;}
+function EcrituresContent(){
   const [params,setParams]=useSearchParams();
   const id=isPositiveInt(params.get("id"));
   const type=params.get("type");
   const statut=params.get("statut");
   const sens=params.get("sens");
-  const {user}=useAuth();const utils=trpc.useUtils();
+  const {user,token}=useAuth();const utils=trpc.useUtils();
   const filter={id,type:type&&Object.hasOwn(TYPE_LABELS,type)?type:undefined,statut:statut&&Object.hasOwn(STATUS_LABELS,statut)?statut:undefined,sens:sens==="debit"||sens==="credit"?sens as "debit"|"credit":undefined};
   const q=useScopedRead(isDirection(user?.role),JSON.stringify(filter),signal=>utils.client.comptabilite.ecritures.query(filter,{signal}));
   const [exportMessage,setExportMessage]=useState("");
   const [opened,setOpened]=useState<number|null>(id??null);
+  const currencyLabel=(e:{journalCurrency?:string|null;journalCurrencySource?:string})=>e.journalCurrency??(e.journalCurrencySource==="contradictoire"?"Conflit de devises":"Non renseignée");
+  const filterLabel=[id?`Écriture #${id}`:null,filter.type?TYPE_LABELS[filter.type]:null,filter.statut?STATUS_LABELS[filter.statut]:null,filter.sens==="debit"?"Débit":filter.sens==="credit"?"Crédit":null].filter(Boolean).join(" · ");
+  const sheet:ConsultationSheet=useMemo(()=>({titre:"Journal des écritures comptables",sousTitre:`Sélection affichée (100 lignes au maximum)${filterLabel?` · ${filterLabel}`:""} — entité/pays non précisés par le registre`,colonnes:[{cle:"identite",titre:"Date / Référence",largeurMm:30},{cle:"libelle",titre:"Libellé / Type / Statut",largeurMm:66},{cle:"sens",titre:"Sens / Devise",largeurMm:25},{cle:"ht",titre:"HT",largeurMm:21,numerique:true},{cle:"tva",titre:"TVA enregistrée",largeurMm:21,numerique:true},{cle:"ttc",titre:"TTC",largeurMm:23,numerique:true}],lignes:(q.data??[]).map(e=>({identite:`${date(e.dateEcriture)}\n${e.reference??`Écriture #${e.id}`}`,libelle:`${e.label}\n${TYPE_LABELS[e.type]??e.type} · ${STATUS_LABELS[e.statut]??e.statut}`,sens:`${e.sens==="credit"?"Crédit":e.sens==="debit"?"Débit":e.sens}\n${currencyLabel(e)}`,ht:e.montantHT,tva:e.tvaMontant,ttc:e.montantTTC})),mentions:["Montants du registre, TVA non recalculée. La devise provient uniquement d’un rapprochement confirmé lorsque disponible.","Pas de total ni conversion multi-devises. Ce document de consultation n’est ni facture fiscale ni certification."]}),[q.data,filterLabel]);
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="font-black">Journal des écritures</h2>{(id||type||statut||sens)&&<button onClick={()=>{setOpened(null);setParams({tab:"ecritures"});}} className="text-xs font-bold text-sky-800 underline">Effacer les filtres</button>}</div>
-    <button type="button" disabled={!q.data?.length} className="rounded-lg bg-white border px-3 py-2 text-sm font-bold text-sky-800 disabled:opacity-50" onClick={()=>{const cols=[{cle:"reference",titre:"Référence"},{cle:"date",titre:"Date"},{cle:"libelle",titre:"Libellé"},{cle:"type",titre:"Type"},{cle:"statut",titre:"Statut"},{cle:"sens",titre:"Sens"},{cle:"ht",titre:"Montant HT"},{cle:"tva",titre:"TVA enregistrée"},{cle:"ttc",titre:"Montant TTC"}];const result=telechargerCSV("journal-comptable-selection",cols,(q.data??[]).map(e=>({reference:exportText(e.reference??String(e.id)),date:date(e.dateEcriture),libelle:exportText(e.label),type:e.type,statut:e.statut,sens:e.sens,ht:e.montantHT,tva:e.tvaMontant,ttc:e.montantTTC})));setExportMessage(result.ok?"Sélection exportée.":"Export indisponible.");}}>Exporter les écritures affichées (CSV)</button>{exportMessage&&<p role="status" className="text-sm">{exportMessage}</p>}
+    <div className="space-y-3 rounded-xl border bg-white p-3"><h3 className="font-bold text-sm">Export de la sélection affichée</h3><p className="text-xs text-slate-600">Le PDF est destiné à la lecture. Le CSV contient les données pour Excel, Numbers ou LibreOffice ; sur iPhone il peut s’afficher en texte brut.</p>{q.data?.length? <ConsultationPdfActions sheet={sheet} key={JSON.stringify(filter)}/> : null}
+    <button type="button" disabled={!q.data?.length} className="rounded-lg bg-white border px-3 py-2 text-sm font-bold text-sky-800 disabled:opacity-50" onClick={()=>{if(!token||token!==getToken())return;const cols=[{cle:"reference",titre:"Référence"},{cle:"date",titre:"Date"},{cle:"libelle",titre:"Libellé"},{cle:"type",titre:"Type"},{cle:"statut",titre:"Statut"},{cle:"sens",titre:"Sens"},{cle:"devise",titre:"Devise"},{cle:"source",titre:"Source devise"},{cle:"ht",titre:"Montant HT"},{cle:"tva",titre:"TVA enregistrée"},{cle:"ttc",titre:"Montant TTC"}];const result=telechargerCSV("journal-comptable-selection",cols,(q.data??[]).map(e=>({reference:exportText(e.reference??String(e.id)),date:date(e.dateEcriture),libelle:exportText(e.label),type:e.type,statut:e.statut,sens:e.sens,devise:currencyLabel(e),source:e.journalCurrencySource??"non_renseignee",ht:e.montantHT,tva:e.tvaMontant,ttc:e.montantTTC})));setExportMessage(result.ok?"CSV proposé au navigateur. Utilisez l’ouverture ou l’enregistrement dans votre application de tableur.":"Export indisponible.");}}>Exporter CSV pour tableur</button>{exportMessage&&<p role="status" className="text-sm">{exportMessage}</p>}</div>
     {(id||type||statut||sens)&&<p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Filtres : {[id?`Écriture #${id}`:null,type?TYPE_LABELS[type]:null,statut?STATUS_LABELS[statut]:null,sens==="debit"?"Débit":sens==="credit"?"Crédit":null].filter(Boolean).join(" · ")}</p>}
-    {q.isLoading?<p role="status">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:!q.data?.length?<p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucune écriture enregistrée pour ces critères.</p>:q.data.map(e=><article key={e.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" aria-expanded={opened===e.id} onClick={()=>setOpened(opened===e.id?null:e.id)} className="flex w-full items-center gap-2 text-left"><FileText size={20} className="shrink-0 text-slate-500"/><span className="min-w-0 flex-1"><strong className="block break-words text-sm">{e.label}</strong><span className="text-xs text-slate-500">{TYPE_LABELS[e.type]??e.type} · {STATUS_LABELS[e.statut]??e.statut} · {date(e.dateEcriture)}</span></span><strong className="shrink-0 text-sm">{e.sens==="credit"?"+":"−"}{montant(e.montantTTC)}</strong><ChevronRight size={15}/></button>{opened===e.id&&<div className="mt-3 border-t border-slate-100 pt-3"><dl className="grid grid-cols-2 gap-3 text-xs">{[["Référence",e.reference??`#${e.id}`],["Montant HT",montant(e.montantHT)],["TVA",montant(e.tvaMontant)],["Montant TTC",montant(e.montantTTC)],["Échéance",date(e.dateEcheance)],["Fournisseur",e.fournisseur??"—"]].map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="break-words font-bold">{v}</dd></div>)}</dl>{e.notes&&<p className="mt-3 text-xs text-slate-600">{e.notes}</p>}<PiecesEcriture id={e.id}/></div>}</article>)}
+    {q.isLoading?<p role="status">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:!q.data?.length?<p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucune écriture enregistrée pour ces critères.</p>:q.data.map(e=><article key={e.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" aria-expanded={opened===e.id} onClick={()=>setOpened(opened===e.id?null:e.id)} className="flex w-full items-center gap-2 text-left"><FileText size={20} className="shrink-0 text-slate-500"/><span className="min-w-0 flex-1"><strong className="block break-words text-sm">{e.label}</strong><span className="text-xs text-slate-500">{TYPE_LABELS[e.type]??e.type} · {STATUS_LABELS[e.statut]??e.statut} · {date(e.dateEcriture)}</span></span><strong className="shrink-0 text-sm">{e.sens==="credit"?"+":e.sens==="debit"?"−":""}{montant(e.montantTTC)}<span className="block text-xs font-normal text-slate-500">{currencyLabel(e)}</span></strong><ChevronRight size={15}/></button>{opened===e.id&&<div className="mt-3 border-t border-slate-100 pt-3"><dl className="grid grid-cols-2 gap-3 text-xs">{[["Référence",e.reference??`#${e.id}`],["Montant HT",montant(e.montantHT)],["TVA",montant(e.tvaMontant)],["Montant TTC",montant(e.montantTTC)],["Devise",currencyLabel(e)],["Échéance",date(e.dateEcheance)],["Fournisseur",e.fournisseur??"—"]].map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="break-words font-bold">{v}</dd></div>)}</dl>{e.notes&&<p className="mt-3 text-xs text-slate-600">{e.notes}</p>}<PiecesEcriture id={e.id}/></div>}</article>)}
   </section>;
 }
 function PiecesEcriture({id}:{id:number}){
-  const q=trpc.comptabilite.documents.useQuery({ecritureId:id});
+  const {user}=useAuth();const client=trpc.useUtils().client;const q=useScopedRead(isDirection(user?.role),`pieces-ecriture:${id}`,signal=>client.comptabilite.documents.query({ecritureId:id},{signal}));
   return <div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Pièces justificatives rattachées</h3>{q.isLoading?<p className="text-xs">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:q.data?.length?q.data.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2"><span className="break-all text-xs font-bold">{d.nom}</span><DocumentFileActions url={d.url} name={d.nom}/></div>):<p className="text-xs text-slate-500">Aucune pièce jointe. Cette écriture n’est pas une facture.</p>}</div>;
 }
 function Rapports(){
@@ -102,9 +109,12 @@ function Rapports(){
   })}</section>;
 }
 function Rapprochements(){
-  const health=trpc.accountingInternal.health.useQuery();
-  const records=trpc.accountingInternal.rapprochements.useQuery({limit:100});
-  const pending=trpc.accountingInternal.unreconciled.useQuery({limit:100});
+  const {user,isSessionLoading}=useAuth();
+  const allowed=isDirection(user?.role),utils=trpc.useUtils();
+  const health=useScopedRead(allowed,"reconciliation-health",signal=>utils.client.accountingInternal.health.query(undefined,{signal}));
+  const records=useScopedRead(allowed,"reconciliation-records",signal=>utils.client.accountingInternal.rapprochements.query({limit:100},{signal}));
+  const pending=useScopedRead(allowed,"reconciliation-unreconciled",signal=>utils.client.accountingInternal.unreconciled.query({limit:100},{signal}));
+  if(!allowed)return <p className="p-3 text-sm text-slate-600">{isSessionLoading?"Vérification de la session…":"Accès Direction requis."}</p>;
   return <section className="space-y-4">
     <div className="rounded-xl bg-white p-4"><h2 className="text-lg font-black">Rapprochement des paiements</h2><p className="mt-1 text-xs text-slate-600">Consultation du moteur comptable existant ; aucune écriture créée automatiquement depuis cet écran.</p>{health.isLoading?<p role="status">Chargement…</p>:health.isError?<ErrorState retry={()=>void health.refetch()}/>:health.data&&<><p className="mt-3 font-bold">{health.data.health==="ok"?"Aucun paiement non rapproché signalé":health.data.health==="degraded"?"Contrôles à effectuer":"Moteur indisponible"}</p><ul className="mt-2 list-disc pl-5 text-xs text-slate-600">{health.data.details.map(d=><li key={d}>{d}</li>)}</ul></>}</div>
     <div className="rounded-xl bg-white p-4"><h3 className="font-bold">Rapprochements enregistrés</h3>{records.isLoading?<p role="status">Chargement…</p>:records.isError?<ErrorState retry={()=>void records.refetch()}/>:records.data?.length?<ul className="mt-3 divide-y divide-slate-100">{records.data.map(r=><li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><div><strong>Paiement #{r.paymentId}</strong><p>{r.status} · {montant(r.amount)} {r.currency}</p>{r.detail&&<p className="text-slate-500">{r.detail}</p>}</div>{r.ecritureId&&<Link to={`/comptabilite?tab=ecritures&id=${r.ecritureId}`} className="font-bold text-sky-800 underline">Ouvrir l’écriture #{r.ecritureId}</Link>}</li>)}</ul>:<p className="mt-2 text-xs text-slate-500">Aucun rapprochement enregistré.</p>}</div>
