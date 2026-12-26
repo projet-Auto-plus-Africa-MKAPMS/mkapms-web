@@ -53,7 +53,8 @@ try{
  await page.getByRole("button",{name:"Préparer la vérification interne",exact:true}).click();
  assert(!calls.some(c=>c.n==="admin.recordPaymentReview"));
  await page.getByRole("button",{name:"Confirmer la vérification interne",exact:true}).click();
- await page.getByText("Vérification interne enregistrée. Aucun statut financier modifié.",{exact:true}).waitFor();
+ await page.getByRole("dialog",{name:"Détail du paiement"}).getByText("Vérification interne enregistrée. Aucun statut financier modifié.",{exact:true}).waitFor();
+ await page.locator("main").getByRole("status").filter({hasText:"Vérification interne enregistrée. Aucun statut financier modifié."}).waitFor();
  await page.getByText("Contrôle fixture uniquement",{exact:true}).waitFor();
  assert(calls.some(c=>c.n==="admin.recordPaymentReview"&&c.input.note==="Contrôle fixture uniquement"));
  await page.getByRole("button",{name:"Préparer l'information du client",exact:true}).click();
@@ -64,7 +65,8 @@ try{
  await page.getByRole("button",{name:"Préparer l'information du client",exact:true}).click();
  assert(!calls.some(c=>c.n==="admin.notifyPendingPayment"));
  await page.getByRole("button",{name:"Confirmer l’information du client",exact:true}).click();
- await page.getByText(/Dernière notification :/).waitFor();
+ await page.getByRole("dialog",{name:"Détail du paiement"}).getByText("Notification de vérification enregistrée dans le compte du client.",{exact:true}).waitFor();
+ await page.getByRole("dialog",{name:"Détail du paiement"}).getByText(/Dernière notification :/).waitFor();
  assert.equal(await page.getByLabel("Note interne (5 à 500 caractères)").inputValue(),"Brouillon non enregistré à conserver");
  assert.equal(await page.getByLabel("Étape de vérification").inputValue(),"justificatif_attendu");
  await page.getByText("Correspondance partielle",{exact:true}).waitFor();

@@ -700,8 +700,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 46,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 337,
-        "mots": 1382
+        "textes": 334,
+        "mots": 1361
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1360,8 +1360,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1925,
-    "mots": 7332,
+    "textes": 1922,
+    "mots": 7311,
     "battement": "sonde",
     "manques": [
       {
@@ -7752,6 +7752,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/garage/CarrosserieGarage.tsx",
+        "route": "/garage/carrosserie-garage",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/garage/DepannageGarage.tsx",
         "route": "/garage/depannage-garage",
         "composants": [
@@ -9646,7 +9653,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country": [
         "client/src/pages/GaragePlus.tsx embarque lib/currency.tsx (trpc.currency)",
         "client/src/pages/Garages.tsx embarque lib/currency.tsx (trpc.currency)",
-        "client/src/pages/garage/DepannageGarage.tsx embarque lib/currency.tsx (trpc.currency)"
+        "client/src/pages/garage/CarrosserieGarage.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "depannage": [
         "client/src/pages/garage/DepannageGarage.tsx appelle trpc.depannage"
@@ -9893,11 +9900,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/carrosserie-garage"
         ],
-        "cliquables": 36,
+        "cliquables": 35,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 210,
-        "mots": 799
+        "textes": 217,
+        "mots": 857
       },
       {
         "fichier": "client/src/pages/garage/CentreLavage.tsx",
@@ -10410,8 +10417,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 888,
-    "mots": 3905,
+    "textes": 895,
+    "mots": 3963,
     "battement": "sonde",
     "manques": [
       {

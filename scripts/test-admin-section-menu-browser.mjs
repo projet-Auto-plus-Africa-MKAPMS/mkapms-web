@@ -89,11 +89,15 @@ try{
   await verifyMenu(page,mobile,"super_admin","backoffice");
   if(mobile){
    await trigger(page).click();const drawer=page.locator("#admin-section-drawer");await drawer.waitFor();
+   await page.waitForFunction(()=>document.activeElement===document.querySelector("#admin-section-drawer input"));
    assert.equal(await drawer.getByLabel("Rechercher une rubrique").evaluate(e=>document.activeElement===e),true);
-   await page.keyboard.press("Escape");assert.equal(await drawer.isVisible(),false);
+   await page.keyboard.press("Escape");await drawer.waitFor({state:"hidden"});assert.equal(await drawer.isVisible(),false);
+   await page.waitForFunction(()=>document.activeElement===document.getElementById("admin-section-menu-toggle"));
    assert.equal(await trigger(page).evaluate(e=>document.activeElement===e),true);
-   await trigger(page).click();await drawer.getByRole("button",{name:"Fermer le menu"}).focus();await page.keyboard.press("Shift+Tab");
+   await trigger(page).click();await drawer.waitFor();await drawer.getByRole("button",{name:"Fermer le menu"}).focus();await page.keyboard.press("Shift+Tab");
+   await page.waitForFunction(()=>document.querySelector("#admin-section-drawer")?.contains(document.activeElement));
    assert.equal(await drawer.evaluate(e=>e.contains(document.activeElement)),true);await page.keyboard.press("Escape");
+   await drawer.waitFor({state:"hidden"});await page.waitForFunction(()=>document.activeElement===document.getElementById("admin-section-menu-toggle"));
   }
   await choose(page,mobile,"admin-dernieres-reservations");await page.locator("#admin-dernieres-reservations").getByText(/Visite d’achat/).waitFor();
   await choose(page,mobile,"admin-messages-support");await page.locator("#admin-messages-support").getByText("Fixture support",{exact:true}).waitFor();

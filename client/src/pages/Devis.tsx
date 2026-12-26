@@ -10,6 +10,8 @@ import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
 import { useCurrency } from "../lib/currency";
+import TireDimensionDiagram from "../components/TireDimensionDiagram";
+import {DEFAULT_TIRE_WIDTH,TIRE_ASPECTS,TIRE_RIMS,visibleTireWidths} from "../lib/tireDimensions";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES DE RÉPARATION
@@ -243,7 +245,7 @@ export default function Devis() {
   const [estimationMode, setEstimationMode] = useState<"repair" | "tires">("repair");
   const [tireSection, setTireSection] = useState<"registration" | "dimensions">("registration");
   const [tirePlate, setTirePlate] = useState("");
-  const [tireWidth, setTireWidth] = useState("");
+  const [tireWidth, setTireWidth] = useState(String(DEFAULT_TIRE_WIDTH));
   const [tireAspect, setTireAspect] = useState("45");
   const [tireRim, setTireRim] = useState("17");
   const [showMoreTireWidths, setShowMoreTireWidths] = useState(false);
@@ -544,7 +546,7 @@ export default function Devis() {
                   <div className="overflow-hidden rounded-3xl border border-[#B7DCE5] bg-gradient-to-br from-[#F8FDFF] to-[#E8F7FB] p-4 shadow-inner">
                     <div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#64748B]">Recherche pneus</p><p className="text-base font-black text-[#102A43]">Par immatriculation</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-[#08A9C4] shadow-sm">FR · RAPIDE</span></div>
                     <div className="overflow-hidden rounded-2xl border-2 border-[#94A3B8] bg-white shadow-sm focus-within:border-[#08A9C4] focus-within:ring-4 focus-within:ring-[#08A9C4]/15">
-                      <div className="flex items-center gap-3 border-b border-[#DCE6EE] px-4 py-4"><span className="text-2xl">🚗</span><span className="min-w-0 flex-1"><span className="block text-sm font-black text-[#30343B]">Renseignez votre immatriculation</span><span className="block text-xs text-[#64748B]">Nous trouvons automatiquement la bonne dimension</span></span></div>
+                      <div className="flex items-center gap-3 border-b border-[#DCE6EE] px-4 py-4"><span className="text-2xl">🚗</span><span className="min-w-0 flex-1"><span className="block text-sm font-black text-[#30343B]">Renseignez votre immatriculation</span><span className="block text-xs text-[#64748B]">Passez aux dimensions et vérifiez celles autorisées pour votre véhicule.</span></span></div>
                       <div className="flex items-center gap-3 px-4 py-4"><span className="rounded-lg bg-[#164B7A] px-2 py-3 text-xs font-black text-white">F</span><input aria-label="Immatriculation pour trouver mes pneus" className="min-w-0 flex-1 px-1 py-3 text-center text-2xl font-black uppercase tracking-wider outline-none placeholder:text-[#CBD5E1]" placeholder="AB-123-CD" value={tirePlate} onChange={(event) => setTirePlate(event.target.value.toUpperCase())} /></div>
                     </div>
                     <p className="mt-3 text-center text-xs text-[#64748B]">Aucune donnée enregistrée sans votre validation.</p>
@@ -555,30 +557,19 @@ export default function Devis() {
                 <div>
                   <h3 className="mb-4 text-xl font-black text-[#08A9C4]">Comprenez votre dimension</h3>
                   <div className="mb-5 rounded-3xl border-2 border-[#B7DCE5] bg-gradient-to-br from-[#F8FDFF] to-[#E8F7FB] p-4 shadow-inner">
-                    <div className="mb-3 flex items-end justify-between"><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#64748B]">Votre dimension</p><p className="text-2xl font-black tracking-tight text-[#102A43]">{tireWidth || "225"}<span className="text-[#08A9C4]"> / {tireAspect} R{tireRim}</span></p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-[#08A9C4] shadow-sm">LECTURE GUIDÉE</span></div>
-                    <div className="relative mx-auto h-44 max-w-[330px] overflow-hidden rounded-2xl bg-[#102A43] p-2">
-                      <svg viewBox="0 0 320 170" className="h-full w-full" role="img" aria-label="Indicateur de largeur de pneu">
-                        <path d="M35 150 A125 125 0 0 1 285 150" fill="none" stroke="#071827" strokeWidth="34" strokeLinecap="round" />
-                        <path d="M35 150 A125 125 0 0 1 285 150" fill="none" stroke="#08A9C4" strokeWidth="3" strokeLinecap="round" opacity="0.95" />
-                        <path d="M67 150 A93 93 0 0 1 253 150" fill="none" stroke="#294459" strokeWidth="4" strokeDasharray="2 9" />
-                        <line x1="160" y1="150" x2="160" y2="45" stroke="#FF8A1F" strokeWidth="5" strokeLinecap="round" style={{ transformOrigin: "160px 150px", transform: `rotate(${Math.max(-58, Math.min(58, ((Number(tireWidth || 225) - 145) / 110) * 116 - 58))}deg)` }} />
-                        <circle cx="160" cy="150" r="10" fill="#FF8A1F" stroke="white" strokeWidth="4" />
-                        <text x="34" y="137" fill="#D7F7FB" fontSize="13" fontWeight="800">145</text><text x="143" y="34" fill="white" fontSize="15" fontWeight="900">225</text><text x="267" y="137" fill="#D7F7FB" fontSize="13" fontWeight="800">255</text>
-                      </svg>
-                      <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-2 text-[10px] font-bold text-white/80"><span className="rounded-full bg-white/10 px-2 py-1">gomme : {tireWidth || "225"} mm</span><span className="rounded-full bg-white/10 px-2 py-1">jante : R{tireRim}</span></div>
-                    </div>
-                    <p className="mt-3 text-center text-xs leading-5 text-[#475569]">L’aiguille suit votre choix et vous montre immédiatement la largeur de gomme. La hauteur et la jante sont choisies juste après.</p>
+                    <div className="mb-3 flex flex-wrap items-end justify-between gap-2"><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#64748B]">Dimension sélectionnée</p><p className="text-2xl font-black tracking-tight text-[#102A43]">{tireWidth}<span className="text-[#08A9C4]"> / {tireAspect} R{tireRim}</span></p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-[#08A9C4] shadow-sm">LECTURE GUIDÉE</span></div>
+                    <TireDimensionDiagram width={Number(tireWidth)} aspect={Number(tireAspect)} rim={Number(tireRim)} />
                   </div>
                   <button type="button" onClick={() => setShowTireReadingGuide((visible) => !visible)} aria-expanded={showTireReadingGuide} className="mb-5 w-full text-center text-sm font-semibold text-[#08A9C4] underline">Lire mes dimensions de pneus</button>
-                  {showTireReadingGuide ? <p className="mb-5 rounded-xl bg-[#F8FDFF] px-4 py-3 text-center text-xs leading-5 text-[#475569]">Les dimensions sont inscrites sur le flanc du pneu, par exemple 225 / 45 R17 : largeur, hauteur et diamètre de jante.</p> : null}
-                  <p className="mb-2 text-xs font-black uppercase tracking-wider text-[#64748B]">1 · Largeur de gomme</p>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[145, 155, 165, 175, 185, 195, 205, 215, 225, 235, 245, 255].slice(0, showMoreTireWidths ? 12 : 8).map((width) => <button key={width} type="button" onClick={() => setTireWidth(String(width))} className={`rounded-xl border px-2 py-3 text-sm font-black transition ${tireWidth === String(width) ? "border-[#08A9C4] bg-[#08A9C4] text-white shadow-md" : "border-[#D9E3E8] bg-white text-[#102A43]"}`}>{width}</button>)}
+                  {showTireReadingGuide ? <p className="mb-5 rounded-xl bg-[#F8FDFF] px-4 py-3 text-center text-xs leading-5 text-[#475569]">Les dimensions figurent sur le flanc du pneu. Exemple 225 / 45 R17 : 225 mm de largeur nominale, un flanc de 45 % de cette largeur (101,25 mm), R pour la construction radiale, et 17 pouces de diamètre de jante. Vérifiez les dimensions homologuées, l’indice de charge et l’indice de vitesse dans les indications du constructeur ou auprès d’un professionnel.</p> : null}
+                  <p className="mb-2 text-xs font-black uppercase tracking-wider text-[#64748B]">1 · Largeur nominale (mm)</p>
+                  <div role="group" aria-label="Largeur nominale du pneu en millimètres" className="grid grid-cols-4 gap-2">
+                    {visibleTireWidths(Number(tireWidth),showMoreTireWidths).map((width) => <button key={width} type="button" aria-pressed={tireWidth===String(width)} onClick={() => setTireWidth(String(width))} className={`min-w-0 rounded-xl border px-1 py-3 text-sm font-black transition focus-visible:ring-2 focus-visible:ring-[#087B91] focus-visible:ring-offset-2 ${tireWidth === String(width) ? "border-[#08A9C4] bg-[#08A9C4] text-white shadow-md" : "border-[#D9E3E8] bg-white text-[#102A43]"}`}>{width}</button>)}
                   </div>
-                  <button type="button" onClick={() => setShowMoreTireWidths((current) => !current)} className="mt-5 w-full text-center text-sm text-[#64748B] underline">{showMoreTireWidths ? "Afficher moins" : "Afficher plus de valeurs"}</button>
+                  <button type="button" onClick={() => setShowMoreTireWidths((current) => !current)} aria-expanded={showMoreTireWidths} className="mt-5 w-full text-center text-sm text-[#64748B] underline">{showMoreTireWidths ? "Afficher moins" : "Afficher plus de valeurs"}</button>
                   <div className="mt-5 grid grid-cols-2 gap-3">
-                    <label className="rounded-2xl border border-[#D9E3E8] bg-white p-3"><span className="block text-[10px] font-black uppercase text-[#64748B]">2 · Hauteur</span><select value={tireAspect} onChange={(event) => setTireAspect(event.target.value)} className="mt-2 w-full bg-transparent text-lg font-black text-[#102A43] outline-none">{[35,40,45,50,55,60,65].map((value) => <option key={value}>{value}</option>)}</select></label>
-                    <label className="rounded-2xl border border-[#D9E3E8] bg-white p-3"><span className="block text-[10px] font-black uppercase text-[#64748B]">3 · Jante</span><select value={tireRim} onChange={(event) => setTireRim(event.target.value)} className="mt-2 w-full bg-transparent text-lg font-black text-[#102A43] outline-none">{[14,15,16,17,18,19,20].map((value) => <option key={value}>{value}</option>)}</select></label>
+                    <label className="rounded-2xl border border-[#D9E3E8] bg-white p-3"><span className="block text-[10px] font-black uppercase text-[#64748B]">2 · Flanc (%)</span><select aria-label="Hauteur du flanc en pourcentage de la largeur" value={tireAspect} onChange={(event) => setTireAspect(event.target.value)} className="mt-2 w-full bg-transparent text-lg font-black text-[#102A43] focus-visible:ring-2 focus-visible:ring-[#087B91]">{TIRE_ASPECTS.map((value) => <option key={value} value={value}>{value} %</option>)}</select></label>
+                    <label className="rounded-2xl border border-[#D9E3E8] bg-white p-3"><span className="block text-[10px] font-black uppercase text-[#64748B]">3 · Jante (pouces)</span><select aria-label="Diamètre de jante en pouces" value={tireRim} onChange={(event) => setTireRim(event.target.value)} className="mt-2 w-full bg-transparent text-lg font-black text-[#102A43] focus-visible:ring-2 focus-visible:ring-[#087B91]">{TIRE_RIMS.map((value) => <option key={value} value={value}>{value}″</option>)}</select></label>
                   </div>
                 </div>
               )}
