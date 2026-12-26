@@ -35,7 +35,7 @@ try {
  await p.getByRole("button",{name:"Consulter les statistiques d’enchères"}).click();await p.getByText("FIXTURE EUR",{exact:false}).waitFor();await p.getByText("FIXTURE GNF",{exact:false}).waitFor();assert(await p.getByText(/Montant adjugé : 500 EUR/).isVisible());assert(await p.getByText(/Montant adjugé : 2.000.000 GNF/).isVisible());
  await p.goto(base+"/comptabilite/tva");await p.getByLabel("Montant HT (EUR)").fill("1000,25");await p.getByLabel("Taux de TVA à appliquer (%)").fill("15");assert.match(await p.getByTestId("simulation-tva").innerText(),/150,04 EUR/);assert.match(await p.getByTestId("simulation-ttc").innerText(),/1.150,29 EUR/);
  await p.goto(base+"/comptabilite/facturation");await p.getByText("=FIXTURE-DOCUMENT",{exact:true}).waitFor();await exportCsv(p,"Exporter le registre CSV",/'=FIXTURE-DOCUMENT/);
- await p.goto(base+"/comptabilite?tab=ecritures&type=tva");await p.getByText("FIXTURE-JOURNAL",{exact:true}).waitFor();await exportCsv(p,"Exporter les écritures affichées (CSV)",/FIXTURE-JOURNAL/);
+ await p.goto(base+"/comptabilite?tab=ecritures&type=tva");await p.getByText("FIXTURE-JOURNAL",{exact:true}).waitFor();await exportCsv(p,"Exporter CSV pour tableur",/FIXTURE-JOURNAL/);
  await p.goto(base+"/comptabilite?tab=rapports");await p.getByText(/FIXTURE-PERIODE/).waitFor();await exportCsv(p,"Exporter les rapports enregistrés (CSV)",/FIXTURE-PERIODE/);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await p.close();
