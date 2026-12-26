@@ -58,8 +58,28 @@
 }
 .mka-sale-plaque__map {
   width: min(100%, 22rem);
+  min-height: 44px;
+  display: flex;
+  align-items: stretch;
 }
-.mka-sale-plaque__map > div:first-child { height: 36px; }
+/* L'aperçu cartographique reste cliquable, mais l'icône et le libellé
+   occupent une seule ligne visuelle (le libellé peut librement se replier). */
+.mka-sale-plaque__map > div:first-child {
+  width: 44px;
+  flex: 0 0 44px;
+  height: auto;
+  min-height: 44px;
+}
+.mka-sale-plaque__map > div:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  padding: .35rem .5rem;
+  border-top: 0;
+  border-inline-start: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .mka-sale-plaque__map p {
   min-width: 0;
   overflow-wrap: anywhere;
