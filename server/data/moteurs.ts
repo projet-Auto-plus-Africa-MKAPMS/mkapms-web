@@ -746,8 +746,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 32
+        "textes": 11,
+        "mots": 34
       },
       {
         "fichier": "client/src/pages/Vehicule.tsx",
@@ -1359,8 +1359,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1922,
-    "mots": 7347,
+    "textes": 1923,
+    "mots": 7349,
     "battement": "sonde",
     "manques": [
       {
@@ -10765,11 +10765,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/compte/validation"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 12,
-        "mots": 62
+        "textes": 13,
+        "mots": 68
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -11144,8 +11144,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 564,
-    "mots": 3569,
+    "textes": 565,
+    "mots": 3575,
     "battement": "pont_os",
     "manques": [
       {
@@ -11154,7 +11154,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "bouton_sans_action",
-        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:178"
+        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:180"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -11597,8 +11597,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 29,
-        "mots": 179
+        "textes": 30,
+        "mots": 225
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11903,8 +11903,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 95,
-    "mots": 380,
+    "textes": 96,
+    "mots": 426,
     "battement": "sonde",
     "manques": [
       {
@@ -18303,11 +18303,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 6,
+        "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 203
+        "textes": 44,
+        "mots": 213
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18317,8 +18317,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 48,
-        "mots": 215
+        "textes": 83,
+        "mots": 485
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18403,11 +18403,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pro/demarrer"
         ],
-        "cliquables": 5,
+        "cliquables": 10,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 27,
-        "mots": 106
+        "textes": 32,
+        "mots": 138
       }
     ],
     "ecransHotes": [
@@ -18572,8 +18572,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 222,
-    "mots": 1145,
+    "textes": 264,
+    "mots": 1457,
     "battement": "sonde",
     "manques": [
       {

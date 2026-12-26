@@ -98,6 +98,8 @@ export default function Validation() {
         Soumettez vos documents. Un membre de l'équipe MKA.P-MS les vérifie avant d'activer l'accès complet.
       </p>
 
+      <Link to="/pro/demarrer" className="inline-block py-3 font-semibold underline">Consulter ou reprendre mon offre pro</Link>
+
       {status && (
         <div className={`mt-6 flex items-center gap-3 rounded-xl border p-4 ${
           status === "valide" ? "border-green-200 bg-green-50 text-green-700"
