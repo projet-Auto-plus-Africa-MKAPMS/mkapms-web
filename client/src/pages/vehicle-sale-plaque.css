@@ -5,18 +5,20 @@
   width: min(100%, 34rem);
   min-width: 0;
   margin-inline: auto;
-  padding: clamp(.6rem, 2.2vw, .75rem) clamp(.75rem, 3.2vw, 1.25rem);
+  padding: clamp(.55rem, 2.2vw, .75rem) clamp(.75rem, 3.2vw, 1.25rem);
   display: grid;
   justify-items: center;
-  gap: .3rem;
+  gap: .25rem;
   text-align: center;
   background: linear-gradient(160deg, #fff 20%, #faf8f0 100%);
   border: 1px solid #d6c99c;
   border-radius: 2rem 2rem 1.25rem 1.25rem;
   box-shadow: inset 0 1px 0 #fff, 0 3px 0 #e7debd, 0 8px 18px rgba(45, 52, 54, .12);
 }
-.mka-sale-plaque > * {
-  margin-block-start: 0;
+/* Supprime les anciens espacements mt-* même si Tailwind arrive après
+   ce fichier dans le bundle de production. Toutes les lignes restent libres. */
+.mka-sale-plaque > :is(h1, p, div) {
+  margin-block: 0;
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -57,7 +59,7 @@
 .mka-sale-plaque__map {
   width: min(100%, 22rem);
 }
-.mka-sale-plaque__map > div:first-child { height: 40px; }
+.mka-sale-plaque__map > div:first-child { height: 36px; }
 .mka-sale-plaque__map p {
   min-width: 0;
   overflow-wrap: anywhere;
