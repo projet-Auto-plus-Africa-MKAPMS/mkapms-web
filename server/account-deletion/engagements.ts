@@ -84,6 +84,8 @@ const CONTROLES: readonly Controle[] = [
       UNION ALL SELECT 1 FROM transport_bookings b LEFT JOIN transport_companies c ON c.id = b.company_id
         WHERE (b.client_id = ${id} OR c.owner_id = ${id}) AND b.status IN ('confirmee', 'en_cours')
       UNION ALL SELECT 1 FROM vd_expeditions WHERE client_id = ${id} AND statut IN ('en_cours', 'bloquee')
+      UNION ALL SELECT 1 FROM delivery_handover_assignments a JOIN vd_expeditions e ON e.id = a.subject_id
+        WHERE a.kind = 'vehicle' AND ${id} IN (a.owner_id,a.actor_id) AND e.statut IN ('a_planifier','en_cours','bloquee')
       UNION ALL SELECT 1 FROM breakdown_requests r LEFT JOIN breakdown_providers p ON p.id = r.provider_id
         WHERE (r.client_id = ${id} OR p.user_id = ${id}) AND r.status IN ('acceptee', 'en_intervention', 'litige')`,
   },

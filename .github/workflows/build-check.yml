@@ -74,6 +74,17 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-premium-services-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
+          QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-platform-map-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-atelier-vo-owner-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vente-quality-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-delivery-handover-browser.mjs
+          node --import tsx scripts/test-delivery-handover-code.ts
+          node --import tsx --test shared/__tests__/subscription-account-navigation.test.ts server/routers/__tests__/stripe-subscription-period.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-account-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-wallet-bank-browser.mjs
+          node --import tsx --test server/routers/__tests__/wallet-bank-reservation-guard.test.ts server/intelligences/__tests__/autonomie-preuves.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-zone-browser.mjs
           node --import tsx --test shared/__tests__/home-proximity.test.ts
           node scripts/test-home-banner-lifecycle.mjs
@@ -98,7 +109,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
-          ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs )
+          ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs )
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-contact-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-metiers-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
@@ -174,12 +185,25 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_wallet_operations'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations node --import tsx server/routers/__tests__/wallet-manual-transfer.integration.test.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_wallet_operations node --import tsx server/routers/__tests__/wallet-bank-reservation.integration.test.ts
+      - name: Badges vendeurs — lecture propriétaire sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_badges_mine'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine node --import tsx server/routers/__tests__/badges-mine.test.ts
+      - name: Webhook signé — idempotence sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_webhook_idempotence'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_webhook_idempotence npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_webhook_idempotence node --import tsx server/routers/__tests__/webhook-idempotence.test.ts
       - name: Comparables automobiles — accents normalisés avant limite SQL
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
         run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
       - name: Vérifier la file de livraison sur base jetable
         run: npx tsx server/routers/__tests__/livraison-workflow.integration.ts
+      - name: Preuves livraison — étapes, expiration et concurrence PostgreSQL isolé
+        run: node --import tsx server/routers/__tests__/delivery-handover.test.ts
       - name: Vérifier les autorisations du centre de notifications
         run: node --import tsx --test server/routers/__tests__/notifications-session.test.ts
       - name: Document OS — entités, numérotation technique, propriété et vérification

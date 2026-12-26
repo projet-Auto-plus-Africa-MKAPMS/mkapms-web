@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { getAnnonceUrl } from "../../lib/annonceUrl";
 import {
@@ -12,6 +12,8 @@ import {
   Camera,
   Plus,
 } from "lucide-react";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import {useAuth} from "../../lib/auth";
 import { trpc } from "../../lib/trpc";
 
 /** Statuts réels d'une annonce véhicule (enum annonce_status côté serveur). */
@@ -35,8 +37,10 @@ export default function GestionStockVO() {
   const [filterStatut, setFilterStatut] = useState(params.get("statut") || "tous");
   const [selectedVeh, setSelectedVeh] = useState<number | null>(null);
 
-  const stock = trpc.voEspaces.stock.useQuery({});
-  const statuts = trpc.voEspaces.statuts.useQuery();
+  const {token}=useAuth();const client=trpc.useUtils().client;
+  const stock=useOwnerResource(signal=>client.voEspaces.stock.query({}, {signal}));
+  const statuts=useOwnerResource(signal=>client.voEspaces.statuts.query(undefined,{signal}));
+  useEffect(()=>{setSelectedVeh(null);},[token]);
 
   const vehicules = stock.data ?? [];
   const filtered =
@@ -54,7 +58,7 @@ export default function GestionStockVO() {
         <p className="mt-1 text-sm text-white/80">
           {stock.isLoading
             ? "Chargement de votre stock…"
-            : `${vehicules.length} véhicule${vehicules.length > 1 ? "s" : ""} dans votre stock`}
+            : stock.error?"Stock indisponible":`${vehicules.length} véhicule${vehicules.length > 1 ? "s" : ""} affiché(s)`}
         </p>
       </div>
 
@@ -90,7 +94,8 @@ export default function GestionStockVO() {
           </div>
         )}
 
-        {!stock.isLoading && vehicules.length === 0 && (
+        {stock.error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{stock.error} <button onClick={()=>{stock.refetch();statuts.refetch();}} className="underline">Réessayer</button></p>}
+        {!stock.isLoading && !stock.isError && vehicules.length === 0 && (
           <div className="rounded-xl bg-white border border-[#E5E7EB] p-8 text-center">
             <Package size={28} className="mx-auto text-[#D4AF37]" />
             <h2 className="mt-3 text-base font-bold text-[#111]">Votre stock est vide</h2>
@@ -155,41 +160,41 @@ export default function GestionStockVO() {
               </button>
               {selectedVeh === v.id && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-3 bg-slate-50/50 space-y-2">
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-2 min-[540px]:grid-cols-5 gap-2">
                     <Link
                       to={`/vente/photos/${v.id}`}
                       className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-[#E5E7EB] active:scale-[0.97] transition"
                     >
                       <Camera size={16} className="text-blue-600" />
-                      <span className="text-[9px] font-bold text-[#111]">Photos</span>
+                      <span className="text-xs font-bold text-[#111]">Photos</span>
                     </Link>
                     <Link
                       to={`/vente/workflow/${v.id}`}
                       className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-[#E5E7EB] active:scale-[0.97] transition"
                     >
                       <Clock size={16} className="text-blue-600" />
-                      <span className="text-[9px] font-bold text-[#111]">Workflow</span>
+                      <span className="text-xs font-bold text-[#111]">Workflow</span>
                     </Link>
                     <Link
                       to={`/vente/dossier-vehicule/${v.id}`}
                       className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-[#E5E7EB] active:scale-[0.97] transition"
                     >
                       <FileText size={16} className="text-amber-600" />
-                      <span className="text-[9px] font-bold text-[#111]">Dossier</span>
+                      <span className="text-xs font-bold text-[#111]">Dossier</span>
                     </Link>
                     <Link
-                      to={getAnnonceUrl(v.id, v.categorieAnnonce, v.vendeurType)}
+                      to={v.type==="location"?`/vendre?edit=${v.id}`:getAnnonceUrl(v.id, v.categorieAnnonce, v.vendeurType)}
                       className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-[#E5E7EB] active:scale-[0.97] transition"
                     >
                       <Eye size={16} className="text-green-600" />
-                      <span className="text-[9px] font-bold text-[#111]">Voir Annonce</span>
+                      <span className="text-xs font-bold text-[#111]">{v.type==="location"?"Éditer l’annonce":"Voir annonce"}</span>
                     </Link>
                     <Link
                       to={`/vente/attestation/${v.id}`}
                       className="flex flex-col items-center gap-1 p-2 rounded-xl bg-white border border-[#E5E7EB] active:scale-[0.97] transition"
                     >
                       <FileSignature size={16} className="text-[#D4AF37]" />
-                      <span className="text-[9px] font-bold text-[#111]">Attestation</span>
+                      <span className="text-xs font-bold text-[#111]">Attestation</span>
                     </Link>
                   </div>
                 </div>

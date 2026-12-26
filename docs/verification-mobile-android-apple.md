@@ -1,0 +1,56 @@
+# Vérification mobile — Android d'abord, Apple ensuite
+
+## Portée réelle du lot natif
+
+Les cinq applications utilisent le même projet Capacitor/Android, pas cinq copies du code. `mobile/variants.json` définit les identifiants, les écrans de départ, la distribution et les autorisations; `android/app/build.gradle` crée les cinq product flavors sans redéfinir la classe d'activité ou le manifeste commun.
+
+| Variante | Identifiant | Localisation Android |
+| --- | --- | --- |
+| Grand public | `com.mkapms.app` | Approximative, à la demande |
+| PRO | `com.mkapms.pro` | Non déclarée |
+| COMMAND | `com.mkapms.command` | Non déclarée; distribution interne |
+| Intelligence | `com.mkapms.intelligence` | Non déclarée |
+| Investisseur | `com.mkapms.investor` | Non déclarée |
+
+Le manifeste commun `android/app/src/main/AndroidManifest.xml` contient `android:windowSoftInputMode="adjustResize"`; les cinq flavors en héritent. L'activité n'est pas verrouillée dans une orientation. `MainActivity.java` installe `PositionApproximativeChromeClient` pour la WebView des cinq flavors. La garde `TrustedLocationOrigin` refuse les origines autres que les hôtes HTTPS MKA.P-MS explicitement autorisés (sans port non standard, chemin, identifiant ou paramètre). Stripe, Google, SHOP et les autres sites n'héritent pas de l'autorisation Android de la plateforme. Ensuite, le client contrôle le manifeste de la variante et l'autorisation système avant d'accorder la localisation approximative: les quatre autres variantes restent sans localisation. Un domaine de préproduction différent doit disposer d'une politique explicite; ne pas désactiver la garde pour un test.
+
+Le script `mobile/build-apps.mjs` exécute `cap sync android` avec la variante, puis Gradle et la vérification des manifestes fusionnés. L'écran embarqué `mobile/www/index.html` est recopié lors de cette synchronisation; sa présentation adaptative concerne donc les cinq futurs paquets.
+
+**Ni version, ni applicationId, ni clé/certificat de signature, ni autorisation déclarée ne changent dans ce lot. Les AAB déjà chargés sur Play Console restent inchangés.** Les correctifs natifs et l'écran embarqué prennent effet seulement dans un futur paquet construit et installé avec ces sources, après validation et autorisation d'une livraison. La plateforme distante peut évoluer indépendamment des paquets; cela ne met pas à jour leur enveloppe native. Ne pas reconstruire, remplacer ou publier les brouillons Play Console pour ce seul audit.
+
+## Contrôles possibles avant une nouvelle livraison Android
+
+Tests de dépôt, sans signature ni publication:
+
+```sh
+node scripts/check-android-appids.mjs
+node scripts/check-android-permissions.mjs
+node scripts/test-mobile-offline-browser.mjs
+# Si les deux moteurs de navigateur sont installés:
+QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
+```
+
+Le test Java JUnit `TrustedLocationOriginTest` couvre les six hôtes autorisés ainsi que les origines tierces et malformées. Sur un environnement de développement muni du JDK, du SDK Android et des dépendances Gradle, il peut être exécuté **en build de test debug, sans AAB signé**. Pour une variante, depuis la racine du dépôt:
+
+```sh
+MOBILE_APP_VARIANT=grandpublic npx cap sync android
+(cd android && ./gradlew testGrandpublicDebugUnitTest --tests com.mkapms.app.TrustedLocationOriginTest)
+```
+
+Pour les autres variantes, utiliser respectivement `MOBILE_APP_VARIANT=pro` / `testProDebugUnitTest`, `command` / `testCommandDebugUnitTest`, `intelligence` / `testIntelligenceDebugUnitTest`, `investor` / `testInvestorDebugUnitTest`. Synchroniser chaque variante dans un checkout de test; ne pas l'exécuter sur un paquet ou un brouillon en cours de publication. Si une future construction a été expressément autorisée, vérifier ses cinq manifestes fusionnés avec `node scripts/check-android-permissions.mjs --fusionnes` et leurs identifiants et certificats avant toute soumission.
+
+**Résultat du lot courant:** compilation/exécution Java pure de la politique d'origine réussie sur 23 cas. Test de présentation Chromium réussi sur 7 tailles (320×568, 390×844, 568×320, 844×390, 768×1024, 1024×768, 1440×900), avec accès clavier au bouton Réessayer, aucun débordement. Contrôles de dépôt sur les 5 applicationId et les autorisations réussis. Aucun SDK/emulateur Android utilisable sur l'environnement d'audit; pas de test Gradle Android instrumenté, pas de test sur téléphone/tablette physique, pas de WebKit installé pour ce test local.
+
+## Vérification physique encore nécessaire
+
+Sur Android 7+ et notamment Android récents (navigation par gestes, Android 15/16 avec edge-to-edge), puis tablette portrait/paysage: ouverture/retour, clavier formulaire et saisie longue, rotation et changement de taille, barre d'état et encoche, zone de navigation bas, App Links et retour connexion Google, refus/accord GPS et recherche manuelle, écran hors connexion et reprise. Le MAIN est seul déclaré pour les App Links publics `.fr`; les quatre applications spécialisées ne revendiquent pas ces mêmes liens. Les hôtes de navigation WebView ne valent pas une déclaration App Links.
+
+`adjustResize` est la demande explicite au système de redimensionner la fenêtre pour le clavier; cela ne prouve pas l'absence de chevauchement sur Android 15/16. La zone sûre native, l'IME et les changements d'orientation demeurent à observer sur matériel. Le site dispose déjà de `viewport-fit=cover` et d'insets CSS; le décalage haut PWA iOS historique de 28px doit être confronté aux écrans à encoche et à l'orientation paysage avant une modification transversale.
+
+Aucune des cinq variantes Android ne déclare `RECORD_AUDIO`: ne pas présenter le microphone natif comme opérationnel. La dictée d'un navigateur et le microphone dans la WebView native sont deux capacités distinctes. Avant une éventuelle activation native, vérifier le moteur, le consentement, les déclarations de collecte et la permission requise; préserver le fonctionnement au clavier sans microphone.
+
+## Apple après la publication Android
+
+Le dépôt audité contient `@capacitor/android` et le projet `android/`, **mais ni projet `ios/` ni dépendance `@capacitor/ios`**. Une page ouverte dans Safari, une PWA ou un test WebKit simulé ne constitue pas une application iOS native, ni une validation sur iPhone/iPad.
+
+Après la publication Android et une décision explicite de lancer Apple, préparer une enveloppe iOS avec une version de Capacitor compatible, macOS/Xcode, l'équipe et la signature Apple, les identifiants d'application et la distribution appropriée. Les accès COMMAND et Investisseur doivent conserver leurs restrictions. Vérifier les liens universels/retours de connexion, le clavier et les zones sûres en portrait/paysage sur iPhone/iPad, les autorisations minimales (micro et localisation uniquement si fonctionnalité réelle et validée) et les déclarations de confidentialité avant TestFlight et App Store. Ne pas créer de projet, demander de certificat ni annoncer une publication Apple avant cette étape.

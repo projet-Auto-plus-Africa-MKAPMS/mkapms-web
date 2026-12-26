@@ -4,6 +4,11 @@ import { MOTEURS } from '../../../data/moteurs.js';
 import type { ImplementationOutil } from '../outils-test.js';
 
 export const IMPLEMENTATIONS: Record<string, ImplementationOutil> = {
+  'livraison.getDeliveryStatus': async (args,context)=>{
+    if(!context?.actorId||!['pro','garage','society','employee','admin','super_admin'].includes(context.role??'')||typeof args.assignmentId!=='number'||!Number.isSafeInteger(args.assignmentId)||args.assignmentId<1)throw new Error('Dossier et session métier authentifiée requis.');
+    const {statusForActor}=await import('../../../delivery-handover/service.js');
+    return statusForActor(context.actorId,args.assignmentId);
+  },
   'observabilite.getSystemHealth': async (args, context) => {
     if (!context?.actorId || !['admin', 'super_admin'].includes(context.role ?? '')) {
       throw new Error('Session Direction authentifiée requise.');

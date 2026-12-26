@@ -1,8 +1,13 @@
 // ===== MODULE: LIVRAISON (réseau logistique) =====
 // Plan Partie 2 §7 + Partie 3 §10. Règle moto: 20 kg / 60x40x40 cm max.
+import { sql } from "drizzle-orm";
 import {
   boolean,
   integer,
+  index,
+  uniqueIndex,
+  check,
+  unique,
   numeric,
   pgEnum,
   pgTable,
@@ -105,3 +110,30 @@ export const deliveryTracking = pgTable("delivery_tracking", {
   note: text("note"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+// Preuve de passage de main : aucune donnée secrète n'est stockée en clair.
+// La table de liaison ne crée ni transporteur ni expédition secondaire.
+export const deliveryHandoverAssignments = pgTable("delivery_handover_assignments", {
+  id: serial("id").primaryKey(),
+  kind: varchar("kind", { length: 16 }).$type<"parcel" | "vehicle">().notNull(),
+  subjectId: integer("subject_id").notNull(),
+  ownerId: integer("owner_id").notNull(),
+  profileId: integer("profile_id").notNull().references(() => deliveryProfiles.id),
+  actorId: integer("actor_id").notNull(),
+  assignedBy: integer("assigned_by").notNull(),
+  qualificationAttestedAt: timestamp("qualification_attested_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [unique("delivery_handover_assignments_kind_subject_id_key").on(table.kind,table.subjectId),index("delivery_handover_actor").on(table.actorId),index("delivery_handover_owner").on(table.ownerId),check("delivery_handover_assignments_kind_check",sql`${table.kind} IN ('parcel','vehicle')`),check("delivery_handover_assignments_check",sql`${table.ownerId} <> ${table.actorId}`)]);
+export const deliveryHandoverCodes = pgTable("delivery_handover_codes", {
+  id: serial("id").primaryKey(),
+  assignmentId: integer("assignment_id").notNull().references(() => deliveryHandoverAssignments.id),
+  phase: varchar("phase", { length: 16 }).$type<"pickup" | "handover">().notNull(),
+  digest: varchar("digest", { length: 64 }),
+  issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  consumedBy: integer("consumed_by"),
+  method: varchar("method", { length: 16 }).$type<"manual" | "qr">(),
+}, table => [uniqueIndex("delivery_handover_live_code").on(table.assignmentId,table.phase).where(sql`${table.revokedAt} IS NULL AND ${table.consumedAt} IS NULL`),uniqueIndex("delivery_handover_single_proof").on(table.assignmentId,table.phase).where(sql`${table.consumedAt} IS NOT NULL`),check("delivery_handover_codes_phase_check",sql`${table.phase} IN ('pickup','handover')`),check("delivery_handover_codes_attempts_check",sql`${table.attempts} BETWEEN 0 AND 5`),check("delivery_handover_codes_check",sql`${table.consumedAt} IS NULL OR (${table.consumedBy} IS NOT NULL AND ${table.digest} IS NULL)`)]);

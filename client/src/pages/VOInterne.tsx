@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import {useOwnerResource} from "../lib/useOwnerResource";
+import { useAuth,getToken } from "../lib/auth";
 import { canAccessModule } from "@shared/permissions";
+import {isAdmin} from "@shared/roles";
 import AccessDenied from "../components/AccessDenied";
 import FileUpload from "../components/FileUpload";
 
@@ -126,51 +128,29 @@ function StatusBadge({ status }: { status: string }) {
 /* ═══════════════════════════════════════════════════════════
    TIMELINE 16 ÉTAPES
    ═══════════════════════════════════════════════════════════ */
-function StatusTimeline({ status, onStepClick }: { status: string; onStepClick?: (step: string) => void }) {
-  const idx = VO_STEPS.findIndex((s) => s.key === status);
-  const activeIdx = idx >= 0 ? idx : -1;
-  return (
-    <div className="flex items-center gap-0.5 overflow-x-auto py-2">
-      {VO_STEPS.map((step, i) => {
-        const done = i <= activeIdx;
-        const current = i === activeIdx;
-        return (
-          <div key={step.key} className="flex items-center">
-            <button
-              type="button"
-              onClick={() => onStepClick?.(step.key)}
-              className="flex flex-col items-center"
-              title={step.label}
-            >
-              <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs transition
-                ${current ? "bg-[#D4AF37] text-white ring-2 ring-[#D4AF37]/30" : done ? "bg-[#D4AF37] text-white" : "bg-[#F3F4F6] text-[#9CA3AF]"}`}>
-                {step.icon}
-              </div>
-              <span className={`mt-0.5 w-12 text-center text-[8px] leading-tight ${done ? "font-semibold text-[#111]" : "text-[#9CA3AF]"}`}>
-                {step.label}
-              </span>
-            </button>
-            {i < VO_STEPS.length - 1 && <div className={`mx-0.5 h-0.5 w-3 ${i < activeIdx ? "bg-[#D4AF37]" : "bg-[#E5E7EB]"}`} />}
-          </div>
-        );
-      })}
-    </div>
-  );
+function StatusTimeline({status,recordedStatuses=[],onStepClick}:{status:string;recordedStatuses?:readonly string[];onStepClick?:(step:string)=>void}){
+ const known=new Set(recordedStatuses);
+ return <div className="min-w-0 max-w-full overflow-x-auto py-2"><div className="flex w-max items-center gap-1" aria-label="Étapes du dossier VO">{VO_STEPS.map((step,i)=>{
+  const current=step.key===status,recorded=known.has(step.key),highlight=current||recorded;
+  const content=<><div className={`grid size-8 shrink-0 place-items-center rounded-full text-xs ${current?"bg-[#D4AF37] text-white ring-2 ring-[#D4AF37]/30":recorded?"bg-[#D4AF37]/25 text-[#795b12]":"bg-[#F3F4F6] text-[#9CA3AF]"}`}>{step.icon}</div><span className={`mt-1 w-16 whitespace-normal text-center text-[10px] leading-tight ${highlight?"font-semibold text-[#111]":"text-[#6B7280]"}`}>{step.label}</span></>;
+  return <div key={step.key} className="flex shrink-0 items-center">{onStepClick?<button type="button" className="flex flex-col items-center" aria-label={step.label+(current?" — statut actuel":recorded?" — étape enregistrée":"")} onClick={()=>onStepClick(step.key)}>{content}</button>:<span className="flex flex-col items-center" title={current?"Statut actuel":recorded?"Étape enregistrée":"Étape non confirmée"}>{content}</span>}{i<VO_STEPS.length-1&&<span className="mx-0.5 h-0.5 w-3 bg-[#E5E7EB]"/>}</div>;
+ })}</div></div>;
 }
 
 /* ═══════════════════════════════════════════════════════════
    PAGE PRINCIPALE
    ═══════════════════════════════════════════════════════════ */
-export default function VOInterne() {
-  const { user, isSessionLoading } = useAuth();
+export default function VOInterne(){
+ const {user,token,isSessionLoading}=useAuth();
+ if(isSessionLoading)return <div role="status" className="p-8 text-center text-slate-600">Chargement…</div>;
+ if(!user||!token)return <div className="p-8 text-center text-slate-600">Connectez-vous pour accéder au module VO.</div>;
+ if(!isAdmin(user.role)||!canAccessModule(user.role,"vo_interne"))return <AccessDenied module="vo_interne"/>;
+ return <VOInterneContent key={token}/>;
+}
+function VOInterneContent() {
   const [tab, setTab] = useState<"liste" | "nouveau" | "stats">("liste");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [statutsCarte, setStatutsCarte] = useState<readonly string[]>([]);
-
-  if (isSessionLoading) return <div className="p-8 text-center text-[#6B7280]">Chargement...</div>;
-  if (!user) return <div className="p-8 text-center text-[#6B7280]">Connectez-vous pour accéder au module VO.</div>;
-  // VO Interne = données confidentielles MKA.P-MS — jamais accessible aux particuliers/pros.
-  if (!canAccessModule(user.role, "vo_interne")) return <AccessDenied module="vo_interne" />;
 
   if (selectedId) {
     return <VODetail id={selectedId} onBack={() => setSelectedId(null)} />;
@@ -183,9 +163,9 @@ export default function VOInterne() {
         Gestion complète des véhicules d'occasion — 16 étapes : Achat → Transport → Réception → Diagnostic → Devis → Réparation → Lavage → Photos → Historique → Mise en vente → Annonce → Réservation → Dossier admin → Livraison → Comptabilité → Archivage
       </p>
 
-      <div className="mb-6 flex gap-2 border-b border-[#E5E7EB]">
+      <div className="mb-6 flex flex-wrap gap-2 border-b border-[#E5E7EB]">
         {(["liste", "nouveau", "stats"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 text-sm font-medium ${tab === t ? "border-b-2 border-[#D4AF37] text-[#D4AF37]" : "text-[#6B7280]"}`}>
+          <button key={t} onClick={() => setTab(t)} className={`px-3 py-2 text-sm font-medium ${tab === t ? "border-b-2 border-[#D4AF37] text-[#D4AF37]" : "text-[#6B7280]"}`}>
             {t === "liste" ? "Mes véhicules" : t === "nouveau" ? "Nouvel achat" : "Tableau de bord"}
           </button>
         ))}
@@ -202,11 +182,14 @@ export default function VOInterne() {
    LISTE DES VÉHICULES VO
    ═══════════════════════════════════════════════════════════ */
 function VOListe({ onSelect, statutsInitiaux = [] }: { onSelect: (id: number) => void; statutsInitiaux?: readonly string[] }) {
-  const { data: vehicules, isLoading } = trpc.vo.list.useQuery({});
+  const client=trpc.useUtils().client;
+  const liste=useOwnerResource(signal=>client.vo.list.query({limit:200},{signal}));
+  const {data:vehicules,isLoading}=liste;
   const [filterStatus, setFilterStatus] = useState("");
   const [statutsCarte, setStatutsCarte] = useState<readonly string[]>(statutsInitiaux);
 
   if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement...</div>;
+  if(liste.error)return <div role="alert" className="p-4 text-red-700">{liste.error} <button className="underline" onClick={liste.refetch}>Réessayer</button></div>;
   if (!vehicules?.length) return <div className="py-8 text-center text-[#6B7280]">Aucun véhicule VO enregistré.</div>;
 
   const filtered = filterStatus
@@ -218,17 +201,18 @@ function VOListe({ onSelect, statutsInitiaux = [] }: { onSelect: (id: number) =>
   return (
     <div>
       {statutsCarte.length > 0 && !filterStatus && (
-        <div className="mb-3 flex items-center justify-between rounded-lg bg-[#FEF9E7] px-3 py-2 text-xs text-[#111]">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FEF9E7] px-3 py-2 text-xs text-[#111]">
           <span>Filtre du tableau de bord : {statutsCarte.map((s) => STATUS_LABELS[s] ?? s).join(", ")} ({filtered.length})</span>
           <button type="button" onClick={() => setStatutsCarte([])} className="font-semibold text-[#D4AF37]">Tout afficher</button>
         </div>
       )}
+      <p className="mb-2 text-xs text-slate-600">Derniers 200 dossiers au maximum. Les filtres portent sur les dossiers affichés.</p>
       {/* Filtre par statut */}
       <div className="mb-4 flex flex-wrap gap-2">
         <button onClick={() => { setFilterStatus(""); setStatutsCarte([]); }} className={`rounded-lg px-3 py-1.5 text-xs font-medium ${!filterStatus && !statutsCarte.length ? "bg-[#D4AF37] text-white" : "bg-[#F3F4F6] text-[#6B7280]"}`}>
           Tous ({vehicules.length})
         </button>
-        {["achat_enregistre", "en_cours_transport", "diagnostic_en_cours", "en_reparation", "preparation_esthetique", "en_vente", "vendu", "archive"].map((s) => {
+        {Object.keys(STATUS_LABELS).map((s) => {
           const count = vehicules.filter((v) => v.status === s).length;
           if (!count) return null;
           return (
@@ -247,7 +231,7 @@ function VOListe({ onSelect, statutsInitiaux = [] }: { onSelect: (id: number) =>
             onClick={() => onSelect(v.id)}
             className="w-full rounded-xl border border-[#E5E7EB] bg-white p-5 text-left transition hover:border-[#D4AF37] hover:shadow-md"
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-lg font-bold text-[#111]">{v.marque} {v.modele}</span>
                 {v.version && <span className="ml-2 text-sm text-[#6B7280]">{v.version}</span>}
@@ -256,7 +240,7 @@ function VOListe({ onSelect, statutsInitiaux = [] }: { onSelect: (id: number) =>
               <StatusBadge status={v.status} />
             </div>
             <StatusTimeline status={v.status} />
-            <div className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 break-words text-sm min-[640px]:grid-cols-4">
               {v.immatriculation && <div><span className="text-[#6B7280]">Plaque :</span> {v.immatriculation}</div>}
               {v.kilometrage != null && <div><span className="text-[#6B7280]">Km :</span> {Number(v.kilometrage).toLocaleString()}</div>}
               {v.prixAchat != null && <div><span className="text-[#6B7280]">Achat :</span> {Number(v.prixAchat).toLocaleString()} €</div>}
@@ -282,21 +266,23 @@ function VOListe({ onSelect, statutsInitiaux = [] }: { onSelect: (id: number) =>
    ═══════════════════════════════════════════════════════════ */
 function VODetail({ id, onBack }: { id: number; onBack: () => void }) {
   const utils = trpc.useUtils();
-  const { data, isLoading } = trpc.vo.detail.useQuery({ id });
-  const updateStatus = trpc.vo.updateStatus.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const updateTransport = trpc.vo.updateTransport.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const updateReception = trpc.vo.updateReception.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const addDocument = trpc.vo.addDocument.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const addDiagnostic = trpc.vo.addDiagnostic.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const addReparation = trpc.vo.addReparation.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const addLavage = trpc.vo.addLavage.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const setDestination = trpc.vo.setDestination.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
-  const enregistrerVente = trpc.vo.enregistrerVente.useMutation({ onSuccess: () => utils.vo.detail.invalidate({ id }) });
+  const {token}=useAuth();const dossier=useOwnerResource(signal=>utils.client.vo.detail.query({id},{signal}),String(id));
+  const {data,isLoading}=dossier;
+  const refresh=()=>{if(token===getToken())dossier.refetch();};
+  const updateStatus = trpc.vo.updateStatus.useMutation({ onSuccess: refresh });
+  const updateTransport = trpc.vo.updateTransport.useMutation({ onSuccess: refresh });
+  const updateReception = trpc.vo.updateReception.useMutation({ onSuccess: refresh });
+  const addDocument = trpc.vo.addDocument.useMutation({ onSuccess: refresh });
+  const addDiagnostic = trpc.vo.addDiagnostic.useMutation({ onSuccess: refresh });
+  const addReparation = trpc.vo.addReparation.useMutation({ onSuccess: refresh });
+  const addLavage = trpc.vo.addLavage.useMutation({ onSuccess: refresh });
+  const setDestination = trpc.vo.setDestination.useMutation({ onSuccess: refresh });
+  const enregistrerVente = trpc.vo.enregistrerVente.useMutation({ onSuccess: refresh });
 
   const [activeTab, setActiveTab] = useState("overview");
 
   if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement du dossier...</div>;
-  if (!data) return <div className="py-8 text-center text-[#DC2626]">Véhicule introuvable.</div>;
+  if (!data) return <div role="alert" className="py-8 text-center text-[#DC2626]">Dossier indisponible. <button className="underline" onClick={dossier.refetch}>Réessayer</button> <button className="underline" onClick={onBack}>Retour à la liste</button></div>;
 
   const v = data.vehicule;
 
@@ -363,7 +349,8 @@ function VODetail({ id, onBack }: { id: number; onBack: () => void }) {
 
       {/* Timeline */}
       <div className="mb-6 rounded-xl border border-[#E5E7EB] bg-white p-4">
-        <StatusTimeline status={v.status} onStepClick={(step) => {
+        <p className="mb-1 text-xs text-slate-600">Étapes enregistrées et statut actuel; les autres étapes ne sont pas déclarées effectuées.</p>
+        <StatusTimeline status={v.status} recordedStatuses={data.etapes.map(e=>e.status)} onStepClick={(step) => {
           const tabMap: Record<string, string> = {
             achat_enregistre: "achat", en_cours_transport: "transport", vehicule_recu: "reception",
             diagnostic_en_cours: "diagnostic", devis_interne: "devis", en_reparation: "reparation",
@@ -1183,9 +1170,10 @@ function VOForm({ onDone }: { onDone: () => void }) {
    TABLEAU DE BORD / STATS
    ═══════════════════════════════════════════════════════════ */
 function VOStats({ onOuvrir }: { onOuvrir: (statuts: readonly string[]) => void }) {
-  const { data: stats, isLoading } = trpc.vo.stats.useQuery();
+  const client=trpc.useUtils().client;const statsRead=useOwnerResource(signal=>client.vo.stats.query(undefined,{signal}));
+  const {data:stats,isLoading}=statsRead;
   if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement...</div>;
-  if (!stats) return null;
+  if (!stats) return <div role="alert" className="p-4 text-red-700">Statistiques indisponibles. <button className="underline" onClick={statsRead.refetch}>Réessayer</button></div>;
 
   const couleurs: Record<string, string> = {
     total: "#111", en_stock: "#2563EB", en_reparation: "#F59E0B", en_vente: "#D4AF37",

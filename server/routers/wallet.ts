@@ -6,12 +6,31 @@ import { db } from "../db.js";
 import { wallets, walletTransactions, payouts, bankAccounts, users } from "../schema.js";
 import { findOrCreateWallet, findWallet } from "../modules/wallet-ledger.js";
 
-// ─── Helper : créer ou récupérer le wallet de l'utilisateur ──────────────────
+// A user's wallet is distinct from supplier/carrier/platform ledgers.
+// Serialize creation with the same owner row used by administrative credit.
 async function ensureWallet(userId: number) {
-  const [w] = await db.select().from(wallets).where(eq(wallets.userId, userId)).limit(1);
-  if (w) return w;
-  const [created] = await db.insert(wallets).values({ userId }).returning();
-  return created;
+  return db.transaction(async tx => {
+    const [owner] = await tx.select({id:users.id,role:users.role}).from(users).where(eq(users.id,userId)).for("update");
+    if (!owner) throw new TRPCError({code:"UNAUTHORIZED",message:"Compte utilisateur introuvable."});
+    if(owner.role==="supplier"||owner.role==="carrier") throw new TRPCError({code:"FORBIDDEN",message:"Utiliser le portefeuille de votre activité fournisseur ou transporteur."});
+    const rows = await tx.select().from(wallets).where(and(eq(wallets.userId,userId),eq(wallets.ownerType,"user"))).limit(2);
+    if (rows.length > 1) throw new TRPCError({code:"CONFLICT",message:"Portefeuille à rapprocher par la Direction."});
+    if (rows[0]) return rows[0];
+    const [created] = await tx.insert(wallets).values({userId,ownerType:"user"}).returning();
+    return created;
+  });
+}
+const amountSchema = z.number().min(0.01).max(99999999999.99)
+  .refine(v => Math.abs(v*100-Math.round(v*100)) < 0.0001,"Deux décimales au maximum.");
+const ownedBank = (w: number,u: number) => and(eq(bankAccounts.walletId,w),eq(bankAccounts.userId,u));
+// IBAN syntax and mod-97 are only checksums, never proof of bank ownership.
+const normalizeIban = (v:string) => v.replace(/\s/g,"").toUpperCase();
+function validIban(v:string) {
+  if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(v)) return false;
+  const n = (v.slice(4)+v.slice(0,4)).replace(/[A-Z]/g,c=>String(c.charCodeAt(0)-55));
+  let remainder=0;
+  for (const digit of n) remainder=(remainder*10+Number(digit))%97;
+  return remainder===1;
 }
 
 export const walletRouter = router({
@@ -47,37 +66,37 @@ export const walletRouter = router({
   // Demande de virement manuel
   requestPayout: protectedProcedure
     .input(z.object({
-      montant: z.number().positive(),
-      bankAccountId: z.number().optional(),
+      montant: amountSchema,
+      bankAccountId: z.number().int().positive().optional(),
+      requestId: z.string().uuid(),
     }))
     .mutation(async ({ ctx, input }) => {
       const w = await ensureWallet(ctx.user.uid);
-      const dispo = Number(w.soldeDisponible);
-      if (input.montant > dispo) {
-        throw new Error("Solde disponible insuffisant");
-      }
-      const [p] = await db.insert(payouts).values({
-        walletId: w.id,
-        userId: ctx.user.uid,
-        montant: String(input.montant),
-        currency: w.currency,
-        status: "demande",
-        automatique: false,
-        bankAccountId: input.bankAccountId ?? null,
-        frais: "0",
-      }).returning();
-      await db.insert(walletTransactions).values({
-        walletId: w.id,
-        type: "retrait",
-        montant: String(-input.montant),
-        currency: w.currency,
-        description: `Demande de virement — ${input.montant.toFixed(2)} ${w.currency}`,
-        reference: `PAYOUT-${p.id}`,
+      return db.transaction(async tx => {
+        const [locked] = await tx.select().from(wallets).where(and(eq(wallets.id,w.id),eq(wallets.userId,ctx.user.uid),eq(wallets.ownerType,"user"))).for("update");
+        if (!locked) throw new TRPCError({code:"NOT_FOUND",message:"Portefeuille introuvable."});
+        const montant=input.montant.toFixed(2);
+        // Durable idempotency using the ledger source fields. Same request key
+        // cannot reserve again even if a response was lost after commit.
+        const sourceType="wallet_payout:"+input.requestId.toLowerCase();
+        const [prior]=await tx.select().from(walletTransactions).where(and(eq(walletTransactions.walletId,locked.id),eq(walletTransactions.sourceType,sourceType),eq(walletTransactions.type,"retrait"))).limit(1);
+        if(prior?.sourceId){
+          const [original]=await tx.select().from(payouts).where(and(eq(payouts.id,prior.sourceId),eq(payouts.walletId,locked.id),eq(payouts.userId,ctx.user.uid))).limit(1);
+          if(!original||Number(original.montant)!==Number(montant)||(input.bankAccountId&&original.bankAccountId!==input.bankAccountId)) throw new TRPCError({code:"CONFLICT",message:"Cette référence correspond à une autre demande."});
+          return original;
+        }
+        const criteria=and(ownedBank(locked.id,ctx.user.uid),input.bankAccountId ? eq(bankAccounts.id,input.bankAccountId) : eq(bankAccounts.isDefault,true));
+        const [account]=await tx.select().from(bankAccounts).where(criteria).limit(1);
+        if (!account) throw new TRPCError({code:"BAD_REQUEST",message:"Sélectionnez un compte bancaire personnel enregistré."});
+        if (!validIban(normalizeIban(account.iban))) throw new TRPCError({code:"BAD_REQUEST",message:"Les coordonnées bancaires doivent être corrigées."});
+        // Atomic reservation: either all three writes commit, or none.
+        const [reserved]=await tx.update(wallets).set({soldeDisponible:sql`${wallets.soldeDisponible} - ${montant}::numeric`,updatedAt:new Date()})
+          .where(and(eq(wallets.id,locked.id),sql`${wallets.soldeDisponible} >= ${montant}::numeric`)).returning({id:wallets.id});
+        if (!reserved) throw new TRPCError({code:"BAD_REQUEST",message:"Solde disponible insuffisant."});
+        const [p] = await tx.insert(payouts).values({walletId:locked.id,userId:ctx.user.uid,montant,currency:locked.currency,status:"demande",automatique:false,bankAccountId:account.id,frais:"0"}).returning();
+        await tx.insert(walletTransactions).values({walletId:locked.id,type:"retrait",montant:"-"+montant,currency:locked.currency,description:`Demande de virement enregistrée — ${montant} ${locked.currency}`,reference:`PAYOUT-${p.id}`,sourceType,sourceId:p.id});
+        return p;
       });
-      await db.update(wallets)
-        .set({ soldeDisponible: String(dispo - input.montant), updatedAt: new Date() })
-        .where(eq(wallets.id, w.id));
-      return p;
     }),
 
   // Configurer la fréquence de virement automatique
@@ -104,56 +123,60 @@ export const walletRouter = router({
   // Comptes bancaires — liste
   bankAccounts: protectedProcedure.query(async ({ ctx }) => {
     const w = await ensureWallet(ctx.user.uid);
-    return db.select().from(bankAccounts).where(eq(bankAccounts.walletId, w.id)).orderBy(desc(bankAccounts.createdAt));
+    return db.select().from(bankAccounts).where(ownedBank(w.id,ctx.user.uid)).orderBy(desc(bankAccounts.createdAt));
   }),
 
   // Ajouter un compte bancaire
   addBankAccount: protectedProcedure
     .input(z.object({
-      titulaire: z.string().min(2).max(128),
-      iban: z.string().min(15).max(34),
-      bic: z.string().max(11).optional(),
-      banque: z.string().max(128).optional(),
+      titulaire: z.string().trim().min(2).max(128),
+      iban: z.string().max(68).transform(normalizeIban).refine(validIban,"IBAN invalide."),
+      bic: z.string().trim().max(11).transform(v=>v.toUpperCase()).refine(v=>!v||/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(v),"BIC invalide.").optional(),
+      banque: z.string().trim().max(128).optional(),
       isDefault: z.boolean().default(false),
     }))
     .mutation(async ({ ctx, input }) => {
       const w = await ensureWallet(ctx.user.uid);
-      if (input.isDefault) {
-        await db.update(bankAccounts).set({ isDefault: false }).where(eq(bankAccounts.walletId, w.id));
-      }
-      const [account] = await db.insert(bankAccounts).values({
-        userId: ctx.user.uid,
-        walletId: w.id,
-        titulaire: input.titulaire,
-        iban: input.iban.replace(/\s/g, "").toUpperCase(),
-        bic: input.bic?.toUpperCase(),
-        banque: input.banque,
-        isDefault: input.isDefault,
-      }).returning();
-      return account;
+      return db.transaction(async tx => {
+        await tx.select({id:wallets.id}).from(wallets).where(eq(wallets.id,w.id)).for("update");
+        const accounts=await tx.select().from(bankAccounts).where(ownedBank(w.id,ctx.user.uid));
+        if(accounts.some(a=>normalizeIban(a.iban)===input.iban)) throw new TRPCError({code:"CONFLICT",message:"Ce compte est déjà enregistré."});
+        const isDefault=input.isDefault || accounts.length===0;
+        if (isDefault) await tx.update(bankAccounts).set({isDefault:false}).where(ownedBank(w.id,ctx.user.uid));
+        const [account] = await tx.insert(bankAccounts).values({userId:ctx.user.uid,walletId:w.id,titulaire:input.titulaire,iban:input.iban,bic:input.bic||null,banque:input.banque||null,isDefault}).returning();
+        return account;
+      });
     }),
 
-  // Supprimer un compte bancaire
   deleteBankAccount: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const w = await ensureWallet(ctx.user.uid);
-      await db.delete(bankAccounts).where(and(eq(bankAccounts.id, input.id), eq(bankAccounts.walletId, w.id)));
-      return { success: true };
+    .input(z.object({id:z.number().int().positive()}))
+    .mutation(async ({ctx,input})=>{
+      const w=await ensureWallet(ctx.user.uid);
+      return db.transaction(async tx=>{
+        await tx.select({id:wallets.id}).from(wallets).where(eq(wallets.id,w.id)).for("update");
+        const criteria=and(ownedBank(w.id,ctx.user.uid),eq(bankAccounts.id,input.id));
+        const [account]=await tx.select().from(bankAccounts).where(criteria).limit(1);
+        if(!account) throw new TRPCError({code:"NOT_FOUND",message:"Compte bancaire introuvable."});
+        const [pending]=await tx.select({id:payouts.id}).from(payouts).where(and(eq(payouts.walletId,w.id),eq(payouts.userId,ctx.user.uid),eq(payouts.bankAccountId,input.id),sql`${payouts.status} IN ('demande','en_cours')`)).limit(1);
+        if(pending) throw new TRPCError({code:"CONFLICT",message:"Une demande de virement est en cours vers ce compte."});
+        await tx.delete(bankAccounts).where(criteria);
+        return {success:true};
+      });
     }),
 
-  // Définir le compte bancaire par défaut
   setDefaultBankAccount: protectedProcedure
-    .input(z.object({ id: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const w = await ensureWallet(ctx.user.uid);
-      await db.update(bankAccounts).set({ isDefault: false }).where(eq(bankAccounts.walletId, w.id));
-      const [updated] = await db
-        .update(bankAccounts)
-        .set({ isDefault: true, updatedAt: new Date() })
-        .where(and(eq(bankAccounts.id, input.id), eq(bankAccounts.walletId, w.id)))
-        .returning();
-      return updated;
+    .input(z.object({id:z.number().int().positive()}))
+    .mutation(async ({ctx,input})=>{
+      const w=await ensureWallet(ctx.user.uid);
+      return db.transaction(async tx=>{
+        await tx.select({id:wallets.id}).from(wallets).where(eq(wallets.id,w.id)).for("update");
+        const criteria=and(ownedBank(w.id,ctx.user.uid),eq(bankAccounts.id,input.id));
+        const [account]=await tx.select().from(bankAccounts).where(criteria).limit(1);
+        if(!account) throw new TRPCError({code:"NOT_FOUND",message:"Compte bancaire introuvable."});
+        await tx.update(bankAccounts).set({isDefault:false}).where(ownedBank(w.id,ctx.user.uid));
+        const [updated]=await tx.update(bankAccounts).set({isDefault:true,updatedAt:new Date()}).where(criteria).returning();
+        return updated;
+      });
     }),
 
   // ADMIN — tous les wallets

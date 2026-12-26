@@ -84,6 +84,8 @@ function valeur(table: string, c: Colonne, qui: Role): unknown {
 /** Colonnes dont la base impose les valeurs, ou dont le sens compte pour l'essai. */
 const PRECISIONS: Record<string, Record<string, unknown>> = {
   users: { role: "pro" },
+  delivery_handover_assignments: { kind: "parcel",actor_id:NUMERO.equipe },
+  delivery_handover_codes: {phase:"pickup",attempts:0,digest:"SYNTHETIC-DIGEST",consumed_by:null,expires_at:new Date(Date.now()+3600000)},
   subscriptions: { status: "active" },
   professional_work_orders: { completed_at: new Date() },
   audit_logs: { entity_type: "user" },
@@ -274,6 +276,10 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
     }
   }
   assert.deepEqual(restes, [], "données personnelles encore présentes");
+  assert.ok(await lire("delivery_handover_assignments","titulaire"));
+  const codeSupprime=await lire("delivery_handover_codes","titulaire");
+  assert.equal(codeSupprime.digest,null,"secret temporaire effacé du compte fermé");
+  assert.ok(codeSupprime.revoked_at,"secret du compte fermé révoqué");
 
   // L'adresse du titulaire ne doit plus exister nulle part, sauf la signature d'un contrat (preuve).
   const avecAdresse: string[] = [];

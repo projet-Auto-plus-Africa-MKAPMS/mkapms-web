@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const s=readFileSync(new URL('../wallet.ts',import.meta.url),'utf8');
+const req=s.slice(s.indexOf('requestPayout:'),s.indexOf('setPayoutFrequency:'));
+assert(req.includes('db.transaction')&&req.includes('.for("update")'));
+assert(req.indexOf('ownedBank(')<req.indexOf('tx.update(wallets)'));
+assert(req.includes('soldeDisponible} >=')&&req.includes('tx.insert(payouts)')&&req.includes('tx.insert(walletTransactions)'));
+assert(!req.includes('stripe.transfers')&&!req.includes('stripe.payouts'));
+const def=s.slice(s.indexOf('setDefaultBankAccount:'),s.indexOf('adminAllWallets:'));
+assert(def.indexOf('if(!account) throw')<def.indexOf('tx.update(bankAccounts)'));
+const op=readFileSync(new URL('../../payment-orchestrator/service.ts',import.meta.url),'utf8');
+assert(op.includes('if (!p.active)')&&op.includes('if (!isConfigured("STRIPE_SECRET_KEY")'));
+assert(!op.slice(op.indexOf('export async function selectProvider'),op.indexOf('export async function recordDecision')).includes('.where(eq(paymentProviders.active, true))'));
+assert(req.indexOf('if(prior?.sourceId)')<req.indexOf('tx.update(wallets)'));
+console.log('PASS transaction, bank ownership, balance reservation and inactive provider guard source checks.');

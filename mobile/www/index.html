@@ -6,6 +6,7 @@
     <title>MKA.P-MS</title>
     <style>
       :root { color-scheme: dark; }
+      *, *::before, *::after { box-sizing: border-box; }
       html, body {
         margin: 0;
         height: 100%;
@@ -14,20 +15,23 @@
         font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
       }
       main {
-        height: 100%;
+        min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 18px;
-        padding: 28px;
+        gap: 16px;
+        padding: 24px;
+        padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
         text-align: center;
       }
-      svg { width: 132px; height: 132px; }
+      svg { width: clamp(72px, 24vmin, 132px); height: auto; flex: 0 0 auto; }
       h1 { font-size: 19px; margin: 0; letter-spacing: 0.02em; }
       p { font-size: 14px; line-height: 1.5; color: #a1a1aa; margin: 0; max-width: 320px; }
       button {
-        margin-top: 6px;
+        min-height: 44px;
+        margin-top: 4px;
         padding: 13px 26px;
         border: 0;
         border-radius: 999px;
@@ -36,6 +40,8 @@
         font-size: 15px;
         font-weight: 700;
       }
+      button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+      @media (max-height: 500px) { main { gap: 10px; } }
     </style>
   </head>
   <body>
@@ -47,7 +53,7 @@
       <h1>Connexion indisponible</h1>
       <p>
         L'application n'a pas pu joindre la plateforme MKA.P-MS. Vérifiez votre
-        connexion : aucune donnée n'est perdue, tout est conservé sur votre compte.
+        connexion. Les données déjà enregistrées restent accessibles lorsque le service répond ; les saisies non envoyées peuvent devoir être reprises.
       </p>
       <button id="retry">Réessayer</button>
     </main>

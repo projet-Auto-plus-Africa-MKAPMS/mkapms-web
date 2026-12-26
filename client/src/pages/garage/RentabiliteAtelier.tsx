@@ -1,18 +1,10 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Euro, TrendingUp } from "lucide-react";
-const DONNEES = [
-  { label: "Chiffre d'affaires", value: "42 500 €", color: "text-[#D4AF37]" },
-  { label: "Main-d'œuvre", value: "18 200 €", color: "text-blue-600" },
-  { label: "Pièces", value: "15 800 €", color: "text-orange-600" },
-  { label: "Autres charges", value: "3 500 €", color: "text-[#6B7280]" },
-  { label: "Bénéfice net", value: "5 000 €", color: "text-green-600" },
-];
-export default function RentabiliteAtelier() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><TrendingUp size={20} className="text-[#D4AF37]" /> Rentabilité atelier</h1><p className="mt-1 text-sm text-white/60">Mars 2025</p></div>
-      <div className="px-4 mt-4 space-y-2">{DONNEES.map(d => (
-        <div key={d.label} className="rounded-xl bg-white border border-[#E5E7EB] p-4 flex justify-between"><span className="text-sm text-[#6B7280]">{d.label}</span><span className={`text-base font-black ${d.color}`}>{d.value}</span></div>))}</div>
-    </div>
-  );
+import {Link} from "react-router-dom";
+import {ChevronLeft,TrendingUp,FileText,Calendar} from "lucide-react";
+import {useAuth} from "../../lib/auth";
+import {isAdmin,isPro} from "@shared/roles";
+import {useScopedRead} from "../../lib/useScopedRead";
+import {trpc} from "../../lib/trpc";
+export default function RentabiliteAtelier(){
+ const {user}=useAuth();const allowed=isAdmin(user?.role)||isPro(user?.role);const client=trpc.useUtils().client;const data=useScopedRead(allowed,"atelier-activite",signal=>client.garages.atelierSynthese.query(undefined,{signal}));
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24"><header className="bg-[#102334] p-5 text-white"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/75"><ChevronLeft size={16}/> Garage</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><TrendingUp size={23} className="text-[#D4AF37]"/> Activité et rentabilité atelier</h1><p className="mt-2 text-sm text-white/80">Séparer les interventions suivies des données comptables réellement enregistrées.</p></header><main className="mx-auto max-w-3xl space-y-3 p-4"><section className="rounded-xl bg-white border p-4"><h2 className="font-bold">Interventions enregistrées</h2>{data.isLoading?<p role="status" className="text-sm">Chargement…</p>:!allowed?<p className="mt-2 text-sm text-slate-600">Espace réservé aux professionnels habilités. {!user&&<Link className="underline" to="/connexion?next=%2Fatelier-pro">Se connecter</Link>}</p>:data.isError?<p role="alert" className="mt-2 text-sm text-red-700">Données indisponibles. <button onClick={data.refetch} className="underline">Réessayer</button></p>:data.data&&<><div className="mt-3 grid grid-cols-2 gap-3"><div className="rounded-lg bg-slate-50 p-3"><strong className="text-xl">{data.data.interventions.length}</strong><p className="text-xs">Interventions affichées</p></div><div className="rounded-lg bg-slate-50 p-3"><strong className="text-xl">{(data.data.compteurs.termine??0)+(data.data.compteurs.honore??0)}</strong><p className="text-xs">Terminées ou honorées</p></div></div><p className="mt-2 text-xs text-slate-600">Dernières 300 interventions du compte au maximum. Aucun montant n’est dérivé de ces données.</p></>}</section><section className="rounded-xl bg-white border p-4"><h2 className="font-bold">Indicateurs financiers</h2><dl className="mt-3 divide-y">{["Chiffre d’affaires","Main-d’œuvre","Pièces","Autres charges","Bénéfice net"].map(label=><div key={label} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><dt>{label}</dt><dd className="text-slate-600">Non calculable ici</dd></div>)}</dl><p className="mt-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Aucun montant de travaux ni document comptable n’est encore relié aux interventions d’atelier. Ces indicateurs nécessitent les écritures et les coûts identifiés pour votre garage.</p></section>{allowed&&<div className="grid gap-2"><Link className="rounded-lg bg-[#102334] p-3 text-sm font-bold text-white flex items-center gap-2" to="/atelier-pro?onglet=suivi"><Calendar size={18}/> Suivi atelier</Link><Link className="rounded-lg border bg-white p-3 flex items-center gap-2 text-sm font-bold" to="/documents"><FileText size={18}/> Mes documents enregistrés</Link></div>}</main></div>;
 }

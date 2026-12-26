@@ -21,6 +21,8 @@ import { db } from "../db.js";
 import { annonces } from "../schema.js";
 import { countryCountries } from "../country-os/index.js";
 import { evaluateAction, reglesConfirmees } from "../country-policy/service.js";
+import { TRPCError } from "@trpc/server";
+import { hasSecureAssignment } from "../delivery-handover/service.js";
 import { emitSafe } from "../event-bus/service.js";
 import { mesurerItineraire, type SourceDistance } from "./routing.js";
 import {
@@ -669,26 +671,19 @@ export async function marquerEtape(input: {
   note?: string;
   auteurId: number;
 }) {
-  const [exp] = await db.select().from(vdExpeditions).where(eq(vdExpeditions.id, input.expeditionId));
-  if (!exp) throw new Error(`Expédition ${input.expeditionId} introuvable.`);
-
-  await db.insert(vdSuivi).values({
-    expeditionId: input.expeditionId,
-    etape: input.etape,
-    statut: input.statut,
-    note: input.note ?? "",
-    auteurId: input.auteurId,
-    constateAt: new Date(),
+  const exp = await db.transaction(async tx => {
+    const [exp] = await tx.select().from(vdExpeditions).where(eq(vdExpeditions.id, input.expeditionId)).for("update");
+    if (!exp) throw new Error(`Expédition ${input.expeditionId} introuvable.`);
+    if(await hasSecureAssignment(tx,"vehicle",exp.id)){
+      if(exp.statut==="livree" || exp.statut==="a_planifier" || input.etape==="enlevement" || input.etape==="remise_pv")throw new TRPCError({code:"CONFLICT",message:"Dossier avec preuve : enlèvement et remise réservés au code unique, dans l'ordre des étapes."});
+      const history=await tx.select({etape:vdSuivi.etape,status:vdSuivi.statut}).from(vdSuivi).where(eq(vdSuivi.expeditionId,exp.id)).orderBy(desc(vdSuivi.id));
+      const next=VD_ETAPES.find(etape=>etape!=="remise_pv"&&history.some(h=>h.etape===etape)&&history.find(h=>h.etape===etape)?.status!=="fait");
+      if(input.etape!==next||input.statut==="attendu"||!input.note?.trim())throw new TRPCError({code:"CONFLICT",message:"Documentez la prochaine étape planifiée sur constat, sans revenir sur une étape déjà confirmée."});
+    }
+    await tx.insert(vdSuivi).values({expeditionId:input.expeditionId,etape:input.etape,statut:input.statut,note:input.note??"",auteurId:input.auteurId,constateAt:new Date()});
+    await tx.update(vdExpeditions).set({etapeCourante:input.etape,statut:input.statut==="bloque"?"bloquee":input.etape==="remise_pv"&&input.statut==="fait"?"livree":"en_cours",updatedAt:new Date()}).where(eq(vdExpeditions.id,input.expeditionId));
+    return exp;
   });
-
-  await db
-    .update(vdExpeditions)
-    .set({
-      etapeCourante: input.etape,
-      statut: input.statut === "bloque" ? "bloquee" : input.etape === "remise_pv" && input.statut === "fait" ? "livree" : "en_cours",
-      updatedAt: new Date(),
-    })
-    .where(eq(vdExpeditions.id, input.expeditionId));
 
   if (input.statut === "bloque") {
     await emitSafe({

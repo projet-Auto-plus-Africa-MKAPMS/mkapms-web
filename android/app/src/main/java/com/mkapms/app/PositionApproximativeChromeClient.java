@@ -40,6 +40,13 @@ public class PositionApproximativeChromeClient extends BridgeWebChromeClient {
 
     @Override
     public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+        // Les sites tiers autorisés pour le checkout ou la connexion ne doivent
+        // jamais hériter de l'autorisation de localisation de cette application.
+        if (!TrustedLocationOrigin.accepts(origin)) {
+            callback.invoke(origin, false, false);
+            return;
+        }
+
         // Application sans autorisation de localisation (PRO, COMMAND, AI, Investisseur) :
         // réponse immédiate, la page propose alors la saisie d'une ville ou d'une adresse.
         if (!PermissionHelper.hasDefinedPermission(bridge.getContext(), POSITION_APPROXIMATIVE)) {

@@ -347,7 +347,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Paiement & finance ─────────────────────────────────────────────────
   {
     moteur: "payment",
-    dossiers: ["payment-engine", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/annonce-assistance-rejeu.test.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
+    dossiers: ["payment-engine", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/annonce-assistance-rejeu.test.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/stripe-subscription-period.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
     routeurs: ["paymentEngine", "iaCommerce", "wallet", "installments", "abonnements", "badges"],
     routes: ["/wallet", "/abonnements", "/abonnements-definitifs", "/paiement/*", "/paiement-vehicule/:id", "/superadmin/admin-paiements", "/superadmin/admin-abonnements", "/superadmin/admin-commissions", "/superadmin/tarifs-ia", "/badges-definitifs", "/superadmin/admin-badges"],
   },
@@ -569,7 +569,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "livraison",
-    dossiers: ["modules/livraison.ts", "routers/livraison.ts"],
+    dossiers: ["modules/livraison.ts", "routers/livraison.ts", "delivery-handover"],
     routeurs: ["livraison"],
     routes: ["/livraison", "/livraison/*"],
   },

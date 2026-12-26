@@ -70,10 +70,12 @@ export async function selectProvider(query: ProviderQuery): Promise<ProviderDeci
   }
   const rows = await db
     .select()
-    .from(paymentProviders)
-    .where(eq(paymentProviders.active, true));
+    .from(paymentProviders);
 
   if (rows.length === 0) {
+    if (!isConfigured("STRIPE_SECRET_KEY") || (query.method && query.method.toLowerCase() !== "card")) {
+      return {providerCode:null,providerLabel:null,reason:NO_PROVIDER_REASON,rejected:[]};
+    }
     return {
       providerCode: "stripe",
       providerLabel: "Stripe",
@@ -84,6 +86,7 @@ export async function selectProvider(query: ProviderQuery): Promise<ProviderDeci
 
   const rejected: { code: string; reason: string }[] = [];
   const eligible = rows.filter((p) => {
+    if (!p.active) { rejected.push({code:p.code,reason:"prestataire désactivé"}); return false; }
     if (!IMPLEMENTED_CONNECTORS.has(p.code) || !p.integrated) {
       rejected.push({ code: p.code, reason: "connecteur non intégré" });
       return false;

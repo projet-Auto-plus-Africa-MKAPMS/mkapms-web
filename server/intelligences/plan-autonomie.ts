@@ -11,13 +11,14 @@
  * Il ne crée aucun moteur : il lit l'évaluation, le mode shadow, la Fabrique
  * Intelligence et le catalogue des fonctionnalités déjà en place.
  */
-import { count, eq, gte, sql } from "drizzle-orm";
+import { and, count, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { providerStates } from "../ai-fabric/service.js";
 import { FONCTIONS } from "./fonctions.js";
 import { CAPACITES } from "./capacites.js";
 import { etat as etatShadow } from "./shadow.js";
-import { inAppels, inPlanAutonomie } from "./schema.js";
+import { inAppels, inPlanAutonomie, inShadowRuns } from "./schema.js";
+import { comparaisonLocaleAttestee, modeleLocalAtteste, preuveTraficClient } from "./autonomie-preuves.js";
 
 export type StatutEtape = "attente" | "en_cours" | "atteinte" | "abandonnee";
 
@@ -70,7 +71,7 @@ const ETAPES: { code: string; mois: number; titre: string; condition: string }[]
     code: "modele_joignable",
     mois: 3,
     titre: "Modèle MKA.P-MS joignable",
-    condition: "Le modèle auto-hébergé répond (LOCAL_LLM_URL configurée et vue en service).",
+    condition: "Un appel au modèle auto-hébergé a réellement réussi dans les dernières 24 heures.",
   },
   {
     code: "shadow_ouvert",
@@ -120,7 +121,8 @@ const ETAPES: { code: string; mois: number; titre: string; condition: string }[]
 export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
   const depuis = new Date(Date.now() - 365 * 24 * 3600 * 1000);
 
-  const [[mesures], [notes], fournisseurs, shadow, decisions] = await Promise.all([
+  const depuis24h = new Date(Date.now() - 24 * 3600 * 1000);
+  const [[mesures], [notes], fournisseurs, shadow, decisions, [succesLocaux], comparaisonsLocales] = await Promise.all([
     db
       .select({
         total: count(),
@@ -135,6 +137,12 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
     providerStates(),
     etatShadow(),
     db.select().from(inPlanAutonomie),
+    db.select({ total: count() }).from(inAppels).where(and(eq(inAppels.fournisseur, "modele_local"), eq(inAppels.ok, true), gte(inAppels.createdAt, depuis24h))),
+    db.select({
+      capacite: inShadowRuns.capacite,
+      total: count(),
+      favorables: sql<number>`coalesce(sum(case when ${inShadowRuns.okFournisseur} and ${inShadowRuns.okCandidat} and ${inShadowRuns.similarite} >= 60 then 1 else 0 end), 0)::int`,
+    }).from(inShadowRuns).where(and(eq(inShadowRuns.candidat, "modele_local"), gte(inShadowRuns.createdAt, depuis))).groupBy(inShadowRuns.capacite),
   ]);
 
   const parEtape = new Map(decisions.map((d) => [d.etape, d]));
@@ -145,25 +153,20 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
   const comparaisons = shadow.reduce((t, s) => t + s.preuves.comparaisons, 0);
 
   const local = fournisseurs.find((f) => f.code === "modele_local");
-  const localJoignable = local !== undefined && (local.status === "actif" || local.status === "configure");
+  const succesLocaux24h = Number(succesLocaux?.total ?? 0);
+  const localJoignable = modeleLocalAtteste(local?.status, succesLocaux24h);
 
-  const observees = shadow.filter((s) => s.actif).length;
-  const partMax = shadow.reduce((m, s) => Math.max(m, s.part), 0);
-  const capacitePreuve = shadow.find(
-    (s) => s.preuves.comparaisons >= 30 && s.preuves.candidatFaible === 0,
-  );
+  const observees = shadow.filter((s) => s.actif && s.candidat === "modele_local" && comparaisonsLocales.some(c=>c.capacite===s.capacite && Number(c.total)>0)).length;
+  const nbComparaisonsLocales = comparaisonsLocales.reduce((total,row)=>total+Number(row.total),0);
+  const trafic = preuveTraficClient(shadow);
+  const partMax = trafic.partLocaleConfiguree;
+  const capacitePreuve = comparaisonsLocales.find(c=>comparaisonLocaleAttestee(Number(c.total),Number(c.favorables)));
+  const libellePreuve = CAPACITES.find(c=>c.code===capacitePreuve?.capacite)?.libelle;
 
-  const capacitesSensibles = ["documents", "transcription"];
-  const sensiblesInternes = capacitesSensibles.every((code) => {
-    const s = shadow.find((x) => x.capacite === code);
-    return s !== undefined && s.part >= 100;
-  });
-
-  const exigeantes = CAPACITES.filter((c) => c.exigeFournisseur);
-  const toutesInternes = exigeantes.every((c) => {
-    const s = shadow.find((x) => x.capacite === c.code);
-    return s !== undefined && s.part >= 100;
-  });
+  // Ni les parts paramétrées ni les appels shadow ne démontrent que toutes
+  // les réponses clients, particulièrement sensibles, restent en interne.
+  const sensiblesInternes = trafic.detachementAtteste;
+  const toutesInternes = trafic.detachementAtteste;
 
   const conditions: Record<string, { remplie: boolean; constat: string }> = {
     mesure: {
@@ -177,42 +180,42 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
     modele_joignable: {
       remplie: localJoignable,
       constat: local
-        ? `${local.label} — ${local.statusReason}`
+        ? `${local.label} — ${local.statusReason} ${succesLocaux24h} succès locaux enregistré(s) sur 24 h; la disponibilité actuelle n’est pas sondée.`
         : "Modèle auto-hébergé absent du catalogue des fournisseurs.",
     },
     shadow_ouvert: {
-      remplie: observees > 0 && comparaisons > 0,
-      constat: `${observees} capacité(s) observée(s), ${comparaisons} comparaison(s) enregistrée(s).`,
+      remplie: observees > 0,
+      constat: `${observees} capacité(s) observée(s) avec candidat local, ${nbComparaisonsLocales} comparaison(s) locales enregistrées sur 12 mois.`,
     },
     preuves: {
       remplie: capacitePreuve !== undefined,
       constat: capacitePreuve
-        ? `${capacitePreuve.libelle} : ${capacitePreuve.preuves.comparaisons} comparaisons, aucun échec du candidat.`
-        : "Aucune capacité n'atteint 30 comparaisons favorables.",
+        ? `${libellePreuve||capacitePreuve.capacite} : ${capacitePreuve.total} comparaisons locales, deux réponses réussies et accord mesuré ≥ 60 % dans chaque cas.`
+        : "Aucune capacité n’atteint 30 comparaisons favorables du candidat local sans absence ni désaccord.",
     },
     palier_10: {
-      remplie: partMax >= 10,
-      constat: `Part maximale réellement servie par le moteur interne : ${partMax} %.`,
+      remplie: trafic.detachementAtteste,
+      constat: `Palier local configuré maximum : ${partMax} %. ${trafic.motif}`,
     },
     palier_50: {
-      remplie: partMax >= 50,
-      constat: `Part maximale réellement servie par le moteur interne : ${partMax} %.`,
+      remplie: trafic.detachementAtteste,
+      constat: `Palier local configuré maximum : ${partMax} %. ${trafic.motif}`,
     },
     capacites_sensibles: {
       remplie: sensiblesInternes,
       constat: sensiblesInternes
         ? "Documents et transcription traités en interne."
-        : "Documents et/ou transcription passent encore par un fournisseur externe.",
+        : "Le traitement intégralement interne des documents et de la transcription n’est pas attesté.",
     },
     palier_100: {
-      remplie: partMax >= 100,
-      constat: `Part maximale réellement servie par le moteur interne : ${partMax} %.`,
+      remplie: trafic.detachementAtteste,
+      constat: `Palier local configuré maximum : ${partMax} %. ${trafic.motif}`,
     },
     detachement: {
       remplie: toutesInternes,
       constat: toutesInternes
         ? "Toutes les capacités exigeant un fournisseur sont servies en interne."
-        : `${exigeantes.length} capacité(s) dépendent encore d'un fournisseur externe.`,
+        : `${trafic.motif}`,
     },
   };
 
@@ -245,8 +248,8 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
   const verdict = toutesInternes
     ? "Détachement possible : toutes les capacités exigeant un fournisseur sont servies en interne."
     : localJoignable
-      ? `${atteintes} étape(s) sur ${etapes.length} réellement atteintes. Le modèle interne répond, mais le détachement reste conditionné aux preuves de comparaison.`
-      : `Cible de ${cibleMois} mois non tenable en l'état : ${atteintes} étape(s) atteintes sur ${attenduesACible} attendues à cette échéance, et aucun modèle auto-hébergé ne répond aujourd'hui. Le détachement exige d'abord une infrastructure d'hébergement du modèle — c'est le vrai préalable, pas le code.`;
+      ? `${atteintes} étape(s) sur ${etapes.length} réellement atteintes. Un succès local récent est constaté, mais le trafic client interne et le détachement ne sont pas attestés.`
+      : `Cible de ${cibleMois} mois non tenable en l'état : ${atteintes} étape(s) atteintes sur ${attenduesACible} attendues à cette échéance, et aucun succès local récent n’est attesté. Vérifier l’hébergement et le moteur avant d’envisager une bascule.`;
 
   const dependances = CAPACITES.filter((c) => c.exigeFournisseur).map((c) => ({
     capacite: c.libelle,

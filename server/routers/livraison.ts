@@ -1,4 +1,4 @@
-import { isAdmin } from "@shared/roles.js";
+import { isAdmin, isDirection } from "@shared/roles.js";
 import { z } from "zod";
 import { and, desc, eq, getTableColumns, isNull, lt, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -7,6 +7,7 @@ import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { deliveryProfiles, deliveryMissions, deliveryPricing, deliveryTracking, serviceTracking } from "../schema.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
+import * as handover from "../delivery-handover/service.js";
 import { requestReviewAfterCompletion } from "../reputation-engine/service.js";
 
 // Univers Livraison (Plan Partie 2 §7 + Partie 6 §4). Règle moto: 20 kg / 60x40x40 cm max.
@@ -112,7 +113,22 @@ export async function calculerTarifMission(mission: {
   return { tarif: Math.round((base + perKm * distanceKm) * mult * 100) / 100 };
 }
 
+const handoverPhase = z.enum(["pickup","handover"]);
+const handoverId = z.number().int().positive();
+const handoverAction = z.object({assignmentId:handoverId,phase:handoverPhase}).strict();
 export const livraisonRouter = router({
+  handoverMyDossiers: protectedProcedure.input(z.object({sessionUserId:handoverId}).strict()).query(({ctx,input})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN"});
+    return handover.listForActor(ctx.user.uid);
+  }),
+  handoverDirection: directionProcedure.input(z.object({sessionUserId:handoverId}).strict()).query(({ctx,input})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN"});
+    return handover.listDirection();
+  }),
+  handoverAssign: directionProcedure.input(z.object({kind:z.enum(["parcel","vehicle"]),subjectId:handoverId,profileId:handoverId,confirmedCapacity:z.literal(true)}).strict()).mutation(({ctx,input})=>handover.assign(input.kind,input.subjectId,input.profileId,ctx.user.uid,input.confirmedCapacity)),
+  handoverIssue: protectedProcedure.input(handoverAction).mutation(({ctx,input})=>handover.issue(input.assignmentId,ctx.user.uid,input.phase)),
+  handoverConsume: protectedProcedure.input(handoverAction.extend({code:z.string().min(1).max(64),method:z.enum(["manual","qr"])}).strict()).mutation(({ctx,input})=>handover.consume(input.assignmentId,ctx.user.uid,input.phase,input.code,input.method)),
+
   providers: publicProcedure
     .input(z.object({ country: z.string().optional(), limit: z.number().min(1).max(100).default(30) }).default({}))
     .query(async ({ input }) => {
@@ -275,6 +291,11 @@ export const livraisonRouter = router({
       // Garder le dossier et ses deux journaux cohérents ; une revue devenue
       // obsolète ne peut pas écraser un changement concurrent.
       await db.transaction(async tx => {
+        const [current]=await tx.select().from(deliveryMissions).where(eq(deliveryMissions.id,input.missionId)).for("update");
+        if(!current)throw new TRPCError({code:"NOT_FOUND"});
+        if(await handover.hasSecureAssignment(tx,"parcel",input.missionId)){
+          if(!isDirection(ctx.user.role)||!["annulee","litige"].includes(input.status)||!["acceptee","en_cours"].includes(current.status))throw new TRPCError({code:"CONFLICT",message:"Dossier avec preuve : enlèvement et remise par code uniquement. Direction : annulation ou litige."});
+        }
         const [updated] = await tx.update(deliveryMissions).set({ status: input.status, updatedAt: new Date() }).where(and(
           eq(deliveryMissions.id,input.missionId),
           input.expectedStatus ? eq(deliveryMissions.status,input.expectedStatus) : undefined,

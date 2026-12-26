@@ -16,6 +16,7 @@ import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { CAPACITES, spec, type CodeCapacite } from "./capacites.js";
 import { inActions, inShadow, inShadowRuns } from "./schema.js";
+import { preuveTraficClient } from "./autonomie-preuves.js";
 
 /** Paliers de bascule autorisés. Aucune valeur intermédiaire n'est acceptée. */
 export const PALIERS = [0, 10, 25, 50, 100] as const;
@@ -405,17 +406,14 @@ export async function detachementPossible(capacite: string): Promise<{
   if (config.part < 100) {
     return {
       possible: false,
-      motif: `« ${c.libelle} » n'est servie qu'à ${config.part} % par ${config.candidat} : le fournisseur externe reste nécessaire.`,
+      motif: `Palier configuré de « ${c.libelle} » : ${config.part} % pour ${config.candidat}. Le trafic réellement servi n’est pas attesté.`,
     };
   }
   const p = await preuves(capacite);
   const montee = evaluerMontee(100, p);
-  return montee.possible
-    ? {
-        possible: true,
-        motif: `${config.candidat} sert 100 % de « ${c.libelle} » avec ${p.comparaisons} comparaisons et ${p.accordMoyen} % d'accord : le fournisseur externe peut être détaché.`,
-      }
-    : { possible: false, motif: montee.motif };
+  if (!montee.possible) return { possible: false, motif: montee.motif };
+  const trafic = preuveTraficClient([config]);
+  return { possible: trafic.detachementAtteste, motif: `Palier configuré à ${config.part} % pour ${config.candidat}; ${p.comparaisons} comparaisons. ${trafic.motif}` };
 }
 
 /** Récapitulatif utilisé par l'écran de direction. */

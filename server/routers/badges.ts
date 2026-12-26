@@ -16,7 +16,7 @@
  */
 import { z } from "zod";
 import { desc, eq, sql } from "drizzle-orm";
-import { router, adminProcedure } from "../trpc.js";
+import { router, adminProcedure, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { badges, badgeAttributions, users } from "../schema.js";
 
@@ -44,6 +44,8 @@ export async function seedBadgesCatalogue(): Promise<{ crees: number }> {
 }
 
 export const badgesRouter = router({
+  /** Strictly own attributions; no other holder, admin identity or internal criterion. */
+  mine: protectedProcedure.query(({ctx})=>db.select({id:badgeAttributions.id,code:badges.code,nom:badges.nom,description:badges.description,awardedAt:badgeAttributions.awardedAt}).from(badgeAttributions).innerJoin(badges,eq(badgeAttributions.badgeId,badges.id)).where(eq(badgeAttributions.userId,ctx.user.uid)).orderBy(desc(badgeAttributions.awardedAt))),
   list: adminProcedure.query(async () => {
     const rows = await db
       .select({

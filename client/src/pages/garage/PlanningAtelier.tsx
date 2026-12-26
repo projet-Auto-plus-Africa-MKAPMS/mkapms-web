@@ -1,3 +1,7 @@
+import OwnerPage from "../../components/OwnerPage";
+import RequirePermission from "../../components/RequirePermission";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import {useAuth,getToken} from "../../lib/auth";
 /**
  * Planning atelier — rendez-vous réellement enregistrés des garages du compte.
  *
@@ -34,24 +38,28 @@ function jour(d: string | Date): string {
   return new Date(d).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
-export default function PlanningAtelier() {
+export default function PlanningAtelier(){return <RequirePermission module="atelier"><OwnerPage><PlanningAtelierContent/></OwnerPage></RequirePermission>;}
+function PlanningAtelierContent() {
+  const {token}=useAuth();const client=trpc.useUtils().client;
   const [expanded, setExpanded] = useState<number | null>(null);
   const [nouvelleDate, setNouvelleDate] = useState("");
   const [motif, setMotif] = useState("");
   const [message, setMessage] = useState("");
 
-  const planning = trpc.garages.planningAtelier.useQuery(undefined, { retry: false });
+  const planning=useOwnerResource(signal=>client.garages.planningAtelier.query(undefined,{signal}));
 
   const etape = trpc.garages.updateIntervention.useMutation({
     onSuccess: () => {
+      if(token!==getToken())return;
       setMessage("Étape enregistrée : le client est prévenu et voit l'avancement.");
       planning.refetch();
     },
-    onError: (e) => setMessage(e.message),
+    onError: (e) => {if(token===getToken())setMessage(e.message);},
   });
 
   const reporter = trpc.garages.reporterRdv.useMutation({
     onSuccess: (r) => {
+      if(token!==getToken())return;
       setMessage(
         `Rendez-vous déplacé au ${new Date(r.dateHeure).toLocaleString("fr-FR")} : le client a été prévenu du report et du motif.`,
       );
@@ -59,7 +67,7 @@ export default function PlanningAtelier() {
       setMotif("");
       planning.refetch();
     },
-    onError: (e) => setMessage(e.message),
+    onError: (e) => {if(token===getToken())setMessage(e.message);},
   });
 
   const rdvs = planning.data?.rdvs ?? [];
@@ -142,7 +150,7 @@ export default function PlanningAtelier() {
 
       {planning.isError && (
         <p className="mx-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-800">
-          Planning indisponible : {planning.error.message}
+          Planning indisponible : {planning.error} <button type="button" className="font-bold underline" onClick={planning.refetch}>Réessayer</button>
         </p>
       )}
 
