@@ -48,12 +48,12 @@ try{
  await page.getByText("Paiement PAY-44",{exact:true}).waitFor();
  const link=page.getByRole("link",{name:"Consulter l’écriture #88",exact:true});
  await link.waitFor();assert.equal(await link.getAttribute("href"),"/comptabilite?tab=ecritures&id=88");
- await page.getByRole("button",{name:"Fermer",exact:true}).click();
+ await page.getByRole("dialog",{name:"Détail du paiement"}).getByRole("button",{name:"Fermer",exact:true}).click();
  await page.getByRole("button",{name:/Effacer la recherche/}).click();
  await page.getByRole("button",{name:/^Échoués/}).click();await page.getByRole("button",{name:/Fixture échec/}).click();
  await page.getByRole("button",{name:"Préparer une notification interne",exact:true}).click();
  assert(!calls.some(c=>c.n==="admin.relancerPaiement"));
- await page.getByRole("button",{name:"Annuler",exact:true}).click();await page.getByRole("button",{name:"Fermer",exact:true}).click();
+ await page.getByRole("button",{name:"Annuler",exact:true}).click();await page.getByRole("dialog",{name:"Détail du paiement"}).getByRole("button",{name:"Fermer",exact:true}).click();
  await page.getByRole("button",{name:"Audit Payment OS",exact:true}).click();
  await page.getByText("Registre pays indisponible",{exact:true}).waitFor();
  await page.getByText(/Ni statut ni référence seuls/).waitFor();

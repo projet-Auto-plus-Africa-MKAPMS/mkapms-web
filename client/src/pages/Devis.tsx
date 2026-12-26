@@ -9,6 +9,7 @@ import {
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
+import GarageServiceGuide from "../components/editorial/GarageServiceGuide";
 import { useCurrency } from "../lib/currency";
 import TireDimensionDiagram from "../components/TireDimensionDiagram";
 import {DEFAULT_TIRE_WIDTH,TIRE_ASPECTS,TIRE_RIMS,visibleTireWidths} from "../lib/tireDimensions";
@@ -653,6 +654,7 @@ export default function Devis() {
             </section>
           )}
         </div>
+        <GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"} />
       </div>
     );
   }
@@ -719,6 +721,7 @@ export default function Devis() {
         </div>
 
         <GarageNetworkLandingContent />
+        <GarageServiceGuide mode="all" />
       </div>
     );
   }
@@ -1485,6 +1488,7 @@ export default function Devis() {
           </div>
         </div>
       )}
+      <GarageServiceGuide mode="repair" />
     </div>
   );
 }

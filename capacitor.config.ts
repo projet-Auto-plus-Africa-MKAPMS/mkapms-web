@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CapacitorConfig } from "@capacitor/cli";
+import { mobileStartUrl, prepareOfflineShell } from "./mobile/offline-shell.cjs";
 
 /**
  * Applications Android MKA.P-MS.
@@ -32,7 +33,7 @@ const variantes: Record<string, Variante> = JSON.parse(
 const nomVariante = process.env.MOBILE_APP_VARIANT || "grandpublic";
 const variante = variantes[nomVariante];
 
-if (!variante) {
+if (!Object.hasOwn(variantes, nomVariante) || !variante) {
   throw new Error(
     `Variante d'application inconnue : « ${nomVariante} ». Variantes déclarées : ${Object.keys(variantes).join(", ")}.`,
   );
@@ -42,7 +43,8 @@ const versionPlateforme: string = JSON.parse(
   readFileSync(join(process.cwd(), "package.json"), "utf8"),
 ).version;
 
-const baseUrl = (process.env.MOBILE_APP_URL || "https://www.mkapms.fr").replace(/\/$/, "");
+const startUrl = mobileStartUrl(process.env.MOBILE_APP_URL, variante.startPath);
+const offlineDir = prepareOfflineShell(process.cwd(), nomVariante, startUrl);
 
 const config: CapacitorConfig = {
   appId: variante.appId,
@@ -50,7 +52,7 @@ const config: CapacitorConfig = {
   // L'app charge la plateforme en ligne : seul un écran de repli « connexion
   // indisponible » est embarqué, pour ne pas alourdir le paquet de 600 Mo
   // d'images et de vidéos déjà servies par la plateforme.
-  webDir: "mobile/www",
+  webDir: offlineDir,
   android: {
     allowMixedContent: false,
     webContentsDebuggingEnabled: false,
@@ -60,11 +62,11 @@ const config: CapacitorConfig = {
     appendUserAgent: `MKAPMSApp/${versionPlateforme} (${nomVariante})`,
   },
   server: {
-    url: `${baseUrl}${variante.startPath}`,
+    url: startUrl,
     cleartext: false,
     androidScheme: "https",
     // Sans réseau, la WebView affiche l'écran embarqué « Connexion indisponible »
-    // (mobile/www/index.html) au lieu d'une page blanche.
+    // (modèle mobile/www/index.html adapté à la variante) au lieu d'une page blanche.
     errorPath: "index.html",
     allowNavigation: [
       "www.mkapms.fr",

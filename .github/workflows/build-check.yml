@@ -64,6 +64,8 @@ jobs:
           node --import tsx --test client/src/lib/tireDimensions.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-tire-dimension-guide-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-carrosserie-prestations-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node scripts/test-assistant-public-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
@@ -88,6 +90,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-pending-treatment-browser.mjs
           node --import tsx --test server/routers/__tests__/payment-admin-review.test.ts
           node --import tsx --test server/routers/__tests__/admin-payment-register-guard.test.ts server/accounting-internal/__tests__/journal-currency.test.ts server/support-os/__tests__/payment-chain-summary.test.ts
+          node scripts/test-mobile-resume.mjs
+          node scripts/test-mobile-resume-browser.mjs
           QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-home-standalone-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs

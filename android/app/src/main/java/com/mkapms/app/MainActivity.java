@@ -1,5 +1,7 @@
 package com.mkapms.app;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
 
@@ -13,5 +15,34 @@ public class MainActivity extends BridgeActivity {
         if (getBridge() != null) {
             getBridge().getWebView().setWebChromeClient(new PositionApproximativeChromeClient(getBridge()));
         }
+    }
+
+    /** Lien HTTPS public .fr reçu à froid (BridgeActivity.load) ou à chaud.
+     * Le schéma de retour OAuth et les autres intents Capacitor restent inchangés. */
+    @Override
+    protected void onNewIntent(Intent intent) {
+        final Uri recu = intent == null ? null : intent.getData();
+        final String scheme = recu == null ? null : recu.getScheme();
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) ||
+                (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme))) {
+            super.onNewIntent(intent);
+            return;
+        }
+        final String cible = getBridge() == null ? null :
+                TrustedPublicAppLink.resolve(getPackageName(), getBridge().getServerUrl(), intent.getDataString());
+        // Diffuser uniquement la cible reconstruite au plugin App; une query
+        // externe ne doit pas être interprétée comme le retour OAuth natif.
+        Intent filtre = new Intent(Intent.ACTION_VIEW);
+        if (cible != null) filtre.setData(Uri.parse(cible));
+        super.onNewIntent(filtre);
+        if (cible == null) return;
+        // La WebView et son client Chrome sont prêts après onCreate. Une seule
+        // navigation officielle; aucune donnée brute d'intent n'est injectée.
+        getBridge().getWebView().post(() -> {
+            if (isFinishing() || getBridge() == null) return;
+            if (!cible.equals(getBridge().getWebView().getUrl())) {
+                getBridge().getWebView().loadUrl(cible);
+            }
+        });
     }
 }

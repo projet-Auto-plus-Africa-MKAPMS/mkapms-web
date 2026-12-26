@@ -2,6 +2,7 @@ import {useState} from "react";
 import {Camera, ChevronRight, ChevronDown, Lightbulb, Globe, Package, Users, Play, Search} from "lucide-react";
 import {trpc} from "../lib/trpc";
 import "./PartsGuide.css";
+import PartsDecisionGuide from "./PartsDecisionGuide";
 
 const frames = [[898,427,0],[323,151,433],[323,152,590],[323,151,748],[328,145,905],[328,147,1056],[328,141,1209],[832,294,1356],[257,135,1656],[257,135,1797],[897,305,1938],[845,258,2249],[390,185,2513],[410,188,2704],[410,188,2898],[289,265,3092],[265,139,3363],[265,139,3508],[265,139,3653],[265,139,3798],[265,139,3943],[265,139,4088],[265,139,4233],[265,139,4378],[265,139,4523]];
 function Picture({n,alt=""}:{n:number;alt?:string}) {
@@ -88,5 +89,6 @@ export default function PartsGuide({country,filter,photo}:{country?:string;filte
       {faqs.map(([q,a],i)=><details key={q} open={i===0}><summary>{q}<ChevronDown size={18}/></summary><p>{a}</p></details>)}
       <button className="pg-used" onClick={()=>filter("","",true)}><Users/><span>Espace particuliers<b>Pièces d’occasion</b></span><ChevronRight/></button></div>
     </section>
+    <PartsDecisionGuide filter={filter}/>
   </div>
 }

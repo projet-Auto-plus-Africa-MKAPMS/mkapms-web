@@ -68,6 +68,9 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      - name: Vérifier la politique App Links Java (sans SDK)
+        run: node scripts/test-android-public-links.mjs
+
       - name: SDK Android
         uses: android-actions/setup-android@v4
 
