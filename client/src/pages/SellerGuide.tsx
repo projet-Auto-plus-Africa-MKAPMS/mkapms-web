@@ -22,12 +22,12 @@ export default function SellerGuide({ onDeposit }: { onDeposit: () => void }) {
     <section>
       <div>
         <h2>Déposer mon annonce</h2>
-        <p>Présentez votre véhicule aux acheteurs de votre région.</p>
+        <p>Présentez votre véhicule aux acheteurs de votre marché, en précisant sa localisation.</p>
         <img className="sg-wide" src="/seller/capture.webp" width="965" height="587" alt="Véhicule entier cadré à l’horizontale sur un téléphone" />
       </div>
       <div>
-        <button type="button" className="sg-action" onClick={() => void go("/vendre?depot=1", onDeposit)}>Déposer mon annonce gratuitement</button>
-        <p className="sg-note">Particuliers · 4 photos incluses</p>
+        <button type="button" className="sg-action" onClick={() => void go("/vendre?depot=1", onDeposit)}>Déposer mon annonce</button>
+        <p className="sg-note">Parcours adapté à votre profil et au type d’annonce</p>
         <h3 className="sg-rule">Avant de commencer</h3>
         <Tip icon={Car} title="Caractéristiques" text="Version, année, kilométrage et équipements." />
         <Tip icon={ClipboardCheck} title="État du véhicule" text="Entretien récent et défauts à signaler." />

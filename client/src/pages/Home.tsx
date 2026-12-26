@@ -1153,8 +1153,8 @@ export default function Home() {
                     <button type="button" onClick={doSearch} className="mka-home-search-action mka-home-search-action--primary">
                       <Search aria-hidden="true" size={15} /><span>Rechercher</span>
                     </button>
-                    <button type="button" onClick={() => navigate("/acheter/estimation")} className="mka-home-search-action mka-home-search-action--estimate">
-                      <Star aria-hidden="true" size={15} /><span>Simuler / Estimer</span>
+                    <button type="button" aria-label="Simuler / Estimer" title="Simuler / Estimer" onClick={() => navigate("/acheter/estimation")} className="mka-home-search-action mka-home-search-action--estimate">
+                      <Star aria-hidden="true" size={15} /><span>Estimer</span>
                     </button>
                   </div>
                 </>

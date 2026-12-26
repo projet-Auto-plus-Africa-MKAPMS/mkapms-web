@@ -81,9 +81,9 @@ function DashboardVentePro({ onTabChange }: { onTabChange: (tab: "documents") =>
     <div>
       <h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — Vente Pro</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Annonces" value={d?.annonces?.total ?? 0} onClick={() => navigate("/compte")} />
-        <StatCard label="Publiées" value={d?.annonces?.publiees ?? 0} color="text-green-600" onClick={() => navigate("/compte")} />
-        <StatCard label="Vendues" value={d?.annonces?.vendues ?? 0} color="text-[#D4AF37]" onClick={() => navigate("/compte")} />
+        <StatCard label="Annonces" value={d?.annonces?.total ?? 0} onClick={() => navigate("/compte?tab=annonces")} />
+        <StatCard label="Publiées" value={d?.annonces?.publiees ?? 0} color="text-green-600" onClick={() => navigate("/compte?tab=annonces&statut=publiee")} />
+        <StatCard label="Vendues" value={d?.annonces?.vendues ?? 0} color="text-[#D4AF37]" onClick={() => navigate("/compte?tab=annonces&statut=vendue")} />
         <StatCard label="Documents" value={d?.documents?.valides ?? 0} sub={`${d?.documents?.enAttente ?? 0} en attente`} onClick={() => onTabChange("documents")} />
       </div>
     </div>
@@ -174,7 +174,7 @@ function DashboardGeneric({ activity, onTabChange }: { activity: string; onTabCh
     <div>
       <h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — {label}</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Annonces" value={d?.annonces?.total ?? 0} onClick={() => navigate("/compte")} />
+        <StatCard label="Annonces" value={d?.annonces?.total ?? 0} onClick={() => navigate("/compte?tab=annonces")} />
         <StatCard label="Documents" value={d?.documents?.total ?? 0} onClick={() => onTabChange("documents")} />
         <StatCard label="Validés" value={d?.documents?.valides ?? 0} color="text-green-600" onClick={() => onTabChange("documents")} />
         <StatCard label="Expirés" value={d?.documents?.expires ?? 0} color="text-red-500" onClick={() => onTabChange("documents")} />
@@ -284,16 +284,9 @@ export function DocumentsPro({ activity }: { activity: Activity }) {
 }
 
 function StatCard({ label, value, color, sub, onClick }: { label: string; value: number; color?: string; sub?: string; onClick?: () => void }) {
-  return (
-    <div
-      className={`rounded-xl border border-[#E5E7EB] bg-white p-4 transition ${onClick ? "cursor-pointer hover:border-[#D4AF37] hover:shadow-md" : ""}`}
-      onClick={onClick}
-    >
-      <p className="text-xs font-medium uppercase tracking-wider text-[#6B7280]">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${color || "text-[#111]"}`}>{value}</p>
-      {sub && <p className="mt-0.5 text-xs text-[#6B7280]">{sub}</p>}
-    </div>
-  );
+  const content=<><span className="block text-xs font-medium uppercase tracking-wider text-[#6B7280]">{label}</span><span className={`mt-1 block text-2xl font-bold ${color || "text-[#111]"}`}>{value}</span>{sub&&<span className="mt-0.5 block text-xs text-[#6B7280]">{sub}</span>}</>;
+  const style="rounded-xl border border-[#E5E7EB] bg-white p-4 text-left";
+  return onClick ? <button type="button" className={style+" transition hover:border-[#D4AF37] hover:shadow-md"} onClick={onClick}>{content}</button> : <div className={style}>{content}</div>;
 }
 
 function StatusBadge({ status }: { status: string }) {
@@ -339,6 +332,8 @@ export default function EspacePro() {
     );
   }
 
+  if (profile.isLoading) return <p className="p-8 text-center text-slate-500">Chargement de votre activité…</p>;
+  if (profile.isError) return <p className="p-8 text-center text-slate-500">Votre profil professionnel est indisponible. <button onClick={() => profile.refetch()} className="font-bold underline">Réessayer</button></p>;
   if (!profile.data) {
     return (
       <ChoixActivite onSelect={(activity) => createProfile.mutate({ activity })} />
@@ -351,11 +346,11 @@ export default function EspacePro() {
   const badgeRoutes: Record<string, string> = {
     cabinet_comptable: "/comptables?mon-cabinet=1",
     garage_plus: "/garages",
-    vente_pro: "/compte",
+    vente_pro: "/compte?tab=annonces",
     location_pro: "/louer",
     vtc_taxi: "/compte",
-    pieces_auto: "/compte",
-    carte_grise: "/demarches/carte-grise",
+    pieces_auto: "/pieces",
+    carte_grise: "/demarches/carte-grise-demarche",
   };
   const badgeRoute = badgeRoutes[activity] || "/compte";
 

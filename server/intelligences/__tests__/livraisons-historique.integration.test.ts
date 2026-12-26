@@ -29,6 +29,12 @@ test("seedLivraisons écrit l'existant et le journal historique, une seule fois,
   for (const c of ["projets", "decisions", "apprentissage"]) assert.equal(par[c], recits.filter((r) => r.categorie === c).length, c);
   assert.equal(par.technique, TOUTES_LES_LIVRAISONS.length - recits.length);
 
+  // Les livraisons du chantier restent des souvenirs système privés.
+  // Une lecture client ne doit jamais pouvoir récupérer ce registre interne.
+  const prive = (await pool.query("select portee, actor_id from in_memoire where cle = 'livraison:pr-788' and cycle = 'actif'")).rows[0];
+  assert.ok(prive, "la livraison IA et recherche est inscrite dans le registre");
+  assert.equal(prive.portee, "pdg_prive");
+  assert.equal(prive.actor_id, 0);
   // Aucune version « historique » créée par le second passage.
   assert.equal((await pool.query("select count(*)::int n from in_memoire where cycle <> 'actif'")).rows[0].n, 0);
   // Le récit des retours en arrière est lisible en entier dans la mémoire.

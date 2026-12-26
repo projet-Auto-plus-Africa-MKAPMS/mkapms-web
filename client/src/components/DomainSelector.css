@@ -1,0 +1,22 @@
+.portal-earth { display: block; width: 25px; height: 25px; flex-shrink: 0; }
+.portal-earth__surface { animation: mka-portal-earth-spin 18s linear infinite; }
+@keyframes mka-portal-earth-spin {
+  from { transform: translateX(0); }
+  to { transform: translateX(-72px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-earth__surface { animation: none; }
+}
+.portal-selector__icon,
+.portal-selector__heading-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #e8e4d8;
+  border-radius: 12px;
+  background: #f9f8f3;
+  color: #35556c;
+  flex-shrink: 0;
+}
+.portal-selector__heading-icon { background: white; }

@@ -15,14 +15,14 @@ const LABELS: Record<string, { label: string; color: string }> = {
   submitted: { label: "En attente de décision", color: "text-amber-600 bg-amber-50" },
   approved: { label: "Approuvée — acompte à régler", color: "text-blue-600 bg-blue-50" },
   rejected: { label: "Refusée", color: "text-red-600 bg-red-50" },
-  paid: { label: "Confirmée", color: "text-emerald-600 bg-emerald-50" },
+  paid: { label: "Acompte reçu — contrat à établir", color: "text-emerald-600 bg-emerald-50" },
   completed: { label: "Terminée", color: "text-[#111] bg-[#F3F4F6]" },
 };
 
 export default function MesCandidaturesLocation() {
   const { user } = useAuth();
   const [params] = useSearchParams();
-  const mineQ = trpc.rentalApplications.mine.useQuery(undefined, { enabled: !!user });
+  const mineQ = trpc.rentalApplications.mine.useQuery(user?{sessionUserId:user.id}:undefined, { enabled: !!user });
   const payDeposit = trpc.rentalApplications.payDeposit.useMutation();
   const [payingId, setPayingId] = useState<number | null>(null);
 
@@ -39,7 +39,7 @@ export default function MesCandidaturesLocation() {
   if (!user) {
     return (
       <div className="min-h-screen bg-[#F5F3EF] flex items-center justify-center p-6">
-        <p className="text-sm text-[#6B7280]">Connectez-vous pour voir vos candidatures.</p>
+        <p className="text-sm text-[#6B7280]"><Link to="/connexion?next=%2Flocation%2Fmes-candidatures" className="underline">Connectez-vous pour voir vos candidatures.</Link></p>
       </div>
     );
   }
@@ -53,7 +53,7 @@ export default function MesCandidaturesLocation() {
 
       {params.get("paid") === "1" && (
         <div className="mx-4 mt-4 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-semibold text-emerald-700">
-          Paiement reçu — la confirmation s'affichera ici dès que le webhook Stripe l'aura traité.
+          Retour du paiement — le statut sera mis à jour après vérification par le prestataire. Cela ne constitue pas encore un contrat.
         </div>
       )}
       {params.get("canceled") === "1" && (

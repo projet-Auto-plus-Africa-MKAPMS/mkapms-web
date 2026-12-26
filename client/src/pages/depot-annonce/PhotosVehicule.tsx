@@ -154,7 +154,7 @@ export default function PhotosVehicule() {
           </div>
         </div>
       ))}
-      <div className="px-4"><Link to="/depot-annonce/videos-annonce" className="block w-full py-3 bg-[#D4AF37] text-white rounded-xl text-sm font-bold text-center">Continuer → Vidéos</Link></div>
+      <div className="px-4"><Link to="/vendre?depot=1" className="block w-full py-3 bg-[#D4AF37] text-white rounded-xl text-sm font-bold text-center">Reprendre le dépôt avec mes photos</Link></div>
     </div>
   );
 }

@@ -38,6 +38,7 @@ export default function AdminPaiements() {
   const [showAudit, setShowAudit] = useState(false);
   const audit = trpc.paymentEngine.audit.useQuery(undefined, { enabled: showAudit });
   const [showRegistry, setShowRegistry] = useState(false);
+  const [registrySearch,setRegistrySearch]=useState("");
   const products = trpc.paymentEngine.productsAll.useQuery(undefined, { enabled: showRegistry });
   const utils = trpc.useUtils();
   const seedProducts = trpc.paymentEngine.seedProducts.useMutation({
@@ -87,7 +88,7 @@ export default function AdminPaiements() {
               <button onClick={() => setShowRegistry(false)} className="text-[#9CA3AF]"><X size={18} /></button>
             </div>
             <p className="text-[11px] text-[#6B7280] mb-3">
-              Source unique des prix. Le serveur résout toujours le montant depuis ce registre — jamais depuis le navigateur.
+              Registre interne du moteur de paiement : produits, modules à la carte et prestations. Il est distinct du catalogue public des abonnements. Chaque code désigne un produit, même si deux prix sont identiques.
             </p>
             <button
               onClick={() => seedProducts.mutate()}
@@ -99,14 +100,15 @@ export default function AdminPaiements() {
             {seedProducts.data && (
               <p className="mb-3 text-[11px] text-green-700">{seedProducts.data.inserted} produit(s) ajouté(s) · {seedProducts.data.total} au total.</p>
             )}
+            <label className="block text-xs font-bold mb-1">Rechercher un produit ou un code</label><input className="mb-3 w-full rounded-lg border border-slate-300 p-2 text-sm" value={registrySearch} onChange={e=>setRegistrySearch(e.target.value)} placeholder="Vente, location, module…"/>
             {products.isLoading ? (
               <p className="text-xs text-[#6B7280]">Chargement…</p>
             ) : products.data && products.data.length > 0 ? (
               <div className="space-y-1.5">
-                {products.data.map((p) => (
+                {products.data.filter(p=>[p.code,p.name,p.univers].join(" ").toLowerCase().includes(registrySearch.toLowerCase())).map((p) => (
                   <div key={p.id} className="rounded-lg border border-[#E5E1D8] p-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-[#111]">{p.name}</span>
+                      <span className="min-w-0 text-[11px] font-bold text-[#111]">{p.name}<small className="block break-all font-normal text-slate-600">{p.code}</small></span>
                       <span className="text-[11px] font-black text-[#111]">{p.price.toFixed(2)} {p.currency}{p.paymentType === "recurring" ? `/${p.periodicity === "yearly" ? "an" : "mois"}` : ""}</span>
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1">

@@ -67,6 +67,13 @@ jobs:
           node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
           node scripts/test-home-actions-quality-browser.mjs
           node scripts/test-seo-nearby-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-depot-responsive-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-annonce-assistee-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-domain-selector-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-location-parcours-browser.mjs
+          node --import tsx --test shared/__tests__/plan-navigation.test.ts shared/__tests__/annonce-assistance-preview.test.ts server/modules/annonce-assistance-rejeu.test.ts server/routers/__tests__/abonnements-checkout-guard.test.ts
           node scripts/test-aide-suppression-responsive.mjs
           node scripts/test-transport-browser.mjs
           node scripts/test-local-notifs-browser.mjs
@@ -103,6 +110,8 @@ jobs:
       # avis clients illisibles (corrigés par la migration 0180).
       - name: La base issue des migrations accepte ce que le code écrit
         run: npm run check:schema-base
+      - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
+        run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
       - name: Vérifier la file de livraison sur base jetable
         run: npx tsx server/routers/__tests__/livraison-workflow.integration.ts
       - name: Vérifier les autorisations du centre de notifications

@@ -1,7 +1,8 @@
+import { statutAnnonceIA, preparerAnnonceIA, demandeAnnonceIA } from "../modules/annonce-assistance-ia.js";
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
-import { and, desc, eq, gte, ilike, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
@@ -120,6 +121,7 @@ const categorieEnum = z.enum([
   "moto", "scooter", "scooter 125", "scooter 3 roues", "quad", "roadster / naked",
   "sportive", "trail / adventure", "custom / cruiser", "touring / gt", "enduro",
   "supermotard", "café racer", "scrambler", "trike", "électrique", "autre",
+  "engin", "machine", "tracteur", "pelleteuse", "grue", "chariot", "nacelle", "compacteur",
 ]);
 
 // Partagé entre `create` (bouton « Manuel » du portail « Véhicule sur
@@ -162,6 +164,8 @@ const vehiculeSurCommandeInputSchema = z
   .optional();
 
 export const annoncesRouter = router({
+  assistanceIAStatut: protectedProcedure.input(z.object({type:z.enum(["vente","location"]),sessionUserId:z.number().int().positive()})).query(({ctx,input})=>{if(input.sessionUserId!==ctx.user.uid)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});return statutAnnonceIA(ctx.user,input.type);}),
+  assistanceIAPreparer: protectedProcedure.input(demandeAnnonceIA).mutation(({ctx,input})=>preparerAnnonceIA(ctx.user,input)),
   // Liste publique avec filtres (page Acheter / Louer)
   list: publicProcedure
     .input(
@@ -169,6 +173,7 @@ export const annoncesRouter = router({
         type: z.enum(["vente", "location"]).optional(),
         q: z.string().optional(),
         categorie: categorieEnum.optional(),
+        categoriesLocation: z.array(categorieEnum).min(1).max(30).optional(),
         famille: z.enum(["auto", "moto"]).optional(),
         vendeurType: z.enum(["particulier", "professionnel", "concession"]).optional(),
         ownership: z.enum(["client", "plateforme", "partenaire"]).optional(),
@@ -213,11 +218,17 @@ export const annoncesRouter = router({
       const conds = [eq(annonces.status, "publiee")];
       if (input.type) conds.push(eq(annonces.type, input.type));
       if (input.categorie) conds.push(eq(annonces.categorie, input.categorie));
+      if (input.type === "location" && input.categoriesLocation) conds.push(inArray(annonces.categorie, input.categoriesLocation));
       if (input.famille) conds.push(eq(annonces.famille, input.famille));
       if (input.vendeurType) conds.push(eq(annonces.vendeurType, input.vendeurType));
       if (input.ownership) conds.push(eq(annonces.ownership, input.ownership));
       if (input.categorieAnnonce) conds.push(eq(annonces.categorieAnnonce, input.categorieAnnonce));
-      if (input.segmentLocation) conds.push(eq(annonces.segmentLocation, input.segmentLocation));
+      if (input.segmentLocation) {
+        const legacyCategory = input.segmentLocation === "professionnel" ? "professionnelle" : input.segmentLocation === "particulier" ? "particulier" : null;
+        conds.push(input.type === "location" && legacyCategory
+          ? or(eq(annonces.segmentLocation,input.segmentLocation),and(isNull(annonces.segmentLocation),eq(annonces.categorieAnnonce,legacyCategory)))!
+          : eq(annonces.segmentLocation,input.segmentLocation));
+      }
       if (input.boosted !== undefined) conds.push(eq(annonces.boosted, input.boosted));
       if (input.selectionMka !== undefined) conds.push(eq(annonces.selectionMka, input.selectionMka));
       if (input.miseAvantAccueil !== undefined) conds.push(eq(annonces.miseAvantAccueil, input.miseAvantAccueil));

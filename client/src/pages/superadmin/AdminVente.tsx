@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { getAnnonceUrl } from "../../lib/annonceUrl";
 import { ChevronLeft, Car, ChevronDown, Eye, Trash2, CheckCircle, Ban, AlertTriangle, Search, Heart, Loader2 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
@@ -15,7 +15,8 @@ export default function AdminVente() {
   const moderate = trpc.admin.moderateAnnonce.useMutation({ onSuccess: () => utils.admin.annoncesAll.invalidate() });
   const deleteAnnonce = trpc.admin.deleteAnnonce.useMutation({ onSuccess: () => utils.admin.annoncesAll.invalidate() });
 
-  const [statusFilter, setStatusFilter] = useState<string>("tous");
+  const [params] = useSearchParams();
+  const [statusFilter, setStatusFilter] = useState<string>(() => ["publiee","vendue","archivee"].includes(params.get("statut")??"") ? params.get("statut")! : "tous");
   const annonces = data?.items ?? [];
   const filtered = annonces.filter((a: any) => {
     const matchesSearch = (a.titre ?? "").toLowerCase().includes(search.toLowerCase()) ||

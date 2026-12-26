@@ -1,3 +1,4 @@
+import { WORLD_COUNTRIES } from "@shared/countries";
 import { useState } from "react";
 import { Search, Car, Check, Fuel, Calendar, Settings, Hash, AlertCircle } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -25,9 +26,13 @@ export interface VehicleData {
 interface Props {
   onVehicleFound?: (vehicle: VehicleData) => void;
   compact?: boolean;
+  registrationCountryInitial?: string;
+  onVehicleCleared?: () => void;
 }
 
-export default function VehicleIdentification({ onVehicleFound, compact }: Props) {
+export default function VehicleIdentification({ onVehicleFound, compact, registrationCountryInitial, onVehicleCleared }: Props) {
+  const [registrationCountry,setRegistrationCountry] = useState(registrationCountryInitial ?? "FR");
+  const plaqueUnavailable = registrationCountryInitial !== undefined && registrationCountry !== "FR";
   const [method, setMethod] = useState<"plaque" | "vin">("plaque");
   const [value, setValue] = useState("");
   const [query, setQuery] = useState("");
@@ -40,7 +45,8 @@ export default function VehicleIdentification({ onVehicleFound, compact }: Props
 
   const handleSearch = async () => {
     const q = value.replace(/\s/g, "").toUpperCase();
-    if (q.length < 4) return;
+    if (q.length < 4 || (method === "plaque" && plaqueUnavailable)) return;
+    onVehicleCleared?.();
     setVehicle(null);
     setNotFound(false);
     setQuery(q);
@@ -72,6 +78,7 @@ export default function VehicleIdentification({ onVehicleFound, compact }: Props
   };
 
   const reset = () => {
+    onVehicleCleared?.();
     setVehicle(null);
     setNotFound(false);
     setQuery("");
@@ -117,9 +124,10 @@ export default function VehicleIdentification({ onVehicleFound, compact }: Props
         <button onClick={() => { setMethod("vin"); reset(); }} className={`flex-1 rounded-2xl py-3 text-sm font-bold transition ${method === "vin" ? "border border-[#D4AF37] bg-[#D4AF37] text-white shadow-[0_7px_16px_rgba(212,175,55,.22)]" : "border border-[#E2E8F0] bg-slate-50 text-[#64748B] hover:border-[#D4AF37]/50 hover:bg-white"}`}>VIN</button>
       </div>
 
+      {registrationCountryInitial !== undefined && method === "plaque" && <label className="block text-xs font-semibold text-slate-700">Pays d’immatriculation<select className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm" value={registrationCountry} onChange={e => {setRegistrationCountry(e.target.value); reset();}}>{WORLD_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select>{plaqueUnavailable && <span className="mt-1 block text-xs font-normal text-amber-800">Recherche par plaque non disponible pour ce pays. Vous pouvez utiliser le VIN ou la saisie manuelle.</span>}</label>}
       {/* Champ de saisie */}
       <div className="rounded-2xl border border-[#E2E8F0] bg-slate-50 p-2 shadow-sm sm:p-3">
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 md:flex-row">
           <input
             value={value}
             onChange={(e) => { setValue(e.target.value); reset(); }}
@@ -129,8 +137,8 @@ export default function VehicleIdentification({ onVehicleFound, compact }: Props
           />
           <button
             onClick={() => void handleSearch()}
-            disabled={value.replace(/\s/g, "").length < 4 || searching}
-            className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition active:scale-[.98] sm:w-auto ${value.replace(/\s/g, "").length >= 4 ? "bg-[#111827] shadow-[0_7px_16px_rgba(17,24,39,.17)] hover:bg-[#1F2937]" : "bg-[#CBD5E1]"}`}
+            disabled={value.replace(/\s/g, "").length < 4 || searching || (method === "plaque" && plaqueUnavailable)}
+            className={`inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition active:scale-[.98] md:w-auto ${value.replace(/\s/g, "").length >= 4 ? "bg-[#111827] shadow-[0_7px_16px_rgba(17,24,39,.17)] hover:bg-[#1F2937]" : "bg-[#CBD5E1]"}`}
           >
             <Search size={16} /> {searching ? "Recherche..." : "Identifier"}
           </button>

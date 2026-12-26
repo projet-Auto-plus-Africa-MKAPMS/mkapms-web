@@ -23,10 +23,14 @@ const TYPES: { id: ApplicantType; label: string; desc: string; icon: typeof User
 
 export default function CandidatureLocationFlotte() {
   const { user } = useAuth();
+  return <CandidatureForm key={user?.id??"public"}/>;
+}
+function CandidatureForm(){
+  const {user}=useAuth();
   const navigate = useNavigate();
   const utils = trpc.useUtils();
 
-  const mineQ = trpc.rentalApplications.mine.useQuery(undefined, { enabled: !!user });
+  const mineQ = trpc.rentalApplications.mine.useQuery(user?{sessionUserId:user.id}:undefined, { enabled: !!user });
   const create = trpc.rentalApplications.create.useMutation();
   const updateStep = trpc.rentalApplications.updateStep.useMutation();
   const submit = trpc.rentalApplications.submit.useMutation();
@@ -99,7 +103,7 @@ export default function CandidatureLocationFlotte() {
   }
 
   const champComplementaireLabel =
-    applicantType === "society" ? "Raison sociale et SIRET"
+    applicantType === "society" ? "Raison sociale et numéro d’immatriculation local"
       : applicantType === "vtc" ? "Numéro de carte professionnelle VTC"
       : applicantType === "taxi" ? "Numéro de carte professionnelle taxi"
       : "Numéro de permis de conduire";

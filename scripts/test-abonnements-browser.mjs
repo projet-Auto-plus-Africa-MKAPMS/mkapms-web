@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { ALL_PLANS } from "../shared/plans.ts";
+import {chromium} from "playwright";
+const base=process.env.QA_BASE_URL||"http://127.0.0.1:5189";
+assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
+try{
+ const page=await browser.newPage({viewport:{width:320,height:820},isMobile:true,hasTouch:true,locale:"fr-FR"});
+ const calls=[];
+ await page.route("**/api/trpc/**",async route=>{
+  const u=new URL(route.request().url()), names=u.pathname.split("/api/trpc/")[1].split(",");
+  const response=names.map(n=>{
+   calls.push(n);
+   let json;
+   if(n==="abonnements.listPlans")json=ALL_PLANS;
+   else if(n==="currency.rates")json={rates:{EUR:1},live:false};
+   else if(n==="auth.me")json=null;
+   else if(n==="modules.list")json=[];
+   else if(n==="resilience.acces")json={open:true};
+   else return {error:{json:{message:"fixture unavailable",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:n}}}};
+   return {result:{data:{json}}};
+  });
+  await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?response:response[0])});
+ });
+ await page.goto(base+"/abonnements-definitifs");
+ await page.getByTestId("plan-card-boost_7j").waitFor({timeout:30000});
+ assert(page.url().endsWith("/abonnements"));
+ assert.equal(await page.getByTestId("plan-card-boost_7j").count(),1);
+ await page.getByRole("button",{name:"Véhicules d’occasion",exact:true}).click();
+ await page.getByTestId("plan-card-vo_mod_cg").waitFor();
+ assert.equal(await page.getByTestId("plan-card-vo_mod_cg").count(),1);
+ await page.getByRole("button",{name:"Atelier Pro",exact:true}).click();
+ await page.getByTestId("plan-card-atelier_start").waitFor();
+ await page.getByRole("button",{name:"Données techniques",exact:true}).click();
+ await page.locator('[data-testid^="plan-card-autodata"]').first().waitFor();
+ await page.goto(base+"/pieces/abonnements-pro-pieces");
+ await page.getByTestId("plan-card-pieces_boutique").waitFor();
+ assert(page.url().endsWith("/abonnements?categorie=pieces"));
+ assert.match(await page.getByTestId("plan-card-pieces_boutique").innerText(),/14,90/);
+ await page.goto(base+"/abonnements?categorie=garage&offre=garage_start");
+ const card=page.getByTestId("plan-card-garage_start");await card.waitFor();
+ assert.match(await card.innerText(),/29,00/);
+ assert.equal(await card.getByRole("button",{name:"Réduire les détails"}).count(),1);
+ let overflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);assert.equal(overflow,false,"320px overflow");
+ await page.getByTestId("subscribe-btn-garage_start").click();
+ await page.waitForURL(/\/connexion\?next=/);
+ assert.equal(new URL(page.url()).searchParams.get("next"),"/abonnements?categorie=garage&offre=garage_start");
+ assert(!calls.includes("abonnements.createCheckout"));
+ console.log("PASS 320px: canonical catalogue, all categories, VO unique, real prices, selected plan login continuation, no checkout");
+}finally{await browser.close();}

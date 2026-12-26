@@ -218,8 +218,15 @@ export default function Admin() {
   const [adminTab, setAdminTab] = useState<"backoffice" | "superadmin" | "direction">("backoffice");
   // Lien direct depuis le centre qualité public, uniquement pour une session de direction.
   useEffect(() => {
-    if (direction && hash === "#centre-qualite") setAdminTab("superadmin");
+    if (direction && ["#centre-qualite","#demandes-publicitaires"].includes(hash)) setAdminTab("superadmin");
+    if (hash === "#gestion-annonces") setAdminTab("backoffice");
   }, [direction, hash]);
+  useEffect(() => {
+    if (!enabled || !["#gestion-annonces","#demandes-publicitaires","#centre-qualite"].includes(hash)) return;
+    if (hash !== "#gestion-annonces" && !direction) return;
+    const timer=setTimeout(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:"start"}),100);
+    return ()=>clearTimeout(timer);
+  }, [adminTab, direction, enabled, hash]);
   const navigate = useNavigate();
 
   // Compte de démonstration pour une revue Google Play (COMMAND) : écran
@@ -276,7 +283,7 @@ export default function Admin() {
           { id: "backoffice" as const, label: "Back-office" },
           { id: "superadmin" as const, label: "Super Admin" },
           { id: "direction" as const, label: "Administrateur / Directeur" },
-        ]).map(t => (
+        ]).filter(t=>t.id==="backoffice"||direction).map(t => (
           <button
             key={t.id}
             onClick={() => setAdminTab(t.id)}
@@ -297,7 +304,7 @@ export default function Admin() {
       </div>
 
       {/* ═══════ ONGLET DIRECTION / PDG ═══════ */}
-      {adminTab === "direction" && (<>
+      {adminTab === "direction" && direction && (<>
       {/* Centre de commandement PDG (Parties 13 & 16) — tout en un écran */}
       <section className="mt-8">
         <h2 className="text-lg font-bold text-slate-800">Centre de commandement PDG <span className="text-xs font-normal text-gold-dark">(temps réel)</span></h2>
@@ -914,7 +921,7 @@ export default function Admin() {
       </section>
 
       {/* ── Gestion complète des annonces ── */}
-      <section className="mt-10">
+      <section id="gestion-annonces" className="mt-10 scroll-mt-24">
         <h2 className="text-lg font-bold text-slate-800">Gestion des annonces <span className="text-xs font-normal text-gold-dark">({annoncesAll.data?.total ?? 0} annonces)</span></h2>
         <div className="mt-2 flex gap-2">
           <button onClick={() => setAnnoncesFilter(undefined)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${!annoncesFilter ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Toutes</button>
@@ -2046,7 +2053,7 @@ export default function Admin() {
             </div>
 
             {/* Demandes de publicités — données dynamiques */}
-            <h3 className="mt-6 text-sm font-bold text-slate-700">Demandes de publicité</h3>
+            <h3 id="demandes-publicitaires" className="mt-6 scroll-mt-24 text-sm font-bold text-slate-700">Demandes de publicité</h3>
             <div className="mt-2 space-y-3">
               {pubRequestsQ.isLoading && <p className="text-xs text-slate-400">Chargement…</p>}
               {pubRequestsQ.data && pubRequestsQ.data.length === 0 && <p className="text-xs text-slate-400">Aucune demande de publicité.</p>}

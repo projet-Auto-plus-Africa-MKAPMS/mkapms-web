@@ -1,3 +1,6 @@
+import { usePrivateSubscriptions } from "../lib/privateSubscriptions";
+import { getPlan } from "@shared/plans";
+import { planHref } from "@shared/plan-navigation";
 import { useState, useRef, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
@@ -9,7 +12,7 @@ import { usePrivateRewards } from "../lib/privateRewards";
 import { useCurrency } from "../lib/currency";
 import { isAdmin, isPro, ROLE_LABELS } from "@shared/roles";
 import type { UserRole } from "@shared/roles";
-import { canAccessServicePath } from "@shared/permissions";
+import { canAccessModule, canAccessServicePath } from "@shared/permissions";
 import { routeForSession } from "../lib/accountRoute";
 import FileUpload from "../components/FileUpload";
 import DocumentFileActions from "../components/DocumentFileActions";
@@ -34,17 +37,20 @@ const ALL_SERVICES = [
   { label: "Dossier Client", to: "/dossier-client", emoji: "\ud83d\udcc1", desc: "Tout votre historique centralis\u00e9" },
   { label: "Dossier V\u00e9hicule", to: "/dossier-vehicule-numerique", emoji: "\ud83d\udcdd", desc: "Carnet num\u00e9rique entretien, CT, factures" },
   { label: "Notifications", to: "/notifications", emoji: "\ud83d\udd14", desc: "Centre de notifications unifi\u00e9" },
-  { label: "Comptabilit\u00e9", to: "/compta-dirigeant", emoji: "\ud83d\udcb9", desc: "Tableau de bord dirigeant CA, finances" },
-  { label: "Investisseur", to: "/investissement", emoji: "\ud83d\udcc8", desc: "Droit \u00e9conomique temporaire, versements, KYC" },
+  { label: "Comptabilit\u00e9", to: "/comptabilite", emoji: "\ud83d\udcb9", desc: "Tableau de bord dirigeant CA, finances" },
+  { label: "Investisseur", to: "/investisseurs/espace-investisseurs", emoji: "\ud83d\udcc8", desc: "Droit \u00e9conomique temporaire, versements, KYC" },
   { label: "D\u00e9pannage", to: "/depannage", emoji: "\ud83d\ude91", desc: "Assistance routi\u00e8re 24h/24, 7j/7" },
-  { label: "Carte Grise", to: "/carte-grise", emoji: "\ud83d\udcc4", desc: "D\u00e9marches carte grise en ligne" },
+  { label: "Carte Grise", to: "/demarches/carte-grise-demarche", emoji: "\ud83d\udcc4", desc: "D\u00e9marches carte grise en ligne" },
   { label: "Livraison", to: "/livraison", emoji: "\ud83d\ude9a", desc: "Livraison France & Afrique" },
   { label: "Historique V\u00e9hicule", to: "/historique", emoji: "\ud83d\udcca", desc: "Rapport complet kilom\u00e9trage, entretien, CT" },
   { label: "Pi\u00e8ces Auto", to: "/pieces", emoji: "\u2699\ufe0f", desc: "Catalogue pi\u00e8ces d\u00e9tach\u00e9es" },
-  { label: "Moto & Scooter", to: "/acheter?type=moto", emoji: "\ud83c\udfcd\ufe0f", desc: "V\u00e9hicules deux roues" },
+  { label: "Moto & Scooter", to: "/acheter?resultats=1&famille=moto", emoji: "\ud83c\udfcd\ufe0f", desc: "V\u00e9hicules deux roues" },
   { label: "Journal d'activit\u00e9", to: "/journal-activite", emoji: "\ud83d\udcdc", desc: "Historique de toutes vos actions" },
   { label: "Abonnements", to: "/abonnements", emoji: "\ud83c\udfe6", desc: "Abonnements et tarifs" },
   { label: "MKA.P-MS Rewards", to: "/rewards", emoji: "\u2b50", desc: "Points fidelite, niveaux, recompenses" },
+  { label: "Centre de documents", to: "/documents", emoji: "📁", desc: "Retrouvez vos documents réellement rattachés au compte" },
+  { label: "Démarches administratives", to: "/demarches", emoji: "📋", desc: "Choisissez votre pays et préparez une démarche" },
+  { label: "Cabinets comptables", to: "/comptables", emoji: "📚", desc: "Annuaire des cabinets indépendants" },
   { label: "Support", to: "/aide", emoji: "\ud83d\udcde", desc: "Aide et assistance 7j/7" },
 ];
 
@@ -133,6 +139,11 @@ const GROUP_DEFS: { key: string; label: string; icon: LucideIcon; tabs: Tab[] }[
   { key: "notes", label: "Noter l'application", icon: Star, tabs: ["notes"] },
   { key: "version", label: "Version & mise à jour", icon: RefreshCcw, tabs: ["version"] },
 ];
+function canSeeAccountTab(role: string | null | undefined, t: Tab): boolean {
+  if (t === "toutes-annonces") return canAccessModule(role, "toutes_annonces");
+  if (t === "publicites") return canAccessModule(role, "publicites");
+  return true;
+}
 const TAB_TO_GROUP: Record<string, string> = GROUP_DEFS.reduce((acc, g) => {
   g.tabs.forEach((t) => (acc[t] = g.key));
   return acc;
@@ -161,14 +172,17 @@ export default function Compte() {
       setShowSuccess(true);
       setTimeout(() => setShowSuccess(false), 5000);
     }
-    if (params.get("tab")) {
-      const t = params.get("tab") as Tab;
+    const requestedTab = params.get("tab") as Tab | null;
+    if (requestedTab && Object.hasOwn(TAB_LABELS, requestedTab)) {
+      const t = canSeeAccountTab(user?.role, requestedTab) ? requestedTab : "annonces";
       setTab(t);
       setContentOpen(true);
       const grp = TAB_TO_GROUP[t];
       if (grp) setActiveGroup(grp);
     }
-  }, [location]);
+    const status = params.get("statut");
+    if (status && ["all","publiee","en_validation","brouillon","expiree","vendue"].includes(status)) setAnnonceFilter(status);
+  }, [location.search, user?.role]);
 
   const mineAnnonces = trpc.annonces.mine.useQuery(undefined, { enabled: !!user && tab === "annonces" });
   const removeMut = trpc.annonces.remove.useMutation({ onSuccess: () => { mineAnnonces.refetch(); setDeleteAnnonceId(null); setDeleteReason(""); } });
@@ -176,7 +190,7 @@ export default function Compte() {
   const favoris = trpc.favoris.mine.useQuery(undefined, { enabled: !!user && tab === "favoris" });
   const reservations = trpc.reservations.mine.useQuery(undefined, { enabled: !!user && tab === "reservations" });
   const devis = trpc.devis.mine.useQuery(undefined, { enabled: !!user && tab === "devis" });
-  const abos = trpc.abonnements.mine.useQuery(undefined, { enabled: !!user && tab === "abonnements" });
+  const abos = usePrivateSubscriptions(tab === "abonnements");
   const recherches = trpc.searches.list.useQuery(undefined, { enabled: !!user && tab === "recherches" });
   const litiges = trpc.disputes.mine.useQuery(undefined, { enabled: !!user && tab === "litiges" });
   const rapports = trpc.historique.myReports.useQuery(undefined, { enabled: !!user && tab === "rapports" });
@@ -223,6 +237,21 @@ export default function Compte() {
     window.scrollTo(0, 0);
   }
 
+  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  // Demandes d'avis ouvertes après une prestation réellement terminée (point 48)
+  const demandesAvis = trpc.reputationEngine.mesDemandes.useQuery(undefined, { enabled: !!user });
+  const nbDemandesAvis = demandesAvis.data?.length ?? 0;
+  // Avis reçus sur les fiches professionnelles réellement détenues (point 50)
+  const avisRecus = trpc.reputationEngine.avisDeMesCibles.useQuery(undefined, { enabled: !!user });
+  const nbAvisSansReponse = (avisRecus.data?.avis ?? []).filter((a) => !a.responseText).length;
+  // Réglages MKA.P-MS AI (fonctions/règles réellement activées ou éteintes) —
+  // même registre que l'onglet "Fonctionnalités" du Centre Intelligence, pas
+  // un second système : juste un résumé visible depuis le Compte.
+  const iaFonctions = trpc.intelligences.fonctions.useQuery(undefined, {
+    enabled: user?.role === "super_admin",
+  });
+
   if (isSessionLoading) {
     return <div className="container-page py-16 text-center text-slate-500">Chargement...</div>;
   }
@@ -236,25 +265,9 @@ export default function Compte() {
   }
 
   // Onglets réservés admin/PDG — filtrés hors des sections pour les autres rôles.
-  const adminOnlyTabs: Tab[] = ["toutes-annonces", "publicites"];
-  const canSeeTab = (t: Tab) => (adminOnlyTabs.includes(t) ? isAdmin(user.role) : true);
+  const canSeeTab = (t: Tab) => canSeeAccountTab(user.role, t);
   // Groupes visibles = ceux qui ont au moins un onglet autorisé pour ce rôle.
   const groups = GROUP_DEFS.map((g) => ({ ...g, tabs: g.tabs.filter(canSeeTab) })).filter((g) => g.tabs.length > 0);
-
-  const [profilePhoto, setProfilePhoto] = useState<string | null>(null);
-  const photoRef = useRef<HTMLInputElement>(null);
-  // Demandes d'avis ouvertes après une prestation réellement terminée (point 48)
-  const demandesAvis = trpc.reputationEngine.mesDemandes.useQuery(undefined);
-  const nbDemandesAvis = demandesAvis.data?.length ?? 0;
-  // Avis reçus sur les fiches professionnelles réellement détenues (point 50)
-  const avisRecus = trpc.reputationEngine.avisDeMesCibles.useQuery(undefined);
-  const nbAvisSansReponse = (avisRecus.data?.avis ?? []).filter((a) => !a.responseText).length;
-  // Réglages MKA.P-MS AI (fonctions/règles réellement activées ou éteintes) —
-  // même registre que l'onglet "Fonctionnalités" du Centre Intelligence, pas
-  // un second système : juste un résumé visible depuis le Compte.
-  const iaFonctions = trpc.intelligences.fonctions.useQuery(undefined, {
-    enabled: user?.role === "super_admin",
-  });
 
   function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -337,7 +350,7 @@ export default function Compte() {
             </Link>
           )}
           {isAdmin(user.role) && <Link to="/admin" className="btn-primary">Back-office</Link>}
-          {user.role === "super_admin" && <Link to="/admin" className="rounded-lg bg-[#111] px-4 py-2 text-xs font-bold text-[#D4AF37] hover:bg-[#222]">Super Admin</Link>}
+          {user.role === "super_admin" && <Link to="/superadmin" className="rounded-lg bg-[#111] px-4 py-2 text-xs font-bold text-[#D4AF37] hover:bg-[#222]">Super Admin</Link>}
           <Link to="/parametres" className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
             <Settings size={14} />
             Paramètres
@@ -351,9 +364,11 @@ export default function Compte() {
           <h2 className="text-sm font-black text-[#D4AF37] mb-3">Acc&egrave;s PDG — Tous les modules</h2>
           <div className="grid grid-cols-3 gap-2 md:grid-cols-5 lg:grid-cols-7">
             {[
-              { label: "Super Admin", to: "/admin", emoji: "\ud83d\udc51" },
+              { label: "Super Admin", to: "/superadmin", emoji: "\ud83d\udc51" },
               { label: "Back-office", to: "/admin", emoji: "\ud83d\udee1\ufe0f" },
               { label: "Comptabilit\u00e9", to: "/compta-dirigeant", emoji: "\ud83d\udcb9" },
+              { label: "Pilotage dirigeant", to: "/compta-dirigeant", emoji: "📊" },
+              { label: "Rapprochements", to: "/comptabilite?tab=rapprochements", emoji: "📑" },
               { label: "Atelier Pro", to: "/atelier-pro", emoji: "\ud83d\udee0\ufe0f" },
               { label: "Catalogue", to: "/catalogue-technique", emoji: "\ud83d\udcd6" },
               { label: "Suivi v\u00e9hicule", to: "/suivi-vehicule", emoji: "\ud83d\udccd" },
@@ -593,78 +608,24 @@ export default function Compte() {
         )}
 
         {/* TOUTES LES ANNONCES — admin/PDG uniquement */}
-        {tab === "toutes-annonces" && (
-          <div className="space-y-3">
-            <p className="text-sm text-slate-500">Toutes les annonces de la plateforme (tous les utilisateurs : pro, particulier, société).</p>
-            {mineAnnonces.data?.map((a) => (
-              <Link key={a.id} to={getAnnonceUrl(a.id, (a as any).categorieAnnonce, (a as any).vendeurType)} className="card flex items-center justify-between p-4 hover:bg-slate-50 transition cursor-pointer">
-                <div>
-                  <p className="font-semibold text-slate-800">{a.titre}</p>
-                  <p className="text-xs text-slate-400">
-                    {(a as { reference?: string | null }).reference ? `${(a as { reference?: string | null }).reference} · ` : ""}
-                    {a.status} · {formatPrice(Number(a.prix))}
-                  </p>
-                  <p className="text-[10px] text-slate-300 mt-0.5">Vendeur ID: {(a as { userId?: number; vendeurId?: number }).userId ?? (a as { userId?: number; vendeurId?: number }).vendeurId ?? "—"}</p>
-                </div>
-                <span className="text-xs text-slate-400">→</span>
-              </Link>
-            ))}
-          </div>
+        {tab === "toutes-annonces" && canSeeTab("toutes-annonces") && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold">Gestion des annonces de la plateforme</h2>
+            <p className="text-sm text-slate-500">Le back-office affiche les annonces réelles, avec leurs statuts et les actions réservées à votre rôle.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Link to="/admin#gestion-annonces" className="card p-4 font-bold text-sm">Toutes les annonces de la plateforme →</Link>
+              <Link to="/superadmin/admin-moderation-annonces" className="card p-4 font-bold text-sm">Annonces à modérer →</Link>
+            </div>
+          </section>
         )}
 
-        {/* PUBLICITÉS — gestion emplacements */}
-        {tab === "publicites" && (
-          <div className="space-y-4">
-            <p className="text-sm text-slate-500">Emplacements publicitaires sur la plateforme. Cliquez pour voir les détails de chaque emplacement.</p>
-            {[
-              { id: 1, name: "Page d'accueil — Carrousel #1", cases: 5, actif: 3, status: "actif" },
-              { id: 2, name: "Page d'accueil — Carrousel #2", cases: 5, actif: 1, status: "actif" },
-              { id: 3, name: "Page d'accueil — Carrousel #3 (Premium)", cases: 5, actif: 2, status: "actif" },
-              { id: 4, name: "Page produit — Bas de page", cases: 4, actif: 4, status: "actif" },
-              { id: 5, name: "Page recherche — Sidebar", cases: 3, actif: 0, status: "inactif" },
-              { id: 6, name: "Page résultats — Entre annonces", cases: 4, actif: 0, status: "inactif" },
-            ].map((emp) => (
-              <Link key={emp.id} to="/demande-publicite" className="card p-4 hover:bg-slate-50 transition cursor-pointer block">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-bold text-slate-800">#{emp.id} — {emp.name}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">{emp.cases} cases disponibles · {emp.actif} occupées</p>
-                    <div className="mt-2 flex gap-1">
-                      {Array.from({ length: emp.cases }).map((_, i) => (
-                        <div key={i} className={`h-3 w-8 rounded ${i < emp.actif ? "bg-[#D4AF37]" : "bg-slate-200"}`} />
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${emp.status === "actif" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{emp.status}</span>
-                    <span className="text-xs text-slate-400">→</span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-
-            <div className="mt-4">
-              <p className="text-sm font-bold text-slate-700">Demandes en attente</p>
-              <div className="mt-2 space-y-2">
-                {[
-                  { id: "PUB-001", entreprise: "AutoPièces Express", type: "Vendeur de pièces", emplacement: "#4", status: "en_attente" },
-                  { id: "PUB-002", entreprise: "Garage Saint-Denis", type: "Réparateur", emplacement: "#1", status: "en_attente" },
-                  { id: "PUB-003", entreprise: "CleanCar 95", type: "Service lavage", emplacement: "#4", status: "approuvée" },
-                ].map((d) => (
-                  <Link key={d.id} to={`/publicite/${d.id}`} className="card flex items-center justify-between p-3 hover:bg-slate-50 transition cursor-pointer">
-                    <div>
-                      <p className="text-sm font-bold text-slate-800">{d.entreprise} <span className="text-xs text-slate-400">({d.id})</span></p>
-                      <p className="text-xs text-slate-500">{d.type} · Emplacement {d.emplacement}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${d.status === "approuvée" ? "bg-green-100 text-green-700" : "bg-amber-100 text-amber-700"}`}>{d.status === "approuvée" ? "Approuvée" : "En attente"}</span>
-                      <span className="text-xs text-slate-400">→</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          </div>
+        {tab === "publicites" && canSeeTab("publicites") && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold">Demandes et espaces publicitaires</h2>
+            <p className="text-sm text-slate-500">Ouvrez les demandes réellement enregistrées dans la gestion publicitaire. Les emplacements et engagements doivent être confirmés avant activation.</p>
+            <Link to="/admin#demandes-publicitaires" className="card block p-4 font-bold text-sm">Consulter les demandes publicitaires →</Link>
+            <Link to="/marketing/espaces-publicitaires" className="card block p-4 font-bold text-sm">Présentation des espaces publicitaires →</Link>
+          </section>
         )}
 
         {tab === "favoris" && (
@@ -800,13 +761,15 @@ export default function Compte() {
         {tab === "abonnements" && (
           <div className="space-y-3">
             <Link to="/abonnements" className="btn-outline inline-flex">Voir les offres</Link>
+            <Link to="/utilisateurs/abonnements-utilisateur" className="block text-sm underline font-bold text-sky-800">Gérer mes abonnements</Link>
+            {abos.isLoading&&<p>Chargement…</p>}{abos.isError&&<p role="alert">Impossible de charger vos abonnements.</p>}
             {abos.data?.map((s) => (
-              <div key={s.id} onClick={() => navigate("/abonnements")} className="card p-4 text-sm cursor-pointer hover:border-[#D4AF37] hover:shadow-md transition">
-                <p className="font-semibold text-slate-800">{s.planCode}</p>
-                <p className="text-slate-500">{s.status} {s.amount ? `· ${s.amount} €` : ""}</p>
-              </div>
+              <Link key={s.id} to={getPlan(s.planCode)?planHref(getPlan(s.planCode)!.category,s.planCode):"/utilisateurs/abonnements-utilisateur"} className="block card p-4 text-sm hover:border-[#D4AF37] hover:shadow-md transition">
+                <p className="font-semibold text-slate-800">{getPlan(s.planCode)?.label??s.planCode}</p>
+                <p className="text-slate-500">{({active:"Actif",pending:"En attente",cancelled:"Annulé",past_due:"Paiement en retard",expired:"Expiré"} as Record<string,string>)[s.status]??s.status} {s.amount ? `· ${s.amount} ${s.currency}` : ""}</p>
+              </Link>
             ))}
-            {abos.data?.length === 0 && <p className="text-sm text-slate-500">Aucun abonnement actif.</p>}
+            {abos.data?.length === 0 && <p className="text-sm text-slate-500">Aucun abonnement enregistré.</p>}
 
 
           </div>
@@ -1013,7 +976,7 @@ export default function Compte() {
                 </Link>
               ))}
               {/* Bloc Publicités — dans la grille comme les autres */}
-              {isAdmin(user.role) && (
+              {canSeeTab("publicites") && (
                 <button onClick={() => { setActiveGroup("annonces"); selectItem("publicites"); }} className="group flex flex-col items-center gap-2 rounded-xl border-2 border-[#D4AF37]/40 bg-[#FFFDF5] p-4 text-center transition hover:border-[#D4AF37] hover:shadow-md">
                   <span className="text-3xl">📢</span>
                   <h3 className="text-xs font-bold text-[#111]">Publicités</h3>

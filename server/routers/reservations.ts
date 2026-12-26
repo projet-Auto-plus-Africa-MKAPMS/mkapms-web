@@ -262,51 +262,46 @@ export const reservationsRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const detail = [
-        input.dateDebut && input.dateFin ? `Du ${input.dateDebut} au ${input.dateFin}` : null,
-        input.montantEstime ? `Estimation ${input.montantEstime} ${input.devise}` : null,
-        `Référence véhicule ${input.vehiculeRef}`,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-
-      // vehiculeRef est un id réel d'annonce pour les écrans déjà reconnectés
-      // au catalogue (ProduitLocation.tsx, VehiculesCertifies.tsx…) — le
-      // stocker dans serviceId permet à un loueur d'agréger un jour ses
-      // propres demandes (jointure sur annonces.ownerId). Les catalogues pas
-      // encore reconnectés (ex. ListeAttente.tsx, tâche #63) ne fournissent
-      // pas un id réel : serviceId reste alors 0, jamais une valeur devinée.
-      const vehicleIdReel = Number(input.vehiculeRef);
-      const serviceId = Number.isInteger(vehicleIdReel) && vehicleIdReel > 0 ? vehicleIdReel : 0;
-
-      const [created] = await db
-        .insert(serviceTracking)
-        .values({
-          userId: ctx.user.uid,
-          serviceType: "location",
-          serviceId,
-          titre: `Réservation ${input.vehiculeTitre}`,
-          status: "nouveau",
-          statusLabel: "Demande envoyée — en attente du loueur",
-          detail,
-        })
-        .returning();
-
-      await db
-        .update(serviceTracking)
-        .set({ reference: `LOC-${created.id}` })
-        .where(eq(serviceTracking.id, created.id));
-
-      await db.insert(notifications).values({
-        userId: ctx.user.uid,
-        type: "reservation",
-        title: `Demande de réservation #LOC-${created.id}`,
-        body: `Votre demande pour "${input.vehiculeTitre}" a bien été envoyée. Le loueur vous répond avec la disponibilité et le montant définitif avant tout paiement.`,
-        url: "/compte",
+      if (!/^[1-9][0-9]{0,9}$/.test(input.vehiculeRef) || Number(input.vehiculeRef)>2147483647) throw new TRPCError({code:"BAD_REQUEST",message:"Une annonce de location réelle est requise."});
+      const valid = (v:string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+      if ((input.dateDebut || input.dateFin) && (!input.dateDebut || !input.dateFin || !valid(input.dateDebut) || !valid(input.dateFin) || input.dateFin<=input.dateDebut)) throw new TRPCError({code:"BAD_REQUEST",message:"Période de location invalide."});
+      return db.transaction(async tx => {
+        const [vehicle] = await tx.select({id:annonces.id,titre:annonces.titre,ownerId:annonces.ownerId}).from(annonces).where(and(eq(annonces.id,Number(input.vehiculeRef)),eq(annonces.type,"location"),eq(annonces.status,"publiee"))).limit(1);
+        if (!vehicle) throw new TRPCError({code:"NOT_FOUND",message:"Annonce de location indisponible."});
+        if(vehicle.ownerId===ctx.user.uid) throw new TRPCError({code:"BAD_REQUEST",message:"Vous êtes le loueur de cette annonce."});
+        const detail = [input.dateDebut&&input.dateFin?`Du ${input.dateDebut} au ${input.dateFin}`:null,`Référence véhicule ${vehicle.id}`].filter(Boolean).join(" · ");
+        const [created] = await tx.insert(serviceTracking).values({userId:ctx.user.uid,serviceType:"location",serviceId:vehicle.id,titre:`Location ${vehicle.titre}`.slice(0,255),status:"nouveau",statusLabel:"Demande envoyée — en attente du loueur",detail}).returning();
+        const reference = `LOC-${created.id}`;
+        await tx.update(serviceTracking).set({reference}).where(eq(serviceTracking.id,created.id));
+        await tx.insert(notifications).values([
+          {userId:ctx.user.uid,type:"reservation",title:`Demande ${reference}`,body:"Demande enregistrée. Aucun paiement ni réservation confirmée.",url:"/louer/historique"},
+          {userId:vehicle.ownerId,type:"reservation",title:`Nouvelle demande ${reference}`,body:`Une demande de location concerne ${vehicle.titre}.`,url:"/louer/tableau-bord-loueur"}
+        ]);
+        return {id:created.id,reference};
       });
-
-      return { id: created.id, reference: `LOC-${created.id}` };
     }),
+
+  myLocationRequests: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),offset:z.number().int().nonnegative().default(0)})).query(async ({ctx,input})=>{
+    if(input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
+    return db.select({id:serviceTracking.id,reference:serviceTracking.reference,titre:serviceTracking.titre,status:serviceTracking.status,statusLabel:serviceTracking.statusLabel,detail:serviceTracking.detail,createdAt:serviceTracking.createdAt}).from(serviceTracking).where(and(eq(serviceTracking.userId,ctx.user.uid),eq(serviceTracking.serviceType,"location"))).orderBy(desc(serviceTracking.createdAt)).limit(25).offset(input.offset);
+  }),
+  ownerLocationRequests: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),offset:z.number().int().nonnegative().default(0)})).query(async ({ctx,input})=>{
+    if(input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
+    return db.select({id:serviceTracking.id,reference:serviceTracking.reference,titre:serviceTracking.titre,status:serviceTracking.status,statusLabel:serviceTracking.statusLabel,detail:serviceTracking.detail,createdAt:serviceTracking.createdAt}).from(serviceTracking).innerJoin(annonces,eq(annonces.id,serviceTracking.serviceId)).where(and(eq(annonces.ownerId,ctx.user.uid),eq(annonces.type,"location"),eq(serviceTracking.serviceType,"location"))).orderBy(desc(serviceTracking.createdAt)).limit(25).offset(input.offset);
+  }),
+  respondLocationRequest: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),id:z.number().int().positive(),status:z.enum(["en_etude","reponse_loueur","refusee"]),note:z.string().trim().min(3).max(1000)})).mutation(async ({ctx,input})=>{
+    if(input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
+    return db.transaction(async tx=>{
+      const [row]=await tx.select({id:serviceTracking.id,userId:serviceTracking.userId,status:serviceTracking.status,detail:serviceTracking.detail,reference:serviceTracking.reference}).from(serviceTracking).innerJoin(annonces,eq(annonces.id,serviceTracking.serviceId)).where(and(eq(serviceTracking.id,input.id),eq(serviceTracking.serviceType,"location"),eq(annonces.type,"location"),eq(annonces.ownerId,ctx.user.uid))).limit(1);
+      if(!row)throw new TRPCError({code:"NOT_FOUND"});
+      if(!["nouveau","en_etude"].includes(row.status))throw new TRPCError({code:"CONFLICT",message:"Cette demande a déjà été traitée."});
+      const label={en_etude:"En cours d’étude",reponse_loueur:"Réponse du loueur — pas de réservation confirmée",refusee:"Demande déclinée"}[input.status];
+      const changed=await tx.update(serviceTracking).set({status:input.status,statusLabel:label,detail:[row.detail,`Réponse du loueur : ${input.note}`].filter(Boolean).join("\n")}).where(and(eq(serviceTracking.id,row.id),eq(serviceTracking.status,row.status))).returning({id:serviceTracking.id});
+      if(!changed.length)throw new TRPCError({code:"CONFLICT",message:"Cette demande a été modifiée."});
+      await tx.insert(notifications).values({userId:row.userId,type:"reservation",title:`Suivi ${row.reference??row.id}`,body:label,url:"/louer/historique"});
+      return {id:row.id,status:input.status};
+    });
+  }),
 
   /**
    * Règlement de l'acompte d'une réservation DÉJÀ ouverte.

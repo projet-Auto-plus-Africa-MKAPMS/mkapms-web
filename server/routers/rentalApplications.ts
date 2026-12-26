@@ -50,7 +50,8 @@ export const rentalApplicationsRouter = router({
       return app;
     }),
 
-  mine: protectedProcedure.query(async ({ ctx }) => {
+  mine: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).optional()).query(async ({ctx,input}) => {
+    if(input && input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
     return db
       .select()
       .from(rentalApplications)

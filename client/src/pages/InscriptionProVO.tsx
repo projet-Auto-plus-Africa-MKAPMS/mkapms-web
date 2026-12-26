@@ -77,7 +77,7 @@ export default function InscriptionProVO() {
 
   // Paiement de l'abonnement VO (débloque l'accès au VO Pro).
   const checkout = trpc.abonnements.createCheckout.useMutation({
-    onSuccess: (r) => { if (r?.url) window.location.href = r.url; },
+    onSuccess: (r) => { if (r.configured && r.url) window.location.href = r.url; else alert("Le paiement est momentanément indisponible. Aucun abonnement n’a été activé."); },
     onError: (e) => alert(e.message),
   });
 

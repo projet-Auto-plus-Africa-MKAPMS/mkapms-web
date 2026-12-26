@@ -51,7 +51,7 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
   transition: background .15s, box-shadow .15s;
 }
 .mka-home-search-action > svg { flex: 0 0 14px; width: 14px; height: 14px; }
-.mka-home-search-action > span { min-width: 0; white-space: nowrap; }
+.mka-home-search-action > span { min-width: 0; overflow-wrap: anywhere; }
 .mka-home-search-action--primary { background: #172f3e; color: #fff; }
 .mka-home-search-action--primary:hover { background: #244858; }
 .mka-home-search-action--estimate { background: #D4AF37; color: #172f3e; }

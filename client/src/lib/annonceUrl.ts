@@ -92,7 +92,8 @@ export function getMarketplaceAnnonceUrl(a: {
     : a.categorieAnnonce === "officielle" ? "mkapms"
     : cat.includes("minibus") ? "minibus"
     : cat.includes("utilitaire") || cat.includes("camping-car") || cat.includes("fourgon") ? "utilitaires"
-    : cat.includes("camion") || cat.includes("pick-up") ? "camions"
+    : cat.includes("camion") || cat.includes("pick-up") || ["engin","machine","tracteur","pelleteuse","grue","chariot","nacelle","compacteur"].includes(cat) ? "camions"
+    : a.segmentLocation === "particulier" ? "particulier"
     : a.segmentLocation === "professionnel" || a.categorieAnnonce === "professionnelle" || a.vendeurType === "professionnel" || a.vendeurType === "concession" ? "pro"
     : "particulier";
   return `/louer/${target}/vehicule/${a.id}`;

@@ -1,6 +1,9 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, CreditCard, Sparkles } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { usePrivateSubscriptions } from "../../lib/privateSubscriptions";
+import { getToken, useAuth } from "../../lib/auth";
+import { planHref } from "@shared/plan-navigation";
 import { getPlan } from "@shared/plans";
 
 /* Données réelles : trpc.abonnements.mine (server/routers/abonnements.ts,
@@ -16,9 +19,10 @@ const STATUT_LABEL: Record<string, string> = {
 };
 
 export default function AbonnementsUtilisateur() {
-  const mesAbonnements = trpc.abonnements.mine.useQuery();
+  const { user,token,isSessionLoading } = useAuth();
+  const mesAbonnements = usePrivateSubscriptions();
   const openPortal = trpc.abonnements.openPortal.useMutation({
-    onSuccess: (r) => { if (r.url) window.location.href = r.url; },
+
   });
   const liste = mesAbonnements.data ?? [];
   const actifs = liste.filter((s) => s.status === "active");
@@ -40,12 +44,14 @@ export default function AbonnementsUtilisateur() {
         <span className="text-[#D4AF37]">Voir les offres →</span>
       </Link>
 
+      {!isSessionLoading&&!user&&<div className="mx-4 mt-4 rounded-xl bg-white p-4 text-sm">Connectez-vous pour consulter vos abonnements. <Link className="font-bold underline" to="/connexion?next=%2Futilisateurs%2Fabonnements-utilisateur">Se connecter</Link></div>}
+      {mesAbonnements.isError&&<p role="alert" className="mx-4 mt-4 text-sm text-red-700">Impossible de charger vos abonnements.</p>}
       {mesAbonnements.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
       {actifs.length > 0 && (
         <div className="mx-4 mt-4">
           <button
-            onClick={() => openPortal.mutate({})}
+            onClick={() => {const credential=token;openPortal.mutate({}, {onSuccess:r=>{if(credential===getToken()&&r.url)window.location.href=r.url;}});}}
             disabled={openPortal.isPending}
             className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50"
           >
@@ -63,12 +69,13 @@ export default function AbonnementsUtilisateur() {
               <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{STATUT_LABEL[s.status] ?? s.status}</span>
             </div>
             {s.amount && <p className="text-xs text-[#6B7280] mt-1">{Number(s.amount).toLocaleString("fr-FR")} {s.currency}</p>}
+            {getPlan(s.planCode)&&<Link className="block mt-2 text-xs underline text-sky-800" to={planHref(getPlan(s.planCode)!.category,s.planCode)}>Consulter les caractéristiques de l’offre</Link>}
             {s.currentPeriodEnd && <p className="text-[10px] text-[#9CA3AF] mt-1">Renouvellement : {new Date(s.currentPeriodEnd).toLocaleDateString("fr-FR")}</p>}
           </div>
         ))}
       </div>
 
-      {!mesAbonnements.isLoading && liste.length === 0 && (
+      {!!user && !mesAbonnements.isLoading && !mesAbonnements.isError && liste.length === 0 && (
         <div className="px-4 mt-8 text-center">
           <CreditCard size={32} className="mx-auto text-[#D4AF37]" />
           <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucun abonnement pour le moment.</p>

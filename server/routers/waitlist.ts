@@ -26,13 +26,13 @@ import { waitlistEntries, annonces, annoncePhotos } from "../schema.js";
 
 export const waitlistRouter = router({
   join: protectedProcedure
-    .input(z.object({ annonceId: z.number() }))
-    .mutation(async ({ ctx, input }) => {
-      const [annonce] = await db
+    .input(z.object({ annonceId: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => db.transaction(async tx => {
+      const [annonce] = await tx
         .select({ id: annonces.id, type: annonces.type, ownerId: annonces.ownerId })
         .from(annonces)
-        .where(eq(annonces.id, input.annonceId))
-        .limit(1);
+        .where(and(eq(annonces.id, input.annonceId),eq(annonces.status,"publiee")))
+        .limit(1).for("update");
       if (!annonce) throw new TRPCError({ code: "NOT_FOUND", message: "Annonce introuvable" });
       if (annonce.type !== "location") {
         throw new TRPCError({ code: "BAD_REQUEST", message: "La liste d'attente n'existe que pour les annonces de location" });
@@ -40,18 +40,19 @@ export const waitlistRouter = router({
       if (annonce.ownerId === ctx.user.uid) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Impossible de s'inscrire sur sa propre annonce" });
       }
-      const [existant] = await db
+      const [existant] = await tx
         .select({ id: waitlistEntries.id })
         .from(waitlistEntries)
         .where(and(eq(waitlistEntries.userId, ctx.user.uid), eq(waitlistEntries.annonceId, input.annonceId), eq(waitlistEntries.status, "en_attente")))
         .limit(1);
       if (existant) throw new TRPCError({ code: "CONFLICT", message: "Déjà inscrit sur la liste d'attente pour cette annonce" });
 
-      const [created] = await db.insert(waitlistEntries).values({ userId: ctx.user.uid, annonceId: input.annonceId }).returning();
+      const [created] = await tx.insert(waitlistEntries).values({ userId: ctx.user.uid, annonceId: input.annonceId }).returning();
       return created;
-    }),
+    })),
 
-  list: protectedProcedure.query(async ({ ctx }) => {
+  list: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).optional()).query(async ({ctx,input}) => {
+    if(input && input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
     const mine = await db
       .select()
       .from(waitlistEntries)
@@ -61,12 +62,13 @@ export const waitlistRouter = router({
 
     const ids = [...new Set(mine.map((m) => m.annonceId))];
     const annoncesRows = await db
-      .select({ id: annonces.id, titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, prixJour: annonces.prixJour, prix: annonces.prix })
+      .select({ id: annonces.id, titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, prixJour: annonces.prixJour, devise: annonces.devise, prix: annonces.prix })
       .from(annonces)
-      .where(inArray(annonces.id, ids));
+      .where(and(inArray(annonces.id, ids),eq(annonces.status,"publiee")));
     const annonceMap = new Map(annoncesRows.map((a) => [a.id, a]));
 
-    const photos = await db.select().from(annoncePhotos).where(inArray(annoncePhotos.annonceId, ids)).orderBy(annoncePhotos.ordre);
+    const publicIds = [...annonceMap.keys()];
+    const photos = publicIds.length ? await db.select().from(annoncePhotos).where(inArray(annoncePhotos.annonceId, publicIds)).orderBy(annoncePhotos.ordre) : [];
     const photoMap = new Map<number, string>();
     for (const p of photos) if (!photoMap.has(p.annonceId!)) photoMap.set(p.annonceId!, p.url);
 
@@ -74,7 +76,7 @@ export const waitlistRouter = router({
     // sur la même annonce — jamais une valeur stockée qui pourrait se périmer.
     const positions = new Map<number, number>();
     for (const m of mine) {
-      if (m.status !== "en_attente") continue;
+      if (m.status !== "en_attente" || !annonceMap.has(m.annonceId)) continue;
       const [r] = await db
         .select({ n: sql<number>`count(*)::int` })
         .from(waitlistEntries)
