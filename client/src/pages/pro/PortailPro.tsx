@@ -75,10 +75,10 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
     { professionCode: profession ?? "", countryCode: country ?? "" },
     { enabled: !!profession && !!country && step === "panier" },
   );
-  const saveDraft = trpc.proPortal.saveDraft.useMutation();
+  const saveDraft = trpc.proPortal.saveDraft.useMutation({scope:{id:"pro-draft-"+sessionKey}});
 
   // Reprise du parcours abandonné.
-  const draft = trpc.proPortal.draft.useQuery({ sessionKey });
+  const draft = trpc.proPortal.draft.useQuery({ sessionKey },{refetchOnMount:"always"});
   const offer = useLocation().state?.offer;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
@@ -91,13 +91,13 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
     setRestored(true);
   }, [offer, countries.data, professions.data, restored]);
   useEffect(() => {
-    if (offer || restored || !draft.data) return;
+    if (offer || restored || !draft.isFetchedAfterMount || draft.isError || !draft.data) return;
     setRestored(true);
     if (draft.data.professionCode) setProfession(draft.data.professionCode);
     if (draft.data.countryCode) setCountry(draft.data.countryCode);
     if (draft.data.moduleCodes?.length) setSelected(draft.data.moduleCodes);
     if (!embedded && draft.data.step) setStep(draft.data.step as Step);
-  }, [draft.data, restored, offer]);
+  }, [draft.data, draft.isFetchedAfterMount, draft.isError, restored, offer, embedded]);
 
   // Pré-cochage des services recommandés au premier passage sur l'étape.
   const [prefilled, setPrefilled] = useState(false);
@@ -110,13 +110,13 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
   }, [step, modules.data, prefilled, selected.length]);
 
   function persist(next: Partial<{ step: Step; profession: string | null; country: string | null; selected: string[] }>) {
-    saveDraft.mutate({
+    return saveDraft.mutateAsync({
       sessionKey,
       professionCode: next.profession !== undefined ? next.profession : profession,
       countryCode: next.country !== undefined ? next.country : country,
       moduleCodes: next.selected ?? selected,
       step: next.step ?? step,
-    });
+    }).then(()=>true,()=>false);
   }
 
   function goTo(next: Step, message="") {
@@ -413,9 +413,11 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
                 </div>
               )}
 
+              {saveDraft.isError && <p role="alert">Votre sélection n’a pas pu être sauvegardée. Réessayez avant de continuer.</p>}
               <button
-                onClick={() => {
-                  persist({ step: "panier" });
+                disabled={saveDraft.isPending}
+                onClick={async () => {
+                  if (!await persist({ step: "panier" })) return;
                   // Le dossier légal précède le paiement : métier, pays et
                   // services choisis sont transmis pour ne rien ressaisir.
                   const q = new URLSearchParams({
@@ -429,6 +431,9 @@ export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
               >
                 {user ? "Créer mon dossier professionnel" : "Créer mon compte professionnel"}
               </button>
+              {!user && <button className="w-full py-3 underline" disabled={saveDraft.isPending} onClick={async()=>{
+                if(await persist({step:"panier"})) navigate("/connexion?next=%2Fpro%2Fdemarrer");
+              }}>Déjà inscrit ? Se connecter pour reprendre mon offre</button>}
               <button
                 onClick={() => goTo("besoins")}
                 className="w-full rounded-xl border border-[#E5E7EB] bg-white py-2.5 text-xs font-bold text-[#111]"

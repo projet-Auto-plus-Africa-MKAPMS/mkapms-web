@@ -238,7 +238,7 @@ export const serviceNavigation = [
   ["b2b_service_57","/b2b","/vente/documents-societe","Documents de société"],
   ["b2b_service_58","/b2b","/intelligences","Al-Houdoud M"],
   ["b2b_service_59","/b2b","/vendre?depot=1&famille=auto&type=location","Location"],
-  ["b2b_service_60","/b2b","/connexion?next=%2Fvendre%3Fdepot%3D1%26famille%3Dauto%26type%3Dlocation","Compte loueur"],
+  ["b2b_service_60","/b2b","/connexion?next=%2Fb2b%3Fmetier%3Dlocation","Compte loueur"],
   ["b2b_service_61","/b2b","/partenaires/inscription-partenaire?profil=location-mobilite","Loueur partenaire"],
   ["b2b_service_62","/b2b","/intelligences?tache=annonce","annonce"],
   ["b2b_service_63","/b2b","/intelligences?tache=devis","devis"],
@@ -274,6 +274,7 @@ export const pendingServices = new Set<string>([
 const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
 resume.add("/abonnements");
 resume.add("/wallet");
+resume.add("/b2b?metier=location");
 resume.add("/compte?tab=wallet");
 resume.add("/finance/paiements-professionnels");
 resume.add("/compte?tab=abonnements");

@@ -44,11 +44,11 @@ function Listings(){
 }
 function Rental(){
  const {user}=useAuth();
- const pro=user?.accountType==="professionnel"||["admin","super_admin","directeur"].includes(user?.role??"");
+ const pro=["pro","garage","society","admin","super_admin","employee"].includes(user?.role??"");
  return <><Hero id="interieur" label="Location professionnelle" title="Proposez vos véhicules à la location" desc="Préparez vos offres pour les particuliers et les entreprises."/>
  <section className="bpWrap"><h2>Publier une offre de location</h2>
  <p>Choisissez le véhicule, ajoutez des photos, précisez le lieu de retrait et vos tarifs à la journée, à la semaine ou au mois. Indiquez les conditions de mise à disposition dans l’annonce.</p>
- {(!user||pro)&&<Jump kind="bpGold" to={user?"/vendre?depot=1&famille=auto&type=location":"/connexion?next=%2Fvendre%3Fdepot%3D1%26famille%3Dauto%26type%3Dlocation"}>{user?"Publier en location":"Me connecter pour publier"} →</Jump>}
+ {(!user||pro)&&<Jump kind="bpGold" to={user?"/vendre?depot=1&famille=auto&type=location":"/connexion?next=%2Fb2b%3Fmetier%3Dlocation"}>{user?"Publier en location":"Me connecter pour publier"} →</Jump>}
  {!pro&&<><p>La publication est réservée aux comptes professionnels.</p><Jump kind="bpLine" to="/pro/demarrer">Choisir mon offre pro →</Jump></>}
  <Jump kind="bpLine" to={partner+"?profil=location-mobilite"}>Inscrire mon agence de location →</Jump>
  <h2>Gérer mes locations</h2><Jump kind="bpLine" to="/louer/calendrier">Consulter le calendrier →</Jump><Jump kind="bpLine" to="/louer/tableau-bord-loueur">Accéder au tableau de bord loueur →</Jump>

@@ -10765,11 +10765,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/compte/validation"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 12,
-        "mots": 62
+        "textes": 13,
+        "mots": 68
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -11144,8 +11144,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 564,
-    "mots": 3569,
+    "textes": 565,
+    "mots": 3575,
     "battement": "pont_os",
     "manques": [
       {
@@ -18403,11 +18403,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pro/demarrer"
         ],
-        "cliquables": 9,
+        "cliquables": 10,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 31,
-        "mots": 129
+        "textes": 32,
+        "mots": 138
       }
     ],
     "ecransHotes": [
@@ -18572,8 +18572,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 263,
-    "mots": 1448,
+    "textes": 264,
+    "mots": 1457,
     "battement": "sonde",
     "manques": [
       {
