@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { excludedHtml, indexKind, NOINDEX_META, validProgrammaticPage, isPublicListingReference } from "./seo-index-policy.js";
 
 test("internal and unknown routes are excluded without changing access", () => {
-  for (const p of ["/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/acheter/moto"]) {
+  for (const p of ["/reset-password","/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/acheter/moto"]) {
     assert.equal(indexKind(p,"site"), "excluded", p);
   }
   assert.equal(indexKind("/acheter/particulier","pro"), "excluded");

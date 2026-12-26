@@ -32,7 +32,7 @@ function SecurityContent(){
     {confirm&&confirm!==newPassword&&<p role="alert" className="text-xs text-red-600">Les mots de passe ne correspondent pas.</p>}
     <button type="submit" disabled={changePassword.isPending||currentPassword.length<6||newPassword.length<8||confirm!==newPassword} className="w-full rounded-xl bg-[#102334] p-3 text-sm font-bold text-white disabled:opacity-40">{changePassword.isPending?"Modification…":"Changer mon mot de passe"}</button>
     {changed&&<p role="status" className="text-sm font-bold text-emerald-700">Mot de passe modifié par le serveur.</p>}
-    {changePassword.error&&<p role="alert" className="text-sm text-red-700">{changePassword.error.message==="wrong_current"?"Mot de passe actuel incorrect.":changePassword.error.message==="no_password_set"?"Ce compte ne possède pas de mot de passe local.": "Modification non confirmée. Réessayez ou contactez l’assistance."}</p>}
+    {changePassword.error&&<p role="alert" className="text-sm text-red-700">{changePassword.error.message==="wrong_current"?"Mot de passe actuel incorrect.":changePassword.error.message==="no_password_set"?"Ce compte ne possède pas de mot de passe local.":changePassword.error.message==="password_too_long"?"Le nouveau mot de passe est trop long.": "Modification non confirmée. Réessayez ou contactez l’assistance."}</p>}
     <Link to="/aide?topic=securite#contact" className="block text-xs font-semibold text-sky-800 underline">Besoin d’aide pour retrouver l’accès ?</Link>
    </form>
    <section id="mfa" className="scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4">

@@ -11,5 +11,5 @@ test("public paths only, URL query and private records cannot become audience da
   assert.equal(publicAudiencePath("/"), "/");
   assert.equal(publicAudiencePath("/acheter/professionnel/vehicule/8001"), "/acheter/professionnel/vehicule/:id");
   assert.equal(publicAudiencePath("/acheter/professionnel/vehicule/:id"), "/acheter/professionnel/vehicule/:id");
-  for(const path of ["/admin","/compte/documents","/intelligence","/acheter/mes-annonces","/recherche?email=test","/messages/123","/verifier-document/FAC-PRIVATE"]) assert.equal(publicAudiencePath(path), null);
+  for(const path of ["/reset-password","/reset-password?token=redacted","/reset-password#token=redacted","/admin","/compte/documents","/intelligence","/acheter/mes-annonces","/recherche?email=test","/messages/123","/verifier-document/FAC-PRIVATE"]) assert.equal(publicAudiencePath(path), null);
 });

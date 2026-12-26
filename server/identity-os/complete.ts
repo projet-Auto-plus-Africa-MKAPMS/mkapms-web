@@ -10,7 +10,7 @@
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { users, sessions } from "../schema.js";
-import { hashPassword, comparePassword, signToken } from "../auth.js";
+import { comparePassword, signToken } from "../auth.js";
 import { sendEmail } from "../services/email.js";
 import {
   identities,
@@ -18,7 +18,6 @@ import {
   identityEmailVerifications,
   identityLoginAttempts,
   identityMfaSecrets,
-  identityPasswordResets,
   identityPhoneVerifications,
   identitySessions,
 } from "./schema.js";
@@ -176,90 +175,7 @@ export async function confirmPhoneVerification(identityId: number, code: string)
 // 3. MOT DE PASSE — récupération, réinitialisation, changement
 // ────────────────────────────────────────────────────────────────────────
 
-const RESET_TTL_MIN = 30;
-
-export async function requestPasswordReset(
-  email: string,
-  meta: { ip?: string | null; ua?: string | null } = {},
-) {
-  // Toujours répondre `ok:true` pour éviter l'énumération d'emails.
-  const [u] = await db.select().from(users).where(eq(users.email, email.toLowerCase())).limit(1);
-  if (!u) return { ok: true as const };
-  const identity = await resolveIdentityForUser(u.id, { email: u.email, name: u.name });
-  const token = generateOpaqueToken();
-  const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + RESET_TTL_MIN * 60 * 1000);
-  await db.insert(identityPasswordResets).values({
-    identityId: identity!.id,
-    tokenHash,
-    expiresAt,
-    requestedIp: meta.ip ?? null,
-    userAgent: meta.ua ?? null,
-  });
-  const link = `${process.env.PUBLIC_APP_URL ?? "https://mkapms.fr"}/reset-password?token=${encodeURIComponent(token)}`;
-  await sendEmail(
-    u.email,
-    "Réinitialisation de votre mot de passe — MKA.P-MS",
-    `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:20px;">
-      <h2 style="color:#D4AF37;">MKA.P-MS</h2>
-      <p>Bonjour ${u.name ?? ""},</p>
-      <p>Une demande de réinitialisation a été effectuée. Ce lien est valable ${RESET_TTL_MIN} minutes :</p>
-      <p><a href="${link}" style="display:inline-block;background:#D4AF37;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold;">Choisir un nouveau mot de passe</a></p>
-      <p style="font-size:12px;color:#999;">Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
-    </div>`,
-  ).catch(() => {});
-  await audit({ identityId: identity!.id, action: "identity.password_reset.requested", metadata: { email: u.email }, ipAddress: meta.ip, userAgent: meta.ua });
-  return { ok: true as const };
-}
-
-export async function confirmPasswordReset(
-  token: string,
-  newPassword: string,
-  meta: { ip?: string | null } = {},
-) {
-  if (newPassword.length < 8) return { ok: false, reason: "password_too_short" as const };
-  const tokenHash = hashToken(token);
-  const [row] = await db
-    .select()
-    .from(identityPasswordResets)
-    .where(
-      and(
-        eq(identityPasswordResets.tokenHash, tokenHash),
-        isNull(identityPasswordResets.usedAt),
-        gt(identityPasswordResets.expiresAt, new Date()),
-      ),
-    )
-    .limit(1);
-  if (!row) return { ok: false, reason: "invalid_or_expired" as const };
-  const [ident] = await db.select().from(identities).where(eq(identities.id, row.identityId)).limit(1);
-  if (!ident?.legacyUserId) return { ok: false, reason: "no_legacy_user" as const };
-  const hash = await hashPassword(newPassword);
-  await db.update(users).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(users.id, ident.legacyUserId));
-  await db.update(identities).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(identities.id, row.identityId));
-  await db.update(identityPasswordResets).set({ usedAt: new Date() }).where(eq(identityPasswordResets.id, row.id));
-  await audit({ identityId: row.identityId, action: "identity.password_reset.completed", ipAddress: meta.ip });
-  return { ok: true as const };
-}
-
-export async function changePassword(
-  legacyUserId: number,
-  currentPassword: string,
-  newPassword: string,
-) {
-  if (newPassword.length < 8) return { ok: false, reason: "password_too_short" as const };
-  const [u] = await db.select().from(users).where(eq(users.id, legacyUserId)).limit(1);
-  if (!u?.passwordHash) return { ok: false, reason: "no_password_set" as const };
-  const ok = await comparePassword(currentPassword, u.passwordHash);
-  if (!ok) return { ok: false, reason: "wrong_current" as const };
-  const hash = await hashPassword(newPassword);
-  await db.update(users).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(users.id, legacyUserId));
-  const identity = await resolveIdentityForUser(legacyUserId);
-  if (identity) {
-    await db.update(identities).set({ passwordHash: hash, updatedAt: new Date() }).where(eq(identities.id, identity.id));
-    await audit({ identityId: identity.id, action: "identity.password_changed" });
-  }
-  return { ok: true as const };
-}
+export { requestPasswordReset, confirmPasswordReset, changePassword } from "./password-recovery.js";
 
 // ────────────────────────────────────────────────────────────────────────
 // 4. MFA TOTP (RFC 6238) + codes de secours
@@ -378,22 +294,19 @@ export async function mfaIsActivated(identityId: number): Promise<boolean> {
 /** Crée une entrée `identity_sessions` liée à un token JWT fraîchement émis. */
 export async function persistSession(
   identityId: number,
+  legacyUserId: number,
+  authSessionVersion: number,
   meta: { userAgent?: string | null; ip?: string | null; deviceId?: string | null } = {},
 ) {
-  const sessionToken = generateOpaqueToken(24);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const [row] = await db
-    .insert(identitySessions)
-    .values({
-      identityId,
-      sessionToken,
-      deviceId: meta.deviceId ?? null,
-      userAgent: meta.userAgent?.slice(0, 255) ?? null,
-      ipAddress: meta.ip ?? null,
-      expiresAt,
-    })
-    .returning();
-  return row;
+  return db.transaction(async(tx)=>{
+    // Une connexion validée avant un reset ne recrée pas une session de l'ancienne génération.
+    const [owner]=await tx.select({status:users.status,authSessionVersion:users.authSessionVersion}).from(users).where(eq(users.id,legacyUserId)).for("update");
+    if(!owner||owner.status!=="active"||owner.authSessionVersion!==authSessionVersion)return null;
+    const [identity]=await tx.select({id:identities.id,status:identities.status}).from(identities).where(and(eq(identities.id,identityId),eq(identities.legacyUserId,legacyUserId))).for("update");
+    if(!identity||identity.status!=="active")return null;
+    const [row]=await tx.insert(identitySessions).values({identityId,sessionToken:generateOpaqueToken(24),deviceId:meta.deviceId??null,userAgent:meta.userAgent?.slice(0,255)??null,ipAddress:meta.ip??null,expiresAt:new Date(Date.now()+7*86400000)}).returning();
+    return row;
+  });
 }
 
 export async function refreshSession(sessionId: number) {
@@ -510,10 +423,10 @@ export async function archiveIdentity(
   return { ok: true as const };
 }
 
-export async function reissueToken(legacyUserId: number) {
+export async function reissueToken(legacyUserId: number, expectedVersion: number) {
   const [u] = await db.select().from(users).where(eq(users.id, legacyUserId)).limit(1);
-  if (!u) return null;
-  return signToken({ uid: u.id, role: u.role, email: u.email });
+  if (!u || u.status !== "active" || u.authSessionVersion !== expectedVersion) return null;
+  return signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
 }
 
 // ────────────────────────────────────────────────────────────────────────

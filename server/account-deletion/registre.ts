@@ -99,6 +99,8 @@ const ANNONCES: Lignes = ({ id }) => sql`(owner_id = ${id} OR on_behalf_of_user_
 export const REGLES_PERSONNE: readonly Regle[] = [
   // Connexion, sécurité
   supprimer("identity_login_attempts", ({ email }) => sql`lower(email) = lower(${email})`),
+  // Liens liés à l’utilisateur canonique, même si une identité a depuis été déplacée.
+  supprimer("identity_password_resets", de("legacy_user_id")),
   supprimer(
     "perm_delegations",
     (cible) => sql`${dans("from_identity_id", "identity_identities", IDENTITE)(cible)} OR ${dans("to_identity_id", "identity_identities", IDENTITE)(cible)}`,

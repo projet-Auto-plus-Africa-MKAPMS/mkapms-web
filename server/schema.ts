@@ -1251,6 +1251,8 @@ export const users = pgTable("users", {
   reference: varchar("reference", { length: 24 }).unique(), // réf unique compte (ex: MKA-U-000123)
   email: varchar("email", { length: 255 }).notNull(),
   passwordHash: text("password_hash"),
+  /** Révoque les anciens JWT après récupération, sans déconnecter les autres comptes. */
+  authSessionVersion: integer("auth_session_version").notNull().default(0),
   googleId: varchar("google_id", { length: 255 }),
   name: varchar("name", { length: 255 }).notNull(),
   firstName: varchar("first_name", { length: 128 }),

@@ -1,0 +1,16 @@
+# Récupération du compte — contrat MAIN
+
+La page publique `/reset-password` appelle exclusivement `identity.password.reset`. Les nouveaux liens utilisent un fragment `#token=…` (non transmis dans la requête GET au serveur). Le format query des anciens liens est reconnu par la page, nettoyé de la barre d'adresse ; la réponse HTML du portail est `no-store`, `no-referrer`, `noindex`. Le jeton et le mot de passe restent en mémoire du formulaire, jamais dans le cache de mutations ou le stockage local. Les liens expirés, consommés ou ambigus demandent un nouveau lien, sans révéler les comptes.
+
+## Migration 0190
+
+- `users.auth_session_version` commence à zéro : les anciens JWT de session réellement signés (UID, rôle, adresse, expiration, sans autre purpose) restent compatibles. Les nouveaux JWT portent `t=session` et une génération. Les tickets Google (`t=google-app`) et états OAuth ne sont plus acceptables comme Bearer, même signés avec la même clé. Le ticket Google contient la génération, est échangé par le parcours existant et ne crée jamais une session après une récupération intervenue depuis son émission.
+- Un lien de récupération est lié à l'identifiant utilisateur canonique, au hash de son adresse actuelle et à sa génération. Les liens émis avant migration et sans ces preuves sont refusés ; leur durée maximale antérieure est de 30 minutes. Aucun enregistrement historique n'est supprimé.
+- Une récupération réussie verrouille le compte, vérifie le lien/identité, change les deux hashes, consomme le lien utilisé et révoque distinctement les autres liens, incrémente la génération et révoque les sessions Identity/expire les sessions legacy dans une transaction. Une ancienne connexion ne peut plus être utilisée pour les requêtes suivantes ni pour obtenir un nouveau JWT via refresh. Une mutation déjà engagée avant le reset n'est pas rétroactivement annulée. Les autres comptes, droits, MFA et connexions Google valides restent inchangés.
+- Le changement de mot de passe authentifié conserve le comportement de la session actuelle, vérifie le hash précédent sous verrou et ferme les liens existants. Une double identité existante n'est jamais fusionnée automatiquement ; un lien ambigu doit être traité par le support. Les nouveaux mots de passe sont limités à 72 octets (limite bcrypt, jamais de troncature silencieuse).
+
+## Configuration et preuve
+
+Le moteur d'envoi existant requiert toujours une configuration SMTP valide (`SMTP_USER`, `SMTP_PASS`, hôte/port/expéditeur si nécessaire). Réponse publique neutre, même en cas d'échec de livraison : le lien non remis est fermé, aucun envoi n'est déduit d'un succès de l'interface. `PUBLIC_APP_URL` désigne la base HTTPS de MAIN, jamais celle de SHOP. Aucune clé, boîte e-mail ni configuration de production n'est modifiée par ce lot.
+
+Tests : fixture PostgreSQL16 jetable `test_password_recovery` (vrais routeurs, concurrence, jetons et révocation, transport e-mail synthétique, fetch bloqué) ; fixture de suppression de compte ; tests unitaires JWT/Google/SEO/mesure ; navigateur Chromium et WebKit mobile/desktop sur portail réel avec tRPC simulé. La livraison SMTP réelle et une connexion tierce Google réelle ne sont pas incluses dans ces preuves.

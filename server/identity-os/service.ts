@@ -10,6 +10,7 @@
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
+import { users } from "../schema.js";
 import {
   identities,
   identityAuditLog,
@@ -55,23 +56,24 @@ export async function resolveIdentityForUser(
   if (!IDENTITY_TYPES.includes(type)) {
     throw new Error(`identity: type invalide « ${type} »`);
   }
-  const [created] = await db
-    .insert(identities)
-    .values({
-      legacyUserId,
-      type,
-      roles: (hint.roles ?? []) as string[],
-      email: hint.email ?? null,
-      displayName: hint.name ?? null,
-      status: "active",
-    })
-    .returning();
-  await audit({
-    identityId: created.id,
-    action: "identity.created",
+  const result = await db.transaction(async (tx) => {
+    // La ligne utilisateur sert de verrou commun : aucune nouvelle identité
+    // en double créée par deux connexions ou demandes de récupération simultanées.
+    const [owner] = await tx.select({id:users.id,status:users.status}).from(users).where(eq(users.id,legacyUserId)).for("update");
+    if (!owner || owner.status !== "active") return { identity: null, created: false };
+    const [linked] = await tx.select().from(identities).where(eq(identities.legacyUserId,legacyUserId)).limit(1);
+    if (linked) return { identity: linked, created: false };
+    const [created] = await tx.insert(identities).values({
+      legacyUserId, type, roles: (hint.roles ?? []) as string[], email: hint.email ?? null,
+      displayName: hint.name ?? null, status: "active",
+    }).returning();
+    return { identity: created, created: true };
+  });
+  if (result.created && result.identity) await audit({
+    identityId: result.identity.id, action: "identity.created",
     metadata: { via: "legacy_user_bridge", legacyUserId, type },
   });
-  return created;
+  return result.identity;
 }
 
 // ── Audit ────────────────────────────────────────────────────────────────

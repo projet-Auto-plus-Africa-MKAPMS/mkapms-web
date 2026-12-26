@@ -69,24 +69,27 @@ export async function compteDepuisGoogle(profile: GoogleProfile): Promise<Compte
   return u;
 }
 
-export function creerTicketApplication(uid: number): string {
-  return jwt.sign({ uid, t: "google-app", jti: randomUUID() }, env.JWT_SECRET, { expiresIn: DUREE_TICKET_S });
+export function creerTicketApplication(uid: number, authSessionVersion = 0): string {
+  return jwt.sign({ uid, t: "google-app", jti: randomUUID(), authSessionVersion }, env.JWT_SECRET, { expiresIn: DUREE_TICKET_S, algorithm: "HS256" });
 }
 
-/** Ticket valide une seule fois, pendant deux minutes ; renvoie l'identifiant du compte. */
-export function consommerTicketApplication(ticket: string): number | null {
-  let charge: { uid?: unknown; t?: unknown; jti?: unknown; exp?: unknown };
+/** Ticket valide une seule fois, pendant deux minutes ; compte et génération capturés avant le retour. */
+export function consommerTicketApplication(ticket: string): { uid: number; authSessionVersion: number } | null {
+  let charge: { uid?: unknown; t?: unknown; jti?: unknown; exp?: unknown; authSessionVersion?: unknown };
   try {
-    charge = jwt.verify(ticket, env.JWT_SECRET) as typeof charge;
+    charge = jwt.verify(ticket, env.JWT_SECRET, { algorithms: ["HS256"] }) as typeof charge;
   } catch {
     return null;
   }
-  if (charge.t !== "google-app" || typeof charge.uid !== "number" || typeof charge.jti !== "string") return null;
+  if (!charge || typeof charge !== "object" || charge.t !== "google-app" || typeof charge.uid !== "number" || !Number.isSafeInteger(charge.uid) || charge.uid <= 0 || typeof charge.jti !== "string" || !charge.jti || typeof charge.exp !== "number" || !Number.isFinite(charge.exp)) return null;
+  // Un ticket ancien a une génération 0. Un reset ultérieur invalide son échange.
+  const generation = charge.authSessionVersion === undefined ? 0 : charge.authSessionVersion;
+  if (typeof generation !== "number" || !Number.isSafeInteger(generation) || generation < 0) return null;
   const maintenant = Date.now();
   for (const [cle, expire] of ticketsUtilises) if (expire < maintenant) ticketsUtilises.delete(cle);
   if (ticketsUtilises.has(charge.jti)) return null;
   ticketsUtilises.set(charge.jti, typeof charge.exp === "number" ? charge.exp * 1000 : maintenant + DUREE_TICKET_S * 1000);
-  return charge.uid;
+  return { uid: charge.uid, authSessionVersion: generation };
 }
 
 function origine(req: Request): string {
@@ -166,7 +169,7 @@ googleApplicationRouter.get("/retour", async (req, res) => {
     if (u.status !== "active") {
       return res.redirect(rendre({ erreur: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." }));
     }
-    res.redirect(rendre({ ticket: creerTicketApplication(u.id) }));
+    res.redirect(rendre({ ticket: creerTicketApplication(u.id, u.authSessionVersion) }));
   } catch (e) {
     console.warn("[auth-google] retour", e instanceof Error ? e.message : e);
     res.redirect(rendre({ erreur: "La connexion Google a échoué. Réessayez." }));

@@ -21,6 +21,8 @@ export default function InstallPrompt() {
   // La bannière ET sa bulle réduite ne doivent jamais couvrir ces actions,
   // même après le délai d’affichage ou un retour depuis une autre page.
   // Le guide d’installation du pied de page reste disponible sur ces fiches.
+  // Le lien de récupération sert uniquement au changement du mot de passe.
+  const recuperation = pathname.toLowerCase().replace(/\/+$/, "") === "/reset-password";
   const ficheVente = /^\/(?:acheter\/(?:mkapms-officiel|professionnel|particulier)\/)?vehicule\/[^/]+\/?$/i.test(pathname);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
@@ -63,7 +65,7 @@ export default function InstallPrompt() {
     };
   }, []);
 
-  if (!show || dismissed || isStandalone || espaceIA || ficheVente || assistantOuvert) return null;
+  if (!show || dismissed || isStandalone || espaceIA || ficheVente || recuperation || assistantOuvert) return null;
 
   const handleInstall = async () => {
     if (deferredPrompt) {

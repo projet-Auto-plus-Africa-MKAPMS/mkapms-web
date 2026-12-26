@@ -290,10 +290,10 @@ export const identityRouter = router({
           throw new TRPCError({ code: "UNAUTHORIZED", message: "Code MFA invalide" });
         }
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email });
+      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       // 3. Persistance session + audit succès.
       if (identity) {
-        await persistSession(identity.id, { userAgent: meta.userAgent, ip: meta.ipAddress });
+        if (!await persistSession(identity.id, u.id, u.authSessionVersion, { userAgent: meta.userAgent, ip: meta.ipAddress })) throw new TRPCError({code:"UNAUTHORIZED",message:"Session expirée. Reconnectez-vous."});
         await db.update(identities).set({ lastLoginAt: new Date() }).where(eq(identities.id, identity.id));
       }
       await recordLoginAttempt(input.email, true, { identityId: identity?.id, ip: meta.ipAddress, ua: meta.userAgent });
@@ -353,7 +353,7 @@ export const identityRouter = router({
         name: created.name,
         roles: DEFAULT_ROLES_BY_TYPE[mapLegacyRoleToType(role)] ?? [],
       });
-      const token = signToken({ uid: created.id, role: created.role, email: created.email });
+      const token = signToken({ uid: created.id, role: created.role, email: created.email, authSessionVersion: created.authSessionVersion });
       await audit({
         identityId: identity?.id,
         action: "identity.registered",
@@ -422,9 +422,9 @@ export const identityRouter = router({
         name: u.name,
         roles: DEFAULT_ROLES_BY_TYPE[mapLegacyRoleToType(u.role)] ?? [],
       });
-      const token = signToken({ uid: u.id, role: u.role, email: u.email });
+      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       if (identity) {
-        await persistSession(identity.id, { userAgent: meta.userAgent, ip: meta.ipAddress });
+        if (!await persistSession(identity.id, u.id, u.authSessionVersion, { userAgent: meta.userAgent, ip: meta.ipAddress })) throw new TRPCError({code:"UNAUTHORIZED",message:"Session expirée. Reconnectez-vous."});
         await db.update(identities).set({ lastLoginAt: new Date(), emailVerified: true }).where(eq(identities.id, identity.id));
       }
       await audit({ identityId: identity?.id, action: "identity.oauth_google.success", metadata: { legacyUserId: u.id }, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
@@ -436,7 +436,7 @@ export const identityRouter = router({
     }),
 
   refreshToken: protectedProcedure.mutation(async ({ ctx }) => {
-    const token = await reissueToken(ctx.user.uid);
+    const token = await reissueToken(ctx.user.uid, ctx.user.authSessionVersion ?? 0);
     if (!token) throw new TRPCError({ code: "UNAUTHORIZED", message: "Identité inconnue" });
     const identity = await resolveIdentityForUser(ctx.user.uid, undefined, { createIfMissing: false });
     await audit({ identityId: identity?.id, action: "identity.token.refreshed", ...clientMeta(ctx.req) });
@@ -446,7 +446,7 @@ export const identityRouter = router({
   changePassword: protectedProcedure
     .input(z.object({ currentPassword: z.string().min(6), newPassword: z.string().min(8) }))
     .mutation(async ({ ctx, input }) => {
-      const res = await changePasswordSvc(ctx.user.uid, input.currentPassword, input.newPassword);
+      const res = await changePasswordSvc(ctx.user.uid, input.currentPassword, input.newPassword, ctx.user.authSessionVersion ?? 0);
       if (!res.ok) throw new TRPCError({ code: "BAD_REQUEST", message: res.reason });
       return { ok: true };
     }),
@@ -495,17 +495,17 @@ export const identityRouter = router({
 
   password: router({
     forgot: publicProcedure
-      .input(z.object({ email: z.string().email() }))
+      .input(z.object({ email: z.string().trim().email() }))
       .mutation(async ({ ctx, input }) => {
         const meta = clientMeta(ctx.req);
         return requestPasswordReset(input.email, { ip: meta.ipAddress, ua: meta.userAgent });
       }),
     reset: publicProcedure
-      .input(z.object({ token: z.string().min(20), newPassword: z.string().min(8) }))
+      .input(z.object({ token: z.string().min(20).max(128), newPassword: z.string().min(8).max(128) }))
       .mutation(async ({ ctx, input }) => {
         const r = await confirmPasswordReset(input.token, input.newPassword, { ip: clientMeta(ctx.req).ipAddress });
         if (!r.ok) throw new TRPCError({ code: "BAD_REQUEST", message: r.reason });
-        return { ok: true };
+        return { ok: true, signInAgain: ctx.user?.uid === r.legacyUserId };
       }),
   }),
 

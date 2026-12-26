@@ -399,7 +399,9 @@ if (isProd) {
       return res.status(404).type("text/plain").send("Not found");
     }
     // Revalider le document d’entrée pour ne pas conserver un ancien graphe de chunks.
-    res.set("Cache-Control","no-cache, must-revalidate");
+    if (req.path.toLowerCase().replace(/\/+$/, "") === "/reset-password") {
+      res.set({"Cache-Control":"no-store","Referrer-Policy":"no-referrer","X-Robots-Tag":"noindex"});
+    } else res.set("Cache-Control","no-cache, must-revalidate");
     try {
       const baseHtml = await readFile(indexPath, "utf8");
       const html = await injectAnnonceSeo(req, baseHtml);

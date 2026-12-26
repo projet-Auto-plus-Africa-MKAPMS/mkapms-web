@@ -597,6 +597,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/recrutement/recherche-talents",
   "/rejoindre",
   "/reparer",
+  "/reset-password",
   "/rewards",
   "/seo-abonnements",
   "/services",

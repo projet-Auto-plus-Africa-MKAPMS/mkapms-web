@@ -71,6 +71,7 @@ const Desabonnement = lazy(() => import("./pages/Desabonnement"));
 const SuppressionCompte = lazy(() => import("./pages/SuppressionCompte"));
 const Confiance = lazy(() => import("./pages/Confiance"));
 const Connexion = lazy(() => import("./pages/Connexion"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const VerifyEmail = lazy(() => import("./pages/VerifyEmail"));
 const VerifierDocument = lazy(() => import("./pages/VerifierDocument"));
 const Compte = lazy(() => import("./pages/Compte"));
@@ -1089,6 +1090,7 @@ export default function App() {
             <Route path="/finance" element={<U name="Finance+"><Finance /></U>} />
             <Route path="/rechercher" element={<U name="Recherche"><Rechercher /></U>} />
             <Route path="/connexion" element={<Connexion />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
             <Route path="/demande-publicite" element={<DemandePublicite />} />
             <Route path="/publicite/:id" element={<PubliciteDetail />} />
