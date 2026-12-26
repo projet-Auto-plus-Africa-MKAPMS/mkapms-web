@@ -1,5 +1,5 @@
-import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Paintbrush, Camera, FileText,
   Check, Clock, Star, MapPin, Phone, MessageSquare, Shield, Lock,
@@ -8,13 +8,20 @@ import {
 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
+import { useCurrency } from "../../lib/currency";
+import { WORLD_COUNTRIES } from "@shared/countries";
 import FileUpload from "../../components/FileUpload";
 import CarrosserieTrustSection from "../../components/editorial/CarrosserieTrustSection";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES DE TRAVAUX CARROSSERIE — Liste exhaustive
    ═══════════════════════════════════════════════════════════ */
-const TRAVAUX_CARROSSERIE = [
+type Travail = {
+  id: string; label: string; icon: string; desc: string;
+  prixMin?: number; prixMax?: number;
+  subTypes: { label: string; dureeMin?: number; dureeMax?: number }[];
+};
+const TRAVAUX_EXISTANTS: Travail[] = [
   {
     id: "debosselage",
     label: "Débosselage",
@@ -218,22 +225,90 @@ const TRAVAUX_CARROSSERIE = [
   },
 ];
 
-const GROUPES_PRESTATIONS_CARROSSERIE = [
-  {
-    id: "carrosserie-esthetique",
-    label: "Carrosserie et esthétique",
-    desc: "Tôlerie, peinture et remise en état",
-    category: "carrosserie" as const,
-    ids: ["debosselage", "peinture", "pare-chocs", "ailes", "capot", "portes", "optiques", "marbre", "remplacement", "tolerie"],
-  },
-  {
-    id: "vision-pare-brise",
-    label: "Vision et pare-brise",
-    desc: "Pare-brise, vitrages et visibilité",
-    category: "vitrage" as const,
-    ids: ["pare-brise", "vitres-laterales", "lunette-arriere", "retroviseurs", "phares-feux"],
-  },
+// Les familles supplémentaires proviennent du catalogue pièces partagé et du
+// catalogue de prestations Devis. Les nouvelles opérations ne sont pas chiffrées.
+const OPTIONS_SUPPLEMENTAIRES: Record<string, string[]> = {
+  "pare-chocs": ["Remplacement grille / support pare-chocs", "Contrôle absorbeur et fixations après choc"],
+  ailes: ["Remplacement passage de roue", "Réparation fixation / élargisseur d’aile"],
+  portes: ["Remplacement poignée / serrure", "Réglage charnière et alignement de porte", "Remplacement joint de porte"],
+  peinture: ["Reprise vernis", "Réparation peinture écaillée", "Protection anticorrosion"],
+  "vitres-laterales": ["Remplacement vitre de custode", "Remplacement vitre fixe"],
+  retroviseurs: ["Réparation réglage électrique / rabattement", "Réparation dégivrage du miroir", "Remplacement clignotant de rétroviseur"],
+  "phares-feux": ["Réparation fixation d’optique", "Contrôle étanchéité / condensation"],
+};
+const NOUVELLES_FAMILLES: Travail[] = [
+  { id: "coffre-hayon", label: "Coffre et hayon", icon: "🚘", desc: "Hayon, coffre, charnières, serrures et vérins", subTypes: [
+    "Redressage coffre / hayon", "Remplacement coffre / hayon", "Peinture coffre / hayon", "Réglage charnières et alignement", "Remplacement vérins ou serrure",
+  ].map(label => ({label})) },
+  { id: "bas-caisse", label: "Bas de caisse et jupes", icon: "🔧", desc: "Bas de caisse, jupes et protections inférieures", subTypes: [
+    "Réparation bas de caisse", "Remplacement bas de caisse", "Réparation ou remplacement jupe", "Remplacement protection sous moteur",
+  ].map(label => ({label})) },
+  { id: "toit", label: "Toit et pavillon", icon: "🚗", desc: "Pavillon, toit ouvrant et accessoires", subTypes: [
+    "Redressage pavillon", "Réparation étanchéité toit ouvrant", "Réparation mécanisme toit ouvrant", "Remplacement toit ouvrant / vitrage", "Peinture pavillon",
+  ].map(label => ({label})) },
+  { id: "calandre", label: "Calandre et garnitures", icon: "🔩", desc: "Grilles, sigles, habillages et moulures", subTypes: [
+    "Remplacement calandre", "Réparation fixation de grille", "Remplacement sigle / monogramme", "Réparation ou remplacement garniture extérieure",
+  ].map(label => ({label})) },
+  { id: "jantes-esthetique", label: "Jantes et esthétique", icon: "✨", desc: "Finitions de jantes et plastiques extérieurs", subTypes: [
+    "Remise en état esthétique de jante", "Peinture de jante", "Rénovation plastique extérieur",
+  ].map(label => ({label})) },
+  { id: "autre", label: "Autre intervention carrosserie", icon: "📝", desc: "Décrivez un besoin non listé", subTypes: [{label:"Autre intervention à préciser"}] },
 ];
+const TRAVAUX_CARROSSERIE = [...TRAVAUX_EXISTANTS.map(t => ({
+  ...t, subTypes: [...t.subTypes, ...(OPTIONS_SUPPLEMENTAIRES[t.id] ?? []).map(label => ({label}))],
+})), ...NOUVELLES_FAMILLES];
+const VITRAGE_IDS = new Set(["pare-brise", "vitres-laterales", "lunette-arriere", "retroviseurs", "phares-feux"]);
+type Selections = Record<string, string[]>;
+const normaliser = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+function PrestationsCarrosserie({selections, onChange, description, onDescription}: {
+  selections: Selections; onChange: (value: Selections) => void; description: string; onDescription: (value: string) => void;
+}) {
+  const [category, setCategory] = useState<"carrosserie" | "vitrage">("carrosserie");
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const query = normaliser(search);
+  const items = TRAVAUX_CARROSSERIE.filter(t => query
+    ? normaliser([t.label, t.desc, ...t.subTypes.map(x => x.label)].join(" ")).includes(query)
+    : (category === "vitrage") === VITRAGE_IDS.has(t.id));
+  const count = Object.values(selections).reduce((sum, labels) => sum + labels.length, 0);
+  function toggle(id: string, label: string) {
+    const current = selections[id] ?? [];
+    const next = current.includes(label) ? current.filter(x => x !== label) : [...current, label];
+    const updated = {...selections};
+    if (next.length) updated[id] = next; else delete updated[id];
+    onChange(updated);
+  }
+  return <div data-testid="carrosserie-prestations" className="min-w-0 space-y-2">
+    <label className="flex items-center gap-2 rounded-xl border border-[#CBD8E5] bg-white px-3 py-1.5"><Search size={17} className="shrink-0 text-[#087C91]" /><input aria-label="Rechercher une prestation carrosserie" value={search} onChange={e => setSearch(e.target.value)} placeholder="Aile, pare-chocs, vitrage…" className="min-h-8 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-slate-400" /></label>
+    <div className="grid grid-cols-2 gap-1.5">
+      {([["carrosserie", "Carrosserie & esthétique"], ["vitrage", "Vision & vitrage"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => {setCategory(id); setSearch("");}} className={`min-h-11 rounded-xl px-2 py-1.5 text-xs font-bold ${category === id ? "bg-[#087C91] text-white" : "bg-slate-100 text-[#34465D]"}`}>{label}</button>)}
+    </div>
+    <p className="text-xs font-semibold text-[#087C91]" aria-live="polite">{count} prestation{count !== 1 ? "s" : ""} sélectionnée{count !== 1 ? "s" : ""} · Dépliez les familles</p>
+    <div className="divide-y divide-[#DCE6EE] rounded-xl border border-[#DCE6EE] bg-white">
+      {items.map(t => {
+        const open = expanded.includes(t.id) || (!!query && !normaliser(t.label+" "+t.desc).includes(query));
+        const checked = selections[t.id] ?? [];
+        return <div key={t.id} className="min-w-0">
+          <button type="button" aria-expanded={open} onClick={() => {setExpanded(prev => open ? prev.filter(id => id !== t.id) : [...prev,t.id]); if (query && open) setSearch("");}} className="flex min-h-11 w-full items-center gap-2 px-2.5 py-2 text-left">
+            <span className="shrink-0 text-lg" aria-hidden="true">{t.icon}</span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#102A43]">{t.label}</span><span className="block text-xs leading-snug text-[#64748B]">{t.desc}</span></span>
+            {checked.length > 0 && <span className="shrink-0 rounded-full bg-[#E8F8FB] px-2 py-1 text-xs font-bold text-[#087C91]" aria-label={`${checked.length} sélectionnées`}>{checked.length}</span>}
+            <ChevronDown size={18} className={`shrink-0 text-[#087C91] ${open ? "rotate-180" : ""}`} />
+          </button>
+          {open && <div className="grid min-w-0 gap-0.5 border-t border-[#DCE6EE] bg-[#F8FBFC] px-2 py-1 md:grid-cols-2">
+            {t.subTypes.map(st => <label key={st.label} className="flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-white"><span className="min-w-0 text-sm leading-snug text-[#34465D]">{st.label}</span><input type="checkbox" checked={checked.includes(st.label)} onChange={() => toggle(t.id,st.label)} className="h-5 w-5 shrink-0 accent-[#087C91]" /></label>)}
+          </div>}
+        </div>;
+      })}
+      {!items.length && <p className="p-3 text-center text-sm text-slate-600">Aucune prestation trouvée.</p>}
+    </div>
+    <label className="block text-xs font-bold text-[#34465D]">Précisions sur les dégâts {selections.autre?.length ? "(obligatoires)" : "(facultatives)"}<textarea value={description} onChange={e => onDescription(e.target.value)} rows={2} className="mt-1 w-full min-w-0 rounded-xl border border-[#CBD8E5] px-3 py-2 text-base font-normal" placeholder="Côté gauche/droit, emplacement, type de dommage…" /></label>
+  </div>;
+}
+function RecapPrestations({selections}: {selections: Selections}) {
+  return <div data-testid="carrosserie-recap" className="space-y-2">{TRAVAUX_CARROSSERIE.filter(t => selections[t.id]?.length).map(t => <div key={t.id} className="rounded-xl border border-[#DCE6EE] p-3"><p className="font-bold text-sm text-[#102A43]">{t.icon} {t.label}</p><ul className="mt-1 list-disc space-y-1 pl-5 text-xs text-[#34465D]">{selections[t.id].map(label => <li key={label}>{label}</li>)}</ul>{typeof t.prixMin === "number" && typeof t.prixMax === "number" && selections[t.id].every(label => TRAVAUX_EXISTANTS.find(x => x.id === t.id)?.subTypes.some(st => st.label === label)) && <p className="mt-2 text-xs text-[#64748B]">Ancien repère indicatif de la famille : {t.prixMin}–{t.prixMax} € ; ni tarif local ni devis personnalisé.</p>}</div>)}</div>;
+}
 
 /* Carrossiers : données réelles via trpc.garages.list (table garages_publics,
    déjà utilisée par PriseRendezVous.tsx — jamais un second annuaire). Aucun
@@ -242,18 +317,16 @@ const GROUPES_PRESTATIONS_CARROSSERIE = [
 export default function CarrosserieGarage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { selectedCountry } = useCurrency();
+  const [destinationCountry, setDestinationCountry] = useState(selectedCountry || user?.country || "");
   const utils = trpc.useUtils();
 
   const [mode, setMode] = useState<"landing" | "flow">("landing");
   const [landingCard, setLandingCard] = useState<"devis" | "estimation" | null>(null);
   const [landingEstimationPanel, setLandingEstimationPanel] = useState<"vehicle" | "location" | "service" | null>(null);
-  const [landingEstimationService, setLandingEstimationService] = useState("");
-  const [landingEstimationSearch, setLandingEstimationSearch] = useState("");
   const [landingEstimationLocation, setLandingEstimationLocation] = useState("");
   const [landingIdentTab, setLandingIdentTab] = useState<"plaque" | "vin" | "manuel">("plaque");
   const [step, setStep] = useState(1);
-  const [carrosserieCategory, setCarrosserieCategory] = useState<"carrosserie" | "vitrage">("carrosserie");
-  const [carrosserieSearch, setCarrosserieSearch] = useState("");
 
   /* Identification */
   const [identTab, setIdentTab] = useState<"plaque" | "vin">("plaque");
@@ -261,6 +334,7 @@ export default function CarrosserieGarage() {
   const [plaque, setPlaque] = useState("");
   const [vin, setVin] = useState("");
   const [plateLoading, setPlateLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
   const [saisieManuelle, setSaisieManuelle] = useState(false);
   const [vehicule, setVehicule] = useState({
     marque: "", modele: "", version: "", annee: "",
@@ -268,12 +342,7 @@ export default function CarrosserieGarage() {
   });
 
   /* Travaux */
-  const [selectedTravauxId, setSelectedTravauxId] = useState("");
-  const [selectedTravauxIds, setSelectedTravauxIds] = useState<string[]>([]);
-  const [expandedTravauxIds, setExpandedTravauxIds] = useState<string[]>([]);
-  const [expandedPrestationGroups, setExpandedPrestationGroups] = useState<string[]>([]);
   const [selectedPrestations, setSelectedPrestations] = useState<Record<string, string[]>>({});
-  const [selectedSubType, setSelectedSubType] = useState("");
   const [descriptionLibre, setDescriptionLibre] = useState("");
 
   /* Photos avant/après */
@@ -287,18 +356,16 @@ export default function CarrosserieGarage() {
   const [selectedCarrossierId, setSelectedCarrossierId] = useState<number | null>(null);
   const [positionSearch, setPositionSearch] = useState("");
   const [rechercheVille, setRechercheVille] = useState("");
-  const carrossiers = trpc.garages.list.useQuery({ city: rechercheVille || undefined, limit: 20 }, { enabled: step === 6 });
+  const carrossiers = trpc.garages.list.useQuery({ city: rechercheVille || undefined, country: destinationCountry || undefined, limit: 20 }, { enabled: step === 6 });
   const CARROSSIERS = carrossiers.data?.items ?? [];
 
   /* RDV */
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedCreneau, setSelectedCreneau] = useState("");
 
-  const selectedTravaux = TRAVAUX_CARROSSERIE.find((t) => t.id === selectedTravauxId);
-  const vitrageIds = new Set(["pare-brise", "vitres-laterales", "lunette-arriere", "retroviseurs", "phares-feux"]);
-  const visibleTravaux = TRAVAUX_CARROSSERIE.filter((t) => (carrosserieCategory === "vitrage" ? vitrageIds.has(t.id) : !vitrageIds.has(t.id))).filter((t) => !carrosserieSearch.trim() || `${t.label} ${t.desc}`.toLowerCase().includes(carrosserieSearch.toLowerCase()));
+  const selectedTravauxIds = Object.keys(selectedPrestations).filter(id => selectedPrestations[id].length);
   const selectedPrestationCount = Object.values(selectedPrestations).reduce((sum, items) => sum + items.length, 0);
-  const visiblePrestationGroups = GROUPES_PRESTATIONS_CARROSSERIE.filter((group) => group.category === carrosserieCategory).map((group) => ({ ...group, travaux: visibleTravaux.filter((t) => group.ids.includes(t.id)) }));
+  const prestationsValides = selectedPrestationCount > 0 && (!selectedPrestations.autre?.length || !!descriptionLibre.trim());
   const selectedCarrossier = CARROSSIERS.find((c) => c.id === selectedCarrossierId);
 
   const create = trpc.devis.create.useMutation({
@@ -306,35 +373,38 @@ export default function CarrosserieGarage() {
   });
 
   async function identifierVehicule() {
-    const query = plaque.trim() || vin.trim();
-    const type = plaque.trim() ? "plaque" : "vin";
+    const type = identTab;
+    const query = (type === "plaque" ? plaque : vin).trim();
     if (!query) return;
     setPlateLoading(true);
+    setLookupError("");
     try {
       const r = await utils.annonces.lookupPlate.fetch({ type, query });
-      if (r) {
+      if (r?.marque && r?.modele) {
         setVehicule({
           marque: r.marque || "", modele: r.modele || "",
           version: r.version || "", annee: r.annee ? String(r.annee) : "",
           carburant: r.carburant || "", boite: r.boite || "",
         });
         setStep(3);
-      }
-    } catch {} finally { setPlateLoading(false); }
+      } else setLookupError("Véhicule non trouvé. Utilisez la saisie manuelle.");
+    } catch { setLookupError("Identification indisponible. Utilisez la saisie manuelle."); } finally { setPlateLoading(false); }
   }
 
   function submit() {
-    if (!user) return;
+    if (!user) { navigate("/connexion"); return; }
+    if (!prestationsValides || !destinationCountry) return;
     create.mutate({
       contactNom: user.name,
       contactEmail: user.email,
       vehiculeMarque: vehicule.marque || undefined,
       vehiculeModele: vehicule.modele || undefined,
       vehiculeAnnee: vehicule.annee ? Number(vehicule.annee) : undefined,
-      immatriculation: plaque || undefined,
-      typeIntervention: `Carrosserie — ${selectedTravauxIds.map((id) => TRAVAUX_CARROSSERIE.find((t) => t.id === id)?.label).filter(Boolean).join(", ") || selectedTravaux?.label || "Autre"}`,
-      description: `${Object.entries(selectedPrestations).flatMap(([id, labels]) => { const label = TRAVAUX_CARROSSERIE.find((t) => t.id === id)?.label; return labels.map((item) => `${label} : ${item}`); }).join(" · ") || selectedSubType}${descriptionLibre ? ` — ${descriptionLibre}` : ""} — Assurance : ${priseEnChargeAssurance} — Véhicule de courtoisie : ${vehiculeCourtoisie === "oui" ? "oui" : "non"} — Délai : ${urgence}`,
+      immatriculation: !saisieManuelle && identTab === "plaque" ? plaque || undefined : undefined,
+      typeIntervention: `Carrosserie — ${selectedTravauxIds.map((id) => TRAVAUX_CARROSSERIE.find((t) => t.id === id)?.label).filter(Boolean).join(", ") || "Autre"}`,
+      description: `${Object.entries(selectedPrestations).flatMap(([id, labels]) => { const label = TRAVAUX_CARROSSERIE.find((t) => t.id === id)?.label; return labels.map((item) => `${label} : ${item}`); }).join(" · ")}${descriptionLibre ? ` — ${descriptionLibre}` : ""} — Assurance : ${priseEnChargeAssurance} — Véhicule de courtoisie : ${vehiculeCourtoisie === "oui" ? "oui" : "non"} — Délai : ${urgence}${selectedCarrossier ? ` — Atelier souhaité : ${selectedCarrossier.name}` : ""}${selectedDate && selectedCreneau ? ` — Créneau souhaité : ${selectedDate} à ${selectedCreneau} (à confirmer)` : ""}`,
       ville: positionSearch || undefined,
+      pays: destinationCountry,
       photos: [...photosAvant, ...photosApres],
       devisType: "pieces_main_oeuvre",
     });
@@ -415,7 +485,7 @@ export default function CarrosserieGarage() {
         </div>
 
         {/* DEUX ACCÈS COMPACTS : le contenu s’ouvre dans la carte choisie. */}
-        <div className="relative z-10 mx-auto -mt-8 max-w-6xl px-4 md:px-8">
+        <div className="relative z-10 mx-auto -mt-8 max-w-6xl px-2 md:px-8">
           <div className="grid gap-3 md:grid-cols-2 md:gap-4">
             {([
               { id: "devis" as const, title: "DEVIS CARROSSERIE", icon: Paintbrush, text: "Décrivez les dégâts et préparez votre demande." },
@@ -425,32 +495,33 @@ export default function CarrosserieGarage() {
               const open = landingCard === card.id;
               return (
                 <div key={card.id} className={`rounded-3xl border bg-white shadow-[0_10px_28px_rgba(16,42,67,0.08)] transition ${open ? "border-[#0B6B8F] md:col-span-2" : "border-[#DCE6EE]"}`}>
-                  <button type="button" onClick={() => setLandingCard(open ? null : card.id)} className="flex w-full items-center gap-3 p-4 text-left sm:p-5">
-                    <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${open ? "bg-[#0B6B8F] text-white" : "bg-[#D4AF37]/10 text-[#D4AF37]"}`}><Icon size={21} /></span>
+                  <button type="button" onClick={() => setLandingCard(open ? null : card.id)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left sm:px-4">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${open ? "bg-[#0B6B8F] text-white" : "bg-[#D4AF37]/10 text-[#D4AF37]"}`}><Icon size={21} /></span>
                     <span className="min-w-0 flex-1"><span className="block text-sm font-black text-[#102A43] sm:text-base">{card.title}</span><span className="mt-0.5 block text-xs text-[#64748B]">{card.text}</span></span>
                     <ChevronDown size={19} className={`shrink-0 text-[#64748B] transition-transform ${open ? "rotate-180" : ""}`} />
                   </button>
                   {open && card.id === "devis" && (
                     <div className="border-t border-[#DCE6EE] px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
                       <div className="grid grid-cols-2 border-b border-[#DCE6EE]">
-                        <button type="button" onClick={() => setIdentTab("plaque")} className={`py-2 text-xs font-black ${identTab === "plaque" ? "border-b-2 border-[#D4AF37] text-[#102A43]" : "text-[#94A3B8]"}`}>PLAQUE D’IMMATRICULATION</button>
+                        <button type="button" onClick={() => setIdentTab("plaque")} className={`py-2 text-xs font-black ${identTab === "plaque" ? "border-b-2 border-[#D4AF37] text-[#102A43]" : "text-[#94A3B8]"}`}>PLAQUE FRANÇAISE</button>
                         <button type="button" onClick={() => setIdentTab("vin")} className={`py-2 text-xs font-black ${identTab === "vin" ? "border-b-2 border-[#D4AF37] text-[#102A43]" : "text-[#94A3B8]"}`}>NUMÉRO VIN</button>
                       </div>
                       <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#DCE6EE] bg-[#F8FBFC] px-3 py-2.5">
                         <span className="rounded-lg bg-[#0B6B8F] px-2 py-1 text-xs font-black text-white">{identTab === "plaque" ? "FR" : "VIN"}</span>
                         <input value={identTab === "plaque" ? plaque : vin} onChange={(event) => identTab === "plaque" ? setPlaque(event.target.value.toUpperCase()) : setVin(event.target.value.toUpperCase())} placeholder={identTab === "plaque" ? "Ex. AB-123-CD" : "Saisir le numéro VIN"} className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#102A43] outline-none placeholder:text-[#A0AEC0]" />
                       </div>
-                      <button type="button" disabled={!plaque.trim() && !vin.trim()} onClick={() => { if (card.id === "devis") { if (!user) { navigate("/connexion"); return; } setMode("flow"); setStep(1); } else { navigate("/devis?estimation=1&service=carrosserie-esthetique"); } }} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D4AF37] py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#C5A028] disabled:cursor-not-allowed disabled:opacity-40">
+                      <button type="button" disabled={!(identTab === "plaque" ? plaque : vin).trim()} onClick={() => { if (!user) { navigate("/connexion"); return; } setMode("flow"); setStep(1); setSaisieManuelle(false); setIdentificationPanel("vehicle"); }} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D4AF37] py-3 text-sm font-black text-white shadow-sm transition hover:bg-[#C5A028] disabled:cursor-not-allowed disabled:opacity-40">
                         {card.id === "devis" ? "Continuer vers le devis" : "Voir l’estimation"}<ArrowRight size={16} />
                       </button>
+                      <button type="button" onClick={() => { if (!user) { navigate("/connexion"); return; } setMode("flow"); setStep(1); setIdentificationPanel("manual"); setSaisieManuelle(true); }} className="mt-2 min-h-11 w-full rounded-xl border border-[#CBD8E5] px-3 py-2 text-sm font-bold text-[#102A43]">Saisie manuelle du véhicule</button>
                     </div>
                   )}
                   {open && card.id === "estimation" && (
-                    <div className="border-t border-[#DCE6EE] bg-[#F3FBFC] px-4 pb-5 pt-4 sm:px-6 sm:pb-6">
-                      <div className="space-y-3 rounded-[1.75rem] bg-white p-3 shadow-sm sm:p-4">
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "vehicle" ? null : "vehicle")} className="flex w-full items-center gap-3 rounded-2xl border-2 border-[#CBD8E5] bg-white px-4 py-4 text-left">
-                          <span className="text-2xl">🚗</span>
-                          <span className="min-w-0 flex-1"><span className="block text-base font-black text-[#102A43]">Identifier mon véhicule</span><span className="mt-0.5 block text-xs text-[#64748B]">Plaque, VIN ou saisie manuelle</span></span>
+                    <div className="border-t border-[#DCE6EE] bg-[#F3FBFC] px-2 pb-3 pt-2 sm:px-4">
+                      <div className="min-w-0 space-y-2 rounded-xl bg-white p-1 sm:p-2">
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "vehicle" ? null : "vehicle")} aria-expanded={landingEstimationPanel === "vehicle"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
+                          <span aria-hidden="true" className="shrink-0 text-lg">🚗</span>
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Identifier mon véhicule</span><span className="block text-xs leading-tight text-[#64748B]">Plaque française · VIN · Manuel</span></span>
                           <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "vehicle" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "vehicle" && (
@@ -461,9 +532,9 @@ export default function CarrosserieGarage() {
                               <button type="button" onClick={() => setLandingIdentTab("manuel")} className={`rounded-t-xl py-2 text-[11px] font-black ${landingIdentTab === "manuel" ? "border-2 border-b-0 border-[#08A8C1] bg-[#E8F8FB] text-[#087C91]" : "text-[#64748B]"}`}>Saisie manuelle</button>
                             </div>
                             {landingIdentTab === "manuel" ? (
-                              <div className="mt-3 grid grid-cols-2 gap-2">
-                                <input value={vehicule.marque} onChange={(event) => setVehicule({ ...vehicule, marque: event.target.value })} placeholder="Marque" className="rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none" />
-                                <input value={vehicule.modele} onChange={(event) => setVehicule({ ...vehicule, modele: event.target.value })} placeholder="Modèle" className="rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none" />
+                              <div className="mt-3 grid grid-cols-2 gap-2 [&>input]:min-w-0">
+                                <input value={vehicule.marque} onChange={(event) => setVehicule({ ...vehicule, marque: event.target.value })} aria-label="Marque" placeholder="Marque" className="min-w-0 rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none" />
+                                <input value={vehicule.modele} onChange={(event) => setVehicule({ ...vehicule, modele: event.target.value })} aria-label="Modèle" placeholder="Modèle" className="min-w-0 rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none" />
                               </div>
                             ) : (
                               <div className="mt-3 flex items-center gap-2 rounded-2xl border border-[#DCE6EE] bg-white px-3 py-2.5">
@@ -471,40 +542,35 @@ export default function CarrosserieGarage() {
                                 <input value={landingIdentTab === "plaque" ? plaque : vin} onChange={(event) => landingIdentTab === "plaque" ? setPlaque(event.target.value.toUpperCase()) : setVin(event.target.value.toUpperCase())} placeholder={landingIdentTab === "plaque" ? "Ex. AB-123-CD" : "Saisir le numéro VIN"} className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-[#102A43] outline-none placeholder:text-[#A0AEC0]" />
                               </div>
                             )}
-                            <button type="button" onClick={() => setLandingEstimationPanel(null)} className="mt-3 w-full rounded-xl bg-[#D4AF37] py-2.5 text-xs font-black text-white">Valider le véhicule</button>
+                            <button type="button" onClick={() => setLandingEstimationPanel(null)} className="mt-2 min-h-11 w-full rounded-xl bg-[#087C91] py-2 text-xs font-bold text-white">Enregistrer les informations</button>
                           </div>
                         )}
 
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "location" ? null : "location")} className="flex w-full items-center gap-3 rounded-2xl border-2 border-[#CBD8E5] bg-white px-4 py-4 text-left">
-                          <MapPin size={27} className="shrink-0 text-[#08A8C1]" />
-                          <span className="min-w-0 flex-1"><span className="block text-base font-black text-[#102A43]">Ajouter ma localisation</span><span className="mt-0.5 block text-xs text-[#64748B]">Ville ou code postal</span></span>
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "location" ? null : "location")} aria-expanded={landingEstimationPanel === "location"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
+                          <MapPin size={21} className="shrink-0 text-[#08A8C1]" />
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Ajouter ma localisation</span><span className="block text-xs leading-tight text-[#64748B]">Ville ou code postal</span></span>
                           <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "location" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "location" && (
                           <div className="rounded-2xl border border-[#DCE6EE] bg-[#FAFCFD] p-3">
-                            <input value={landingEstimationLocation} onChange={(event) => setLandingEstimationLocation(event.target.value)} placeholder="Ex. Paris ou 75015" className="w-full rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none placeholder:text-[#A0AEC0]" />
+                            <label className="block text-xs font-bold text-[#34465D]">Pays d’intervention<select aria-label="Pays d’intervention" value={destinationCountry} onChange={e => setDestinationCountry(e.target.value)} className="my-1 w-full min-w-0 rounded-xl border border-[#CBD8E5] px-2 py-2 text-base font-normal"><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label><input value={landingEstimationLocation} onChange={(event) => setLandingEstimationLocation(event.target.value)} aria-label="Ville ou code postal" placeholder="Ville ou code postal" className="w-full rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5 text-sm text-[#102A43] outline-none placeholder:text-[#A0AEC0]" />
                             <button type="button" onClick={() => setLandingEstimationPanel(null)} className="mt-3 w-full rounded-xl bg-[#0BA6BD] py-2.5 text-xs font-black text-white">Valider la localisation</button>
                           </div>
                         )}
 
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "service" ? null : "service")} className="flex w-full items-center gap-3 rounded-2xl border-2 border-[#CBD8E5] bg-white px-4 py-4 text-left">
-                          <span className="text-2xl">🔧</span>
-                          <span className="min-w-0 flex-1"><span className="block text-base font-black text-[#102A43]">Choisissez votre prestation</span><span className="mt-0.5 block text-xs text-[#64748B]">Carrosserie et vitrage uniquement</span></span>
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "service" ? null : "service")} aria-expanded={landingEstimationPanel === "service"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
+                          <span aria-hidden="true" className="shrink-0 text-lg">🔧</span>
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Choisissez votre prestation</span><span className="block text-xs leading-tight text-[#64748B]">{selectedPrestationCount ? `${selectedPrestationCount} sélectionnée(s)` : "Carrosserie et vitrage · Choix multiples"}</span></span>
                           <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "service" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "service" && (
-                          <div className="rounded-2xl border border-[#DCE6EE] bg-[#FAFCFD] p-3">
-                            <div className="flex items-center gap-2 rounded-xl border border-[#DCE6EE] bg-white px-3 py-2"><Search size={17} className="text-[#08A8C1]" /><input value={landingEstimationSearch} onChange={(event) => setLandingEstimationSearch(event.target.value)} placeholder="Rechercher une prestation carrosserie…" className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[#A0AEC0]" /></div>
-                            <div className="mt-2 max-h-64 overflow-y-auto divide-y divide-[#DCE6EE]">
-                              {TRAVAUX_CARROSSERIE.filter((t) => !landingEstimationSearch.trim() || `${t.label} ${t.desc}`.toLowerCase().includes(landingEstimationSearch.toLowerCase())).map((t) => (
-                                <button key={t.id} type="button" onClick={() => { setLandingEstimationService(t.id); setLandingEstimationPanel(null); }} className={`flex w-full items-center justify-between gap-3 py-3 text-left ${landingEstimationService === t.id ? "text-[#0B6B8F]" : "text-[#102A43]"}`}><span><span className="block text-sm font-black">{t.label}</span><span className="block text-xs text-[#64748B]">{t.desc}</span></span><span className="text-[#F28C28]">⌄</span></button>
-                              ))}
-                            </div>
+                          <div className="min-w-0 rounded-xl border border-[#DCE6EE] bg-[#FAFCFD] p-1.5 sm:p-2">
+                            <PrestationsCarrosserie selections={selectedPrestations} onChange={setSelectedPrestations} description={descriptionLibre} onDescription={setDescriptionLibre} />
                           </div>
                         )}
                       </div>
-                      <p className="mt-4 text-center text-xs text-[#64748B]">{plaque || vin || (vehicule.marque.trim() && vehicule.modele.trim()) ? "Véhicule identifié" : "Véhicule à identifier"} · {landingEstimationLocation || "zone à renseigner"} · {landingEstimationService ? TRAVAUX_CARROSSERIE.find((t) => t.id === landingEstimationService)?.label : "prestation à choisir"}</p>
-                      <button type="button" disabled={!plaque.trim() && !vin.trim() && !(vehicule.marque.trim() && vehicule.modele.trim())} onClick={() => navigate(`/devis?estimation=1&service=carrosserie-esthetique&prestation=${encodeURIComponent(landingEstimationService)}&zone=${encodeURIComponent(landingEstimationLocation)}&marque=${encodeURIComponent(vehicule.marque)}&modele=${encodeURIComponent(vehicule.modele)}`)} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F8CFA5] py-3.5 text-sm font-black text-white shadow-sm transition hover:bg-[#F3B980] disabled:cursor-not-allowed disabled:opacity-50">Voir l’estimation <ArrowRight size={17} /></button>
+                      <p className="mt-2 text-center text-xs text-[#64748B]">{plaque || vin || (vehicule.marque.trim() && vehicule.modele.trim()) ? "Informations véhicule saisies" : "Véhicule à renseigner"} · {landingEstimationLocation || "zone à renseigner"} · {selectedPrestationCount} prestation(s)</p>
+                      <button type="button" disabled={!(landingIdentTab === "manuel" ? vehicule.marque.trim() && vehicule.modele.trim() : (landingIdentTab === "plaque" ? plaque : vin).trim()) || !landingEstimationLocation.trim() || !destinationCountry || !prestationsValides} onClick={() => { setPositionSearch(landingEstimationLocation.trim()); setRechercheVille(landingEstimationLocation.trim()); setIdentTab(landingIdentTab === "vin" ? "vin" : "plaque"); setIdentificationPanel(landingIdentTab === "manuel" ? "manual" : "vehicle"); setSaisieManuelle(landingIdentTab === "manuel"); setMode("flow"); setStep(landingIdentTab === "manuel" && vehicule.marque.trim() && vehicule.modele.trim() ? 5 : 1); }} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#087C91] px-3 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">Voir l’estimation <ArrowRight size={17} /></button>
                     </div>
                   )}
                 </div>
@@ -517,7 +583,7 @@ export default function CarrosserieGarage() {
         <div className="mx-auto mt-12 max-w-6xl px-4 md:px-8">
           <h2 className="mb-6 text-center text-xl font-extrabold text-[#111]">NOS SPÉCIALITÉS CARROSSERIE</h2>
           <div className="grid grid-cols-3 md:grid-cols-5 gap-3">
-            {TRAVAUX_CARROSSERIE.slice(0, 10).map((t) => (
+            {TRAVAUX_CARROSSERIE.map((t) => (
               <div key={t.id} className="text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#D4AF37]/10 text-xl">{t.icon}</div>
                 <h3 className="mt-2 text-xs font-bold text-[#111]">{t.label}</h3>
@@ -534,7 +600,7 @@ export default function CarrosserieGarage() {
             <div className="mt-5 text-center">
               <button
                 className="rounded-2xl bg-[#D4AF37] px-8 py-3.5 text-sm font-bold text-white shadow-lg transition hover:bg-[#C5A028]"
-                onClick={() => navigate("/devis?estimation=1&service=carrosserie-esthetique")}
+                onClick={() => { setLandingCard("estimation"); setLandingEstimationPanel("service"); window.scrollTo({top: 0, behavior: "smooth"}); }}
               >
                 Obtenir mon devis gratuit
               </button>
@@ -628,15 +694,15 @@ export default function CarrosserieGarage() {
 
             <div className="mt-6 space-y-3">
               <div className="overflow-hidden rounded-3xl border-2 border-[#CBD8E5] bg-white">
-                <button type="button" onClick={() => { setIdentificationPanel(identificationPanel === "vehicle" ? null : "vehicle"); setSaisieManuelle(false); }} className="flex w-full items-center gap-4 px-4 py-5 text-left sm:px-6">
+                <button type="button" onClick={() => { setIdentificationPanel(identificationPanel === "vehicle" ? null : "vehicle"); setSaisieManuelle(false); }} className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left sm:px-4">
                   <Search size={30} className="shrink-0 text-[#08A8C1]" />
-                  <span className="min-w-0 flex-1"><span className="block text-lg font-black text-[#102A43] sm:text-xl">Identifier mon véhicule</span><span className="mt-1 block text-sm text-[#64748B]">Plaque d’immatriculation ou numéro VIN</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#102A43] sm:text-base">Identifier mon véhicule</span><span className="block text-xs text-[#64748B]">Plaque d’immatriculation ou numéro VIN</span></span>
                   <ChevronDown size={24} className={`shrink-0 text-[#078BA3] transition-transform ${identificationPanel === "vehicle" ? "rotate-180" : ""}`} />
                 </button>
                 {identificationPanel === "vehicle" && (
                   <div className="border-t border-[#DCE6EE] px-4 pb-5 pt-4 sm:px-6">
                     <div className="flex border-b border-[#DCE6EE]">
-                      <button type="button" onClick={() => setIdentTab("plaque")} className={`flex-1 py-2.5 text-xs font-black text-center border-b-2 transition ${identTab === "plaque" ? "border-[#D4AF37] text-[#102A43]" : "border-transparent text-[#9CA3AF]"}`}>PLAQUE D’IMMATRICULATION</button>
+                      <button type="button" onClick={() => setIdentTab("plaque")} className={`flex-1 py-2.5 text-xs font-black text-center border-b-2 transition ${identTab === "plaque" ? "border-[#D4AF37] text-[#102A43]" : "border-transparent text-[#9CA3AF]"}`}>PLAQUE FRANÇAISE</button>
                       <button type="button" onClick={() => setIdentTab("vin")} className={`flex-1 py-2.5 text-xs font-black text-center border-b-2 transition ${identTab === "vin" ? "border-[#D4AF37] text-[#102A43]" : "border-transparent text-[#9CA3AF]"}`}>NUMÉRO VIN</button>
                     </div>
                     {identTab === "plaque" ? (
@@ -644,20 +710,21 @@ export default function CarrosserieGarage() {
                     ) : (
                       <input className="mt-4 w-full rounded-2xl border-2 border-[#DCE6EE] bg-white px-4 py-3 text-base font-bold text-[#102A43] outline-none placeholder:text-[#CBD2DC]" placeholder="Ex : VF1XXXXXXXXXX" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} maxLength={17} />
                     )}
-                    <button type="button" className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D4AF37] py-3.5 text-sm font-black text-white shadow-md transition hover:bg-[#C5A028] disabled:opacity-50" disabled={(!plaque.trim() && !vin.trim()) || plateLoading} onClick={identifierVehicule}><Search size={17} />{plateLoading ? "Recherche…" : "Identifier mon véhicule"}</button>
+                    <button type="button" className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#D4AF37] py-3.5 text-sm font-black text-white shadow-md transition hover:bg-[#C5A028] disabled:opacity-50" disabled={!(identTab === "plaque" ? plaque : vin).trim() || plateLoading} onClick={identifierVehicule}><Search size={17} />{plateLoading ? "Recherche…" : "Identifier mon véhicule"}</button>
+                    {lookupError && <p role="alert" className="mt-2 text-sm text-red-700">{lookupError}</p>}
                   </div>
                 )}
               </div>
 
               <div className="overflow-hidden rounded-3xl border-2 border-[#CBD8E5] bg-white">
-                <button type="button" onClick={() => { setIdentificationPanel(identificationPanel === "manual" ? null : "manual"); setSaisieManuelle(true); }} className="flex w-full items-center gap-4 px-4 py-5 text-left sm:px-6">
+                <button type="button" onClick={() => { setIdentificationPanel(identificationPanel === "manual" ? null : "manual"); setSaisieManuelle(true); }} className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-left sm:px-4">
                   <Wrench size={30} className="shrink-0 text-[#08A8C1]" />
-                  <span className="min-w-0 flex-1"><span className="block text-lg font-black text-[#102A43] sm:text-xl">Saisie manuelle</span><span className="mt-1 block text-sm text-[#64748B]">Compléter le véhicule et votre intervention</span></span>
+                  <span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#102A43] sm:text-base">Saisie manuelle</span><span className="block text-xs text-[#64748B]">Compléter le véhicule et votre intervention</span></span>
                   <ChevronDown size={24} className={`shrink-0 text-[#078BA3] transition-transform ${identificationPanel === "manual" ? "rotate-180" : ""}`} />
                 </button>
                 {identificationPanel === "manual" && (
                   <div className="border-t border-[#DCE6EE] px-4 pb-5 pt-4 sm:px-6">
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-2 [&>input]:min-w-0">
                       <input className="rounded-xl border border-[#DCE6EE] px-3 py-2.5 text-sm" placeholder="Marque *" value={vehicule.marque} onChange={(e) => setVehicule({ ...vehicule, marque: e.target.value })} />
                       <input className="rounded-xl border border-[#DCE6EE] px-3 py-2.5 text-sm" placeholder="Modèle *" value={vehicule.modele} onChange={(e) => setVehicule({ ...vehicule, modele: e.target.value })} />
                       <input className="rounded-xl border border-[#DCE6EE] px-3 py-2.5 text-sm" placeholder="Année" inputMode="numeric" value={vehicule.annee} onChange={(e) => setVehicule({ ...vehicule, annee: e.target.value })} />
@@ -672,7 +739,7 @@ export default function CarrosserieGarage() {
             <div className="mt-6 flex items-center justify-between gap-3">
               <button type="button" onClick={() => setMode("landing")} className="rounded-2xl border-2 border-[#CBD8E5] bg-white px-5 py-3 text-sm font-black text-[#34465D] hover:bg-[#F7FAFC]"><ArrowLeft size={16} className="mr-1 inline" /> Garages</button>
               <button type="button" onClick={() => {
-                if (plaque.trim() || vin.trim()) identifierVehicule();
+                if (identificationPanel !== "manual" && (identTab === "plaque" ? plaque : vin).trim()) identifierVehicule();
                 else if (vehicule.marque.trim() && vehicule.modele.trim()) setStep(3);
                 else setIdentificationPanel("vehicle");
               }} className="rounded-2xl bg-[#111111] px-6 py-3 text-sm font-black text-white shadow-md hover:bg-[#252525]">Suivant <ArrowRight size={16} className="ml-1 inline" /></button>
@@ -683,7 +750,7 @@ export default function CarrosserieGarage() {
 
       {/* ÉTAPE 3 — ESTIMATION CARROSSERIE SÉPARÉE */}
       {step === 3 && (
-        <div className="mx-auto mt-6 max-w-4xl px-4">
+        <div className="mx-auto mt-4 max-w-4xl px-2 sm:px-4">
           <div className="text-center">
             <p className="text-xs font-black uppercase tracking-[0.22em] text-[#0B9DB5]">Estimation carrosserie</p>
             <h1 className="mt-2 text-2xl font-black text-[#102A43] sm:text-3xl">Choisissez votre prestation</h1>
@@ -696,48 +763,11 @@ export default function CarrosserieGarage() {
             </div>
           )}
 
-          <div className="mt-6 rounded-3xl border-2 border-[#0BA6BD] bg-white p-4 shadow-[0_12px_32px_rgba(11,166,189,0.12)] sm:p-6">
-            <div className="flex items-center gap-3 border-b border-[#DCE6EE] pb-4"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#EAF8FA] text-2xl">🔧</span><div><h2 className="text-lg font-black text-[#102A43]">Choisissez votre prestation</h2><p className="text-xs text-[#64748B]">Sélection multiple possible</p></div></div>
-            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-[#DCE6EE] bg-[#F8FBFC] px-4 py-3"><Search size={20} className="text-[#0BA6BD]" /><input value={carrosserieSearch} onChange={(e) => setCarrosserieSearch(e.target.value)} className="w-full bg-transparent text-sm text-[#102A43] outline-none placeholder:text-[#94A3B8]" placeholder="Rechercher : aile, pare-chocs, peinture, vitrage…" /></div>
-            <div className="mt-4 grid grid-cols-2 gap-2"><button type="button" onClick={() => setCarrosserieCategory("carrosserie")} className={`rounded-xl px-3 py-3 text-sm font-black transition ${carrosserieCategory === "carrosserie" ? "bg-[#0BA6BD] text-white" : "bg-[#F5F8FA] text-[#64748B]"}`}>Carrosserie & esthétique</button><button type="button" onClick={() => setCarrosserieCategory("vitrage")} className={`rounded-xl px-3 py-3 text-sm font-black transition ${carrosserieCategory === "vitrage" ? "bg-[#0BA6BD] text-white" : "bg-[#F5F8FA] text-[#64748B]"}`}>Vision & vitrage</button></div>
-            <div className="mt-4 divide-y divide-[#DCE6EE]">
-              {visiblePrestationGroups.map((group) => {
-                const groupExpanded = expandedPrestationGroups.includes(group.id);
-                return (
-                  <div key={group.id} className="py-1">
-                    <button type="button" onClick={() => setExpandedPrestationGroups((prev) => prev.includes(group.id) ? prev.filter((id) => id !== group.id) : [...prev, group.id])} className="flex w-full items-center gap-3 px-2 py-4 text-left">
-                      <span className="min-w-0 flex-1"><span className="block text-base font-black text-[#2F3640]">{group.label}</span><span className="mt-0.5 block text-xs text-[#64748B]">{group.desc}</span></span>
-                      <ChevronDown size={21} className={`shrink-0 text-[#F28C28] transition-transform ${groupExpanded ? "rotate-180" : ""}`} />
-                    </button>
-                    {groupExpanded && <div className="mb-2 rounded-2xl bg-[#F8FBFC] px-3">
-                      {group.travaux.map((t) => {
-                        const expanded = expandedTravauxIds.includes(t.id);
-                        const checked = selectedTravauxIds.includes(t.id);
-                        return (
-                          <div key={t.id} className="border-b border-[#DCE6EE] py-1 last:border-b-0">
-                            <button type="button" onClick={() => { setExpandedTravauxIds((prev) => prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]); setSelectedTravauxId(t.id); }} className="flex w-full items-center gap-3 py-3 text-left">
-                              <span className="min-w-0 flex-1"><span className="block text-sm font-extrabold text-[#34465D]">{t.label}</span><span className="mt-0.5 block text-xs text-[#64748B]">{t.desc}</span></span>
-                              <input type="checkbox" checked={checked} onChange={() => { setSelectedTravauxId(t.id); setSelectedTravauxIds((prev) => prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id]); if (checked) setSelectedPrestations((prev) => { const next = { ...prev }; delete next[t.id]; return next; }); }} onClick={(event) => event.stopPropagation()} className="h-5 w-5 shrink-0 accent-[#0BA6BD]" aria-label={`Sélectionner ${t.label}`} />
-                              <ChevronDown size={19} className={`shrink-0 text-[#F28C28] transition-transform ${expanded ? "rotate-180" : ""}`} />
-                            </button>
-                            {expanded && <div className="mb-3 rounded-xl bg-white px-3">
-                              {t.subTypes.map((st) => {
-                                const selected = selectedPrestations[t.id]?.includes(st.label) ?? false;
-                                return <label key={st.label} className="flex cursor-pointer items-center justify-between gap-3 border-b border-[#E6EEF2] py-3 last:border-b-0"><span className="text-sm text-[#34465D]">{st.label}</span><input type="checkbox" checked={selected} onChange={() => { setSelectedSubType(st.label); setSelectedPrestations((prev) => { const current = prev[t.id] ?? []; const next = current.includes(st.label) ? current.filter((label) => label !== st.label) : [...current, st.label]; return { ...prev, [t.id]: next }; }); setSelectedTravauxIds((prev) => prev.includes(t.id) ? prev : [...prev, t.id]); setSelectedTravauxId(t.id); }} className="h-5 w-5 shrink-0 accent-[#0BA6BD]" /></label>;
-                              })}
-                            </div>}
-                          </div>
-                        );
-                      })}
-                    </div>}
-                  </div>
-                );
-              })}
-              {visibleTravaux.length === 0 && <p className="py-6 text-center text-sm text-[#64748B]">Aucune prestation ne correspond à votre recherche.</p>}
-            </div>
+          <div className="mt-4 min-w-0 rounded-2xl border border-[#CBD8E5] bg-white p-2 sm:p-3">
+            <PrestationsCarrosserie selections={selectedPrestations} onChange={setSelectedPrestations} description={descriptionLibre} onDescription={setDescriptionLibre} />
           </div>
 
-          <div className="mt-5 flex gap-3"><button onClick={() => setStep(2)} className="rounded-xl border border-[#D1D5DB] px-5 py-3 text-sm font-medium text-[#374151]"><ArrowLeft size={14} /></button><button onClick={() => setStep(4)} disabled={selectedPrestationCount === 0} className="flex-1 rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white shadow-md disabled:opacity-50">Continuer vers les photos <ArrowRight size={14} className="ml-1 inline" /></button></div>
+          <div className="mt-5 flex gap-3"><button onClick={() => setStep(2)} className="rounded-xl border border-[#D1D5DB] px-5 py-3 text-sm font-medium text-[#374151]"><ArrowLeft size={14} /></button><button onClick={() => setStep(4)} disabled={!prestationsValides} className="flex-1 rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white shadow-md disabled:opacity-50">Continuer vers les photos <ArrowRight size={14} className="ml-1 inline" /></button></div>
         </div>
       )}
 
@@ -815,7 +845,7 @@ export default function CarrosserieGarage() {
       )}
 
       {/* ÉTAPE 5 — DEVIS / ESTIMATION */}
-      {step === 5 && selectedTravaux && (
+      {step === 5 && prestationsValides && (
         <div className="max-w-4xl mx-auto px-4 mt-6 space-y-6">
           <h1 className="text-2xl font-black text-[#111] text-center">ESTIMATION <span className="text-[#D4AF37]">CARROSSERIE</span></h1>
 
@@ -829,20 +859,11 @@ export default function CarrosserieGarage() {
                 </div>
               </div>
             )}
-            <div className="mt-4 flex items-center gap-2">
-              <span className="text-xl">{selectedTravaux.icon}</span>
-              <div>
-                <p className="text-sm font-bold text-[#111]">{selectedTravaux.label}</p>
-                <p className="text-xs text-[#6B7280]">{selectedSubType}</p>
-              </div>
-            </div>
-
-            <div className="mt-4 text-center rounded-xl bg-[#FFFBEB] border-2 border-[#D4AF37] p-5">
-              <p className="text-xs text-[#6B7280]">Estimation carrosserie</p>
-              <p className="text-2xl font-black text-[#D4AF37]">{selectedTravaux.prixMin} € – {selectedTravaux.prixMax} € <span className="text-sm font-normal text-[#6B7280]">TTC</span></p>
-              <p className="text-xs text-[#6B7280] mt-1">
-                Durée estimée : {Math.floor((selectedTravaux.subTypes.find((s) => s.label === selectedSubType)?.dureeMin || 60) / 60)}h{((selectedTravaux.subTypes.find((s) => s.label === selectedSubType)?.dureeMin || 60) % 60).toString().padStart(2, "0")} à {Math.floor((selectedTravaux.subTypes.find((s) => s.label === selectedSubType)?.dureeMax || 120) / 60)}h{((selectedTravaux.subTypes.find((s) => s.label === selectedSubType)?.dureeMax || 120) % 60).toString().padStart(2, "0")}
-              </p>
+            <div className="mt-3"><RecapPrestations selections={selectedPrestations} /></div>
+            <div className="mt-3 rounded-xl border border-[#DCE6EE] bg-[#F3F8FA] p-3 text-sm text-[#34465D]">
+              <strong>Chiffrage à confirmer par un carrossier</strong><p className="mt-1 text-xs">Aucun total ni durée personnalisée ne sont calculés sans examen des dommages, modèle, disponibilité des pièces et destination.</p>
+              {descriptionLibre.trim() && <p className="mt-1 break-words text-xs">{descriptionLibre}</p>}
+              <button onClick={() => setStep(3)} className="mt-2 min-h-11 rounded-lg border border-[#CBD8E5] bg-white px-3 text-xs font-bold">Modifier les prestations / ajouter des photos</button>
             </div>
 
             {photosAvant.length > 0 && (
@@ -865,7 +886,7 @@ export default function CarrosserieGarage() {
           </div>
 
           <p className="text-[10px] text-[#9CA3AF] text-center flex items-center justify-center gap-1">
-            <Info size={10} /> Le prix final peut varier selon le carrossier et l'étendue réelle des dégâts.
+            <Info size={10} /> Le devis définitif dépend de l’atelier et de l’étendue réelle des dégâts.
           </p>
 
           <div className="flex gap-3">
@@ -882,10 +903,11 @@ export default function CarrosserieGarage() {
         <div className="max-w-4xl mx-auto px-4 mt-6">
           <h1 className="text-2xl font-black text-[#111] text-center">TROUVEZ UN <span className="text-[#D4AF37]">CARROSSIER</span></h1>
 
-          <div className="mt-4 flex gap-2">
-            <div className="flex-1 flex items-center gap-2 rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5">
+          <label className="mt-3 block text-xs font-bold text-[#34465D]">Pays d’intervention<select aria-label="Pays d’intervention" value={destinationCountry} onChange={e => { setDestinationCountry(e.target.value); setSelectedCarrossierId(null); }} className="mt-1 w-full min-w-0 rounded-xl border border-[#CBD8E5] px-3 py-2 text-base font-normal"><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <div className="mt-2 flex gap-2">
+            <div className="min-w-0 flex-1 flex items-center gap-2 rounded-xl border border-[#DCE6EE] bg-white px-3 py-2.5">
               <MapPin size={16} className="text-[#9CA3AF]" />
-              <input className="flex-1 text-sm text-[#111] outline-none placeholder:text-[#D1D5DB]" placeholder="Votre ville" value={positionSearch} onChange={(e) => setPositionSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && setRechercheVille(positionSearch)} />
+              <input className="min-w-0 flex-1 text-base text-[#111] outline-none placeholder:text-[#D1D5DB]" placeholder="Votre ville" value={positionSearch} onChange={(e) => setPositionSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && setRechercheVille(positionSearch)} />
             </div>
             <button className="rounded-xl bg-gradient-to-br from-[#102A43] via-[#123E56] to-[#0B6B8F] px-4 py-2.5 text-sm font-bold text-white" onClick={() => setRechercheVille(positionSearch)}>Rechercher</button>
           </div>
@@ -921,8 +943,8 @@ export default function CarrosserieGarage() {
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-4 gap-2">
-                  <button className="rounded-lg bg-[#D4AF37] py-2 text-[10px] font-bold text-white" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Devis</button>
-                  <button className="rounded-lg bg-gradient-to-br from-[#102A43] via-[#123E56] to-[#0B6B8F] py-2 text-[10px] font-bold text-white" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Réserver</button>
+                  <button disabled={!destinationCountry} className="rounded-lg bg-[#D4AF37] py-2 text-[10px] font-bold text-white disabled:opacity-40" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Devis</button>
+                  <button disabled={!destinationCountry} className="rounded-lg bg-gradient-to-br from-[#102A43] via-[#123E56] to-[#0B6B8F] py-2 text-[10px] font-bold text-white disabled:opacity-40" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Réserver</button>
                   {c.phone && <a href={`tel:${c.phone}`} className="rounded-lg border border-[#DCE6EE] py-2 text-[10px] font-semibold text-[#111] text-center" onClick={(e) => e.stopPropagation()}>Appeler</a>}
                   <button className="rounded-lg border border-[#DCE6EE] py-2 text-[10px] font-semibold text-[#111]" onClick={(e) => { e.stopPropagation(); navigate("/messages"); }}>Message</button>
                 </div>
@@ -942,13 +964,7 @@ export default function CarrosserieGarage() {
             <div className="rounded-2xl bg-white/95 border border-[#DCE6EE] shadow-[0_8px_24px_rgba(16,42,67,0.06)] p-5 shadow-sm">
               <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider mb-3">Résumé</h3>
               {vehicule.marque && <p className="text-sm font-extrabold text-[#111]">{vehicule.marque} {vehicule.modele} — {vehicule.annee}</p>}
-              {selectedTravaux && (
-                <div className="mt-2">
-                  <p className="text-sm font-bold text-[#111]">{selectedTravaux.icon} {selectedTravaux.label}</p>
-                  <p className="text-xs text-[#6B7280]">{selectedSubType}</p>
-                  <p className="mt-1 text-lg font-black text-[#D4AF37]">{selectedTravaux.prixMin} – {selectedTravaux.prixMax} € TTC</p>
-                </div>
-              )}
+              <div className="mt-2"><RecapPrestations selections={selectedPrestations} /></div>
               {photosAvant.length > 0 && (
                 <div className="mt-3 flex gap-1.5 overflow-x-auto">
                   {photosAvant.map((p, i) => <img key={i} src={p} alt="" className="h-12 w-12 rounded-lg object-cover border border-[#DCE6EE] shrink-0" />)}
@@ -969,7 +985,7 @@ export default function CarrosserieGarage() {
               )}
 
               <div className="rounded-2xl bg-white/95 border border-[#DCE6EE] shadow-[0_8px_24px_rgba(16,42,67,0.06)] p-5 shadow-sm">
-                <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider mb-3">Rendez-vous</h3>
+                <h3 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider mb-3">Créneau souhaité · à confirmer</h3>
                 <div className="grid grid-cols-4 gap-1.5 mb-3">
                   {availableDates.slice(0, 8).map((d) => {
                     const date = new Date(d);
@@ -992,7 +1008,7 @@ export default function CarrosserieGarage() {
 
           <div className="flex gap-3">
             <button onClick={() => setStep(6)} className="rounded-xl border border-[#D1D5DB] px-6 py-3 text-sm font-medium text-[#374151] flex items-center gap-2 hover:bg-[#EAF4F6]"><ArrowLeft size={14} /> Retour</button>
-            <button onClick={submit} disabled={create.isPending || !selectedDate || !selectedCreneau} className="flex-1 rounded-xl bg-[#D4AF37] py-3.5 text-sm font-bold text-white shadow-lg hover:bg-[#C5A028] disabled:opacity-50 flex items-center justify-center gap-2 transition">
+            <button onClick={submit} disabled={create.isPending || !selectedDate || !selectedCreneau || !prestationsValides || !destinationCountry} className="flex-1 rounded-xl bg-[#D4AF37] py-3.5 text-sm font-bold text-white shadow-lg hover:bg-[#C5A028] disabled:opacity-50 flex items-center justify-center gap-2 transition">
               {create.isPending ? "Envoi..." : "Confirmer ma demande"} <CheckCircle size={16} />
             </button>
           </div>
@@ -1005,7 +1021,7 @@ export default function CarrosserieGarage() {
         <div className="max-w-md mx-auto px-4 mt-16 text-center">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100"><CheckCircle size={40} className="text-green-500" /></div>
           <h1 className="mt-6 text-2xl font-black text-[#111]">Demande envoyée !</h1>
-          <p className="mt-2 text-sm text-[#6B7280]">Votre demande de devis carrosserie a été transmise{selectedCarrossier ? ` à ${selectedCarrossier.name}` : ""}.</p>
+          <p className="mt-2 text-sm text-[#6B7280]">Votre demande de devis carrosserie a été enregistrée. Le choix de l’atelier et le créneau souhaité restent à confirmer.</p>
           <div className="mt-6 space-y-3">
             <button onClick={() => navigate("/compte")} className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white">Suivre ma demande</button>
             <button onClick={() => { setMode("landing"); setStep(1); }} className="w-full rounded-xl border border-[#DCE6EE] py-3 text-sm font-semibold text-[#111]">Nouvelle demande</button>
