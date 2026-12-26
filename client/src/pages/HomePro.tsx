@@ -11,8 +11,6 @@ import { useDomain } from "../lib/domain";
 import HeaderPro from "../components/HeaderPro";
 import FooterPro from "../components/FooterPro";
 import MetaSEO from "../components/MetaSEO";
-import PortailPro from "./pro/PortailPro";
-import { groups } from "./pro/proDirectory";
 import Offer from "./pro/ProOffer";
 import "./HomePro.css";
 
@@ -22,6 +20,14 @@ const paths = {
   atelier:"/b2b?metier=atelier", vente:"/b2b?metier=vente", transport:"/b2b?metier=transport",
   partenaires:"/b2b?metier=partenaires", pieces:partner+"?profil=pieces-automobiles", import:"/import-africa"
 };
+const entries = [
+ ["vente","Publier mes véhicules","Préparer une annonce et gérer mon stock."],
+ ["atelier","Organiser mon atelier","Du premier rendez-vous à la facture."],
+ ["transport","Proposer mes services de transport","Définir mes trajets et mes capacités."],
+ ["pieces","Ouvrir ma boutique de pièces","Présenter mon activité de vendeur de pièces."],
+ ["import","Importer des véhicules","Choisir le transport et préparer le dossier."],
+ ["partenaires","Rejoindre le réseau de partenaires","Découvrir les conditions et les justificatifs."]
+] as const;
 function Jump({to,children,kind=""}:{to:string;children:ReactNode;kind?:string}){
  const {follow}=useServiceNavigation("/b2b");
  return <a className={kind} href={to} onClick={e=>follow(e,to)}>{children}</a>
@@ -42,73 +48,23 @@ function Listings(){
  if(!data?.items.length)return null;
  return <section className="bpWrap"><h2>Annonces pro</h2><div className="bpStrip">{data.items.map((a:any)=><Jump key={a.id} to={getAnnonceUrl(a.id,a.categorieAnnonce,a.vendeurType)}>{a.photoPrincipale&&<img loading="lazy" src={a.photoPrincipale} alt=""/>}<b>{a.titre}</b>{a.prix?format(Number(a.prix)):"Prix sur demande"}</Jump>)}</div><Jump kind="bpLine" to="/acheter?categorie=professionnelle">Voir toutes les annonces pro →</Jump></section>
 }
-function Rental(){
- const {user}=useAuth();
- const pro=["pro","garage","society","admin","super_admin","employee"].includes(user?.role??"");
- return <><Hero id="interieur" label="Location professionnelle" title="Proposez vos véhicules à la location" desc="Préparez vos offres pour les particuliers et les entreprises."/>
- <section className="bpWrap"><h2>Publier une offre de location</h2>
- <p>Choisissez le véhicule, ajoutez des photos, précisez le lieu de retrait et vos tarifs à la journée, à la semaine ou au mois. Indiquez les conditions de mise à disposition dans l’annonce.</p>
- {(!user||pro)&&<Jump kind="bpGold" to={user?"/vendre?depot=1&famille=auto&type=location":"/connexion?next=%2Fb2b%3Fmetier%3Dlocation"}>{user?"Publier en location":"Me connecter pour publier"} →</Jump>}
- {!pro&&<><p>La publication est réservée aux comptes professionnels.</p><Jump kind="bpLine" to="/pro/demarrer">Choisir mon offre pro →</Jump></>}
- <Jump kind="bpLine" to={partner+"?profil=location-mobilite"}>Inscrire mon agence de location →</Jump>
- <h2>Gérer mes locations</h2><Jump kind="bpLine" to="/louer/calendrier">Consulter le calendrier →</Jump><Jump kind="bpLine" to="/louer/tableau-bord-loueur">Accéder au tableau de bord loueur →</Jump>
- <h2>Besoin d’un véhicule ?</h2><Jump kind="bpGold" to="/louer">Rechercher une location →</Jump></section></>
-}
-function Explorer(){
- const [term,set]=useState("");
- const clean=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
- const list=Object.entries(groups).map(([name,items])=>({name,items:items.filter(([t])=>clean(name+" "+t).includes(clean(term)))})).filter(x=>x.items.length);
- return <section id="services" className="bpWrap"><small>Outils professionnels</small><h2>Vos services B2B</h2>
- <p>Explorez les outils de votre métier avant de créer un compte.</p>
- <Jump kind="bpFeature" to={paths.atelier}><b>Atelier Pro</b><span>Du devis à la remise des clés</span><strong>Découvrir l’atelier →</strong></Jump>
- <div className="bpCards">{([
- ["vente","Vente automobile","Publier et gérer",paths.vente],["auto","Achat","Trouver un véhicule","/acheter"],
- ["interieur","Mettre en location","Proposer mes véhicules","/b2b?metier=location"],["fourgon","Louer un véhicule","Explorer les offres","/louer"],
- ["transport","Transport","Proposer mes trajets",paths.transport],["pieces","Pièces neuves","Ouvrir ma boutique",paths.pieces],
- ["controle","Contrôle technique","Inscrire mon centre",partner+"?profil=controle"],["import","Import Afrique","Transport et suivi",paths.import]
- ] as const).map(([photo,name,desc,url])=><Jump key={name} to={url} kind="bpCard"><img loading="lazy" alt="" src={photos(photo)}/><b>{name}</b><span>{desc} ›</span></Jump>)}</div>
- <h3>Tous les services pro</h3><p>Recherchez une tâche ou ouvrez une rubrique. Les démarches et les documents demandés varient selon le pays.</p>
- <input type="search" aria-label="Rechercher un service" placeholder="Garage, cession, comptabilité…" value={term} onChange={e=>set(e.target.value)}/>
- {list.map(({name,items})=><details key={name+!!term} open={!!term||undefined}><summary>{name}<Plus size={19}/></summary><div className="bpGrid">{items.map(([t,url])=><Jump kind="bpTool" key={url} to={url}><span>{t}</span><ChevronRight size={17}/></Jump>)}</div></details>)}
- {!list.length&&<p role="status">Aucun résultat. Essayez un autre mot ou <Jump to="/aide">consultez l’aide →</Jump></p>}
- <Jump kind="bpGold" to="/pro/demarrer">Choisir mes services et souscrire →</Jump>
- <Jump kind="bpLine" to={paths.partenaires}>Rejoindre le réseau de partenaires →</Jump></section>
-}
-function Assistant(){
- return <><div className="bpAi"><section className="bpWrap"><small>Assistant IA</small><h2>Al-Houdoud M</h2><p>Décrivez votre tâche avec vos mots. Votre assistant vous aide à rédiger, comparer et organiser votre travail.</p>
- <img loading="lazy" alt="" src={photos("assistant")}/>
- {[[FileText,"Rédiger une annonce","annonce"],[Calculator,"Expliquer un devis à un client","devis"],[MapPin,"Préparer un trajet","trajet"]].map(([Icon,t,k]:any)=><Jump key={k} kind="bpPrompt" to={"/intelligences?tache="+k}><Icon size={20}/><b>{t}</b><ArrowRight size={18}/></Jump>)}
- <Jump kind="bpGold" to="/intelligences">Parler à Al-Houdoud M →</Jump></section></div>
- <section className="bpWrap bpDemo"><small>Exemple en atelier</small><p>Préviens le client que sa voiture est prête.</p><p>Bonjour, votre véhicule est prêt. À quelle heure souhaitez-vous passer le récupérer ?</p><em>Relisez le message avant de l’envoyer.</em></section></>
-}
-
 function Directory(){
  const {user}=useAuth();
  return <>
- <div className="bpCover"><img src={photos("accueil")} alt=""/><section className="bpWrap"><small>Portail professionnel</small><h1>Quel est<br/> votre métier ?</h1>
- <p>Choisissez votre activité et votre pays pour découvrir les outils disponibles. Gérez vos rendez-vous, publiez vos véhicules ou préparez vos transports.</p>
- <a className="bpGold" href="#metiers">Choisir mon métier ↓</a><a href="#services">Explorer les services</a>
- <div>Portail international · Services et tarifs selon le pays</div></section></div>
- <section className="bpWrap" id="metiers"><PortailPro embedded/></section>
- <div className="bpTint"><Explorer/></div>
+ <Hero id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>
+ <section className="bpWrap" id="metiers"><small>Accès métiers</small><h2>Que souhaitez-vous faire ?</h2><p>Explorez chaque service avant de vous inscrire.</p>
+ <div className="bpGrid">{entries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
+ </section>
+ <div className="bpTint"><section className="bpWrap"><small>Outils professionnels</small><h2>Les services B2B</h2><div className="bpGrid">
+ {([[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",user?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
+ </div><h3>En préparation</h3><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/></section></div>
  <section className="bpWrap bpSplit"><img loading="lazy" src={photos("port")} alt="Terminal de transport automobile"/><div><small>Réseau international</small><h2>Investisseurs et partenaires</h2><p>Découvrez les conditions de candidature selon votre activité et votre pays.</p><Jump kind="bpLine" to="/investissement/devenir-investisseur">Devenir investisseur →</Jump><Jump kind="bpLine" to={paths.partenaires}>Découvrir les partenariats →</Jump></div></section>
  <Listings/>
  <div id="offres"><Hero id="offres" label="Abonnements pro" title="Une offre à votre mesure" desc="Comparez les services et les tarifs avant de créer un compte."/></div>
  <Offer/>
- <Assistant/>
- <section className="bpWrap" id="guide"><small>Guide du portail international</small><h2>Comment démarrer ?</h2>
- <p><b>1. Choisissez votre pays et votre métier.</b> Vous pouvez commencer par l’un ou l’autre. Vérifiez la disponibilité locale de votre activité.</p>
- <p><b>2. Sélectionnez vos services.</b> Examinez les modules inclus et les options. Consultez le détail des prix et la devise dans « Mon offre ».</p>
- <p><b>3. Préparez votre dossier.</b> Consultez les justificatifs demandés puis connectez-vous pour poursuivre la souscription.</p>
- <a className="bpGold" href="#metiers">Composer mon offre ↑</a>
- <h3>En préparation</h3><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/>
- <h2>Questions fréquentes des pros</h2>
- <FAQ rows={[
- ["Comment référencer un garage ou un centre de contrôle technique ?","Dans le réseau de partenaires, choisissez votre activité. Renseignez l’établissement, ses coordonnées et sa zone d’intervention. L’inscription au réseau et l’abonnement aux outils sont deux démarches distinctes."],
- ["Puis-je louer mes véhicules aux particuliers ?","Ouvrez « Mettre en location » avec votre compte professionnel. Décrivez le véhicule, ses tarifs et les conditions applicables à vos clients."],
- ["Où suivre mes démarches administratives ?","Ouvrez « Démarches administratives », puis « Mes dossiers professionnels ». Connectez-vous pour retrouver les demandes de votre entreprise."],
- ["Mon pays n’apparaît pas. Que faire ?","Seuls les pays proposés par le portail sont sélectionnables. Contactez un conseiller en précisant le pays et votre métier avant de souscrire."],
-["Que puis-je voir sans compte ?","Explorez les métiers et comparez les offres. Connectez-vous pour publier une annonce ou consulter vos dossiers."],["Quels justificatifs préparer ?","Sélectionnez votre pays et votre métier. La liste dépend de votre activité et des conditions locales."],["Comment changer de formule ?","Consultez les abonnements et vérifiez les conditions de votre offre actuelle avant tout changement."],["Puis-je exercer plusieurs métiers ?","Comparez les services pour chaque activité. Vérifiez avec un conseiller les autorisations nécessaires pour les réunir sur votre compte."]]}/>
+ <section className="bpWrap"><small>Aide au choix</small><h2>Questions fréquentes</h2>
+ <FAQ rows={[["Que puis-je voir sans compte ?","Explorez les métiers et comparez les offres. Connectez-vous pour publier une annonce ou consulter vos dossiers."],["Quels justificatifs préparer ?","Sélectionnez votre pays et votre métier. La liste dépend de votre activité et des conditions locales."],["Comment changer de formule ?","Consultez les abonnements et vérifiez les conditions de votre offre actuelle avant tout changement."],["Puis-je exercer plusieurs métiers ?","Comparez les services pour chaque activité. Vérifiez avec un conseiller les autorisations nécessaires pour les réunir sur votre compte."]]}/>
  <Jump kind="bpLine" to="/aide"><Headphones/>Contacter un conseiller →</Jump></section>
  <div className="bpPort"><h2>Votre espace professionnel</h2><Account to={user?"/espace-pro":"/connexion?tab=register&next=%2Fpro%2Fdemarrer"} label={user?"Ouvrir mon espace":"Créer mon compte pro"} login="/espace-pro"/></div></>
 }
@@ -173,10 +129,9 @@ export default function HomePro(){
  const domain=useDomain();
  const [params]=useSearchParams();
  const {hash,key,pathname}=useLocation();
- const rental=params.get("metier")==="location";
  const id=getB2BMetier(params.get("metier"));
- const [Page,title]:[typeof Directory,string]=rental?[Rental,"Location pro"]:id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
+ const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
- return <div className="bpSite"><MetaSEO title={rental?"Mettre mes véhicules en location | MKA.P-MS Pro":id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={rental?"Présentez vos véhicules aux particuliers et aux entreprises et gérez le calendrier de votre agence.":id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/><HeaderPro/>
- <main className="bp">{title&&<Jump kind="bpBack" to="/b2b#services">← Tous les services</Jump>}<Page/></main><FooterPro/></div>
+ return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/><HeaderPro/>
+ <main className="bp">{title&&<Jump kind="bpBack" to="/b2b#metiers">← Tous les métiers</Jump>}<Page/></main><FooterPro/></div>
 }
