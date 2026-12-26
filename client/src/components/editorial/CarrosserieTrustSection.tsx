@@ -32,7 +32,7 @@ export default function CarrosserieTrustSection() {
           { question: "Un impact sur le pare-brise peut-il être réparé sans le remplacer ?", answer: "Souvent oui pour un impact de petite taille, hors du champ de vision direct du conducteur : le carrossier évalue cette possibilité à partir des photos transmises." },
           { question: "Le recalibrage ADAS est-il systématique ?", answer: "Il dépend de l'équipement du véhicule : seuls les véhicules équipés d'une caméra sur le pare-brise sont concernés. Le carrossier le confirme lors du devis." },
           { question: "Le véhicule de courtoisie est-il automatique ?", answer: "Non : sa disponibilité dépend du carrossier choisi et doit être confirmée avant la réservation, pas supposée acquise." },
-          { question: "Que se passe-t-il si l'assurance refuse la prise en charge ?", answer: "Le devis reste valable : le montant à votre charge est alors celui indiqué dans l'estimation, sans supplément caché après coup." },
+          { question: "Que se passe-t-il si l'assurance refuse la prise en charge ?", answer: "Demandez au carrossier de confirmer un devis écrit et votre reste à charge avant d’accepter les travaux. L’estimation ne constitue pas un engagement de prix et l’assureur confirme ses propres conditions." },
         ]}
       />
     </EditorialPageEnd>

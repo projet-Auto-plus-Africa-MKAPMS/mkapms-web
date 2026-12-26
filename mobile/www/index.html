@@ -70,7 +70,7 @@
     </style>
   </head>
   <body>
-    <main>
+    <main data-mkapms-resume-url="https://www.mkapms.fr/">
       <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="MKA.P-MS">
         <circle cx="66" cy="66" r="62" fill="#0b0b0f" stroke="#ffd700" stroke-width="4" />
         <text x="66" y="80" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="40" font-weight="700" fill="#ffd700">M</text>
@@ -84,10 +84,11 @@
     </main>
     <script>
       // Revient à l'écran qui n'a pas pu se charger (il est dans l'historique de
-      // la WebView) ; à défaut, à l'accueil de la plateforme.
+      // la WebView) ; à défaut, à la page d’entrée du paquet installé.
+      // Cette URL est configurée au moment de cap sync depuis variants.json.
       function reessayer() {
         if (history.length > 1) history.back();
-        else location.replace("https://www.mkapms.fr/");
+        else location.replace(document.querySelector("[data-mkapms-resume-url]").dataset.mkapmsResumeUrl);
       }
       document.getElementById("retry").addEventListener("click", reessayer);
       window.addEventListener("online", reessayer);

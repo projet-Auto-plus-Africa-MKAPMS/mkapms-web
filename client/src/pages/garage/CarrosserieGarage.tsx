@@ -12,6 +12,7 @@ import { useCurrency } from "../../lib/currency";
 import { WORLD_COUNTRIES } from "@shared/countries";
 import FileUpload from "../../components/FileUpload";
 import CarrosserieTrustSection from "../../components/editorial/CarrosserieTrustSection";
+import GarageServiceGuide from "../../components/editorial/GarageServiceGuide";
 
 /* ═══════════════════════════════════════════════════════════
    TYPES DE TRAVAUX CARROSSERIE — Liste exhaustive
@@ -609,6 +610,7 @@ export default function CarrosserieGarage() {
         </div>
 
         <CarrosserieTrustSection />
+        <GarageServiceGuide mode="body" />
       </div>
     );
   }
@@ -1028,6 +1030,7 @@ export default function CarrosserieGarage() {
           </div>
         </div>
       )}
+      <GarageServiceGuide mode="body" />
     </div>
   );
 }

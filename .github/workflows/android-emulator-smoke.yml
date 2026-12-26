@@ -1,0 +1,128 @@
+name: Android — smoke APK debug sur émulateur
+
+# Manuel, sans signature de publication ni Play Console. Un échec du runner
+# (SDK, accélération KVM, démarrage) est un vrai échec, pas un test simulé.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        variant: [grandpublic, pro, command, intelligence, investor]
+    env:
+      MOBILE_APP_VARIANT: ${{ matrix.variant }}
+      MOBILE_APP_URL: https://www.mkapms.fr
+      ANDROID_SERIAL: emulator-5554
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Dépendances et règles Android
+        run: |
+          npm ci
+          npm run check:android-appids
+          npm run check:android-permissions
+          node scripts/test-android-public-links.mjs
+      - name: Vérifier SDK et installer composants Android officiels
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?SDK Android absent du runner}"
+          test -x "$sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk/cmdline-tools/latest/bin/avdmanager"
+          echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$sdk/emulator" >> "$GITHUB_PATH"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm || { echo "::error::Pas de KVM sur ce runner"; exit 1; }
+          # Runner Linux GitHub éphémère, aucun accès aux appareils du client.
+          sudo chmod a+rw /dev/kvm
+          "$sdk/emulator/emulator" -accel-check
+      - name: Construire APK debug et APK instrumentation, sans secrets de signature
+        run: |
+          set -euo pipefail
+          npx cap sync android
+          flavor="${MOBILE_APP_VARIANT^}"
+          (cd android && ./gradlew --no-daemon ":app:assemble${flavor}Debug" ":app:assemble${flavor}DebugAndroidTest")
+          mkdir -p "$RUNNER_TEMP/native-smoke"
+          apk="$(find "android/app/build/outputs/apk/$MOBILE_APP_VARIANT/debug" -name '*.apk' -type f)"
+          test -f "$apk"
+          testapk="$(find "android/app/build/outputs/apk/androidTest/$MOBILE_APP_VARIANT/debug" -name '*.apk' -type f)"
+          test -f "$testapk"
+          expected="$(node -p 'require("./mobile/variants.json")[process.env.MOBILE_APP_VARIANT].appId')"
+          start="$(node -p 'process.env.MOBILE_APP_URL + require("./mobile/variants.json")[process.env.MOBILE_APP_VARIANT].startPath')"
+          aapt="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          actual="$("$aapt" dump badging "$apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")"
+          test "$actual" = "$expected"
+          test "$("$aapt" dump badging "$testapk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")" = "$expected.test"
+          printf '%s\n' "APK=$apk" "TEST_APK=$testapk" "EXPECTED_PACKAGE=$expected" "EXPECTED_START=$start" >> "$GITHUB_ENV"
+      - name: Démarrer l'émulateur Android 15 (API 35), sans compte
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-smoke"
+          printf 'no\n' | avdmanager create avd --name mka-native --package 'system-images;android-35;google_apis;x86_64' --force
+          nohup emulator -avd mka-native -port 5554 -no-window -no-audio -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/native-smoke/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          for i in $(seq 1 90); do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = 35
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          # Internet coupé AVANT d'installer/lancer le paquet. Le test vérifie
+          # aussi ConnectivityManager dans l'application à chaque navigation.
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
+      - name: Installer et exécuter le test natif sur WebView, hors connexion
+        run: |
+          set -euo pipefail
+          adb install "$APK"
+          adb install "$TEST_APK"
+          adb shell pm path "$EXPECTED_PACKAGE" | grep '^package:'
+          adb logcat -c
+          timeout 250 adb shell am instrument -w -r \
+            -e class com.mkapms.app.NativeOfflineSmokeTest \
+            -e expectedPackage "$EXPECTED_PACKAGE" \
+            -e expectedStart "$EXPECTED_START" \
+            "$EXPECTED_PACKAGE.test/androidx.test.runner.AndroidJUnitRunner" \
+            | tee "$RUNNER_TEMP/native-smoke/instrumentation.txt"
+          # adb peut sortir 0 même si JUnit échoue.
+          grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
+          ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
+      - name: Journaux natifs et arrêt de l'émulateur
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/native-smoke"
+          timeout 30 adb logcat -d -s AndroidRuntime:E Capacitor:D ActivityTaskManager:I > "$RUNNER_TEMP/native-smoke/logcat.txt" 2>&1 || true
+          timeout 20 adb emu kill || true
+      - name: Preuves QA (pas de capture marketing, pas de fichier signé)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-smoke-${{ matrix.variant }}
+          path: ${{ runner.temp }}/native-smoke/
+          retention-days: 7
+          if-no-files-found: error

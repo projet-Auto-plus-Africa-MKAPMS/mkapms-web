@@ -54,3 +54,19 @@ Aucune des cinq variantes Android ne déclare `RECORD_AUDIO`: ne pas présenter 
 Le dépôt audité contient `@capacitor/android` et le projet `android/`, **mais ni projet `ios/` ni dépendance `@capacitor/ios`**. Une page ouverte dans Safari, une PWA ou un test WebKit simulé ne constitue pas une application iOS native, ni une validation sur iPhone/iPad.
 
 Après la publication Android et une décision explicite de lancer Apple, préparer une enveloppe iOS avec une version de Capacitor compatible, macOS/Xcode, l'équipe et la signature Apple, les identifiants d'application et la distribution appropriée. Les accès COMMAND et Investisseur doivent conserver leurs restrictions. Vérifier les liens universels/retours de connexion, le clavier et les zones sûres en portrait/paysage sur iPhone/iPad, les autorisations minimales (micro et localisation uniquement si fonctionnalité réelle et validée) et les déclarations de confidentialité avant TestFlight et App Store. Ne pas créer de projet, demander de certificat ni annoncer une publication Apple avant cette étape.
+
+## Lot de reprise et App Links — préparation Android suivante
+
+La configuration Capacitor génère désormais le modèle hors connexion dans `mobile/.offline/<variante>` (ignoré par Git). L'adresse de reprise est exactement la même que `server.url`, dérivée de `mobile/variants.json` et de la base HTTPS de production ou de préproduction choisie. `cap copy/sync android` reste le point d'entrée ; le modèle et l'icône d'origine sont conservés. Une première ouverture sans historique reprend donc l'accueil de **son application**, tandis que la reprise avec historique conserve le retour existant. Le clic et le retour réseau utilisent la même destination.
+
+Les liens HTTPS publics du MAIN (.fr et www.mkapms.fr) reçus par l'activité Android sont filtrés à froid comme à chaud par `TrustedPublicAppLink`. Seuls les chemins publics répertoriés et des identifiants de fiches limités sont admis, et seuls quelques paramètres/ancrages publics documentés sont reconstruits. Les tickets, actions privées, identifiants de comptes et URL externes ne sont jamais repris. Les applications spécialisées et la préproduction ne basculent pas en MAIN production. Le schéma natif de retour OAuth n'est pas réinterprété par cette politique ; l'autorisation des données reste au serveur.
+
+Tests de dépôt et navigateur, sans publication :
+
+```sh
+node scripts/test-mobile-resume.mjs
+node scripts/test-mobile-resume-browser.mjs
+node scripts/test-android-public-links.mjs  # compilateur Java 17+, pas de SDK requis
+```
+
+Dans un checkout de test, `MOBILE_APP_VARIANT=<variante> npx cap copy android` permet aussi de vérifier la concordance entre `android/app/src/main/assets/capacitor.config.json` et le HTML embarqué, sans générer d'AAB. L'exécution sur véritable WebView Android reste impérative : App Links vérifiés (certificat Play), démarrage à froid/à chaud, OAuth natif et perte/retour réseau. Aucun changement de version, signature, permission, ID ni publication dans ce lot.
