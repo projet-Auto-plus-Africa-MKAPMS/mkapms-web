@@ -147,7 +147,7 @@ jobs:
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_auction_operations'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npm run db:migrate
-          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npx tsx server/auction-engine/__tests__/auction-engine.test.ts
+          AUCTION_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npx tsx server/auction-engine/__tests__/auction-engine.test.ts
       - name: Véhicule sur commande — décision après paiement confirmé sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_order_sale'

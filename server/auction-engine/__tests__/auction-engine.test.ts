@@ -5,7 +5,8 @@
  * courant et nombre d'enchérisseurs réellement calculés à partir des offres
  * (jamais une valeur fabriquée côté écran).
  *
- * Lancement : `npx tsx server/auction-engine/__tests__/auction-engine.test.ts`
+ * Lancement : `AUCTION_TEST_DB=disposable npx tsx server/auction-engine/__tests__/auction-engine.test.ts`
+ * DATABASE_URL doit cibler la base locale dédiée test_auction_operations.
  */
 import assert from "node:assert/strict";
 import { eq, inArray } from "drizzle-orm";
@@ -14,6 +15,10 @@ import { users, kycProfiles } from "../../schema.js";
 import { auctions, auctionBids, auctionEvents } from "../schema.js";
 import * as auction from "../service.js";
 import { appRouter } from "../../router.js";
+import { upsertCountry } from "../../country-os/index.js";
+
+const testDb=new URL(process.env.DATABASE_URL||"postgresql://invalid/invalid");
+if(process.env.AUCTION_TEST_DB!=="disposable"||!["localhost","127.0.0.1","[::1]"].includes(testDb.hostname)||testDb.pathname!=="/test_auction_operations")throw new Error("Base PostgreSQL locale jetable test_auction_operations requise.");
 
 let ok = 0;
 let total = 0;
@@ -164,6 +169,7 @@ async function main() {
   verif("4g. businessStats totalise le vrai montant remporté par cet acheteur", ligneAcheteur?.montantTotal === 5500);
 
   // Registre international : adjudication GNF séparée des montants EUR.
+  await upsertCountry({code:"GN",code3:"GIN",nameFr:"Guinée",defaultCurrency:"GNF",active:true}); // ouverture uniquement dans la base de test jetable
   const lotGNF = await auction.createAuction({sellerId:SELLER_ID,audience:"professionnel",title:"Lot fixture GNF",countryCode:"GN",currency:"GNF",startPrice:5000000,increment:100000,startsAt:ilYA1h,endsAt:dans1h,category:"stock"});
   idsAuctions.push(lotGNF.id);
   await auction.publishAuction(lotGNF.id,SELLER_ID);

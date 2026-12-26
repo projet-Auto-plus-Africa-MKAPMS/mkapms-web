@@ -74,7 +74,7 @@ function MfaRegisterManagement({activated,onChanged}:{activated:boolean;onChange
   try{
    if(action==="setup"){
     const response=await client.identity.mfa.setup.mutate();
-    if(current()){setSetup({secret:response.secret,backupCodes:response.backupCodes});setCode("");setSavedCodes(false);}
+    if(current()){if(typeof response.secret!=="string"||!response.secret||!Array.isArray(response.backupCodes)||!response.backupCodes.length)throw Error("configuration non confirmée");setSetup({secret:response.secret,backupCodes:response.backupCodes});setCode("");setSavedCodes(false);}
    }else if(action==="enable"){
     const response=await client.identity.mfa.enable.mutate({code});
     if(current()&&response.ok){clear();setOpen(false);onChanged();}
