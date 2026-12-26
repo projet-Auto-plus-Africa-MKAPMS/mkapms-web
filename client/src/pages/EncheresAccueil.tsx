@@ -35,9 +35,9 @@ export default function EncheresAccueil() {
       <MetaSEO
         title="Enchères automobiles internationales pour professionnels"
         description="Portail MKA.P-MS pour enchères automobiles, reprises, flottes, lots export et véhicules sur commande. Consultation ouverte, accès aux offres réservé aux professionnels vérifiés."
-        url="https://mkapms.com/acheter/encheres"
-        image="https://mkapms.com/pubs/hero5-pro.jpg"
-        schema={{ "@context": "https://schema.org", "@type": "Service", name: "Enchères automobiles MKA.P-MS", serviceType: "Marketplace automobile internationale", areaServed: "Worldwide", url: "https://mkapms.com/acheter/encheres", provider: { "@type": "Organization", name: "MKA.P-MS", url: "https://mkapms.com" } }}
+        url="https://www.mkapms.site/acheter/encheres"
+        image="https://www.mkapms.site/pubs/hero5-pro.jpg"
+        schema={{ "@context": "https://schema.org", "@type": "Service", name: "Enchères automobiles MKA.P-MS", serviceType: "Marketplace automobile internationale", areaServed: "Worldwide", url: "https://www.mkapms.site/acheter/encheres", provider: { "@type": "Organization", name: "MKA.P-MS", url: "https://www.mkapms.site" } }}
       />
       <section className="relative isolate overflow-hidden bg-[#09051B]">
         <video className="absolute inset-0 -z-20 h-full w-full object-cover opacity-40" autoPlay muted loop playsInline preload="metadata" poster="/pubs/hero5-pro.jpg" aria-hidden="true"><source src="/videos/home/home_finance.mp4" type="video/mp4" /></video>

@@ -10,21 +10,21 @@
 .seller-guide section {
   max-width: 46rem;
   margin: auto;
-  padding: clamp(2rem, 5vw, 4rem) 5%;
+  padding: clamp(1.2rem, 3vw, 3rem) 5%;
   display: grid;
   gap: 1.4rem;
   align-items: center;
 }
 .seller-guide section + section { border-top: 1px solid #dfe4e8; }
 .seller-guide :is(h2,h3,strong,figcaption) { color: var(--ink); font-weight: 720; line-height: 1.18; letter-spacing: -.025em; }
-.seller-guide h2 { font-size: clamp(1.75rem, 7.5vw, 2.45rem); margin: 0 0 .75rem; }
+.seller-guide h2 { font-size: clamp(1.35rem, 4.5vw, 2.45rem); margin: 0 0 .75rem; }
 .seller-guide :is(h3,figcaption) { font-size: 1.42rem; margin-bottom: .8rem; }
 .seller-guide strong { display: block; font-size: 1.1rem; margin-bottom: .25rem; }
 .seller-guide .sg-wide { width: 100%; height: auto; margin-top: 1.35rem; }
 .seller-guide .sg-action {
-  display: block; width: 100%; text-align: center; padding: .95rem .6rem;
+  display: block; width: 100%; text-align: center; padding: .7rem .75rem;
   background: var(--ink); color: white; font-weight: 700; border-radius: .55rem;
-  font-size: clamp(1rem, 4.1vw, 1.15rem); line-height: 1.35; cursor: pointer; text-decoration: none;
+  font-size: clamp(.9rem, 2.5vw, 1rem); line-height: 1.35; cursor: pointer; text-decoration: none;
 }
 .seller-guide .sg-action:hover { background: #204866; }
 .seller-guide .sg-action:focus-visible { outline: 3px solid var(--copper); outline-offset: 3px; }
@@ -60,3 +60,9 @@
   .seller-guide section { max-width: 74rem; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3rem; }
   .seller-guide .sg-photos { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2.5rem; }
 }
+
+.seller-guide .sg-market-references { display: grid; gap: .75rem; }
+.seller-guide .sg-market-references > div { border-bottom: 1px solid #dfe4e8; padding-bottom: .65rem; }
+.seller-guide .sg-market-references dt { font-weight: 720; color: var(--ink); }
+.seller-guide .sg-market-references a { text-decoration: underline; text-underline-offset: .15em; }
+.seller-guide .sg-market-references dd { margin: .2rem 0 0; font-size: .95rem; }

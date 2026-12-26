@@ -14,6 +14,7 @@ export const comptabiliteRouter = router({
   // Écritures
   ecritures: directionProcedure
     .input(z.object({
+      id: z.number().int().positive().optional(),
       type: z.string().optional(),
       statut: z.string().optional(),
       sens: z.enum(["debit", "credit"]).optional(),
@@ -21,6 +22,7 @@ export const comptabiliteRouter = router({
     }).default({}))
     .query(async ({ input }) => {
       const conds = [];
+      if (input.id) conds.push(eq(comptaEcritures.id, input.id));
       if (input.type) conds.push(eq(comptaEcritures.type, input.type as any));
       if (input.statut) conds.push(eq(comptaEcritures.statut, input.statut as any));
       if (input.sens) conds.push(eq(comptaEcritures.sens, input.sens));

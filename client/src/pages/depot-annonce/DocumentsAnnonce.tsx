@@ -120,7 +120,7 @@ export default function DocumentsAnnonce() {
           );
         })}
         <div className="rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 p-3 flex items-center gap-2"><Shield size={14} className="text-[#D4AF37]" /><p className="text-[10px] text-[#374151]">Vos documents sont vérifiés par AL-HUDHUD·M puis validés par un humain. Jamais de validation Intelligence seule.</p></div>
-        <Link to="/depot-annonce/options-annonce" className="block w-full py-3 bg-[#D4AF37] text-white rounded-xl text-sm font-bold text-center mt-2">Continuer → Options</Link>
+        <Link to="/vendre?depot=1" className="block w-full py-3 bg-[#D4AF37] text-white rounded-xl text-sm font-bold text-center mt-2">Reprendre le dépôt avec mes documents</Link>
       </div>
     </div>
   );

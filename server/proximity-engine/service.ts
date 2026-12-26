@@ -9,6 +9,7 @@
  * avec `distanceKm: null` et le mode de filtrage utilisé est indiqué.
  */
 import { sql } from "drizzle-orm";
+import { distanceKmSql } from "./distance.js";
 import { db } from "../db.js";
 import { getCountry } from "../country-os/index.js";
 import { LOCAL_SERVICES, findService } from "./sources.js";
@@ -118,13 +119,7 @@ export async function nearby(input: NearbyInput): Promise<NearbyResult> {
   // Haversine en SQL : le tri par distance doit être fait par la base, pas
   // après troncature du résultat — sinon le « plus proche » est faux.
   const distanceExpr = useDistance
-    ? sql`round((6371 * acos(
-          least(1, cos(radians(${input.position!.latitude}))
-            * cos(radians(${sql.raw(s.latColumn!)}::float8))
-            * cos(radians(${sql.raw(s.lngColumn!)}::float8) - radians(${input.position!.longitude}))
-            + sin(radians(${input.position!.latitude}))
-            * sin(radians(${sql.raw(s.latColumn!)}::float8))
-          )))::numeric, 1)`
+    ? sql`round((${distanceKmSql(sql.raw(s.latColumn!),sql.raw(s.lngColumn!),input.position!)})::numeric, 1)`
     : sql`null::numeric`;
 
   const conditions = [sql`${sql.raw(s.visibleWhere)}`, sql`upper(${sql.raw(s.countryColumn)}) = ${country}`];

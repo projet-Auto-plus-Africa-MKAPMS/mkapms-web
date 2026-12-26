@@ -1,190 +1,103 @@
-import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
-import { Eye, FileText, Download } from "lucide-react";
-import { DocumentView, buildFactureData } from "../components/DocumentPDF";
+import { FileText, ChevronLeft, ChevronRight, Printer, ShieldCheck } from "lucide-react";
+import DocumentFileActions from "../components/DocumentFileActions";
+import { imprimerFeuille } from "../lib/documents";
 import { useReportNavigation } from "../lib/redirect";
 
 const TYPE_LABELS: Record<string, string> = {
-  achat_vehicule: "Achat véhicule",
-  vente_vehicule: "Vente véhicule",
-  facture_fournisseur: "Facture fournisseur",
-  facture_client: "Facture client",
-  depense: "Dépense",
-  remboursement: "Remboursement",
-  abonnement: "Abonnement",
-  commission: "Commission",
-  salaire: "Salaire",
-  tva: "TVA",
-  transport: "Transport",
-  reparation: "Réparation",
-  piece: "Pièce",
-  lavage: "Lavage",
-  autre: "Autre",
+  achat_vehicule: "Achat véhicule", vente_vehicule: "Vente véhicule", facture_fournisseur: "Facture fournisseur",
+  facture_client: "Facture client", depense: "Dépense", remboursement: "Remboursement", abonnement: "Abonnement",
+  commission: "Commission", salaire: "Salaire", tva: "TVA", transport: "Transport", reparation: "Réparation",
+  piece: "Pièce", lavage: "Lavage", autre: "Autre",
 };
+const STATUS_LABELS: Record<string,string> = {
+  brouillon:"Brouillon", a_valider:"À valider", valide:"Validée", paye:"Payée", en_retard:"En retard",
+  annule:"Annulée", rembourse:"Remboursée", archive:"Archivée",
+};
+const TABS = [
+  ["dashboard","Synthèse"], ["ecritures","Écritures"], ["rapports","Rapports"], ["rapprochements","Rapprochements"],
+] as const;
+const montant=(v:unknown)=>v == null ? "—" : Number(v).toLocaleString("fr-FR");
+const date=(v:unknown)=>v ? new Date(String(v)).toLocaleDateString("fr-FR"):"—";
+const isPositiveInt=(raw:string|null)=>raw && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw)>0 ? Number(raw):undefined;
 
+function ErrorState({retry}:{retry:()=>void}) {
+  return <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Données momentanément indisponibles. <button className="font-bold underline" onClick={retry}>Réessayer</button></div>;
+}
 export default function Comptabilite() {
-  const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get("tab") as "dashboard" | "ecritures" | "rapports" | null;
-  const [tab, setTab] = useState<"dashboard" | "ecritures" | "rapports">(tabParam || "dashboard");
-  
-  useEffect(() => {
-    if (tabParam) setTab(tabParam);
-  }, [tabParam]);
-  const [modalDoc, setModalDoc] = useState<any>(null);
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <h1 className="text-xl font-black text-white flex items-center gap-2">
-          <FileText size={20} className="text-[#D4AF37]" /> Comptabilité
-        </h1>
-        <p className="mt-1 text-[10px] text-white/50 uppercase tracking-wider font-bold">Gestion financière · MKA.P-MS</p>
-      </div>
-
-      <div className="px-4 mt-4">
-        <div className="flex gap-1 rounded-xl bg-white border border-[#E5E7EB] p-1">
-          {(["dashboard", "ecritures", "rapports"] as const).map((t) => (
-            <button 
-              key={t} 
-              onClick={() => { setTab(t); setSearchParams({ tab: t }); }} 
-              className={`flex-1 py-2 text-[10px] font-black uppercase transition-all rounded-lg ${tab === t ? "bg-[#111] text-[#D4AF37]" : "text-[#6B7280]"}`}
-            >
-              {t === "dashboard" ? "Stats" : t === "ecritures" ? "Écritures" : "Rapports"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="px-4 mt-4">
-        {tab === "dashboard" && <Dashboard />}
-        {tab === "ecritures" && <Ecritures setModalDoc={setModalDoc} />}
-        {tab === "rapports" && <Rapports setModalDoc={setModalDoc} />}
-      </div>
-      
-      {modalDoc && <DocumentView doc={modalDoc} onClose={() => setModalDoc(null)} />}
-    </div>
-  );
+  const [params,setParams]=useSearchParams();
+  const tab=TABS.some(([t])=>params.get("tab")===t) ? params.get("tab")! : "dashboard";
+  return <div className="min-h-screen bg-[#F5F3EF] pb-24">
+    <header className="bg-[#111] px-4 py-5 text-white"><Link to="/compte" className="inline-flex items-center gap-1 text-xs text-white/70"><ChevronLeft size={15}/> Mon compte</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><FileText size={20} className="text-[#D4AF37]"/> Comptabilité interne</h1><p className="mt-1 text-xs text-white/70">Écritures, rapports enregistrés et rapprochement des paiements. Distincte des cabinets indépendants.</p><Link to="/compta-dirigeant" className="mt-3 inline-flex rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Tableau de bord dirigeant <ChevronRight size={14}/></Link></header>
+    <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
+      <nav aria-label="Comptabilité interne" className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1 sm:grid-cols-4">{TABS.map(([id,label])=><button key={id} type="button" aria-pressed={tab===id} onClick={()=>setParams({tab:id})} className={`min-h-11 rounded-lg px-2 text-xs font-bold ${tab===id?"bg-[#111] text-[#D4AF37]":"text-slate-600"}`}>{label}</button>)}</nav>
+      {tab==="dashboard"&&<Dashboard/>}
+      {tab==="ecritures"&&<Ecritures/>}
+      {tab==="rapports"&&<Rapports/>}
+      {tab==="rapprochements"&&<Rapprochements/>}
+    </main>
+  </div>;
 }
 
-function Dashboard() {
-  const navigate = useNavigate();
-  const signaler = useReportNavigation();
-  const { data: stats, isLoading } = trpc.comptabilite.stats.useQuery();
-  if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement...</div>;
-  if (!stats) return null;
-
-  const cards = [
-    { label: "Total débits", value: `${stats.totalDebits.toLocaleString()} €`, color: "text-red-500", bg: "bg-red-50", path: "?tab=ecritures&sens=debit" },
-    { label: "Total crédits", value: `${stats.totalCredits.toLocaleString()} €`, color: "text-green-600", bg: "bg-green-50", path: "?tab=ecritures&sens=credit" },
-    { label: "Bénéfice net", value: `${stats.benefice.toLocaleString()} €`, color: stats.benefice >= 0 ? "text-[#D4AF37]" : "text-red-500", bg: "bg-[#111]", path: "?tab=rapports" },
-    { label: "TVA collectée", value: `${stats.totalTVA.toLocaleString()} €`, color: "text-amber-500", bg: "bg-amber-50", path: "?tab=ecritures&type=tva" },
-    { label: "À valider", value: stats.aValider, color: "text-blue-600", bg: "bg-blue-50", path: "?tab=ecritures&statut=en_attente" },
-    { label: "En retard", value: stats.enRetard, color: "text-red-600", bg: "bg-red-50", path: "?tab=ecritures&statut=en_retard" },
-    { label: "Opérations", value: stats.nbEcritures, color: "text-[#111]", bg: "bg-slate-100", path: "?tab=ecritures" },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 gap-2">
-      {cards.map((c) => (
-        <button key={c.label} onClick={() => { signaler("compta_ecritures_filtrees", `/comptabilite${c.path}`); navigate(`/comptabilite${c.path}`); }} className={`rounded-xl border border-[#E5E7EB] bg-white p-4 text-left active:scale-[0.97] transition-all ${c.label === "Bénéfice net" ? "col-span-2 border-[#D4AF37] bg-[#111]" : ""}`}>
-          <p className={`text-[10px] font-bold uppercase ${c.label === "Bénéfice net" ? "text-white/50" : "text-[#6B7280]"}`}>{c.label}</p>
-          <div className={`mt-1 text-lg font-black ${c.color}`}>{c.value}</div>
-        </button>
-      ))}
-    </div>
-  );
+function Dashboard(){
+  const stats=trpc.comptabilite.stats.useQuery();
+  const signaler=useReportNavigation();
+  if(stats.isLoading)return <p role="status">Chargement…</p>;
+  if(stats.isError||!stats.data)return <ErrorState retry={()=>void stats.refetch()}/>;
+  const d=stats.data;
+  const cards=[
+    ["Total débits",montant(d.totalDebits),"sens=debit"],
+    ["Total crédits",montant(d.totalCredits),"sens=credit"],
+    ["Solde des écritures",montant(d.benefice),"rapports"],
+    ["TVA enregistrée",montant(d.totalTVA),"type=tva"],
+    ["À valider",d.aValider,"statut=a_valider"],
+    ["En retard",d.enRetard,"statut=en_retard"],
+    ["Opérations",d.nbEcritures,""],
+  ] as const;
+  return <section><p className="mb-3 text-xs text-slate-600">Montants tels qu'enregistrés dans le journal ; aucune conversion ni certification du résultat fiscal.</p><div className="grid grid-cols-2 gap-2">{cards.map(([label,value,filter])=>{
+    const target=filter==="rapports"?"/comptabilite?tab=rapports":"/comptabilite?tab=ecritures"+(filter?"&"+filter:"");
+    return <Link key={label} to={target} onClick={()=>signaler("compta_ecritures_filtrees",target)} className="rounded-xl border border-slate-200 bg-white p-4"><span className="text-xs font-bold text-slate-600">{label}</span><p className="mt-1 break-words text-lg font-black">{value}</p><p className="mt-1 text-xs font-bold text-sky-800">Consulter <ChevronRight size={12} className="inline"/></p></Link>;
+  })}</div><Link to="/comptabilite?tab=rapprochements" className="mt-4 flex items-center gap-2 rounded-xl bg-[#102334] p-4 text-sm font-bold text-white"><ShieldCheck size={18}/> Contrôle des paiements et écritures rapprochées <ChevronRight size={16}/></Link></section>;
 }
 
-function Ecritures({ setModalDoc }: { setModalDoc: (doc: any) => void }) {
-  const [searchParams] = useSearchParams();
-  const sensFilter = searchParams.get("sens");
-  const typeFilter = searchParams.get("type");
-  const statutFilter = searchParams.get("statut");
-  const { data: ecritures, isLoading } = trpc.comptabilite.ecritures.useQuery({
-    type: typeFilter || undefined,
-    statut: statutFilter || undefined,
-    sens: sensFilter === "debit" || sensFilter === "credit" ? sensFilter : undefined,
-  });
-  if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement...</div>;
-  if (!ecritures?.length) return <div className="py-8 text-center text-[#6B7280]">Aucune écriture comptable.</div>;
-
-  return (
-    <div className="space-y-3">
-      {ecritures.map((e) => (
-        <button 
-          key={e.id} 
-          onClick={() => setModalDoc(buildFactureData({ ref: `FAC-${e.id}`, objet: e.label, client: e.label, montant: `${e.montantTTC} €`, date: new Date(e.dateEcriture).toLocaleDateString("fr-FR"), statut: e.statut === "valide" ? "Payée" : "À régler", type: "Facture" }))}
-          className="w-full rounded-xl bg-white border border-[#E5E7EB] p-4 text-left active:scale-[0.98] transition-all flex items-center gap-3"
-        >
-          <div className={`h-10 w-10 rounded-full flex items-center justify-center shrink-0 ${e.sens === "credit" ? "bg-green-50 text-green-600" : "bg-red-50 text-red-600"}`}>
-            <FileText size={18} />
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between mb-0.5">
-              <p className="text-sm font-bold text-[#111] truncate">{e.label}</p>
-              <p className={`text-sm font-black ${e.sens === "credit" ? "text-green-600" : "text-red-500"}`}>
-                {e.sens === "credit" ? "+" : "-"}{Number(e.montantTTC).toLocaleString()} €
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-[#6B7280] font-bold uppercase">{TYPE_LABELS[e.type] ?? e.type}</span>
-              <span className="h-1 w-1 rounded-full bg-[#E5E7EB]"></span>
-              <span className="text-[10px] text-[#6B7280] font-medium">{new Date(e.dateEcriture).toLocaleDateString("fr-FR")}</span>
-            </div>
-          </div>
-        </button>
-      ))}
-    </div>
-  );
+function Ecritures(){
+  const [params,setParams]=useSearchParams();
+  const id=isPositiveInt(params.get("id"));
+  const type=params.get("type");
+  const statut=params.get("statut");
+  const sens=params.get("sens");
+  const q=trpc.comptabilite.ecritures.useQuery({id,type:type&&Object.hasOwn(TYPE_LABELS,type)?type:undefined,statut:statut&&Object.hasOwn(STATUS_LABELS,statut)?statut:undefined,sens:sens==="debit"||sens==="credit"?sens:undefined});
+  const [opened,setOpened]=useState<number|null>(id??null);
+  return <section className="space-y-3">
+    <div className="flex items-center justify-between gap-2"><h2 className="font-black">Journal des écritures</h2>{(id||type||statut||sens)&&<button onClick={()=>{setOpened(null);setParams({tab:"ecritures"});}} className="text-xs font-bold text-sky-800 underline">Effacer les filtres</button>}</div>
+    {(id||type||statut||sens)&&<p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Filtres : {[id?`Écriture #${id}`:null,type?TYPE_LABELS[type]:null,statut?STATUS_LABELS[statut]:null,sens==="debit"?"Débit":sens==="credit"?"Crédit":null].filter(Boolean).join(" · ")}</p>}
+    {q.isLoading?<p role="status">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:!q.data?.length?<p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucune écriture enregistrée pour ces critères.</p>:q.data.map(e=><article key={e.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" aria-expanded={opened===e.id} onClick={()=>setOpened(opened===e.id?null:e.id)} className="flex w-full items-center gap-2 text-left"><FileText size={20} className="shrink-0 text-slate-500"/><span className="min-w-0 flex-1"><strong className="block break-words text-sm">{e.label}</strong><span className="text-xs text-slate-500">{TYPE_LABELS[e.type]??e.type} · {STATUS_LABELS[e.statut]??e.statut} · {date(e.dateEcriture)}</span></span><strong className="shrink-0 text-sm">{e.sens==="credit"?"+":"−"}{montant(e.montantTTC)}</strong><ChevronRight size={15}/></button>{opened===e.id&&<div className="mt-3 border-t border-slate-100 pt-3"><dl className="grid grid-cols-2 gap-3 text-xs">{[["Référence",e.reference??`#${e.id}`],["Montant HT",montant(e.montantHT)],["TVA",montant(e.tvaMontant)],["Montant TTC",montant(e.montantTTC)],["Échéance",date(e.dateEcheance)],["Fournisseur",e.fournisseur??"—"]].map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="break-words font-bold">{v}</dd></div>)}</dl>{e.notes&&<p className="mt-3 text-xs text-slate-600">{e.notes}</p>}<PiecesEcriture id={e.id}/></div>}</article>)}
+  </section>;
 }
-
-function Rapports({ setModalDoc }: { setModalDoc: (doc: any) => void }) {
-  const { data: rapports, isLoading } = trpc.comptabilite.rapports.useQuery();
-  if (isLoading) return <div className="py-8 text-center text-[#6B7280]">Chargement...</div>;
-  if (!rapports?.length) return <div className="py-8 text-center text-[#6B7280]">Aucun rapport généré. Utilisez le back-office pour générer un rapport mensuel ou trimestriel.</div>;
-
-  return (
-    <div className="space-y-4">
-      {rapports.map((r) => (
-        <div key={r.id} className="rounded-xl border border-[#E5E7EB] bg-white p-5">
-          <div className="mb-2 flex items-center justify-between">
-            <div>
-              <h3 className="font-bold text-[#111]">Rapport {r.type} — {r.periode}</h3>
-              <span className="text-xs text-[#9CA3AF]">{new Date(r.createdAt).toLocaleDateString("fr-FR")}</span>
-            </div>
-            <div className="flex gap-2">
-              <button 
-                onClick={() => setModalDoc(buildFactureData({ ref: `REP-${r.id}`, objet: `Rapport ${r.type}`, client: "Direction MKA", montant: "Rapport", date: r.periode, statut: "Généré", type: "Rapport" }))}
-                className="flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 transition"
-              >
-                <Eye size={14} /> Aperçu
-              </button>
-              <button 
-                onClick={() => {
-                  setModalDoc(buildFactureData({ ref: `REP-${r.id}`, objet: `Rapport ${r.type}`, client: "Direction MKA", montant: "Rapport", date: r.periode, statut: "Généré", type: "Rapport" }));
-                }}
-                className="flex items-center gap-1.5 rounded-lg bg-[#F5F3EF] px-3 py-1.5 text-xs font-bold text-[#111] hover:bg-[#E5E7EB] transition"
-              >
-                <Download size={14} /> PDF
-              </button>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            <div><span className="text-[#6B7280]">Achats :</span> {Number(r.totalAchats ?? 0).toLocaleString()} €</div>
-            <div><span className="text-[#6B7280]">Ventes :</span> {Number(r.totalVentes ?? 0).toLocaleString()} €</div>
-            <div><span className="text-[#6B7280]">Dépenses :</span> {Number(r.totalDepenses ?? 0).toLocaleString()} €</div>
-            <div><span className="text-[#6B7280]">Commissions :</span> {Number(r.totalCommissions ?? 0).toLocaleString()} €</div>
-            <div><span className="text-[#6B7280]">Abonnements :</span> {Number(r.totalAbonnements ?? 0).toLocaleString()} €</div>
-            <div><span className="text-[#6B7280]">TVA :</span> {Number(r.totalTVA ?? 0).toLocaleString()} €</div>
-            <div className={Number(r.beneficeNet ?? 0) >= 0 ? "text-[#16A34A]" : "text-[#DC2626]"}>
-              <span className="text-[#6B7280]">Bénéfice net :</span> {Number(r.beneficeNet ?? 0).toLocaleString()} €
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+function PiecesEcriture({id}:{id:number}){
+  const q=trpc.comptabilite.documents.useQuery({ecritureId:id});
+  return <div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Pièces justificatives rattachées</h3>{q.isLoading?<p className="text-xs">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:q.data?.length?q.data.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2"><span className="break-all text-xs font-bold">{d.nom}</span><DocumentFileActions url={d.url} name={d.nom}/></div>):<p className="text-xs text-slate-500">Aucune pièce jointe. Cette écriture n’est pas une facture.</p>}</div>;
+}
+function Rapports(){
+  const q=trpc.comptabilite.rapports.useQuery();
+  const [error,setError]=useState(false);
+  if(q.isLoading)return <p role="status">Chargement…</p>;
+  if(q.isError)return <ErrorState retry={()=>void q.refetch()}/>;
+  if(!q.data?.length)return <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucun rapport enregistré.</p>;
+  return <section className="space-y-3">{error&&<p role="alert" className="text-sm text-red-600">Le navigateur a bloqué la fenêtre d’impression.</p>}{q.data.map(r=>{
+    const fields=[["Achats",r.totalAchats],["Ventes",r.totalVentes],["Dépenses",r.totalDepenses],["Commissions",r.totalCommissions],["Abonnements",r.totalAbonnements],["TVA",r.totalTVA],["Résultat enregistré",r.beneficeNet]] as const;
+    return <article key={r.id} className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-black">Rapport {r.type} · {r.periode}</h2><p className="text-xs text-slate-500">{date(r.dateDebut)} au {date(r.dateFin)}</p><dl className="my-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{fields.map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="font-bold">{montant(v)}</dd></div>)}</dl><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setError(!imprimerFeuille({typeDocument:"rapport_comptable",titre:"Copie du rapport comptable interne",reference:`REP-${r.id}`,informations:[{libelle:"Période",valeur:r.periode},...fields.map(([libelle,v])=>({libelle,valeur:montant(v)}))],mentions:["Copie interne des données enregistrées. Ne vaut pas certification des comptes."]}))} className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold"><Printer size={15}/> Imprimer / PDF</button>{r.pdfUrl&&<DocumentFileActions url={r.pdfUrl} name={`rapport-${r.id}.pdf`}/>}</div></article>;
+  })}</section>;
+}
+function Rapprochements(){
+  const health=trpc.accountingInternal.health.useQuery();
+  const records=trpc.accountingInternal.rapprochements.useQuery({limit:100});
+  const pending=trpc.accountingInternal.unreconciled.useQuery({limit:100});
+  return <section className="space-y-4">
+    <div className="rounded-xl bg-white p-4"><h2 className="text-lg font-black">Rapprochement des paiements</h2><p className="mt-1 text-xs text-slate-600">Consultation du moteur comptable existant ; aucune écriture créée automatiquement depuis cet écran.</p>{health.isLoading?<p role="status">Chargement…</p>:health.isError?<ErrorState retry={()=>void health.refetch()}/>:health.data&&<><p className="mt-3 font-bold">{health.data.health==="ok"?"Aucun paiement non rapproché signalé":health.data.health==="degraded"?"Contrôles à effectuer":"Moteur indisponible"}</p><ul className="mt-2 list-disc pl-5 text-xs text-slate-600">{health.data.details.map(d=><li key={d}>{d}</li>)}</ul></>}</div>
+    <div className="rounded-xl bg-white p-4"><h3 className="font-bold">Rapprochements enregistrés</h3>{records.isLoading?<p role="status">Chargement…</p>:records.isError?<ErrorState retry={()=>void records.refetch()}/>:records.data?.length?<ul className="mt-3 divide-y divide-slate-100">{records.data.map(r=><li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"><div><strong>Paiement #{r.paymentId}</strong><p>{r.status} · {montant(r.amount)} {r.currency}</p>{r.detail&&<p className="text-slate-500">{r.detail}</p>}</div>{r.ecritureId&&<Link to={`/comptabilite?tab=ecritures&id=${r.ecritureId}`} className="font-bold text-sky-800 underline">Ouvrir l’écriture #{r.ecritureId}</Link>}</li>)}</ul>:<p className="mt-2 text-xs text-slate-500">Aucun rapprochement enregistré.</p>}</div>
+    <div className="rounded-xl bg-white p-4"><h3 className="font-bold">Paiements historiques sans rapprochement</h3>{pending.isLoading?<p role="status">Chargement…</p>:pending.isError?<ErrorState retry={()=>void pending.refetch()}/>:pending.data?.length?<ul className="mt-2 divide-y divide-slate-100">{pending.data.map(p=><li key={p.paymentId} className="py-2 text-xs">Paiement #{p.paymentId} · {montant(p.amount)} {p.currency} · {date(p.createdAt)}</li>)}</ul>:<p className="mt-2 text-xs text-slate-600">Aucun paiement historique en attente dans cette liste.</p>}<Link to="/superadmin/admin-paiements" className="mt-3 inline-flex text-xs font-bold text-sky-800 underline">Consulter le registre des paiements</Link></div>
+  </section>;
 }

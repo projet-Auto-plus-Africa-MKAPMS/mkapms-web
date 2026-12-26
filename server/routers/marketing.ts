@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { HOME_BANNER_KEYS, canActivateHomeBanner, homeBannerDraftSchema, homeBannerStateSchema } from "../services/home-banner-rules.js";
 import { router, publicProcedure, adminProcedure, pdgProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { qrCodes, referralCodes, banners, newsletterSubscribers, pubRequests } from "../schema.js";
@@ -105,11 +107,40 @@ export const marketingRouter = router({
       return r;
     }),
 
+  // L'approbation d'une demande de publicité ne publie jamais un visuel.
+  // Seul le PDG crée un brouillon puis choisit explicitement sa mise en diffusion.
+  homeBannerList: pdgProcedure.query(async () =>
+    db.select().from(banners).where(inArray(banners.emplacement, HOME_BANNER_KEYS)).orderBy(banners.ordre, desc(banners.createdAt))),
+
+  // Contrat historique conservé pour les autres supports. Aucune création
+  // directe active n'est possible sur les emplacements du nouveau centre PDG.
   createBanner: adminProcedure
     .input(z.object({ titre: z.string().optional(), imageUrl: z.string().optional(), targetUrl: z.string().optional(), emplacement: z.string().optional(), ordre: z.number().default(0) }))
     .mutation(async ({ input }) => {
-      const [b] = await db.insert(banners).values(input).returning();
-      return b;
+      if (HOME_BANNER_KEYS.some(key => key === input.emplacement)) throw new TRPCError({ code: "FORBIDDEN", message: "Utilisez le centre de diffusion PDG pour les écrans d'accueil." });
+      const [banner] = await db.insert(banners).values(input).returning();
+      return banner;
+    }),
+
+  createHomeBanner: pdgProcedure
+    .input(homeBannerDraftSchema)
+    .mutation(async ({ input }) => {
+      const [banner] = await db.insert(banners).values({ ...input, active: false }).returning();
+      return banner;
+    }),
+
+  setHomeBannerActive: pdgProcedure
+    .input(homeBannerStateSchema)
+    .mutation(async ({ input }) => {
+      const [banner] = await db.select().from(banners).where(and(eq(banners.id, input.id), inArray(banners.emplacement, HOME_BANNER_KEYS))).limit(1);
+      if (!banner) throw new TRPCError({ code: "NOT_FOUND", message: "Visuel d'accueil introuvable." });
+      if (banner.active !== input.expectedActive) throw new TRPCError({ code: "CONFLICT", message: "L'état de diffusion a changé. Actualisez la liste." });
+      if (input.active && !canActivateHomeBanner(banner)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le visuel et sa destination doivent être valides avant diffusion." });
+      const [updated] = await db.update(banners).set({ active: input.active }).where(and(
+        eq(banners.id, input.id), eq(banners.active, input.expectedActive), inArray(banners.emplacement, HOME_BANNER_KEYS)
+      )).returning();
+      if (!updated) throw new TRPCError({ code: "CONFLICT", message: "L'état de diffusion a changé. Actualisez la liste." });
+      return updated;
     }),
 
   // ── DEMANDE DE PUBLICITÉ (formulaire public /demande-publicite) ──────────

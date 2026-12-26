@@ -1,3 +1,4 @@
+import { B2B_METIER_SEO, getB2BMetier } from "@shared/seo-canonical";
 import { useState, useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ArrowRight, Briefcase, Globe, Plus, ChevronRight, Calendar, FileText, Camera, Tag, MessagesSquare, Package, Wrench, Warehouse, Calculator, Wallet, Ship, Headphones, MapPin, ArrowUpDown } from "lucide-react";
@@ -127,10 +128,10 @@ function Partners(){
 export default function HomePro(){
  const domain=useDomain();
  const [params]=useSearchParams();
- const {hash,key}=useLocation();
- const id=params.get("metier");
+ const {hash,key,pathname}=useLocation();
+ const id=getB2BMetier(params.get("metier"));
  const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
- return <div className="bpSite"><MetaSEO title={title?title+" | MKA.P-MS":domain.seoTitle} description={domain.seoDescription} url={title?"https://www.mkapms.pro/b2b?metier="+id:"https://www.mkapms.pro/"}/><HeaderPro/>
+ return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/><HeaderPro/>
  <main className="bp">{title&&<Jump kind="bpBack" to="/b2b#metiers">← Tous les métiers</Jump>}<Page/></main><FooterPro/></div>
 }

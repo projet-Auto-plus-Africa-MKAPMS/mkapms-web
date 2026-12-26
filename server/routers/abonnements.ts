@@ -1,9 +1,10 @@
+import { boostCheckoutRecord, boostCheckoutMetadata } from "@shared/boost-checkout.js";
 import { z } from "zod";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { subscriptions, payments, kycProfiles, users } from "../schema.js";
+import { subscriptions, payments, kycProfiles, users, annonces } from "../schema.js";
 import { ALL_PLANS, getPlan } from "@shared/plans.js";
 import { getStripe } from "../lib/stripe.js";
 import { safeCheckoutSession } from "../lib/payment-errors.js";
@@ -48,9 +49,22 @@ export const abonnementsRouter = router({
           });
         }
       }
+      // A boost is a one-off service attached to a published listing owned by
+      // the payer. Never create an orphan checkout or accept another owner's ID.
+      if (plan.audience === "particulier") {
+        if (!input.annonceId) throw new TRPCError({ code:"BAD_REQUEST", message:"Choisissez une annonce publiée à promouvoir." });
+        const [listing] = await db.select({id:annonces.id}).from(annonces).where(and(eq(annonces.id,input.annonceId),eq(annonces.ownerId,ctx.user.uid),eq(annonces.status,"publiee"))).limit(1);
+        if (!listing) throw new TRPCError({code:"FORBIDDEN",message:"Cette annonce publiée ne vous appartient pas ou n'est plus disponible."});
+      }
       const price = plan.priceEur;
       const stripe = getStripe();
+      // No configured gateway = no payable checkout, no local payment request.
+      // This catalog never uses the generic reservation simulation page.
+      if (!stripe) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement des abonnements est momentanément indisponible. Aucun paiement ni abonnement n’a été enregistré."});
+      if (plan.audience === "particulier" && !env.STRIPE_WEBHOOK_SECRET) throw new TRPCError({code:"PRECONDITION_FAILED",message:"La confirmation sécurisée du boost est indisponible. Aucun paiement n’a été enregistré."});
 
+      const boostRecord = plan.audience === "particulier" && input.annonceId && plan.durationDays ? boostCheckoutRecord(plan.code,input.annonceId,plan.durationDays) : null;
+      if(plan.audience === "particulier" && !boostRecord) throw new TRPCError({code:"BAD_REQUEST",message:"Durée de mise en avant indisponible."});
       // Enregistre un paiement "pending" (référence locale)
       const [pay] = await db
         .insert(payments)
@@ -60,21 +74,17 @@ export const abonnementsRouter = router({
           amount: String(price),
           currency: "EUR",
           status: "pending",
-          metadata: { planCode: plan.code, annonceId: input.annonceId } as any,
+          metadata: boostRecord ?? { planCode: plan.code, annonceId: input.annonceId },
         })
         .returning();
 
-      if (!stripe) {
-        // Mode dégradé (Stripe non configuré) : on renvoie une URL de simulation
-        return { url: `/paiement/simulation?payment=${pay.id}`, configured: false };
-      }
-
+      const boostMetadata = boostRecord ? boostCheckoutMetadata(ctx.user.uid,pay.id,boostRecord) : null;
       const session = await safeCheckoutSession(
         stripe,
         {
         mode: plan.recurring ? "subscription" : "payment",
         client_reference_id: String(ctx.user.uid),
-        metadata: {
+        metadata: boostMetadata ?? {
           user_id: String(ctx.user.uid),
           plan_code: plan.code,
           payment_id: String(pay.id),
@@ -86,7 +96,7 @@ export const abonnementsRouter = router({
           ? {}
           : {
               payment_intent_data: {
-                metadata: {
+                metadata: boostMetadata ?? {
                   user_id: String(ctx.user.uid),
                   plan_code: plan.code,
                   payment_id: String(pay.id),
@@ -121,7 +131,7 @@ export const abonnementsRouter = router({
         .set({ stripeSessionId: session.id })
         .where(eq(payments.id, pay.id));
 
-      return { url: session.url, configured: true };
+      return { url: session.url, configured: true, paymentId: pay.id };
     }),
 
   // ─── Customer Portal Stripe ────────────────────────────────────

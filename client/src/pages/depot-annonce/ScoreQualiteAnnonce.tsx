@@ -1,35 +1,23 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, Star, Camera, Video, FileText, MessageSquare, Check, AlertTriangle } from "lucide-react";
-const CRITERIA = [
-  { label: "Photos complètes", score: 25, max: 30, icon: Camera, status: "good" },
-  { label: "Vidéo ajoutée", score: 10, max: 15, icon: Video, status: "good" },
-  { label: "Documents fournis", score: 15, max: 15, icon: FileText, status: "perfect" },
-  { label: "Description détaillée", score: 15, max: 20, icon: MessageSquare, status: "warning" },
-  { label: "Options activées", score: 10, max: 10, icon: Check, status: "perfect" },
-  { label: "Historique entretien", score: 0, max: 10, icon: AlertTriangle, status: "missing" },
-];
+import { ChevronLeft, Camera, ClipboardCheck } from "lucide-react";
+
+const CHECKS = [
+  ["Identification", "Marque, modèle, année et kilométrage vérifiés."],
+  ["État", "Équipements et défauts connus décrits précisément."],
+  ["Photos", "Vue générale, habitacle, détails et défauts visibles."],
+  ["Documents", "Documents utiles disponibles, données personnelles non exposées."],
+  ["Conditions", "Prix, localisation et coordonnées relus."],
+  ["Publication", "Le récapitulatif correspond à l’annonce que vous souhaitez publier."],
+] as const;
 export default function ScoreQualiteAnnonce() {
-  const total = CRITERIA.reduce((s, c) => s + c.score, 0);
-  const max = CRITERIA.reduce((s, c) => s + c.max, 0);
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/depot-annonce" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Dépôt annonce</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><Star size={20} className="text-[#D4AF37]" /> Score qualité</h1>
-      </div>
-      <div className="px-4 -mt-3 relative z-10 rounded-xl bg-white border border-[#E5E7EB] p-4 text-center shadow-sm mb-4">
-        <p className="text-4xl font-black" style={{ color: total >= 80 ? "#10B981" : total >= 50 ? "#F59E0B" : "#EF4444" }}>{total}/{max}</p>
-        <div className="flex justify-center gap-0.5 mt-1">{[1,2,3,4,5].map(i => (<Star key={i} size={16} className={i <= Math.round(total/max*5) ? "text-[#D4AF37] fill-[#D4AF37]" : "text-[#E5E7EB]"} />))}</div>
-        <p className="text-xs text-[#6B7280] mt-1">{total >= 80 ? "Excellente annonce !" : total >= 50 ? "Bonne annonce — ajoutez plus de détails" : "Annonce à améliorer"}</p>
-      </div>
-      <div className="px-4 space-y-2">
-        {CRITERIA.map(c => { const Icon = c.icon; return (
-          <div key={c.label} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 shadow-sm">
-            <Icon size={14} className={c.status === "perfect" ? "text-green-500" : c.status === "good" ? "text-blue-500" : c.status === "warning" ? "text-yellow-500" : "text-red-400"} />
-            <div className="flex-1"><p className="text-xs font-semibold text-[#111]">{c.label}</p></div>
-            <span className="text-xs font-bold" style={{ color: c.score >= c.max ? "#10B981" : c.score > 0 ? "#F59E0B" : "#EF4444" }}>{c.score}/{c.max}</span>
-          </div>); })}
-      </div>
+  const [checked, setChecked] = useState<boolean[]>(CHECKS.map(()=>false));
+  return <main className="min-h-screen bg-[#F5F3EF] pb-24">
+    <section className="bg-[#111827] px-4 py-5 text-white"><div className="mx-auto max-w-3xl"><Link to="/depot-annonce" className="inline-flex items-center gap-1 text-xs text-white/80"><ChevronLeft size={14}/> Dépôt d’annonce</Link><h1 className="mt-2 text-xl font-bold md:text-3xl">Vérification de l’annonce</h1><p className="mt-2 text-sm text-slate-200">Liste de vérification personnelle. Aucun score du moteur qualité ni classement n’est attribué ici.</p></div></section>
+    <div className="mx-auto max-w-3xl space-y-3 px-4 py-4">
+      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3"><ClipboardCheck size={24} className="shrink-0 text-emerald-700"/><div><h2 className="text-sm font-bold">{checked.filter(Boolean).length} / {CHECKS.length} points vérifiés par vous</h2><p className="text-xs text-slate-600">Cette liste reste locale et ne modifie aucune annonce.</p></div></div>
+      {CHECKS.map(([titre,desc],i)=><label key={titre} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={checked[i]} onChange={e=>setChecked(prev=>prev.map((c,j)=>i===j?e.target.checked:c))}/><span><strong className="block text-sm">{titre}</strong><span className="block text-xs leading-5 text-slate-600">{desc}</span></span></label>)}
+      <Link to="/vendre?depot=1" className="inline-flex items-center gap-2 rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-bold text-white"><Camera size={16}/> Ouvrir le dépôt d’annonce</Link>
     </div>
-  );
+  </main>;
 }

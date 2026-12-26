@@ -9,7 +9,7 @@ import {
   Truck, Zap, FileText, CreditCard, Phone, Settings, Eye, Navigation,
   Briefcase, Building2, Stethoscope, BadgeCheck, CarFront, Bus, HardHat,
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
-  BookOpen, Cog, Play, Bell, MessageSquare, Wallet, User,
+  BookOpen, Cog, Play, Pause, Bell, MessageSquare, Wallet, User,
   QrCode, RefreshCw, ThumbsUp,
   SlidersHorizontal, ChevronUp, ShoppingBag
 } from "lucide-react";
@@ -25,6 +25,10 @@ import { Logo } from "../components/Logo";
 import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
 import MarketplaceFooter from "../components/MarketplaceFooter";
+import HomeAdScreen from "../components/HomeAdScreen";
+import { approximateHomePosition, homeDistanceKm, type HomeProximity } from "@shared/home-proximity";
+import { lirePosition } from "../lib/position";
+import { WORLD_COUNTRIES, countryName } from "@shared/countries";
 import { PARTNER_JOURNEYS } from "@shared/partner-journeys";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -51,34 +55,14 @@ const ADS_RIGHT = [
   { titre: "CONTRÔLE TECHNIQUE", sous: "Trouver un centre", prix: "", cta: "EN SAVOIR PLUS", color: "bg-green-700", to: "/garage/controle-technique" },
 ];
 
-/* ── PUBLICITÉS CENTRALES ── */
-const ADS_CENTER = [
-  { titre: "BOOSTEZ VOTRE VISIBILITÉ", sous: "AVEC MKA.P-MS", color: "bg-[#111]", to: "/demande-publicite" },
-  { titre: "ASSURANCE AUTO", sous: "Découvrez les options", color: "bg-red-700", to: "/demarches" },
-  { titre: "FINANCE+ MKA.P-MS", sous: "Financement & simulation", color: "bg-emerald-700", to: "/finance" },
-  { titre: "CONTRÔLE TECHNIQUE", sous: "Contrôle et rendez-vous", color: "bg-green-700", to: "/garage/controle-technique" },
-  { titre: "LIVRAISON PARTOUT", sous: "Selon destination et véhicule", color: "bg-blue-700", to: "/livraison" },
-  { titre: "REPRISE CASH IMMÉDIATE", sous: "Estimez votre véhicule", color: "bg-[#D4AF37]", to: "/vendre" },
-];
-
-/* ── PUBLICITÉ SERVICES ── */
-const ADS_SERVICES = [
-  { titre: "GARAGE & RÉPARATION", sous: "Trouver un garage", color: "bg-orange-600", to: "/devis" },
-  { titre: "DÉPANNAGE 24H/24", sous: "Demander une assistance", color: "bg-red-600", to: "/depannage" },
-  { titre: "LOCATION VÉHICULE", sous: "Particulier, Pro, VTC & Taxi", color: "bg-blue-600", to: "/louer" },
-  { titre: "PIÈCES AUTO", sous: "Rechercher une référence", color: "bg-gray-800", to: "/pieces" },
-  { titre: "CARTE GRISE EN LIGNE", sous: "DÉMARCHES ADMINISTRATIVES SIMPLIFIÉES", color: "bg-purple-700", to: "/demarches" },
-  { titre: "HISTORIQUE VÉHICULE", sous: "Vérifier avant achat", color: "bg-indigo-700", to: "/historique" },
-];
-
 /* ── CARROUSEL PRINCIPAL VIDÉO ── */
 const HOME_HERO_VIDEOS = [
-  { src: "/videos/home/home_acheter.mp4", label: "Acheter" },
-  { src: "/videos/home/home_vendre.mp4", label: "Vendre" },
-  { src: "/videos/home/home_louer.mp4", label: "Louer" },
-  { src: "/videos/home/home_reparer.mp4", label: "Réparer" },
-  { src: "/videos/home/home_finance.mp4", label: "Finance+" },
-  { src: "/videos/home/home_services.mp4", label: "Services" },
+  { src: "/videos/home/home_acheter.mp4", label: "Acheter un véhicule", to: "/acheter" },
+  { src: "/videos/home/home_vendre.mp4", label: "Vendre mon véhicule", to: "/vendre" },
+  { src: "/videos/home/home_louer.mp4", label: "Trouver une location", to: "/louer" },
+  { src: "/videos/home/home_reparer.mp4", label: "Réparation et entretien", to: "/devis" },
+  { src: "/videos/home/home_finance.mp4", label: "Découvrir Finance+", to: "/finance" },
+  { src: "/videos/home/home_services.mp4", label: "Tous les services", to: "/services" },
 ];
 
 /* ── VIDÉOS SERVICES PAGE D'ACCUEIL ── */
@@ -198,100 +182,68 @@ function HomeDiscovery({ title, items, testId }: {title: string; items: typeof H
   </section>;
 }
 
-/* ── CARTE ANNONCE STANDARD ── */
-function AnnonceCard({ a, badgeColor = "bg-[#D4AF37]" }: { a: any; badgeColor?: string }) {
+/* ── Annonces réelles : présentation neutre, même lien vers la fiche source ── */
+type HomeListing = {
+  id: number; titre: string; type?: string | null; famille?: string | null;
+  categorie?: string | null; categorieAnnonce?: string | null; vendeurType?: string | null;
+  segmentLocation?: string | null; photo?: string | null; photoPrincipale?: string | null;
+  prix?: string | number | null; prixJour?: string | number | null;
+  annee?: number | string | null; kilometrage?: number | string | null;
+  carburant?: string | null; ville?: string | null; pays?: string | null; codePostal?: string | null; latitude?: string | number | null; longitude?: string | number | null;
+};
+function AnnonceCard({ a }: { a: HomeListing }) {
   const { format } = useCurrency();
-  const FALLBACK_IMG = "/categories/cover_particulier.jpg";
-  const imgSrc = a.photo || a.photoPrincipale || FALLBACK_IMG;
-  return (
-    <Link to={getMarketplaceAnnonceUrl(a)} className="mka-home-listing shrink-0 rounded-2xl overflow-hidden transition group">
-      <div className="relative mka-home-listing-photo">
-        <img src={imgSrc} alt={a.titre} className="w-full h-full object-cover" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).src = FALLBACK_IMG; }} />
-        {a.badge && <span className={`absolute top-2 left-2 rounded-sm ${badgeColor} px-2 py-0.5 text-[8px] font-extrabold text-white uppercase tracking-wide`}>{a.badge}</span>}
-        {(a.displayType || a.type) && <span className="absolute top-2 right-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">{a.displayType || a.type}</span>}
-        {a.distance && <span className="absolute top-2 left-2 rounded-full bg-[#D4AF37] px-2 py-0.5 text-[9px] font-bold text-white">{a.distance}</span>}
-      </div>
-      <div className="p-3">
-        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
-        <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-[#475569]">
-          {a.annee && <span>{a.annee}</span>}
-          {(a.kilometrage ?? a.km) != null && <span>· {Number(a.kilometrage ?? a.km).toLocaleString("fr-FR")} km</span>}
-          {(a.carburant || a.energie) && <span>· {a.carburant || a.energie}</span>}
-        </div>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="text-base font-black text-[#111]">
-            {a.type === "location" ? (a.prixJour ? `${format(Number(a.prixJour))}/jour` : "Sur demande") : a.prix != null ? format(Number(a.prix)) : "Sur demande"}
-          </p>
-          {a.ville && <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>}
-        </div>
-      </div>
-    </Link>
-  );
-}
-
-/* ── ÉTAT DÉMO ── Jamais de vide : quand une section n'a aucune annonce réelle,
-   on affiche des cartes « démonstration » filigranées DEMO / TEST avec de faux
-   prix et un appel à déposer une annonce. Même disposition que les vraies
-   cartes (remplit la ligne). */
-const DEMO_ANNONCES = [
-  { titre: "Votre véhicule ici", prix: 12900, annee: 2021, km: 45000, energie: "Essence", ville: "Paris" },
-  { titre: "Votre véhicule ici", prix: 8500, annee: 2019, km: 78000, energie: "Diesel", ville: "Lyon" },
-  { titre: "Votre véhicule ici", prix: 24500, annee: 2022, km: 21000, energie: "Hybride", ville: "Marseille" },
-  { titre: "Votre véhicule ici", prix: 5300, annee: 2016, km: 132000, energie: "Essence", ville: "Toulouse" },
-  { titre: "Votre véhicule ici", prix: 38900, annee: 2023, km: 9000, energie: "Électrique", ville: "Bordeaux" },
-  { titre: "Votre véhicule ici", prix: 16700, annee: 2020, km: 56000, energie: "Diesel", ville: "Nice" },
-];
-
-function DemoCard({ a, cta }: { a: (typeof DEMO_ANNONCES)[number]; cta: string }) {
-  return (
-    <Link to="/vendre" className="mka-home-listing mka-home-demo shrink-0 rounded-2xl overflow-hidden transition group">
-      <div className="relative mka-home-listing-photo bg-gradient-to-br from-[#1f2937] to-[#0b1220] flex items-center justify-center overflow-hidden">
-        <Car size={56} className="text-white/15" />
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center select-none text-[24px] font-black uppercase tracking-widest text-white/10 -rotate-12">DÉMO</span>
-        <span className="absolute top-2 left-2 rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase tracking-wide">DEMO / TEST</span>
-        <span className="absolute bottom-0 inset-x-0 bg-black/55 px-2 py-1.5 text-center text-[9px] font-semibold leading-tight text-white">{cta}</span>
-      </div>
-      <div className="p-3">
-        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
-        <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-[#475569]">
-          <span>{a.annee}</span>
-          <span>· {a.km.toLocaleString("fr-FR")} km</span>
-          <span>· {a.energie}</span>
-        </div>
-        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <p className="text-base font-black text-[#111]">{a.prix.toLocaleString("fr-FR")} €</p>
-          <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>
-        </div>
-        <p className="mt-1 text-[10px] font-semibold text-[#80621b] group-hover:underline">Exemple — cliquez pour déposer votre annonce</p>
-      </div>
-    </Link>
-  );
-}
-
-/* Ligne de démonstration à afficher quand aucune annonce réelle n'existe. */
-function DemoRow({ cta = "Vos futures annonces apparaîtront ici." }: { cta?: string }) {
-  return (
-    <div>
-      <HScroll>
-        {DEMO_ANNONCES.map((a, i) => (
-          <DemoCard key={i} a={a} cta={cta} />
-        ))}
-      </HScroll>
-      <p className="mt-1 text-center text-[11px] text-[#475569]">
-        Annonce de démonstration — {cta}
-      </p>
+  const [imageError,setImageError]=useState(false);
+  const price = a.type === "location" ? a.prixJour : a.prix;
+  const priceAvailable = price != null && Number.isFinite(Number(price)) && Number(price) > 0;
+  return <Link to={getMarketplaceAnnonceUrl(a)} className="mka-home-listing shrink-0 rounded-2xl overflow-hidden transition group" data-home-annonce={a.id}>
+    <div className="relative mka-home-listing-photo">
+      {!imageError && (a.photo || a.photoPrincipale) ? <img src={(a.photo || a.photoPrincipale)!} alt={a.titre} className="w-full h-full object-cover" loading="lazy" onError={()=>setImageError(true)} /> : <div className="grid h-full place-items-center bg-slate-100 text-slate-500"><Car size={32}/><span className="sr-only">Photo non fournie</span></div>}
+      {a.type === "location" && <span className="absolute top-2 right-2 rounded-md bg-white/95 px-2 py-1 text-[10px] font-bold text-slate-900">Location</span>}
     </div>
-  );
+    <div className="p-3">
+      <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
+      <div className="mt-1 flex flex-wrap gap-x-2 text-[11px] text-[#475569]">
+        {a.annee && <span>{a.annee}</span>}
+        {a.kilometrage != null && <span>· {Number(a.kilometrage).toLocaleString("fr-FR")} km</span>}
+        {a.carburant && <span>· {a.carburant}</span>}
+      </div>
+      <p className="mt-2 text-base font-black text-[#111]">{priceAvailable ? format(Number(price)) + (a.type === "location" ? "/jour" : "") : "Sur demande"}</p>
+      {(a.ville || a.pays) && <p className="mt-1 flex items-start gap-1 text-[11px] leading-4 text-slate-600"><MapPin size={11} className="mt-0.5 shrink-0 text-[#9A6E19]"/> <span className="min-w-0 break-words">{[a.ville, countryName(a.pays)].filter(Boolean).join(" · ")}</span></p>}
+    </div>
+  </Link>;
+}
+type HomeZone = { pays: string; ville: string; codePostal?: string; proximite?:HomeProximity };
+const normalizeTown = (s?:string|null) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s\p{P}]+/gu," ").trim();
+const validCountry = (c?:string|null) => WORLD_COUNTRIES.some(p => p.code === c?.toUpperCase()) ? c!.toUpperCase() : "";
+function zoneName(zone:HomeZone) { return [zone.proximite ? `Position approximative · rayon ${zone.proximite.radiusKm} km` : zone.ville, zone.codePostal, countryName(zone.pays)].filter(Boolean).join(" · ") || "Toutes les destinations"; }
+function homeCatalogueHref(zone:HomeZone, type:"vente"|"location", famille?:"moto"|"auto") {
+  const p = new URLSearchParams({resultats:"1",type});
+  p.set("pays",zone.pays || "monde");
+  if (zone.ville) {p.set("ville",zone.ville);p.set("villeExacte","1");}
+  if (zone.codePostal) p.set("codePostal",zone.codePostal);
+  if (famille) p.set("famille",famille);
+  return `/acheter?${p.toString()}`;
+}
+function HomeListingRail({ title, listings, zone, type, family, loading, error, onBroaden, testId, hideEmpty = false }: {
+    title:string; listings: HomeListing[]; zone:HomeZone; type:"vente"|"location"; family?:"moto"|"auto"; loading:boolean; error:boolean; onBroaden:()=>void; testId:string; hideEmpty?:boolean;
+  }) {
+  if (hideEmpty && !listings.length) return null;
+  return <section data-testid={testId} className="px-4 py-4 bg-white border-t border-[#E5E7EB]">
+    <div className="mb-3 flex items-start justify-between gap-2">
+      <div className="min-w-0"><h2 className="text-base font-bold text-[#111]">{title}</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}</p></div>
+      <Link to={homeCatalogueHref(zone,type,family)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800">{zone.proximite ? "Catalogue complet" : "Catalogue"} <ArrowRight size={12} className="inline"/></Link>
+    </div>
+    {listings.length > 0 ? <HScroll>{listings.map(a => <AnnonceCard key={a.id} a={a}/>)}</HScroll> :
+      <div role="status" className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <MapPin className="mt-1 shrink-0 text-slate-600" size={20}/>
+        <div className="min-w-0"><p className="text-sm font-bold text-slate-800">{loading ? "Recherche des annonces…" : error ? "Consultation indisponible pour le moment" : zone.proximite ? "Aucune annonce géolocalisée dans ce rayon" : zone.pays ? "Aucune annonce dans cette zone" : "Aucune annonce disponible actuellement"}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600">{loading ? "La liste se met à jour selon votre sélection." : error ? "Réessayez plus tard, sans afficher de résultats inventés." : zone.proximite ? "Certaines annonces ne disposent que d’une ville ou d’un code postal. Vous pouvez les rechercher manuellement." : (zone.ville || zone.codePostal) ? "Consultez les annonces du pays entier si vous souhaitez élargir la recherche." : zone.pays ? "Choisissez une autre destination ou déposez une annonce." : "Choisissez une destination ou déposez une annonce."}</p>
+        {!loading && !error && <div className="mt-2 flex flex-wrap gap-2">{(zone.proximite || zone.pays) && <button type="button" onClick={onBroaden} className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800">{zone.proximite ? "Recherche manuelle" : (zone.ville || zone.codePostal) ? `Tout le pays : ${countryName(zone.pays)}` : "Toutes les destinations"}</button>}<Link className="rounded-lg bg-[#111827] px-2.5 py-2 text-xs font-bold text-white" to="/vendre">Déposer une annonce</Link></div>}</div>
+      </div>}
+  </section>;
 }
 
-/* ══════════════════════════════════════════════════════════════════════════
-   HEADER PREMIUM — PAGE D'ACCUEIL DESKTOP UNIQUEMENT
-   Rendu uniquement en desktop (`hidden lg:block`). Sur "/", le header partagé
-   (Layout) est masqué en desktop et reste actif sur mobile/tablette et sur
-   toutes les autres pages. Aucune redirection existante n'est modifiée :
-   chaque entrée pointe vers sa vraie page (le clic ouvre la page complète, le
-   survol présente le méga-menu). On ne supprime aucun service : on ajoute.
-   ══════════════════════════════════════════════════════════════════════════ */
 type MegaLink = { label: string; to: string };
 type MegaCol = { heading?: string; links: MegaLink[] };
 type MegaMenu = {
@@ -307,8 +259,6 @@ const HOME_MENUS: MegaMenu[] = [
     key: "acheter", label: "Acheter", to: "/acheter",
     cols: [{ links: [
       { label: "Tous les véhicules", to: "/acheter" },
-      { label: "MKA.P-MS Officiel", to: "/acheter/mkapms-officiel" },
-      { label: "Annonces Élite", to: "/acheter?boost=true" },
       { label: "Occasions", to: "/acheter/particulier" },
       { label: "Professionnels", to: "/acheter/professionnel" },
       { label: "Comparateur", to: "/comparateur" },
@@ -326,7 +276,7 @@ const HOME_MENUS: MegaMenu[] = [
       { label: "Vente Particulier", to: "/acheter/particulier" },
       { label: "Mes annonces", to: "/acheter/mes-annonces" },
     ] }],
-    promo: { title: "Vendez plus vite", sub: "Boostez la visibilité de votre annonce", cta: "Déposer", to: "/vendre" },
+    promo: { title: "Vendez plus vite", sub: "Présentez votre véhicule aux acheteurs", cta: "Déposer", to: "/vendre" },
   },
   {
     key: "louer", label: "Louer", to: "/louer",
@@ -529,37 +479,63 @@ function HomeHeaderDesktop() {
 }
 
 export default function Home() {
-  const { user } = useAuth();
+  const { user, isSessionLoading } = useAuth();
   const navigate = useNavigate();
 
   /* Carrousel principal vidéo */
   const [heroVidIdx, setHeroVidIdx] = useState(0);
-  const [heroProgress, setHeroProgress] = useState(0);
-  const heroProgressRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [heroReducedMotion, setHeroReducedMotion] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [heroVisible, setHeroVisible] = useState(true);
+  const [heroConnectionSlow, setHeroConnectionSlow] = useState(false);
+  const [heroPlayOverride, setHeroPlayOverride] = useState(false);
+  const heroLite = heroConnectionSlow && !heroPlayOverride;
+  const heroRef = useRef<HTMLElement>(null);
   const heroVideoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
   useEffect(() => {
-    if (heroProgressRef.current) clearInterval(heroProgressRef.current);
-    setHeroProgress(0);
-    heroProgressRef.current = setInterval(() => {
-      setHeroProgress((p) => {
-        if (p >= 100) {
-          setHeroVidIdx((i) => (i + 1) % HOME_HERO_VIDEOS.length);
-          return 0;
-        }
-        return p + 100 / 80;
-      });
-    }, 100);
-    return () => { if (heroProgressRef.current) clearInterval(heroProgressRef.current); };
-  }, [heroVidIdx]);
-
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setHeroReducedMotion(motion.matches);
+    motion.addEventListener("change", sync);
+    return () => motion.removeEventListener("change", sync);
+  }, []);
   useEffect(() => {
-    heroVideoRefs.current.forEach((v, i) => {
-      if (!v) return;
-      if (i === heroVidIdx) { v.currentTime = 0; v.play().catch(() => {}); }
-      else { v.pause(); }
-    });
+    // On slow connections or data-saving mode, use the matching real poster.
+    // The visitor may still choose to play; no network or device data is saved.
+    const connection = (navigator as Navigator & {connection?: EventTarget & {saveData?:boolean;effectiveType?:string}}).connection;
+    if (!connection) return;
+    const sync = () => setHeroConnectionSlow(!!connection.saveData || ["slow-2g","2g"].includes(connection.effectiveType || ""));
+    sync(); connection.addEventListener("change",sync);
+    return () => connection.removeEventListener("change",sync);
+  }, []);
+  useEffect(() => {
+    const element = heroRef.current;
+    if (!element || !("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver(([entry]) => setHeroVisible(entry.isIntersecting), { threshold: .12 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (heroPaused || heroReducedMotion || heroLite || !heroVisible) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setHeroVidIdx(i => (i + 1) % HOME_HERO_VIDEOS.length);
+    }, 8000);
+    return () => window.clearInterval(timer);
+  }, [heroPaused, heroReducedMotion, heroLite, heroVisible]);
+  useEffect(() => {
+    const current = heroVideoRefs.current[heroVidIdx];
+    if (current) { try { current.currentTime = 0; } catch {} }
   }, [heroVidIdx]);
+  useEffect(() => {
+    const sync = () => heroVideoRefs.current.forEach((v, i) => {
+      if (!v) return;
+      if (i === heroVidIdx && !heroPaused && !heroReducedMotion && !heroLite && heroVisible && !document.hidden) v.play().catch(() => {});
+      else v.pause();
+    });
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [heroVidIdx, heroPaused, heroReducedMotion, heroLite, heroVisible]);
 
   /* Carrousel vidéos services : la piste avance sans déplacer la page. */
   const [svcVidIdx, setSvcVidIdx] = useState(0);
@@ -620,21 +596,6 @@ export default function Home() {
     setSvcVidIdx(index);
   }
 
-  /* Pubs latérales rotation */
-  const [adLeftIdx, setAdLeftIdx] = useState(0);
-  const [adRightIdx, setAdRightIdx] = useState(0);
-  const [adCenter1, setAdCenter1] = useState(0);
-  const [adCenter2, setAdCenter2] = useState(3);
-  const [adServices, setAdServices] = useState(0);
-  useEffect(() => {
-    const t1 = setInterval(() => setAdLeftIdx((p) => (p + 1) % ADS_LEFT.length), 6000);
-    const t2 = setInterval(() => setAdRightIdx((p) => (p + 1) % ADS_RIGHT.length), 7000);
-    const t3 = setInterval(() => setAdCenter1((p) => (p + 1) % ADS_CENTER.length), 5000);
-    const t4 = setInterval(() => setAdCenter2((p) => (p + 1) % ADS_CENTER.length), 6000);
-    const t5 = setInterval(() => setAdServices((p) => (p + 1) % ADS_SERVICES.length), 4500);
-    return () => { clearInterval(t1); clearInterval(t2); clearInterval(t3); clearInterval(t4); clearInterval(t5); };
-  }, []);
-
   /* Recherche véhicules — fermée par défaut, ouverte au clic sur l'en-tête. */
   const [rechercheOuverte, setRechercheOuverte] = useState(false);
   const [sCategorie, setSCategorie] = useState("");
@@ -660,6 +621,81 @@ export default function Home() {
   /* Ce que la dictée a été comprise — affiché tel quel, jamais reformulé. */
   const [sLecture, setSLecture] = useState("");
 
+  // La locale du navigateur est une préférence linguistique, pas une position.
+  // Seul le choix explicite du pays, la ville choisie ou le profil renseigné
+  // peuvent personnaliser les annonces. Le GPS utilise une permission acquise ou un clic.
+  const { country, selectedCountry, setCountry } = useCurrency();
+  const comptePays = validCountry(user?.country);
+  const choisiPays = validCountry(selectedCountry);
+  const zoneInitiale: HomeZone = {pays: choisiPays || comptePays, ville: (choisiPays || comptePays) === comptePays && comptePays ? (user?.city || "").trim() : ""};
+  const [zoneManuelle,setZoneManuelle] = useState<HomeZone|null>(null);
+  const zone = zoneManuelle ?? zoneInitiale;
+  const [villeSaisie,setVilleSaisie] = useState(zone.ville);
+  const [postalSaisi,setPostalSaisi]=useState(zone.codePostal||"");
+  const [locating,setLocating]=useState(false);
+  const [gpsMessage,setGpsMessage]=useState("");
+  const gpsRequest=useRef(0);
+  useEffect(()=>()=>{gpsRequest.current++;},[]);
+  const comptePrecedent=useRef(user?.id);
+  useEffect(()=>{ if(comptePrecedent.current!==user?.id){comptePrecedent.current=user?.id;gpsRequest.current++;setLocating(false);setGpsMessage("");setZoneManuelle(prev=>prev?.proximite?null:prev);} },[user?.id]);
+  const choixPrecedent = useRef(choisiPays);
+  useEffect(() => {
+    if (choixPrecedent.current !== choisiPays) {
+      choixPrecedent.current = choisiPays;
+      gpsRequest.current++;setLocating(false);setGpsMessage("");
+      setZoneManuelle(prev => prev?.pays === choisiPays ? prev : null);
+    }
+  },[choisiPays]);
+  useEffect(()=>{setVilleSaisie(zone.ville);setPostalSaisi(zone.codePostal||"");},[zone.ville,zone.pays,zone.codePostal]);
+  function changerPays(pays:string) {
+    gpsRequest.current++;setLocating(false);setGpsMessage("");
+    setZoneManuelle({pays,ville:""});
+    setVilleSaisie("");setPostalSaisi("");
+    if (pays) setCountry(pays);
+  }
+  function appliquerVille() {
+    gpsRequest.current++;setLocating(false);setGpsMessage("");
+    if (zone.pays) setZoneManuelle({pays:zone.pays,ville:villeSaisie.trim(),codePostal:postalSaisi.trim()});
+  }
+  function elargirZone() {
+    gpsRequest.current++;setLocating(false);setGpsMessage("");
+    setZoneManuelle({pays:zone.proximite || zone.ville || zone.codePostal ? zone.pays : "",ville:""});
+    setVilleSaisie("");setPostalSaisi("");
+  }
+
+  async function meLocaliser() {
+    // Une permission navigateur explicite est demandée uniquement au clic.
+    // La position approximative reste dans cet écran (pas de stockage local).
+    const request=++gpsRequest.current;
+    setLocating(true); setGpsMessage("");
+    try {
+      const p=await lirePosition();
+      if(request!==gpsRequest.current)return;
+      const proximite=approximateHomePosition(p.lat,p.lng);
+      if(!proximite || !Number.isFinite(p.margeMetres) || p.margeMetres>10000){
+        setGpsMessage("Position trop imprécise pour cette recherche. Renseignez votre ville ou code postal.");
+        return;
+      }
+      setZoneManuelle({pays:zone.pays,ville:"",proximite});
+      setGpsMessage("Position approximative (coordonnées arrondies), rayon 50 km. Les annonces sans coordonnées restent accessibles par ville ou code postal.");
+    } catch { if(request===gpsRequest.current)setGpsMessage("Position refusée ou indisponible. Choisissez un pays, une ville ou un code postal."); }
+    finally {if(request===gpsRequest.current)setLocating(false);}
+  }
+
+  const autoGeoChecked=useRef(false);
+  useEffect(()=>{
+    // Pour un visiteur, tenter seulement une autorisation déjà acquise. Une
+    // permission "prompt" ou "denied", une API absente ou un réseau hors ligne
+    // ne bloque jamais l’accueil et ne provoque aucune demande de permission.
+    if(autoGeoChecked.current||isSessionLoading||user||selectedCountry!==null||zoneManuelle||!navigator.onLine||!navigator.permissions||!navigator.geolocation)return;
+    const request=gpsRequest.current;
+    let active=true;
+    void navigator.permissions.query({name:"geolocation"}).then(status=>{
+      if(active && request===gpsRequest.current) { autoGeoChecked.current=true; if(status.state==="granted" && navigator.onLine) void meLocaliser(); }
+    }).catch(()=>{if(active)autoGeoChecked.current=true;});
+    return ()=>{active=false;};
+  },[isSessionLoading,user,selectedCountry,zoneManuelle]);
+
   function paramsRecherche() {
     const params = new URLSearchParams();
     if (sType) params.set("type", sType);
@@ -669,6 +705,7 @@ export default function Home() {
     if (sPrix) params.set("prixMax", sPrix);
     if (sPrixMin) params.set("prixMin", sPrixMin);
     if (sLocalisation) params.set("ville", sLocalisation);
+    else if (zone.ville && (!sPays || sPays===zone.pays)) { params.set("ville",zone.ville);params.set("villeExacte","1"); }
     if (sAnnee) params.set("anneeMin", sAnnee);
     if (sAnneeMax) params.set("anneeMax", sAnneeMax);
     if (sKm) params.set("kmMax", sKm);
@@ -680,15 +717,16 @@ export default function Home() {
     if (sPlaces) params.set("places", sPlaces);
     if (sPuissance) params.set("puissanceMin", sPuissance);
     if (sVendeur) params.set("categorieAnnonce", sVendeur);
-    if (sPays) params.set("pays", sPays);
+    params.set("pays", sPays || zone.pays || "monde");
     if (sCodePostal) params.set("codePostal", sCodePostal);
+    else if (zone.codePostal && (!sPays || sPays===zone.pays)) params.set("codePostal", zone.codePostal);
     return params;
   }
 
-  function doSearch() {
+  function searchHref() {
     const params = paramsRecherche();
     params.set("resultats", "1");
-    navigate(`/acheter?${params.toString()}`);
+    return `/acheter?${params.toString()}`;
   }
 
   /* Dictée → critères réels lus par MKA.P-MS AI. */
@@ -726,33 +764,37 @@ export default function Home() {
   });
 
   /* Pays, villes et couleurs réellement présents dans le stock publié. */
-  const facettes = trpc.annonces.facettes.useQuery(undefined, {
+  const facettes = trpc.annonces.facettes.useQuery({pays:sPays||zone.pays||undefined}, {
     enabled: rechercheOuverte,
     staleTime: 5 * 60 * 1000,
   });
   const modelesDisponibles = sMarque ? getModelsForBrand(sMarque) : [];
 
-  /* Annonces réelles depuis la DB — chaque section filtre correctement, et
-     s'adapte automatiquement au pays actif (chaque pays voit ses annonces). */
-  const { country, format: formatPrice } = useCurrency();
-  const pays = country ?? undefined;
-  const { data: officielles } = trpc.annonces.list.useQuery({ categorieAnnonce: "officielle", pays, limit: 10 });
-  const { data: boostees } = trpc.annonces.list.useQuery({ boosted: true, pays, limit: 10 });
-  const { data: premium } = trpc.annonces.list.useQuery({ selectionMka: true, pays, limit: 10 });
-  const { data: recentes } = trpc.annonces.list.useQuery({ type: "vente", pays, limit: 10 });
-  const { data: locations } = trpc.annonces.list.useQuery({ type: "location", pays, limit: 10 });
-  const { data: particuliers } = trpc.annonces.list.useQuery({ categorieAnnonce: "particulier", type: "vente", pays, limit: 10 });
-  const { data: professionnelles } = trpc.annonces.list.useQuery({ categorieAnnonce: "professionnelle", pays, limit: 10 });
-  const { data: motos } = trpc.annonces.list.useQuery({ famille: "moto", pays, limit: 10 });
-
-  const realOfficielles = (officielles?.items ?? []).map((a: any) => ({ ...a, badge: "MKA.P-MS OFFICIEL" }));
-  const realBoostees = (boostees?.items ?? []).map((a: any) => ({ ...a, badge: "ELITE", displayType: "BOOSTÉ" }));
-  const realPremium = (premium?.items ?? []).map((a: any) => ({ ...a, badge: "PREMIUM" }));
-  const realPro = (professionnelles?.items ?? []).map((a: any) => ({ ...a, badge: "PRO" }));
-  const realProches = recentes?.items ?? [];
-  const realLocations = locations?.items ?? [];
-  const realParticuliers = (particuliers?.items ?? []).map((a: any) => ({ ...a, badge: "PARTICULIER" }));
-  const realMotos = (motos?.items ?? []).map((a: any) => ({ ...a, badge: "MOTO" }));
+  const villesZone=trpc.annonces.facettes.useQuery({pays:zone.pays||undefined},{enabled:Boolean(zone.pays),staleTime:5*60*1000});
+  const scope={pays:zone.pays||undefined,ville:zone.ville||undefined,villeExacte:Boolean(zone.ville),codePostal:zone.codePostal||undefined,proximite:zone.proximite,limit:10} as const;
+  // Conserver les sources de mise en avant, leur éligibilité et le tri du
+  // serveur, sans badges ni catégories commerciales dans l'accueil.
+  // Chaque requête porte le même filtre de pays/ville, sans élargissement automatique.
+  const officielles=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"officielle"});
+  const boostees=trpc.annonces.list.useQuery({...scope,boosted:true});
+  const premium=trpc.annonces.list.useQuery({...scope,selectionMka:true});
+  const recentes=trpc.annonces.list.useQuery({...scope,type:"vente"});
+  const locations=trpc.annonces.list.useQuery({...scope,type:"location"});
+  const particuliers=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"particulier",type:"vente"});
+  const professionnelles=trpc.annonces.list.useQuery({...scope,categorieAnnonce:"professionnelle"});
+  const motos=trpc.annonces.list.useQuery({...scope,famille:"moto"});
+  const sources=[boostees,premium,officielles,recentes,locations,professionnelles,particuliers,motos];
+  const listings=Array.from(new Map(sources.flatMap(q=>(q.data?.items||[]) as HomeListing[])
+      // Contrôle défensif : aucun résultat provenant d'une ancienne zone ni
+      // d'un pays/ville différent ne doit être présenté comme local.
+      .filter(a=>(!zone.pays || validCountry(a.pays)===zone.pays)&&(!zone.ville||normalizeTown(a.ville)===normalizeTown(zone.ville))&&(!zone.codePostal || (a.codePostal||"").toLowerCase().startsWith(zone.codePostal.toLowerCase()))&&(!zone.proximite||((homeDistanceKm(zone.proximite,a.latitude,a.longitude)??Infinity)<=zone.proximite.radiusKm)))
+      .map(a=>[a.id,a] as const)).values());
+  const ventes=listings.filter(a=>a.type!=="location"&&a.famille!=="moto");
+  const locationsLocales=listings.filter(a=>a.type==="location");
+  const motosLocales=listings.filter(a=>a.famille==="moto"&&a.type!=="location");
+  const listingsLoading=sources.some(q=>q.isLoading);
+  const listingsError=sources.some(q=>q.isError);
+  const railProps={zone,loading:listingsLoading,error:listingsError,onBroaden:elargirZone};
 
   return (
     <div className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
@@ -786,74 +828,27 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 2 — HERO PREMIUM VIDÉO CAROUSEL
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="relative overflow-hidden bg-[#111]">
-            {/* Vidéos préchargées */}
+          <section ref={heroRef} data-testid="home-video-hero" className="relative isolate overflow-hidden bg-[#111]">
             {HOME_HERO_VIDEOS.map((v, i) => (
               <video
-                key={i}
+                key={v.src}
                 ref={(el) => { heroVideoRefs.current[i] = el; }}
                 src={v.src}
-                muted
-                playsInline
-                loop
-                preload="auto"
-                className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700"
+                poster={v.src.replace(/\.mp4$/, ".jpg")}
+                muted playsInline loop preload={heroLite || heroReducedMotion ? "none" : i === heroVidIdx ? "auto" : "metadata"}
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
                 style={{ opacity: i === heroVidIdx ? 1 : 0 }}
               />
             ))}
-            {/* Overlay sombre premium */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/35 to-black/20" />
-            {/* Contenu overlay */}
-            <div className="relative z-10 flex flex-col items-center justify-center text-center p-4 md:p-8 lg:p-12 h-[220px] md:h-[340px] lg:h-[420px] xl:h-[600px] 2xl:h-[680px]">
-              <p className="text-[10px] md:text-xs lg:text-sm xl:text-base font-semibold uppercase tracking-widest text-[#D4AF37]">LA MARKETPLACE AUTOMOBILE</p>
-              <h1 className="mt-1 text-xl md:text-3xl lg:text-4xl xl:text-5xl 2xl:text-6xl font-black text-white uppercase leading-tight">
-                ACHETEZ, VENDEZ, LOUEZ, RÉPAREZ
-              </h1>
-              <p className="text-xs md:text-sm lg:text-base xl:text-lg text-white/80 mt-1 xl:mt-2">EN TOUTE CONFIANCE, PARTOUT, À TOUT MOMENT.</p>
-              <p className="text-[10px] md:text-xs lg:text-sm text-white/60 mt-0.5">Tout l'univers automobile réuni au même endroit.</p>
-              {/* Badges confiance */}
-              <div className="mt-3 flex gap-4 md:gap-6">
-                {[
-                  { icon: Shield, label: "100% Sécurisé", desc: "Transactions protégées" },
-                  { icon: Award, label: "Meilleurs prix", desc: "Des offres compétitives" },
-                  { icon: Headphones, label: "Support 7J/7", desc: "Une équipe à votre écoute" },
-                  { icon: CheckCircle, label: "Rapide & Facile", desc: "Publiez ou trouvez en quelques clics" },
-                ].map((b) => (
-                  <div key={b.label} className="flex items-center gap-1.5">
-                    <b.icon size={14} className="text-[#D4AF37] shrink-0" />
-                    <div>
-                      <p className="text-[8px] md:text-[10px] font-bold text-white">{b.label}</p>
-                      <p className="text-[7px] md:text-[9px] text-white/60 hidden md:block">{b.desc}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
+            <div className="relative z-10 flex min-h-[220px] flex-col items-center justify-center px-5 py-7 text-center md:min-h-[340px] md:px-8 lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]">
+              <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
+              <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-[1.07] text-white">Achetez, vendez, louez, réparez</h1>
+              <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>
+              <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-black/45 px-4 py-2 text-xs font-bold text-white backdrop-blur-md md:text-sm" data-testid="home-hero-service">{HOME_HERO_VIDEOS[heroVidIdx].label}<ArrowRight size={15}/></Link>
             </div>
-            {/* Indicateurs vidéo avec progression */}
-            <div className="relative z-20 bg-[#111] px-4 pb-2 pt-1">
-              <div className="flex gap-1.5 justify-center mb-1">
-                {HOME_HERO_VIDEOS.map((v, i) => (
-                  <button
-                    key={i}
-                    onClick={() => { setHeroVidIdx(i); setHeroProgress(0); }}
-                    className="relative h-[3px] rounded-full overflow-hidden bg-white/30 flex-1 max-w-[60px]"
-                    title={v.label}
-                  >
-                    <div
-                      className="absolute left-0 top-0 h-full bg-[#D4AF37] transition-none"
-                      style={{ width: i === heroVidIdx ? `${heroProgress}%` : i < heroVidIdx ? '100%' : '0%' }}
-                    />
-                  </button>
-                ))}
-              </div>
-              <div className="flex gap-1.5 justify-center">
-                {HOME_HERO_VIDEOS.map((v, i) => (
-                  <span key={i} className={`flex-1 max-w-[60px] text-center text-[8px] font-semibold truncate ${
-                    i === heroVidIdx ? 'text-[#D4AF37]' : 'text-white/40'
-                  }`}>{v.label}</span>
-                ))}
-              </div>
-            </div>
+            {!heroReducedMotion && <button type="button" className="absolute bottom-2 right-2 z-20 grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white" onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}} aria-label={heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"} title={heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"}>{heroPaused || heroLite ? <Play size={16}/> : <Pause size={16}/>}</button>}
           </section>
 
           {/* ═══════════════════════════════════════════════════════════════
@@ -1097,7 +1092,7 @@ export default function Home() {
                     <div className="relative">
                       <select value={sVendeur} onChange={(e) => setSVendeur(e.target.value)} className={SELECT_CLS}>
                         <option value="">Vendeur</option>
-                        <option value="officielle">MKA.P-MS officiel</option>
+                        <option value="officielle">Vendeur plateforme</option>
                         <option value="professionnelle">Professionnel</option>
                         <option value="particulier">Particulier</option>
                       </select>
@@ -1106,9 +1101,7 @@ export default function Home() {
                     <div className="relative">
                       <select value={sPays} onChange={(e) => setSPays(e.target.value)} className={SELECT_CLS}>
                         <option value="">Pays</option>
-                        {(facettes.data?.pays ?? []).map((p) => (
-                          <option key={p.valeur} value={p.valeur}>{p.valeur} ({p.n})</option>
-                        ))}
+                        {WORLD_COUNTRIES.map(p => (<option key={p.code} value={p.code}>{p.name}</option>))}
                       </select>
                       <span className={ICON_CLS}>🌍</span>
                     </div>
@@ -1148,87 +1141,38 @@ export default function Home() {
 
                   {/* Séparateur fin doré */}
                   <div className="my-3 h-px bg-gradient-to-r from-transparent via-[#D4AF37]/30 to-transparent" />
-                  {/* Boutons Rechercher et Simuler — fermés avec les filtres */}
-                  <div className="flex gap-2">
-                    <button onClick={doSearch} className="flex-1 rounded-xl bg-[#111] px-5 py-3 text-sm font-bold text-white hover:bg-[#333] active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
-                      <Search size={15} /> Rechercher
-                    </button>
-                    <button onClick={() => navigate("/acheter/estimation")} className="flex-1 rounded-xl bg-[#D4AF37] px-5 py-3 text-sm font-bold text-white hover:bg-[#c9a430] active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
-                      <Star size={15} /> Simuler / Estimer
-                    </button>
+                  {/* Actions compactes — mêmes moteurs et destinations, cibles accessibles sur mobile. */}
+                  <div className="mka-home-search-actions" data-testid="home-vehicle-search-actions">
+                    <Link to={searchHref()} className="mka-home-search-action mka-home-search-action--primary">
+                      <Search aria-hidden="true" size={15} /><span>Rechercher</span>
+                    </Link>
+                    <Link to="/acheter/estimation" aria-label="Simuler / Estimer" title="Simuler / Estimer" className="mka-home-search-action mka-home-search-action--estimate">
+                      <Star aria-hidden="true" size={15} /><span>Estimer</span>
+                    </Link>
                   </div>
                 </>
               )}
             </div>
           </section>
 
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 5 — VÉHICULES MKA.P-MS OFFICIELS
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm md:text-base font-bold text-[#111]">MKA.P-MS OFFICIEL</h2>
-                <span className="rounded-sm bg-[#D4AF37] px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">STOCK OFFICIEL</span>
-              </div>
-              <Link to="/acheter/mkapms-officiel" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
+          <section className="mka-home-zone px-4 py-3 bg-white border-t border-slate-200" data-testid="home-market-zone">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0"><MapPin size={19} className="text-[#9A6E19] shrink-0 mt-0.5"/><div><h2 className="text-base font-bold text-[#111]">Votre zone d’annonces</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}{!zoneManuelle && zone.ville ? " · Profil renseigné" : ""}</p></div></div>
+              <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
             </div>
-            {realOfficielles.length > 0 ? (
-              <HScroll>
-                {realOfficielles.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-[#D4AF37]" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Bientôt : le stock officiel MKA.P-MS apparaîtra ici." />
-            )}
+            <form className="grid grid-cols-1 md:grid-cols-[1fr_1fr_.7fr_auto] gap-2 items-end" onSubmit={e=>{e.preventDefault();appliquerVille();}}>
+              <label className="text-xs font-semibold text-slate-700">Pays des annonces<select aria-label="Pays des annonces" value={zone.pays} onChange={e=>changerPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!zone.pays} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Choisir ou saisir une ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
+              <label className="text-xs font-semibold text-slate-700">Code postal / secteur<input aria-label="Code postal des annonces" disabled={!zone.pays} value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Facultatif" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+              <button type="submit" disabled={!zone.pays} className="rounded-lg bg-[#111827] px-3 py-2.5 text-sm font-bold text-white disabled:opacity-40">Afficher les annonces</button>
+            </form>
+            <p className="mt-2 text-[11px] leading-4 text-slate-600">Choisissez une destination ou utilisez votre position si vous le souhaitez. La localisation automatique utilise uniquement une autorisation déjà accordée.</p>
+            {gpsMessage && <p role="status" className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{gpsMessage}</p>}
+            {zone.proximite && <button type="button" onClick={elargirZone} className="mt-2 text-xs font-bold underline text-slate-800">Revenir au filtre manuel</button>}
           </section>
+          <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,10)} type="vente" testId="home-listings-sale" />
 
           <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" />
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 6 — ANNONCES BOOSTÉES / ELITE
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Star size={14} className="text-[#D4AF37]" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES BOOSTÉES / ELITE</h2>
-              </div>
-              <Link to="/acheter?boost=true" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realBoostees.length > 0 ? (
-              <HScroll>
-                {realBoostees.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-[#111]" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Boostez votre annonce pour apparaître ici." />
-            )}
-          </section>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 7 — ANNONCES PREMIUM
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Heart size={14} className="text-[#D4AF37]" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES PREMIUM</h2>
-              </div>
-              <Link to="/acheter?premium=true" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realPremium.length > 0 ? (
-              <HScroll>
-                {realPremium.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-blue-600" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Passez Premium pour apparaître ici." />
-            )}
-          </section>
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 7C — VIDÉOS SERVICES PREMIUM (NOS UNIVERS)
@@ -1284,174 +1228,21 @@ export default function Home() {
             </div>
           </section>
 
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 7B — ANNONCES PRO
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Building2 size={14} className="text-blue-600" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES PRO</h2>
-                <span className="rounded-sm bg-blue-600 px-2 py-0.5 text-[8px] font-extrabold text-white uppercase">PROFESSIONNEL</span>
-              </div>
-              <Link to="/acheter/professionnel" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realPro.length > 0 ? (
-              <HScroll>
-                {realPro.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-blue-600" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Professionnels : déposez vos annonces ici." />
-            )}
-          </section>
+          <HomeListingRail {...railProps} title="Plus de véhicules à vendre" listings={ventes.slice(10)} type="vente" testId="home-listings-more" hideEmpty />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 8 — PUBLICITÉ PREMIUM #1
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-3 bg-white border-t border-[#F3F4F6]">
-            <div className="rounded-xl overflow-hidden relative h-[110px] md:h-[120px] lg:h-[140px]">
-              <span className="absolute top-2 left-2 z-10 text-[8px] font-semibold uppercase tracking-wider text-white/50">PUBLICITÉ</span>
-              {ADS_CENTER.map((ad, i) => (
-                <Link key={i} to={ad.to} className={`absolute inset-0 ${ad.color} p-4 md:p-6 flex items-center justify-between transition-transform duration-700 ease-in-out`} style={{ transform: `translateX(${(i - adCenter1) * 100}%)` }}>
-                  <div className="min-w-0">
-                    <h3 className="text-lg md:text-xl lg:text-2xl font-black text-white uppercase truncate">{ad.titre}</h3>
-                    <p className="text-xs md:text-sm text-white/70 mt-1 truncate">{ad.sous}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#D4AF37] px-4 py-2 text-xs md:text-sm font-bold text-white">EN SAVOIR PLUS</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <HomeAdScreen placementKey="ad_accueil_haut" />
 
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 9 — VÉHICULES AUTOUR DE VOUS
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <MapPin size={14} className="text-red-500" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">VÉHICULES RÉCENTS</h2>
-              </div>
-              <Link to="/recherche" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realProches.length > 0 ? (
-              <HScroll>
-                {realProches.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-[#D4AF37]" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Vos futures annonces apparaîtront ici." />
-            )}
-          </section>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 10 — LOCATION (Particulier, Pro, VTC, Taxi mélangé)
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <KeyRound size={14} className="text-[#D4AF37]" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">LOCATION TOUT COMPRIS (PARTICULIER, PRO, VTC, TAXI)</h2>
-              </div>
-              <Link to="/louer" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realLocations.length > 0 ? (
-              <HScroll>
-                {realLocations.map((a: any) => {
-                  const imgSrc = a.photo || a.photoPrincipale || "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop";
-                  const locType = a.segmentLocation === "vtc_taxi" ? "VTC & Taxi" : a.segmentLocation === "professionnel" ? "Pro" : a.type || "Particulier";
-                  const pj = a.prixJour == null || Number(a.prixJour) <= 0 ? null : Number(a.prixJour);
-                  return (
-                    <Link key={a.id} to={getMarketplaceAnnonceUrl(a)} className="mka-home-listing shrink-0 rounded-2xl overflow-hidden transition group">
-                      <div className="relative mka-home-listing-photo">
-                        <img src={imgSrc} alt={a.titre} className="w-full h-full object-cover" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop"; }} />
-                        <span className={`absolute top-2 left-2 rounded-sm px-2 py-0.5 text-[8px] font-extrabold text-white uppercase ${locType === "VTC" ? "bg-[#111] border border-[#D4AF37]" : locType === "Pro" ? "bg-blue-800" : locType === "Taxi" ? "bg-yellow-600" : "bg-[#D4AF37]"}`}>{pj == null ? "Sur demande" : `${formatPrice(pj)}/jour`}</span>
-                        <span className="absolute top-2 right-2 rounded-sm bg-white/90 px-1.5 py-0.5 text-[8px] font-bold text-[#111]">{locType}</span>
-                      </div>
-                      <div className="p-3">
-                        <h3 className="text-sm font-bold text-[#111] line-clamp-2 min-h-[2.4em] leading-tight">{a.titre}</h3>
-                        <div className="mt-1 flex gap-2 text-[11px] text-[#475569]">
-                          <span>{a.carburant || a.energie || ""}</span>
-                          <span>· {a.annee || ""}</span>
-                        </div>
-                        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-                          <p className="text-base font-black text-[#D4AF37]">{pj == null ? "Sur demande" : formatPrice(pj)}{pj != null && <span className="text-[10px] font-normal text-[#6B7280]">/jour</span>}</p>
-                          <span className="text-[11px] text-[#475569] flex items-center gap-1 min-w-0"><MapPin size={8} className="text-red-500" />{a.ville}</span>
-                        </div>
-                      </div>
-                    </Link>
-                  );
-                })}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Mettez votre véhicule en location ici." />
-            )}
-          </section>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 11 — ANNONCES PARTICULIERS
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Users size={14} className="text-[#D4AF37]" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">ANNONCES PARTICULIERS</h2>
-              </div>
-              <Link to="/acheter/particulier" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realParticuliers.length > 0 ? (
-              <HScroll>
-                {realParticuliers.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-green-600" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Particuliers : déposez votre annonce ici." />
-            )}
-          </section>
+          <HomeListingRail {...railProps} title="Véhicules à louer" listings={locationsLocales} type="location" testId="home-listings-rental" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 11B — PUBLICITÉ SERVICES
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-3 bg-white border-t border-[#F3F4F6]">
-            <div className="rounded-xl overflow-hidden relative h-[110px] md:h-[120px] lg:h-[140px]">
-              <span className="absolute top-2 left-2 z-10 text-[8px] font-semibold uppercase tracking-wider text-white/50">PUBLICITÉ</span>
-              {ADS_SERVICES.map((ad, i) => (
-                <Link key={i} to={ad.to} className={`absolute inset-0 ${ad.color} p-4 md:p-6 flex items-center justify-between transition-transform duration-700 ease-in-out`} style={{ transform: `translateX(${(i - adServices) * 100}%)` }}>
-                  <div className="min-w-0">
-                    <h3 className="text-lg md:text-xl lg:text-2xl font-black text-white uppercase truncate">{ad.titre}</h3>
-                    <p className="text-xs md:text-sm text-white/70 mt-1 truncate">{ad.sous}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#D4AF37] px-4 py-2 text-xs md:text-sm font-bold text-white">DÉCOUVRIR</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <HomeAdScreen placementKey="ad_accueil_milieu" />
 
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 11.5 — MOTOS & DEUX-ROUES
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-4 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <Zap size={14} className="text-[#D4AF37]" />
-                <h2 className="text-sm md:text-base font-bold text-[#111]">MOTOS & DEUX-ROUES</h2>
-              </div>
-              <Link to="/acheter/moto" className="text-[10px] font-semibold text-[#6B7280] hover:text-[#D4AF37] flex items-center gap-0.5">Voir tout <ArrowRight size={10} className="text-red-500" /></Link>
-            </div>
-            {realMotos.length > 0 ? (
-              <HScroll>
-                {realMotos.map((a: any) => (
-                  <AnnonceCard key={a.id} a={a} badgeColor="bg-orange-500" />
-                ))}
-              </HScroll>
-            ) : (
-              <DemoRow cta="Déposez votre moto ou deux-roues ici." />
-            )}
-          </section>
+          <HomeListingRail {...railProps} title="Motos et deux-roues" listings={motosLocales} type="vente" family="moto" testId="home-listings-moto" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 12 — NOS SERVICES (TRÈS IMPORTANT)
@@ -1488,20 +1279,7 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 13 — PUBLICITÉ PREMIUM #2
               ═══════════════════════════════════════════════════════════════ */}
-          <section className="px-4 py-3 bg-white border-t border-[#F3F4F6]">
-            <div className="rounded-xl overflow-hidden relative h-[110px] md:h-[120px] lg:h-[140px]">
-              <span className="absolute top-2 left-2 z-10 text-[8px] font-semibold uppercase tracking-wider text-white/50">PUBLICITÉ</span>
-              {ADS_CENTER.map((ad, i) => (
-                <Link key={i} to={ad.to} className={`absolute inset-0 ${ad.color} p-4 md:p-6 flex items-center justify-between transition-transform duration-700 ease-in-out`} style={{ transform: `translateX(${(i - adCenter2) * 100}%)` }}>
-                  <div className="min-w-0">
-                    <h3 className="text-lg md:text-xl lg:text-2xl font-black text-white uppercase truncate">{ad.titre}</h3>
-                    <p className="text-xs md:text-sm text-white/70 mt-1 truncate">{ad.sous}</p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-[#D4AF37] px-4 py-2 text-xs md:text-sm font-bold text-white">EN SAVOIR PLUS</span>
-                </Link>
-              ))}
-            </div>
-          </section>
+          <HomeAdScreen placementKey="ad_accueil_bas" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 14 — BLOC PROFESSIONNELS
@@ -1563,7 +1341,7 @@ export default function Home() {
             <div className="max-w-3xl lg:max-w-none mx-auto flex flex-col md:flex-row items-center gap-4 text-center md:text-left">
               <div className="flex-1">
                 <h3 className="text-lg font-black text-white">MKA.P-MS REWARDS</h3>
-                <p className="text-xs text-white/80 mt-1">Gagnez des points a chaque action. Echangez-les contre des boosts, des photos, des abonnements Premium.</p>
+                <p className="text-xs text-white/80 mt-1">Consultez vos points et les avantages disponibles.</p>
               </div>
               <Link to="/rewards" className="shrink-0 rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#D4AF37] hover:bg-[#F5F3EF] transition">Decouvrir mes points</Link>
             </div>

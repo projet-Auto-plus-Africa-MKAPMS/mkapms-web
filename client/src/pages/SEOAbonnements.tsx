@@ -1,45 +1,14 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft, Globe, Check, Star, Crown, Zap } from "lucide-react";
-
-const PLANS_SEO = [
-  {
-    nom: "SEO Standard", prix: "Inclus", badge: "TOUS LES PROS", color: "#3B82F6",
-    features: ["Annonce indexable Google", "URL optimisée automatique", "Titre SEO automatique", "Description SEO automatique", "Balises Open Graph", "Sitemap inclus"],
-  },
-  {
-    nom: "SEO Premium", prix: "Inclus Premium/Elite", badge: "PREMIUM / ELITE", color: "#D4AF37",
-    features: ["Tout SEO Standard", "Mise en avant SEO", "Meilleure structure texte", "Priorité sitemap", "Données enrichies schema.org", "Page vendeur optimisée", "Score SEO visible"],
-  },
-  {
-    nom: "SEO Boost", prix: "À partir de 29 €/mois", badge: "OPTION", color: "#111",
-    features: ["Tout SEO Premium", "Mise en avant pages catégories", "Annonce sponsorisée interne", "Campagne Google Ads (accompagnement)", "Rapport SEO mensuel", "Recommandations Intelligence"],
-  },
-];
-
-export default function SEOAbonnements() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/abonnements-definitifs" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Abonnements</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><Globe size={20} className="text-[#D4AF37]" /> Options SEO</h1>
-        <p className="text-xs text-white/50 mt-1">Être trouvé sur Google · Visibilité maximale</p>
-      </div>
-      <div className="px-4 mt-4 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/30 p-3 mb-4">
-        <p className="text-[10px] text-[#374151]"><span className="font-bold text-[#D4AF37]">Important :</span> Le SEO ne garantit pas une première position Google immédiatement. Mais votre annonce sera techniquement prête pour que Google puisse la lire, comprendre et indexer.</p>
-      </div>
-      <div className="px-4 space-y-3">
-        {PLANS_SEO.map(p => (
-          <div key={p.nom} className="rounded-2xl bg-white border-2 shadow-sm overflow-hidden" style={{ borderColor: p.color + "40" }}>
-            <div className="px-4 py-3" style={{ backgroundColor: p.color + "08" }}>
-              <div className="flex items-center gap-2"><p className="text-base font-black text-[#111]">{p.nom}</p><span className="text-[8px] font-black px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: p.color }}>{p.badge}</span></div>
-              <p className="text-sm font-bold mt-0.5" style={{ color: p.color }}>{p.prix}</p>
-            </div>
-            <div className="px-4 py-3 space-y-1.5">{p.features.map(f => (
-              <div key={f} className="flex items-center gap-2"><Check size={12} className="text-green-500 shrink-0" /><span className="text-xs text-[#374151]">{f}</span></div>
-            ))}</div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+import { Globe, Search, MapPin, Megaphone, ArrowRight } from "lucide-react";
+import { planHref } from "@shared/plan-navigation";
+export default function SEOAbonnements(){
+ return <main className="min-h-screen bg-[#f4f3ef] text-slate-900 pb-24">
+  <header className="bg-[#0d263b] text-white px-4 py-9 md:py-12"><div className="max-w-4xl mx-auto"><Link className="text-sm underline text-slate-200" to="/abonnements">Toutes les offres</Link><h1 className="mt-4 text-3xl font-black flex items-center gap-2"><Globe size={27}/> Visibilité et référencement</h1><p className="mt-2 text-sm text-slate-200">Comprendre le référencement des annonces et les possibilités de mise en avant.</p></div></header>
+  <div className="max-w-4xl mx-auto px-4 py-5 grid gap-3 md:grid-cols-2">{[
+    {Icon:Search,title:"Référencement naturel",copy:"La structure des annonces facilite leur lecture par les moteurs de recherche. L'indexation et le classement ne sont pas garantis.",link:planHref("pro_vente"),label:"Offres professionnelles"},
+    {Icon:MapPin,title:"Recherche locale et internationale",copy:"Les informations détaillées sur le véhicule, le pays et la localisation aident les acheteurs à identifier une annonce pertinente.",link:"/vendre?depot=1",label:"Déposer une annonce"},
+    {Icon:Megaphone,title:"Mise en avant d'une annonce",copy:"Comparez les options ponctuelles de la plateforme ; elles ne constituent pas une promesse de position Google.",link:planHref("particulier"),label:"Options de visibilité"},
+    {Icon:Megaphone,title:"Publicité professionnelle",copy:"Consultez les packs et emplacements du catalogue réel. Une campagne externe ou spécifique doit être confirmée séparément.",link:planHref("publicite"),label:"Offres publicitaires"},
+  ].map(({Icon,title,copy,link,label})=><article key={title} className="rounded-2xl bg-white border border-slate-200 p-4"><Icon className="text-sky-800" size={22}/><h2 className="mt-2 font-bold">{title}</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{copy}</p><Link className="mt-3 inline-flex gap-2 items-center text-sm font-bold text-sky-800 underline" to={link}>{label}<ArrowRight size={14}/></Link></article>)}</div>
+ </main>;
 }

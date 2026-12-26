@@ -6,6 +6,8 @@ import { useAuth } from "../lib/auth";
 import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
 import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, Instagram, Youtube, Linkedin } from "lucide-react";
 import CommandDemo from "./CommandDemo";
+import HomeAdAdministration from "../components/HomeAdAdministration";
+import { HOME_AD_PLACEMENTS, matchesHomeAdPlacement, safeBannerUrl } from "@shared/home-ad-placements";
 
 /* Icône TikTok (absente de lucide-react) — même tracé que client/src/pages/Home.tsx::TikTokIcon. */
 function TikTokIcon({ size = 16 }: { size?: number }) {
@@ -78,6 +80,7 @@ export default function Admin() {
   const moderate = trpc.admin.moderateAnnonce.useMutation({ onSuccess: () => { utils.admin.annoncesPending.invalidate(); utils.admin.annoncesAll.invalidate(); } });
   const deleteAnnonce = trpc.admin.deleteAnnonce.useMutation({ onSuccess: () => { utils.admin.annoncesPending.invalidate(); utils.admin.annoncesAll.invalidate(); } });
   const pubRequestsQ = trpc.admin.pubRequestsList.useQuery(undefined, { enabled });
+  const activeBannersQ = trpc.marketing.banners.useQuery({}, { enabled: direction, staleTime: 60_000 });
   const decidePub = trpc.admin.decidePubRequest.useMutation({ onSuccess: () => utils.admin.pubRequestsList.invalidate() });
   const deletePub = trpc.admin.deletePubRequest.useMutation({ onSuccess: () => utils.admin.pubRequestsList.invalidate() });
   const rentalAppsQ = trpc.rentalApplications.list.useQuery({ status: "submitted" }, { enabled });
@@ -218,8 +221,15 @@ export default function Admin() {
   const [adminTab, setAdminTab] = useState<"backoffice" | "superadmin" | "direction">("backoffice");
   // Lien direct depuis le centre qualité public, uniquement pour une session de direction.
   useEffect(() => {
-    if (direction && hash === "#centre-qualite") setAdminTab("superadmin");
+    if (direction && ["#centre-qualite","#demandes-publicitaires"].includes(hash)) setAdminTab("superadmin");
+    if (hash === "#gestion-annonces") setAdminTab("backoffice");
   }, [direction, hash]);
+  useEffect(() => {
+    if (!enabled || !["#gestion-annonces","#demandes-publicitaires","#centre-qualite"].includes(hash)) return;
+    if (hash !== "#gestion-annonces" && !direction) return;
+    const timer=setTimeout(()=>document.getElementById(hash.slice(1))?.scrollIntoView({block:"start"}),100);
+    return ()=>clearTimeout(timer);
+  }, [adminTab, direction, enabled, hash]);
   const navigate = useNavigate();
 
   // Compte de démonstration pour une revue Google Play (COMMAND) : écran
@@ -276,7 +286,7 @@ export default function Admin() {
           { id: "backoffice" as const, label: "Back-office" },
           { id: "superadmin" as const, label: "Super Admin" },
           { id: "direction" as const, label: "Administrateur / Directeur" },
-        ]).map(t => (
+        ]).filter(t=>t.id==="backoffice"||direction).map(t => (
           <button
             key={t.id}
             onClick={() => setAdminTab(t.id)}
@@ -297,7 +307,7 @@ export default function Admin() {
       </div>
 
       {/* ═══════ ONGLET DIRECTION / PDG ═══════ */}
-      {adminTab === "direction" && (<>
+      {adminTab === "direction" && direction && (<>
       {/* Centre de commandement PDG (Parties 13 & 16) — tout en un écran */}
       <section className="mt-8">
         <h2 className="text-lg font-bold text-slate-800">Centre de commandement PDG <span className="text-xs font-normal text-gold-dark">(temps réel)</span></h2>
@@ -914,7 +924,7 @@ export default function Admin() {
       </section>
 
       {/* ── Gestion complète des annonces ── */}
-      <section className="mt-10">
+      <section id="gestion-annonces" className="mt-10 scroll-mt-24">
         <h2 className="text-lg font-bold text-slate-800">Gestion des annonces <span className="text-xs font-normal text-gold-dark">({annoncesAll.data?.total ?? 0} annonces)</span></h2>
         <div className="mt-2 flex gap-2">
           <button onClick={() => setAnnoncesFilter(undefined)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${!annoncesFilter ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Toutes</button>
@@ -2012,41 +2022,32 @@ export default function Admin() {
           {/* Gestion Publicités */}
           <section className="mt-10">
             <h2 className="text-lg font-bold text-slate-800">Gestion Publicités <span className="text-xs font-normal text-gold-dark">(Direction / PDG)</span></h2>
-            <p className="mt-1 text-sm text-slate-500">Emplacements publicitaires sur la plateforme. Les annonceurs souscrivent un abonnement pub pour afficher ici.</p>
+            <p className="mt-1 text-sm text-slate-500">Emplacements de la plateforme : demandes et diffusion sont deux étapes séparées. Une demande approuvée ne déclenche pas automatiquement la diffusion.</p>
 
-            {/* Emplacements */}
-            <h3 className="mt-5 text-sm font-bold text-slate-700">Emplacements disponibles</h3>
+            {/* Positions existantes de l'accueil : mêmes clés que le moteur d'affichage public. */}
+            <h3 className="mt-5 text-sm font-bold text-slate-700">Écrans de la page d'accueil</h3>
             <div className="mt-2 space-y-2">
-              {[
-                { id: 1, name: "Accueil — Carrousel #1 (entre annonces)", cases: 5, occupees: 3, tarif: "50€/jour", type: "Carrousel 5 postes · défilement auto 5s", status: "actif" },
-                { id: 2, name: "Accueil — Carrousel #2 (après location)", cases: 5, occupees: 1, tarif: "40€/jour", type: "Carrousel 5 postes · défilement auto", status: "actif" },
-                { id: 3, name: "Accueil — Carrousel #3 Premium (fin page)", cases: 5, occupees: 2, tarif: "80€/jour", type: "Carrousel premium doré · haute visibilité", status: "actif" },
-                { id: 4, name: "Page Produit — Carrousel bas de page", cases: 4, occupees: 4, tarif: "30€/jour", type: "Carrousel 4 images · défilement auto", status: "actif" },
-                { id: 5, name: "Page Recherche — Sidebar droite", cases: 3, occupees: 0, tarif: "40€/jour", type: "Carte verticale fixe", status: "inactif" },
-                { id: 6, name: "Page Résultats — Entre annonces", cases: 4, occupees: 0, tarif: "35€/jour", type: "Carte inline · tous les 5 résultats", status: "inactif" },
-              ].map((e) => (
-                <div key={e.id} className="card p-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-bold text-slate-800">#{e.id} — {e.name}</p>
-                      <p className="text-xs text-slate-400">{e.type} · <span className="font-bold text-[#B8960C]">{e.tarif}</span></p>
-                    </div>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${e.status === "actif" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>{e.status}</span>
+              {HOME_AD_PLACEMENTS.map(placement => {
+                const count = (activeBannersQ.data ?? []).filter(b => b.active && matchesHomeAdPlacement(placement, b.emplacement) && b.titre?.trim() && safeBannerUrl(b.imageUrl) && safeBannerUrl(b.targetUrl)).length;
+                return <div key={placement.key} className="card p-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800">{placement.label}</p>
+                    <p className="text-xs text-slate-500">{placement.format} · {placement.key}</p>
+                    <p className="text-xs text-slate-500">Aucune disponibilité commerciale ni réservation déduite automatiquement.</p>
                   </div>
-                  <div className="mt-2 flex items-center gap-2">
-                    <div className="flex gap-1">
-                      {Array.from({ length: e.cases }).map((_, i) => (
-                        <div key={i} className={`h-2.5 w-6 rounded ${i < e.occupees ? "bg-[#D4AF37]" : "bg-slate-200"}`} />
-                      ))}
-                    </div>
-                    <span className="text-[10px] text-slate-400">{e.occupees}/{e.cases} occupées</span>
-                  </div>
-                </div>
-              ))}
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold text-slate-700">
+                    {activeBannersQ.isPending ? "Vérification…" : activeBannersQ.isError ? "Diffusion indisponible" : `${count} visuel(s) actif(s) configuré(s)`}
+                  </span>
+                </div>;
+              })}
+              <p className="text-xs text-slate-500">Les autres familles (produits, recherche, résultats) restent accessibles dans le formulaire public ; leur disponibilité est examinée dossier par dossier.</p>
+              <Link to="/demande-publicite" className="text-sm font-bold underline text-slate-700">Consulter le formulaire public</Link>
             </div>
 
+            {pdg && <HomeAdAdministration />}
+
             {/* Demandes de publicités — données dynamiques */}
-            <h3 className="mt-6 text-sm font-bold text-slate-700">Demandes de publicité</h3>
+            <h3 id="demandes-publicitaires" className="mt-6 scroll-mt-24 text-sm font-bold text-slate-700">Demandes de publicité</h3>
             <div className="mt-2 space-y-3">
               {pubRequestsQ.isLoading && <p className="text-xs text-slate-400">Chargement…</p>}
               {pubRequestsQ.data && pubRequestsQ.data.length === 0 && <p className="text-xs text-slate-400">Aucune demande de publicité.</p>}

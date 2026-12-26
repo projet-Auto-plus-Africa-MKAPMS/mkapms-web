@@ -47,7 +47,7 @@ export default function VoitureOccasion() {
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <MetaSEO title="Voiture occasion" description="Achetez votre voiture d'occasion sur MKA.P-MS. Des milliers d'annonces vérifiées : Peugeot, Renault, BMW, Mercedes, Audi. Prix, photos, historique." url="https://mkapms.com/voiture-occasion" />
+      <MetaSEO title="Voiture occasion" description="Recherchez une voiture d’occasion et consultez les annonces disponibles selon les caractéristiques du véhicule." url="https://www.mkapms.site/voiture-occasion" />
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Car size={20} className="text-[#D4AF37]" /> Voiture occasion</h1>
         <p className="mt-1 text-sm text-white/60">Des milliers d'annonces vérifiées sur MKA.P-MS</p>

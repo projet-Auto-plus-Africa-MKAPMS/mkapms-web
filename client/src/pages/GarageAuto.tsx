@@ -11,7 +11,7 @@ const SERVICES = [
 export default function GarageAuto() {
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <MetaSEO title="Garage auto" description="Trouvez un garage auto sur MKA.P-MS. Réparation, entretien, contrôle technique, carrosserie, pneumatiques. Garages vérifiés et notés." url="https://mkapms.com/garage-auto" />
+      <MetaSEO title="Garage auto" description="Trouvez un garage auto sur MKA.P-MS. Réparation, entretien, contrôle technique, carrosserie, pneumatiques. Garages vérifiés et notés." url="https://www.mkapms.site/garage-auto" />
       <div className="bg-[#F59E0B] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Wrench size={20} /> Garage auto</h1>
         <p className="mt-1 text-sm text-white/80">Garages vérifiés · Devis en ligne · Suivi temps réel</p>

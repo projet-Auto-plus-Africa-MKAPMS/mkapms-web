@@ -1,5 +1,6 @@
 import { useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { HOME_AD_PLACEMENTS } from "@shared/home-ad-placements";
 import { ArrowLeft, Upload, CheckCircle, X, Film, Image as ImageIcon, Loader2 } from "lucide-react";
 import { getToken } from "../lib/auth";
 import { trpc } from "../lib/trpc";
@@ -34,9 +35,10 @@ const TYPES_ACTIVITE = [
   { value: "autre", label: "Autre activité" },
 ];
 
-const EMPLACEMENTS = [
-  { value: "accueil-1", label: "Page d'accueil — Carrousel #1 (entre annonces)", prixEur: 50 },
-  { value: "accueil-2", label: "Page d'accueil — Carrousel #2 (section premium)", prixEur: 80 },
+const EMPLACEMENTS: {value:string;label:string;prixEur:number|null}[] = [
+  { value: "accueil-1", label: HOME_AD_PLACEMENTS[0].label, prixEur: 50 },
+  { value: "accueil-2", label: HOME_AD_PLACEMENTS[2].label, prixEur: 80 },
+  { value: "accueil-services", label: HOME_AD_PLACEMENTS[1].label, prixEur: null },
   { value: "produit", label: "Page produit — Bas de page (carrousel)", prixEur: 30 },
   { value: "recherche", label: "Page recherche — Sidebar", prixEur: 40 },
   { value: "resultats", label: "Page résultats — Entre les annonces", prixEur: 35 },
@@ -61,7 +63,8 @@ export default function DemandePublicite() {
   const [tel, setTel] = useState("");
   const [societe, setSociete] = useState("");
   const [desc, setDesc] = useState("");
-  const [emplacement, setEmplacement] = useState("");
+  const [search] = useSearchParams();
+  const [emplacement, setEmplacement] = useState(() => { const selected = search.get("emplacement"); return EMPLACEMENTS.some(e => e.value === selected) ? selected! : ""; });
   const [duree, setDuree] = useState("");
   const [lien, setLien] = useState("");
   const [contentType, setContentType] = useState<"photo" | "video" | "lien">("photo");
@@ -130,8 +133,8 @@ export default function DemandePublicite() {
       contactName: nom,
       contactEmail: email,
       contactPhone: tel,
-      budget: emplacementChoisi ? `${emplacementChoisi.prixEur} EUR/jour (référence)` : undefined,
-      budgetAmountEur: emplacementChoisi?.prixEur,
+      budget: emplacementChoisi?.prixEur != null ? `${emplacementChoisi.prixEur} EUR/jour (référence)` : undefined,
+      budgetAmountEur: emplacementChoisi?.prixEur ?? undefined,
       duree: DUREES.find((d) => d.value === duree)?.label ?? duree,
       pays: country || undefined,
       contentType,
@@ -162,7 +165,7 @@ export default function DemandePublicite() {
       </Link>
 
       <h1 className="text-xl font-bold text-[#111]">Demande de publicité</h1>
-      <p className="mt-1 text-sm text-slate-500">Remplissez le formulaire pour soumettre votre demande. Notre équipe l'examinera rapidement.</p>
+      <p className="mt-1 text-sm text-slate-500">Remplissez le formulaire pour soumettre votre demande. Notre équipe examine les disponibilités, les conditions et le contenu avant toute diffusion. Aucun paiement à cette étape.</p>
 
       {/* Indicateur d'étapes */}
       <div className="mt-4 flex items-center gap-2">
@@ -272,7 +275,7 @@ export default function DemandePublicite() {
                     <input type="radio" name="emplacement" value={e.value} checked={emplacement === e.value} onChange={(ev) => setEmplacement(ev.target.value)} className="accent-[#D4AF37]" />
                     <span className="text-sm text-slate-700">{e.label}</span>
                   </div>
-                  <span className="text-xs font-bold text-[#D4AF37]">à partir de {format(e.prixEur)}/jour</span>
+                  <span className="ml-2 shrink-0 text-right text-xs font-bold text-[#92721e]">{e.prixEur != null ? `à partir de ${format(e.prixEur)}/jour` : "Sur devis"}</span>
                 </label>
               ))}
             </div>
@@ -377,7 +380,7 @@ export default function DemandePublicite() {
               <p>Type : <span className="font-bold">{TYPES_ACTIVITE.find((t) => t.value === type)?.label}</span></p>
               <p>Emplacement : <span className="font-bold">{emplacementChoisi?.label}</span></p>
               <p>Durée : <span className="font-bold">{DUREES.find((d) => d.value === duree)?.label}</span></p>
-              {emplacementChoisi && <p>Tarif indicatif : <span className="font-bold text-[#B8960C]">à partir de {format(emplacementChoisi.prixEur)}/jour</span></p>}
+              {emplacementChoisi && <p>Tarif indicatif : <span className="font-bold text-[#B8960C]">{emplacementChoisi.prixEur != null ? `à partir de ${format(emplacementChoisi.prixEur)}/jour` : "Sur devis"}</span></p>}
             </div>
           </div>
 

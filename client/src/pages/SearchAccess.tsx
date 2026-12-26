@@ -14,7 +14,8 @@ const personal: Group[] = [
   ["Achat et mobilité", [
     ["Motos", "/moto-occasion", 0], ["VTC et taxis", "/louer/vtc-taxi", 1],
     ["Livraison", "/livraison", 2], ["Transport véhicule", "/livraison-vehicule", 25], ["Utilitaires", "/louer/utilitaires", 2],
-    ["Acheter", "/acheter", 9], ["Louer", "/louer", 10], ["Vendre", "/vendre", 11],
+    ["Acheter un véhicule", "/acheter", 9], ["Louer un véhicule", "/louer", 10], ["Vendre ma voiture", "/vendre", 11],
+    ["Véhicule à acheter près de moi", "/recherche?type=vente", 9], ["Véhicule à louer près de moi", "/recherche?type=location", 10],
     ["Camions", "/acheter/camions", 25], ["Minibus", "/acheter/minibus", 19],
     ["Reprise", "/acheter/reprise", 11], ["Comparateur", "/comparateur", 19],
     ["Location pro", "/louer/pro", 10], ["Particuliers", "/acheter/particulier", 18],
@@ -45,7 +46,8 @@ const business: Group[] = [
   ["Vente et location pro", [
     ["Mes annonces", "/vente/mes-annonces", 18], ["Parc auto", "/entreprises/gestion-parc", 19],
     ["Réservations", "/vente/reservations", 20], ["Loueur", "/louer/tableau-bord-loueur", 10],
-    ["Espace pro", "/pro", 24], ["Publier", "/vendre", 11], ["Stock", "/vente/stock", 19],
+    ["Espace pro", "/pro", 24], ["Déposer une annonce pro", "/vendre", 11],
+    ["Véhicule à acheter près de moi", "/recherche?type=vente", 9], ["Véhicule à louer près de moi", "/recherche?type=location", 10], ["Stock", "/vente/stock", 19],
     ["Clients", "/vente/clients", 24], ["Calendrier", "/louer/calendrier", 20],
     ["VTC et taxis", "/louer/programme-vtc", 1], ["Enchères", "/acheter/encheres", 16],
     ["Financement", "/vente/financement", 8], ["Statistiques", "/vente/statistiques", 15],

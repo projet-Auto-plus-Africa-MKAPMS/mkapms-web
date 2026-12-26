@@ -1,3 +1,4 @@
+import { boostActiveSql } from "../modules/boost-active.js";
 /**
  * Search OS — moteur de recherche unifié (Phase 52).
  *
@@ -91,10 +92,10 @@ async function searchAnnonces(tokens: string[], limit: number): Promise<SearchHi
     ilike(annonces.ville, `%${t}%`),
   ]);
   const rows = await db
-    .select({ id: annonces.id, titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, ville: annonces.ville, prix: annonces.prix, boosted: annonces.boosted })
+    .select({ id: annonces.id, titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, ville: annonces.ville, prix: annonces.prix, boosted: boostActiveSql })
     .from(annonces)
     .where(and(eq(annonces.status, "publiee"), or(...conds)))
-    .orderBy(desc(annonces.boosted), desc(annonces.publishedAt))
+    .orderBy(desc(boostActiveSql), desc(annonces.publishedAt))
     .limit(limit);
   return rows.map((r) => ({
     type: "annonce" as const,

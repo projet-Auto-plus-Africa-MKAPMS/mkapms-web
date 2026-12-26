@@ -21,6 +21,7 @@ export interface SessionUser {
   avatarUrl?: string | null;
   companyName?: string | null;
   country?: string | null;
+  city?: string | null;
   currency?: string | null;
   emailVerified?: boolean | null;
   reference?: string | null;

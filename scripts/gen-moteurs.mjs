@@ -194,6 +194,28 @@ function composantsImportes(fichierEcran) {
   return res;
 }
 
+/** An extract/re-export of a shared screen is not empty. Follow only an explicit
+ * simple render of a local default import, never arbitrary imported utilities.
+ * The originating file remains the route owner; controls/text are attributed to
+ * the actual implementation file and are still static evidence, not proof of
+ * runtime availability. Stop on cycles and do not infer conditional content. */
+function sourcesEcran(f, vus = new Set()) {
+  if (vus.has(f)) return [];
+  vus.add(f);
+  const src = lire(f);
+  if (src.length > 2000) return [f];
+  const reexport = /^\s*export\s*\{\s*default\s*\}\s*from\s*["'](\.[^"']+)["']/.exec(src)?.[1];
+  const specifiers = reexport ? [reexport] : [...src.matchAll(/^import\s+([A-Z]\w*)\s+from\s+["'](\.[^"']+)["']/gm)]
+    .filter(m => !["MetaSEO", "SEOHead"].includes(m[1]) && new RegExp("<"+m[1]+"\\b").test(src) && /return\s*\(?\s*</.test(src)).map(m=>m[2]);
+  const result = [f];
+  for (const spec of specifiers) {
+    const base = resolve(dirname(f), spec);
+    const cible = [base + ".tsx", join(base, "index.tsx")].find(path => existsSync(path));
+    if (cible) result.push(...sourcesEcran(relative(".", cible).split("\\").join("/"), vus));
+  }
+  return result;
+}
+
 // Écrans référencés sans <Route path> littéral (sections générées).
 const routesApp = new Set([...CLIENT_ROUTES, ...CLIENT_ROUTE_PATTERNS]);
 
@@ -441,8 +463,10 @@ for (const p of PERIMETRES) {
 
   for (const f of [...fichiersEcrans].sort()) {
     const src = lire(f);
-    const cq = cliquablesParFichier.get(f);
-    const tv = textesVisibles(src);
+    const sources = sourcesEcran(f);
+    const compteurs = sources.map(source => cliquablesParFichier.get(source));
+    const cq = compteurs.reduce((a, c) => ({ total:a.total+(c?.total??0), moteur:a.moteur+(c?.moteur??0), sansAction:a.sansAction+(c?.sansAction??0) }), {total:0,moteur:0,sansAction:0});
+    const tv = sources.map(source => textesVisibles(lire(source))).reduce((a,c)=>({textes:a.textes+c.textes,mots:a.mots+c.mots}),{textes:0,mots:0});
     const routesDuFichier = routes.filter((r) => (ecransParRoute.get(r) ?? []).includes(f));
     ecrans.push({
       fichier: f,
@@ -452,6 +476,7 @@ for (const p of PERIMETRES) {
       sansAction: cq?.sansAction ?? 0,
       textes: tv.textes,
       mots: tv.mots,
+      ...(sources.length > 1 ? { composantsRendus: sources.slice(1) } : {}),
     });
     for (const m of src.matchAll(/\btrpc\.([a-zA-Z]+)\./g)) {
       const prop = moteurParRouteur.get(m[1]);
@@ -479,9 +504,10 @@ for (const p of PERIMETRES) {
       });
       if (!a) manques.push({ genre: "bouton_non_declare", detail: `${m[1]} (${f}:${ligne})` });
     }
-    for (const a of anomaliesParFichier.get(f) ?? []) {
-      if (a.motif === "sans_action") manques.push({ genre: "bouton_sans_action", detail: `« ${a.libelle} » ${a.fichier}:${a.ligne}` });
-      if (a.motif === "destination_inconnue") manques.push({ genre: "destination_inconnue", detail: `${a.libelle} ${a.fichier}:${a.ligne}` });
+    for (const a of sources.flatMap(source => anomaliesParFichier.get(source) ?? [])) {
+      const genre = a.motif === "sans_action" ? "bouton_sans_action" : a.motif === "destination_inconnue" ? "destination_inconnue" : null;
+      const detail = `${a.motif === "sans_action" ? "« " + a.libelle + " »" : a.libelle} ${a.fichier}:${a.ligne}`;
+      if (genre && !manques.some(m => m.genre === genre && m.detail === detail)) manques.push({genre, detail});
     }
     if (tv.textes < 5) manques.push({ genre: "ecran_sans_contenu", detail: `${f} (${tv.textes} texte(s))` });
   }
@@ -649,6 +675,8 @@ export interface EcranDuMoteur {
   readonly sansAction: number;
   readonly textes: number;
   readonly mots: number;
+  /** Composants explicitement rendus par un écran enveloppe. */
+  readonly composantsRendus?: readonly string[];
 }
 
 export interface PerimetreMoteur {

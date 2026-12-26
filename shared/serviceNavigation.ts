@@ -1,3 +1,5 @@
+import { ALL_PLANS, PLAN_CATEGORY_LABELS, type PlanCategory } from "./plans.js";
+import { planHref } from "./plan-navigation.js";
 // Public, fixed targets only. Never include a customer identifier or a search term.
 export const serviceNavigation = [
   ["univers_portail_vente","/univers","/acheter","Marché automobile"],
@@ -28,6 +30,8 @@ export const serviceNavigation = [
   ["marketing_portail_codes","/marketing","/marketing/codes-promotionnels","Codes promotionnels"],
   ["marketing_portail_fidelite","/marketing","/marketing/programme-fidelite","Programme fidélité"],
   ["marketing_portail_parrainage","/marketing","/marketing/programme-parrainage","Programme parrainage"],
+  ["recherche_achat_proximite_direct","/recherche-universelle","/recherche?type=vente","Véhicule à acheter autour de moi"],
+  ["recherche_location_proximite_direct","/recherche-universelle","/recherche?type=location","Véhicule à louer autour de moi"],
   ["recherche_garages_proximite_direct","/recherche-universelle","/garages?proximite=1","Garage près de moi"],
   ["recherche_pieces_proximite_direct","/recherche-universelle","/pieces?proximite=1","Magasins de pièces près de moi"],
   ["recherche_ct_annuaire_direct","/recherche-universelle","/garage/controle-technique#ct-annuaire","Contrôle technique"],
@@ -193,6 +197,12 @@ export const pendingServices = new Set<string>([
 ]);
 
 const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+resume.add("/abonnements");
+for(const target of ["/vendre?depot=1&famille=auto&categorie=berline&type=vente","/vendre?depot=1&famille=moto&categorie=scooter&type=vente","/vendre?depot=1&famille=auto&categorie=utilitaire&type=vente","/vendre?depot=1&famille=auto&categorie=camion&type=vente","/vendre?depot=1&famille=auto&type=location","/vendre?depot=1&famille=auto&type=location&segment=vtc_taxi"]) resume.add(target);
+resume.add("/utilisateurs/abonnements-utilisateur");
+for (const path of ["/louer/pro/candidature","/location/mes-candidatures","/louer/historique","/louer/liste-attente","/louer/tableau-bord-loueur","/louer/renouvellement-flotte","/louer/remplacement","/louer/renouvellement"]) resume.add(path);
+for (const category of Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]) resume.add(planHref(category));
+for (const plan of ALL_PLANS) resume.add(planHref(plan.category,plan.code));
 export function resumeService(next: string | null) {
-  return next && resume.has(next) ? next : undefined;
+  return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;
 }

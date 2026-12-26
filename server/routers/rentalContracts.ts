@@ -57,7 +57,8 @@ export const rentalContractsRouter = router({
   }),
 
   // ── Côté locataire ───────────────────────────────────────────────────
-  myContracts: protectedProcedure.query(async ({ ctx }) => {
+  myContracts: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).optional()).query(async ({ ctx,input }) => {
+    if(input && input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
     const contrats = await db
       .select()
       .from(rentalContracts)
@@ -83,7 +84,8 @@ export const rentalContractsRouter = router({
   // renvoyés tant qu'aucun paiement/calendrier réel n'existe derrière une
   // location (reservations.requestLocation n'est qu'une demande, jamais un
   // encaissement — task #44 documente déjà cette lacune de paiement).
-  myLoueurStats: protectedProcedure.query(async ({ ctx }) => {
+  myLoueurStats: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).optional()).query(async ({ ctx,input }) => {
+    if(input && input.sessionUserId!==ctx.user.uid) throw new TRPCError({code:"FORBIDDEN"});
     const [statsAnnonces] = await db
       .select({
         actifs: sql<number>`count(*) filter (where ${annonces.status} in ('publiee', 'louee'))::int`,

@@ -146,7 +146,7 @@ interface Props {
 
 export default function CountrySelectModal({ onClose }: Props) {
   const { isSite } = useDomain();
-  const { setCountry } = useCurrency();
+  const { setCountry, selectedCountry } = useCurrency();
   const [visible, setVisible] = useState(false);
   const [search, setSearch] = useState("");
   const [activeRegion, setActiveRegion] = useState<string | null>(null);
@@ -155,6 +155,11 @@ export default function CountrySelectModal({ onClose }: Props) {
     if (!isSite) return;
     let cancelled = false;
     const stored = getStoredCountrySelection();
+    // Un pays choisi ailleurs dans l'application prime sur la détection.
+    if (selectedCountry !== null) {
+      if(stored?.source === "manual" && selectedCountry === stored.countryCode) applyLanguage(stored.langCode);
+      return;
+    }
     if (stored?.source === "manual") {
       setCountry(stored.countryCode);
       applyLanguage(stored.langCode);
@@ -178,14 +183,14 @@ export default function CountrySelectModal({ onClose }: Props) {
           source: "automatic",
         };
         storeCountrySelection(selection);
-        setCountry(detected.code);
+        setCountry(detected.code, "automatic");
         applyLanguage(detected.langCode);
-      } else {
+      } else if (window.location.pathname !== "/") {
         setVisible(true);
       }
     });
     return () => { cancelled = true; };
-  }, [isSite, setCountry]);
+  }, [isSite, setCountry, selectedCountry]);
 
   function handleSelect(country: CountryConfig) {
     selectCountryManually(country.code, setCountry);

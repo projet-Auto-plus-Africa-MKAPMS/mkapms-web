@@ -17,12 +17,44 @@ export interface StaticSeo {
 
 /** Clé = chemin exact (sans query). */
 export const STATIC_SEO: Record<string, StaticSeo> = {
+  "/confidentialite": { title: "Politique de confidentialité et données personnelles", description: "Consultez les informations relatives au traitement, à la conservation des données et aux modalités d’exercice de vos droits." },
+  "/suppression-compte": { title: "Supprimer son compte et demander l’effacement des données", description: "Découvrez les données concernées et la procédure de demande de suppression de compte pour les applications et services MKA.P-MS." },
+  "/confiance": { title: "Sécurité et bonnes pratiques des transactions automobiles", description: "Consultez les informations de sécurité et les précautions utiles lors de vos recherches, échanges et transactions." },
+  "/mission": { title: "Notre mission pour les services automobiles", description: "Découvrez la mission de MKA.P-MS, une plateforme de mise en relation proposant plusieurs parcours automobiles selon les marchés." },
+  "/b2b": { title: "Portail B2B et services pour professionnels de l’automobile", description: "Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles." },
+  "/partenaires": { title: "Devenir partenaire automobile ou présenter son activité", description: "Découvrez les métiers de l’écosystème et les parcours de candidature adaptés à votre activité et à votre pays." },
+  "/partenaires/inscription-partenaire": { title: "Inscription et candidature des professionnels partenaires", description: "Préparez une candidature professionnelle avec les informations et justificatifs demandés. L’accès dépend de l’examen du dossier." },
+  "/missions-professionnelles": { title: "Missions, prestations et renfort professionnel pour entreprises", description: "Découvrez les possibilités de mise en relation pour des missions professionnelles, des prestations et des besoins en compétences." },
+  "/pro/demarrer": { title: "Démarrer une activité professionnelle sur la plateforme", description: "Explorez le parcours de démarrage destiné aux professionnels et les étapes nécessaires selon votre activité." },
+  "/import-africa": { title: "Importation et exportation de véhicules vers l’Afrique", description: "Découvrez les parcours automobiles liés à l’importation et au transport de véhicules et vérifiez les conditions du pays concerné." },
+  "/comptables": { title: "Trouver un cabinet comptable ou présenter ses services", description: "Recherchez un cabinet référencé selon sa localisation et son activité ou préparez une candidature professionnelle pour présenter vos services." },
+  "/marketing/publicites-pro": { title: "Publicité pour votre activité automobile", description: "Découvrez les possibilités de visibilité professionnelle et préparez une demande publicitaire. Les conditions dépendent de l’examen du dossier." },
+  "/marketing/espaces-publicitaires": { title: "Espaces publicitaires et visibilité sur la plateforme", description: "Explorez les parcours de présentation des offres publicitaires et demandez les modalités adaptées à votre activité." },
+  "/demande-publicite": { title: "Présenter une demande de publicité professionnelle", description: "Décrivez votre activité et vos besoins de visibilité pour préparer une demande publicitaire adaptée." },
+  "/operations/controle-qualite-global": { title: "Centre qualité des services automobiles et signalement", description: "Accédez aux parcours de vérification, à l’assistance et au signalement d’un problème concernant un service. Suivez votre demande selon votre compte." },
+
+  "/depot-annonce": { title: "Déposer une annonce de vente ou de location automobile", description: "Choisissez le type de véhicule et préparez les informations nécessaires pour vendre ou louer un véhicule. Particuliers et professionnels disposent d’un parcours de dépôt." },
+  "/louer/particulier": { title: "Location de voiture pour particuliers", description: "Recherchez un véhicule de location selon le lieu de départ et les dates souhaitées. Vérifiez le tarif et les conditions de chaque offre." },
+  "/louer/pro": { title: "Location de véhicules pour entreprises et professionnels", description: "Recherchez un véhicule adapté à votre activité, selon le lieu, les dates et les offres disponibles. Consultez les conditions du loueur." },
+  "/louer/utilitaires": { title: "Location d’utilitaires et de fourgons", description: "Choisissez un utilitaire selon vos besoins de transport, la période et le lieu de départ. Consultez les offres de location disponibles." },
+  "/louer/camions": { title: "Location de camions et véhicules de transport", description: "Parcourez les offres de location de camions et vérifiez les caractéristiques et conditions proposées." },
+  "/louer/minibus": { title: "Location de minibus", description: "Recherchez un minibus selon la capacité, les dates et les conditions de location indiquées." },
+  "/louer/mkapms": { title: "Offres de location officielles MKA.P-MS", description: "Consultez les véhicules de location officiels publiés et les conditions propres à chaque offre." },
+  "/louer/vtc-taxi": { title: "Location de véhicules pour VTC et taxis", description: "Recherchez les véhicules proposés à la location pour un usage professionnel de transport de personnes et vérifiez les conditions de chaque offre." },
+  "/voiture-occasion": { title: "Annonces de voitures d’occasion", description: "Recherchez une voiture d’occasion et consultez les annonces disponibles selon les caractéristiques du véhicule." },
+  "/demarches/carte-grise-demarche": { title: "Demander un certificat d’immatriculation", description: "Préparez votre dossier d’immatriculation en sélectionnant le pays et les informations du véhicule." },
+  "/demarches/changement-adresse": { title: "Changer l’adresse d’un certificat d’immatriculation", description: "Préparez une demande de changement d’adresse et consultez les justificatifs à vérifier selon le pays." },
+  "/demarches/changement-titulaire": { title: "Changer le titulaire d’un véhicule", description: "Préparez une demande de changement de titulaire d’un véhicule et identifiez les justificatifs applicables." },
+  "/demarches/declaration-cession": { title: "Déclarer la cession d’un véhicule", description: "Préparez les informations et documents nécessaires à la déclaration de cession selon votre pays." },
+  "/demarches/immatriculation-provisoire": { title: "Demande d’immatriculation provisoire", description: "Préparez une demande de titre provisoire et vérifiez les formalités applicables dans votre pays." },
+  "/demarches/plaques-immatriculation": { title: "Demander des plaques d’immatriculation", description: "Préparez votre demande de plaques selon le véhicule, le pays et les caractéristiques applicables." },
+  "/demarches/succession-vehicule": { title: "Démarches pour un véhicule reçu en succession", description: "Préparez une demande liée à une succession et vérifiez les justificatifs auprès de l’autorité compétente." },
   "/univers": { title: "Univers automobiles et services internationaux", description: "Explorez les services MKA.P-MS : transactions automobiles, location, entretien, pièces, transport, accompagnement professionnel et assistance." },
   "/investisseurs/espace-investisseurs": { title: "Espace investisseurs international MKA.P-MS", description: "Découvrez le modèle de collaboration économique temporaire, les univers automobiles, les profils et le parcours de candidature avant étude." },
   "/investisseurs/objectif-global": { title: "Vision et développement international MKA.P-MS", description: "Explorez les périmètres d’activité, les marchés et les projets de développement de l’écosystème. Les conditions sont étudiées par dossier." },
   "/garage-plus": { title: "Garage+ Pro : gestion d’atelier automobile", description: "Découvrez les outils professionnels de suivi des interventions, agenda et stock, ainsi que le parcours de candidature du garage. Accès selon validation et services connectés." },
   "/livraison-vehicule": { title: "Transport de véhicules et convoyage international", description: "Préparez un devis de transport automobile selon les pays, le gabarit et les modes disponibles. Suivi après confirmation du dossier." },
-  "/historique": { title: "Historique du véhicule : dossier et rapport", description: "Identifiez le véhicule par pays, immatriculation ou VIN et préparez une demande de vérification des informations disponibles." },
+  "/historique": { title: "Vérifier l’historique d’un véhicule", description: "Identifiez le véhicule par pays, immatriculation ou VIN pour préparer une demande de vérification des informations effectivement accessibles." },
   "/marketing": { title: "Marketing et développement professionnel", description: "Découvrez les outils de visibilité, les demandes publicitaires, la fidélité et les parcours professionnels proposés selon leur disponibilité." },
 
   "/aide": {
@@ -35,28 +67,28 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
   "/demarches/w-w-garage": {title:"Certificat W garage et autorisation professionnelle",description:"Préparez une demande de certificat W garage en France ou d’orientation vers une autorisation professionnelle automobile dans le pays concerné."},
   "/demarches/importation-vehicule": {title:"Démarches pour un véhicule importé",description:"Sélectionnez le pays de provenance et de destination pour préparer votre demande d’immatriculation et vérifier les formalités locales."},
   "/acheter": {
-    title: "Acheter une voiture d'occasion ou neuve",
+    title: "Acheter un véhicule neuf ou d’occasion près de chez vous",
     description:
-      "Achat de véhicules d'occasion ou neufs en toute confiance : particuliers, professionnels et véhicules officiels MKA.P-MS. Filtrez par ville pour voir les véhicules autour de vous.",
+      "Recherchez des voitures et véhicules à vendre par pays, ville, budget et type de vendeur. Consultez les annonces de particuliers et de professionnels disponibles.",
     keywords:
       "acheter voiture, voiture occasion, voiture neuve, annonces auto, achat véhicule, achat de véhicules, achat de véhicules autour de moi, véhicule à vendre autour de moi",
   },
   "/acheter/particulier": {
-    title: "Acheter une voiture entre particuliers",
+    title: "Acheter une voiture d’occasion entre particuliers",
     description:
-      "Achat de voitures d'occasion entre particuliers : annonces vérifiées, contact direct vendeur, paiement sécurisé. Trouvez votre véhicule au meilleur prix sur MKA.P-MS.",
+      "Parcourez les annonces de véhicules vendus par des particuliers. Filtrez votre recherche selon le pays, la ville, le budget et les caractéristiques recherchées.",
     keywords: "achat voiture particulier, voiture occasion particulier, annonce auto particulier",
   },
   "/acheter/professionnel": {
-    title: "Acheter une voiture chez un professionnel",
+    title: "Acheter une voiture auprès d’un professionnel",
     description:
-      "Voitures d'occasion et neuves proposées par des professionnels et concessionnaires vérifiés. Garantie, reprise et financement possibles sur MKA.P-MS.",
+      "Recherchez les annonces de garages, vendeurs et concessionnaires. Consultez les caractéristiques du véhicule et les conditions propres à chaque vendeur.",
     keywords: "voiture professionnel, concessionnaire, garage vendeur, voiture garantie",
   },
   "/acheter/mkapms-officiel": {
-    title: "Véhicules officiels MKA.P-MS",
+    title: "Véhicules vendus par MKA.P-MS",
     description:
-      "Sélection de véhicules officiels MKA.P-MS : contrôlés, garantis et livrés. Achetez un véhicule certifié par la plateforme en toute sérénité.",
+      "Consultez les annonces officielles de la plateforme, les caractéristiques des véhicules et les conditions de vente indiquées sur chaque fiche.",
     keywords: "véhicule officiel, voiture certifiée, voiture garantie mkapms",
   },
   "/acheter/utilitaires": {
@@ -72,9 +104,9 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
     keywords: "acheter moto, scooter occasion, deux-roues, moto neuve",
   },
   "/acheter/estimation": {
-    title: "Estimer la valeur de votre véhicule gratuitement",
+    title: "Estimer le prix de vente de sa voiture",
     description:
-      "Estimation gratuite et instantanée de la valeur de votre voiture. Cote fiable basée sur le marché pour vendre ou reprendre votre véhicule au juste prix.",
+      "Préparez une estimation indicative de votre véhicule selon ses caractéristiques. Comparez les informations disponibles avant de fixer un prix de vente.",
     keywords: "estimation voiture, cote auto, valeur véhicule, estimer sa voiture gratuitement",
   },
   "/acheter/minibus": {
@@ -96,33 +128,33 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
     keywords: "enchères automobiles internationales, enchère voiture professionnel, achat voiture export, véhicules sur commande, reprise flotte automobile",
   },
   "/louer": {
-    title: "Louer une voiture : courte et longue durée",
+    title: "Louer un véhicule près de chez vous",
     description:
-      "Véhicule en location courte ou longue durée : citadines, SUV, utilitaires, véhicules de luxe et professionnels. Trouvez un véhicule en location autour de vous et réservez en ligne.",
+      "Recherchez des voitures et utilitaires à louer selon votre destination, vos dates et votre profil. Consultez les offres et leurs conditions lorsque disponibles.",
     keywords: "louer voiture, location auto, location longue durée, LLD, location utilitaire, véhicule en location, véhicule en location autour de moi, location de véhicule autour de moi",
   },
   "/vendre": {
-    title: "Vendre sa voiture : dépôt d'annonce gratuit",
+    title: "Vendre sa voiture et publier une annonce automobile",
     description:
-      "Vendez votre voiture rapidement : déposez une annonce gratuite, estimez votre véhicule et touchez des milliers d'acheteurs sur MKA.P-MS.",
+      "Particulier ou professionnel, préparez votre annonce avec les caractéristiques, les photos, le prix et la localisation du véhicule. Connectez-vous pour publier.",
     keywords: "vendre sa voiture, déposer une annonce, vente voiture occasion, annonce gratuite",
   },
   "/garages": {
-    title: "Garages automobiles près de chez vous",
+    title: "Trouver un garage automobile près de chez vous",
     description:
-      "Trouvez un garage automobile de confiance : réparation, entretien, révision, carrosserie. Avis clients, horaires, prestations et devis sur MKA.P-MS.",
+      "Recherchez un établissement référencé selon sa ville, son pays et ses prestations. Consultez ses informations, les avis disponibles et les possibilités de devis.",
     keywords: "garage automobile, réparation auto, entretien voiture, garage près de chez moi",
   },
   "/garage": {
-    title: "Garage auto en ligne : devis, rendez-vous, réparation",
+    title: "Entretien et réparation automobile : services et devis",
     description:
-      "Entretien automobile de bout en bout : devis gratuit en 24h, prise de rendez-vous, réparation, contrôle technique, pneus et diagnostic. Garages vérifiés sur MKA.P-MS.",
+      "Explorez les prestations de mécanique, carrosserie, diagnostic et entretien. Recherchez un garage référencé et préparez une demande de devis selon votre besoin.",
     keywords: "garage en ligne, devis garage, rendez-vous garage, réparation auto, entretien automobile",
   },
   "/garage/demande-devis": {
-    title: "Demande de devis garage en ligne",
+    title: "Demander un devis de réparation automobile",
     description:
-      "Demandez un devis de réparation ou d'entretien automobile gratuit et comparez les estimations des garages vérifiés près de chez vous.",
+      "Décrivez le véhicule et les travaux nécessaires pour préparer une demande de devis. Comparez les propositions reçues avant de choisir une intervention.",
     keywords: "devis garage, devis réparation auto, demande de devis automobile",
   },
   "/garage/ordre-reparation": {
@@ -132,15 +164,15 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
     keywords: "réparation auto, réparation voiture, garage réparation, main-d'œuvre auto",
   },
   "/garage/controle-technique": {
-    title: "Contrôle technique automobile : prise en charge",
+    title: "Trouver un centre de contrôle technique automobile",
     description:
-      "Préparez et faites vérifier votre véhicule avant le contrôle technique. Prise en charge et suivi par des garages vérifiés sur MKA.P-MS.",
+      "Recherchez les centres référencés selon votre pays et votre ville. Consultez les informations disponibles et les conditions locales du contrôle technique.",
     keywords: "contrôle technique, contrôle technique voiture, préparation contrôle technique",
   },
   "/garage/carrosserie-garage": {
-    title: "Carrosserie automobile : débosselage et peinture",
+    title: "Demander un devis de carrosserie automobile",
     description:
-      "Réparez la carrosserie de votre véhicule : débosselage, peinture, vitrage. Garages carrossiers vérifiés et devis en ligne sur MKA.P-MS.",
+      "Décrivez les travaux de carrosserie, peinture ou réparation dont vous avez besoin. Envoyez une demande selon les prestations et professionnels disponibles.",
     keywords: "carrosserie auto, débosselage, peinture carrosserie, réparation carrosserie, vitrage auto",
   },
   "/garage/pneumatiques": {
@@ -168,33 +200,33 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
     keywords: "flotte professionnelle, entretien flotte auto, garage entreprise, gestion de flotte véhicules",
   },
   "/garage/depannage-garage": {
-    title: "Dépannage automobile via un garage vérifié",
+    title: "Dépannage automobile : demande d’assistance",
     description:
-      "Besoin d'assistance pour votre véhicule ? Trouvez un garage vérifié pour un dépannage rapide sur MKA.P-MS.",
+      "Décrivez la panne et votre localisation pour rechercher une assistance automobile. Les possibilités d’intervention dépendent des professionnels disponibles.",
     keywords: "dépannage garage, assistance auto garage, panne voiture garage",
   },
   "/pieces": {
-    title: "Pièces automobiles neuves et d'occasion",
+    title: "Acheter des pièces détachées automobiles",
     description:
-      "Achetez vos pièces automobiles : freinage, filtration, moteur, embrayage, turbo, alternateur… Pièces neuves et d'occasion pour toutes marques sur MKA.P-MS.",
+      "Recherchez des pièces automobiles par véhicule, référence ou famille : freinage, moteur, filtration, suspension et accessoires. Vérifiez la compatibilité des pièces disponibles.",
     keywords: "pièces auto, pièces détachées voiture, pièces automobiles occasion, pièces neuves",
   },
   "/depannage": {
-    title: "Dépannage et remorquage automobile",
+    title: "Demander un dépannage ou remorquage automobile",
     description:
-      "Décrivez votre panne, envoyez une demande et consultez les devis et statuts disponibles. Assistance selon les professionnels référencés.",
+      "Décrivez votre panne et indiquez votre lieu d’intervention. Consultez les devis et les statuts disponibles selon les professionnels référencés.",
     keywords: "dépannage auto, remorquage voiture, assistance panne, dépanneur",
   },
   "/livraison": {
-    title: "Livraison et transport de véhicules",
+    title: "Livraison de pièces automobiles et marchandises",
     description:
-      "Livraison et transport de véhicules partout : porte-à-porte, sécurisé et assuré. Faites transporter votre voiture en toute confiance avec MKA.P-MS.",
+      "Préparez un devis logistique selon le pays, le poids, les dimensions et le niveau de service. Consultez les tarifs et les options de suivi disponibles.",
     keywords: "livraison véhicule, transport voiture, transport auto, convoyage",
   },
   "/finance": {
-    title: "Financement automobile : crédit et leasing",
+    title: "Financement automobile et simulation de paiements",
     description:
-      "Financez votre véhicule : crédit auto, leasing (LOA/LLD) et solutions adaptées. Simulez votre financement en ligne sur MKA.P-MS.",
+      "Comparez les échéances indicatives et préparez un dossier de paiement automobile. Aucune acceptation de financement n’est garantie par une simulation.",
     keywords: "financement auto, crédit voiture, leasing, LOA, LLD, financer sa voiture",
   },
   "/carte-grise": {

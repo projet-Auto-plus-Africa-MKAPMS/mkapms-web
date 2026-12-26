@@ -1,3 +1,5 @@
+import { settleBoostInDatabase } from "./modules/boost-settlement-db.js";
+import type { BoostSettlement } from "./modules/boost-settlement.js";
 import type { Request, Response } from "express";
 import type Stripe from "stripe";
 import { and, eq, sql } from "drizzle-orm";
@@ -167,6 +169,25 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const paymentId = m.payment_id ? Number(m.payment_id) : null;
         const userId = m.user_id ? Number(m.user_id) : null;
         const planCode = m.plan_code;
+        // Catalogue boosts have their own atomic settlement. The paid state
+        // and the listing entitlement are committed together under row lock.
+        // Old unsigned or mismatched events cannot grant paid visibility.
+        const boostPlan = planCode ? getPlan(planCode) : undefined;
+        let boostSettlement: BoostSettlement | null = null;
+        if (boostPlan?.audience === "particulier" || m.payment_kind === "annonce_boost") {
+          if (!env.STRIPE_WEBHOOK_SECRET || session.mode !== "payment" || session.payment_status !== "paid" ||
+              !paymentId || !userId || !m.annonce_id || boostPlan?.audience !== "particulier" || !boostPlan.durationDays) {
+            return res.status(400).send("Boost : confirmation de paiement non vérifiée.");
+          }
+          boostSettlement = await settleBoostInDatabase({
+            paymentId,userId,annonceId:Number(m.annonce_id),planCode:boostPlan.code,durationDays:boostPlan.durationDays,
+            metadataDurationDays:m.boost_duration_days,sessionId:session.id,
+            paymentIntentId:typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id??null,
+            amountTotal:session.amount_total,currency:session.currency,eventId:event.id,eventCreated:event.created,
+          });
+          if(boostSettlement.status==="invalid") return res.status(400).send("Boost : paiement non rattaché à cette annonce.");
+          if(boostSettlement.status==="already_processed") break;
+        }
 
         // Idempotence : Stripe peut redélivrer le même événement (retry réseau,
         // rejeu manuel depuis le dashboard). Sans ce garde, chaque redélivrance
@@ -174,7 +195,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         // crédit IA, recréditerait le wallet et prolongerait un boost d'annonce
         // déjà actif — les effets d'un seul paiement payés plusieurs fois. On ne
         // traite ces effets qu'une seule fois par paiement (déjà 'paid' = ignoré).
-        if (paymentId) {
+        if (paymentId && !boostSettlement) {
           const [dejaPaye] = await db
             .select({ status: payments.status })
             .from(payments)
@@ -184,7 +205,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         }
 
         if (paymentId) {
-          await db
+          if (!boostSettlement) await db
             .update(payments)
             .set({
               status: "paid",
@@ -202,12 +223,12 @@ export async function handleStripeWebhook(req: Request, res: Response) {
               : "";
           await superviserPaiement({
             userId,
-            title: "Paiement confirmé",
-            body: `Votre paiement${montantTxt ? ` de ${montantTxt}` : ""} a bien été reçu. Merci.`,
+            title: boostSettlement?.status==="requires_review"?"Paiement du boost à examiner":"Paiement confirmé",
+            body: boostSettlement?.status==="requires_review" ? "Le paiement a été reçu, mais la mise en avant n’a pas pu être activée. Contactez l’assistance pour examiner votre dossier." : `Votre paiement${montantTxt ? ` de ${montantTxt}` : ""} a bien été reçu. Merci.`,
             url: "/compte",
             action: "payment_succeeded",
             targetId: paymentId,
-            data: { kind: m.payment_kind ?? null, amount, currency: session.currency ?? null },
+            data: { kind: m.payment_kind ?? null, amount, currency: session.currency ?? null, ...(boostSettlement?{boostSettlement}: {}) },
           });
           await emitSafe({
             source: "payment",
@@ -221,6 +242,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
             .set({ stripeCustomerId: session.customer as string })
             .where(eq(users.id, userId));
         }
+        // A boost settlement cannot fall through to unrelated fulfilment handlers.
+        if(boostSettlement) break;
         // Abonnement
         if (session.mode === "subscription" && userId && planCode) {
           const plan = getPlan(planCode);
@@ -374,19 +397,6 @@ export async function handleStripeWebhook(req: Request, res: Response) {
               targetId: Number(m.orderItemId),
             });
           }
-        }
-        // Boost annonce
-        if (session.mode === "payment" && m.annonce_id && planCode) {
-          const plan = getPlan(planCode);
-          const days = plan?.durationDays ?? 30;
-          await db
-            .update(annonces)
-            .set({
-              boosted: true,
-              boostedUntil: new Date(Date.now() + days * 86400000),
-              updatedAt: new Date(),
-            })
-            .where(eq(annonces.id, Number(m.annonce_id)));
         }
         break;
       }

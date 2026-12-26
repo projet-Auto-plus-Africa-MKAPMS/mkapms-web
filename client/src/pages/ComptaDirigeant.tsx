@@ -176,6 +176,7 @@ export default function ComptaDirigeant() {
           <Link to="/compte" className="flex items-center gap-1 text-sm text-white/60"><ChevronLeft size={14} /> Mon compte</Link>
           <Link to="/comptabilite/investissement" className="flex items-center gap-1 text-xs font-bold text-[#D4AF37]"><Landmark size={14} /> Investissement</Link>
         </div>
+        <div className="mt-3 flex flex-wrap gap-2"><Link to="/comptabilite" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Journal comptable</Link><Link to="/comptabilite?tab=rapprochements" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Rapprochements</Link><Link to="/comptabilite?tab=rapports" className="rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white">Rapports</Link></div>
         <h1 className="text-xl font-black text-white flex items-center gap-2"><BarChart3 size={20} className="text-[#D4AF37]" /> Tableau de bord dirigeant</h1>
         <p className="mt-0.5 text-sm text-white/60">Pilotez toute l'activité MKA.P-MS</p>
 
@@ -225,7 +226,7 @@ export default function ComptaDirigeant() {
             {d && (
               <>
                 <div className="grid grid-cols-2 gap-2">
-                  <button onClick={() => navigate("/comptabilite?tab=ecritures")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
+                  <button onClick={() => navigate("/comptabilite?tab=ecritures&type=commission")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
                     <p className="text-[10px] text-slate-400">Commissions ce mois</p>
                     <p className="text-base font-black text-[#D4AF37]">{euros(d.commissionsMois)}</p>
                   </button>
@@ -237,7 +238,7 @@ export default function ComptaDirigeant() {
                     <p className="text-[10px] text-slate-400">Bénéfice estimé (mois)</p>
                     <p className="text-base font-black text-[#111]">{euros(d.beneficeEstime)}</p>
                   </div>
-                  <button onClick={() => navigate("/acheter?type=vendue")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
+                  <button onClick={() => navigate("/superadmin/admin-vente?statut=vendue")} className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-left hover:border-[#D4AF37] transition">
                     <p className="text-[10px] text-slate-400">Véhicules vendus</p>
                     <p className="text-base font-black text-[#111]">{d.vehiculesVendus}</p>
                     <p className="flex items-center gap-1 text-[10px] text-green-600"><TrendingUp size={10} /> total plateforme</p>
@@ -273,7 +274,7 @@ export default function ComptaDirigeant() {
                     <p className="text-[10px] text-slate-400">Paiements échoués</p>
                     <p className="text-sm font-black text-[#111]">{d.paiementsEchoues}</p>
                   </div>
-                  <button onClick={() => navigate("/abonnements")} className="w-full text-left rounded-xl bg-white border border-[#E5E7EB] p-3 hover:border-[#D4AF37] transition">
+                  <button onClick={() => navigate("/comptabilite/abonnements")} className="w-full text-left rounded-xl bg-white border border-[#E5E7EB] p-3 hover:border-[#D4AF37] transition">
                     <div className="h-8 w-8 rounded-lg bg-blue-50 grid place-items-center mb-2"><CreditCard size={14} className="text-blue-600" /></div>
                     <p className="text-[10px] text-slate-400">Abonnements actifs</p>
                     <p className="text-sm font-black text-[#111]">{d.abonnementsActifs}</p>

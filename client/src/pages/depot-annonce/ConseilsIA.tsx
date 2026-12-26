@@ -1,30 +1,15 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft, Sparkles, Camera, Video, FileText, Clock, TrendingUp } from "lucide-react";
+import { ChevronLeft, Camera, Video, FileText, Calculator, ClipboardCheck } from "lucide-react";
 const CONSEILS = [
-  { conseil: "Ajouter photo moteur", impact: "+5 points", icon: Camera, priorite: "haute" },
-  { conseil: "Ajouter vidéo présentation", impact: "+10 points", icon: Video, priorite: "haute" },
-  { conseil: "Ajouter historique entretien", impact: "+10 points", icon: FileText, priorite: "haute" },
-  { conseil: "Ajouter contrôle technique récent", impact: "+5 points", icon: FileText, priorite: "moyenne" },
-  { conseil: "Améliorer la description", impact: "+5 points", icon: FileText, priorite: "moyenne" },
-  { conseil: "Réduire le prix de 3%", impact: "Visibilité +20%", icon: TrendingUp, priorite: "optionnel" },
-];
-const PRIO_COLORS: Record<string, string> = { haute: "bg-red-100 text-red-600", moyenne: "bg-yellow-100 text-yellow-600", optionnel: "bg-blue-100 text-blue-600" };
+  ["Photographier les détails", "Présentez les éléments importants et l’état réel avec une lumière suffisante.", Camera],
+  ["Organiser les vidéos", "Une vidéo facultative peut compléter les photos, sans masquer les défauts.", Video],
+  ["Préparer les documents", "Consultez l'historique et les documents d’entretien disponibles, sans rendre publiques les données personnelles.", FileText],
+  ["Décrire les caractéristiques", "Précisez la version, les équipements et les défauts connus. N’ajoutez pas de caractéristique non vérifiée.", ClipboardCheck],
+  ["Comparer le prix", "L’estimation est indicative : le prix final reste votre décision, en tenant compte du marché et de l’état.", Calculator],
+] as const;
 export default function ConseilsIA() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/depot-annonce" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Dépôt annonce</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><Sparkles size={20} className="text-[#D4AF37]" /> Conseils Intelligence</h1>
-        <p className="text-xs text-white/50 mt-1">Améliorer la visibilité et la qualité de vos annonces</p>
-      </div>
-      <div className="px-4 mt-4 space-y-2">
-        {CONSEILS.map(c => { const Icon = c.icon; return (
-          <div key={c.conseil} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 shadow-sm">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#D4AF37]/10"><Icon size={14} className="text-[#D4AF37]" /></div>
-            <div className="flex-1"><p className="text-xs font-semibold text-[#111]">{c.conseil}</p><p className="text-[10px] text-green-600 font-bold">{c.impact}</p></div>
-            <span className={`text-[8px] font-bold px-2 py-0.5 rounded-full ${PRIO_COLORS[c.priorite]}`}>{c.priorite}</span>
-          </div>); })}
-      </div>
-    </div>
-  );
+  return <main className="min-h-screen bg-[#F5F3EF] pb-24">
+    <section className="bg-[#111827] px-4 py-5 text-white"><div className="mx-auto max-w-3xl"><Link to="/depot-annonce" className="inline-flex items-center gap-1 text-xs text-white/80"><ChevronLeft size={14}/> Dépôt d’annonce</Link><h1 className="mt-2 text-xl font-bold md:text-3xl">Conseils de publication</h1><p className="mt-2 text-sm text-slate-200">Recommandations générales, non issues d’une analyse IA personnelle. L’assistant de rédaction est accessible dans le dépôt.</p></div></section>
+    <div className="mx-auto max-w-3xl space-y-2 px-4 py-4">{CONSEILS.map(([titre,desc,Icon])=><article key={titre} className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3"><Icon size={20} className="mt-1 shrink-0 text-blue-800"/><div><h2 className="text-sm font-bold">{titre}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{desc}</p></div></article>)}<div className="flex flex-wrap gap-2 pt-2"><Link to="/vendre?depot=1" className="rounded-lg bg-[#111827] px-4 py-2.5 text-sm font-bold text-white">Préparer mon annonce</Link><Link to="/acheter/estimation" className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-800">Estimer le véhicule</Link></div></div>
+  </main>;
 }

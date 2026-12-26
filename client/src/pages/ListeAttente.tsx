@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Bell, BellRing, ChevronLeft, Clock, X, AlertCircle } from "lucide-react";
+import { useAuth } from "../lib/auth";
+import { rentalAmount } from "../components/location/RentalCatalog";
 import { trpc } from "../lib/trpc";
 
 /* ══════════════════════════════════════════════════════════════════════════
@@ -23,9 +25,14 @@ const STATUT_CONFIG = {
 };
 
 export default function ListeAttente() {
+ const {user}=useAuth();
+ if(!user)return <div className="p-6"><Link to="/connexion?next=%2Flouer%2Fliste-attente" className="font-bold underline">Connectez-vous pour consulter vos inscriptions</Link></div>;
+ return <Liste userId={user.id} key={user.id}/>;
+}
+function Liste({userId}:{userId:number}){
   const [tab, setTab] = useState<"tous" | "en_attente" | "annule">("tous");
   const utils = trpc.useUtils();
-  const listQ = trpc.waitlist.list.useQuery();
+  const listQ = trpc.waitlist.list.useQuery({sessionUserId:userId});
   const cancel = trpc.waitlist.cancel.useMutation({ onSuccess: () => utils.waitlist.list.invalidate() });
 
   const entries = listQ.data ?? [];
@@ -43,7 +50,7 @@ export default function ListeAttente() {
       <div className="mx-4 mt-4 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/20 p-3">
         <div className="flex items-start gap-2">
           <AlertCircle size={14} className="text-[#D4AF37] mt-0.5 shrink-0" />
-          <p className="text-xs text-[#111]"><span className="font-bold">Comment ça marche :</span> Depuis la fiche d'un véhicule de location, rejoignez la liste d'attente. Votre position est calculée en temps réel selon l'ordre d'inscription.</p>
+          <p className="text-xs text-[#111]"><span className="font-bold">Comment ça marche :</span> Depuis la fiche d'un véhicule de location, rejoignez la liste d'attente. Votre position suit l’ordre d’inscription. Cette liste ne confirme aucune disponibilité et ne déclenche pas d’alerte automatique.</p>
         </div>
       </div>
 
@@ -56,6 +63,7 @@ export default function ListeAttente() {
 
       {/* List */}
       <div className="px-4 mt-4 space-y-3">
+        {listQ.isError && <p role="alert">Impossible de charger la liste. <button className="underline" onClick={()=>listQ.refetch()}>Réessayer</button></p>}
         {listQ.isLoading && <p className="text-center text-xs text-[#9CA3AF] py-8">Chargement…</p>}
         {filtered.map((a) => {
           const s = STATUT_CONFIG[a.status];
@@ -66,7 +74,7 @@ export default function ListeAttente() {
                 {a.photo && <img src={a.photo} alt={a.annonce?.titre ?? ""} className="w-24 h-16 rounded-lg object-cover shrink-0" />}
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-[#111] truncate">{a.annonce?.titre ?? `Annonce #${a.annonceId}`}</h3>
-                  <p className="text-[10px] text-[#6B7280]">{a.annonce?.marque} {a.annonce?.modele}{a.annonce?.prixJour ? ` · ${a.annonce.prixJour} €/jour` : ""}</p>
+                  <p className="text-[10px] text-[#6B7280]">{a.annonce?.marque} {a.annonce?.modele}{a.annonce?.prixJour ? ` · ${rentalAmount(a.annonce.prixJour,a.annonce.devise)||"Sur demande"} / jour` : ""}</p>
                   <span className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${s.color} ${s.bg}`}>
                     <SIcon size={10} /> {s.label}
                   </span>

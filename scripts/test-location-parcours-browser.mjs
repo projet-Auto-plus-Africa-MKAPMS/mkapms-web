@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186";
+assert(["localhost","127.0.0.1"].includes(new URL(base).hostname),"QA fixture must use a local preview");
+try {
+for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+ const page=await browser.newPage({viewport});
+ await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+ const requests=[];let account=null;
+ const listing={id:12345,titre:"FIXTURE location Conakry",type:"location",status:"publiee",categorie:"berline",segmentLocation:"particulier",categorieAnnonce:"professionnelle",ville:"Conakry",pays:"GN",annee:2024,carburant:"hybride",boite:"automatique",places:5,prixJour:"530000",prixSemaine:null,prixMois:null,devise:"GNF",photoPrincipale:null,description:"Annonce de test",photos:[],equipements:["GPS"],pointsForts:[],confort:[],securite:[],multimedia:[],imperfections:[],garanties:[],vendeur:{id:99,name:"Loueur fixture",reviewCount:0,phone:null}};
+ await page.route("**/api/**",route=>route.fulfill({status:200,contentType:"application/json",body:"{}"}));
+ await page.route("**/api/trpc/**",async route=>{
+ const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+ const r=names.map((p,i)=>{const input=inputs[i]?.json??inputs.json??{};requests.push({p,input});let json=[];
+ if(p==="auth.me")json=account;
+ else if(p==="currency.rates")json={rates:{EUR:1},live:false};
+ else if(p==="resilience.acces")json={open:true};
+ else if(p==="annonces.list")json={items:[listing],total:1};
+ else if(p==="annonces.get")json=input.id===12345?listing:null;
+ else if(p==="reservations.requestLocation")json={id:1,reference:"LOC-1"};
+ else if(p==="reservations.myLocationRequests")json=[{id:1,reference:"LOC-1",titre:"Location fixture",status:"nouveau",statusLabel:"En attente",detail:"Du 2027-01-03 au 2027-01-05",createdAt:"2026-12-26"}];
+ else if(p==="reservations.ownerLocationRequests")json=[{id:1,reference:"LOC-1",titre:"Location fixture",status:"nouveau",statusLabel:"En attente",detail:"Du 2027-01-03 au 2027-01-05",createdAt:"2026-12-26"}];
+ else if(p==="reservations.respondLocationRequest")json={id:1,status:input.status};
+ else if(p==="rentalContracts.myLoueurStats")json={actifs:1,disponibles:1,loues:0};
+ return {result:{data:{json}}};});
+ await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?r:r[0])});
+ });
+ await page.goto(base+"/louer/particulier?pays=GN&ville=Conakry&debut=2027-01-03&fin=2027-01-05",{waitUntil:"domcontentloaded"});
+ await page.getByText("FIXTURE location Conakry",{exact:true}).waitFor({timeout:30000});
+ assert(requests.some(r=>r.p==="annonces.list"&&r.input.pays==="GN"&&r.input.ville==="Conakry"&&r.input.segmentLocation==="particulier"));
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.getByRole("link",{name:/FIXTURE location Conakry/}).click();
+ await page.getByRole("heading",{name:"FIXTURE location Conakry"}).waitFor();
+ assert(page.url().includes("/louer/particulier/vehicule/12345?debut=2027-01-03&fin=2027-01-05"));
+ assert.equal(await page.locator("input[type=date]").first().inputValue(),"2027-01-03");
+ await page.getByRole("button",{name:"Se connecter pour envoyer"}).click();
+ await page.waitForURL(/connexion/);
+ assert(decodeURIComponent(page.url()).includes("/louer/particulier/vehicule/12345?debut=2027-01-03&fin=2027-01-05"));
+ assert(!requests.some(r=>r.p==="reservations.requestLocation"));
+ await page.goto(base+"/louer/camions?pays=GN",{waitUntil:"domcontentloaded"});
+ await page.getByRole("heading",{name:"Camions & engins",level:1}).waitFor();
+ await page.waitForTimeout(500);
+ assert(requests.some(r=>r.p==="annonces.list"&&r.input.categoriesLocation?.includes("pelleteuse")));
+ await page.goto(base+"/louer",{waitUntil:"domcontentloaded"});
+ await page.getByRole("heading",{name:"Louer un véhicule près de chez vous"}).waitFor({timeout:15000});
+ assert.equal(await page.locator("video[src^='/videos/location/loc_hero']").count(),5);
+ account={id:88,name:"Client fixture",email:"fixture@example.invalid",role:"user",accountType:"particulier",country:"GN"};
+ await page.evaluate(()=>localStorage.setItem("mkapms_token","fixture-not-a-token"));
+ await page.goto(base+"/louer/particulier/vehicule/12345?debut=2027-01-03&fin=2027-01-05",{waitUntil:"domcontentloaded"});
+ await page.getByRole("button",{name:"Envoyer ma demande au loueur"}).waitFor({timeout:20000});
+ await page.getByRole("button",{name:"Envoyer ma demande au loueur"}).click();
+ await page.getByText("Demande enregistrée : LOC-1.",{exact:false}).waitFor();
+ assert(requests.some(r=>r.p==="reservations.requestLocation"&&r.input.vehiculeRef==="12345"&&r.input.dateDebut==="2027-01-03"&&r.input.dateFin==="2027-01-05"));
+ await page.getByRole("link",{name:"Suivre la demande"}).click();
+ await page.getByText("Location fixture",{exact:true}).waitFor();
+ account={id:99,name:"Loueur fixture",email:"owner@example.invalid",role:"user",accountType:"professionnel",country:"GN"};
+ await page.goto(base+"/louer/tableau-bord-loueur",{waitUntil:"domcontentloaded"});
+ await page.getByRole("heading",{name:"Demandes reçues"}).waitFor();
+ await page.getByLabel("Précisions pour le demandeur").fill("Modalités de test");
+ await page.getByRole("button",{name:"Enregistrer la réponse"}).click();
+ await page.waitForTimeout(500);
+ assert(requests.some(r=>r.p==="reservations.respondLocationRequest"&&r.input.sessionUserId===99&&r.input.id===1));
+ console.log("PASS fixture",viewport.width,requests.filter(r=>r.p==="annonces.list").length,"catalog fetches; dates/routes/country/heavy categories/guest; original 5 videos");
+ await page.close();
+}
+} finally { await browser.close(); }

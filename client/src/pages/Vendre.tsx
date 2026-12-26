@@ -1,7 +1,10 @@
+import { resumeService } from "@shared/serviceNavigation";
+import { WORLD_COUNTRIES } from "@shared/countries";
+import AnnonceAssisteeIA from "../components/AnnonceAssisteeIA";
 import SellerGuide from "./SellerGuide";
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { getAnnonceUrl } from "../lib/annonceUrl";
+import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import { ALL_BRANDS_AUTO, CATEGORIES_AUTO, CATEGORIES_MOTO, getModelsForBrand, getVersionsForModel, getVersionSpec } from "../lib/vehicleData";
 import {
   Search, Camera, CheckCircle, Shield, Eye, Zap, Lock,
@@ -236,7 +239,7 @@ const PHOTO_CATS_MOTO_V = [
 ];
 
 export default function Vendre() {
-  const { user } = useAuth();
+  const { user, isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const editId = searchParams.get("edit") ? Number(searchParams.get("edit")) : null;
@@ -254,7 +257,10 @@ export default function Vendre() {
   // Le faire dépendre aussi de `supplierProfileId` faisait disparaître les
   // 5 étapes et l'étape « Véhicule sur commande » dès que ce champ était
   // vide au départ.
-  const vehiculeSurCommande = searchParams.get("vehiculeSurCommande") === "1" ? true : undefined;
+  const isStaff = user?.role === "admin" || user?.role === "super_admin" || user?.role === "employee";
+  const canChooseCategory = editId ? user?.role === "admin" || user?.role === "super_admin" || user?.role === "directeur" : isStaff;
+  const canSupplier = isStaff && (!editId || user?.role !== "employee");
+  const vehiculeSurCommande = canSupplier && searchParams.get("vehiculeSurCommande") === "1" ? true : undefined;
   // Champs propres au véhicule sur commande — délibérément séparés de `form`
   // ci-dessous, qui reste strictement identique au parcours normal. Ils ne
   // s'ajoutent qu'en une étape 4 supplémentaire (sur 5) quand
@@ -341,7 +347,11 @@ export default function Vendre() {
     const beneficeEstime = prixConseille - coutTotal;
     return { coutTotal, prixConseille, margeNegociation, prixMinimum, beneficeEstime };
   }, [surCommandePrixAchat, surCommandeTransport, surCommandeMargeCible]);
-  const { format: formatPrice } = useCurrency();
+  const { format: formatPrice, country } = useCurrency();
+  const [registrationCountry, setRegistrationCountry] = useState(country || "FR");
+  const [listingCountry, setListingCountry] = useState(country || "FR");
+  useEffect(() => { if (country) { setRegistrationCountry(c => c === "FR" ? country : c); setListingCountry(c => c === "FR" ? country : c); } }, [country]);
+  const [lookupError, setLookupError] = useState(false);
   const utils = trpc.useUtils();
 
   /* ── Mode : landing (page vitrine) vs deposit (flux 4 étapes) ── */
@@ -493,9 +503,9 @@ export default function Vendre() {
   }, [uploadProgress]);
 
   /* Catégorie d'annonce (admin/employee only) */
-  const isAdminOrEmployee = user?.role === "admin" || user?.role === "super_admin" || user?.role === "employee";
+  const isAdminOrEmployee = canChooseCategory;
   const [categorieAnnonce, setCategorieAnnonce] = useState<"officielle" | "professionnelle" | "particulier">(
-    isAdminOrEmployee ? "officielle" : (user?.accountType === "professionnel" ? "professionnelle" : "particulier")
+    isAdminOrEmployee ? "officielle" : (["pro", "garage", "society"].includes(user?.role || "") ? "professionnelle" : "particulier")
   );
 
   /* Estimation */
@@ -503,26 +513,28 @@ export default function Vendre() {
   const [estimLoading, setEstimLoading] = useState(false);
 
   const maxPhotos = user?.accountType === "professionnel" ? 20 : 4;
-  const isPro = user?.accountType === "professionnel" || user?.role === "admin" || user?.role === "directeur";
+  const isPro = isStaff || ["pro", "garage", "society"].includes(user?.role || "");
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
   const isEmployee = isAdmin || user?.role === "employee";
 
   useEffect(() => {
-    if (isAdmin) setCategorieAnnonce("officielle");
+    if (editId) return;
+    if (isStaff) setCategorieAnnonce("officielle");
     else if (isPro) setCategorieAnnonce("professionnelle");
     else setCategorieAnnonce("particulier");
-  }, [isAdmin, isPro]);
+  }, [editId, isStaff, isPro]);
+  useEffect(() => { if (categorieAnnonce === "particulier" && !editId) setTypeAnnonce("vente"); }, [categorieAnnonce, editId]);
 
   // Pré-sélection depuis le compte : /vendre?depot=1&famille=..&categorie=..&type=..
   // (le choix du type de véhicule est fait en amont dans l'espace compte).
   const depotParamApplied = useRef(false);
   useEffect(() => {
-    if (depotParamApplied.current || editId) return;
+    if (depotParamApplied.current || editId || isSessionLoading || !user) return;
     const depot = searchParams.get("depot");
     const fam = searchParams.get("famille");
     const cat = searchParams.get("categorie");
     const typ = searchParams.get("type");
-    const modeCommande = searchParams.get("vehiculeSurCommande") === "1";
+    const modeCommande = canSupplier && searchParams.get("vehiculeSurCommande") === "1";
     // Le bouton Manuel peut modifier uniquement la query-string alors que
     // Vendre est déjà monté. Il faut donc resynchroniser le mode ici, pas
     // seulement dans l'initialiseur de useState, sinon l'écran reste sur la
@@ -530,7 +542,8 @@ export default function Vendre() {
     if (!depot && !fam && !cat && !typ && !modeCommande) return;
     depotParamApplied.current = true;
     if (fam === "moto" || fam === "auto") setFamille(fam);
-    if (cat) setForm((f) => ({ ...f, categorie: cat }));
+    if (cat && [...CATEGORIES_AUTO, ...CATEGORIES_MOTO].map(c => c.toLowerCase()).includes(cat)) setForm((f) => ({ ...f, categorie: cat }));
+    if (searchParams.get("segment") === "vtc_taxi" && isPro) setForm(f => ({...f, segmentLocation:"vtc_taxi"}));
     // Location réservée aux pros/admin ; un particulier ne peut pas déposer en location.
     if (typ === "location" && (isPro || isAdmin)) setTypeAnnonce("location");
     else setTypeAnnonce("vente");
@@ -539,7 +552,8 @@ export default function Vendre() {
     // l'initialiseur de `step` ci-dessus, pour le cas où Vendre est déjà
     // monté quand le bouton Manuel modifie juste la query-string.
     if (user) { setMode("deposit"); setStep(modeCommande ? 2 : 1); }
-  }, [searchParams, editId, isPro, isAdmin, user]);
+  }, [searchParams, editId, isPro, isAdmin, user, isSessionLoading, canSupplier]);
+  useEffect(() => { if (mode === "deposit") document.getElementById("depot-progress")?.scrollIntoView({ block: "start" }); }, [step, mode]);
 
   /* ── Mode édition : pré-remplir le formulaire avec les données existantes ── */
   const [editLoaded, setEditLoaded] = useState(false);
@@ -587,6 +601,7 @@ export default function Vendre() {
       etatBatterie: d.etatBatterie ? String(d.etatBatterie) : "",
     });
     if (d.famille) setFamille(d.famille);
+    if (d.pays) setListingCountry(d.pays);
     if (d.type) setTypeAnnonce(d.type);
     if (d.pointsForts?.length) setPointsForts(d.pointsForts);
     // Restaurer TOUS les équipements enregistrés, quelle que soit la colonne
@@ -731,7 +746,7 @@ export default function Vendre() {
   const handleVilleChange = useCallback((val: string) => {
     set("ville", val);
     if (villeTimerRef.current) clearTimeout(villeTimerRef.current);
-    if (val.trim().length < 2) { setVilleSuggestions([]); setVilleDropdownOpen(false); return; }
+    if (listingCountry !== "FR" || val.trim().length < 2) { setVilleSuggestions([]); setVilleDropdownOpen(false); return; }
     villeTimerRef.current = setTimeout(async () => {
       try {
         const res = await fetch(`https://geo.api.gouv.fr/communes?nom=${encodeURIComponent(val.trim())}&fields=nom,codesPostaux&boost=population&limit=8`);
@@ -747,7 +762,7 @@ export default function Vendre() {
         setVilleDropdownOpen(suggestions.length > 0);
       } catch { /* ignore network errors */ }
     }, 300);
-  }, []);
+  }, [listingCountry, editId]);
   const selectVille = useCallback((nom: string, codePostal: string) => {
     set("ville", nom);
     set("codePostal", codePostal);
@@ -791,13 +806,14 @@ export default function Vendre() {
 
   /* Identification par plaque / VIN */
   async function identifierVehicule() {
-    const query = plaque.trim() || vin.trim();
-    const type = plaque.trim() ? "plaque" : "vin";
-    if (!query) return;
+    const type = identTab;
+    const query = (type === "plaque" ? plaque : vin).trim();
+    if (!query || (type === "plaque" && registrationCountry !== "FR")) return;
+    setLookupError(false);
     setPlateLoading(true);
     try {
       const r = await utils.annonces.lookupPlate.fetch({ type, query });
-      if (r) {
+      if (r?.marque && r?.modele) {
         setPlateResult(r);
         if (r.marque) set("marque", r.marque);
         if (r.modele) set("modele", r.modele);
@@ -807,9 +823,9 @@ export default function Vendre() {
         if (r.boite) set("boite", r.boite);
         if (r.categorie) set("categorie", r.categorie);
         setStep(2);
-      }
+      } else setLookupError(true);
     } catch {
-      // lookup failed — user fills manually
+      setLookupError(true);
     } finally {
       setPlateLoading(false);
     }
@@ -835,11 +851,11 @@ export default function Vendre() {
   }
 
   const create = trpc.annonces.create.useMutation({
-    onSuccess: (a) => navigate(getAnnonceUrl(a.id, (a as any).categorieAnnonce, (a as any).vendeurType)),
+    onSuccess: (a) => navigate(getMarketplaceAnnonceUrl({id:a.id, type:typeAnnonce, categorieAnnonce:a.categorieAnnonce, vendeurType:a.vendeurType, categorie:form.categorie, segmentLocation:form.segmentLocation})),
   });
 
   const updateMut = trpc.annonces.update.useMutation({
-    onSuccess: () => navigate(getAnnonceUrl(editId!, categorieAnnonce, categorieAnnonce === "particulier" ? "particulier" : "professionnel")),
+    onSuccess: () => navigate(getMarketplaceAnnonceUrl({id:editId!, type:typeAnnonce, categorieAnnonce, vendeurType:categorieAnnonce === "particulier" ? "particulier" : "professionnel", categorie:form.categorie, segmentLocation:form.segmentLocation})),
   });
 
   // Panneau « Changer l'univers de publication » (admin/employé, demande
@@ -864,6 +880,7 @@ export default function Vendre() {
   // (même formulaire fournisseur, rien de dupliqué) — jamais pour une
   // annonce déjà liée (editOwnership === "partenaire").
   function choisirSurCommande() {
+    if (!canSupplier) return;
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("vehiculeSurCommande", "1");
@@ -983,6 +1000,7 @@ export default function Vendre() {
         boite: form.boite,
         categorie: form.categorie as any,
         famille: famille,
+        pays: listingCountry,
         ville: form.ville || undefined,
         codePostal: form.codePostal || undefined,
         contactTelephone: form.contactTelephone || undefined,
@@ -1073,11 +1091,11 @@ export default function Vendre() {
           {/* Titre + Sous-titre + Stats — bloc vertical centré */}
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pt-10 pb-12 gap-2">
             <h1 className="text-[26px] md:text-3xl font-black text-white leading-tight text-center">
-              Vendez facilement<br />
-              votre <span className="text-[#D4AF37]">véhicule</span>
+              Vendre ma voiture<br />
+              <span className="text-[#D4AF37]">ou mon véhicule</span>
             </h1>
             <p className="text-sm text-white/70 leading-relaxed max-w-sm mx-auto text-center">
-              Particulier ou professionnel — déposez votre annonce en quelques minutes.
+              Particulier ou professionnel : préparez votre annonce, définissez le prix et indiquez la localisation du véhicule.
             </p>
             {/* Stats */}
             <div className="flex items-center justify-center gap-2 flex-nowrap w-full mt-1">
@@ -1121,7 +1139,7 @@ export default function Vendre() {
         </div>
 
         <SellerGuide onDeposit={() => {
-          if (!user) { navigate("/connexion?next=%2Fvendre%3Fdepot%3D1"); return; }
+          if (!user) { navigate(`/connexion?next=${encodeURIComponent(resumeService("/vendre?" + searchParams.toString()) || "/vendre?depot=1")}`); return; }
           setMode("deposit");
           setStep(1);
         }} />
@@ -1173,33 +1191,20 @@ export default function Vendre() {
         </div>
       )}
 
-      {/* ── Stepper 4 étapes (5 pour véhicule sur commande) ── */}
-      <div className="bg-white border-b border-[#E5E7EB] py-4">
-        <div className="max-w-4xl lg:max-w-3xl mx-auto px-4 overflow-x-auto scrollbar-hide">
-          <div className="flex items-center gap-2 md:gap-4 w-max mx-auto">
-          {STEPS.map((s, i) => {
-            const done = step > s.num;
-            const active = step === s.num;
-            return (
-              <div key={s.num} className="flex items-center gap-2 md:gap-3 shrink-0">
-                <div className="flex flex-col items-center">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition
-                      ${done ? "bg-green-500 text-white" : active ? "bg-[#D4AF37] text-white" : "bg-[#E5E7EB] text-[#9CA3AF]"}`}
-                  >
-                    {done ? <CheckCircle size={16} /> : s.num}
-                  </div>
-                  <span className={`mt-1 text-[10px] font-semibold ${active ? "text-[#111]" : "text-[#9CA3AF]"}`}>{s.label}</span>
-                </div>
-                {i < STEPS.length - 1 && (
-                  <div className={`h-0.5 w-8 md:w-16 ${done ? "bg-green-400" : "bg-[#E5E7EB]"}`} />
-                )}
-              </div>
-            );
-          })}
-          </div>
+      <nav id="depot-progress" aria-label="Étapes de dépôt" className="scroll-mt-24 bg-white border-b border-[#D1D5DB] px-3 py-3">
+        <div className="mx-auto max-w-3xl">
+          <div className="mb-2 flex justify-between gap-2 text-xs font-bold text-slate-600"><span>Votre annonce</span><span>Étape {step} / {STEPS.length}</span></div>
+          <ol className="grid grid-cols-2 gap-1.5 md:flex md:gap-2">
+            {STEPS.map(s => {
+              const done = step > s.num, active = step === s.num;
+              return <li key={s.num} aria-current={active ? "step" : undefined} className={`min-w-0 md:flex-1 flex items-center gap-1.5 rounded-lg border px-2 py-1.5 ${active ? "border-[#D4AF37] bg-amber-50" : "border-slate-200 bg-slate-50"}`}>
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${done ? "bg-emerald-700 text-white" : active ? "bg-[#111] text-white" : "bg-slate-200 text-slate-600"}`}>{done ? <CheckCircle size={14} /> : s.num}</span>
+                <span className="min-w-0 break-words text-[11px] leading-4 font-semibold text-slate-800">{s.label}</span>
+              </li>;
+            })}
+          </ol>
         </div>
-      </div>
+      </nav>
 
       {/* ── Retour ── */}
       <div className="max-w-4xl lg:max-w-3xl mx-auto px-4 mt-4">
@@ -1219,34 +1224,35 @@ export default function Vendre() {
          ═══════════════════════════════════════ */}
       {step === 1 && (
         <div className="max-w-4xl lg:max-w-3xl mx-auto px-4 mt-6">
-          <h1 className="text-2xl font-black text-[#111] text-center">
+          <h1 className="text-xl md:text-2xl font-black text-[#111] text-center">
             IDENTIFIEZ VOTRE <span className="text-[#D4AF37]">VÉHICULE</span>
           </h1>
           <p className="mt-2 text-sm text-[#6B7280] text-center max-w-lg mx-auto">
             Renseignez votre plaque d'immatriculation ou votre numéro VIN.
-            Nous remplirons automatiquement les informations de votre véhicule.
+            Selon la couverture du service, les données reconnues préremplissent votre fiche. Vous pouvez aussi tout saisir manuellement.
           </p>
 
-          <div className="mt-6 grid md:grid-cols-2 gap-6">
+          <div className="mt-4 grid md:grid-cols-2 gap-6">
             {/* Côté gauche — Formulaire */}
-            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm">
+            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3 md:p-5 shadow-sm">
               {/* Sélecteur catégorie annonce (admin/employee only) */}
               {isAdminOrEmployee && (
                 <div className="mb-4 rounded-xl border-2 border-[#D4AF37]/30 bg-[#FFFBEB] p-3">
                   <label className="text-[10px] font-bold text-[#D4AF37] uppercase tracking-wider mb-2 block">Publier en tant que</label>
-                  <div className="flex gap-2">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     <button onClick={() => setCategorieAnnonce("officielle")} className={`flex-1 rounded-lg border-2 p-2 text-center text-xs font-bold transition ${categorieAnnonce === "officielle" ? "border-[#D4AF37] bg-[#D4AF37] text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Officielle MKA.P-MS</button>
                     <button onClick={() => setCategorieAnnonce("professionnelle")} className={`flex-1 rounded-lg border-2 p-2 text-center text-xs font-bold transition ${categorieAnnonce === "professionnelle" ? "border-blue-500 bg-blue-500 text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Professionnelle</button>
                     <button onClick={() => setCategorieAnnonce("particulier")} className={`flex-1 rounded-lg border-2 p-2 text-center text-xs font-bold transition ${categorieAnnonce === "particulier" ? "border-green-500 bg-green-500 text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Particulier</button>
                   </div>
-                  <Link to="/vehicule-sur-commande/depot" className="mt-2 block rounded-lg border-2 border-dashed border-[#D4AF37]/40 p-2 text-center text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37]/10">
+                  {canSupplier && <Link to="/vehicule-sur-commande/depot" className="mt-2 block rounded-lg border-2 border-dashed border-[#D4AF37]/40 p-2 text-center text-xs font-bold text-[#D4AF37] transition hover:bg-[#D4AF37]/10">
                     Véhicule sur commande (fournisseur) →
-                  </Link>
+                  </Link>}
                 </div>
               )}
 
+              {!isAdminOrEmployee && <p className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">Profil de publication : {isPro ? "Professionnel" : "Particulier"}</p>}
               {/* Choix type */}
-              {isPro && (
+              {isPro && categorieAnnonce !== "particulier" && (
                 <div className="mb-4 flex gap-2">
                   <button onClick={() => setTypeAnnonce("vente")} className={`flex-1 rounded-xl border-2 p-2.5 text-center text-sm font-bold transition ${typeAnnonce === "vente" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>Vendre</button>
                   <button onClick={() => setTypeAnnonce("location")} className={`flex-1 rounded-xl border-2 p-2.5 text-center text-sm font-bold transition ${typeAnnonce === "location" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>Location</button>
@@ -1255,10 +1261,10 @@ export default function Vendre() {
 
               {/* Choix famille */}
               <div className="mb-4 flex gap-2">
-                <button onClick={() => setFamille("auto")} className={`flex-1 flex items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-sm font-bold transition ${famille === "auto" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>
+                <button onClick={() => {setFamille("auto"); if (famille !== "auto") set("categorie","berline");}} className={`flex-1 flex items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-sm font-bold transition ${famille === "auto" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>
                   <Car size={16} /> Auto
                 </button>
-                <button onClick={() => setFamille("moto")} className={`flex-1 flex items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-sm font-bold transition ${famille === "moto" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>
+                <button onClick={() => {setFamille("moto"); if (famille !== "moto") set("categorie","scooter");}} className={`flex-1 flex items-center justify-center gap-2 rounded-xl border-2 p-2.5 text-sm font-bold transition ${famille === "moto" ? "border-[#D4AF37] bg-[#FFFBEB] text-[#111]" : "border-[#E5E7EB] text-[#6B7280]"}`}>
                   <Bike size={16} /> Moto / Scooter
                 </button>
               </div>
@@ -1266,24 +1272,27 @@ export default function Vendre() {
               {/* Tabs Plaque / VIN */}
               <div className="flex border-b border-[#E5E7EB] mb-4">
                 <button
-                  onClick={() => setIdentTab("plaque")}
+                  onClick={() => {setIdentTab("plaque");setLookupError(false);}}
                   className={`flex-1 py-2.5 text-sm font-bold text-center transition border-b-2 ${identTab === "plaque" ? "border-[#D4AF37] text-[#111]" : "border-transparent text-[#9CA3AF]"}`}
                 >
                   PLAQUE D'IMMATRICULATION
                 </button>
                 <button
-                  onClick={() => setIdentTab("vin")}
+                  onClick={() => {setIdentTab("vin");setLookupError(false);}}
                   className={`flex-1 py-2.5 text-sm font-bold text-center transition border-b-2 ${identTab === "vin" ? "border-[#D4AF37] text-[#111]" : "border-transparent text-[#9CA3AF]"}`}
                 >
                   NUMÉRO VIN
                 </button>
               </div>
 
+              {identTab === "plaque" && <label className="mb-2 block text-xs font-semibold text-slate-700">Pays d’immatriculation
+                <select className="input mt-1" value={registrationCountry} onChange={e => { setRegistrationCountry(e.target.value); setLookupError(false); }}><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select>
+              </label>}
               {identTab === "plaque" ? (
                 <div className="flex items-center gap-2 rounded-xl border-2 border-[#E5E7EB] p-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded bg-[#003399] text-white text-[10px] font-bold shrink-0">FR</div>
+                  <div className="flex h-8 w-8 items-center justify-center rounded bg-[#003399] text-white text-[10px] font-bold shrink-0">{registrationCountry || "—"}</div>
                   <input
-                    className="flex-1 text-lg font-bold text-[#111] outline-none placeholder:text-[#D1D5DB] bg-transparent"
+                    className="min-w-0 flex-1 text-base font-bold text-[#111] outline-none placeholder:text-[#D1D5DB] bg-transparent"
                     placeholder="Ex : AB-123-CD"
                     value={plaque}
                     onChange={(e) => setPlaque(e.target.value.toUpperCase())}
@@ -1300,19 +1309,20 @@ export default function Vendre() {
               )}
 
               <p className="mt-2 text-[10px] text-[#9CA3AF] flex items-center gap-1">
-                <Info size={10} /> {identTab === "plaque" ? "Entrez votre plaque d'immatriculation française pour identifier votre véhicule." : "Le numéro VIN se trouve sur la carte grise ou sur le châssis."}
+                <Info size={10} /> {identTab === "plaque" ? registrationCountry === "FR" ? "Recherche par plaque disponible pour les immatriculations françaises." : "Recherche locale par plaque non disponible : utilisez le VIN ou la saisie manuelle." : "Le numéro VIN se trouve sur la carte grise ou sur le châssis."}
               </p>
 
               {/* Bouton Rechercher */}
               <button
                 className="mt-4 w-full rounded-xl bg-[#D4AF37] py-3.5 text-sm font-bold text-white shadow-md hover:bg-[#C5A028] disabled:opacity-50 flex items-center justify-center gap-2 transition"
-                disabled={(!plaque.trim() && !vin.trim()) || plateLoading}
+                disabled={plateLoading || (identTab === "plaque" ? !plaque.trim() || registrationCountry !== "FR" : !vin.trim())}
                 onClick={identifierVehicule}
               >
                 <Search size={16} />
                 {plateLoading ? "Recherche en cours..." : "Rechercher mon véhicule"}
               </button>
 
+              {lookupError && <p role="status" className="mt-2 text-xs font-semibold text-amber-800">Véhicule non reconnu. Continuez en saisie manuelle ou vérifiez votre identifiant.</p>}
               {/* Saisie manuelle */}
               <div className="mt-4 text-center">
                 <button
@@ -1335,10 +1345,10 @@ export default function Vendre() {
               <h3 className="text-base font-bold text-[#111] mb-4">Pourquoi utiliser l'identification automatique ?</h3>
               <ul className="space-y-3">
                 {[
-                  "Gain de temps : remplissage en moins de 2 minutes",
-                  "Informations précises et complètes",
-                  "Moins d'erreurs, plus de confiance",
-                  "Meilleure estimation et meilleure visibilité",
+                  "Récupération des champs disponibles",
+                  "Vérification et correction avant publication",
+                  "Saisie manuelle accessible à tous",
+                  "Données cohérentes pour la recherche et l’estimation",
                 ].map((t) => (
                   <li key={t} className="flex items-start gap-2">
                     <CheckCircle size={16} className="text-green-500 mt-0.5 shrink-0" />
@@ -1347,7 +1357,7 @@ export default function Vendre() {
                 ))}
               </ul>
               <div className="mt-6 rounded-xl overflow-hidden">
-                <img src="https://images.unsplash.com/photo-1549317661-bd32c8ce0afa?w=400&q=80" alt="Véhicule" className="w-full h-40 object-cover rounded-xl" />
+                <img src="/seller/profile.webp" alt="Exemple de photographie de profil d’un véhicule" className="w-full h-40 object-cover rounded-xl" />
               </div>
             </div>
           </div>
@@ -1359,8 +1369,8 @@ export default function Vendre() {
          ═══════════════════════════════════════ */}
       {step === 2 && (
         <div className="max-w-4xl lg:max-w-3xl mx-auto px-4 mt-6">
-          <h1 className="text-2xl font-black text-[#111] text-center">
-            VOTRE VÉHICULE <span className="text-[#D4AF37]">IDENTIFIÉ</span>
+          <h1 className="text-xl md:text-2xl font-black text-[#111] text-center">
+            Informations <span className="text-[#8B6815]">du véhicule</span>
           </h1>
           <p className="mt-2 text-sm text-[#6B7280] text-center">
             {plateResult ? "Les informations de votre véhicule ont été récupérées automatiquement. Vérifiez et complétez si nécessaire." : "Remplissez les informations de votre véhicule."}
@@ -1371,7 +1381,7 @@ export default function Vendre() {
             <div className="mt-4 rounded-2xl bg-white border border-green-200 p-4 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="h-20 w-28 rounded-xl bg-slate-100 overflow-hidden shrink-0">
-                  <img src="https://images.unsplash.com/photo-1549317661-bd32c8ce0afa?w=200&q=80" alt="" className="h-full w-full object-cover" />
+                  <img src="/seller/profile.webp" alt="Illustration générique, pas le véhicule identifié" className="h-full w-full object-cover" />
                 </div>
                 <div>
                   <p className="text-lg font-extrabold text-[#111]">{form.marque} {form.modele}</p>
@@ -1388,8 +1398,8 @@ export default function Vendre() {
           )}
 
           {/* Formulaire informations */}
-          <div className="mt-6 grid md:grid-cols-2 gap-6">
-            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm space-y-4">
+          <div className="mt-4 grid md:grid-cols-2 gap-6">
+            <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3 md:p-5 shadow-sm space-y-4">
               <h3 className="text-sm font-bold text-[#111] uppercase tracking-wider">Informations principales</h3>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1601,7 +1611,7 @@ export default function Vendre() {
 
               <div className="rounded-2xl bg-white border border-[#E5E7EB] p-5 shadow-sm">
                 <h3 className="text-sm font-bold text-[#111] mb-2">Sécurisé et confidentiel</h3>
-                <p className="text-xs text-[#6B7280]">Vos informations sont protégées et utilisées uniquement pour vous offrir le meilleur service.</p>
+                <p className="text-xs text-[#6B7280]">Les informations servent à préparer votre annonce. Vérifiez ce qui sera présenté avant publication.</p>
                 <div className="mt-2 flex items-center gap-1 text-[#9CA3AF]">
                   <Shield size={12} /> <span className="text-[10px]">Données chiffrées SSL</span>
                 </div>
@@ -1619,7 +1629,7 @@ export default function Vendre() {
               disabled={!form.marque || !form.modele}
               className="flex-1 rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white shadow-md hover:bg-[#C5A028] disabled:opacity-50 flex items-center justify-center gap-2 transition"
             >
-              Continuer la vente <ArrowRight size={14} />
+              Continuer vers les détails <ArrowRight size={14} />
             </button>
           </div>
         </div>
@@ -2295,13 +2305,14 @@ export default function Vendre() {
          ═══════════════════════════════════════ */}
       {step === (vehiculeSurCommande ? 5 : 4) && (
         <div className="max-w-4xl lg:max-w-3xl mx-auto px-4 mt-6 space-y-6">
-          <h1 className="text-2xl font-black text-[#111] text-center">
+          <h1 className="text-xl md:text-2xl font-black text-[#111] text-center">
             RÉCAPITULATIF & <span className="text-[#D4AF37]">PUBLICATION</span>
           </h1>
 
           {/* ── Description & Prix ── */}
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm space-y-4">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3 md:p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-[#111] uppercase tracking-wider">Description & Prix</h3>
+            {!vehiculeSurCommande && <AnnonceAssisteeIA typeAnnonce={typeAnnonce} donnees={form} onAppliquer={({titre, description}) => { set("titre",titre); set("description",description); }} />}
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Titre de l'annonce</label>
               <input className="input" value={form.titre} onChange={(e) => set("titre", e.target.value)} placeholder={`${form.marque} ${form.modele} ${form.version}`.trim() || "Mon véhicule"} />
@@ -2311,7 +2322,7 @@ export default function Vendre() {
               <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Description</label>
               <textarea className="input min-h-32" value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Décrivez votre véhicule : état, équipements, historique d'entretien, raison de la vente..." />
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[#6B7280]">{typeAnnonce === "location" ? "Prix / jour (€) *" : "Prix de vente (€) *"}</label>
                 <input className="input text-lg font-bold" type="number" value={form.prix} onChange={(e) => { set("prix", e.target.value); if (typeAnnonce === "location") set("prixJour", e.target.value); }} placeholder={typeAnnonce === "location" ? "45" : "12500"} />
@@ -2449,9 +2460,10 @@ export default function Vendre() {
           </div>
 
           {/* ── Contact ── */}
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm space-y-4">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3 md:p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-[#111] uppercase tracking-wider">Coordonnées</h3>
-            <div className="grid gap-4 sm:grid-cols-2">
+            {!editId && <label className="block text-xs font-semibold text-slate-700">Pays de localisation du véhicule<select className="input mt-1" value={listingCountry} onChange={e => {setListingCountry(e.target.value); setVilleSuggestions([]); setVilleDropdownOpen(false); set("ville",""); set("codePostal","");}}>{WORLD_COUNTRIES.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}
+            <div className="grid gap-4 md:grid-cols-2">
               <div ref={villeDropdownRef} className="relative">
                 <label className="mb-1 block text-xs font-semibold text-[#6B7280]">Ville</label>
                 <input
@@ -2506,7 +2518,7 @@ export default function Vendre() {
           </div>
 
           {/* ── Récapitulatif ── */}
-          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-6 shadow-sm">
+          <div className="rounded-2xl bg-white border border-[#E5E7EB] p-3 md:p-5 shadow-sm">
             <h3 className="text-sm font-bold text-[#111] uppercase tracking-wider mb-4">Récapitulatif</h3>
 
             {/* Changer l'univers de publication (admin/employé — demande
@@ -2518,13 +2530,13 @@ export default function Vendre() {
             {isAdminOrEmployee && (
               <div className="mb-4 rounded-xl border-2 border-[#D4AF37]/30 bg-[#FFFBEB] p-3">
                 <label className="text-[10px] font-bold text-[#D4AF37] uppercase tracking-wider mb-2 block">Changer l'univers de publication</label>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
                   <button onClick={() => choisirUnivers("officielle")} className={`rounded-lg border-2 p-2 text-center text-xs font-bold transition ${!vehiculeSurCommande && categorieAnnonce === "officielle" ? "border-[#D4AF37] bg-[#D4AF37] text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Officielle MKA.P-MS</button>
                   <button onClick={() => choisirUnivers("professionnelle")} className={`rounded-lg border-2 p-2 text-center text-xs font-bold transition ${!vehiculeSurCommande && categorieAnnonce === "professionnelle" ? "border-blue-500 bg-blue-500 text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Professionnelle</button>
                   <button onClick={() => choisirUnivers("particulier")} className={`rounded-lg border-2 p-2 text-center text-xs font-bold transition ${!vehiculeSurCommande && categorieAnnonce === "particulier" ? "border-green-500 bg-green-500 text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Particulier</button>
                   {editOwnership === "partenaire" ? (
                     <span className="rounded-lg border-2 border-[#D4AF37] bg-[#D4AF37]/10 p-2 text-center text-xs font-bold text-[#D4AF37]">Sur commande ✓</span>
-                  ) : (
+                  ) : canSupplier && (
                     <button onClick={choisirSurCommande} className={`rounded-lg border-2 p-2 text-center text-xs font-bold transition ${vehiculeSurCommande ? "border-[#D4AF37] bg-[#D4AF37] text-white" : "border-[#E5E7EB] bg-white text-[#6B7280]"}`}>Sur commande</button>
                   )}
                 </div>
@@ -2622,6 +2634,16 @@ export default function Vendre() {
           </p>
         </div>
       )}
+
+      <aside className="mx-auto mt-5 max-w-3xl px-4" aria-label="Conseils pour votre étape">
+        <div className="flex gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+          <img src={step === 1 ? "/seller/profile.webp" : step === 2 ? "/seller/cabin.webp" : step === 3 ? "/seller/capture.webp" : "/seller/book.webp"} alt="" className="h-20 w-20 shrink-0 rounded-lg object-cover md:w-32" />
+          <div className="min-w-0"><h2 className="text-sm font-bold text-slate-900">{step === 1 ? "Identifier votre véhicule" : step === 2 ? "Renseigner la fiche technique" : step === 3 ? "Documenter l’état réel" : vehiculeSurCommande && step === 4 ? "Préparer les conditions de commande" : "Vérifier avant publication"}</h2>
+            <p className="mt-1 text-xs leading-5 text-slate-600">{step === 1 ? "Préparez vos documents de véhicule. La saisie manuelle reste disponible sans résultat d’identification." : step === 2 ? "Vérifiez marque, modèle, année, énergie et kilométrage à partir de vos documents." : step === 3 ? "Présentez les différents angles, les équipements et les défauts connus. Vérifiez le contenu de vos photos." : vehiculeSurCommande && step === 4 ? "Confirmez le fournisseur, les délais et les conditions réelles avant de poursuivre." : "Relisez votre description, votre prix, votre localisation et vos coordonnées avant de publier."}</p>
+            <Link to="/aide" className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-[#806010]"><Headphones size={14} /> Centre d’aide MKA.P-MS</Link>
+          </div>
+        </div>
+      </aside>
 
       {/* ═══ Bannière globale de progression des uploads ═══
           Visible en bas d'écran (mobile + desktop + PWA) dès qu'un upload

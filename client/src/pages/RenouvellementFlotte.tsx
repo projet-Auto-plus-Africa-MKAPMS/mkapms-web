@@ -21,7 +21,7 @@ function joursRestants(endDate: string | null): number | null {
 
 export default function RenouvellementFlotte() {
   const { user } = useAuth();
-  const contratsQ = trpc.rentalContracts.myContracts.useQuery(undefined, { enabled: !!user });
+  const contratsQ = trpc.rentalContracts.myContracts.useQuery(user?{sessionUserId:user.id}:undefined, { enabled: !!user });
   const contrats = (contratsQ.data ?? []).filter((c) => c.status === "actif");
 
   return (

@@ -87,8 +87,8 @@ export default function VentePro() {
         <span className="inline-block rounded-full bg-white/20 px-3 py-0.5 text-[10px] font-bold text-white mb-2">
           PROFESSIONNEL
         </span>
-        <h1 className="text-xl font-black text-white">Achat Professionnel</h1>
-        <p className="mt-1 text-sm text-white/80">Garages, marchands, concessionnaires. Garantie et historique.</p>
+        <h1 className="text-xl font-black text-white">Acheter un véhicule auprès d’un professionnel</h1>
+        <p className="mt-1 text-sm text-white/80">Garages, marchands et concessionnaires : vérifiez les conditions de vente sur chaque annonce.</p>
       </div>
 
       {/* BARRE DE RECHERCHE DÉPLIANTE */}
