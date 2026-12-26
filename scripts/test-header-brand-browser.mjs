@@ -17,7 +17,14 @@ for(const [engine,browserType,executablePath] of engines){
     await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
     let release,loggedOut=false;const maliciousKeys=new Set();
     const pending=member?new Promise(r=>release=r):Promise.resolve();
-    if(member)await page.addInitScript(()=>localStorage.setItem("mkapms_token","fixture-not-a-token"));
+    if(member)await page.addInitScript(()=>{
+     // Seed the synthetic authenticated session once. Reinjecting the token
+     // after Logout on every navigation masked a new auth hydration.
+     if(window.top===window&&!sessionStorage.getItem("mka-header-fixture-seeded")){
+      sessionStorage.setItem("mka-header-fixture-seeded","1");
+      localStorage.setItem("mkapms_token","fixture-not-a-token");
+     }
+    });
     await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
     await page.route("**/api/**",route=>route.fulfill({json:{}}));
     await page.route("**/api/trpc/**",async route=>{
@@ -45,15 +52,20 @@ for(const [engine,browserType,executablePath] of engines){
    const activeHeader=page=>page.locator(width>=1024?".mka-home-desktop-header":".mka-shared-header");
    const brand=header=>header.locator(".mka-header-brand");
    async function readyBrand(header,state){
-    const b=brand(header);await b.waitFor();
-    await b.waitFor({state:"visible"});await b.locator(".mka-header-brand-wordmark").waitFor();
+    // The page may legitimately render a loading slot during hydration.
+    // Wait for the exact target state, not just the first visible wordmark.
+    // For the loading assertion the synthetic auth response remains held.
+    const b=header.locator('.mka-header-brand[data-brand-state="'+state+'"]');
+    await b.waitFor({state:"visible",timeout:30000});await b.locator(".mka-header-brand-wordmark").waitFor();
     await b.evaluate(async e=>{const imgs=[...e.querySelectorAll("img")];await Promise.all(imgs.map(img=>img.decode()));});
     assert.equal(await b.getAttribute("data-brand-state"),state);
+    assert.equal(await b.getAttribute("aria-busy"),String(state==="loading"));
     const wordmark=await b.locator(".mka-header-brand-wordmark").evaluate(e=>({src:e.getAttribute("src"),w:e.naturalWidth,h:e.naturalHeight,filter:getComputedStyle(e).filter,boxW:e.getBoundingClientRect().width,boxH:e.getBoundingClientRect().height}));
     assert.equal(wordmark.src,"/brand/wordmark.png");
     assert.deepEqual([wordmark.w,wordmark.h],[2560,607]);assert.equal(wordmark.filter,"none");
     assert(Math.abs(wordmark.boxW/wordmark.boxH-2560/607)<.04,"No stretched wordmark");
     if(state==="loading"){assert.equal(await b.locator(".mka-header-brand-emblem-slot img").count(),0);return b;}
+    assert.equal(await b.locator(".mka-header-brand-emblem-slot img").count(),1);
     const emblem=await b.locator(".mka-header-brand-emblem-slot img").evaluate(e=>({src:e.getAttribute("src"),w:e.naturalWidth,h:e.naturalHeight,boxW:e.getBoundingClientRect().width,boxH:e.getBoundingClientRect().height}));
     assert.equal(emblem.src,state==="open"?"/logo-open.png":"/logo-closed.png");
     assert.deepEqual([emblem.w,emblem.h],state==="open"?[891,260]:[905,268]);
@@ -120,6 +132,7 @@ for(const [engine,browserType,executablePath] of engines){
    assert.equal(await member.page.evaluate(()=>localStorage.getItem("mkapms_token")),null);
    await member.page.setViewportSize({width,height:844});await member.page.goto(base,{waitUntil:"domcontentloaded"});
    await readyBrand(activeHeader(member.page),"open");await bounds(member.page,activeHeader(member.page));
+   assert.equal(await member.page.evaluate(()=>localStorage.getItem("mkapms_token")),null,"Logout survives full navigation");
    await member.ctx.close();
    console.log(engine,width,"PASS original PNG dimensions, sharp display, no auth flash/shift, authenticated and guest, logout, navigation and no overflow");
   }
