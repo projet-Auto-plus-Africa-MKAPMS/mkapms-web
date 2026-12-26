@@ -1,102 +1,75 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { PlusCircle, ClipboardList, Package, ShieldCheck, Search, Truck, Award } from "lucide-react";
+import { ArrowRight, Car, ClipboardList, FileCheck, Globe2, HelpCircle, Package, Search, Truck, Building2, PlusCircle, Users, Activity, MapPin, Megaphone, ChevronRight, RefreshCw } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
-import { isAdmin } from "@shared/roles";
-import MediaAdSlot from "../../components/MediaAdSlot";
-import VehicleCard from "../../components/VehicleCard";
+import { getAnnonceUrl } from "../../lib/annonceUrl";
+import { canAccessModule } from "@shared/permissions";
+import { orderPortalCapabilities } from "@shared/order-portal-access";
+import "./Portail.css";
 
-/* ══════════════════════════════════════════════════════════════════════════
-   PORTAIL « VÉHICULE SUR COMMANDE » (/vehicule-sur-commande)
-   Demande PDG : système totalement séparé du VO existant. Réutilise
-   trpc.annonces.list filtré par ownership="partenaire" — jamais un second
-   registre d'annonces. isAdmin ici inclut "employee" (@shared/roles).
-
-   Polish (31/10) : fiches alignées sur le même VehicleCard que le reste de
-   la plateforme (badges, km/année/carburant, ville) au lieu d'une carte
-   minimale isolée — le badge "Disponible sur commande/visite" existait déjà
-   dans @shared/badges (computeBadges), juste jamais branché sur ce champ
-   dans VehicleCard. Explication du principe ajoutée : ce mode d'achat n'a
-   pas d'équivalent ailleurs sur le site, un premier visiteur n'a aucun
-   repère pour comprendre "commandable avant d'être physiquement chez
-   MKA.P-MS" sans qu'on le dise en trois étapes.
-   ══════════════════════════════════════════════════════════════════════════ */
-
-const ETAPES = [
-  { Icon: Search, titre: "Choisissez", texte: "Un véhicule sourcé chez un fournisseur partenaire, pas encore physiquement chez MKA.P-MS." },
-  { Icon: ShieldCheck, titre: "Commandez", texte: "Acompte sécurisé pour réserver le véhicule au prix annoncé, sans risque de rupture." },
-  { Icon: Truck, titre: "Suivez & recevez", texte: "Suivi d'étapes réel depuis votre espace « Mes commandes » jusqu'à la livraison." },
+const ROOT="/vehicule-sur-commande";
+const steps=[
+ {Icon:Search,title:"Choisissez votre offre",text:"Consultez la fiche, le véhicule, les informations disponibles et les modalités annoncées."},
+ {Icon:FileCheck,title:"Confirmez votre dossier",text:"L'équipe vérifie disponibilité, documents, conditions et montants applicables avant toute étape engageante."},
+ {Icon:Truck,title:"Suivez les étapes confirmées",text:"Retrouvez le suivi, les paiements effectivement confirmés et les documents disponibles dans Mes commandes."}
 ];
+const money=(value:string|number,currency:string|null|undefined)=>Number.isFinite(Number(value))&&Number(value)>0?`${Number(value).toLocaleString("fr-FR")} ${currency??""}`:"Prix à vérifier sur la fiche";
 
-export default function PortailVehiculeSurCommande() {
-  const { user } = useAuth();
-  const { data, isLoading } = trpc.annonces.list.useQuery({ ownership: "partenaire", limit: 24 });
-  const annonces = data?.items ?? [];
-  const employe = isAdmin(user?.role);
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <section className="relative isolate overflow-hidden bg-gradient-to-b from-[#111] to-[#1a1a1a] px-4 pb-8 pt-8 text-center">
-        <video className="absolute inset-0 -z-20 h-full w-full object-cover opacity-25" autoPlay muted loop playsInline preload="metadata" poster="/pubs/hero5-pro.jpg" aria-hidden="true"><source src="/videos/home/home_finance.mp4" type="video/mp4" /></video>
-        <div className="absolute inset-0 -z-10 bg-gradient-to-b from-black/80 to-black/90" />
-        <h1 className="mx-auto flex max-w-4xl items-center justify-center gap-2 break-words text-3xl font-black text-white sm:text-5xl">
-          <Package size={22} className="text-[#D4AF37]" /> Véhicule sur commande
-        </h1>
-        <p className="mx-auto mt-3 max-w-3xl text-sm leading-relaxed text-white/65 sm:text-base">
-          Un véhicule sourcé chez un fournisseur, commandable avant d'être physiquement chez MKA.P-MS. Système totalement séparé des véhicules d'occasion déjà en stock.
-        </p>
-        <div className="mx-auto mt-5 flex max-w-2xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[11px] font-bold text-white/70">
-          <span className="inline-flex items-center gap-1.5"><ShieldCheck size={14} className="text-[#D4AF37]" /> Acompte sécurisé</span>
-          <span className="inline-flex items-center gap-1.5"><Award size={14} className="text-[#D4AF37]" /> Fournisseurs vérifiés</span>
-          <span className="inline-flex items-center gap-1.5"><Truck size={14} className="text-[#D4AF37]" /> Suivi de livraison réel</span>
-        </div>
-        {employe && (
-          <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
-            <Link to="/vehicule-sur-commande/depot" className="flex items-center gap-1 rounded-lg bg-[#D4AF37] px-3 py-2 text-xs font-bold text-[#111]">
-              <PlusCircle size={14} /> Déposer un véhicule
-            </Link>
-            <Link to="/vehicule-sur-commande/mes-vehicules" className="flex items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs font-bold text-white">
-              <ClipboardList size={14} /> Mes véhicules attribués
-            </Link>
-          </div>
-        )}
-        {user && !employe && (
-          <Link to="/vehicule-sur-commande/mes-commandes" className="mt-3 inline-flex items-center gap-1 rounded-lg border border-white/20 px-3 py-2 text-xs font-bold text-white">
-            <ClipboardList size={14} /> Mes commandes
-          </Link>
-        )}
-      </section>
-
-      <div className="px-4 mt-6 mx-auto max-w-5xl">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {ETAPES.map(({ Icon, titre, texte }, i) => (
-            <div key={titre} className="relative rounded-xl border border-[#E5E7EB] bg-white p-4">
-              <span className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-[#111]">
-                <Icon size={16} className="text-[#D4AF37]" />
-              </span>
-              <p className="text-xs font-black uppercase tracking-wide text-[#8B7500]">Étape {i + 1}</p>
-              <p className="mt-0.5 text-sm font-bold text-[#111]">{titre}</p>
-              <p className="mt-1 text-xs leading-relaxed text-[#6B7280]">{texte}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="px-4 mt-6">
-        <MediaAdSlot label="Partenaire mobilité internationale" />
-        <h2 className="mb-3 mt-4 text-base font-black text-[#111]">Véhicules disponibles sur commande</h2>
-        {isLoading && <p className="text-sm text-[#6B7280] text-center">Chargement…</p>}
-        {!isLoading && annonces.length === 0 && (
-          <p className="rounded-xl border border-[#E5E7EB] bg-white p-4 text-sm text-[#6B7280] text-center">
-            Aucun véhicule sur commande disponible pour l'instant.
-          </p>
-        )}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {annonces.map((a: any) => (
-            <VehicleCard key={a.id} v={a} />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+export default function PortailVehiculeSurCommande(){
+ const {user,isSessionLoading}=useAuth();
+ const capabilities=orderPortalCapabilities(user?.role);
+ const internal=capabilities.internal&&canAccessModule(user?.role,"back_office");
+ const [q,setQ]=useState("");const [country,setCountry]=useState("");const [family,setFamily]=useState<""|"auto"|"moto">("");
+ const [filters,setFilters]=useState({q:"",country:"",family:"" as ""|"auto"|"moto"});
+ const [offset,setOffset]=useState(0);
+ // Published public records only. The ownership flag is canonical regardless
+ // of the advertising category chosen by a staff member at publication.
+ const listings=trpc.annonces.list.useQuery({type:"vente",ownership:"partenaire",q:filters.q||undefined,pays:filters.country||undefined,famille:filters.family||undefined,limit:12,offset});
+ const countries=trpc.country.list.useQuery({activeOnly:true},{staleTime:600_000});
+ const video=useRef<HTMLVideoElement>(null);
+ const [reduced,setReduced]=useState(false);
+ useEffect(()=>{const media=matchMedia("(prefers-reduced-motion: reduce)");const sync=()=>{setReduced(media.matches);if(media.matches)video.current?.pause();else video.current?.play().catch(()=>{});}; sync();media.addEventListener("change",sync);return()=>media.removeEventListener("change",sync);},[]);
+ const ordersLink=user?ROOT+"/mes-commandes":"/connexion?next="+encodeURIComponent(ROOT+"/mes-commandes");
+ const count=listings.data?.total;
+ const items=listings.data?.items??[];
+ const clear=()=>{setQ("");setCountry("");setFamily("");setOffset(0);setFilters({q:"",country:"",family:""});};
+ return <div className="order-portal" data-testid="order-portal">
+ <section className="order-hero"><video ref={video} className="order-hero__video" autoPlay={!reduced} muted loop playsInline preload="metadata" poster="/pubs/hero5-pro.jpg" aria-hidden="true"><source src="/videos/home/home_finance.mp4" type="video/mp4"/></video><div className="order-hero__content">
+  <div className="order-hero__brand"><Package size={23}/><span>PORTAIL AUTOMOBILE · MKA.P-MS</span></div>
+  <h1>Véhicules sur commande</h1>
+  <p>Un parcours distinct du stock déjà disponible : découvrez les véhicules proposés via nos fournisseurs et préparez votre commande à partir de la fiche réelle.</p>
+  <div className="order-hero__actions"><a href="#offres" className="order-primary">Voir le catalogue <ArrowRight size={16}/></a><Link to={ordersLink} className="order-ghost">Mes commandes <ClipboardList size={16}/></Link></div>
+  <div className="order-hero__notes"><span><Globe2 size={15}/> Consultation internationale</span><span><FileCheck size={15}/> Conditions vérifiées par dossier</span><span><Truck size={15}/> Suivi des étapes confirmées</span></div>
+ </div></section>
+ <main className="order-main">
+  {!isSessionLoading&&internal&&<section className="order-section order-private" aria-label="Espace équipe interne"><div className="order-section-heading"><div><p className="order-eyebrow">Accès interne</p><h2>Espace de travail</h2><p>Les outils ci-dessous sont réservés aux rôles autorisés. Aucune commande ni publication n'est créée en ouvrant ces pages.</p></div></div><div className="order-tools">
+    <Link to={ROOT+"/depot"}><PlusCircle/><div><strong>Déposer un véhicule</strong><small>Mode manuel existant ou assistance IA</small></div><ChevronRight size={16}/></Link>
+    <Link to={ROOT+"/mes-vehicules"}><ClipboardList/><div><strong>Mes véhicules attribués</strong><small>Dossiers qui vous sont confiés</small></div><ChevronRight size={16}/></Link>
+    <Link to={ROOT+"/mes-vehicules?vue=attributions"}><Users/><div><strong>{capabilities.direction?"File de commandes et attributions":"Dossiers à prendre en charge"}</strong><small>{capabilities.direction?"Consulter et affecter les dossiers":"Prise en charge explicite uniquement"}</small></div><ChevronRight size={16}/></Link>
+    <Link to="/superadmin/fournisseurs"><Building2/><div><strong>Fournisseurs</strong><small>Profils et connexions existants</small></div><ChevronRight size={16}/></Link>
+    {canAccessModule(user?.role,"journal_activite")&&<Link to="/journal-activite"><Activity/><div><strong>Journal d'activité</strong><small>Historique interne autorisé</small></div><ChevronRight size={16}/></Link>}
+  </div></section>}
+  {!isSessionLoading&&capabilities.supplier&&<section className="order-section order-spotlight"><Building2 size={24}/><div><h2>Espace fournisseur</h2><p>Accédez à votre portail et à vos données autorisées, séparément du catalogue public.</p></div><Link className="order-outline" to="/espace-fournisseur">Mon portail <ArrowRight size={15}/></Link></section>}
+  <section className="order-section" id="offres"><div className="order-section-heading"><div><p className="order-eyebrow">Catalogue publié</p><h2>Véhicules proposés sur commande</h2><p>Offres réellement publiées, avec disponibilité et conditions propres à chaque fiche.</p></div>{!listings.isLoading&&!listings.isError&&typeof count==="number"&&<strong className="order-count">{count} offre{count!==1?"s":""}</strong>}</div>
+  <form className="order-filters" onSubmit={e=>{e.preventDefault();setOffset(0);setFilters({q:q.trim(),country,family});}}>
+   <label className="order-field"><span>Rechercher</span><span className="order-search"><Search size={16}/><input aria-label="Rechercher un véhicule" value={q} onChange={e=>setQ(e.target.value)} placeholder="Marque, modèle, version…"/></span></label>
+   <label className="order-field"><span>Pays</span><select aria-label="Pays" value={country} onChange={e=>setCountry(e.target.value)}><option value="">Tous les pays</option>{(countries.data??[]).map(c=><option key={c.code} value={c.code}>{c.nameFr??c.code}</option>)}</select></label>
+   <label className="order-field"><span>Type</span><select aria-label="Type" value={family} onChange={e=>setFamily(e.target.value as typeof family)}><option value="">Tous les véhicules</option><option value="auto">Automobiles et autres véhicules</option><option value="moto">Motos et scooters</option></select></label>
+   <button className="order-primary" type="submit">Rechercher <ArrowRight size={15}/></button><button type="button" className="order-outline" onClick={clear}>Effacer</button>
+  </form>
+  {listings.isLoading?<p className="order-empty">Chargement du catalogue…</p>:listings.isError?<div className="order-empty"><strong>Le catalogue est momentanément indisponible.</strong><button className="order-outline" type="button" onClick={()=>listings.refetch()}>Réessayer <RefreshCw size={15}/></button></div>:items.length===0?<div className="order-empty"><Car size={32}/><strong>{filters.q||filters.country||filters.family?"Aucune offre ne correspond à ces critères.":"Aucun véhicule sur commande publié actuellement."}</strong><p>Les véhicules apparaissent lorsqu'une annonce est réellement publiée. Consultez également les véhicules en vente habituelle.</p><div className="order-empty__actions">{filters.q||filters.country||filters.family?<button className="order-outline" type="button" onClick={clear}>Réinitialiser les filtres</button>:null}<Link className="order-outline" to="/acheter?resultats=1">Voir les annonces publiées <ArrowRight size={15}/></Link>{internal&&<Link className="order-primary" to={ROOT+"/depot"}>Ouvrir le dépôt <PlusCircle size={15}/></Link>}</div></div>:<><div className="order-results">{items.map(a=><Link className="order-card" key={a.id} to={getAnnonceUrl(a.id,a.categorieAnnonce,a.vendeurType)}><div className="order-card__photo">{a.photoPrincipale?<img src={a.photoPrincipale} alt="" loading="lazy"/>:<Car size={34}/>}</div><div className="order-card__body"><small>Parcours sur commande</small><h3>{a.titre||[a.marque,a.modele].filter(Boolean).join(" ")||"Véhicule"}</h3><span>{[a.annee,a.kilometrage!=null?`${a.kilometrage.toLocaleString("fr-FR")} km`:null,a.carburant].filter(Boolean).join(" · ")}</span>{(a.ville||a.pays)&&<span><MapPin size={14}/>{[a.ville,a.pays].filter(Boolean).join(" · ")}</span>}<strong>{money(a.prix,a.devise)}</strong><span className="order-textlink">Disponibilité et conditions sur la fiche <ArrowRight size={15}/></span></div></Link>)}</div>{(offset>0||(count??0)>offset+12)&&<div className="order-pages"><button className="order-outline" disabled={!offset} onClick={()=>setOffset(o=>Math.max(0,o-12))}>Précédent</button><button className="order-outline" disabled={(count??0)<=offset+12} onClick={()=>setOffset(o=>o+12)}>Suivant</button></div>}</>}
+  </section>
+  <section className="order-section"><div className="order-section-heading"><div><p className="order-eyebrow">Guide de commande</p><h2>Comment cela fonctionne</h2></div></div><div className="order-steps">{steps.map(({Icon,title,text},i)=><article key={title}><span className="order-step-icon"><Icon size={23}/></span><div><p className="order-eyebrow">Étape 0{i+1}</p><h3>{title}</h3><p>{text}</p></div></article>)}</div></section>
+  <section className="order-spotlight" aria-label="Visibilité professionnelle"><Megaphone size={25}/><div><h2>Faire connaître une activité automobile</h2><p>Présentez une demande publicitaire pour une entreprise ou un service. L'équipe examine le contenu et l'emplacement avant diffusion.</p></div><Link className="order-outline" to="/demande-publicite">Présenter une publicité <ArrowRight size={15}/></Link></section>
+  <section className="order-section order-guide"><article><FileCheck size={27}/><h2>Avant de commander</h2><p>Vérifiez description, état, documents, disponibilité et frais annoncés. Les conditions de réservation, de remboursement, d'annulation et les modalités de remise dépendent du dossier réel.</p><Link className="order-textlink" to="/historique">Vérifier l'historique <ArrowRight size={15}/></Link></article><article><Truck size={27}/><h2>Préparation et livraison</h2><p>Le suivi progresse selon les confirmations enregistrées. Les montants, délais et modalités de transport peuvent varier selon le pays et le véhicule.</p><Link className="order-textlink" to="/livraison">Préparer un transport <ArrowRight size={15}/></Link></article></section>
+  <section className="order-section order-faq"><p className="order-eyebrow">Questions fréquentes</p><h2>Informations utiles</h2>{[
+   ["Le véhicule est-il déjà disponible à la visite ?","Vérifiez la mention affichée sur la fiche et demandez confirmation si nécessaire. Une offre sur commande n'est pas nécessairement physiquement présente chez MKA.P-MS."],
+   ["Quand payer ?","Les modalités et montants sont communiqués dans le dossier. Un paiement est considéré confirmé uniquement après confirmation par le moteur de paiement."],
+   ["Puis-je suivre mon dossier ?","Oui, votre espace Mes commandes affiche votre propre dossier, son état et ses documents disponibles."],
+   ["Puis-je déposer une offre sur commande ?","Ce dépôt fournisseur est réservé à l'équipe interne autorisée. Un professionnel extérieur peut présenter son activité dans l'espace partenaires."],
+  ].map(([question,answer])=><details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section>
+  <footer className="order-footer"><div><HelpCircle size={25}/><h2>Besoin d'aide ?</h2><p>Retrouvez les guides et vos accès utiles avant de confirmer votre choix.</p></div><nav aria-label="Liens utiles véhicule sur commande"><Link to={ordersLink}>Mes commandes</Link><Link to="/aide">Assistance</Link><Link to="/partenaires">Présenter mon activité</Link><Link to="/confidentialite">Confidentialité</Link><Link to="/acheter">Catalogue automobile</Link></nav></footer>
+ </main>
+ </div>;
 }

@@ -3,96 +3,135 @@
  * Portail International Mondial
  * Même DB · Même Core Engine · Orientation mondiale
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAnnonceUrl } from "../lib/annonceUrl";
+import { getMarketplaceAnnonceUrl } from "../lib/annonceUrl";
 import {
   Globe, MapPin, Languages, CreditCard, ChevronRight,
   Search, Shield, Award, Headphones, CheckCircle,
   Car, Wrench, KeyRound, Tag, ArrowRight, Star,
-  Building2, Truck, Zap, Package,
+  Building2, Truck, Zap, Package, Navigation,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
-import { Logo } from "../components/Logo";
+import { useAuth } from "../lib/auth";
+import { lirePosition } from "../lib/position";
+import { WORLD_COUNTRIES, countryName } from "@shared/countries";
+import { CURRENCIES } from "@shared/currency";
+import { approximateHomePosition, homeDistanceKm, type HomeProximity } from "@shared/home-proximity";
 import MarketplaceFooter from "../components/MarketplaceFooter";
 
-/* ── PAYS PHARES ── */
-const FEATURED_COUNTRIES = [
-  { code: "FR", name: "France", flag: "🇫🇷", lang: "Français", currency: "EUR", url: "https://mkapms.fr" as string | null },
-  { code: "MA", name: "Maroc", flag: "🇲🇦", lang: "Français / Arabe", currency: "MAD", url: null as string | null },
-  { code: "DZ", name: "Algérie", flag: "🇩🇿", lang: "Français / Arabe", currency: "DZD", url: null as string | null },
-  { code: "TN", name: "Tunisie", flag: "🇹🇳", lang: "Français / Arabe", currency: "TND", url: null as string | null },
-  { code: "SN", name: "Sénégal", flag: "🇸🇳", lang: "Français", currency: "XOF", url: null as string | null },
-  { code: "CI", name: "Côte d'Ivoire", flag: "🇨🇮", lang: "Français", currency: "XOF", url: null as string | null },
-  { code: "CM", name: "Cameroun", flag: "🇨🇲", lang: "Français", currency: "XAF", url: null as string | null },
-  { code: "GB", name: "United Kingdom", flag: "🇬🇧", lang: "English", currency: "GBP", url: null as string | null },
-  { code: "DE", name: "Deutschland", flag: "🇩🇪", lang: "Deutsch", currency: "EUR", url: null as string | null },
-  { code: "ES", name: "España", flag: "🇪🇸", lang: "Español", currency: "EUR", url: null as string | null },
-  { code: "AE", name: "الإمارات", flag: "🇦🇪", lang: "العربية", currency: "AED", url: null as string | null },
-  { code: "SA", name: "المملكة العربية", flag: "🇸🇦", lang: "العربية", currency: "SAR", url: null as string | null },
-];
+/* Destinations suggérées : raccourcis de recherche, pas une liste de pays
+ * commercialement actifs. Le registre Country OS fournit la configuration réelle. */
+const FEATURED_COUNTRIES = ["GN","FR","SN","CI","MA","DZ","TN","GB","DE","US","CN","AE"];
 
 /* ── RÉGIONS ── */
 const REGIONS = [
-  { name: "Europe", icon: "🌍", count: "12 pays", to: "/expansion/phase-europe" },
-  { name: "Afrique du Nord", icon: "🌍", count: "6 pays", to: "/expansion/phase-afrique-nord" },
-  { name: "Afrique de l'Ouest", icon: "🌍", count: "15 pays", to: "/expansion/phase-afrique-ouest" },
-  { name: "Moyen-Orient", icon: "🌏", count: "8 pays", to: "/expansion/phase-moyen-orient" },
-  { name: "Amérique du Nord", icon: "🌎", count: "3 pays", to: "/expansion/phase-amerique-nord" },
-  { name: "Asie", icon: "🌏", count: "10 pays", to: "/expansion/phase-asie" },
+  { name: "Afrique de l’Ouest", icon: "🌍", to: "/expansion/phase-afrique-ouest" },
+  { name: "Afrique centrale", icon: "🌍", to: "/expansion/phase-afrique-centrale" },
+  { name: "Afrique de l’Est", icon: "🌍", to: "/expansion/phase-afrique-est" },
+  { name: "Afrique du Nord", icon: "🌍", to: "/expansion/phase-afrique-nord" },
+  { name: "Europe", icon: "🌍", to: "/expansion/phase-europe" },
+  { name: "Moyen-Orient", icon: "🌏", to: "/expansion/phase-moyen-orient" },
+  { name: "Amérique du Nord", icon: "🌎", to: "/expansion/phase-amerique-nord" },
+  { name: "Amérique latine", icon: "🌎", to: "/expansion/phase-amerique-latine" },
+  { name: "Asie", icon: "🌏", to: "/expansion/phase-asie" },
+  { name: "Océanie", icon: "🌏", to: "/expansion/phase-oceanie" },
 ];
 
 /* ── SERVICES MONDIAUX ── */
 const WORLD_SERVICES = [
-  { icon: Car, label: "Acheter", sub: "Partout dans le monde", to: "/acheter", color: "bg-[#D4AF37]" },
+  { icon: Car, label: "Acheter", sub: "Catalogue publié", to: "/acheter", color: "bg-[#D4AF37]" },
   { icon: Tag, label: "Vendre", sub: "À l'international", to: "/vendre", color: "bg-[#111]" },
-  { icon: KeyRound, label: "Louer", sub: "Tous pays", to: "/louer", color: "bg-blue-700" },
-  { icon: Wrench, label: "Réparer", sub: "Réseau mondial", to: "/garages", color: "bg-emerald-700" },
-  { icon: Truck, label: "Livraison", sub: "Export & import", to: "/livraison", color: "bg-orange-600" },
+  { icon: KeyRound, label: "Louer", sub: "Offres selon destination", to: "/louer", color: "bg-blue-700" },
+  { icon: Wrench, label: "Réparer", sub: "Ateliers et annuaires", to: "/garages", color: "bg-emerald-700" },
+  { icon: Truck, label: "Livraison", sub: "Transport de véhicules", to: "/livraison-vehicule", color: "bg-orange-600" },
   { icon: Building2, label: "Pros", sub: "B2B international", to: "/espace-pro", color: "bg-purple-700" },
 ];
 
-/* ── CHIFFRES MONDIAUX ── */
-const WORLD_STATS = [
-  { value: "47", label: "Pays actifs" },
-  { value: "+120 000", label: "Annonces mondiales" },
-  { value: "18", label: "Devises supportées" },
-  { value: "6", label: "Langues disponibles" },
-];
-
-const drapeau = (code: string) =>
-  code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)));
-const langue = (code: string) => {
-  try { return new Intl.DisplayNames(["fr"], { type: "language" }).of(code) ?? code; } catch { return code; }
+type Zone = {pays:string;ville:string;postal:string;proximite?:HomeProximity};
+const validCountry=(value?:string|null)=>WORLD_COUNTRIES.some(c=>c.code===value)?value!:"";
+const normalise=(value?:string|null)=>(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s\p{P}]+/gu," ").trim();
+const zoneLabel=(z:Zone)=>[z.proximite?`Position approximative · rayon ${z.proximite.radiusKm} km`:z.ville,z.postal,z.pays?countryName(z.pays):""].filter(Boolean).join(" · ")||"Toutes les destinations";
+const catalogueHref=(z:Zone,type:"vente"|"location"="vente")=>{
+  const p=new URLSearchParams({resultats:"1",type,pays:z.pays||"monde"});
+  if(z.ville){p.set("ville",z.ville);p.set("villeExacte","1");}
+  if(z.postal)p.set("codePostal",z.postal);
+  return `/acheter?${p.toString()}`;
 };
 
 export default function HomeSite() {
-  const { currency, country, setCountry } = useCurrency();
-  // Pays réellement ouverts par la direction (lecture publique, sans réglages) ;
-  // à défaut de réponse, la liste d'affichage ci-dessus.
-  const { data: paysOuverts } = trpc.country.list.useQuery(undefined, { retry: false });
-  const catalogue = paysOuverts && paysOuverts.length > 0
-    ? paysOuverts.map((p) => ({
-        code: p.code,
-        name: p.nameFr,
-        flag: drapeau(p.code),
-        lang: langue(p.defaultLanguage),
-        currency: p.defaultCurrency,
-        url: FEATURED_COUNTRIES.find((f) => f.code === p.code)?.url ?? null,
-      }))
-    : FEATURED_COUNTRIES;
-  const [searchCountry, setSearchCountry] = useState("");
+  const { selectedCountry, setCountry } = useCurrency();
+  const {user,isSessionLoading}=useAuth();
+  const profileCountry=validCountry(user?.country);
+  const paysChoisi=selectedCountry===null?profileCountry:validCountry(selectedCountry);
+  const fallback:Zone={pays:paysChoisi,ville:paysChoisi&&paysChoisi===profileCountry?(user?.city||"").trim():"",postal:""};
+  const [manualZone,setManualZone]=useState<Zone|null>(null);
+  const zone=manualZone??fallback;
+  const [ville,setVille]=useState(zone.ville);
+  const [postal,setPostal]=useState(zone.postal);
+  const [gpsMessage,setGpsMessage]=useState("");
+  const [locating,setLocating]=useState(false);
+  const requestId=useRef(0);
+  const previousCountry=useRef(selectedCountry);
+  const previousUser=useRef(user?.id);
+  useEffect(()=>()=>{requestId.current++;},[]);
+  useEffect(()=>{
+    if(previousCountry.current!==selectedCountry){
+      previousCountry.current=selectedCountry;requestId.current++;setLocating(false);setGpsMessage("");
+      setManualZone(previous=>previous?.pays===paysChoisi?previous:null);
+    }
+  },[selectedCountry,paysChoisi]);
+  useEffect(()=>{
+    if(previousUser.current!==user?.id){previousUser.current=user?.id;requestId.current++;setLocating(false);setGpsMessage("");setManualZone(previous=>previous?.proximite?null:previous);}
+  },[user?.id]);
+  useEffect(()=>{setVille(zone.ville);setPostal(zone.postal);},[zone.pays,zone.ville,zone.postal]);
+  function choisirPays(pays:string){
+    requestId.current++;setLocating(false);setGpsMessage("");
+    setManualZone({pays,ville:"",postal:""});setVille("");setPostal("");
+    // Le choix mondial est explicite aussi : il ne doit pas retomber sur la France.
+    setCountry(pays);
+  }
+  function appliquerVille(){if(!zone.pays)return;requestId.current++;setLocating(false);setGpsMessage("");setManualZone({pays:zone.pays,ville:ville.trim(),postal:postal.trim()});}
+  function modeManuel(){requestId.current++;setLocating(false);setGpsMessage("");setManualZone({pays:zone.pays,ville:"",postal:""});}
+  async function meLocaliser(){
+    const token=++requestId.current;setLocating(true);setGpsMessage("");
+    try{
+      const p=await lirePosition();if(token!==requestId.current)return;
+      const proximite=approximateHomePosition(p.lat,p.lng);
+      if(!proximite||!Number.isFinite(p.margeMetres)||p.margeMetres>10000){setGpsMessage("Position trop imprécise. Choisissez un pays, une ville ou un code postal.");return;}
+      setManualZone({pays:zone.pays,ville:"",postal:"",proximite});
+      setGpsMessage("Position approximative (coordonnées arrondies), rayon 50 km. Les annonces sans coordonnées restent accessibles par ville ou code postal.");
+    }catch{if(token===requestId.current)setGpsMessage("Position refusée ou indisponible. Choisissez votre destination sans GPS.");}
+    finally{if(token===requestId.current)setLocating(false);}
+  }
+  const geoChecked=useRef(false);
+  useEffect(()=>{
+    if(geoChecked.current||isSessionLoading||user||selectedCountry!==null||manualZone||!navigator.onLine||!navigator.permissions||!navigator.geolocation)return;
+    const token=requestId.current;let active=true;
+    void navigator.permissions.query({name:"geolocation"}).then(status=>{
+      if(active&&token===requestId.current){geoChecked.current=true;if(status.state==="granted"&&navigator.onLine)void meLocaliser();}
+    }).catch(()=>{if(active)geoChecked.current=true;});
+    return()=>{active=false;};
+  },[isSessionLoading,user,selectedCountry,manualZone]);
 
-  const { data: recentes } = trpc.annonces.list.useQuery({ pays: country ?? undefined, limit: 8 });
-
-  const filteredCountries = searchCountry
-    ? catalogue.filter((c) =>
-        c.name.toLowerCase().includes(searchCountry.toLowerCase()) ||
-        c.lang.toLowerCase().includes(searchCountry.toLowerCase())
-      )
-    : catalogue;
-
+  const paysRegistre = trpc.country.list.useQuery({activeOnly:true},{retry:false,staleTime:5*60*1000});
+  const registered=(paysRegistre.data||[]).filter(p=>validCountry(p.code));
+  const [searchCountry,setSearchCountry]=useState("");
+  const [showAll,setShowAll]=useState(false);
+  const allCountries=WORLD_COUNTRIES.map(c=>({ ...c,config:registered.find(r=>r.code===c.code)}));
+  const search=normalise(searchCountry);
+  const filteredCountries=search
+    ? allCountries.filter(c=>normalise(c.name).includes(search)||normalise(c.code)===search)
+    : showAll ? allCountries : FEATURED_COUNTRIES.flatMap(code=>allCountries.filter(c=>c.code===code));
+  const annonces=trpc.annonces.list.useQuery({pays:zone.pays||undefined,ville:zone.ville||undefined,villeExacte:!!zone.ville,codePostal:zone.postal||undefined,proximite:zone.proximite,limit:8},{retry:false});
+  const listings=(annonces.data?.items||[]).filter(a=>(!zone.pays||a.pays===zone.pays)&&(!zone.ville||normalise(a.ville)===normalise(zone.ville))&&(!zone.postal||(a.codePostal||"").toLowerCase().startsWith(zone.postal.toLowerCase()))&&(!zone.proximite||(homeDistanceKm(zone.proximite,a.latitude,a.longitude)??Infinity)<=zone.proximite.radiusKm));
+  const stats=[
+    {value:paysRegistre.isSuccess?String(registered.length):"Choisir",label:"Pays configurés dans le registre"},
+    {value:annonces.data?Number(annonces.data.total).toLocaleString("fr-FR"):"—",label:zone.pays||zone.proximite?"Annonces dans la sélection":"Annonces publiées dans le catalogue mondial"},
+    {value:String(Object.keys(CURRENCIES).length),label:"Devises d’affichage"},
+    {value:"Services",label:"Acheter, vendre, louer, entretenir"}
+  ];
   return (
     <div className="bg-[#F5F3EF] min-h-screen">
 
@@ -104,31 +143,29 @@ export default function HomeSite() {
         <div className="absolute right-0 top-0 w-[400px] h-[400px] opacity-10"
           style={{ background: "radial-gradient(circle, #D4AF37 0%, transparent 70%)" }}
         />
-        <div className="relative z-10 max-w-6xl mx-auto px-4 py-14 md:py-20 lg:py-28">
+        <div className="relative z-10 max-w-6xl mx-auto px-4 py-7 md:py-10 lg:py-14">
           <div className="max-w-3xl">
             {/* Badge domaine */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 py-1.5 mb-6">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 mb-3">
               <Globe size={14} className="text-[#D4AF37]" />
               <span className="text-xs font-bold uppercase tracking-widest text-[#D4AF37]">MKA.P-MS WORLD — PORTAIL INTERNATIONAL</span>
             </div>
 
-            <h1 className="text-3xl md:text-5xl lg:text-6xl font-black uppercase leading-tight text-white">
-              LA MARKETPLACE<br />
-              AUTOMOBILE<br />
+            <h1 className="text-3xl md:text-5xl font-black leading-tight text-white">
+              La marketplace automobile<br />
               <span className="text-[#D4AF37]">MONDIALE</span>
             </h1>
 
             <p className="mt-4 text-base md:text-lg text-white/70 max-w-xl">
-              Achetez, vendez, louez et réparez votre véhicule partout dans le monde.
-              Dans votre langue, avec votre devise, selon les lois de votre pays.
+              Explorez les annonces et services automobiles selon votre destination. Consultez les conditions et la disponibilité propres à chaque marché.
             </p>
 
             <p className="mt-2 text-sm text-[#D4AF37]/80 font-medium">
-              Pas de .com ? Pas de problème. <strong className="text-[#D4AF37]">mkapms.site</strong> est votre portail mondial.
+              MKA.P-MS WORLD · Portail international. Choisissez votre zone de recherche, sans localisation imposée.
             </p>
 
             {/* CTA */}
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-2">
               <button
                 onClick={() => document.getElementById("pays")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-[#111] hover:bg-[#C9A227] transition"
@@ -137,19 +174,20 @@ export default function HomeSite() {
                 Choisir mon pays
               </button>
               <Link
-                to="/acheter"
+                to="/acheter?resultats=1&type=vente&pays=monde"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-6 py-3 text-sm font-bold text-white hover:bg-white/10 transition"
               >
                 <Search size={16} />
-                Rechercher un véhicule
+                Catalogue mondial
               </Link>
+              <Link to="/services" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white"><Wrench size={16}/> Explorer les services</Link>
             </div>
 
             {/* Stats mondiales */}
-            <div className="mt-10 grid grid-cols-2 md:grid-cols-4 gap-3">
-              {WORLD_STATS.map((s) => (
-                <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-4 text-center">
-                  <p className="text-xl md:text-2xl font-black text-[#D4AF37]">{s.value}</p>
+            <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-2">
+              {stats.map((s) => (
+                <div key={s.label} className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
+                  <p className="text-lg md:text-xl font-black text-[#D4AF37]">{s.value}</p>
                   <p className="text-[10px] text-white/50 mt-0.5">{s.label}</p>
                 </div>
               ))}
@@ -161,50 +199,42 @@ export default function HomeSite() {
       {/* ═══════════════════════════════════════════════════════════════
           SÉLECTEUR DE PAYS
           ═══════════════════════════════════════════════════════════════ */}
-      <section id="pays" className="bg-white border-b border-[#E5E7EB] py-10">
+      <section id="pays" data-testid="world-market-zone" className="scroll-mt-24 bg-white border-b border-[#E5E7EB] py-5 md:py-8">
         <div className="max-w-6xl mx-auto px-4">
           <div className="text-center mb-6">
             <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">ACCÈS MONDIAL</p>
             <h2 className="text-xl md:text-2xl font-black uppercase text-[#111] mt-0.5">Choisissez votre pays</h2>
-            <p className="text-sm text-[#6B7280] mt-1">Langue, devise et réglementations adaptées automatiquement</p>
+            <p className="text-sm text-[#6B7280] mt-1">Choisissez la destination des annonces. La sélection ne garantit pas la disponibilité d’un service ou d’un véhicule.</p>
           </div>
 
-          {/* Recherche pays */}
-          <div className="max-w-md mx-auto mb-6">
-            <div className="flex items-center gap-2 rounded-xl border-2 border-[#D4AF37]/30 bg-[#F5F3EF] px-4 py-2.5">
-              <Search size={14} className="text-[#D4AF37]" />
-              <input
-                type="text"
-                placeholder="Rechercher un pays..."
-                value={searchCountry}
-                onChange={(e) => setSearchCountry(e.target.value)}
-                className="flex-1 bg-transparent text-sm text-[#111] placeholder-[#9CA3AF] outline-none"
-              />
+          <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-bold text-slate-900"><MapPin size={15} className="mr-1 inline text-blue-800"/> {zoneLabel(zone)}</p>
+              <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold disabled:opacity-50"><Navigation size={14}/>{locating?"Localisation…":"Me localiser"}</button>
+              <button type="button" onClick={()=>choisirPays("")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">Toutes les destinations</button>
             </div>
+            <form onSubmit={e=>{e.preventDefault();appliquerVille();}} className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
+              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input aria-label="Ville des annonces" value={ville} disabled={!zone.pays} onChange={e=>setVille(e.target.value)} maxLength={120} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+              <label className="text-xs font-semibold text-slate-700">Code postal / secteur<input aria-label="Code postal des annonces" value={postal} disabled={!zone.pays} onChange={e=>setPostal(e.target.value)} maxLength={16} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+              <button type="submit" disabled={!zone.pays} className="rounded-lg bg-[#183B56] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">Afficher les annonces</button>
+            </form>
+            {gpsMessage&&<p role="status" className="mt-2 text-xs leading-5 text-slate-700">{gpsMessage}</p>}
+            {zone.proximite&&<button type="button" onClick={modeManuel} className="mt-2 text-xs font-bold underline">Revenir au filtre manuel</button>}
+            <p className="mt-2 text-[11px] leading-4 text-slate-600">La recherche automatique de position utilise uniquement une permission déjà accordée. Sans position fiable, vous pouvez choisir votre destination.</p>
+            <div className="mt-3 flex flex-wrap gap-2"><Link to={catalogueHref(zone)} className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">{zone.proximite?"Catalogue complet":"Catalogue de la sélection"}</Link><Link to={catalogueHref(zone,"location")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">Catalogue location</Link></div>
           </div>
-
-          {/* Grille pays */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
-            {filteredCountries.map((item) => {
-              const contenu = (
-                <>
-                  <span className="text-2xl">{item.flag}</span>
-                  <p className="text-xs font-bold text-[#111] mt-1.5 group-hover:text-[#D4AF37] transition">{item.name}</p>
-                  <p className="text-[9px] text-[#9CA3AF] mt-0.5">{item.lang}</p>
-                  <span className="mt-1 inline-block rounded-full bg-[#D4AF37]/10 px-2 py-0.5 text-[8px] font-bold text-[#D4AF37]">{item.currency}</span>
-                </>
-              );
-              const choisi = country === item.code;
-              const classes = `group rounded-xl border bg-white p-3 text-center transition hover:border-[#D4AF37] hover:shadow-md cursor-pointer ${choisi ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/40" : "border-[#E5E7EB]"}`;
-              // Un pays avec site dédié ouvre ce site ; sinon un clic choisit le pays
-              // (langue, devise, annonces). Jamais de lien vers les réglages internes.
-              return item.url ? (
-                <a key={item.code} href={item.url} className={classes}>{contenu}</a>
-              ) : (
-                <button key={item.code} type="button" aria-pressed={choisi} onClick={() => setCountry(item.code)} className={classes}>{contenu}</button>
-              );
-            })}
+          <div className="max-w-md mx-auto mb-4">
+            <label className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2.5"><Search size={16} className="shrink-0 text-slate-600"/>
+              <input type="text" aria-label="Rechercher un pays" placeholder="Nom du pays ou code ISO" value={searchCountry} onChange={e=>setSearchCountry(e.target.value)} className="min-w-0 flex-1 bg-transparent text-sm outline-none"/>
+            </label>
           </div>
+          {paysRegistre.isError&&<p className="mb-3 text-xs text-slate-600">Registre des pays momentanément indisponible. Les destinations de recherche restent accessibles, sans confirmation de couverture.</p>}
+          <div className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-6">
+            {filteredCountries.map(item=><button key={item.code} type="button" aria-pressed={zone.pays===item.code} onClick={()=>choisirPays(item.code)} className={`min-w-0 flex items-center gap-2 rounded-lg border bg-white p-2.5 text-left ${zone.pays===item.code?"border-blue-700 ring-1 ring-blue-700":"border-slate-200 hover:border-blue-300"}`}><span className="shrink-0 text-xl">{item.flag}</span><span className="min-w-0"><span className="block text-xs font-bold break-words">{item.name}</span><span className="block text-[10px] text-slate-600">{item.config?item.config.defaultCurrency:"Destination"}</span></span></button>)}
+          </div>
+          {filteredCountries.length===0&&<p role="status" className="py-3 text-center text-sm text-slate-600">Aucun pays correspondant. Essayez un nom ou un code ISO.</p>}
+          {!search&&<div className="mt-3 flex justify-center"><button type="button" onClick={()=>setShowAll(v=>!v)} aria-expanded={showAll} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">{showAll?"Afficher les destinations suggérées":"Afficher tous les pays"}</button></div>}
+          <div className="mt-3 flex flex-wrap justify-center gap-3 text-xs font-bold"><a href="https://www.mkapms.fr/" className="text-blue-800 underline">Portail France</a><a href="https://www.mkapms.pro/" className="text-blue-800 underline">Portail professionnel</a></div>
 
         </div>
       </section>
@@ -212,17 +242,17 @@ export default function HomeSite() {
       {/* ═══════════════════════════════════════════════════════════════
           SERVICES MONDIAUX
           ═══════════════════════════════════════════════════════════════ */}
-      <section className="max-w-6xl mx-auto px-4 py-10">
+      <section className="max-w-6xl mx-auto px-4 py-5 md:py-8">
         <div className="text-center mb-6">
           <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">SERVICES</p>
-          <h2 className="text-xl md:text-2xl font-black uppercase text-[#111] mt-0.5">Tous les services, partout</h2>
+          <h2 className="text-xl md:text-2xl font-black uppercase text-[#111] mt-0.5">Services et parcours automobiles</h2>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
           {WORLD_SERVICES.map((s) => (
             <Link
               key={s.to}
-              to={s.to}
-              className="group rounded-xl border border-[#E5E7EB] bg-white p-4 text-center hover:border-[#D4AF37] hover:shadow-md transition"
+              to={s.to==="/acheter"?catalogueHref(zone):s.to==="/louer"?catalogueHref(zone,"location"):s.to}
+              className="group rounded-xl border border-[#E5E7EB] bg-white p-3 text-center hover:border-[#D4AF37] hover:shadow-md transition"
             >
               <div className={`w-10 h-10 rounded-full ${s.color} flex items-center justify-center mx-auto mb-2`}>
                 <s.icon size={18} className="text-white" />
@@ -237,7 +267,7 @@ export default function HomeSite() {
       {/* ═══════════════════════════════════════════════════════════════
           RÉGIONS D'EXPANSION
           ═══════════════════════════════════════════════════════════════ */}
-      <section className="bg-[#111] py-10">
+      <section className="bg-[#111] py-5 md:py-8">
         <div className="max-w-6xl mx-auto px-4">
           <div className="text-center mb-6">
             <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">EXPANSION MONDIALE</p>
@@ -252,7 +282,7 @@ export default function HomeSite() {
               >
                 <span className="text-2xl">{r.icon}</span>
                 <p className="text-sm font-bold text-white mt-2 group-hover:text-[#D4AF37] transition">{r.name}</p>
-                <p className="text-[10px] text-white/40 mt-0.5">{r.count}</p>
+                <p className="text-xs text-white/70 mt-0.5">Orientations de développement</p>
               </Link>
             ))}
           </div>
@@ -262,49 +292,23 @@ export default function HomeSite() {
       {/* ═══════════════════════════════════════════════════════════════
           ANNONCES RÉCENTES (mondiales)
           ═══════════════════════════════════════════════════════════════ */}
-      {recentes && recentes.items.length > 0 && (
-        <section className="max-w-6xl mx-auto px-4 py-10">
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <p className="text-[10px] uppercase tracking-widest text-[#D4AF37] font-semibold">ANNONCES</p>
-              <h2 className="text-xl md:text-2xl font-black uppercase text-[#111] mt-0.5">Dernières annonces mondiales</h2>
-            </div>
-            <Link to="/acheter" className="flex items-center gap-1 text-xs text-[#D4AF37] hover:underline">
-              Voir tout <ChevronRight size={14} />
-            </Link>
-          </div>
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {recentes.items.map((a: any) => (
-              <Link
-                key={a.id}
-                to={getAnnonceUrl(a.id, a.categorieAnnonce, a.vendeurType)}
-                className="shrink-0 w-[220px] rounded-xl border border-[#E5E7EB] bg-white overflow-hidden hover:shadow-lg transition group"
-              >
-                <div className="h-[130px] relative overflow-hidden">
-                  <img
-                    src={a.photoPrincipale || "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=400&h=280&fit=crop"}
-                    alt={a.titre}
-                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    loading="lazy"
-                  />
-                  {a.ville && (
-                    <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[8px] text-white">
-                      <MapPin size={7} /> {a.ville}
-                    </span>
-                  )}
-                </div>
-                <div className="p-3">
-                  <p className="text-sm font-bold text-[#111] truncate">{a.titre}</p>
-                  <p className="text-[10px] text-[#9CA3AF] mt-0.5">{a.marque} · {a.annee}</p>
-                  <p className="text-base font-black text-[#111] mt-1">
-                    {a.prix ? `${Number(a.prix).toLocaleString("fr-FR")} €` : "—"}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      <section className="max-w-6xl mx-auto px-4 py-5 md:py-8" data-testid="world-listings">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="min-w-0"><p className="text-[10px] uppercase tracking-widest text-[#886514] font-semibold">ANNONCES PUBLIÉES</p><h2 className="text-xl md:text-2xl font-black text-[#111]">Véhicules disponibles</h2><p className="text-xs text-slate-600 mt-1">{zoneLabel(zone)}</p></div>
+          <Link to={catalogueHref(zone)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold">{zone.proximite?"Catalogue complet":"Voir le catalogue"} <ChevronRight className="inline" size={14}/></Link>
+        </div>
+        {listings.length ? <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+          {listings.map(a=>{
+            const prix=a.type==="location"?a.prixJour:a.prix;
+            const canShowPrice=prix!=null&&Number.isFinite(Number(prix))&&Number(prix)>0;
+            let montant="Sur demande";if(canShowPrice){try{montant=new Intl.NumberFormat("fr",{style:"currency",currency:a.devise||"EUR"}).format(Number(prix));}catch{montant=Number(prix).toLocaleString("fr-FR")+" "+(a.devise||"EUR");}}
+            return <Link key={a.id} data-world-annonce={a.id} to={getMarketplaceAnnonceUrl(a)} className="min-w-0 rounded-xl border border-slate-200 bg-white overflow-hidden transition hover:shadow-md">
+              <div className="relative aspect-[4/3] bg-slate-100"><div className="absolute inset-0 grid place-items-center text-slate-500"><Car size={28}/></div>{a.photoPrincipale&&<img src={a.photoPrincipale} alt={a.titre} loading="lazy" className="relative h-full w-full object-cover" onError={e=>{e.currentTarget.style.display="none";}}/>}{a.type==="location"&&<span className="absolute right-2 top-2 rounded-lg bg-white px-2 py-1 text-[10px] font-bold">Location</span>}</div>
+              <div className="p-2.5"><p className="text-sm font-bold text-slate-900 line-clamp-2 min-h-10">{a.titre}</p><p className="text-xs text-slate-600">{[a.annee,a.kilometrage!=null?`${Number(a.kilometrage).toLocaleString("fr-FR")} km`:null].filter(Boolean).join(" · ")}</p><p className="mt-2 text-sm font-black text-slate-900 break-words">{montant}{canShowPrice&&a.type==="location"?"/jour":""}</p><p className="mt-1 flex items-start gap-1 text-[11px] leading-4 text-slate-600">{(a.ville||a.pays)&&<MapPin size={11} className="mt-0.5 shrink-0"/>}<span>{[a.ville,countryName(a.pays)].filter(Boolean).join(" · ")}</span></p></div>
+            </Link>;
+          })}
+        </div>:<div role="status" className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-bold">{annonces.isLoading?"Recherche des annonces…":annonces.isError?"Catalogue momentanément indisponible":zone.proximite?"Aucune annonce géolocalisée dans ce rayon":zone.pays?"Aucune annonce pour cette destination":"Aucune annonce publiée actuellement"}</h3><p className="mt-1 text-xs leading-5 text-slate-600">Aucun véhicule fictif ni résultat provenant d’un autre marché n’est ajouté. Vous pouvez élargir votre recherche.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/acheter?resultats=1&pays=monde" className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">Catalogue mondial</Link><Link to="/vendre" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Déposer une annonce</Link>{zone.proximite&&<button onClick={modeManuel} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Recherche par ville</button>}</div></div>}
+      </section>
 
       {/* ═══════════════════════════════════════════════════════════════
           CONFIANCE MONDIALE
@@ -313,11 +317,11 @@ export default function HomeSite() {
         <div className="max-w-6xl mx-auto px-4">
           <div className="flex flex-wrap justify-center gap-8">
             {[
-              { icon: Shield, label: "100% Sécurisé", desc: "Transactions protégées" },
-              { icon: Globe, label: "47 pays", desc: "Réseau mondial" },
-              { icon: Languages, label: "6 langues", desc: "Interface multilingue" },
-              { icon: CreditCard, label: "18 devises", desc: "Paiement local" },
-              { icon: Headphones, label: "Support 7J/7", desc: "Assistance mondiale" },
+              { icon: Shield, label: "Confiance", desc: "Vérifier les conditions de transaction" },
+              { icon: Globe, label: "Destinations", desc: "Recherche par pays et ville" },
+              { icon: Languages, label: "Langues", desc: "Selon interfaces disponibles" },
+              { icon: CreditCard, label: "Devises", desc: "Prix dans la devise déclarée" },
+              { icon: Headphones, label: "Assistance", desc: "Centre d’aide et contact" },
             ].map((b) => (
               <div key={b.label} className="flex items-center gap-2">
                 <b.icon size={18} className="text-[#D4AF37] shrink-0" />
@@ -329,7 +333,7 @@ export default function HomeSite() {
             ))}
           </div>
           <p className="text-center text-[10px] text-[#9CA3AF] mt-6">
-            mkapms.site — Portail international mondial · Même base de données · Même Core Engine que mkapms.fr et mkapms.pro
+            MKA.P-MS WORLD · Portail international · <Link to="/aide" className="font-bold underline">Centre d’aide</Link>
           </p>
         </div>
       </section>

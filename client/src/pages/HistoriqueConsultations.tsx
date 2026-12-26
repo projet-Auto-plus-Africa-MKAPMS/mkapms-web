@@ -1,3 +1,5 @@
+import OwnerPage from "../components/OwnerPage";
+import { useOwnerResource } from "../lib/useOwnerResource";
 import { Link } from "react-router-dom";
 import { Clock, ChevronLeft, Car, Eye, MapPin } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -20,32 +22,13 @@ interface ViewEntry {
 }
 
 function ConsultationCard({ entry }: { entry: ViewEntry }) {
-  const annonce = trpc.annonces.get.useQuery({ id: entry.annonceId });
-  if (annonce.isLoading) {
-    return <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 h-[68px] animate-pulse" />;
-  }
-  if (!annonce.data) return null; // annonce supprimée depuis : on ne montre pas une consultation morte
-
-  const a = annonce.data;
-  return (
-    <Link to={`/vehicule/${a.id}`} className="flex items-center gap-3 rounded-xl bg-white border border-[#E5E7EB] p-3 hover:border-[#D4AF37] transition">
-      <div className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-100 overflow-hidden">
-        <Car size={20} className="text-slate-400" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-[#111] truncate">{[a.marque, a.modele].filter(Boolean).join(" ") || "Véhicule"}</p>
-        <div className="mt-1 flex items-center gap-2 text-[10px] text-[#9CA3AF]">
-          <span className="flex items-center gap-0.5"><Eye size={9} /> {new Date(entry.viewedAt).toLocaleString("fr-FR")}</span>
-          {a.ville && <span className="flex items-center gap-0.5"><MapPin size={9} /> {a.ville}</span>}
-        </div>
-      </div>
-      {a.prix && <p className="text-sm font-bold text-[#D4AF37] shrink-0">{Number(a.prix).toLocaleString("fr-FR")} €</p>}
-    </Link>
-  );
+  return <Link to={`/vehicule/${entry.annonceId}`} className="block rounded-xl border bg-white p-4"><p className="font-bold">Annonce n°{entry.annonceId}</p><p className="text-sm text-slate-600">Consultation : {new Date(entry.viewedAt).toLocaleString("fr-FR")}</p><p className="mt-1 text-xs text-slate-500">Ouvrir la fiche, si elle est encore disponible</p></Link>;
 }
 
-export default function HistoriqueConsultations() {
-  const memoire = trpc.smartEngine.myMemory.useQuery({ type: "view", limit: 50 });
+export default function HistoriqueConsultations() { return <OwnerPage><HistoriqueConsultationsContent/></OwnerPage>; }
+function HistoriqueConsultationsContent() {
+  const client = trpc.useUtils().client;
+  const memoire=useOwnerResource(signal=>client.smartEngine.myMemory.query({ type: "view", limit: 50 },{signal}));
 
   // Une entrée par annonce, la plus récente en premier.
   const vues = new Map<number, ViewEntry>();
@@ -66,13 +49,14 @@ export default function HistoriqueConsultations() {
         <p className="mt-1 text-sm text-white/60">Véhicules consultés récemment</p>
       </div>
 
+      {memoire.isError && <p role="alert" className="p-4 text-sm text-red-700">{memoire.error} <button className="underline" onClick={memoire.refetch}>Réessayer</button></p>}
       {memoire.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
       <div className="px-4 mt-4 space-y-2">
         {liste.map((v) => <ConsultationCard key={v.annonceId} entry={v} />)}
       </div>
 
-      {!memoire.isLoading && liste.length === 0 && (
+      {!memoire.isLoading && !memoire.isError && liste.length === 0 && (
         <div className="px-4 mt-8 text-center">
           <Clock size={32} className="mx-auto text-[#D4AF37]" />
           <p className="mt-2 text-sm font-semibold text-[#6B7280]">Aucune consultation récente</p>

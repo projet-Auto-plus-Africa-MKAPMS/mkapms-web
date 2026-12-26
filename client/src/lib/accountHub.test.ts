@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { accountHubLinks,canSeeAccountTab,canSeeHubService,matchesHubSearch } from "./accountHub";
+test("no executive navigation for personal, pro, garage, supplier or carrier",()=>{
+ for(const role of ["user","pro","garage","society","supplier","carrier"]){
+  const paths=accountHubLinks({role}).map(x=>x.to);
+  for(const path of ["/admin","/superadmin","/admin/intelligences","/comptabilite","/compta-dirigeant"])assert(!paths.includes(path),role+" "+path);
+  assert(!canSeeAccountTab(role,"toutes-annonces"));assert(!canSeeHubService(role,"/comptabilite"));
+ }
+ assert(!canSeeAccountTab("supplier","annonces"));assert(canSeeAccountTab("supplier","notifications"));
+});
+test("PDG, admin, employee and métier use existing permissions and real routes",()=>{
+ const pdg=accountHubLinks({role:"super_admin"});
+ for(const p of ["/superadmin","/admin","/compta-dirigeant","/comptabilite?tab=rapprochements","/admin/intelligences","/atelier-pro","/catalogue-technique","/suivi-vehicule","/journal-activite","/notifications","/dossier-client","/dossier-vehicule-numerique","/favoris","/comparateur","/abonnements","/acheter/encheres"])assert(pdg.some(l=>l.to===p),p);
+ assert.equal(pdg.length,new Set(pdg.map(l=>l.to)).size);
+ assert(canSeeAccountTab("admin","publicites"));assert(!canSeeAccountTab("employee","publicites"));
+ const emp=accountHubLinks({role:"employee"}).map(l=>l.to);assert(emp.includes("/admin")&&emp.includes("/atelier-pro"));assert(!emp.includes("/comptabilite"));
+ assert(accountHubLinks({role:"admin",staffPosition:"comptable"}).some(l=>l.to==="/comptabilite"));
+ assert(accountHubLinks({role:"garage"}).some(l=>l.to==="/garage-plus"));
+ assert(accountHubLinks({role:"pro",proCategory:"loueur"}).some(l=>l.to==="/louer"));
+ assert(accountHubLinks({role:"user",staffPosition:"investisseur"}).some(l=>l.to==="/investisseurs/espace-investisseurs"));
+ assert(!accountHubLinks({role:"pro",staffPosition:"pdg"}).some(l=>l.to==="/superadmin"));
+});
+test("accent independent and multiword search",()=>{assert(matchesHubSearch("devis garage","Réservations & Devis","Garage"));assert(!matchesHubSearch("xyz","Garage"));});

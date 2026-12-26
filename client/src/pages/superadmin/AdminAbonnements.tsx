@@ -32,7 +32,7 @@ type History=inferRouterOutputs<AppRouter>["abonnements"]["adminHistory"];
 type Snapshot={credential:string;rows?:Row[];stats?:Stats;error?:boolean};
 export default function AdminAbonnements({compta=false}:{compta?:boolean}) {
   const {user,token,isSessionLoading}=useAuth();
-  const canRead=!!token&&token===getToken()&&!isSessionLoading&&(compta?isDirection(user?.role):isAdmin(user?.role));
+  const canRead=!!token&&token===getToken()&&!isSessionLoading&&isDirection(user?.role);
   const [search,setSearch]=useState("");
   const [status,setStatus]=useState("tous");
   const [snapshot,setSnapshot]=useState<Snapshot>();

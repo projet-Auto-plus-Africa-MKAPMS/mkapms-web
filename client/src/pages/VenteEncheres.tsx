@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { auctionParticipation } from "@shared/auction-access";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Gavel, Shield, Clock, Users,
   AlertCircle, Star, CheckCircle, ArrowRight, Eye, Lock, Building2,
@@ -34,6 +35,8 @@ interface AuctionRow {
   countryCode: string;
   allowedProfiles: string[];
   sellerId: number;
+  audience?: string;
+  currency: string;
   winnerId?: number | null;
   winningAmount?: string | number | null;
   status: string;
@@ -89,7 +92,7 @@ interface EtatVehicule {
   documents: EtatStatut; roulage: EtatStatut;
 }
 interface LotType {
-  id: number; titre: string; categorie: string; nbVehicules: number;
+  id: number; titre: string; categorie: string; nbVehicules: number; currency: string;
   miseDepart: number; offreActuelle: number; encheres: number; encherisseurs: number;
   heureDebut: string; heureFin: string; fin: string;
   photo: string; photos: string[];
@@ -127,6 +130,7 @@ function toLotType(row: AuctionRow): LotType {
   return {
     id: row.id,
     titre: row.title,
+    currency: row.currency,
     categorie: row.category ?? "",
     nbVehicules: d.nbVehicules ?? 1,
     miseDepart: Number(row.startPrice),
@@ -179,6 +183,7 @@ const STATUT_LABELS: Record<string, { label: string; color: string }> = {
 export default function VenteEncheres() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
 
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
@@ -291,13 +296,16 @@ export default function VenteEncheres() {
     showToast(ok ? `Rapport du lot ${lot.id} ouvert — enregistrable en PDF` : "Le navigateur a bloque la fenetre d'impression");
   }
 
-  const [mode, setMode] = useState<"landing" | "lots" | "detail" | "mes_encheres" | "remportes" | "conditions" | "prochaines" | "photos" | "vehicule_detail">("landing");
+  type View = "landing" | "lots" | "detail" | "mes_encheres" | "remportes" | "conditions" | "prochaines" | "photos" | "vehicule_detail";
+  const directViews: View[] = ["lots","detail","mes_encheres","remportes","conditions","prochaines"];
+  const initialView = params.get("vue");
+  const [mode, setMode] = useState<View>(directViews.includes(initialView as View) ? initialView as View : "landing");
   const [viewFactureEnchere, setViewFactureEnchere] = useState<EnchereRemportee | null>(null);
-  const [selectedLotId, setSelectedLotId] = useState<number | null>(null);
+  const [selectedLotId, setSelectedLotId] = useState<number | null>(()=>{const id=Number(params.get("lot"));return Number.isSafeInteger(id)&&id>0?id:null;});
   const [watchList, setWatchList] = useState<number[]>([]);
 
   /* Filtres */
-  const [filterCat, setFilterCat] = useState("");
+  const [filterCat, setFilterCat] = useState(()=> CATEGORIES.some(c=>c.id===params.get("categorie")) ? params.get("categorie")! : "");
   const [filterMarque, setFilterMarque] = useState("");
   const [filterEnergie, setFilterEnergie] = useState("");
   const [filterRoulant, setFilterRoulant] = useState("");
@@ -314,7 +322,8 @@ export default function VenteEncheres() {
   const [selectedVehiculeIdx, setSelectedVehiculeIdx] = useState<number | null>(null);
 
   const selectedLot = lots.find((l) => l.id === selectedLotId) ?? prochainesLots.find((l) => l.id === selectedLotId);
-  const isPro = user?.accountType === "professionnel" || user?.accountType === "admin";
+  const buyerAccess = trpc.auctionEngine.buyerAccess.useQuery(undefined,{enabled:!!user});
+  const isPro = !!buyerAccess.data?.allowed;
 
   /**
    * Historique des offres du lot ouvert — issu de `auctionDetail`, jamais
@@ -337,7 +346,7 @@ export default function VenteEncheres() {
   const bidMutation = trpc.auctionEngine.bid.useMutation({
     onSuccess: (result) => {
       if (result.accepted) {
-        showToast(`Enchere de ${Number(result.amount ?? 0).toLocaleString("fr-FR")} EUR confirmee !`);
+        showToast(`Enchere de ${Number(result.amount ?? 0).toLocaleString("fr-FR")} ${selectedLot?.currency??""} confirmee !`);
         setEnchereInput("");
         catalogueQuery.refetch();
         detailQuery.refetch();
@@ -391,117 +400,10 @@ export default function VenteEncheres() {
   /* ════════════════════════════════════════════════════════════
      PAGE D'ACCUEIL — MKA.P-MS Enchères Pro
      ════════════════════════════════════════════════════════════ */
-  if (mode === "landing") {
-    return (
-      <div className="min-h-screen bg-[#0a0a14]">{ToastEl}
-        {/* HERO */}
-        <div className="relative overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-[#1a0f3c] via-[#0d0820] to-[#0a0a14]" />
-          <div className="absolute inset-0 opacity-10">
-            <img src="https://images.unsplash.com/photo-1580273916550-e323be2ae537?w=1200&q=80" alt="" className="h-full w-full object-cover" />
-          </div>
-          <div className="relative px-4 py-12 md:py-20 md:px-8 max-w-6xl mx-auto text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-4 py-1.5 mb-6">
-              <Lock size={12} className="text-purple-400" />
-              <span className="text-[10px] font-bold text-purple-300 uppercase tracking-widest">Espace professionnel réservé</span>
-            </div>
-            <img
-              src="/logo-open.png"
-              alt="MKA.P-MS"
-              className="mx-auto mb-4 h-14 md:h-20 w-auto drop-shadow-[0_4px_18px_rgba(212,175,55,0.35)]"
-              draggable={false}
-            />
-            <h1 className="flex flex-col items-center gap-2 text-4xl md:text-6xl font-black text-white leading-tight">
-              <img
-                src="/brand/wordmark.png"
-                alt="MKA.P-MS"
-                className="h-9 md:h-14 w-auto"
-                draggable={false}
-              />
-              <span className="text-purple-400">ENCHÈRES PRO</span>
-            </h1>
-            <p className="mt-4 text-sm md:text-base text-white/50 max-w-lg mx-auto">
-              Véhicules professionnels, reprises, flottes et lots réservés aux professionnels validés.
-            </p>
-          </div>
-        </div>
-
-        {/* 5 BOUTONS PRINCIPAUX */}
-        <div className="px-4 md:px-8 max-w-4xl mx-auto -mt-4 relative z-10">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {[
-              { label: "Enchères en cours", icon: Gavel, mode: "lots" as const, color: "from-purple-600 to-purple-800" },
-              { label: "Prochaines ventes", icon: Calendar, mode: "prochaines" as const, color: "from-blue-600 to-blue-800" },
-              { label: "Mes enchères", icon: Activity, mode: "mes_encheres" as const, color: "from-amber-600 to-amber-800" },
-              { label: "Véhicules remportés", icon: Award, mode: "remportes" as const, color: "from-green-600 to-green-800" },
-              { label: "Conditions d'accès", icon: FileText, mode: "conditions" as const, color: "from-slate-600 to-slate-800" },
-            ].map((b) => (
-              <button
-                key={b.label}
-                onClick={() => {
-                  if (!user) { navigate("/connexion"); return; }
-                  setMode(b.mode);
-                }}
-                className={`rounded-2xl bg-gradient-to-br ${b.color} p-5 text-left hover:opacity-90 transition shadow-lg`}
-              >
-                <b.icon size={22} className="text-white/80 mb-2" />
-                <h3 className="text-sm font-bold text-white">{b.label}</h3>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* CATÉGORIES */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto mt-12">
-          <h2 className="text-lg font-extrabold text-white text-center mb-6">CATÉGORIES DE VÉHICULES</h2>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            {CATEGORIES.map((c) => (
-              <button key={c.id} onClick={() => { setFilterCat(c.id); setMode("lots"); }}
-                className="rounded-xl bg-white/5 border border-white/10 p-4 text-center hover:bg-white/10 transition">
-                <span className={`inline-block rounded-full ${c.color} px-3 py-1 text-[9px] font-bold text-white mb-2`}>{c.badge}</span>
-                <p className="text-xs text-white/70">{c.label}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ACCÈS AUTORISÉ */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto mt-12">
-          <div className="rounded-2xl border border-purple-500/20 bg-purple-500/5 p-6 md:p-8">
-            <h2 className="text-lg font-extrabold text-white text-center mb-4">QUI PEUT ENCHÉRIR ?</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {ACHETEURS.map((a) => (
-                <div key={a.id} className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-                  <a.icon size={18} className="text-purple-400 shrink-0" />
-                  <span className="text-sm text-white/80">{a.label}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 rounded-xl bg-red-500/10 border border-red-500/20 p-3 text-center">
-              <p className="text-xs text-red-400 font-bold">❌ Particuliers non autorisés — Vérification SIRET/KBIS obligatoire</p>
-            </div>
-          </div>
-        </div>
-
-        {/* STATS */}
-        <div className="px-4 md:px-8 max-w-6xl mx-auto mt-12 mb-12">
-          <div className="grid grid-cols-4 gap-4">
-            {[
-              { val: `${lots.length}`, label: "Lots en cours" },
-              { val: `${lots.reduce((s, l) => s + l.encherisseurs, 0)}`, label: "Enchérisseurs" },
-              { val: `${lots.reduce((s, l) => s + l.nbVehicules, 0)}`, label: "Véhicules" },
-              { val: `${Math.round(lots.reduce((s, l) => s + l.offreActuelle, 0) / 1000)}k €`, label: "Volume" },
-            ].map((s) => (
-              <div key={s.label} className="text-center">
-                <p className="text-2xl font-black text-[#D4AF37]">{s.val}</p>
-                <p className="text-[10px] text-white/40 mt-1">{s.label}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!user && (mode === "mes_encheres" || mode === "remportes")) return <div className="p-5 min-h-screen"><p>Connectez-vous pour retrouver votre dossier.</p><Link className="btn-primary" to="/connexion">Connexion</Link><Link className="block mt-4 underline" to="/acheter/encheres">Retour aux enchères</Link></div>;
+  if (mode === "detail" && !selectedLot && (catalogueQuery.isLoading||prochainesQuery.isLoading)) return <div className="p-6">Chargement du lot…</div>;
+  if (mode === "detail" && !selectedLot) return <div className="p-6"><p>Ce lot n'est pas affiché dans les ventes en cours ou à venir.</p><Link className="underline" to="/acheter/encheres">Retour au catalogue</Link></div>;
+  if (mode === "landing") return <Navigate to="/acheter/encheres" replace />;
 
   /* ════════════════════════════════════════════════════════════
      CONDITIONS D'ACCÈS
@@ -515,10 +417,10 @@ export default function VenteEncheres() {
         </div>
         <div className="px-4 mt-6 max-w-3xl mx-auto space-y-4">
           {[
-            { title: "Qui peut participer ?", items: ["Garages et ateliers mécaniques validés", "Marchands automobiles avec SIRET/KBIS", "Carrossiers agréés", "Exportateurs avec licence", "Centres de recyclage agréés (casse)", "Tout professionnel avec documents vérifiés"], icon: Users },
-            { title: "Documents requis", items: ["SIRET ou KBIS valide", "Pièce d'identité du gérant", "Justificatif de domicile professionnel", "Attestation d'assurance RC Pro", "RIB professionnel", "Acceptation des CGV enchères"], icon: FileText },
-            { title: "Règles d'enchère", items: ["Enchère minimum = prix de départ", "Palier d'enchère par lot (100€ à 500€)", "Surenchère automatique possible", "Clôture automatique à l'heure prévue", "Prolongation de 5 min si enchère dans la dernière minute", "Enchère irrévocable une fois placée"], icon: Gavel },
-            { title: "Après enchère remportée", items: ["Paiement sous 48h obligatoire", "Enlèvement sous 72h après paiement", "Transport possible (frais en sus)", "Facture automatique", "Véhicule vendu en l'état — sans garantie", "Aucune vente à particulier autorisée"], icon: CreditCard },
+            { title: "Qui peut participer ?", items: ["Garages et ateliers mécaniques validés", "Marchands automobiles avec justificatifs d’activité", "Carrossiers agréés", "Exportateurs selon qualification du lot", "Centres de recyclage agréés (casse)", "Tout professionnel avec documents vérifiés"], icon: Users },
+            { title: "Documents requis", items: ["Justificatifs d’immatriculation et d’activité applicables au pays", "Pièce d'identité du gérant", "Justificatif de domicile professionnel", "Attestation d'assurance RC Pro", "RIB professionnel", "Acceptation des CGV enchères"], icon: FileText },
+            { title: "Règles d'enchère", items: ["Enchère minimum = prix de départ", "Palier d’enchère fixé pour chaque lot", "Clôture automatique à l'heure prévue", "Une offre dans les deux dernières minutes peut prolonger la vente selon le moteur", "Enchère irrévocable une fois placée"], icon: Gavel },
+            { title: "Après enchère remportée", items: ["Paiement et retrait selon conditions confirmées du dossier", "Transport selon devis et état du véhicule", "Documents du lot à vérifier", "Véhicule vendu selon l’état décrit, sans garantie non confirmée", "Parcours professionnel distinct des véhicules sur commande"], icon: CreditCard },
           ].map((s) => (
             <div key={s.title} className="rounded-2xl bg-white/5 border border-white/10 p-5">
               <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-3"><s.icon size={16} className="text-purple-400" /> {s.title}</h3>
@@ -571,7 +473,7 @@ export default function VenteEncheres() {
               <div key={l.id} className="flex items-center gap-3 py-2 border-b border-white/5 last:border-0 cursor-pointer" onClick={() => { setSelectedLotId(l.id); setMode("detail"); }}>
                 <img src={l.photo} alt="" className="h-10 w-14 rounded-lg object-cover shrink-0" />
                 <div className="flex-1 min-w-0"><p className="text-xs font-bold text-white truncate">{l.titre}</p><p className="text-[10px] text-white/40">{l.fin} restant</p></div>
-                <p className="text-xs font-bold text-purple-400">{l.offreActuelle.toLocaleString("fr-FR")} €</p>
+                <p className="text-xs font-bold text-purple-400">{l.offreActuelle.toLocaleString("fr-FR")} {l.currency}</p>
               </div>
             ))}
           </div>
@@ -674,7 +576,7 @@ export default function VenteEncheres() {
               </div>
               <div className="mt-3 flex gap-4 text-xs">
                 <span className="text-white/60">{v.nbVehicules} véhicule(s)</span>
-                <span className="text-white/60">Mise à prix : {v.miseDepart.toLocaleString("fr-FR")} €</span>
+                <span className="text-white/60">Mise à prix : {v.miseDepart.toLocaleString("fr-FR")} {v.currency}</span>
               </div>
               <button onClick={() => { setSelectedLotId(v.id); setMode("detail"); }} className="mt-3 rounded-xl bg-purple-600 px-4 py-2 text-xs font-bold text-white hover:bg-purple-700 transition">Voir le lot</button>
             </div>
@@ -696,13 +598,13 @@ export default function VenteEncheres() {
             <Gavel size={20} className="text-purple-400" />
             <h1 className="text-xl font-black text-white">Enchères en cours</h1>
           </div>
-          <p className="mt-1 text-sm text-white/50">{filteredLots.length} lot(s) disponible(s)</p>
+          <p className="mt-1 text-sm text-white/50">{catalogueQuery.isLoading?"Chargement…":catalogueQuery.isError?"Catalogue indisponible":`${filteredLots.length} lot(s) affiché(s)`}</p>
         </div>
 
         {!isPro && (
           <div className="mx-4 mt-4 rounded-xl bg-red-500/10 border border-red-500/20 p-3 flex items-start gap-2">
             <AlertCircle size={14} className="text-red-400 mt-0.5 shrink-0" />
-            <p className="text-xs text-red-300"><span className="font-bold">Accès restreint.</span> Les enchères sont réservées aux professionnels validés (SIRET/KBIS).</p>
+            <p className="text-xs text-red-300"><span className="font-bold">Accès restreint.</span> Les offres sont réservées aux professionnels vérifiés. Les pièces requises dépendent du pays. <Link to={user?"/compte/validation":"/connexion"} className="underline">Mon dossier</Link></p>
           </div>
         )}
 
@@ -744,7 +646,7 @@ export default function VenteEncheres() {
             return (
               <div key={l.id} className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden hover:bg-white/[0.08] transition cursor-pointer" onClick={() => { setSelectedLotId(l.id); setMode("detail"); setPhotoIdx(0); }}>
                 <div className="relative h-[160px]">
-                  <img src={l.photo} alt={l.titre} className="w-full h-full object-cover" loading="lazy" />
+                  {l.photo?<img src={l.photo} alt={l.titre} className="w-full h-full object-cover" loading="lazy" />:<div className="h-full grid place-items-center text-white/60"><span>Photo non fournie</span></div>}
                   <div className="absolute top-3 left-3 flex flex-wrap gap-1">
                     {l.badges.map((b) => {
                       const bc = CATEGORIES.find((c) => c.badge === b);
@@ -767,8 +669,8 @@ export default function VenteEncheres() {
                   </div>
                   <p className="mt-1 text-[10px] text-white/40">{l.etatGeneral}</p>
                   <div className="mt-3 grid grid-cols-3 gap-2">
-                    <div className="rounded-lg bg-white/5 p-2.5 text-center"><p className="text-[8px] text-white/40">Départ</p><p className="text-sm font-bold text-white">{l.miseDepart.toLocaleString("fr-FR")} €</p></div>
-                    <div className="rounded-lg bg-purple-500/10 p-2.5 text-center"><p className="text-[8px] text-purple-400">Offre actuelle</p><p className="text-sm font-black text-purple-400">{l.offreActuelle.toLocaleString("fr-FR")} €</p></div>
+                    <div className="rounded-lg bg-white/5 p-2.5 text-center"><p className="text-[8px] text-white/40">Départ</p><p className="text-sm font-bold text-white">{l.miseDepart.toLocaleString("fr-FR")} {l.currency}</p></div>
+                    <div className="rounded-lg bg-purple-500/10 p-2.5 text-center"><p className="text-[8px] text-purple-400">Offre actuelle</p><p className="text-sm font-black text-purple-400">{l.offreActuelle.toLocaleString("fr-FR")} {l.currency}</p></div>
                     <div className="rounded-lg bg-white/5 p-2.5 text-center"><p className="text-[8px] text-white/40">Enchérisseurs</p><p className="text-sm font-bold text-white">{l.encherisseurs}</p></div>
                   </div>
                   {l.rapportEstimation > 0 && (
@@ -788,7 +690,7 @@ export default function VenteEncheres() {
      PAGE PRODUIT ENCHÈRE — 6 blocs
      ════════════════════════════════════════════════════════════ */
   if (mode === "detail" && selectedLot) {
-    const nextBid = selectedLot.offreActuelle + selectedLot.palier;
+    const nextBid = selectedLot.encheres > 0 ? selectedLot.offreActuelle + selectedLot.palier : selectedLot.miseDepart;
 
     return (
       <div className="min-h-screen bg-[#0a0a14] pb-24">{ToastEl}
@@ -828,21 +730,21 @@ export default function VenteEncheres() {
             </div>
 
             <div className="grid grid-cols-3 gap-3 text-center mb-4">
-              <div className="rounded-xl bg-white/5 p-3"><p className="text-[9px] text-white/40">Prix de départ</p><p className="text-lg font-bold text-white">{selectedLot.miseDepart.toLocaleString("fr-FR")} €</p></div>
-              <div className="rounded-xl bg-purple-500/20 border border-purple-500/30 p-3"><p className="text-[9px] text-purple-300">Meilleure offre</p><p className="text-xl font-black text-purple-300">{selectedLot.offreActuelle.toLocaleString("fr-FR")} €</p></div>
+              <div className="rounded-xl bg-white/5 p-3"><p className="text-[9px] text-white/40">Prix de départ</p><p className="text-lg font-bold text-white">{selectedLot.miseDepart.toLocaleString("fr-FR")} {selectedLot.currency}</p></div>
+              <div className="rounded-xl bg-purple-500/20 border border-purple-500/30 p-3"><p className="text-[9px] text-purple-300">Meilleure offre</p><p className="text-xl font-black text-purple-300">{selectedLot.offreActuelle.toLocaleString("fr-FR")} {selectedLot.currency}</p></div>
               <div className="rounded-xl bg-white/5 p-3"><p className="text-[9px] text-white/40">Offres</p><p className="text-lg font-bold text-white">{selectedLot.encheres}</p></div>
             </div>
 
             <div className="flex items-center justify-between text-[10px] text-white/40 mb-4">
-              <span>Prochaine mise min. : {nextBid.toLocaleString("fr-FR")} €</span>
+              <span>Prochaine mise min. : {nextBid.toLocaleString("fr-FR")} {selectedLot.currency}</span>
               <span>{selectedLot.encherisseurs} pro intéressés</span>
             </div>
 
-            {isPro ? (
+            {isPro && selectedLot && buyerAccess.data && auctionParticipation("professionnel", (catalogueQuery.data??[]).find(a=>a.id===selectedLot.id)?.allowedProfiles??[],buyerAccess.data) === null && (catalogueQuery.data??[]).some(a=>a.id===selectedLot.id) ? (
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="flex-1 flex items-center rounded-xl bg-white/5 border border-white/10 px-4 py-3">
-                    <span className="text-sm font-bold text-white/40 mr-2">€</span>
+                    <span className="text-sm font-bold text-white/40 mr-2">{selectedLot.currency}</span>
                     <input className="flex-1 text-lg font-bold text-white outline-none bg-transparent placeholder:text-white/20 min-w-0" placeholder={`Min. ${nextBid.toLocaleString("fr-FR")}`} value={enchereInput} onChange={(e) => setEnchereInput(e.target.value.replace(/[^\d]/g, ""))} />
                   </div>
                   <button className="w-full sm:w-auto rounded-xl bg-purple-600 px-6 py-3 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-50 transition flex items-center justify-center gap-2 shrink-0" disabled={!enchereInput || Number(enchereInput) < nextBid} onClick={() => setShowBidConfirm(true)}>
@@ -858,7 +760,7 @@ export default function VenteEncheres() {
               <div className="rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-center">
                 <Lock size={18} className="text-red-400 mx-auto mb-2" />
                 <p className="text-xs font-bold text-red-300">Réservé aux professionnels validés</p>
-                <p className="text-[10px] text-red-400/60 mt-1">SIRET/KBIS obligatoire pour enchérir</p>
+                <p className="text-[10px] text-red-400/60 mt-1">{buyerAccess.data?.reason || "Vérifiez votre dossier et les conditions propres au lot."} <Link to={user?"/compte/validation":"/connexion"} className="underline">Accéder à mon dossier</Link></p>
               </div>
             )}
           </div>
@@ -1041,12 +943,12 @@ export default function VenteEncheres() {
               </div>
               <div className="rounded-xl bg-purple-500/10 border border-purple-500/20 p-5 text-center mb-4">
                 <p className="text-xs text-purple-300/60">Votre enchère</p>
-                <p className="text-3xl font-black text-purple-300">{Number(enchereInput).toLocaleString("fr-FR")} €</p>
+                <p className="text-3xl font-black text-purple-300">{Number(enchereInput).toLocaleString("fr-FR")} {selectedLot.currency}</p>
               </div>
               <p className="text-sm font-bold text-white mb-1">{selectedLot.titre}</p>
               <p className="text-xs text-white/40 mb-4">{selectedLot.etatGeneral}</p>
               <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 mb-4">
-                <p className="text-[10px] text-amber-400 flex items-start gap-1"><AlertTriangle size={10} className="mt-0.5 shrink-0" /> En confirmant, votre enchère est irrévocable. Si vous remportez le lot, le paiement est obligatoire sous 48h.</p>
+                <p className="text-[10px] text-amber-400 flex items-start gap-1"><AlertTriangle size={10} className="mt-0.5 shrink-0" /> Une offre acceptée engage le dossier d’achat. Vérifiez le montant, les éventuels frais et les conditions du lot avant de confirmer.</p>
               </div>
               <div className="space-y-2">
                 <button className="w-full rounded-xl bg-purple-600 py-3 text-sm font-bold text-white hover:bg-purple-700 disabled:opacity-50 transition"
@@ -1056,7 +958,7 @@ export default function VenteEncheres() {
                     setShowBidConfirm(false);
                     bidMutation.mutate({ auctionId: selectedLot.id, amount: Number(enchereInput) });
                   }}>
-                  {bidMutation.isPending ? "Envoi…" : `Confirmer l'enchère — ${Number(enchereInput).toLocaleString("fr-FR")} €`}
+                  {bidMutation.isPending ? "Envoi…" : `Confirmer l'enchère — ${Number(enchereInput).toLocaleString("fr-FR")} ${selectedLot.currency}`}
                 </button>
                 <button className="w-full rounded-xl bg-white/5 border border-white/10 py-3 text-sm font-semibold text-white/60" onClick={() => setShowBidConfirm(false)}>Annuler</button>
               </div>

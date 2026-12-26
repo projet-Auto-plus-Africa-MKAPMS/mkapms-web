@@ -2,7 +2,7 @@ import { boostCheckoutRecord, boostCheckoutMetadata } from "@shared/boost-checko
 import { z } from "zod";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
+import { router, publicProcedure, protectedProcedure, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { subscriptions, payments, kycProfiles, users, annonces } from "../schema.js";
 import { ALL_PLANS, getPlan } from "@shared/plans.js";
@@ -175,7 +175,7 @@ export const abonnementsRouter = router({
   // Changer un statut ou un montant ici modifierait la base sans jamais
   // toucher le vrai abonnement Stripe — la gestion (annulation, changement
   // de plan) reste au client via openPortal, jamais imitée côté admin.
-  adminList: adminProcedure
+  adminList: directionProcedure
     .input(z.object({ status: z.enum(["pending", "active", "cancelled", "past_due", "expired"]).optional() }).default({}))
     .query(async ({ input }) => {
       const conds = input.status ? [eq(subscriptions.status, input.status)] : [];
@@ -204,7 +204,7 @@ export const abonnementsRouter = router({
         .limit(200);
     }),
 
-  adminStats: adminProcedure.query(async () => {
+  adminStats: directionProcedure.query(async () => {
     const debutMois = new Date();
     debutMois.setDate(1);
     debutMois.setHours(0, 0, 0, 0);
@@ -220,7 +220,7 @@ export const abonnementsRouter = router({
   }),
 
   // Historique de facturation réel d'un abonnement — jamais un montant recalculé.
-  adminHistory: adminProcedure
+  adminHistory: directionProcedure
     .input(z.object({ subscriptionId: z.number() }))
     .query(async ({ input }) => {
       return db

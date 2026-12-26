@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, BarChart3, TrendingUp, TrendingDown, Minus } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import {useAuth} from "../../lib/auth";
+import {isDirection} from "@shared/roles";
+import {useScopedRead} from "../../lib/useScopedRead";
 
 /* ══════════════════════════════════════════════════════════════════════════
    STATISTIQUES (superadmin)
@@ -26,14 +29,16 @@ function Variation({ pct }: { pct: number | null }) {
 
 export default function AdminStatistiques() {
   const [expanded, setExpanded] = useState<string | null>(null);
-  const q = trpc.statistiques.globales.useQuery();
+  const {user}=useAuth();const allowed=isDirection(user?.role);const utils=trpc.useUtils();
+  const q=useScopedRead(allowed,"global-stats",signal=>utils.client.statistiques.globales.query(undefined,{signal}));
 
+  if(!allowed)return <main className="p-4" role="status">Accès Direction requis.</main>;
   const cartes = q.data
     ? [
-        { id: "ca", label: "Chiffre d'affaires (mois en cours)", valeur: `${Number(q.data.ca.actuel).toLocaleString("fr-FR")} ${q.data.ca.devise}`, pct: q.data.ca.variationPct, detail: "Somme des paiements payés ce mois-ci, comparée au mois précédent." },
+        { id: "ca", label: "Paiements enregistrés (mois en cours)", valeur: `${Number(q.data.ca.actuel).toLocaleString("fr-FR")} ${q.data.ca.devise}`, pct: q.data.ca.variationPct, detail: "Somme des paiements payés ce mois-ci, comparée au mois précédent." },
         { id: "users", label: "Nouveaux inscrits", valeur: String(q.data.nouveauxInscrits.actuel), pct: q.data.nouveauxInscrits.variationPct, detail: `Particuliers : ${q.data.nouveauxInscrits.particuliers}, Professionnels : ${q.data.nouveauxInscrits.professionnels}.` },
         { id: "annonces", label: "Annonces publiées", valeur: String(q.data.annoncesPubliees.actuel), pct: q.data.annoncesPubliees.variationPct, detail: `Vente : ${q.data.annoncesPubliees.vente}, Location : ${q.data.annoncesPubliees.location}.` },
-        { id: "panier", label: "Panier moyen (EUR)", valeur: `${Number(q.data.panierMoyen.actuel).toFixed(2)} ${q.data.panierMoyen.devise}`, pct: q.data.panierMoyen.variationPct, detail: "Moyenne des paiements payés en EUR ce mois-ci." },
+        { id: "panier", label: "Paiement moyen (EUR)", valeur: `${Number(q.data.panierMoyen.actuel).toFixed(2)} ${q.data.panierMoyen.devise}`, pct: q.data.panierMoyen.variationPct, detail: "Moyenne des paiements payés en EUR ce mois-ci." },
         { id: "conv", label: "Taux de conversion", nonMesure: true, detail: "Aucun suivi de visite/session n'existe dans la plateforme aujourd'hui — rien à mesurer honnêtement ici." },
         { id: "churn", label: "Taux de désabonnement (approx.)", valeur: q.data.tauxDesabonnement.actuel !== null ? `${q.data.tauxDesabonnement.actuel}%` : "—", pct: null, detail: `Annulés ce mois : ${q.data.tauxDesabonnement.annulesCeMois}, actifs actuels : ${q.data.tauxDesabonnement.actifsActuels}. Ratio réel, pas un churn par cohorte.` },
       ]

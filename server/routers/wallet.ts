@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { router, protectedProcedure, adminProcedure } from "../trpc.js";
+import { router, protectedProcedure, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { wallets, walletTransactions, payouts, bankAccounts } from "../schema.js";
+import { wallets, walletTransactions, payouts, bankAccounts, users } from "../schema.js";
 import { findOrCreateWallet, findWallet } from "../modules/wallet-ledger.js";
 
 // ─── Helper : créer ou récupérer le wallet de l'utilisateur ──────────────────
@@ -156,8 +157,8 @@ export const walletRouter = router({
     }),
 
   // ADMIN — tous les wallets
-  adminAllWallets: adminProcedure
-    .input(z.object({ limit: z.number().default(50), offset: z.number().default(0) }).optional())
+  adminAllWallets: directionProcedure
+    .input(z.object({ limit: z.number().int().min(1).max(100).default(50), offset: z.number().int().min(0).default(0) }).optional())
     .query(async ({ input }) => {
       const limit = input?.limit ?? 50;
       const offset = input?.offset ?? 0;
@@ -167,10 +168,10 @@ export const walletRouter = router({
     }),
 
   // ADMIN — tous les virements
-  adminAllPayouts: adminProcedure
+  adminAllPayouts: directionProcedure
     .input(z.object({
       status: z.enum(["demande", "en_cours", "paye", "echoue", "annule"]).optional(),
-      limit: z.number().default(50),
+      limit: z.number().int().min(1).max(100).default(50),
     }).optional())
     .query(async ({ input }) => {
       const conditions = input?.status ? eq(payouts.status, input.status) : undefined;
@@ -178,64 +179,52 @@ export const walletRouter = router({
     }),
 
   // ADMIN — mettre à jour le statut d'un virement
-  adminUpdatePayoutStatus: adminProcedure
+  adminUpdatePayoutStatus: directionProcedure
     .input(z.object({
-      payoutId: z.number(),
+      payoutId: z.number().int().positive(),
       status: z.enum(["en_cours", "paye", "echoue", "annule"]),
-      stripePayoutId: z.string().optional(),
+      // A reference documents an independently executed bank transfer; this is not Stripe initiation.
+      transferReference: z.string().trim().min(5).max(120).refine(v=>!v.includes(" · enregistré par #"),"Référence invalide.").optional(),
+      stripePayoutId: z.string().optional(), // legacy field; a caller cannot fabricate a Stripe transfer ID
     }))
-    .mutation(async ({ input }) => {
-      const [updated] = await db
-        .update(payouts)
-        .set({
-          status: input.status,
-          stripePayoutId: input.stripePayoutId,
-          processedAt: input.status === "paye" ? new Date() : undefined,
-          updatedAt: new Date(),
-        })
-        .where(eq(payouts.id, input.payoutId))
-        .returning();
-      if (input.status === "paye") {
-        const [w] = await db.select().from(wallets).where(eq(wallets.id, updated.walletId)).limit(1);
-        if (w) {
-          await db.update(wallets).set({
-            totalVire: String(Number(w.totalVire) + Number(updated.montant)),
-            updatedAt: new Date(),
-          }).where(eq(wallets.id, updated.walletId));
-        }
+    .mutation(async ({ input,ctx }) => db.transaction(async tx => {
+      const [current] = await tx.select().from(payouts).where(eq(payouts.id,input.payoutId)).for("update");
+      if(!current) throw new TRPCError({code:"NOT_FOUND",message:"Virement introuvable."});
+      const [wallet]=await tx.select().from(wallets).where(eq(wallets.id,current.walletId)).for("update");
+      if(!wallet||wallet.ownerType!=="user"||wallet.userId!==current.userId) throw new TRPCError({code:"FORBIDDEN",message:"Utiliser le moteur de versements du fournisseur ou du transporteur."});
+      if(current.stripePayoutId||input.stripePayoutId) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Un transfert Stripe doit être suivi via les événements authentifiés Stripe."});
+      if(["paye","echoue","annule"].includes(current.status)) throw new TRPCError({code:"CONFLICT",message:"Ce dossier est déjà clôturé."});
+      if(input.status==="paye"&&!input.transferReference) throw new TRPCError({code:"BAD_REQUEST",message:"Référence bancaire réelle obligatoire : ce suivi ne réalise aucun virement."});
+      if(input.status==="paye"&&input.transferReference){
+        const reference=input.transferReference.toLowerCase();
+        // Serialize identical external references across independent payout rows.
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"wallet-manual-transfer:"+reference}))`);
+        const [duplicate]=await tx.select({id:payouts.id}).from(payouts).where(sql`lower(split_part(${payouts.note}, ' · enregistré par #', 1)) = ${"référence externe "+reference} AND ${payouts.id} <> ${current.id}`).limit(1);
+        if(duplicate) throw new TRPCError({code:"CONFLICT",message:"Cette référence bancaire a déjà été enregistrée pour une autre demande."});
       }
+      if(input.status==="en_cours"&&current.status!=="demande") throw new TRPCError({code:"CONFLICT",message:"Virement déjà en cours."});
+      const [updated]=await tx.update(payouts).set({status:input.status,note:input.transferReference?`Référence externe ${input.transferReference} · enregistré par #${ctx.user.uid}`:current.note,processedAt:input.status==="paye"?new Date():undefined,updatedAt:new Date()}).where(eq(payouts.id,current.id)).returning();
+      if(input.status==="paye") await tx.update(wallets).set({totalVire:sql`${wallets.totalVire} + ${current.montant}`,updatedAt:new Date()}).where(eq(wallets.id,wallet.id));
+      // A local cancellation is not a bank reversal. Existing reserved amount is not fabricated as refunded.
       return updated;
-    }),
+    })),
 
-  // ADMIN — créditer manuellement un wallet
-  adminCreditWallet: adminProcedure
+  adminCreditWallet: directionProcedure
     .input(z.object({
-      userId: z.number(),
-      montant: z.number().positive(),
-      description: z.string().optional(),
-      sourceType: z.string().optional(),
+      userId:z.number().int().positive(),
+      montant:z.number().positive().max(99999999999.99).refine(v=>Math.abs(v*100-Math.round(v*100))<1e-4,"Deux décimales au maximum."),
+      description:z.string().trim().min(5).max(300),
+      sourceType:z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
-      const w = await ensureWallet(input.userId);
-      await db.insert(walletTransactions).values({
-        walletId: w.id,
-        type: "credit",
-        montant: String(input.montant),
-        currency: w.currency,
-        description: input.description ?? "Crédit manuel admin",
-        sourceType: input.sourceType,
-      });
-      const [updated] = await db
-        .update(wallets)
-        .set({
-          soldeDisponible: String(Number(w.soldeDisponible) + input.montant),
-          totalEncaisse: String(Number(w.totalEncaisse) + input.montant),
-          updatedAt: new Date(),
-        })
-        .where(eq(wallets.id, w.id))
-        .returning();
+    .mutation(async ({input,ctx}) => db.transaction(async tx=>{
+      const [owner]=await tx.select({id:users.id}).from(users).where(eq(users.id,input.userId)).for("update");
+      if(!owner) throw new TRPCError({code:"NOT_FOUND",message:"Compte utilisateur introuvable."});
+      let [w]=await tx.select().from(wallets).where(and(eq(wallets.userId,input.userId),eq(wallets.ownerType,"user"))).for("update");
+      if(!w) [w]=await tx.insert(wallets).values({userId:input.userId,ownerType:"user"}).returning();
+      await tx.insert(walletTransactions).values({walletId:w.id,type:"credit",montant:String(input.montant),currency:w.currency,description:`${input.description} · enregistré par #${ctx.user.uid}`,sourceType:input.sourceType??"ajustement_manuel"});
+      const [updated]=await tx.update(wallets).set({soldeDisponible:sql`${wallets.soldeDisponible} + ${input.montant}`,totalEncaisse:sql`${wallets.totalEncaisse} + ${input.montant}`,updatedAt:new Date()}).where(eq(wallets.id,w.id)).returning();
       return updated;
-    }),
+    })),
 
   // ── LOT 7 — Ledger fournisseur/transporteur (Direction/Comptabilité) ────
   // Lecture seule : un wallet n'apparaît que s'il a déjà été créé par un

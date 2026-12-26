@@ -9,6 +9,7 @@ import { z } from "zod";
 import { adminProcedure, directionProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
 import {
   auctionBusinessStats,
+  auctionBuyerAccess,
   auctionDetail,
   auctionHealth,
   cancelAuction,
@@ -115,12 +116,14 @@ export const auctionEngineRouter = router({
 
   publish: protectedProcedure
     .input(z.object({ id: z.number().int().positive() }))
-    .mutation(({ ctx, input }) => publishAuction(input.id, ctx.user.uid)),
+    .mutation(({ ctx, input }) => publishAuction(input.id, ctx.user.uid, ctx.user.role)),
 
   /** Le montant est validé côté serveur : le navigateur ne décide de rien. */
   bid: protectedProcedure
     .input(z.object({ auctionId: z.number().int().positive(), amount: z.number().positive() }))
     .mutation(({ ctx, input }) => placeBid({ ...input, bidderId: ctx.user.uid })),
+
+  buyerAccess: protectedProcedure.query(({ ctx }) => auctionBuyerAccess(ctx.user.uid)),
 
   myAuctions: protectedProcedure.query(({ ctx }) => myAuctions(ctx.user.uid)),
   myBids: protectedProcedure.query(({ ctx }) => myBids(ctx.user.uid)),
@@ -128,7 +131,7 @@ export const auctionEngineRouter = router({
 
   cancel: protectedProcedure
     .input(z.object({ id: z.number().int().positive(), reason: z.string().min(3).max(300) }))
-    .mutation(({ ctx, input }) => cancelAuction(input.id, ctx.user.uid, input.reason)),
+    .mutation(({ ctx, input }) => cancelAuction(input.id, ctx.user.uid, input.reason, ctx.user.role)),
 
   close: adminProcedure
     .input(z.object({ id: z.number().int().positive() }))

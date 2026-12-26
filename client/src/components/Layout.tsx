@@ -21,6 +21,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { NotificationsBell } from "./NotificationsBell";
+import GlobalAccountMenu from "./GlobalAccountMenu";
 import { isAdmin } from "@shared/roles";
 import { canAccessModule } from "@shared/permissions";
 import { useCurrency } from "../lib/currency";
@@ -77,7 +78,6 @@ function Header() {
   const { user, logout } = useAuth();
   const canSeeSurCommande = canAccessModule(user?.role, "back_office");
   const navVisible = NAV.filter((item) => item.redirKey !== "nav_sur_commande" || canSeeSurCommande);
-  const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   // Page d'accueil desktop : le header partagé cède la place au header premium
   // propre à Home (voir Home.tsx). Sur mobile/tablette il reste affiché partout.
@@ -108,7 +108,7 @@ function Header() {
           />
         </Link>
 
-        <nav className="hidden min-w-0 items-center gap-1 lg:flex">
+        <nav className="hidden min-w-0 items-center gap-1 xl:flex">
           {navVisible.map((n) => (
             <NavItem key={n.to} to={n.to} label={n.label} redirKey={n.redirKey} />
           ))}
@@ -119,6 +119,7 @@ function Header() {
           <CurrencySelect />
           <SupportWidget />
           <NotificationsBell />
+          <GlobalAccountMenu navigation={navVisible} />
           <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" className="btn-gold">
             Déposer une annonce
           </SmartLink>
@@ -160,47 +161,10 @@ function Header() {
                 user est supprimée, l'icône est stable dès le premier rendu). */}
           <NotificationsBell />
           <SupportWidget />
-          <button
-            aria-label="Menu"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-brand"
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? <X size={18} /> : <Menu size={18} />}
-          </button>
+          <GlobalAccountMenu navigation={navVisible} />
         </div>
       </div>
 
-      {open && (
-        <div className="border-t border-slate-200 bg-white lg:hidden">
-          <div className="container-page flex flex-col py-2">
-            {navVisible.map((n) => (
-              <SmartLink
-                key={n.to}
-                redirKey={n.redirKey}
-                fallback={n.to}
-                onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700"
-              >
-                {n.label}
-              </SmartLink>
-            ))}
-            <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" onClick={() => setOpen(false)} className="btn-gold mt-2">
-              Déposer une annonce
-            </SmartLink>
-            {user && (
-              <Link to="/parametres" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">
-                <Settings size={16} className="text-slate-500" />
-                Paramètres
-              </Link>
-            )}
-            {!user && (
-              <SmartLink redirKey="bouton_connexion" fallback="/connexion" onClick={() => setOpen(false)} className="btn-primary mt-2">
-                Connexion
-              </SmartLink>
-            )}
-          </div>
-        </div>
-      )}
     </header>
   );
 }

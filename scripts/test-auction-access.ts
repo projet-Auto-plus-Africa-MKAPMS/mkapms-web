@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import { auctionQualification, auctionParticipation, auctionMayManage } from "../shared/auction-access.js";
+const pro={accountType:"professionnel",role:"pro",status:"active",proCategory:"marchand"};
+const ready=auctionQualification(pro,"valide");
+assert.equal(ready.allowed,true);
+assert.equal(auctionParticipation("professionnel",["marchand"],ready),null);
+assert.equal(auctionParticipation("professionnel",["pro_valide"],ready),null);
+assert.equal(auctionParticipation("professionnel",[],ready),null);
+assert(auctionParticipation("professionnel",["exportateur"],ready));
+assert(auctionParticipation("professionnel",["garage"],ready));
+assert(!auctionQualification({...pro,role:"user"},"valide").allowed);
+assert(!auctionQualification({...pro,accountType:"particulier"},"valide").allowed);
+assert(!auctionQualification({...pro,status:"suspended"},"valide").allowed);
+for(const s of ["en_cours","en_validation","refuse","expire",null]) assert(!auctionQualification(pro,s).allowed);
+assert(auctionParticipation("professionnel",[],auctionQualification(null,null)));
+assert.equal(auctionParticipation("particulier",[],auctionQualification(null,null)),null,"historical audience rules unchanged");
+console.log("PASS professional account/current KYC/profile qualification and legacy audience unchanged");
+
+assert(auctionMayManage(1,1,"user"));
+assert(auctionMayManage(1,2,"admin"));
+assert(auctionMayManage(1,2,"super_admin"));
+for(const role of ["employee","pro","garage","supplier","user",null]) assert(!auctionMayManage(1,2,role));
+console.log("PASS owner or Direction publish/cancel, other actor denied");

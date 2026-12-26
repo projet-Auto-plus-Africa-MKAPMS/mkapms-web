@@ -14,6 +14,7 @@ export interface VehicleCardData {
   annee?: number | null;
   kilometrage?: number | null;
   carburant?: string | null;
+  boite?: string | null;
   puissanceCv?: number | null;
   prix: string | number;
   prixJour?: string | number | null;
@@ -164,4 +165,32 @@ export default function VehicleCard({ v, compact = false, borderless = false }: 
       </div>
     </Link>
   );
+}
+
+/** Carte catalogue achat : identité réelle, aucune certitude déduite d'un identifiant,
+ * pas de prix de démonstration ni garantie présumée. Les autres cartes restent inchangées. */
+export function CatalogueVehicleCard({v}:{v:VehicleCardData & { pays?:string|null; famille?:string|null; devise?:string|null }}) {
+  const {format}=useCurrency();
+  const price = v.type === "location" ? v.prixJour : v.prix;
+  const priceValid=price!=null&&price!==""&&Number.isFinite(Number(price))&&Number(price)>0;
+  const prixAffiche=()=>{if(v.devise&&v.devise!=="EUR"){try{return new Intl.NumberFormat("fr",{style:"currency",currency:v.devise}).format(Number(price));}catch{return Number(price).toLocaleString("fr-FR")+" "+v.devise;}}return format(Number(price));};
+  const seller=v.categorieAnnonce==="officielle"?"MKA.P-MS officiel":v.categorieAnnonce==="professionnelle"||v.vendeurType==="professionnel"||v.vendeurType==="concession"?"Professionnel":"Particulier";
+  return <Link to={getMarketplaceAnnonceUrl(v)} data-testid="achat-vehicle-card" data-annonce-id={v.id} className="group min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:border-blue-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700">
+    <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+      <img src={v.photoPrincipale||PLACEHOLDER} alt={v.photoPrincipale?v.titre:"Photo non fournie"} loading="lazy" className="h-full w-full object-cover" onError={e=>{if(e.currentTarget.src!==PLACEHOLDER){e.currentTarget.src=PLACEHOLDER;e.currentTarget.alt="Photo non disponible";}}}/>
+      {isBoostActive(v)&&<span className="absolute left-1.5 top-1.5 rounded bg-white/95 px-1.5 py-1 text-[9px] font-bold text-slate-800">Mise en avant</span>}
+      {v.ownership==="partenaire"&&<span className="absolute bottom-1.5 right-1.5 rounded bg-white/95 px-1.5 py-1 text-[9px] font-bold text-slate-800">Sur commande</span>}
+    </div>
+    <div className="min-w-0 p-2.5 md:p-3">
+      <p className="text-[10px] font-bold leading-4 text-slate-600 break-words">{seller}</p>
+      <h3 className="mt-1 text-sm font-bold leading-5 text-slate-900 line-clamp-2 min-h-10">{v.titre}</h3>
+      <p className="mt-1 text-xs leading-4 text-slate-600 line-clamp-2">{v.version || [v.marque,v.modele].filter(Boolean).join(" ")}</p>
+      <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] leading-4 text-slate-600">
+        {v.annee&&<span>{v.annee}</span>}{v.kilometrage!=null&&<span>{Number(v.kilometrage).toLocaleString("fr-FR")} km</span>}{v.carburant&&<span>{v.carburant}</span>}{v.boite&&<span>{v.boite==="manuelle"?"Manuelle":v.boite==="automatique"?"Automatique":v.boite==="semi_automatique"?"Semi-automatique":v.boite}</span>}
+      </div>
+      <p className="mt-2 font-extrabold text-sm md:text-base break-words text-slate-900">{priceValid?prixAffiche()+(v.type==="location"?"/jour":""):"Prix sur demande"}</p>
+      {(v.ville||v.pays)&&<p className="mt-1 flex items-start gap-1 text-xs leading-4 text-slate-600"><MapPin size={12} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{[v.ville,v.pays].filter(Boolean).join(" · ")}</span></p>}
+      <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-blue-800">Voir la fiche →</span>
+    </div>
+  </Link>;
 }

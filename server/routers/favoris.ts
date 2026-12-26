@@ -4,6 +4,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { favoris, annonces, annoncePhotos } from "../schema.js";
+import { projectFavoriteAnnonce } from "./favoris-projection.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 
 /** Les deux commandes utilisent la même transaction ; set est rejouable. */
@@ -40,7 +41,7 @@ export const favorisRouter = router({
       .where(eq(favoris.userId, ctx.user.uid))
       .orderBy(desc(favoris.createdAt));
     // photo principale par annonce (même logique que annonces.list)
-    const ids = rows.map((r) => r.annonce.id);
+    const ids = rows.filter(r => r.annonce.status === "publiee").map(r => r.annonce.id);
     const photos = ids.length
       ? await db
           .select()
@@ -53,7 +54,7 @@ export const favorisRouter = router({
       if (p.annonceId != null && !photoMap.has(p.annonceId)) photoMap.set(p.annonceId, p.url);
     }
     return rows.map((r) => ({
-      annonce: { ...pourLePublic(r.annonce), photoPrincipale: photoMap.get(r.annonce.id) ?? null },
+      annonce: projectFavoriteAnnonce(r.annonce, a => ({ ...pourLePublic(a), photoPrincipale: photoMap.get(a.id) ?? null })),
     }));
   }),
 });

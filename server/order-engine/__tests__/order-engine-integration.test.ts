@@ -25,9 +25,10 @@
  * Lancement : `npx tsx server/order-engine/__tests__/order-engine-integration.test.ts`
  */
 import assert from "node:assert/strict";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { db } from "../../db.js";
-import { annonces } from "../../schema.js";
+import { annonces, users } from "../../schema.js";
 import { partners } from "../../modules/operations.js";
 import { wallets, walletTransactions } from "../../modules/wallet.js";
 import { payoutAuditLog, payoutSchedules } from "../../payout-engine/schema.js";
@@ -61,6 +62,12 @@ import {
 import * as orderEngine from "../service.js";
 import * as ia from "../vehicule-sur-commande-ia.js";
 
+// La fixture historique efface son portefeuille plateforme. Refus absolu
+// hors base locale jetable explicitement créée pour ce scénario.
+const testDb = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/no_database");
+if (process.env.ORDER_ENGINE_TEST_DB !== "disposable" || !["localhost","127.0.0.1","[::1]"].includes(testDb.hostname) || !/^\/test_order_[a-z0-9_]+$/.test(testDb.pathname)) {
+  throw new Error("Ce test exige ORDER_ENGINE_TEST_DB=disposable et une base locale test_order_* dédiée.");
+}
 let ok = 0;
 let total = 0;
 function verif(nom: string, condition: boolean) {
@@ -70,9 +77,11 @@ function verif(nom: string, condition: boolean) {
   assert.ok(condition, nom);
 }
 
-const ACTOR_ID = 4; // compte PDG de test (même convention que vehicle-engine.test.ts)
-const EMPLOYEE_ID = 940001;
-const CUSTOMER_ID = 940002;
+let ACTOR_ID: number;
+let EMPLOYEE_ID: number;
+let CUSTOMER_ID: number;
+const actorFixtureIds: number[]=[];
+const runId=randomUUID();
 const NOM_PARTENAIRE = "Test Order Engine — Fournisseur Véhicules SARL";
 
 let idsAnnonces: number[] = [];
@@ -138,7 +147,11 @@ async function nettoyer() {
     await db.delete(walletTransactions).where(eq(walletTransactions.walletId, platform.id));
     await db.delete(wallets).where(eq(wallets.id, platform.id));
   }
-  await db.delete(orderEngineAuditLog).where(eq(orderEngineAuditLog.actorId, EMPLOYEE_ID));
+  if(actorFixtureIds.length){
+    await db.delete(orderEngineAuditLog).where(inArray(orderEngineAuditLog.actorId,actorFixtureIds));
+    await db.delete(users).where(inArray(users.id,actorFixtureIds));
+    actorFixtureIds.length=0;
+  }
 }
 
 async function onboarderFournisseur(): Promise<number> {
@@ -167,6 +180,18 @@ async function onboarderFournisseur(): Promise<number> {
 
 async function main() {
   await nettoyer();
+  const [pdg,employee,customer]=await db.insert(users).values([
+    {email:`order-test-pdg-${runId}@mkapms.invalid`,name:"PDG fixture",role:"super_admin",accountType:"professionnel",staffPosition:"pdg",status:"active"},
+    {email:`order-test-employee-${runId}@mkapms.invalid`,name:"Employé fixture",role:"employee",accountType:"professionnel",staffPosition:"agent",status:"active"},
+    {email:`order-test-customer-${runId}@mkapms.invalid`,name:"Client fixture",role:"user",accountType:"particulier",status:"active"},
+  ]).returning({id:users.id});
+  ACTOR_ID=pdg.id; EMPLOYEE_ID=employee.id; CUSTOMER_ID=customer.id;
+  actorFixtureIds.push(ACTOR_ID,EMPLOYEE_ID,CUSTOMER_ID);
+  // Base jetable dédiée : sépare les identifiants Vehicle Engine / Order
+  // Engine pour réellement vérifier que le ledger n'est ouvert que par
+  // le moteur propriétaire, même sur une base fraîche où les séquences
+  // commencent toutes deux à 1.
+  await db.execute(sql`SELECT setval(pg_get_serial_sequence('order_items','id'),940000,false)`);
   supplierProfileId = await onboarderFournisseur();
 
   // ══════════════════════════════════════════════════════════════════════
@@ -200,7 +225,8 @@ async function main() {
   const [vehiculeApresReservation] = await db.select({ status: vehicleItems.status }).from(vehicleItems).where(eq(vehicleItems.id, depot.vehicleItemId)).limit(1);
   verif("A9. cohérence Vehicle Engine : le véhicule passe réellement 'RESERVED' (plus orderable par un autre client)", vehiculeApresReservation?.status === "RESERVED");
 
-  await orderEngine.attribuerEmploye({ orderItemId: commandeA.id, employeeId: EMPLOYEE_ID, actorId: ACTOR_ID });
+  await orderEngine.attribuerCommandeAutorisee({orderItemId:commandeA.id,employeeId:EMPLOYEE_ID,actorId:ACTOR_ID,role:"super_admin"});
+  verif("A9b. employé actif réellement affecté par la Direction", (await orderEngine.obtenirCommandeDetail(commandeA.id)).commande.assignedEmployeeId===EMPLOYEE_ID);
   await orderEngine.avancerStatut({ orderItemId: commandeA.id, to: "disponibilite_confirmee", actorType: "fournisseur", actorId: null });
   await orderEngine.avancerStatut({ orderItemId: commandeA.id, to: "documents_controles", actorType: "employe", actorId: EMPLOYEE_ID });
 
@@ -222,6 +248,15 @@ async function main() {
   await orderEngine.avancerStatut({ orderItemId: commandeA.id, to: "pret_visite_livraison", actorType: "employe", actorId: EMPLOYEE_ID });
 
   // ── Solde ─────────────────────────────────────────────────────────
+  await assert.rejects(() => orderEngine.poserDecision({orderItemId:commandeA.id,decision:"accepte",decidedBy:EMPLOYEE_ID}), /confirmation du paiement du solde/i);
+  const impaye = await orderEngine.obtenirCommandeDetail(commandeA.id);
+  verif("A13b. refus de vente non réglée sans transition ni décision",impaye.commande.status==="pret_visite_livraison" && impaye.decision===null);
+  const vendeurAvantSolde=await db.select({status:annonces.status}).from(annonces).where(eq(annonces.id,publication.annonceId)).limit(1);
+  verif("A13c. annonce toujours publiée avant solde confirmé",vendeurAvantSolde[0]?.status==="publiee");
+  const payoutsAvantSolde=await db.select().from(payoutSchedules).where(and(eq(payoutSchedules.sourceType,"vehicle_sale"),eq(payoutSchedules.sourceId,depot.vehicleItemId)));
+  verif("A13d. aucun échéancier fournisseur déclenché avant paiement",payoutsAvantSolde.length===0);
+  verif("A13e. montant de solde non conforme ne valide pas le paiement",!(await orderEngine.confirmerSoldeRecu({orderItemId:commandeA.id,amount:16799,currency:"EUR",paymentId:999003})));
+  verif("A13f. devise non conforme ne valide pas le paiement",!(await orderEngine.confirmerSoldeRecu({orderItemId:commandeA.id,amount:16800,currency:"USD",paymentId:999004})));
   const soldeTraite = await orderEngine.confirmerSoldeRecu({ orderItemId: commandeA.id, amount: 16800, currency: "EUR", paymentId: 999002 });
   verif("A14. solde confirmé (webhook simulé)", soldeTraite === true);
 

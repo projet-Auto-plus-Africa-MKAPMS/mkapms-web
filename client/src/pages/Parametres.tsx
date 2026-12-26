@@ -1,3 +1,5 @@
+import {useOwnerResource} from "../lib/useOwnerResource";
+import { RegionalPreferences } from "../components/RegionalPreferences";
 import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
@@ -53,7 +55,6 @@ function SettingsItem({
   const inner = (
     <div
       className={`flex items-center gap-3 px-4 py-3.5 active:bg-slate-50 transition cursor-pointer select-none ${danger ? "text-red-600" : "text-slate-800"}`}
-      onClick={onClick}
     >
       <div className={`shrink-0 w-9 h-9 rounded-xl flex items-center justify-center ${iconBg}`}>
         <Icon size={18} className={danger ? "text-red-500" : iconColor} />
@@ -69,6 +70,7 @@ function SettingsItem({
     </div>
   );
   if (to) return <Link to={to}>{inner}</Link>;
+  if (onClick) return <button type="button" className="block w-full text-left" onClick={onClick}>{inner}</button>;
   return inner;
 }
 
@@ -129,7 +131,8 @@ function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (v: boolean
 type EspacePreferences = "confidentialite" | "coaching" | "cookies";
 
 function usePreferences(espace: EspacePreferences) {
-  const lecture = trpc.preferencesUtilisateur.get.useQuery({ espace });
+  const client=trpc.useUtils().client;
+  const lecture=useOwnerResource(signal=>client.preferencesUtilisateur.get.query({espace},{signal}),espace);
   const [brouillon, setBrouillon] = useState<Record<string, boolean> | null>(null);
   const [message, setMessage] = useState("");
   const [erreur, setErreur] = useState("");
@@ -154,7 +157,7 @@ function usePreferences(espace: EspacePreferences) {
     chargement: lecture.isLoading,
     enPlace: enregistrement.isPending,
     message,
-    erreur,
+    erreur: erreur || lecture.error || "",
     basculer: (cle: string) => (v: boolean) => {
       setMessage("");
       setBrouillon({ ...(valeurs ?? {}), [cle]: v });
@@ -337,107 +340,6 @@ function NotificationsPage({ onBack }: { onBack: () => void }) {
             {enregistrer.isPending ? "Enregistrement…" : "Enregistrer mes préférences"}
           </button>
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── Sous-page : 2FA ──────────────────────────────────────────────────────────
-function TwoFactorPage({ onBack }: { onBack: () => void }) {
-  const [enabled, setEnabled] = useState(false);
-  const [step, setStep] = useState<"info" | "setup" | "done">("info");
-  const [code, setCode] = useState("");
-
-  return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Authentification à 2 facteurs" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-6 space-y-4">
-
-        {/* Statut */}
-        <div className={`rounded-2xl p-4 flex items-center gap-3 ${enabled ? "bg-green-50 border border-green-200" : "bg-amber-50 border border-amber-200"}`}>
-          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${enabled ? "bg-green-100" : "bg-amber-100"}`}>
-            <Shield size={20} className={enabled ? "text-green-600" : "text-amber-600"} />
-          </div>
-          <div>
-            <p className={`text-sm font-bold ${enabled ? "text-green-800" : "text-amber-800"}`}>
-              {enabled ? "Authentification à 2 facteurs activée" : "Authentification à 2 facteurs désactivée"}
-            </p>
-            <p className={`text-xs mt-0.5 ${enabled ? "text-green-600" : "text-amber-600"}`}>
-              {enabled ? "Votre compte est sécurisé avec une double vérification." : "Recommandé pour protéger votre compte."}
-            </p>
-          </div>
-        </div>
-
-        {step === "info" && (
-          <>
-            <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-              <h3 className="text-sm font-bold text-slate-800">Comment ça fonctionne ?</h3>
-              {[
-                { n: "1", t: "Installez une application d'authentification", s: "Google Authenticator, Authy, ou Microsoft Authenticator" },
-                { n: "2", t: "Scannez le QR code", s: "Un code QR vous sera présenté à l'activation" },
-                { n: "3", t: "Entrez le code à 6 chiffres", s: "À chaque connexion, un code temporaire vous sera demandé" },
-              ].map(({ n, t, s }) => (
-                <div key={n} className="flex gap-3">
-                  <div className="shrink-0 w-7 h-7 rounded-full bg-amber-100 flex items-center justify-center text-xs font-bold text-amber-700">{n}</div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">{t}</p>
-                    <p className="text-xs text-slate-400">{s}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={() => setStep("setup")}
-              className="w-full py-3 rounded-2xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition shadow"
-            >
-              {enabled ? "Désactiver la 2FA" : "Activer la 2FA"}
-            </button>
-          </>
-        )}
-
-        {step === "setup" && (
-          <div className="bg-white rounded-2xl shadow-sm p-5 space-y-4">
-            <h3 className="text-sm font-bold text-slate-800">Configurer l'authentification</h3>
-            <div className="flex justify-center">
-              <div className="w-40 h-40 bg-slate-100 rounded-2xl flex items-center justify-center">
-                <p className="text-xs text-slate-400 text-center px-4">QR Code généré<br />après activation serveur</p>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">Code de vérification (6 chiffres)</label>
-              <input
-                type="text"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-center text-xl font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-amber-400"
-                placeholder="000000"
-              />
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setStep("info")} className="flex-1 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Annuler</button>
-              <button
-                disabled={code.length !== 6}
-                onClick={() => { setEnabled(!enabled); setStep("done"); }}
-                className="flex-1 py-3 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition disabled:opacity-40"
-              >
-                Confirmer
-              </button>
-            </div>
-          </div>
-        )}
-
-        {step === "done" && (
-          <div className="bg-white rounded-2xl shadow-sm p-5 flex flex-col items-center gap-3">
-            <CheckCircle2 size={44} className="text-green-500" />
-            <p className="text-sm font-bold text-slate-800 text-center">
-              {enabled ? "2FA activée avec succès !" : "2FA désactivée."}
-            </p>
-            <button onClick={() => setStep("info")} className="w-full py-3 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition">
-              Retour aux paramètres 2FA
-            </button>
-          </div>
-        )}
       </div>
     </div>
   );
@@ -696,66 +598,6 @@ function CharteCookiesPage({ onBack }: { onBack: () => void }) {
   );
 }
 
-// ─── Modal Modifier mot de passe ─────────────────────────────────────────────
-function ChangePasswordModal({ onClose }: { onClose: () => void }) {
-  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit() {
-    setError("");
-    if (form.next.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
-    if (form.next !== form.confirm) { setError("Les mots de passe ne correspondent pas."); return; }
-    setLoading(true);
-    await new Promise((r) => setTimeout(r, 800));
-    setLoading(false);
-    setSuccess(true);
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-800">Modifier le mot de passe</h2>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-slate-100 transition"><X size={18} /></button>
-        </div>
-        {success ? (
-          <div className="flex flex-col items-center gap-3 py-4">
-            <CheckCircle2 size={40} className="text-green-500" />
-            <p className="text-sm font-semibold text-slate-700">Demande envoyée — vous recevrez un email de confirmation.</p>
-            <button onClick={onClose} className="w-full py-3 rounded-xl bg-amber-500 text-white text-sm font-bold">Fermer</button>
-          </div>
-        ) : (
-          <>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Mot de passe actuel</label>
-                <input type="password" className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" value={form.current} onChange={(e) => setForm(f => ({ ...f, current: e.target.value }))} placeholder="••••••••" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Nouveau mot de passe</label>
-                <input type="password" className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" value={form.next} onChange={(e) => setForm(f => ({ ...f, next: e.target.value }))} placeholder="8 caractères minimum" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Confirmer le nouveau mot de passe</label>
-                <input type="password" className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" value={form.confirm} onChange={(e) => setForm(f => ({ ...f, confirm: e.target.value }))} placeholder="••••••••" />
-              </div>
-            </div>
-            {error && <p className="text-sm text-red-500 bg-red-50 rounded-xl px-3 py-2">{error}</p>}
-            <div className="flex gap-3">
-              <button onClick={onClose} className="flex-1 py-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition">Annuler</button>
-              <button onClick={handleSubmit} disabled={loading} className="flex-1 py-3 rounded-xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition disabled:opacity-40">
-                {loading ? "Envoi…" : "Modifier"}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ─── Modal Supprimer le compte ───────────────────────────────────────────────
 function DeleteAccountModal({ onClose }: { onClose: () => void }) {
   const [confirmText, setConfirmText] = useState("");
@@ -895,22 +737,23 @@ function VoicePage({ onBack }: { onBack: () => void }) {
 }
 
 // ─── Page principale Paramètres ──────────────────────────────────────────────
-export default function Parametres() {
+export default function Parametres() { const {token}=useAuth(); return <ParametresContent key={token??"guest"}/>; }
+function ParametresContent() {
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, logout, isSessionLoading } = useAuth();
   const [subPage, setSubPage] = useState<SubPage>(null);
-  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   // Chaque sous-page s'ouvre en haut : sur téléphone, on arrivait sinon directement au pied de page.
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [subPage]);
 
-  const isPro = user?.accountType === "professionnel" || user?.role === "admin" || user?.role === "superadmin";
-  const twoFactorEnabled = !!(user as any)?.twoFactorEnabled;
+  const isPro = user?.accountType === "professionnel" || user?.role === "admin" || user?.role === "super_admin";
 
   // ── Rendu des sous-pages ──
-  if (subPage === "2fa") return <TwoFactorPage onBack={() => setSubPage(null)} />;
+  if(isSessionLoading)return <p role="status" className="p-8 text-center">Chargement…</p>;
+  if(!user && subPage==="charte-cookies")return <CharteCookiesPage onBack={()=>setSubPage(null)}/>;
+  if(!user)return <div className="mx-auto max-w-xl space-y-3 p-5"><h1 className="text-xl font-black">Paramètres</h1><p className="text-sm text-slate-600">Connectez-vous pour modifier vos paramètres personnels.</p><Link to="/connexion?next=%2Fparametres" className="btn-primary inline-block">Se connecter</Link><button type="button" className="card block w-full p-3 text-left" onClick={()=>setSubPage("charte-cookies")}>Gérer mes cookies</button><Link to="/confidentialite" className="card block p-3">Politique de confidentialité</Link><Link to="/aide" className="card block p-3">Centre d’aide</Link></div>;
   if (subPage === "notifications") return <NotificationsPage onBack={() => setSubPage(null)} />;
   if (subPage === "confidentialite") return <ConfidentialitePage onBack={() => setSubPage(null)} />;
   if (subPage === "coaching") return <CoachingPage onBack={() => setSubPage(null)} />;
@@ -918,50 +761,6 @@ export default function Parametres() {
   if (subPage === "charte-cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
   if (subPage === "cookies") return <CharteCookiesPage onBack={() => setSubPage(null)} />;
   if (subPage === "voice") return <VoicePage onBack={() => setSubPage(null)} />;
-
-  // ── Sessions ──
-  // L'écran affichait trois appareils inventés (iPhone à Paris, MacBook, Chrome à
-  // Lyon) et un bouton « Déconnecter » sans action. Aucune session n'est
-  // enregistrée côté serveur : on ne montre donc que l'appareil réel, celui-ci,
-  // avec la seule action qui existe vraiment — s'en déconnecter.
-  if (subPage === "sessions") return (
-    <div className="min-h-screen bg-slate-50 pb-20">
-      <SubPageHeader title="Sessions actives" onBack={() => setSubPage(null)} />
-      <div className="max-w-2xl mx-auto px-4 pt-5 space-y-3">
-        <div className="bg-white rounded-2xl shadow-sm px-4 py-3.5 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center">
-            <Smartphone size={18} className="text-slate-500" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-slate-800">Cet appareil</p>
-            <p className="truncate text-xs text-slate-400">{navigator.userAgent}</p>
-          </div>
-          <span className="text-xs font-bold px-2 py-1 rounded-full bg-green-100 text-green-700">Actuel</span>
-        </div>
-
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
-          <p className="text-xs font-semibold text-amber-800">
-            La plateforme ne conserve pas encore la liste de vos autres appareils connectés :
-            elle ne peut donc pas vous les montrer ni les déconnecter à distance. Pour couper
-            l'accès partout, changez votre mot de passe.
-          </p>
-        </div>
-
-        <button
-          onClick={() => { logout(); navigate("/"); }}
-          className="w-full py-3 rounded-2xl bg-red-50 text-red-600 text-sm font-bold hover:bg-red-100 transition"
-        >
-          Me déconnecter de cet appareil
-        </button>
-        <button
-          onClick={() => { setSubPage(null); setShowChangePassword(true); }}
-          className="w-full py-3 rounded-2xl bg-white text-slate-800 text-sm font-bold shadow-sm hover:bg-slate-50 transition"
-        >
-          Changer mon mot de passe
-        </button>
-      </div>
-    </div>
-  );
 
   // ── Page liste principale ──
   return (
@@ -990,24 +789,23 @@ export default function Parametres() {
             sublabel="Changer votre mot de passe de connexion"
             iconBg="bg-blue-50"
             iconColor="text-blue-600"
-            onClick={() => setShowChangePassword(true)}
+            to="/utilisateurs/securite-utilisateur?section=password"
           />
           <SettingsItem
             icon={Smartphone}
             label="Authentification à 2 facteurs"
-            sublabel={twoFactorEnabled ? "Activée" : "Désactivée — recommandé"}
+            sublabel="Consulter le statut du registre et ses limites"
             iconBg="bg-purple-50"
             iconColor="text-purple-600"
-            badge={twoFactorEnabled ? "ON" : "OFF"}
-            onClick={() => setSubPage("2fa")}
+            to="/utilisateurs/securite-utilisateur?section=mfa"
           />
           <SettingsItem
             icon={Shield}
-            label="Sessions actives"
-            sublabel="Gérer les appareils connectés"
+            label="Sessions et appareils"
+            sublabel="Consulter le registre de connexion"
             iconBg="bg-green-50"
             iconColor="text-green-600"
-            onClick={() => setSubPage("sessions")}
+            to="/utilisateurs/securite-utilisateur?section=sessions"
           />
         </SettingsCard>
 
@@ -1033,6 +831,9 @@ export default function Parametres() {
             />
           )}
         </SettingsCard>
+
+        <SectionTitle title="Pays, devise et langue" />
+        <SettingsCard><RegionalPreferences /></SettingsCard>
 
         {/* ── Notifications ── */}
         <SectionTitle title="Notifications" />
@@ -1113,6 +914,8 @@ export default function Parametres() {
             iconColor="text-sky-600"
             to="/aide"
           />
+          <SettingsItem icon={MessageSquare} label="Mes demandes d’assistance" to="/utilisateurs/centre-support-utilisateur" />
+          <SettingsItem icon={FileText} label="Demander l’accès ou la rectification de mes données" sublabel="Moteur de support, après vérification de votre identité" to="/aide?motif=donnees#contact" />
         </SettingsCard>
 
         {/* ── Légal ── */}
@@ -1182,11 +985,10 @@ export default function Parametres() {
         </SettingsCard>
 
         {/* Version */}
-        <p className="text-center text-xs text-slate-400 py-6">MKA.P-MS · Version {__APP_VERSION__}</p>
+        <div className="px-4 py-4"><Link to="/compte?tab=version" className="block rounded-xl bg-white p-3 text-sm font-bold">Version {__APP_VERSION__} et mise à jour</Link><Link to="/compte?tab=notes" className="mt-2 block rounded-xl bg-white p-3 text-sm font-bold">Donner un avis sur l’application</Link></div>
       </div>
 
       {/* Modals */}
-      {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
       {showDeleteAccount && <DeleteAccountModal onClose={() => setShowDeleteAccount(false)} />}
     </div>
   );
