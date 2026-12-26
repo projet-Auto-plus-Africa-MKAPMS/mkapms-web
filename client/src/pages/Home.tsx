@@ -879,7 +879,7 @@ export default function Home() {
               />
             ))}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
-            <div className="relative z-10 flex min-h-[220px] flex-col items-center justify-center px-5 py-7 text-center md:min-h-[340px] md:px-8 lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]">
+            <div className={`relative z-10 flex min-h-[220px] flex-col items-center justify-center px-5 text-center md:min-h-[340px] md:px-8 lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px] ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
               <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
               <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-[1.07] text-white">Achetez, vendez, louez, réparez</h1>
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>
@@ -888,7 +888,7 @@ export default function Home() {
             {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
               aria-label={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
               title={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
-              className="absolute right-2 top-2 z-20 grid h-11 w-11 place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="absolute right-[8px] bottom-[8px] z-20 grid h-[44px] w-[44px] place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>
               {heroLite || heroPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
             </button>}
