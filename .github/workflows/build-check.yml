@@ -67,6 +67,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node scripts/test-assistant-public-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
           node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts
@@ -132,6 +133,8 @@ jobs:
           node scripts/test-order-sale-service.mjs
           node scripts/test-order-sale-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
+          node --import tsx --test client/src/lib/campaignTemplates.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-campaign-templates-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-header-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
@@ -240,6 +243,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_developer_consent'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_developer_consent npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_developer_consent node --import tsx server/connectors/developer-consent/__tests__/consent-db.test.ts
+      - name: Contrat événements prospection — minimisation et relance (fixture jetable)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_outreach_events'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_outreach_events npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_outreach_events node --import tsx server/event-bus/__tests__/outreach-contract.integration.test.ts
       - name: Consentements marketing et remise des campagnes (fixture isolée)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_marketing_consent'
@@ -330,6 +338,10 @@ jobs:
       - run: node --import tsx --test server/intelligences/__tests__/shop-knowledge.test.ts server/intelligences/__tests__/shop-knowledge.integration.test.ts
         env:
           SHOP_KNOWLEDGE_TEST_DB: postgresql://core_ai_test:disposable_ci_fixture@localhost:5432/core_ai_test
+      - name: Signalement IA — confidentialité et droits (fixture jetable)
+        run: node --import tsx --test server/intelligences/__tests__/response-reports.integration.test.ts
+        env:
+          AI_REPORT_TEST_DB: postgresql://core_ai_test:disposable_ci_fixture@localhost:5432/core_ai_test
       - name: SHOP isolated inference authentication and persistent quota
         run: node --import tsx --test server/intelligences/__tests__/shop-analysis.test.ts server/intelligences/__tests__/shop-analysis.integration.test.ts
         env:

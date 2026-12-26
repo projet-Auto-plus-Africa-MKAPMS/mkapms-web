@@ -17,6 +17,7 @@ import { db } from "../db.js";
 import { engineEvents } from "../engine-registry/schema.js";
 import { EVENT_TYPES, SUBSCRIPTIONS, type EventTypeSpec } from "./catalog.js";
 import { getHandler } from "./handlers.js";
+import { projectOutreachEvent } from "./outreach-contract.js";
 import { ebDeliveries, ebDispatchRuns, ebSubscriptions } from "./schema.js";
 
 const MAX_TENTATIVES = 3;
@@ -65,7 +66,9 @@ export interface EmitResult {
  */
 export async function emit(input: EmitInput): Promise<EmitResult> {
   const spec = specDe(input.type);
-  const payload = input.payload ?? {};
+  const original = input.payload ?? {};
+  const outreach = projectOutreachEvent(input.type, input.source, original);
+  const payload = outreach?.payload ?? original;
   const cibles = await abonnes(input.type);
 
   const [event] = await db
@@ -80,14 +83,14 @@ export async function emit(input: EmitInput): Promise<EmitResult> {
     .returning();
 
   // Contrat du point 104 : une charge incomplète n'est pas distribuée à moitié.
-  if (spec) {
-    const manquants = spec.champs.filter((c) => payload[c] === undefined || payload[c] === null);
+  if (spec || outreach) {
+    const manquants = [...new Set([...(outreach?.invalid ?? []), ...(spec?.champs ?? []).filter((c) => payload[c] === undefined || payload[c] === null)])];
     if (manquants.length > 0) {
       await db
         .update(engineEvents)
         .set({
           status: "failed",
-          error: `Charge incomplète : champ(s) manquant(s) ${manquants.join(", ")}.`,
+          error: outreach ? `Charge incomplète ou invalide : champ(s) ${manquants.join(", ")}.` : `Charge incomplète : champ(s) manquant(s) ${manquants.join(", ")}.`,
           dispatchedAt: new Date(),
         })
         .where(eq(engineEvents.id, event.id));
@@ -105,6 +108,14 @@ async function dispatchEvent(
   payload: Record<string, unknown>,
   cibles: { engine: string; handler: string }[],
 ): Promise<EmitResult> {
+  // La relance d'un ancien événement ne recopie jamais les coordonnées
+  // historiques dans la mémoire technique ou le journal des abonnés.
+  const outreach = projectOutreachEvent(type, source, payload);
+  if (outreach?.invalid.length) {
+    await db.update(engineEvents).set({ status: "failed", error: `Charge incomplète ou invalide : champ(s) ${outreach.invalid.join(", ")}.`, dispatchedAt: new Date() }).where(eq(engineEvents.id, eventId));
+    return { eventId, statut: "failed", remises: [] };
+  }
+  const safePayload = outreach?.payload ?? payload;
   if (cibles.length === 0) {
     await db
       .update(engineEvents)
@@ -143,7 +154,7 @@ async function dispatchEvent(
       continue;
     }
     try {
-      const detail = await handler(payload, { type, source });
+      const detail = await handler(safePayload, { type, source });
       await db.insert(ebDeliveries).values({
         eventId,
         eventType: type,

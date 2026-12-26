@@ -87,7 +87,7 @@ export async function enregistrerContact(input: OutreachContactInput, createdBy?
   await emitSafe({
     source: PARTNER_OUTREACH_ENGINE_META.name,
     type: "outreach.contact_created",
-    payload: { outreachContactId: row.id, email: row.email },
+    payload: { outreachContactId: row.id },
   });
   return row;
 }

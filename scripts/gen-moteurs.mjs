@@ -399,7 +399,8 @@ for (const p of PERIMETRES) {
   for (const f of fichiers) {
     const relF = relative(SERVEUR, f).split("\\").join("/");
     // Fichiers descriptifs (inventaires, catalogues) : ils nomment les moteurs sans les utiliser.
-    if (relF === "data/moteurs.ts" || relF.startsWith("engine-registry/")) continue;
+    if (relF === "data/moteurs.ts" || relF.startsWith("engine-registry/") ||
+      /^frontier-os\/inventaire\/(?:plateforme|boutique)\.generated\.ts$/.test(relF)) continue;
     const src = lire(f);
     // Les racines de composition (router.ts, index.ts…) assemblent tous les
     // moteurs : leurs imports ne sont pas des dépendances du socle.
