@@ -34,7 +34,11 @@ for(const [engine,browserType,executablePath] of engines){
    await toggle.waitFor({timeout:60000});
    assert.equal(await toggle.getAttribute("aria-expanded"),"false");
    assert.equal(await form.locator("input").count(),0);
-   assert((await form.boundingBox()).height<=81);
+   await p.evaluate(()=>document.fonts?.ready);
+   const compact=await form.boundingBox();
+   assert(compact.height<=81,`${engine} ${width}px collapsed rental search: ${compact.height}px (max 81)`);
+   assert(await form.locator(".mka-rental-search-title").evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1),"Search title clipped");
+   console.log(engine+" "+width+"px compact search "+compact.height+"px");
    await toggle.click();assert.equal(await toggle.getAttribute("aria-expanded"),"true");
    const dateStart=form.getByLabel("Départ souhaité"),dateEnd=form.getByLabel("Retour souhaité");
    for(const date of [dateStart,dateEnd]){

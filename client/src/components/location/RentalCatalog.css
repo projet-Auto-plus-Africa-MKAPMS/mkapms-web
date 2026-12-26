@@ -1,3 +1,13 @@
+/* Keep the collapsed disclosure intrinsically compact across engine/font
+   metrics. No fixed form height: a wrapped title remains fully readable. */
+.mka-rental-search-form[data-expanded="false"] { padding: 8px 12px; }
+.mka-rental-search-form > h2 { margin: 0; padding: 0; }
+.mka-rental-search-toggle { min-height: 44px; padding: 0; }
+.mka-rental-search-title { font-size: 13px; line-height: 16px; overflow-wrap: break-word; }
+.mka-rental-search-summary { font-size: 11px; line-height: 14px; }
+@media(min-width:768px) {
+  .mka-rental-search-title { font-size: 15px; line-height: 18px; }
+}
 /* Native date inputs have an intrinsic WebKit width unless the grid track,
    label and input all allow shrinkage. Do not mask overflow globally. */
 .mka-rental-filter-grid { grid-template-columns: minmax(0, 1fr); }
