@@ -102,14 +102,14 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 500;
+export const MANQUES_TOTAL = 499;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
   "dependance_non_declaree": 101,
   "dependance_sans_preuve": 53,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 308,
   "sans_ecran": 8,
+  "ecran_sans_contenu": 307,
   "bouton_declare_absent_ecran": 11,
   "emission_dynamique": 2,
   "route_sans_ecran": 1
@@ -2056,6 +2056,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "mots": 316
       },
       {
+        "fichier": "client/src/pages/IADirectoryHome.tsx",
+        "routes": [
+          "/ia"
+        ],
+        "cliquables": 5,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 13,
+        "mots": 96
+      },
+      {
         "fichier": "client/src/pages/OffresIA.tsx",
         "routes": [
           "/ia/abonnements"
@@ -2065,17 +2076,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "sansAction": 0,
         "textes": 26,
         "mots": 199
-      },
-      {
-        "fichier": "client/src/pages/SectionAccueil.tsx",
-        "routes": [
-          "/ia"
-        ],
-        "cliquables": 1,
-        "parMoteur": 0,
-        "sansAction": 0,
-        "textes": 4,
-        "mots": 8
       },
       {
         "fichier": "client/src/pages/ia/IAAideDevis.tsx",
@@ -2161,14 +2161,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 122,
-    "mots": 817,
+    "textes": 131,
+    "mots": 905,
     "battement": "sonde",
     "manques": [
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/SectionAccueil.tsx (4 texte(s))"
-      },
       {
         "genre": "dependance_non_declaree",
         "detail": "achat — client/src/pages/ia/IAAnalyseMarche.tsx appelle trpc.annonces"

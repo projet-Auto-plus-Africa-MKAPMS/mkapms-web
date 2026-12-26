@@ -142,18 +142,6 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
     ],
   },
   {
-    prefixe: "/ia",
-    titre: "MKA.P-MS AI",
-    entrees: [
-      { chemin: "/ia/abonnements", titre: "AL-HOUDOUD·M", vide: false },
-      { chemin: "/ia/i-a-aide-devis", titre: "I a aide devis", vide: false },
-      { chemin: "/ia/i-a-analyse-marche", titre: "I a analyse marche", vide: false },
-      { chemin: "/ia/i-a-assistant-client", titre: "I a assistant client", vide: false },
-      { chemin: "/ia/i-a-detection-fraude", titre: "I a detection fraude", vide: false },
-      { chemin: "/ia/i-a-estimation", titre: "I a estimation", vide: false },
-    ],
-  },
-  {
     prefixe: "/international",
     titre: "International",
     entrees: [
@@ -358,7 +346,7 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
   },
 ];
 
-export const SECTIONS_ECRANS_TOTAL = 248;
+export const SECTIONS_ECRANS_TOTAL = 242;
 export const SECTIONS_ECRANS_VIDES = 230;
 
 /** Section correspondant à un préfixe (`/labs`), ou null. */

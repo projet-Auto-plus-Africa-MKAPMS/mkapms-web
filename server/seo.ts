@@ -17,7 +17,7 @@ import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "./db.js";
 import { annonces, annoncePhotos, seoPages, garagesPublics, partsCatalog, partsShops } from "./schema.js";
 import { resolveDomain, type DomainKey } from "./domain.js";
-import { PUBLIC_STATIC_PATHS, indexKind, validProgrammaticPage, excludedHtml, isPublicListingReference, NON_PUBLIC_LISTING_REFERENCE_PATTERN } from "./seo-index-policy.js";
+import { PUBLIC_STATIC_PATHS, indexKind, validProgrammaticPage, excludedHtml, excludedPageHtml, isPublicListingReference, NON_PUBLIC_LISTING_REFERENCE_PATTERN } from "./seo-index-policy.js";
 import { STATIC_SEO, breadcrumbSchema, homeSchema } from "./seo-static.js";
 import { reputationJsonLdBlock } from "./reputation-engine/seo.js";
 import { env } from "./env.js";
@@ -759,7 +759,7 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
   const baseUrl = baseUrlFrom(req);
   const path = req.path.replace(/\/+$/, "") || "/";
   const kind = indexKind(path, domainKey, req.originalUrl.split("?")[1] || "");
-  if (kind === "excluded") return excludedHtml(html);
+  if (kind === "excluded") return excludedPageHtml(html, path);
 
   // Meta transversales du domaine (toujours présentes)
   // + balises de vérification de propriété du site (Google, Bing, Yandex,

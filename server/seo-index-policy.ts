@@ -55,3 +55,23 @@ export function excludedHtml(html: string): string {
   return cleaned.includes("<!--SEO-->") ? cleaned.replace("<!--SEO-->", NOINDEX_META)
     : cleaned.replace(/<\/head>/i, NOINDEX_META + "</head>");
 }
+
+
+/** The public IA directory is a navigation aid, not the assistant landing page.
+ * Keep the destination accessible but give legacy search results truthful metadata.
+ * Do not derive metadata from query parameters or private routes. */
+export function excludedPageHtml(html: string, rawPath: string): string {
+  const path = rawPath.replace(/\/+$/, "") || "/";
+  if (path !== "/ia") return excludedHtml(html);
+  const title = "AL-HUDHUD·M — Outils et services IA MKA.P-MS";
+  const description = "Découvrez les parcours d’assistance IA, les offres d’abonnement et les outils disponibles selon votre accès.";
+  const clean = html
+    .replace(/<title>[\s\S]*?<\/title>/gi, "")
+    .replace(/<meta\s+name=["']description["'][^>]*>/gi, "")
+    .replace(/<meta\s+property=["']og:title["'][^>]*>/gi, "")
+    .replace(/<meta\s+property=["']og:description["'][^>]*>/gi, "")
+    .replace(/<meta\s+name=["']twitter:title["'][^>]*>/gi, "")
+    .replace(/<meta\s+name=["']twitter:description["'][^>]*>/gi, "");
+  const meta = `<title>${title}</title><meta name="description" content="${description}" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" /><meta name="twitter:title" content="${title}" /><meta name="twitter:description" content="${description}" />`;
+  return excludedHtml(clean.replace(/<\/head>/i, meta + "</head>"));
+}

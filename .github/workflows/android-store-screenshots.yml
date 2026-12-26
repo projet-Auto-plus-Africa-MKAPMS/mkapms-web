@@ -1,0 +1,165 @@
+name: Captures Android authentiques (recette Google Play)
+
+# Déclenchement manuel. Aucun envoi vers Google Play, aucune clé de publication.
+# Le contenu natif vient de l'artefact signé 10709 déjà vérifié ; Bundletool
+# crée des APK de recette temporairement signés avec une clé jetable locale.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - device: phone
+            width: 1080
+            height: 2160
+            density: 420
+          - device: tablet7
+            width: 1200
+            height: 1920
+            density: 320
+          - device: tablet10
+            width: 1600
+            height: 2560
+            density: 300
+    env:
+      ANDROID_SERIAL: emulator-5554
+      DEVICE: ${{ matrix.device }}
+      WIDTH: ${{ matrix.width }}
+      HEIGHT: ${{ matrix.height }}
+      DENSITY: ${{ matrix.density }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Vérifier les outils et tester les aides de capture
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/store-captures" "$RUNNER_TEMP/store-audit"
+          python3 -m venv "$RUNNER_TEMP/store-audit/venv"
+          "$RUNNER_TEMP/store-audit/venv/bin/pip" install 'Pillow==11.3.0'
+          "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/test-android-store-screens.py
+
+      - name: Télécharger les cinq AAB signés 10709 existants (lecture seule)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          audit="$RUNNER_TEMP/store-audit"
+          # Exact artefact du run 51935917733, preuve SHA archivée dans GitHub.
+          # Un artefact expiré doit être signalé, pas remplacé silencieusement.
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/17907308547/zip" > "$audit/10709.zip"
+          echo "ee63ec8003a43054ef76245a769252b4e22678d665f0e27dfbcf7604695fff3c  $audit/10709.zip" | sha256sum --check
+          mkdir -p "$audit/aabs" "$audit/apks"
+          unzip -q "$audit/10709.zip" -d "$audit/aabs"
+          (
+            cd "$audit/aabs"
+            sha256sum --check <<'HASHES'
+          db1da4e74db211b53c406e1b83f190a9141dbe4157b658d8bb9feebf7e2c63d9  com.mkapms.app.aab
+          5bf2aed3ba9b83aa654878933ce709a0f6cba115053da6c18d7614a638083472  com.mkapms.command.aab
+          8eb8b7521117bce32b25eb11214581675f26f7eb0ad5d0ba5bc69a716f065af0  com.mkapms.intelligence.aab
+          3c473d13b8f68542d1688910fbc2d63d4a448024e2e70825d2c8f29b11871860  com.mkapms.investor.aab
+          61dc19f5314bc330ab3795d5b8666e1830e2495de81b501c217dd4238b4db420  com.mkapms.pro.aab
+          HASHES
+          )
+      - name: Préparer les APK universels de recette à partir des bundles exacts
+        run: |
+          set -euo pipefail
+          audit="$RUNNER_TEMP/store-audit"
+          curl -fLsS --retry 3 "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" -o "$audit/bundletool.jar"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $audit/bundletool.jar" | sha256sum --check
+          # Identité de signature de recette volontairement jetable, PAS Play App Signing.
+          # Ne jamais envoyer ces APKs ni le trousseau comme artefacts, ni les distribuer.
+          keytool -genkeypair -alias recipe-only -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=Disposable emulator screenshot QA" -keystore "$audit/recipe-only.jks" \
+            -storepass fixtureaudit -keypass fixtureaudit -noprompt
+          for package in com.mkapms.app com.mkapms.pro com.mkapms.intelligence com.mkapms.investor com.mkapms.command; do
+            java -jar "$audit/bundletool.jar" validate --bundle="$audit/aabs/$package.aab"
+            java -jar "$audit/bundletool.jar" build-apks --bundle="$audit/aabs/$package.aab" \
+              --output="$audit/$package.apks" --mode=universal --ks="$audit/recipe-only.jks" \
+              --ks-key-alias=recipe-only --ks-pass=pass:fixtureaudit --key-pass=pass:fixtureaudit
+            unzip -p "$audit/$package.apks" universal.apk > "$audit/apks/$package.apk"
+          done
+          rm "$audit/recipe-only.jks" "$audit"/*.apks
+
+      - name: Installer SDK et système Android officiels
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -x "$sdk/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdk/cmdline-tools/latest/bin/avdmanager"
+          "$sdk/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "platforms;android-36" "build-tools;36.0.0" "system-images;android-35;google_apis;x86_64"
+          test -c /dev/kvm || { echo "::error::Pas de KVM sur ce runner"; exit 1; }
+          sudo chmod a+rw /dev/kvm
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "$sdk/emulator" >> "$GITHUB_PATH"
+          echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "MKA_AAPT2=$sdk/build-tools/36.0.0/aapt2" >> "$GITHUB_ENV"
+
+      - name: Créer un vrai écran Android virtuel et démarrer (sans compte Google)
+        run: |
+          set -euo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/store-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          printf 'no\n' | avdmanager create avd --name mka-store --package 'system-images;android-35;google_apis;x86_64' --path "$ANDROID_AVD_HOME/mka-store.avd" --force
+          # Configuration du matériel virtuel AVANT boot, jamais redimensionnement de capture.
+          python3 - "$ANDROID_AVD_HOME/mka-store.avd/config.ini" "$WIDTH" "$HEIGHT" "$DENSITY" <<'PY'
+          import sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          w,h,d=sys.argv[2:]
+          overrides={"hw.lcd.width":w,"hw.lcd.height":h,"hw.lcd.density":d,
+            "skin.name":f"{w}x{h}","skin.dynamic":"yes","showDeviceFrame":"no",
+            "hw.initialOrientation":"Portrait","hw.gpu.enabled":"yes"}
+          lines=[line for line in p.read_text().splitlines() if line.split("=",1)[0].strip() not in overrides]
+          p.write_text("\n".join(lines+[f"{k}={v}" for k,v in overrides.items()])+"\n")
+          PY
+          avdmanager list avd
+          nohup emulator -avd mka-store -port 5554 -no-window -no-audio -no-snapshot -wipe-data -gpu swiftshader_indirect -accel on > "$RUNNER_TEMP/store-audit/emulator.log" 2>&1 &
+          booted=0
+          for i in $(seq 1 120); do
+            if [ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = 1 ]; then booted=1; break; fi
+            sleep 3
+          done
+          test "$booted" = 1
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell wm size
+          adb shell wm density
+          adb shell getprop ro.kernel.qemu
+      - name: Capturer les vraies vues de l’application via ADB (réseau public uniquement)
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/capture-android-store-screens.py \
+            --serial "$ANDROID_SERIAL" --device "$DEVICE" --apks "$RUNNER_TEMP/store-audit/apks" \
+            --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10709-aab-qa-resigned
+
+      - name: Arrêter l'émulateur
+        if: always()
+        run: adb -s "$ANDROID_SERIAL" emu kill || true
+
+      - name: Captures natives et compte rendu uniquement (aucun APK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-native-screens-10709-${{ matrix.device }}
+          path: |
+            ${{ runner.temp }}/store-captures/**/*.png
+            ${{ runner.temp }}/store-captures/**/*.json
+          if-no-files-found: warn
+          retention-days: 14

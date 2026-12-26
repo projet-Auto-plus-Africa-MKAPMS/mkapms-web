@@ -32,8 +32,8 @@ function Jump({to,children,kind=""}:{to:string;children:ReactNode;kind?:string})
  const {follow}=useServiceNavigation("/b2b");
  return <a className={kind} href={to} onClick={e=>follow(e,to)}>{children}</a>
 }
-function Hero({id,label,title,desc,children}:{id:string;label:string;title:string;desc:string;children?:ReactNode}){
- return <section className="bpHero" style={{backgroundImage:"linear-gradient(90deg, #04172beb, #051a2ca1 48%, #00122318),url("+photos(id)+")"}}><div className="bpWrap"><small>{label}</small><h1>{title}</h1><p>{desc}</p>{children}</div></section>
+function Hero({id,label,title,desc,children,centered=false}:{id:string;label:string;title:string;desc:string;children?:ReactNode;centered?:boolean}){
+ return <section className={centered?"bpHero bpHeroCentered":"bpHero"} style={{backgroundImage:"linear-gradient(90deg, #04172beb, #051a2ca1 48%, #00122318),url("+photos(id)+")"}}><div className="bpWrap"><small>{label}</small><h1>{title}</h1><p>{desc}</p>{children}</div></section>
 }
 function FAQ({rows}:{rows:string[][]}){
  return <>{rows.map(([q,a])=><details key={q}><summary>{q}<Plus size={19}/></summary><p>{a}</p></details>)}</>
@@ -51,7 +51,7 @@ function Listings(){
 function Directory(){
  const {user}=useAuth();
  return <>
- <Hero id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>
+ <Hero centered id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>
  <section className="bpWrap" id="metiers"><small>Accès métiers</small><h2>Que souhaitez-vous faire ?</h2><p>Explorez chaque service avant de vous inscrire.</p>
  <div className="bpGrid">{entries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
  <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
@@ -117,7 +117,7 @@ function Transport(){
  <div className="bpEnd"><button className="bpGold" type="submit">Proposer mes services <ArrowRight/></button><Jump kind="bpLine" to={user?"/espace-transporteur":"/connexion?next=%2Fespace-transporteur"}>{user?"Mon espace transporteur":"Se connecter"}</Jump></div></form></>
 }
 function Partners(){
- return <><Hero id="partenaires" label="Partenaires" title="Rejoindre le réseau" desc="Présentez votre entreprise et les services que vous proposez."/>
+ return <><Hero centered id="partenaires" label="Partenaires" title="Rejoindre le réseau" desc="Présentez votre entreprise et les services que vous proposez."/>
  <section className="bpWrap"><h2>Votre activité</h2><div className="bpPartners">{[["garage","Garage","service-automobile"],["pieces","Pièces et fournitures","pieces-automobiles"],["controle","Contrôle technique","controle"],["depannage","Dépannage","depannage"]].map(([img,t,p])=><Jump key={p} to={partner+"?profil="+p}><img src={photos(img)} alt=""/><b>{t} ›</b></Jump>)}</div>
  <Jump kind="bpLine" to="/partenaires">Voir tous les métiers →</Jump></section>
  <section className="bpTint"><div className="bpWrap"><h2>Préparer votre dossier</h2><p>Les justificatifs dépendent du métier et du pays. Voici des exemples à préparer selon votre situation.</p>

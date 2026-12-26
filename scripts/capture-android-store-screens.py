@@ -1,0 +1,391 @@
+#!/usr/bin/env python3
+"""Real Android emulator capture. No browser frames, DOM injection, login or mutation.
+
+Only the hard-coded, read-only UI actions below are attempted. A shot is accepted
+only when the expected visible WebView text is found in the foreground package.
+Private screens remain unavailable without an authorized account. Login/gate shots
+are QA evidence, not automatically suitable for a Play listing.
+"""
+import argparse
+import hashlib
+import io
+import json
+import re
+import subprocess
+import sys
+import time
+import unicodedata
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from PIL import Image
+
+APPS = {
+    "grandpublic": "com.mkapms.app",
+    "pro": "com.mkapms.pro",
+    "intelligence": "com.mkapms.intelligence",
+    "investor": "com.mkapms.investor",
+    "command": "com.mkapms.command",
+}
+PROFILES = {
+    "phone": (1080, 2160, 420),
+    "tablet7": (1200, 1920, 320),
+    "tablet10": (1600, 2560, 300),
+}
+VERSION = 10709
+PLAY_APK_SHA = {
+    "com.mkapms.app": "024ede327d588b7fb72f1aaf4c87e132763f8efc6cafd74323fba0e97c193e1c",
+    "com.mkapms.pro": "e365ca215324f985ce00e03531727ee47834e8a885934e07ec5834b33bc18169",
+    "com.mkapms.intelligence": "2a2763f6fdac611724340a48c5efd5e4aeb9e83c81bc744a1c049a052d136f5e",
+    "com.mkapms.command": "2397ba3bd8bd14a865ecc0ad201964f0f7eb7455c2877a1bdda4a3b9b8276ea1",
+    "com.mkapms.investor": "16a43caf93a5b9c5fae650558fa7dd62e2c8f54152d80cc664e8f939bfd5a2e0",
+}
+# Exact verified signed Android App Bundle artifacts from run 51935917733.
+AAB_SHA = {
+    "com.mkapms.app": "db1da4e74db211b53c406e1b83f190a9141dbe4157b658d8bb9feebf7e2c63d9",
+    "com.mkapms.command": "5bf2aed3ba9b83aa654878933ce709a0f6cba115053da6c18d7614a638083472",
+    "com.mkapms.intelligence": "8eb8b7521117bce32b25eb11214581675f26f7eb0ad5d0ba5bc69a716f065af0",
+    "com.mkapms.investor": "3c473d13b8f68542d1688910fbc2d63d4a448024e2e70825d2c8f29b11871860",
+    "com.mkapms.pro": "61dc19f5314bc330ab3795d5b8666e1830e2495de81b501c217dd4238b4db420",
+}
+
+def norm(text):
+    return " ".join("".join(c for c in unicodedata.normalize("NFKD", text)
+                            if not unicodedata.combining(c)).casefold().split())
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def cmd(*args, timeout=30, binary=False):
+    p = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=timeout, check=True)
+    return p.stdout if binary else p.stdout.decode("utf-8", "replace").strip()
+
+def bounds(node, width, height):
+    m = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds", ""))
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    if not (x2 > x1 and y2 > y1 and 0 <= x1 < width and 0 <= y1 < height
+            and x2 <= width and y2 <= height):
+        return None
+    if node.get("visible-to-user") == "false" or node.get("enabled") == "false":
+        return None
+    return (x1, y1, x2, y2)
+
+def labels(node):
+    return [norm(node.get(a, "")) for a in ("text", "content-desc") if node.get(a)]
+
+def match_label(nodes, text, width, height, exact=False):
+    seek = norm(text)
+    found = []
+    for node in nodes:
+        box = bounds(node, width, height)
+        if box:
+            for label in labels(node):
+                if (exact and label == seek) or (not exact and seek in label):
+                    # Prefer exact UI names and explicit clickable nodes, not a long parent description.
+                    found.append((label != seek, node.get("clickable") != "true", len(label), box))
+    if not found:
+        return None
+    found.sort()
+    return found[0][-1]
+
+def rgb_screenshot(data, width, height, target):
+    """Only convert opaque PNG to RGB. No resize, cropping, frames or retouch."""
+    with Image.open(io.BytesIO(data)) as im:
+        im.load()
+        if im.format != "PNG" or im.size != (width, height):
+            raise RuntimeError(f"Screen size mismatch: {im.format} {im.size}")
+        if min(im.size) < 320 or max(im.size) > 3840 or max(im.size) > 2.3 * min(im.size):
+            raise RuntimeError("Image outside Play screenshot dimensions")
+        if "A" in im.getbands() and im.getchannel("A").getextrema() != (255, 255):
+            raise RuntimeError("Screenshot is not fully opaque")
+        rgb = im.convert("RGB")
+        # Never accept an empty or single-colour screenshot.
+        if all(lo == hi for lo, hi in rgb.getextrema()):
+            raise RuntimeError("Empty screenshot")
+        rgb.save(target, format="PNG", optimize=True)
+    if target.stat().st_size > 8 * 1024 * 1024:
+        target.unlink()
+        raise RuntimeError("Screenshot > 8 MiB; review without resizing")
+    with Image.open(target) as output:
+        if output.mode != "RGB" or output.size != (width, height):
+            raise RuntimeError("RGB verification failed")
+
+class Device:
+    def __init__(self, serial, profile, output, aapt2, apks, source, aabs=None):
+        self.serial, self.profile = serial, profile
+        self.width, self.height, self.density = PROFILES[profile]
+        self.output, self.aapt2, self.apks, self.source, self.aabs = output, aapt2, apks, source, aabs
+        self.metadata = {}
+        self.pkg = None
+        self.shots = []
+        self.failure = []
+        self.log = []
+    def adb(self, *args, timeout=30, binary=False):
+        return cmd("adb", "-s", self.serial, *args, timeout=timeout, binary=binary)
+    def shell(self, *args, timeout=30):
+        return self.adb("shell", *args, timeout=timeout)
+    def check_device(self):
+        if not self.serial.startswith("emulator-"):
+            raise RuntimeError("Only a dedicated Android emulator is allowed")
+        if self.shell("getprop", "ro.kernel.qemu") != "1":
+            raise RuntimeError("Native emulator not proven")
+        if self.shell("getprop", "sys.boot_completed") != "1":
+            raise RuntimeError("Emulator boot incomplete")
+        size = self.shell("wm", "size")
+        density = self.shell("wm", "density")
+        effective_size = re.findall(r"(?:Physical|Override) size:\s*(\d+)x(\d+)", size)
+        effective_density = re.findall(r"(?:Physical|Override) density:\s*(\d+)", density)
+        # Ensure actual physical virtual-device dimensions, not a resized web view.
+        if not effective_size or any(tuple(map(int, v)) != (self.width, self.height) for v in effective_size):
+            raise RuntimeError(f"Unexpected emulator display: {size}")
+        if not effective_density or any(int(v) != self.density for v in effective_density):
+            raise RuntimeError(f"Unexpected emulator density: {density}")
+        self.metadata = {
+            "profile": self.profile, "width": self.width, "height": self.height,
+            "density": self.density, "virtual_diagonal_inches": round(
+                (self.width ** 2 + self.height ** 2) ** .5 / self.density, 2),
+            "model": self.shell("getprop", "ro.product.model"),
+            "android_api": self.shell("getprop", "ro.build.version.sdk"),
+            "virtual_device": True,
+            "source": self.source,
+        }
+    def foreground(self):
+        lines = self.shell("dumpsys", "activity", "activities", timeout=15).splitlines()
+        resumed = [l.strip() for l in lines if "mResumedActivity:" in l or "topResumedActivity=" in l]
+        return any(re.search(rf"\b{re.escape(self.pkg)}/", l) for l in resumed)
+    def tree(self):
+        if not self.foreground():
+            raise RuntimeError(f"Expected foreground package {self.pkg}")
+        # A video may keep the UI busy; retry bounded native dumps, never inject a page.
+        err = None
+        for _ in range(3):
+            try:
+                self.shell("uiautomator", "dump", "--compressed", "/sdcard/mka-capture.xml", timeout=18)
+                data = self.adb("exec-out", "cat", "/sdcard/mka-capture.xml", timeout=8, binary=True)
+                root = ET.fromstring(data)
+                nodes = [n for n in root.iter("node") if n.get("package") == self.pkg]
+                if not nodes or not any("WebView" in n.get("class", "") for n in nodes):
+                    raise RuntimeError("No accessible in-app WebView")
+                return nodes
+            except (subprocess.SubprocessError, ET.ParseError, RuntimeError) as e:
+                err = e
+                time.sleep(1)
+        raise RuntimeError(f"UI hierarchy unavailable: {type(err).__name__}")
+    def wait_markers(self, expected, timeout=45):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            try:
+                nodes = self.tree()
+                if any(match_label(nodes, t, self.width, self.height) for t in
+                       ("Connexion indisponible", "ERR_INTERNET_DISCONNECTED", "ERR_NAME_NOT_RESOLVED",
+                        "ERR_CONNECTION", "Page Web non disponible", "L’univers est momentanément indisponible")):
+                    last = "Online screen unavailable"
+                else:
+                    for marker in expected:
+                        if match_label(nodes, marker, self.width, self.height):
+                            return nodes, marker
+                    last = "Expected visible text not yet found"
+            except RuntimeError as e:
+                last = str(e)
+            time.sleep(1)
+        raise RuntimeError(f"{last}; expected screen {expected!r}")
+    def tap(self, *texts, scroll=False):
+        # These labels are hard-coded navigation-only actions in the plans below.
+        for _ in range(4 if scroll else 2):
+            nodes = self.tree()
+            for text in texts:
+                point = match_label(nodes, text, self.width, self.height, exact=True)
+                if point:
+                    x1,y1,x2,y2 = point
+                    self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                    time.sleep(.8)
+                    return
+            if scroll:
+                self.scroll()
+            else:
+                time.sleep(.7)
+        raise RuntimeError(f"Visible UI navigation unavailable: {texts!r}")
+    def scroll(self):
+        self.shell("input", "swipe", str(self.width//2), str(int(self.height*.76)),
+                   str(self.width//2), str(int(self.height*.28)), "500")
+        time.sleep(.8)
+    def open_menu(self, label):
+        nodes = self.tree()
+        if not match_label(nodes, "Menu MKA.P-MS", self.width, self.height):
+            self.tap("Menu")
+            self.wait_markers(["Menu MKA.P-MS"], timeout=20)
+        self.tap(label, scroll=True)
+    def install(self, variant, apk):
+        self.pkg = APPS[variant]
+        apk_sha = sha(apk.read_bytes())
+        if self.source == "official-10709-play-signed" and apk_sha != PLAY_APK_SHA[self.pkg]:
+            raise RuntimeError("Not the exact verified Google Play-signed APK")
+        if self.source == "verified-10709-aab-qa-resigned":
+            if self.aabs is None or sha((self.aabs/f"{self.pkg}.aab").read_bytes()) != AAB_SHA[self.pkg]:
+                raise RuntimeError("Exact source AAB verification failed")
+        badging = cmd(self.aapt2, "dump", "badging", str(apk), timeout=30)
+        if not re.search(rf"package: name='{re.escape(self.pkg)}' versionCode='{VERSION}' versionName='1\.7\.9'", badging):
+            raise RuntimeError("APK identity/version mismatch")
+        if "sdkVersion:'24'" not in badging or "targetSdkVersion:'36'" not in badging:
+            raise RuntimeError("APK SDK bounds mismatch")
+        self.adb("install", "-r", str(apk), timeout=90)
+        package_info = self.shell("dumpsys", "package", self.pkg)
+        if f"versionCode={VERSION}" not in package_info:
+            raise RuntimeError("Installed package version mismatch")
+        # Only the dedicated, freshly created emulator. No owner account exists.
+        self.shell("pm", "clear", self.pkg)
+        self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        deadline = time.monotonic()+35
+        while time.monotonic()<deadline and not self.foreground():
+            time.sleep(1)
+        if not self.foreground():
+            raise RuntimeError("Actual native package did not launch")
+        self.metadata["apk_sha256"] = apk_sha
+        self.metadata["source_aab_sha256"] = AAB_SHA[self.pkg]
+        self.metadata["package_id"] = self.pkg
+        self.metadata["version_code"] = VERSION
+        self.metadata["version_name"] = "1.7.9"
+    def shot(self, directory, slug, markers, candidate=True):
+        if len(self.shots) >= 8:
+            raise RuntimeError("Play maximum eight screenshots")
+        _, marker = self.wait_markers(markers)
+        time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
+        _, marker = self.wait_markers([marker], timeout=15)
+        if not self.foreground():
+            raise RuntimeError("Wrong foreground package")
+        raw = self.adb("exec-out", "screencap", "-p", timeout=15, binary=True)
+        target = directory / f"{len(self.shots)+1:02d}-{slug}.png"
+        rgb_screenshot(raw, self.width, self.height, target)
+        digest = sha(target.read_bytes())
+        if digest in {s["sha256"] for s in self.shots}:
+            target.unlink()
+            raise RuntimeError("Duplicate screenshot")
+        self.shots.append({
+            "file": target.name, "screen": slug, "expected_visible_text": marker,
+            "sha256": digest, "raw_native_png_sha256": sha(raw),
+            "listing_candidate": candidate, "capture": "adb exec-out screencap -p",
+        })
+        print(f"{self.pkg} {self.profile} captured {target.name} (candidate={candidate})", flush=True)
+    def attempt(self, name, action):
+        try:
+            action()
+        except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+            self.failure.append({"screen": name, "reason": str(exc)[:300]})
+            print(f"{self.pkg} {self.profile} {name} NOT CAPTURED: {str(exc)[:300]}", flush=True)
+
+    def plan(self, variant, directory):
+        def shot(slug, markers, candidate=True):
+            self.shot(directory, slug, markers, candidate)
+        def menu_page(label, slug, markers, candidate=True):
+            self.open_menu(label)
+            shot(slug, markers, candidate)
+        if variant == "grandpublic":
+            self.attempt("accueil", lambda: shot("accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule"]))
+            self.attempt("achat", lambda: menu_page("Acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
+            self.attempt("location", lambda: menu_page("Louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
+            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
+        elif variant == "pro":
+            self.attempt("espace-pro-prive", lambda: shot("espace-pro-prive", ["Connectez-vous pour accéder à votre espace professionnel"], False))
+            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
+            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("services", lambda: menu_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial"]))
+            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+        elif variant == "intelligence":
+            self.attempt("espace-prive", lambda: shot("espace-prive", ["AL-HUDHUD·M garde vos conversations", "Connexion requise"], False))
+            def public():
+                self.tap("Ouvrir l'assistant public, sans connexion")
+                shot("assistant-public", ["Assistant MKA.P-MS", "Votre projet automobile, à chaque étape"])
+            self.attempt("assistant-public", public)
+            def discussion():
+                self.tap("Ouvrir la discussion")
+                shot("discussion-vierge", ["Écrivez votre question ici", "Votre question"])
+            self.attempt("discussion-vierge", discussion)
+            def pro_info():
+                # Return by actual close control; no message is ever sent.
+                self.tap("Réduire la discussion")
+                self.tap("Explorer Travail & activité professionnelle", "Travail & activité professionnelle", "Activité pro")
+                shot("activite-pro", ["Offres IA professionnelles", "Structurez et développez votre activité"])
+            self.attempt("activite-pro", pro_info)
+            if len(self.shots)<2:
+                self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+        elif variant == "investor":
+            self.attempt("espace-prive", lambda: shot("espace-prive", ["Connectez-vous pour accéder à votre espace Investisseur"], False))
+            def explore():
+                self.tap("Découvrir comment le devenir")
+                shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"])
+            self.attempt("portail-investisseur", explore)
+            def scroll_to(slug, marker):
+                for _ in range(6):
+                    try:
+                        nodes=self.tree()
+                        if match_label(nodes, marker, self.width, self.height):
+                            shot(slug, [marker]); return
+                    except RuntimeError:
+                        pass
+                    self.scroll()
+                raise RuntimeError("Public section not reached")
+            self.attempt("modele-economique", lambda: scroll_to("modele-economique", "Un droit économique défini, jamais une part de MKA.P-MS"))
+            self.attempt("univers-investisseur", lambda: scroll_to("univers-investisseur", "Explorez les univers d’activité"))
+            self.attempt("parcours-investisseur", lambda: scroll_to("parcours-investisseur", "De la candidature au dossier contractuel"))
+        elif variant == "command":
+            self.attempt("acces-reserve", lambda: shot("acces-reserve", ["Accès réservé au back-office"], False))
+            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            # No real staff/demo credentials and no fabricated dashboards. These
+            # two screens are QA proof only; listing-specific evidence remains blocked.
+        else:
+            raise RuntimeError("Unknown variant")
+
+    def capture_all(self):
+        self.check_device()
+        final = []
+        device_meta = dict(self.metadata)
+        for variant, pkg in APPS.items():
+            self.metadata = dict(device_meta)
+            directory = self.output / variant / self.profile
+            directory.mkdir(parents=True, exist_ok=True)
+            self.shots, self.failure = [], []
+            try:
+                self.install(variant, self.apks / f"{pkg}.apk")
+                self.plan(variant, directory)
+            except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                self.failure.append({"screen": "package", "reason": str(exc)[:300]})
+            finally:
+                # The output must never contain APKs, keys or user data.
+                self.adb("shell", "am", "force-stop", pkg)
+            candidates = sum(x["listing_candidate"] for x in self.shots)
+            data = {**self.metadata, "variant": variant, "screens": list(self.shots),
+                    "failures": list(self.failure), "capture_count": len(self.shots),
+                    "listing_candidates": candidates,
+                    "private_screens_blocked": variant in ("pro","intelligence","investor","command"),
+                    "status": "captured" if len(self.shots)>=2 else "incomplete",
+                    "publication_status": "manual-review-required"}
+            # Ensure no stale metadata from a failed previous variant.
+            data["package_id"] = pkg
+            (directory/"capture.json").write_text(json.dumps(data, ensure_ascii=False, indent=2))
+            final.append(data)
+        (self.output/f"summary-{self.profile}.json").write_text(json.dumps(final, ensure_ascii=False, indent=2))
+        for d in final:
+            print(f"{d['variant']}/{self.profile}: {d['capture_count']} native shots; {d['listing_candidates']} candidate(s); {d['status']}")
+        return all(d["capture_count"] >= 2 for d in final)
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serial", default="emulator-5554")
+    parser.add_argument("--device", required=True, choices=PROFILES)
+    parser.add_argument("--apks", required=True, type=Path)
+    parser.add_argument("--aapt2", required=True)
+    parser.add_argument("--aabs", type=Path)
+    parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--source", required=True, choices=("verified-10709-aab-qa-resigned", "official-10709-play-signed"))
+    args=parser.parse_args()
+    if args.source=="verified-10709-aab-qa-resigned" and args.aabs is None:
+        parser.error("--aabs is required to verify the exact original bundle source")
+    args.out.mkdir(parents=True, exist_ok=True)
+    return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all() else 1
+
+if __name__ == "__main__":
+    sys.exit(main())

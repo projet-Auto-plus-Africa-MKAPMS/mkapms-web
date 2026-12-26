@@ -125,6 +125,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-seller-shortcuts-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-alert-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-pro-hero-centering-browser.mjs
           node scripts/test-encheres-portal-browser.mjs
           node scripts/test-auction-service-authorization.mjs
           node scripts/test-order-portal-browser.mjs
@@ -143,6 +144,8 @@ jobs:
           ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-journal-pdf-browser.mjs )
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-contact-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-metiers-browser.mjs
+          node --import tsx --test client/src/lib/iaDirectory.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-directory-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
           node --import tsx --test shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
