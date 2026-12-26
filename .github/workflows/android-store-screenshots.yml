@@ -5,6 +5,9 @@ name: Captures Android authentiques (recette Google Play)
 # crée des APK de recette temporairement signés avec une clé jetable locale.
 on:
   workflow_dispatch:
+  push:
+    branches: [qa/android-store-screenshots-10709-20261226]
+    paths: ['.github/workflows/android-store-screenshots.yml']
 
 permissions:
   contents: read
