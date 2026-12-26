@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { Link,useSearchParams,useNavigate } from "react-router-dom";
 import { BellPlus, Search, MapPin, Car, Bike, Truck, Bus, HardHat, Caravan, ChevronRight, ShieldCheck, FileSearch, Calculator, HelpCircle, ArrowRight } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -22,6 +22,22 @@ const GROUPS=[
 const CATEGORY_PHOTOS:Record<string,string>={
  citadine:"citadine.jpg",berline:"berline.jpg",break:"break.jpg",cabriolet:"cabriolet.jpg",suv:"suv.jpg","suv / crossover":"suv.jpg",moto:"cover_moto.jpg",scooter:"cover_moto.jpg","scooter 125":"cover_moto.jpg","roadster / naked":"moto_roadster.jpg",sportive:"moto_sportive.jpg","trail / adventure":"moto_trail.jpg","custom / cruiser":"moto_custom.jpg","touring / gt":"moto_touring.jpg",quad:"cover_moto.jpg",utilitaire:"util_petit_fourgon.jpg",fourgon:"util_grand_fourgon.jpg","pick-up":"util_pickup.jpg",camion:"cover_camions.jpg",minibus:"loc_cover_minibus.jpg",engin:"engin_pelleteuse.jpg",machine:"engin_pelleteuse.jpg",tracteur:"engin_tracteur.jpg",pelleteuse:"engin_pelleteuse.jpg",grue:"engin_grue.jpg",chariot:"engin_chariot.jpg",nacelle:"engin_nacelle.jpg"
 };
+const SELLER_SHORTCUTS = [
+  {label:"Citadines",category:"citadine",photo:"citadine.jpg"},
+  {label:"Berlines",category:"berline",photo:"berline.jpg"},
+  {label:"SUV",category:"suv",photo:"suv.jpg"},
+  {label:"Crossovers",category:"suv / crossover",photo:"suv.jpg"},
+  {label:"4x4",category:"4x4",photo:"suv.jpg"},
+  {label:"Breaks",category:"break",photo:"break.jpg"},
+  {label:"Cabriolets",category:"cabriolet",photo:"cabriolet.jpg"},
+  {label:"Coupés",category:"coupé",photo:"cover_particulier.jpg"},
+  {label:"Utilitaires",category:"utilitaire",photo:"util_petit_fourgon.jpg"},
+  {label:"Monospaces",category:"monospace",photo:"cover_particulier.jpg"},
+  {label:"Pick-up",category:"pick-up",photo:"util_pickup.jpg"},
+  {label:"Hybrides",energy:["hybride","hybride_rechargeable"],photo:"cat_hybride.jpg"},
+  {label:"Électriques",energy:["electrique"],photo:"cat_electrique.jpg"},
+  {label:"7 places",places:7,photo:"loc_cover_minibus.jpg"},
+] as const;
 const FIELD="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-2.5 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700";
 const PAGE=24;
 type Seller=typeof VENDEURS[number]["value"];
@@ -100,9 +116,18 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const [draft,setDraft]=useState({q,seller,categorie:categorie||"",group:group||"",pays,ville,postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)});
  useEffect(()=>setDraft({q,seller,categorie:categorie||"",group:group||"",pays,ville,postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)}),[q,seller,categorie,group,pays,ville,postal,prixMax,deviseBudget]);
  const [advanced,setAdvanced]=useState(false);
+ const scrollResultsOnClick=useRef(false);
  const [saved,setSaved]=useState(false);
  const saveSearch=trpc.searches.create.useMutation({onSuccess:()=>setSaved(true)});
   const texteURL = params.toString();
+  useEffect(()=>{
+    // Seulement un raccourci explicitement activé : pas de scroll au chargement,
+    // au retour, au changement de zone ou pendant une simple frappe.
+    if(!scrollResultsOnClick.current)return;
+    scrollResultsOnClick.current=false;
+    const frame=requestAnimationFrame(()=>document.getElementById("achat-results")?.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"}));
+    return()=>cancelAnimationFrame(frame);
+  },[texteURL]);
   const criteresURL = useMemo(() => {
     const p = new URLSearchParams(texteURL);
     const nombre = (cle: string) => (validNumber(p.get(cle)));
@@ -157,7 +182,35 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
    const fields={q:draft.q.trim(),categorieAnnonce:draft.seller,groupe:groupOverride!==undefined?groupOverride:draft.group,categorie:categoryOverride!==undefined?categoryOverride:groupOverride!==undefined?"":draft.categorie,pays:draft.pays||"monde",ville:draft.ville.trim(),villeExacte:draft.ville.trim()?"1":"",codePostal:draft.postal.trim(),prixMax:draft.prixMax,devise:draft.devise};
    Object.entries(fields).forEach(([k,v])=>{if(v||((k==="groupe"&&scope.group)||(k==="categorieAnnonce"&&scope.seller)))next.set(k,v);else next.delete(k);});
    advancedKeys.forEach(k=>{if(advancedDraft[k])next.set(k,advancedDraft[k]);else if(advanced)next.delete(k);});
+   if(advancedDraft.carburant){next.delete("carburants");next.delete("energie");}
    next.delete("zone");next.delete("vendeurType");next.delete("page");if(groupOverride!==undefined||draft.group)next.delete("famille");next.set("resultats","1");setSaved(false);if((scope.group&&fields.groupe!==scope.group)||(scope.seller&&fields.categorieAnnonce!==scope.seller)){if(scope.etat&&!next.has("etat"))next.set("etat",scope.etat);navigate(`/acheter?${next.toString()}`);}else setParams(next);
+ }
+ function sellerShortcut(shortcut:typeof SELLER_SHORTCUTS[number]){
+   const next=new URLSearchParams(params);
+   next.set("resultats","1");next.delete("page");
+   if("category" in shortcut){
+     next.delete("groupe");next.delete("famille");
+     // Le clic sur une tuile active retire uniquement ce critère.
+     if(categorie===shortcut.category)next.delete("categorie");
+     else next.set("categorie",shortcut.category);
+   }else if("energy" in shortcut){
+     const active=shortcutActive(shortcut);
+     next.delete("energie");next.delete("carburant");next.delete("carburants");
+     if(!active){
+       if(shortcut.energy.length===1)next.set("carburant",shortcut.energy[0]);
+       else next.set("carburants",shortcut.energy.join(","));
+     }
+   }else if("places" in shortcut){
+     if(criteresURL.places===shortcut.places)next.delete("places");
+     else next.set("places",String(shortcut.places));
+   }
+   scrollResultsOnClick.current=true;
+   setSaved(false);setParams(next);
+ }
+ function shortcutActive(shortcut:typeof SELLER_SHORTCUTS[number]){
+   if("category" in shortcut)return categorie===shortcut.category;
+   if("energy" in shortcut){const actual=criteresURL.carburants?.length?criteresURL.carburants:(criteresURL.carburant?[criteresURL.carburant]:[]);return actual.length===shortcut.energy.length&&shortcut.energy.every(e=>actual.includes(e));}
+   return criteresURL.places===shortcut.places;
  }
  function reset(){const next=new URLSearchParams({resultats:"1",pays:pays||"monde"});if(scope.group)next.set("groupe",scope.group);if(scope.seller)next.set("categorieAnnonce",scope.seller);if(typeURL==="location")next.set("type","location");setSaved(false);setParams(next);}
  function remove(key:string){const next=new URLSearchParams(params);next.delete(key);next.delete("page");setParams(next);setSaved(false);}
@@ -176,6 +229,14 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
      <button type="button" onClick={()=>apply("")} aria-pressed={!group} className="min-w-0 flex items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-xs font-bold">Tous les types</button></div>
    </section>
    {group && (achatGroupCategories(group)?.length??0)>1 && <section className="mt-3" aria-label="Catégories de cette famille"><h2 className="mb-2 text-sm font-bold text-slate-900">Explorer les catégories</h2><div className="flex gap-2 overflow-x-auto pb-2 snap-x">{(achatGroupCategories(group)??[]).map(c=><button type="button" aria-pressed={categorie===c} onClick={()=>apply(group,c)} key={c} className={`w-[116px] shrink-0 snap-start overflow-hidden rounded-lg border bg-white text-left ${categorie===c?"border-blue-700 ring-1 ring-blue-700":"border-slate-200"}`}>{CATEGORY_PHOTOS[c]?<img loading="lazy" src={"/categories/"+CATEGORY_PHOTOS[c]} alt="" className="h-14 w-full object-cover"/>:<div className="grid h-14 place-items-center bg-slate-100"><Car size={23} className="text-slate-600"/></div>}<span className="block p-2 text-xs font-bold leading-4 text-slate-800">{labelCat(c)}</span></button>)}</div></section>}
+   {!!scope.seller && <section className="mt-3" aria-label="Raccourcis catégories et énergies" data-testid="seller-quick-filters">
+      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-bold text-slate-900">Catégories et énergies</h2><span className="text-[11px] text-slate-600">Choisir un filtre</span></div>
+      <div className="relative flex gap-2 overflow-x-auto pb-2 snap-x" aria-label="Raccourcis de recherche">
+       {SELLER_SHORTCUTS.map(shortcut=><button type="button" aria-pressed={shortcutActive(shortcut)} onClick={()=>sellerShortcut(shortcut)} key={shortcut.label} className={`w-[104px] md:w-[116px] shrink-0 snap-start overflow-hidden rounded-lg border bg-white text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-700 ${shortcutActive(shortcut)?"border-blue-700 ring-1 ring-blue-700":"border-slate-200"}`}>
+         <img src={"/categories/"+shortcut.photo} alt="" className="h-12 w-full object-cover md:h-14" loading="lazy"/><span className="block p-2 text-xs font-bold leading-4 text-slate-800">{shortcut.label}</span>
+       </button>)}
+      </div>
+   </section>}
    <form onSubmit={e=>{e.preventDefault();apply();}} className="mt-3 rounded-xl border border-slate-200 bg-white p-3 md:p-4">
      <h2 className="text-sm font-bold text-slate-900">Rechercher un véhicule</h2>
      <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
@@ -205,6 +266,7 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
      {total>PAGE&&<nav aria-label="Pagination du catalogue" className="mt-4 flex items-center justify-center gap-3"><button type="button" disabled={page<=1} onClick={()=>goPage(page-1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold disabled:opacity-40">Précédent</button><span className="text-xs">{page} / {Math.ceil(total/PAGE)}</span><button type="button" disabled={page*PAGE>=total} onClick={()=>goPage(page+1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold disabled:opacity-40">Suivant</button></nav>}</>:<div role="status" className="mt-3 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_2fr]"><img src="/seller/capture.webp" alt="Illustration de préparation d'une annonce, aucun véhicule à vendre représenté" className="h-28 w-full rounded-lg object-cover"/><div><h3 className="font-bold text-slate-900">Aucun véhicule ne correspond à votre recherche.</h3><p className="mt-1 text-xs leading-5 text-slate-600">Modifiez vos critères ou choisissez une autre destination. Aucun véhicule d'exemple n’est ajouté aux résultats.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={reset} className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">Élargir ma recherche</button><Link to="/vendre" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Déposer une annonce</Link></div></div></div>}
    </section></>}
    {scope.promotions&&<section className="mt-3 rounded-xl border border-slate-200 bg-white p-4"><h2 className="text-base font-bold">Offres promotionnelles vérifiées</h2><p className="mt-2 text-sm leading-5 text-slate-600">Aucune offre promotionnelle automobile vérifiée n’est proposée ici actuellement. Consultez le catalogue publié pour voir les prix déclarés sans remise inventée.</p><Link to="/acheter?resultats=1" className="mt-3 inline-flex rounded-lg bg-blue-900 px-4 py-2.5 text-sm font-bold text-white">Consulter le catalogue <ChevronRight size={16}/></Link></section>}
+   {group==="engins"&&<div className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600">Vous ne trouvez pas votre catégorie de matériel ? <Link to="/aide?topic=achat&motif=question#contact" className="font-bold text-blue-800 underline">Signaler une catégorie au centre d’aide</Link>.</div>}
    {guide&&<AchatGuide group={group}/>}
  </div>;
 }

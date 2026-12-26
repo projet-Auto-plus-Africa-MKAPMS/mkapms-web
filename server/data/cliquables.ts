@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3002;
+export const CLIQUABLES_TOTAL = 3011;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -97,7 +97,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/lib/boutonMoteur.tsx", total: 5, moteur: 1, liens: 0, boutonsLocaux: 2, sansAction: 2, zones: 0 },
   { fichier: "client/src/pages/Abonnements.tsx", total: 11, moteur: 0, liens: 7, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AccesPDG.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Acheter.tsx", total: 18, moteur: 0, liens: 7, boutonsLocaux: 10, sansAction: 1, zones: 0 },
+  { fichier: "client/src/pages/Acheter.tsx", total: 19, moteur: 0, liens: 8, boutonsLocaux: 10, sansAction: 1, zones: 0 },
   { fichier: "client/src/pages/Admin.tsx", total: 115, moteur: 0, liens: 30, boutonsLocaux: 80, sansAction: 0, zones: 5 },
   { fichier: "client/src/pages/Aide.tsx", total: 14, moteur: 0, liens: 5, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AssistanceSinistre.tsx", total: 4, moteur: 0, liens: 2, boutonsLocaux: 2, sansAction: 0, zones: 0 },
@@ -158,10 +158,10 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/CompletionCenter.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Comptabilite.tsx", total: 7, moteur: 0, liens: 4, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/Alertes.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/comptabilite/CentrePilotage.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/comptabilite/CentrePilotage.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/ComptaAnalytique.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/InvestissementAdmin.tsx", total: 12, moteur: 0, liens: 0, boutonsLocaux: 11, sansAction: 0, zones: 1 },
-  { fichier: "client/src/pages/comptabilite/OperationsCompta.tsx", total: 8, moteur: 0, liens: 6, boutonsLocaux: 2, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/comptabilite/OperationsCompta.tsx", total: 10, moteur: 0, liens: 6, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/TVA.tsx", total: 4, moteur: 0, liens: 4, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/comptabilite/WalletAdmin.tsx", total: 10, moteur: 0, liens: 1, boutonsLocaux: 8, sansAction: 1, zones: 0 },
   { fichier: "client/src/pages/Comptables.tsx", total: 11, moteur: 0, liens: 8, boutonsLocaux: 3, sansAction: 0, zones: 0 },
@@ -680,7 +680,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/utilisateurs/MesVehicules.tsx", total: 4, moteur: 0, liens: 3, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/utilisateurs/ObjectifUtilisateur.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/utilisateurs/PortefeuilleIA.tsx", total: 4, moteur: 0, liens: 2, boutonsLocaux: 2, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx", total: 9, moteur: 0, liens: 3, boutonsLocaux: 6, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx", total: 13, moteur: 0, liens: 3, boutonsLocaux: 10, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/utilisateurs/TableauBordPerso.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Validation.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 1, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailClient.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -755,7 +755,7 @@ export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [
   { fichier: "client/src/pages/Abonnements.tsx", ligne: 109, genre: "lien", libelle: "/contact?sujet=Conseil%20abonnement", motif: "destination_inconnue" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 84, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 91, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
-  { fichier: "client/src/pages/Acheter.tsx", ligne: 205, genre: "bouton", libelle: "=total} onClick= className=\"rounded-lg border border-slate-3", motif: "sans_action" },
+  { fichier: "client/src/pages/Acheter.tsx", ligne: 266, genre: "bouton", libelle: "=total} onClick= className=\"rounded-lg border border-slate-3", motif: "sans_action" },
   { fichier: "client/src/pages/comptabilite/WalletAdmin.tsx", ligne: 44, genre: "bouton", libelle: "=(wallets.data?.total??0)} className=\"rounded-lg border bg-w", motif: "sans_action" },
   { fichier: "client/src/pages/finance/LOAFinance.tsx", ligne: 13, genre: "bouton", libelle: "Simulation indisponible", motif: "sans_action" },
   { fichier: "client/src/pages/garage/PreparationVenteVO.tsx", ligne: 16, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },

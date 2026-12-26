@@ -163,6 +163,18 @@ async function main() {
   verif("4f. businessStats identifie l'acheteur par son vrai nom de compte (jamais un nom inventé)", ligneAcheteur?.nom === "Acheteur Test Auction Engine");
   verif("4g. businessStats totalise le vrai montant remporté par cet acheteur", ligneAcheteur?.montantTotal === 5500);
 
+  // Registre international : adjudication GNF séparée des montants EUR.
+  const lotGNF = await auction.createAuction({sellerId:SELLER_ID,audience:"professionnel",title:"Lot fixture GNF",countryCode:"GN",currency:"GNF",startPrice:5000000,increment:100000,startsAt:ilYA1h,endsAt:dans1h,category:"stock"});
+  idsAuctions.push(lotGNF.id);
+  await auction.publishAuction(lotGNF.id,SELLER_ID);
+  await auction.placeBid({auctionId:lotGNF.id,bidderId:idAcheteur,amount:5500000});
+  await db.update(auctions).set({endsAt:new Date(Date.now()-1000)}).where(eq(auctions.id,lotGNF.id));
+  await auction.closeAuction(lotGNF.id);
+  const international=await auction.auctionBusinessStats();
+  const gn=international.parDevise.find(row=>row.currency==="GNF");
+  verif("4h. montant GNF isolé dans sa devise et acheteur réel",!!gn?.meilleursAcheteurs.some(row=>row.acheteurId===idAcheteur&&row.montantTotal===5500000));
+  verif("4i. montant GNF jamais agrégé dans le legacy EUR",international.revenus===stats.revenus&&international.meilleursAcheteurs.find(row=>row.acheteurId===idAcheteur)?.montantTotal===5500);
+
   // ── 5. Exposition du router ─────────────────────────────────────────────
   const procs = (appRouter as unknown as { _def?: { procedures?: Record<string, unknown> } })._def?.procedures ?? {};
   const keys = Object.keys(procs);

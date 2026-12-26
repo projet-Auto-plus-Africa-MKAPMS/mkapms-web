@@ -505,6 +505,8 @@ export interface AuctionBusinessStats {
   prixMoyen: number;
   revenus: number;
   meilleursAcheteurs: Array<{ acheteurId: number; nom: string; lots: number; montantTotal: number }>;
+  /** Monetary fields above are legacy EUR-only; the current dashboard uses these currency-separated aggregates. */
+  parDevise: Array<{currency:string;lots:number;prixMoyen:number;montantAdjuge:number;meilleursAcheteurs:Array<{acheteurId:number;nom:string;lots:number;montantTotal:number}>}>;
 }
 
 /**
@@ -520,39 +522,20 @@ export async function auctionBusinessStats(): Promise<AuctionBusinessStats> {
     .from(auctions)
     .where(eq(auctions.status, "en_cours"));
 
-  const [vendusRow] = await db
-    .select({
-      n: sql<number>`count(*)::int`,
-      prixMoyen: sql<string>`coalesce(avg(${auctions.winningAmount}::numeric), 0)`,
-      revenus: sql<string>`coalesce(sum(${auctions.winningAmount}::numeric), 0)`,
-    })
-    .from(auctions)
-    .where(eq(auctions.status, "adjugee"));
-
-  const topRows = await db
-    .select({
-      acheteurId: auctions.winnerId,
-      nom: users.name,
-      lots: sql<number>`count(*)::int`,
-      montantTotal: sql<string>`coalesce(sum(${auctions.winningAmount}::numeric), 0)`,
-    })
-    .from(auctions)
-    .innerJoin(users, eq(users.id, auctions.winnerId))
-    .where(eq(auctions.status, "adjugee"))
-    .groupBy(auctions.winnerId, users.name)
-    .orderBy(desc(sql`sum(${auctions.winningAmount}::numeric)`))
-    .limit(5);
-
-  return {
-    enCours: Number(enCoursRow?.n ?? 0),
-    vendus: Number(vendusRow?.n ?? 0),
-    prixMoyen: Number(vendusRow?.prixMoyen ?? 0),
-    revenus: Number(vendusRow?.revenus ?? 0),
-    meilleursAcheteurs: topRows.map((r) => ({
-      acheteurId: r.acheteurId as number,
-      nom: r.nom,
-      lots: Number(r.lots),
-      montantTotal: Number(r.montantTotal),
-    })),
-  };
+  const currencyRows = await db.select({
+      currency:auctions.currency,
+      n:sql<number>`count(*)::int`,
+      prixMoyen:sql<string>`coalesce(avg(${auctions.winningAmount}::numeric), 0)`,
+      montantAdjuge:sql<string>`coalesce(sum(${auctions.winningAmount}::numeric), 0)`,
+    }).from(auctions).where(eq(auctions.status,"adjugee")).groupBy(auctions.currency);
+  const parDevise=await Promise.all(currencyRows.map(async row=>{
+    const topRows=await db.select({
+      acheteurId:auctions.winnerId,nom:users.name,lots:sql<number>`count(*)::int`,montantTotal:sql<string>`coalesce(sum(${auctions.winningAmount}::numeric), 0)`,
+    }).from(auctions).innerJoin(users,eq(users.id,auctions.winnerId)).where(and(eq(auctions.status,"adjugee"),eq(auctions.currency,row.currency)))
+      .groupBy(auctions.winnerId,users.name).orderBy(desc(sql`sum(${auctions.winningAmount}::numeric)`)).limit(5);
+    return {currency:row.currency,lots:Number(row.n),prixMoyen:Number(row.prixMoyen),montantAdjuge:Number(row.montantAdjuge),meilleursAcheteurs:topRows.map(r=>({acheteurId:r.acheteurId as number,nom:r.nom,lots:Number(r.lots),montantTotal:Number(r.montantTotal)}))};
+  }));
+  const eur=parDevise.find(row=>row.currency==="EUR");
+  return {enCours:Number(enCoursRow?.n??0),vendus:parDevise.reduce((total,row)=>total+row.lots,0),
+    prixMoyen:eur?.prixMoyen??0,revenus:eur?.montantAdjuge??0,meilleursAcheteurs:eur?.meilleursAcheteurs??[],parDevise};
 }

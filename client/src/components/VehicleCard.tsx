@@ -14,6 +14,7 @@ export interface VehicleCardData {
   annee?: number | null;
   kilometrage?: number | null;
   carburant?: string | null;
+  boite?: string | null;
   puissanceCv?: number | null;
   prix: string | number;
   prixJour?: string | number | null;
@@ -185,7 +186,7 @@ export function CatalogueVehicleCard({v}:{v:VehicleCardData & { pays?:string|nul
       <h3 className="mt-1 text-sm font-bold leading-5 text-slate-900 line-clamp-2 min-h-10">{v.titre}</h3>
       <p className="mt-1 text-xs leading-4 text-slate-600 line-clamp-2">{v.version || [v.marque,v.modele].filter(Boolean).join(" ")}</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-[11px] leading-4 text-slate-600">
-        {v.annee&&<span>{v.annee}</span>}{v.kilometrage!=null&&<span>{Number(v.kilometrage).toLocaleString("fr-FR")} km</span>}{v.carburant&&<span>{v.carburant}</span>}
+        {v.annee&&<span>{v.annee}</span>}{v.kilometrage!=null&&<span>{Number(v.kilometrage).toLocaleString("fr-FR")} km</span>}{v.carburant&&<span>{v.carburant}</span>}{v.boite&&<span>{v.boite==="manuelle"?"Manuelle":v.boite==="automatique"?"Automatique":v.boite==="semi_automatique"?"Semi-automatique":v.boite}</span>}
       </div>
       <p className="mt-2 font-extrabold text-sm md:text-base break-words text-slate-900">{priceValid?prixAffiche()+(v.type==="location"?"/jour":""):"Prix sur demande"}</p>
       {(v.ville||v.pays)&&<p className="mt-1 flex items-start gap-1 text-xs leading-4 text-slate-600"><MapPin size={12} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{[v.ville,v.pays].filter(Boolean).join(" · ")}</span></p>}

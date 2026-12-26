@@ -1,9 +1,12 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
+import {useAuth} from "../lib/auth";
+import {isDirection} from "@shared/roles";
+import {useScopedRead} from "../lib/useScopedRead";
 import { FileText, ChevronLeft, ChevronRight, Printer, ShieldCheck } from "lucide-react";
 import DocumentFileActions from "../components/DocumentFileActions";
-import { imprimerFeuille } from "../lib/documents";
+import { imprimerFeuille, telechargerCSV } from "../lib/documents";
 import { useReportNavigation } from "../lib/redirect";
 
 const TYPE_LABELS: Record<string, string> = {
@@ -19,6 +22,7 @@ const STATUS_LABELS: Record<string,string> = {
 const TABS = [
   ["dashboard","Synthèse"], ["ecritures","Écritures"], ["rapports","Rapports"], ["rapprochements","Rapprochements"],
 ] as const;
+const exportText=(v:string|null|undefined)=>v&&/^[=+@\-\t\r]/.test(v)?"'"+v:v??"";
 const montant=(v:unknown)=>v == null ? "—" : Number(v).toLocaleString("fr-FR");
 const date=(v:unknown)=>v ? new Date(String(v)).toLocaleDateString("fr-FR"):"—";
 const isPositiveInt=(raw:string|null)=>raw && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) && Number(raw)>0 ? Number(raw):undefined;
@@ -68,10 +72,14 @@ function Ecritures(){
   const type=params.get("type");
   const statut=params.get("statut");
   const sens=params.get("sens");
-  const q=trpc.comptabilite.ecritures.useQuery({id,type:type&&Object.hasOwn(TYPE_LABELS,type)?type:undefined,statut:statut&&Object.hasOwn(STATUS_LABELS,statut)?statut:undefined,sens:sens==="debit"||sens==="credit"?sens:undefined});
+  const {user}=useAuth();const utils=trpc.useUtils();
+  const filter={id,type:type&&Object.hasOwn(TYPE_LABELS,type)?type:undefined,statut:statut&&Object.hasOwn(STATUS_LABELS,statut)?statut:undefined,sens:sens==="debit"||sens==="credit"?sens as "debit"|"credit":undefined};
+  const q=useScopedRead(isDirection(user?.role),JSON.stringify(filter),signal=>utils.client.comptabilite.ecritures.query(filter,{signal}));
+  const [exportMessage,setExportMessage]=useState("");
   const [opened,setOpened]=useState<number|null>(id??null);
   return <section className="space-y-3">
     <div className="flex items-center justify-between gap-2"><h2 className="font-black">Journal des écritures</h2>{(id||type||statut||sens)&&<button onClick={()=>{setOpened(null);setParams({tab:"ecritures"});}} className="text-xs font-bold text-sky-800 underline">Effacer les filtres</button>}</div>
+    <button type="button" disabled={!q.data?.length} className="rounded-lg bg-white border px-3 py-2 text-sm font-bold text-sky-800 disabled:opacity-50" onClick={()=>{const cols=[{cle:"reference",titre:"Référence"},{cle:"date",titre:"Date"},{cle:"libelle",titre:"Libellé"},{cle:"type",titre:"Type"},{cle:"statut",titre:"Statut"},{cle:"sens",titre:"Sens"},{cle:"ht",titre:"Montant HT"},{cle:"tva",titre:"TVA enregistrée"},{cle:"ttc",titre:"Montant TTC"}];const result=telechargerCSV("journal-comptable-selection",cols,(q.data??[]).map(e=>({reference:exportText(e.reference??String(e.id)),date:date(e.dateEcriture),libelle:exportText(e.label),type:e.type,statut:e.statut,sens:e.sens,ht:e.montantHT,tva:e.tvaMontant,ttc:e.montantTTC})));setExportMessage(result.ok?"Sélection exportée.":"Export indisponible.");}}>Exporter les écritures affichées (CSV)</button>{exportMessage&&<p role="status" className="text-sm">{exportMessage}</p>}
     {(id||type||statut||sens)&&<p className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900">Filtres : {[id?`Écriture #${id}`:null,type?TYPE_LABELS[type]:null,statut?STATUS_LABELS[statut]:null,sens==="debit"?"Débit":sens==="credit"?"Crédit":null].filter(Boolean).join(" · ")}</p>}
     {q.isLoading?<p role="status">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:!q.data?.length?<p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucune écriture enregistrée pour ces critères.</p>:q.data.map(e=><article key={e.id} className="rounded-xl border border-slate-200 bg-white p-3"><button type="button" aria-expanded={opened===e.id} onClick={()=>setOpened(opened===e.id?null:e.id)} className="flex w-full items-center gap-2 text-left"><FileText size={20} className="shrink-0 text-slate-500"/><span className="min-w-0 flex-1"><strong className="block break-words text-sm">{e.label}</strong><span className="text-xs text-slate-500">{TYPE_LABELS[e.type]??e.type} · {STATUS_LABELS[e.statut]??e.statut} · {date(e.dateEcriture)}</span></span><strong className="shrink-0 text-sm">{e.sens==="credit"?"+":"−"}{montant(e.montantTTC)}</strong><ChevronRight size={15}/></button>{opened===e.id&&<div className="mt-3 border-t border-slate-100 pt-3"><dl className="grid grid-cols-2 gap-3 text-xs">{[["Référence",e.reference??`#${e.id}`],["Montant HT",montant(e.montantHT)],["TVA",montant(e.tvaMontant)],["Montant TTC",montant(e.montantTTC)],["Échéance",date(e.dateEcheance)],["Fournisseur",e.fournisseur??"—"]].map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="break-words font-bold">{v}</dd></div>)}</dl>{e.notes&&<p className="mt-3 text-xs text-slate-600">{e.notes}</p>}<PiecesEcriture id={e.id}/></div>}</article>)}
   </section>;
@@ -81,12 +89,14 @@ function PiecesEcriture({id}:{id:number}){
   return <div className="mt-4 space-y-2"><h3 className="text-sm font-bold">Pièces justificatives rattachées</h3>{q.isLoading?<p className="text-xs">Chargement…</p>:q.isError?<ErrorState retry={()=>void q.refetch()}/>:q.data?.length?q.data.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-2"><span className="break-all text-xs font-bold">{d.nom}</span><DocumentFileActions url={d.url} name={d.nom}/></div>):<p className="text-xs text-slate-500">Aucune pièce jointe. Cette écriture n’est pas une facture.</p>}</div>;
 }
 function Rapports(){
-  const q=trpc.comptabilite.rapports.useQuery();
-  const [error,setError]=useState(false);
+  const {user}=useAuth();const utils=trpc.useUtils();
+  const q=useScopedRead(isDirection(user?.role),"rapports-comptables",signal=>utils.client.comptabilite.rapports.query(undefined,{signal}));
+  const [error,setError]=useState(false);const [exportMessage,setExportMessage]=useState("");
   if(q.isLoading)return <p role="status">Chargement…</p>;
   if(q.isError)return <ErrorState retry={()=>void q.refetch()}/>;
   if(!q.data?.length)return <p className="rounded-xl bg-white p-4 text-sm text-slate-600">Aucun rapport enregistré.</p>;
-  return <section className="space-y-3">{error&&<p role="alert" className="text-sm text-red-600">Le navigateur a bloqué la fenêtre d’impression.</p>}{q.data.map(r=>{
+  const columns=[{cle:"id",titre:"Référence"},{cle:"periode",titre:"Période"},{cle:"debut",titre:"Début"},{cle:"fin",titre:"Fin"},{cle:"achats",titre:"Achats"},{cle:"ventes",titre:"Ventes"},{cle:"depenses",titre:"Dépenses"},{cle:"commissions",titre:"Commissions"},{cle:"abonnements",titre:"Abonnements"},{cle:"tva",titre:"TVA"},{cle:"resultat",titre:"Résultat enregistré"}];
+  return <section className="space-y-3"><button type="button" className="rounded-lg bg-white border px-3 py-2 text-sm font-bold text-sky-800" onClick={()=>{const result=telechargerCSV("rapports-comptables-enregistres",columns,q.data!.map(r=>({id:r.id,periode:exportText(r.periode),debut:date(r.dateDebut),fin:date(r.dateFin),achats:r.totalAchats,ventes:r.totalVentes,depenses:r.totalDepenses,commissions:r.totalCommissions,abonnements:r.totalAbonnements,tva:r.totalTVA,resultat:r.beneficeNet})));setExportMessage(result.ok?"Rapports exportés.":"Export indisponible.");}}>Exporter les rapports enregistrés (CSV)</button>{exportMessage&&<p role="status" className="text-sm">{exportMessage}</p>}{error&&<p role="alert" className="text-sm text-red-600">Le navigateur a bloqué la fenêtre d’impression.</p>}{q.data.map(r=>{
     const fields=[["Achats",r.totalAchats],["Ventes",r.totalVentes],["Dépenses",r.totalDepenses],["Commissions",r.totalCommissions],["Abonnements",r.totalAbonnements],["TVA",r.totalTVA],["Résultat enregistré",r.beneficeNet]] as const;
     return <article key={r.id} className="rounded-xl border border-slate-200 bg-white p-4"><h2 className="font-black">Rapport {r.type} · {r.periode}</h2><p className="text-xs text-slate-500">{date(r.dateDebut)} au {date(r.dateFin)}</p><dl className="my-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">{fields.map(([l,v])=><div key={l}><dt className="text-slate-500">{l}</dt><dd className="font-bold">{montant(v)}</dd></div>)}</dl><div className="flex flex-wrap gap-2"><button type="button" onClick={()=>setError(!imprimerFeuille({typeDocument:"rapport_comptable",titre:"Copie du rapport comptable interne",reference:`REP-${r.id}`,informations:[{libelle:"Période",valeur:r.periode},...fields.map(([libelle,v])=>({libelle,valeur:montant(v)}))],mentions:["Copie interne des données enregistrées. Ne vaut pas certification des comptes."]}))} className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold"><Printer size={15}/> Imprimer / PDF</button>{r.pdfUrl&&<DocumentFileActions url={r.pdfUrl} name={`rapport-${r.id}.pdf`}/>}</div></article>;
   })}</section>;

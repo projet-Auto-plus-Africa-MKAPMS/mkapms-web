@@ -78,6 +78,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-seller-shortcuts-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
           node scripts/test-encheres-portal-browser.mjs
           node scripts/test-auction-service-authorization.mjs
@@ -85,7 +86,9 @@ jobs:
           node scripts/test-order-portal-service.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-restoration-browser.mjs
           node --import tsx --test shared/__tests__/achat-catalogue.test.ts scripts/test-auction-access.ts scripts/test-order-portal-access.ts client/src/lib/accountHub.test.ts
           node --import tsx server/routers/__tests__/account-operations-permissions.test.ts
           node --import tsx server/routers/__tests__/wallet-manual-transfer-guard.test.ts
