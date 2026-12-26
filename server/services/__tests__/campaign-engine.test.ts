@@ -18,14 +18,29 @@ async function main(){
   for(const key of ["MARKETING_PUBLIC_URL","MARKETING_LEGAL_NAME","MARKETING_POSTAL_ADDRESS"])assert.equal(marketingMail({...config,[key]:""}).available,false);
   assert.equal(marketingMail({...config,MARKETING_PUBLIC_URL:"http://www.mkapms.fr"}).available,false);
   const marker="qa-newsletter-"+Date.now(), emails=Array.from({length:6},(_,i)=>marker+"-"+i+"@example.invalid");
-  const sends:{to:string;subject:string;html:string}[]=[];
+  const sends:{to:string;subject:string;html:string;attemptKey:string;headers?:Record<string,string>}[]=[];
   let outcome:"accepted"|"failed"|"uncertain"="accepted";
-  const fake:MarketingMail={available:true,base:"https://www.mkapms.fr",legalName:"Entreprise fictive",postalAddress:"Adresse de test non réelle",async send(to,subject,html){assert(to.endsWith("@example.invalid"));sends.push({to,subject,html});return outcome;}};
+  const httpsConfig={...config,MARKETING_EMAIL_TRANSPORT:"resend",MARKETING_RESEND_DOMAIN_VERIFIED:"true",MARKETING_RESEND_API_KEY:"re_fixture_only",MARKETING_RESEND_FROM:"fixture@marketing.mkapms.fr"};
+  const fake:MarketingMail=marketingMail(httpsConfig,async (url,options)=>{
+    assert.equal(url,"https://api.resend.com/emails");assert.equal(options?.redirect,"error");
+    const payload=JSON.parse(String(options?.body));
+    assert.deepEqual(payload.to,[payload.to[0]]);assert(payload.to[0].endsWith("@example.invalid"));
+    assert.equal(payload.from,'"Entreprise fictive" <fixture@marketing.mkapms.fr>');
+    const headers=new Headers(options?.headers);const attemptKey=headers.get("Idempotency-Key")!;
+    assert.match(attemptKey,/^mkapms-main-marketing\/[a-f0-9]{64}$/);assert(!sends.some(s=>s.attemptKey===attemptKey));
+    assert.equal(headers.get("Authorization"),"Bearer re_fixture_only");
+    sends.push({to:payload.to[0],subject:payload.subject,html:payload.html,attemptKey,headers:payload.headers});
+    if(outcome==="uncertain")throw Error("synthetic transport timeout");
+    if(outcome==="failed")return new Response(null,{status:422});
+    return Response.json({id:"12345678-1234-1234-1234-123456789abc"});
+  });
+  assert(fake.available);
+
   async function optIn(i:number){
     const response=await requestNewsletter({email:emails[i],source:"fixture",pays:"GN",langue:"fr",audienceRole:"pro"},"fixture-"+i,fake);
     assert.deepEqual(response,{ok:true,confirmationAvailable:true});
     const raw=sends.slice().reverse().find(v=>v.to===emails[i])?.html.match(/#confirmer=([A-Za-z0-9_-]{43})/)?.[1];
-    assert(raw);return raw;
+    assert(raw);assert.equal(sends.at(-1)?.headers,undefined);return raw;
   }
   async function row(i:number){return (await db.select().from(subscribers).where(eq(subscribers.email,emails[i])))[0]!;}
   const segment={pays:"GN",langue:"fr",audienceRole:"pro"};
@@ -84,11 +99,12 @@ async function main(){
   await Promise.all([sendCampaignBatch(second.id,fake),sendCampaignBatch(second.id,fake)]);
   await sendCampaignBatch(second.id,fake);
   assert.equal(sends.length,b+1);
-  assert(sends.at(-1)?.html.includes("Entreprise fictive"));assert(sends.at(-1)?.html.includes("Adresse de test non réelle"));assert(sends.at(-1)?.html.includes("#desabonner="));
+  assert(sends.at(-1)?.html.includes("Entreprise fictive"));assert(sends.at(-1)?.html.includes("Adresse de test non réelle"));assert(sends.at(-1)?.html.includes("#desabonner="));assert.equal(sends.at(-1)?.headers?.["List-Unsubscribe-Post"],"List-Unsubscribe=One-Click");assert.match(sends.at(-1)?.headers?.["List-Unsubscribe"]??"",/^<https:\/\/www\.mkapms\.fr\/api\/marketing\/unsubscribe\/[A-Za-z0-9_-]+>$/);
   const [finished]=await db.select().from(campaigns).where(eq(campaigns.id,second.id));
   assert.equal(finished.totalUncertain,1);assert.equal(finished.totalSent,0);assert.equal(finished.status,"partial");
   await assert.rejects(()=>resumeCampaign(second.id,null,fake,false));
-  // Stale claimed row is uncertain; resume only pending rows, never attempted one.
+  // Stale claimed row from an old SMTP worker is uncertain; switching to the
+  // HTTPS adapter cannot replay the attempted recipient. Only pending ones.
   const l4=await optIn(4);assert(await confirmNewsletter(l4));
   const third=await createCampaign({...segment,subject:"Fixture3",message:"Test"});
   assert.equal(third.totalRecipients,2);

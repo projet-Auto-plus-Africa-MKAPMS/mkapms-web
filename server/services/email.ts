@@ -1,17 +1,4 @@
-import nodemailer from "nodemailer";
-
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || "smtp.gmail.com",
-  port: Number(process.env.SMTP_PORT) || 587,
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER || "",
-    pass: process.env.SMTP_PASS || "",
-  },
-});
-
-const FROM_NAME = "MKA.P-MS";
-const FROM_EMAIL = process.env.SMTP_FROM || process.env.SMTP_USER || "noreply@mkapms.site";
+import {transactionalMail} from "./transactional-mail.js";
 
 // URL publique absolue du logo (obligatoire dans les emails — pas de path relatif).
 // Logo FERMÉ (Version 1 – Terre / Unité) : le logo utilisé sur tous les
@@ -45,28 +32,11 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function isEmailConfigured(): boolean {
-  return !!(process.env.SMTP_USER && process.env.SMTP_PASS);
-}
-
 export async function sendEmail(to: string, subject: string, html: string): Promise<boolean> {
-  if (!isEmailConfigured()) {
-    console.log(`[email] SMTP not configured — skipping email to ${to}: ${subject}`);
-    return false;
-  }
-  try {
-    await transporter.sendMail({
-      from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
-      to,
-      subject,
-      html,
-    });
-    console.log(`[email] Sent to ${to}: ${subject}`);
-    return true;
-  } catch (e) {
-    console.error(`[email] Failed to send to ${to}:`, e);
-    return false;
-  }
+  const transport=transactionalMail();
+  if(!transport.available)return false;
+  // No raw address, title, reset link, credentials or provider error in logs.
+  return transport.send(to,subject,html);
 }
 
 // ─── Templates ──────────────────────────────────────────────────────────────

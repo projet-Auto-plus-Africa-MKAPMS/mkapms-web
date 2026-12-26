@@ -5,7 +5,7 @@ import {env} from "../env.js";
 import {newsletterSubscribers as s,newsletterRateLimits as rate} from "../schema.js";
 import {logAction} from "../audit.js";
 import {CONSENT_VERSION,CONSENT_PURPOSE,digest} from "./marketing-consent-policy.js";
-import {confirmationHtml,marketingMail,type MarketingMail} from "./marketing-mail.js";
+import {confirmationHtml,marketingAttemptKey,marketingMail,type MarketingMail} from "./marketing-mail.js";
 
 type Signup={email:string;pays?:string;langue?:string;audienceRole?:string;source:string};
 const token=()=>randomBytes(32).toString("base64url");
@@ -33,7 +33,7 @@ export async function requestNewsletter(input:Signup,ip:string,mail:MarketingMai
     .returning({id:s.id});
   if(!row)return response;
   // Seul le clic explicite de la personne sur son lien pourra activer l'adresse.
-  const result=await mail.send(email,"Confirmez votre inscription à la lettre MKA.P-MS",confirmationHtml(mail.base,raw,mail.legalName,mail.postalAddress));
+  const result=await mail.send(email,"Confirmez votre inscription à la lettre MKA.P-MS",confirmationHtml(mail.base,raw,mail.legalName,mail.postalAddress),undefined,marketingAttemptKey("confirmation",pending.confirmationHash));
   await logAction(null,"newsletter.confirmation_requested","newsletter_subscriber",row.id,{transport:result,version:CONSENT_VERSION});
   return response;
 }

@@ -12,6 +12,7 @@ const {users,sessions}=await import("../../schema.js");
 const {identities,identitySessions,identityPasswordResets,identityAuditLog}=await import("../../identity-os/schema.js");
 const {resolveIdentityForUser}=await import("../../identity-os/service.js");
 const {requestPasswordReset,confirmPasswordReset}=await import("../../identity-os/password-recovery.js");
+const {transactionalMail}=await import("../../services/transactional-mail.js");
 const {hashToken}=await import("../../identity-os/crypto.js");
 const {hashPassword,comparePassword,signToken,sessionActive,verifyToken}=await import("../../auth.js");
 const {creerTicketApplication}=await import("../../auth-google.js");
@@ -28,13 +29,22 @@ const identityGuest=identityRouter.createCaller(guest);
 const typedError=(code:string)=>(e:unknown)=>typeof e==="object"&&e!==null&&"code" in e&&e.code===code;
 const invalid={ok:false,reason:"invalid_or_expired"};
 const links:{to:string;token:string}[]=[];
-const mailSink=async(to:string,subject:string,html:string)=>{
+const transportFixture={TRANSACTIONAL_EMAIL_TRANSPORT:"resend",TRANSACTIONAL_EMAIL_ENABLED:"true",TRANSACTIONAL_RESEND_DOMAIN_VERIFIED:"true",TRANSACTIONAL_RESEND_TRACKING_DISABLED:"true",TRANSACTIONAL_RESEND_API_KEY:"re_fixture_only",TRANSACTIONAL_RESEND_FROM:"fixture@auth.mkapms.fr"};
+let failDelivery=false;const requestKeys=new Set<string>();
+const fetchMock:typeof fetch=async(url,init)=>{
+  assert.equal(url,"https://api.resend.com/emails");assert.equal(init?.redirect,"error");
+  const headers=new Headers(init?.headers);assert.equal(headers.get("authorization"),"Bearer re_fixture_only");
+  const key=headers.get("idempotency-key")!;assert.match(key,/^mkapms-main-transactional\/[a-f0-9]{64}$/);assert(!requestKeys.has(key));requestKeys.add(key);
+  const payload=JSON.parse(String(init?.body));assert.equal(payload.from,'"MKA.P-MS" <fixture@auth.mkapms.fr>');assert.equal(payload.to.length,1);assert.equal(payload.headers,undefined);
+  const {subject,html}=payload;const to=payload.to[0];assert(to.endsWith("@example.invalid"));
+
   assert.match(subject,/Réinitialisation/);
   const href=html.match(/href="([^"]+)"/)?.[1];assert.ok(href);
   const link=new URL(href.replace(/&amp;/g,"&"));assert.equal(link.pathname,"/reset-password");assert.equal(link.search,"");
   const token=new URLSearchParams(link.hash.slice(1)).get("token")!;assert.match(token,/^[A-Za-z0-9_-]{43}$/);
-  links.push({to,token});return true;
+  links.push({to,token});if(failDelivery)throw Error("synthetic transport timeout");return Response.json({id:"12345678-1234-1234-1234-123456789abc"});
 };
+const mailSink=transactionalMail(transportFixture,fetchMock).send;
 const request=async(email:string)=>{
   const before=links.length;assert.deepEqual(await requestPasswordReset(email,{},mailSink),{ok:true});
   assert.equal(links.length,before+1);assert.equal(links.at(-1)?.to,email);return links.at(-1)!.token;
@@ -59,6 +69,20 @@ try{
  const cToken=await request(c.email);await db.update(users).set({status:"suspended"}).where(eq(users.id,c.id));
  assert.deepEqual(await confirmPasswordReset(cToken,"Different-fixture-password"),invalid);
  const n=links.length;assert.deepEqual(await requestPasswordReset(c.email,{},mailSink),{ok:true});assert.equal(links.length,n);
+ // Real public router -> default sendEmail -> selected HTTPS adapter, with
+ // only a synthetic fetch. Restore fixture environment before subsequent tests.
+ const originalFetch=globalThis.fetch;
+ const previous=Object.fromEntries(Object.keys(transportFixture).map(k=>[k,process.env[k]]));
+ try{
+   Object.assign(process.env,transportFixture);globalThis.fetch=fetchMock;
+   const before=links.length;
+   assert.deepEqual(await identityGuest.password.forgot({email:b.email}),{ok:true});
+   assert.equal(links.length,before+1);assert.equal(links.at(-1)?.to,b.email);
+ }finally{
+   globalThis.fetch=originalFetch;
+   for(const [k,v] of Object.entries(previous))if(v===undefined)delete process.env[k];else process.env[k]=v;
+ }
+
  // Both real password login lanes before any reset, plus an old legacy JWT.
  const pre=await login.login({email:a.email,password:PASSWORD});
  const identityPre=await identityGuest.login({email:a.email,password:PASSWORD});assert.ok(identityPre.token);
@@ -131,10 +155,31 @@ try{
  const bIdentity=(await db.select().from(identities).where(eq(identities.legacyUserId,b.id)))[0];
  const preMigration="a".repeat(43);await db.insert(identityPasswordResets).values({identityId:bIdentity.id,tokenHash:hashToken(preMigration),expiresAt:new Date(Date.now()+60000)});
  assert.deepEqual(await confirmPasswordReset(preMigration,"Fixture-legacy-invalid"),invalid);
- let failedLink="";assert.deepEqual(await requestPasswordReset("recovery-b-new@example.invalid",{},async(to,subject,html)=>{await mailSink(to,subject,html);failedLink=links.at(-1)!.token;return false;}),{ok:true});
+ failDelivery=true;assert.deepEqual(await requestPasswordReset("recovery-b-new@example.invalid",{},mailSink),{ok:true});const failedLink=links.at(-1)!.token;failDelivery=false;
  assert.deepEqual(await confirmPasswordReset(failedLink,"Fixture-failed-delivery"),invalid);
  const [failed]=await db.select().from(identityPasswordResets).where(eq(identityPasswordResets.tokenHash,hashToken(failedLink)));assert.equal(failed.usedAt,null);assert.ok(failed.revokedAt);assert.equal(failed.revokedReason,"delivery_unavailable");
  const allAudit=await db.select().from(identityAuditLog).where(eq(identityAuditLog.action,"identity.password_reset.completed"));assert.equal(allAudit.length,changeWon?3:4);assert.ok(allAudit.every(x=>!JSON.stringify(x).includes("Fixture-final-password")&&!JSON.stringify(x).includes(t1)));
+ // Actual registry projection: previous usage must not certify current mail
+ // provider; only selected, strictly configured transport counts.
+ const {providerStates,dependencyReport}=await import("../../ai-fabric/service.js");
+ const {afProviders}=await import("../../ai-fabric/schema.js");
+ const registryVars={...transportFixture,SMTP_USER:"fixture@example.invalid",SMTP_PASS:"fixture"};
+ const restoreRegistry=Object.fromEntries(Object.keys(registryVars).map(k=>[k,process.env[k]]));
+ try{
+   Object.assign(process.env,registryVars);
+   await providerStates();
+   await db.update(afProviders).set({lastUsedAt:new Date()}).where(eq(afProviders.code,"resend"));
+   let states=await providerStates();
+   assert.equal(states.find(s=>s.code==="resend")?.status,"configure");
+   assert.equal(states.find(s=>s.code==="smtp_prive")?.status,"non_configure");
+   assert.deepEqual((await dependencyReport()).capacites.find(c=>c.capability==="email")?.disponibles,["Resend transactionnel MAIN"]);
+   process.env.TRANSACTIONAL_RESEND_TRACKING_DISABLED="false";
+   assert.deepEqual((await dependencyReport()).capacites.find(c=>c.capability==="email")?.disponibles,[]);
+   process.env.TRANSACTIONAL_EMAIL_TRANSPORT="smtp";
+   states=await providerStates();
+   assert.equal(states.find(s=>s.code==="resend")?.status,"non_configure");
+   assert.equal(states.find(s=>s.code==="smtp_prive")?.status,"configure");
+ }finally{for(const [k,v] of Object.entries(restoreRegistry))if(v===undefined)delete process.env[k];else process.env[k]=v;}
  assert.equal(external,0);
  console.log("PASS actual recovery: neutral mail, identity uniqueness, token races, email binding, both login routes, Google ticket exchange, refresh race, session revocation and ordinary change behavior.");
 } finally { await pool.end(); }

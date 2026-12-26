@@ -100,7 +100,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "notification",
-    dossiers: ["notification-os", "routers/notifications.ts", "modules/search-alerts.ts", "services/email.ts"],
+    dossiers: ["notification-os", "routers/notifications.ts", "modules/search-alerts.ts", "services/email.ts", "services/transactional-mail.ts", "services/resend-transport.ts"],
     routeurs: ["notifications", "notificationOs"],
     routes: ["/superadmin/notification-os", "/notifications", "/notifications/*"],
   },
