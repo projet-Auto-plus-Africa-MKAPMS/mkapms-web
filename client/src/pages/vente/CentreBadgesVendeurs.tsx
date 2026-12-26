@@ -1,24 +1,10 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Award, Check, Shield, Star, Clock, Truck, MessageSquare } from "lucide-react";
-const BADGES = [
-  { label: "Pro Vérifié", icon: Shield, desc: "Compte et documents vérifiés", ok: true, color: "bg-blue-600" },
-  { label: "Premium", icon: Star, desc: "Abonnement Premium actif", ok: true, color: "bg-[#D4AF37]" },
-  { label: "Elite", icon: Award, desc: "Top 10% des vendeurs", ok: false, color: "bg-purple-600" },
-  { label: "Expert VO", icon: Check, desc: "+500 véhicules vendus", ok: false, color: "bg-emerald-600" },
-  { label: "Top Vendeur", icon: Star, desc: "Note > 4.8/5", ok: true, color: "bg-green-600" },
-  { label: "Livraison Rapide", icon: Truck, desc: "Délai < 3 jours", ok: true, color: "bg-cyan-600" },
-  { label: "Réponse Rapide", icon: MessageSquare, desc: "Temps réponse < 1h", ok: true, color: "bg-orange-600" },
-];
-export default function CentreBadgesVendeurs() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-blue-800 px-4 pt-6 pb-5"><Link to="/vente/resume-vendeur" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Dashboard</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Award size={20} /> Badges vendeur</h1></div>
-      <div className="px-4 mt-4 space-y-2">{BADGES.map(b => { const Icon = b.icon; return (
-        <div key={b.label} className={`rounded-xl bg-white border p-4 flex items-center gap-3 ${b.ok ? "border-[#E5E7EB]" : "border-[#E5E7EB] opacity-50"}`}>
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${b.ok ? b.color : "bg-gray-200"}`}><Icon size={16} className="text-white" /></div>
-          <div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{b.label}</h3><p className="text-[10px] text-[#6B7280]">{b.desc}</p></div>
-          {b.ok ? <Check size={14} className="text-green-600" /> : <Clock size={14} className="text-[#9CA3AF]" />}
-        </div>); })}</div>
-    </div>
-  );
+import {Link} from "react-router-dom";
+import {ChevronLeft,Award,ShieldCheck} from "lucide-react";
+import {trpc} from "../../lib/trpc";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
+export default function CentreBadgesVendeurs(){return <OwnerPage><BadgesVendeur/></OwnerPage>;}
+function BadgesVendeur(){
+ const client=trpc.useUtils().client;const badges=useOwnerResource(signal=>client.badges.mine.query(undefined,{signal}));
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24"><header className="bg-gradient-to-br from-[#102334] to-[#173c55] p-5 text-white"><div className="mx-auto max-w-4xl"><Link className="inline-flex items-center gap-1 text-sm text-white/75" to="/vente/resume-vendeur"><ChevronLeft size={16}/> Résumé vendeur</Link><h1 className="mt-3 flex items-center gap-2 text-xl font-black"><Award size={23} className="text-[#D4AF37]"/> Mes badges vendeur</h1><p className="mt-2 text-sm text-white/80">Les attributions réellement enregistrées pour votre compte.</p></div></header><main className="mx-auto max-w-4xl space-y-3 p-4"><section className="rounded-xl bg-white border p-4"><h2 className="font-bold">Badges enregistrés</h2>{badges.isLoading?<p role="status" className="mt-2 text-sm">Chargement…</p>:badges.error?<p role="alert" className="mt-2 text-sm text-red-700">{badges.error} <button className="underline" onClick={badges.refetch}>Réessayer</button></p>:badges.data?.length?<div className="mt-3 space-y-2">{badges.data.map(b=><div key={b.id} className="flex items-start gap-3 rounded-xl border p-3"><div className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#D4AF37]/15 text-[#967215]"><Award size={20}/></div><div className="min-w-0"><h3 className="text-sm font-bold break-words">{b.nom}</h3>{b.description&&<p className="mt-1 text-xs text-slate-600 break-words">{b.description}</p>}<p className="mt-1 text-xs text-slate-500">Attribué le {new Date(b.awardedAt).toLocaleDateString("fr-FR")}</p></div></div>)}</div>:<p className="mt-3 text-sm text-slate-600">Aucun badge attribué dans le registre de votre compte.</p>}</section><section className="rounded-xl border border-amber-200 bg-amber-50 p-4"><h2 className="flex gap-2 font-bold text-amber-950"><ShieldCheck size={18}/> Attribution et vérification</h2><p className="mt-2 text-sm text-amber-900">Les badges résultent d’une attribution enregistrée par une équipe habilitée. Aucune note, rapidité, vente ou qualification ne déclenche automatiquement un badge depuis cette page.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="rounded-lg border border-amber-300 p-2 text-sm font-bold" to="/compte/validation">Vérification du compte</Link><Link className="rounded-lg border border-amber-300 p-2 text-sm font-bold" to="/vente/qualite">Qualité vendeur</Link><Link className="rounded-lg p-2 text-sm underline font-bold" to="/aide">Assistance</Link></div></section></main></div>;
 }

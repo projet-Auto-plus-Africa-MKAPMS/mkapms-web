@@ -1,20 +1,14 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, TrendingUp, Award, MapPin, Car } from "lucide-react";
-const DATA = [
-  { titre: "Meilleurs vendeurs", items: [{ label: "Ahmed B.", value: "12 ventes" }, { label: "Jean D.", value: "8 ventes" }] },
-  { titre: "Meilleurs véhicules", items: [{ label: "Peugeot 3008", value: "5 ventes" }, { label: "BMW Série 3", value: "4 ventes" }] },
-  { titre: "Meilleures catégories", items: [{ label: "SUV", value: "42%" }, { label: "Berlines", value: "28%" }] },
-  { titre: "Meilleures villes", items: [{ label: "Paris", value: "35%" }, { label: "Lyon", value: "22%" }] },
-];
-export default function CentrePerformances() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-blue-800 px-4 pt-6 pb-5"><Link to="/vente/resume-vendeur" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Dashboard</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><TrendingUp size={20} /> Performances</h1></div>
-      <div className="px-4 mt-4 space-y-3">{DATA.map(d => (
-        <div key={d.titre} className="rounded-xl bg-white border border-[#E5E7EB] p-4">
-          <h3 className="text-sm font-bold text-[#111] mb-2">{d.titre}</h3>
-          {d.items.map((it, i) => (<div key={i} className="flex justify-between py-1.5 border-b border-[#F3F4F6] last:border-0"><span className="text-sm text-[#6B7280]">{i + 1}. {it.label}</span><span className="text-sm font-bold text-blue-700">{it.value}</span></div>))}
-        </div>))}</div>
-    </div>
-  );
+import {Link} from "react-router-dom";
+import {ChevronLeft,TrendingUp,BarChart3} from "lucide-react";
+import {trpc} from "../../lib/trpc";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
+const groups=(values:string[])=>{const counts=new Map<string,number>();values.forEach(v=>counts.set(v,(counts.get(v)??0)+1));return [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"fr"));};
+export default function CentrePerformances(){return <OwnerPage><Performances/></OwnerPage>;}
+function Performances(){
+ const client=trpc.useUtils().client;const stock=useOwnerResource(signal=>client.annonces.mine.query(undefined,{signal}));
+ const rows=stock.data??[];const sold=rows.filter(a=>a.type==="vente"&&a.status==="vendue"),published=rows.filter(a=>a.type==="vente"&&a.status==="publiee");
+ const views=published.reduce((n,a)=>n+(a.vues??0),0);const models=groups(sold.map(a=>[a.marque,a.modele].filter(Boolean).join(" ")||"Non renseigné"));const cats=groups(sold.map(a=>a.categorie||"Non renseignée"));const towns=groups(sold.map(a=>[a.ville,a.pays].filter(Boolean).join(" — ")||"Non renseignée"));
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24"><header className="bg-gradient-to-br from-[#102334] to-[#173c55] p-5 text-white"><Link className="inline-flex items-center gap-1 text-sm text-white/75" to="/vente/resume-vendeur"><ChevronLeft size={16}/> Résumé vendeur</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><TrendingUp size={23} className="text-[#D4AF37]"/> Performances de mes annonces</h1><p className="mt-2 text-sm text-white/80">Indicateurs du compte, mesurés sur le registre d’annonces.</p></header><main className="mx-auto max-w-4xl space-y-3 p-4">{stock.isLoading?<p role="status">Chargement…</p>:stock.error?<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{stock.error} <button className="underline" onClick={stock.refetch}>Réessayer</button></p>:stock.data&&<><section className="rounded-xl border bg-white p-4"><h2 className="flex gap-2 font-bold"><BarChart3 size={20}/> Activité enregistrée</h2><div className="mt-3 grid grid-cols-2 gap-3">{[["Annonces de vente en ligne",published.length],["Annonces marquées vendues",sold.length],["Vues des annonces en ligne",views]].map(([label,n])=><div key={label} className="rounded-lg bg-slate-50 p-3"><p className="text-xl font-black">{Number(n).toLocaleString("fr-FR")}</p><p className="text-xs text-slate-600">{label}</p></div>)}</div><p className="mt-2 text-xs text-slate-600">Une annonce marquée vendue n’est pas à elle seule une preuve d’encaissement. Les compteurs de vues ne mesurent pas des personnes uniques.</p><Link className="mt-2 inline-block text-sm font-bold text-sky-800 underline" to="/vente/stock?statut=vendue">Consulter mes annonces vendues</Link></section>{[{title:"Modèles marqués vendus",items:models},{title:"Catégories des annonces marquées vendues",items:cats},{title:"Villes et pays des annonces marquées vendues",items:towns}].map(g=><section key={g.title} className="rounded-xl border bg-white p-4"><h2 className="font-bold">{g.title}</h2>{g.items.length?<ul className="mt-2 divide-y">{g.items.map(([label,n])=><li className="flex justify-between gap-2 py-2 text-sm" key={label}><span className="min-w-0 break-words">{label}</span><strong>{n}</strong></li>)}</ul>:<p className="mt-2 text-sm text-slate-600">Aucune annonce marquée vendue.</p>}</section>)}</>}
+ <section className="rounded-xl border border-amber-200 bg-amber-50 p-4"><h2 className="font-bold text-amber-950">Chiffre d’affaires et classement</h2><p className="mt-2 text-sm text-amber-900">Le prix affiché d’une annonce, sa devise et sa dernière mise à jour ne prouvent pas le montant ni la date d’une vente. Le chiffre d’affaires encaissé et le classement entre vendeurs ne sont donc pas calculés sur cet écran.</p><Link className="mt-2 inline-block text-sm text-amber-950 font-bold underline" to="/documents">Consulter mes documents enregistrés</Link></section></main></div>;
 }

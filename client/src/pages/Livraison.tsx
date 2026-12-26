@@ -1,3 +1,4 @@
+import DeliveryHandover from "../components/DeliveryHandover";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowDown, ArrowRight, Truck, AlertTriangle, CheckCircle, Loader2, Calculator, ShieldCheck, MapPin, Clock3, FileCheck2, PackageCheck, Globe2, Package, Route } from "lucide-react";
@@ -72,7 +73,8 @@ function LivraisonPage() {
   }, [draft, user?.id]);
   useEffect(() => {
     if (review) requestAnimationFrame(() => document.getElementById("livraison-direction")?.scrollIntoView());
-  }, [review]);
+    if (location.hash === "#livraison-preuves") requestAnimationFrame(() => document.getElementById("livraison-preuves")?.scrollIntoView());
+  }, [review, location.hash]);
   function saveQuoteForLogin() {
     // Une utilisation du lien connexion est seule autorisée à préparer ce retour.
     if (user) return;
@@ -137,6 +139,7 @@ function LivraisonPage() {
             <p className="mt-2 max-w-xl text-sm leading-6 text-slate-200 sm:text-base">Préparez vos expéditions de pièces automobiles, accessoires et équipements. Identifiez un moyen de transport adapté et obtenez une estimation avant d’enregistrer votre demande.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <a href="#livraison-calcul" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#E4C35D] px-3.5 py-2 text-sm font-bold text-[#102538] hover:bg-[#F4D783]"><Calculator size={17}/> Estimer un tarif <ArrowDown size={15}/></a>
+              <a href="#livraison-preuves" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3.5 py-2 text-sm font-semibold hover:bg-white/10"><PackageCheck size={17}/> Preuves de remise</a>
               <a href="#livraison-suivi" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3.5 py-2 text-sm font-semibold hover:bg-white/10"><PackageCheck size={17}/> Mes livraisons</a>
               {direction && <Link to="/livraison#livraison-direction" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/40 px-3.5 py-2 text-sm font-semibold hover:bg-white/10"><FileCheck2 size={17}/> File Direction</Link>}
             </div>
@@ -267,6 +270,8 @@ function LivraisonPage() {
             </ul> : <p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Vous n’avez aucune demande de livraison enregistrée.</p>}
         </section>
 
+        {user && <DeliveryHandover key={user.id} uid={user.id} direction={direction}/>}
+        {!user && <section id="livraison-preuves" className="mt-5 rounded-2xl border border-slate-200 bg-white p-4"><h2 className="font-extrabold">Preuve d’enlèvement et de remise</h2><p className="mt-1 text-sm text-slate-600">Dossiers attribués à un transporteur abonné : code temporaire et QR avec vérification en ligne.</p><Link className={LIEN+" mt-2"} to="/connexion?next=%2Flivraison">Accéder aux preuves de livraison</Link></section>}
         <section className="mt-7">
           <p className="text-xs font-bold uppercase tracking-wide text-[#0d7391]">Préparer votre expédition</p>
           <h2 className="mt-1 text-xl font-extrabold">Le parcours logistique MKA.P-MS</h2>

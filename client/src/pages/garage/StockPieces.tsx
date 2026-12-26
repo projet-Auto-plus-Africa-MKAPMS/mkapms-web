@@ -1,3 +1,7 @@
+import OwnerPage from "../../components/OwnerPage";
+import RequirePermission from "../../components/RequirePermission";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import {useAuth,getToken} from "../../lib/auth";
 /**
  * Stock de pièces de l'atelier — lignes réellement tenues par le Moteur
  * d'Atelier (`atelierEngine.stock`), pas le catalogue public des pièces.
@@ -40,17 +44,20 @@ function euros(cents: number | null): string {
   return `${(cents / 100).toLocaleString("fr-FR")} €`;
 }
 
-export default function StockPieces() {
+export default function StockPieces(){return <RequirePermission module="atelier"><OwnerPage><StockPiecesContent/></OwnerPage></RequirePermission>;}
+function StockPiecesContent() {
+  const {token}=useAuth();const client=trpc.useUtils().client;
   const [expanded, setExpanded] = useState<number | null>(null);
   const [recherche, setRecherche] = useState("");
   const [saisie, setSaisie] = useState<Saisie>(SAISIE_VIDE);
   const [formOuvert, setFormOuvert] = useState(false);
   const [message, setMessage] = useState("");
 
-  const stock = trpc.atelierEngine.stock.useQuery(undefined, { retry: false });
+  const stock=useOwnerResource(signal=>client.atelierEngine.stock.query(undefined,{signal}));
 
   const enregistrer = trpc.atelierEngine.enregistrerStock.useMutation({
     onSuccess: (l) => {
+      if(token!==getToken())return;
       setMessage(
         `Référence ${l.reference} enregistrée à ${l.quantite} en stock. Le mouvement est tracé avec votre nom et la date.`,
       );
@@ -58,7 +65,7 @@ export default function StockPieces() {
       setFormOuvert(false);
       stock.refetch();
     },
-    onError: (e) => setMessage(e.message),
+    onError: (e) => {if(token===getToken())setMessage(e.message);},
   });
 
   const lignes = stock.data?.lignes ?? [];
@@ -129,7 +136,7 @@ export default function StockPieces() {
         <p className="mt-1 text-sm text-white/60">Stock de votre atelier, distinct du catalogue public</p>
       </div>
 
-      <div className="px-4 mt-4 grid grid-cols-3 gap-2">
+      <div className="px-4 mt-4 grid grid-cols-2 min-[480px]:grid-cols-3 gap-2">
         <div className="rounded-xl bg-white border border-[#E5E7EB] p-3 text-center">
           <p className="text-sm font-black text-[#D4AF37]">{lignes.length}</p>
           <p className="text-[8px] text-[#6B7280]">Références</p>
@@ -201,7 +208,7 @@ export default function StockPieces() {
             placeholder="Désignation"
             className="w-full rounded-lg border border-[#E5E7EB] px-2 py-2 text-[11px]"
           />
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 min-[540px]:grid-cols-4 gap-2">
             <input
               type="number"
               value={saisie.quantite}
@@ -256,7 +263,7 @@ export default function StockPieces() {
 
       {stock.isError && (
         <p className="mx-4 mt-3 rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11px] text-amber-800">
-          Stock indisponible : {stock.error.message}
+          Stock indisponible : {stock.error} <button type="button" className="font-bold underline" onClick={stock.refetch}>Réessayer</button>
         </p>
       )}
 
@@ -298,7 +305,7 @@ export default function StockPieces() {
 
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
-                  <div className="grid grid-cols-4 gap-1.5 text-[10px]">
+                  <div className="grid grid-cols-2 min-[540px]:grid-cols-4 gap-2 text-[10px]">
                     <div className="rounded-lg bg-[#F5F3EF] p-2 text-center">
                       <span className="text-[#6B7280]">Achat</span>
                       <p className="font-bold">{euros(p.prixAchatCents)}</p>

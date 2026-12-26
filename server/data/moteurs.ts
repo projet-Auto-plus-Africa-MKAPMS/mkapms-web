@@ -102,15 +102,15 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 502;
+export const MANQUES_TOTAL = 504;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
-  "dependance_non_declaree": 104,
+  "dependance_non_declaree": 103,
   "dependance_sans_preuve": 52,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 309,
+  "ecran_sans_contenu": 308,
   "sans_ecran": 8,
-  "bouton_declare_absent_ecran": 7,
+  "bouton_declare_absent_ecran": 11,
   "emission_dynamique": 2,
   "evenement_hors_catalogue": 3,
   "route_sans_ecran": 1
@@ -2672,7 +2672,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "appel",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 287
+        "ligne": 301
       },
       {
         "code": "atelier_client_appeler",
@@ -2680,7 +2680,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "appel",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 426
+        "ligne": 440
       },
       {
         "code": "atelier_client_ecrire",
@@ -2688,7 +2688,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "email",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 292
+        "ligne": 306
       },
       {
         "code": "atelier_client_ecrire",
@@ -2696,31 +2696,31 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "email",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 427
+        "ligne": 441
       },
       {
         "code": "atelier_devis_garage",
         "libelle": "Devis émis par l'atelier",
         "genre": "non_branchee",
         "ecran": "/atelier-pro",
-        "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 350
+        "fichier": "",
+        "ligne": 0
       },
       {
         "code": "atelier_employes",
         "libelle": "Équipe de l'atelier",
         "genre": "non_branchee",
         "ecran": "/atelier-pro",
-        "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 349
+        "fichier": "",
+        "ligne": 0
       },
       {
         "code": "atelier_factures",
         "libelle": "Factures de l'atelier",
         "genre": "non_branchee",
         "ecran": "/atelier-pro",
-        "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 351
+        "fichier": "",
+        "ligne": 0
       },
       {
         "code": "atelier_intervention_etape",
@@ -2728,7 +2728,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 274
+        "ligne": 288
       },
       {
         "code": "atelier_intervention_etape",
@@ -2736,7 +2736,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 324
+        "ligne": 338
       },
       {
         "code": "atelier_intervention_etape",
@@ -2744,15 +2744,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 332
+        "ligne": 346
       },
       {
         "code": "atelier_ordres_reparation",
         "libelle": "Ordres de réparation",
         "genre": "non_branchee",
         "ecran": "/atelier-pro",
-        "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 348
+        "fichier": "",
+        "ligne": 0
       },
       {
         "code": "atelier_ouvrir_catalogue",
@@ -2760,7 +2760,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 464
+        "ligne": 478
       },
       {
         "code": "atelier_ouvrir_pieces",
@@ -2768,7 +2768,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 473
+        "ligne": 487
       },
       {
         "code": "atelier_ouvrir_planning",
@@ -2776,7 +2776,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 296
+        "ligne": 310
       },
       {
         "code": "atelier_ouvrir_planning",
@@ -2784,7 +2784,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 309
+        "ligne": 323
       },
       {
         "code": "atelier_ouvrir_reappro",
@@ -2792,7 +2792,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 363
+        "ligne": 377
       },
       {
         "code": "atelier_ouvrir_reappro",
@@ -2800,7 +2800,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 400
+        "ligne": 414
       },
       {
         "code": "atelier_ouvrir_reappro",
@@ -2808,7 +2808,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 474
+        "ligne": 488
       },
       {
         "code": "atelier_ouvrir_stock",
@@ -2816,7 +2816,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 362
+        "ligne": 376
       },
       {
         "code": "atelier_stock_mouvement",
@@ -2824,7 +2824,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 394
+        "ligne": 408
       },
       {
         "code": "atelier_stock_mouvement",
@@ -2832,7 +2832,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/atelier-pro",
         "fichier": "client/src/pages/AtelierPro.tsx",
-        "ligne": 397
+        "ligne": 411
       },
       {
         "code": "garage_cq_validation",
@@ -2872,7 +2872,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/garage/planning-atelier",
         "fichier": "client/src/pages/garage/PlanningAtelier.tsx",
-        "ligne": 214
+        "ligne": 222
       },
       {
         "code": "garage_planning_pret",
@@ -2880,7 +2880,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/garage/planning-atelier",
         "fichier": "client/src/pages/garage/PlanningAtelier.tsx",
-        "ligne": 221
+        "ligne": 229
       },
       {
         "code": "garage_planning_reporter",
@@ -2888,7 +2888,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/garage/planning-atelier",
         "fichier": "client/src/pages/garage/PlanningAtelier.tsx",
-        "ligne": 245
+        "ligne": 253
       },
       {
         "code": "garage_reappro_annuler",
@@ -3000,7 +3000,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/garage/stock-pieces",
         "fichier": "client/src/pages/garage/StockPieces.tsx",
-        "ligne": 241
+        "ligne": 248
       },
       {
         "code": "garage_stock_commander",
@@ -3008,7 +3008,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/garage/stock-pieces",
         "fichier": "client/src/pages/garage/StockPieces.tsx",
-        "ligne": 321
+        "ligne": 328
       },
       {
         "code": "garage_validation_interne",
@@ -3046,11 +3046,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/atelier-pro"
         ],
-        "cliquables": 30,
-        "parMoteur": 20,
+        "cliquables": 31,
+        "parMoteur": 16,
         "sansAction": 0,
-        "textes": 61,
-        "mots": 196
+        "textes": 60,
+        "mots": 193
       },
       {
         "fichier": "client/src/pages/garage/CommandesAutomatiques.tsx",
@@ -3101,11 +3101,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/file-attente-atelier"
         ],
-        "cliquables": 1,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 2,
-        "mots": 3
+        "textes": 0,
+        "mots": 0
       },
       {
         "fichier": "client/src/pages/garage/GestionMecaniciens.tsx",
@@ -3145,22 +3145,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/ordre-reparation"
         ],
-        "cliquables": 2,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 17,
-        "mots": 38
+        "mots": 100
       },
       {
         "fichier": "client/src/pages/garage/PlanningAtelier.tsx",
         "routes": [
           "/garage/planning-atelier"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 3,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 19
+        "textes": 11,
+        "mots": 20
       },
       {
         "fichier": "client/src/pages/garage/ReceptionVehicule.tsx",
@@ -3178,11 +3178,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/rentabilite-atelier"
         ],
-        "cliquables": 1,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 8,
-        "mots": 13
+        "textes": 20,
+        "mots": 85
       },
       {
         "fichier": "client/src/pages/garage/RestitutionClient.tsx",
@@ -3200,11 +3200,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/stock-pieces"
         ],
-        "cliquables": 5,
+        "cliquables": 6,
         "parMoteur": 2,
         "sansAction": 0,
-        "textes": 15,
-        "mots": 51
+        "textes": 16,
+        "mots": 52
       },
       {
         "fichier": "client/src/pages/garage/TableauBordChefAtelier.tsx",
@@ -3287,13 +3287,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "professionnel"
     ],
-    "textes": 246,
-    "mots": 838,
+    "textes": 257,
+    "mots": 968,
     "battement": "code",
     "manques": [
       {
         "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/garage/FileAttenteAtelier.tsx (2 texte(s))"
+        "detail": "client/src/pages/garage/FileAttenteAtelier.tsx (0 texte(s))"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -3302,6 +3302,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/garage/TableauBordChefAtelier.tsx (0 texte(s))"
+      },
+      {
+        "genre": "bouton_declare_absent_ecran",
+        "detail": "atelier_devis_garage déclaré pour /atelier-pro mais aucun écran ne l'utilise"
+      },
+      {
+        "genre": "bouton_declare_absent_ecran",
+        "detail": "atelier_factures déclaré pour /atelier-pro mais aucun écran ne l'utilise"
+      },
+      {
+        "genre": "bouton_declare_absent_ecran",
+        "detail": "atelier_ordres_reparation déclaré pour /atelier-pro mais aucun écran ne l'utilise"
+      },
+      {
+        "genre": "bouton_declare_absent_ecran",
+        "detail": "atelier_employes déclaré pour /atelier-pro mais aucun écran ne l'utilise"
       }
     ]
   },
@@ -7273,11 +7289,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/carte"
         ],
-        "cliquables": 1,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 7,
-        "mots": 31
+        "textes": 28,
+        "mots": 155
       },
       {
         "fichier": "client/src/pages/MosControlCenter/EngineControlCenter.tsx",
@@ -7848,8 +7864,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 98,
-    "mots": 339,
+    "textes": 119,
+    "mots": 463,
     "battement": "pont_os",
     "manques": [
       {
@@ -9228,11 +9244,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/finance/paiements-professionnels"
         ],
-        "cliquables": 2,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 13,
-        "mots": 40
+        "textes": 15,
+        "mots": 55
       },
       {
         "fichier": "client/src/pages/finance/RemboursementsFinance.tsx",
@@ -9277,8 +9293,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 206,
-    "mots": 929,
+    "textes": 208,
+    "mots": 944,
     "battement": "sonde",
     "manques": [
       {
@@ -10714,7 +10730,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 24,
-        "mots": 179
+        "mots": 170
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10824,8 +10840,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 35
+        "textes": 9,
+        "mots": 31
       },
       {
         "fichier": "client/src/pages/utilisateurs/CentreAlertesUtilisateur.tsx",
@@ -10959,11 +10975,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/utilisateurs/historique-entretiens"
         ],
-        "cliquables": 1,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 5,
-        "mots": 17
+        "textes": 11,
+        "mots": 45
       },
       {
         "fichier": "client/src/pages/utilisateurs/HistoriqueLocations.tsx",
@@ -11167,8 +11183,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 531,
-    "mots": 3323,
+    "textes": 536,
+    "mots": 3338,
     "battement": "pont_os",
     "manques": [
       {
@@ -11405,7 +11421,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "intelligences"
     ],
-    "fichiersServeur": 117,
+    "fichiersServeur": 118,
     "dependancesDeclarees": [
       "ai_fabric",
       "code_graph",
@@ -12600,17 +12616,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "etatDeclare": "active",
     "dossiers": [
       "modules/livraison.ts",
-      "routers/livraison.ts"
+      "routers/livraison.ts",
+      "delivery-handover"
     ],
     "routeurs": [
       "livraison"
     ],
-    "fichiersServeur": 2,
+    "fichiersServeur": 4,
     "dependancesDeclarees": [
       "avis_reputation",
       "boutons",
       "core",
       "identity",
+      "livraison_vehicule",
       "notification",
       "payment"
     ],
@@ -12620,6 +12638,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "livraison_vehicule",
       "notification",
       "payment"
     ],
@@ -12629,6 +12648,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "livraison_vehicule",
       "notification",
       "payment"
     ],
@@ -12644,15 +12664,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/Livraison.tsx utilise BoutonMoteur"
       ],
       "core": [
-        "routers/livraison.ts importe trpc.ts",
-        "routers/livraison.ts importe db.ts",
-        "routers/livraison.ts importe schema.ts"
+        "delivery-handover/service.ts importe db.ts",
+        "delivery-handover/service.ts importe schema.ts",
+        "routers/livraison.ts importe trpc.ts"
       ],
       "country": [
         "client/src/pages/Livraison.tsx embarque lib/currency.tsx (trpc.currency)"
       ],
       "identity": [
         "routers/livraison.ts exige une session Identity (procédure protégée)"
+      ],
+      "livraison_vehicule": [
+        "delivery-handover/service.ts importe vehicle-delivery/schema.ts",
+        "client/src/pages/Livraison.tsx embarque components/DeliveryHandover.tsx (trpc.livraisonVehicule)"
       ],
       "notification": [
         "routers/livraison.ts importe notification-os/triggers.ts",
@@ -12664,7 +12688,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     },
     "dependants": [
       "avis_reputation",
-      "intelligences"
+      "intelligences",
+      "livraison_vehicule"
     ],
     "evenementsPublies": [],
     "evenementsConsommes": [],
@@ -12677,7 +12702,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/livraison",
         "fichier": "client/src/pages/Livraison.tsx",
-        "ligne": 161
+        "ligne": 164
       }
     ],
     "routes": [
@@ -12689,16 +12714,21 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/livraison"
         ],
-        "cliquables": 11,
+        "cliquables": 12,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 85,
-        "mots": 450
+        "textes": 89,
+        "mots": 478
       }
     ],
     "ecransHotes": [],
     "procedures": [
       "createMission",
+      "handoverAssign",
+      "handoverConsume",
+      "handoverDirection",
+      "handoverIssue",
+      "handoverMyDossiers",
       "listMissionsForReview",
       "myMissions",
       "payMission",
@@ -12709,6 +12739,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "updateMissionStatus"
     ],
     "tables": [
+      "delivery_handover_assignments",
+      "delivery_handover_codes",
       "delivery_missions",
       "delivery_pricing",
       "delivery_profiles",
@@ -12721,8 +12753,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 85,
-    "mots": 450,
+    "textes": 89,
+    "mots": 478,
     "battement": "sonde",
     "manques": [
       {
@@ -12748,6 +12780,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "event_bus",
+      "livraison",
       "politique_pays",
       "smart"
     ],
@@ -12756,6 +12789,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "event_bus",
+      "livraison",
       "politique_pays",
       "smart"
     ],
@@ -12764,6 +12798,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "event_bus",
+      "livraison",
       "politique_pays",
       "smart"
     ],
@@ -12785,6 +12820,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "vehicle-delivery/service.ts importe event-bus/service.ts",
         "vehicle-delivery/service.ts publie des événements"
       ],
+      "livraison": [
+        "vehicle-delivery/service.ts importe delivery-handover/service.ts"
+      ],
       "politique_pays": [
         "vehicle-delivery/service.ts importe country-policy/service.ts"
       ],
@@ -12798,6 +12836,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat",
       "estimation",
       "intelligences",
+      "livraison",
       "logistics_engine",
       "payment",
       "vente"
@@ -12885,11 +12924,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/livraison-vehicule",
           "/louer/livraison"
         ],
-        "cliquables": 10,
+        "cliquables": 11,
         "parMoteur": 6,
         "sansAction": 0,
-        "textes": 70,
-        "mots": 391
+        "textes": 71,
+        "mots": 397
       },
       {
         "fichier": "client/src/pages/SuiviVehicule.tsx",
@@ -12921,6 +12960,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "composants": [
           "trpc.livraisonVehicule"
         ]
+      },
+      {
+        "fichier": "client/src/pages/Livraison.tsx",
+        "route": "/livraison",
+        "composants": [
+          "components/DeliveryHandover.tsx"
+        ]
       }
     ],
     "procedures": [
@@ -12947,8 +12993,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 114,
-    "mots": 621,
+    "textes": 115,
+    "mots": 627,
     "battement": "pont_os",
     "manques": []
   },
@@ -16223,6 +16269,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "modules/boost-settlement-db.ts",
       "stripeWebhook.ts",
       "lib/stripe.ts",
+      "lib/stripe-subscription-period.ts",
       "lib/payment-errors.ts",
       "modules/wallet.ts",
       "modules/wallet-ledger.ts",
@@ -16240,7 +16287,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "abonnements",
       "badges"
     ],
-    "fichiersServeur": 30,
+    "fichiersServeur": 31,
     "dependancesDeclarees": [
       "achat",
       "core",
@@ -16431,11 +16478,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/paiement/simulation"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 8
+        "textes": 5,
+        "mots": 35
       },
       {
         "fichier": "client/src/pages/PaiementVehicule.tsx",
@@ -16453,11 +16500,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/wallet"
         ],
-        "cliquables": 1,
+        "cliquables": 13,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 17
+        "textes": 72,
+        "mots": 320
       },
       {
         "fichier": "client/src/pages/superadmin/AdminAbonnements.tsx",
@@ -16526,13 +16573,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/comptabilite/WalletAdmin.tsx",
         "route": "/comptabilite/wallets",
-        "composants": [
-          "trpc.wallet"
-        ]
-      },
-      {
-        "fichier": "client/src/pages/Compte.tsx",
-        "route": "/compte/*",
         "composants": [
           "trpc.wallet"
         ]
@@ -16665,6 +16705,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "payoutsFor",
       "pending",
       "pendingBankTransfers",
+      "personalWallets",
       "productPrice",
       "products",
       "productsAll",
@@ -16719,17 +16760,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 170,
-    "mots": 775,
+    "textes": 234,
+    "mots": 1105,
     "battement": "sonde",
     "manques": [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/AbonnementsDefinitifs.tsx (0 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/PaiementSimulation.tsx (3 texte(s))"
       },
       {
         "genre": "dependance_non_declaree",
@@ -16772,8 +16809,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "preuvesDependances": {
       "core": [
         "payment-orchestrator/index.ts importe trpc.ts",
-        "payment-orchestrator/service.ts importe db.ts",
-        "payment-orchestrator/service.ts importe env.ts"
+        "payment-orchestrator/index.ts importe env.ts",
+        "payment-orchestrator/service.ts importe db.ts"
       ],
       "country": [
         "payment-orchestrator/service.ts importe country-os/index.ts",
@@ -16781,7 +16818,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "payment": [
         "payment-orchestrator/index.ts importe lib/stripe.ts",
-        "payment-orchestrator/index.ts déclenche un paiement"
+        "payment-orchestrator/index.ts déclenche un paiement",
+        "payment-orchestrator/service.ts importe lib/stripe.ts"
       ]
     },
     "dependants": [
@@ -22747,11 +22785,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/smart-engine"
         ],
-        "cliquables": 62,
+        "cliquables": 69,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 297,
-        "mots": 1556
+        "textes": 317,
+        "mots": 1566
       }
     ],
     "ecransHotes": [
@@ -22926,8 +22964,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 358,
-    "mots": 1831,
+    "textes": 378,
+    "mots": 1841,
     "battement": "contrat",
     "manques": [
       {
@@ -23000,11 +23038,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/admin/systeme-intelligent"
         ],
-        "cliquables": 3,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 18,
-        "mots": 122
+        "textes": 46,
+        "mots": 192
       }
     ],
     "ecransHotes": [],
@@ -23025,8 +23063,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "acces": [
       "admin"
     ],
-    "textes": 18,
-    "mots": 122,
+    "textes": 46,
+    "mots": 192,
     "battement": "sonde",
     "manques": []
   },
@@ -23916,8 +23954,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "vo_espaces": [
         "client/src/pages/TableauBordProVente.tsx appelle trpc.voEspaces",
-        "client/src/pages/vente/AttestationVente.tsx appelle trpc.voEspaces",
-        "client/src/pages/vente/GestionStockVO.tsx appelle trpc.voEspaces"
+        "client/src/pages/vente/AttestationVente.tsx appelle trpc.voEspaces"
       ]
     },
     "dependants": [
@@ -24127,11 +24164,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/livraison"
         ],
-        "cliquables": 10,
+        "cliquables": 11,
         "parMoteur": 6,
         "sansAction": 0,
-        "textes": 70,
-        "mots": 391
+        "textes": 71,
+        "mots": 397
       },
       {
         "fichier": "client/src/pages/TableauBordProVente.tsx",
@@ -24413,11 +24450,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/badges"
         ],
-        "cliquables": 1,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 9,
-        "mots": 15
+        "textes": 16,
+        "mots": 65
       },
       {
         "fichier": "client/src/pages/vente/CentreCampagnes.tsx",
@@ -24494,11 +24531,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/diagnostic"
         ],
-        "cliquables": 1,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 28
+        "textes": 30,
+        "mots": 159,
+        "composantsRendus": [
+          "client/src/components/VoMaintenance.tsx"
+        ]
       },
       {
         "fichier": "client/src/pages/vente/CentreDossiersAcheteurs.tsx",
@@ -24641,11 +24681,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/vente/performances",
           "/vente/statistiques"
         ],
-        "cliquables": 1,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 23
+        "textes": 18,
+        "mots": 118
       },
       {
         "fichier": "client/src/pages/vente/CentrePhotosMedias.tsx",
@@ -24696,11 +24736,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/reparations"
         ],
-        "cliquables": 1,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 6,
-        "mots": 8
+        "textes": 30,
+        "mots": 159,
+        "composantsRendus": [
+          "client/src/components/VoMaintenance.tsx"
+        ]
       },
       {
         "fichier": "client/src/pages/vente/CentreReservationAchat.tsx",
@@ -24773,11 +24816,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/dossier-vehicule/:id?"
         ],
-        "cliquables": 2,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 42
+        "textes": 35,
+        "mots": 135,
+        "composantsRendus": [
+          "client/src/components/VoOwnerWorkflow.tsx"
+        ]
       },
       {
         "fichier": "client/src/pages/vente/DroitsAcces.tsx",
@@ -24806,11 +24852,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/stock"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 21,
-        "mots": 51
+        "mots": 50
       },
       {
         "fichier": "client/src/pages/vente/MultiSites.tsx",
@@ -24839,30 +24885,33 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/reservations"
         ],
-        "cliquables": 4,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 8,
-        "mots": 34
+        "textes": 12,
+        "mots": 30
       },
       {
         "fichier": "client/src/pages/vente/WorkflowAchatVO.tsx",
         "routes": [
           "/vente/workflow/:id?"
         ],
-        "cliquables": 4,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 27,
-        "mots": 83
+        "textes": 35,
+        "mots": 135,
+        "composantsRendus": [
+          "client/src/components/VoOwnerWorkflow.tsx"
+        ]
       }
     ],
     "ecransHotes": [],
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1066,
-    "mots": 4638,
+    "textes": 1155,
+    "mots": 5211,
     "battement": "sonde",
     "manques": [
       {
@@ -25127,8 +25176,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "boutons",
       "country",
       "identity",
-      "pro_portal",
-      "vo_espaces"
+      "pro_portal"
     ],
     "dependances": [
       "boutons",
@@ -25136,8 +25184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country",
       "identity",
       "pro_portal",
-      "vente",
-      "vo_espaces"
+      "vente"
     ],
     "integrationsTechniques": [],
     "preuvesDependances": {
@@ -25153,9 +25200,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "pro_portal": [
         "client/src/pages/InscriptionProVente.tsx appelle trpc.pro"
-      ],
-      "vo_espaces": [
-        "client/src/pages/vente/TableauBordVendeur.tsx appelle trpc.voEspaces"
       ]
     },
     "dependants": [],
@@ -25170,7 +25214,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente/resume-vendeur",
         "fichier": "client/src/pages/vente/TableauBordVendeur.tsx",
-        "ligne": 75
+        "ligne": 80
       },
       {
         "code": "vente_resume_retour_tableau",
@@ -25178,7 +25222,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente/resume-vendeur",
         "fichier": "client/src/pages/vente/TableauBordVendeur.tsx",
-        "ligne": 32
+        "ligne": 34
       }
     ],
     "routes": [
@@ -25214,19 +25258,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/resume-vendeur"
         ],
-        "cliquables": 2,
+        "cliquables": 4,
         "parMoteur": 2,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 17
+        "textes": 14,
+        "mots": 53
       }
     ],
     "ecransHotes": [],
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 63,
-    "mots": 236,
+    "textes": 67,
+    "mots": 272,
     "battement": "sonde",
     "manques": [
       {
@@ -25244,10 +25288,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "pro_portal — client/src/pages/InscriptionProVente.tsx appelle trpc.pro"
-      },
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "vo_espaces — client/src/pages/vente/TableauBordVendeur.tsx appelle trpc.voEspaces"
       },
       {
         "genre": "dependance_sans_preuve",
@@ -25461,7 +25501,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vo",
         "fichier": "client/src/pages/VOInterne.tsx",
-        "ligne": 1201
+        "ligne": 1189
       }
     ],
     "routes": [
@@ -25473,11 +25513,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vo"
         ],
-        "cliquables": 21,
+        "cliquables": 26,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 196,
-        "mots": 721
+        "textes": 208,
+        "mots": 808
       }
     ],
     "ecransHotes": [],
@@ -25507,8 +25547,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "acces": [
       "admin"
     ],
-    "textes": 196,
-    "mots": 721,
+    "textes": 208,
+    "mots": 808,
     "battement": "sonde",
     "manques": [
       {
@@ -25710,8 +25750,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
-      "vente",
-      "vente_pro"
+      "vente"
     ],
     "evenementsPublies": [],
     "evenementsConsommes": [],
@@ -25743,22 +25782,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
-        "fichier": "client/src/pages/vente/GestionStockVO.tsx",
-        "route": "/vente/stock",
-        "composants": [
-          "trpc.voEspaces"
-        ]
-      },
-      {
         "fichier": "client/src/pages/vente/AttestationVente.tsx",
         "route": "/vente/attestation/:id?",
-        "composants": [
-          "trpc.voEspaces"
-        ]
-      },
-      {
-        "fichier": "client/src/pages/vente/TableauBordVendeur.tsx",
-        "route": "/vente/resume-vendeur",
         "composants": [
           "trpc.voEspaces"
         ]

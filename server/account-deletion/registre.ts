@@ -280,6 +280,9 @@ export const REGLES_ACTIVITE: readonly Regle[] = [
     adresse: null,
     photos: null,
   }),
+  // Les preuves consommées restent rattachées au compte anonymisé : droits de
+  // l'autre partie. Tout secret non consommé est révoqué à la fermeture.
+  vider("delivery_handover_codes", (cible)=>sql`${dans("assignment_id","delivery_handover_assignments",de("owner_id","actor_id"))(cible)} AND consumed_at IS NULL`, { digest:null, revoked_at:sql`coalesce(revoked_at,now())` }),
   supprimer("delivery_tracking", dans("mission_id", "delivery_missions", de("client_id"))),
   supprimer("delivery_routes", dans("mission_id", "delivery_missions", de("client_id"))),
   vider("delivery_missions", de("client_id"), { adresse_depart: null, adresse_arrivee: null }),
@@ -518,6 +521,8 @@ export const CONSERVEES: Record<Raison, readonly string[]> = {
     "rental_contracts",
     "vd_expeditions",
     "vd_suivi",
+    "delivery_handover_assignments",
+    "delivery_handover_codes",
   ],
   interlocuteur: ["message_offers", "message_threads", "messages", "review_history", "reviews"],
   securite: [

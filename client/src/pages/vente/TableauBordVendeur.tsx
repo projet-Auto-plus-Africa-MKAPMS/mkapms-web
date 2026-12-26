@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronLeft, BarChart3, Package, Calendar, Euro, MessageSquare, FileText, TrendingUp, ChevronRight } from "lucide-react";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
 import { trpc } from "../../lib/trpc";
 import { BoutonMoteur } from "../../lib/boutonMoteur";
 
@@ -18,12 +20,12 @@ const MENU = [
   { label: "Statistiques", to: "/vente/statistiques", icon: BarChart3 },
 ];
 
-function formaterMontant(n: number) {
-  return n >= 1000 ? `${Math.round(n / 1000)}k €` : `${n.toLocaleString("fr-FR")} €`;
-}
-
-export default function TableauBordVendeur() {
-  const compteurs = trpc.voEspaces.compteurs.useQuery();
+export default function TableauBordVendeur(){return <OwnerPage><ResumeVendeur/></OwnerPage>;}
+function ResumeVendeur() {
+  const client=trpc.useUtils().client;
+  const compteurs=useOwnerResource(signal=>client.voEspaces.compteurs.query(undefined,{signal}));
+  const reservations=useOwnerResource(signal=>client.reservations.mesReservationsRecues.query(undefined,{signal}));
+  const ouvertes=reservations.data?.filter(r=>r.statut==="pending"||r.statut==="accepted").length;
   const cartes = (compteurs.data?.cartes ?? []).filter((c) => c.tableaux.includes("resume_vendeur"));
 
   return (
@@ -38,29 +40,32 @@ export default function TableauBordVendeur() {
         <p className="text-xs text-white/60">Compteurs réels de votre compte</p>
       </div>
 
-      <div className="px-4 -mt-3 relative z-10 grid grid-cols-4 gap-2">
+      <div className="px-4 -mt-3 relative z-10 grid grid-cols-2 min-[540px]:grid-cols-4 gap-2">
         {compteurs.isLoading && cartes.length === 0 && (
-          <div className="col-span-4 rounded-xl bg-white border border-[#E5E7EB] p-3 text-center text-xs text-[#6B7280]">Chargement…</div>
+          <div className="col-span-full rounded-xl bg-white border border-[#E5E7EB] p-3 text-center text-xs text-[#6B7280]">Chargement…</div>
         )}
+        {compteurs.error&&<p role="alert" className="col-span-full p-3 bg-white text-sm text-red-700">{compteurs.error} <button className="underline" onClick={compteurs.refetch}>Réessayer</button></p>}
         {cartes.map((c) => {
           const Icon = ICONES[c.code] ?? Package;
           const query = c.statut ? { statut: c.statut } : undefined;
           return (
             <Link
               key={c.code}
-              to={query ? `${c.cible}?statut=${encodeURIComponent(c.statut ?? "")}` : c.cible}
+              to={c.code==="ventes_mois"||c.code==="ca_mois"?"/vente/statistiques":query ? `${c.cible}?statut=${encodeURIComponent(c.statut ?? "")}` : c.cible}
               className="rounded-xl bg-white border border-[#E5E7EB] p-2.5 text-center active:scale-[0.97] transition"
             >
               <Icon size={14} className="mx-auto text-blue-700" />
               <p className="text-base font-black text-[#111] mt-1">
-                {c.genre === "montant" ? formaterMontant(c.valeur) : c.valeur}
+                {c.code==="ca_mois"?"Non calculé":c.code==="reservees"?ouvertes??"—":c.valeur}
               </p>
-              <p className="text-[8px] text-[#6B7280]">{c.libelle}</p>
+              <p className="text-xs text-[#6B7280] break-words">{c.code==="ca_mois"?"CA encaissé":c.code==="ventes_mois"?"Dossiers conclus mis à jour ce mois":c.code==="reservees"?"Demandes vente ouvertes":c.libelle}</p>
             </Link>
           );
         })}
       </div>
 
+      {reservations.error&&<p role="alert" className="mx-4 mt-2 text-xs text-red-700">Demandes de vente indisponibles. <button className="underline" onClick={reservations.refetch}>Réessayer</button></p>}
+      <p className="mx-4 mt-2 text-xs text-slate-600">Les dossiers conclus incluent ventes et locations selon leur dernière mise à jour ; ce n’est pas une date de transaction. Le CA encaissé n’est pas déduit des prix d’annonces.</p>
       <div className="px-4 mt-4 space-y-1.5">
         {MENU.map((m) => {
           const Icon = m.icon;

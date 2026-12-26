@@ -27,6 +27,7 @@ import { emitSafe } from "./event-bus/service.js";
 import { confirmerAcompteRecu, confirmerSoldeRecu } from "./order-engine/service.js";
 import { resolveProduct } from "./payment-engine/products.js";
 import { creditWallet } from "./ia-commerce/service.js";
+import { derivePaidSubscriptionState, invoiceSubscriptionId, stripeObjectId } from "./lib/stripe-subscription-period.js";
 
 /**
  * Supervision d'un paiement (§2) — fire-and-forget, jamais bloquant pour le
@@ -135,6 +136,89 @@ export async function confirmerCautionLocation(applicationId: number, userId: nu
   return true;
 }
 
+/**
+ * Recurring plans use a signed checkout and authoritative current Stripe
+ * subscription + paid invoice evidence. Serialize all local updates for a
+ * Stripe subscription so reordered/replayed events cannot resurrect old status.
+ * The Stripe retrieval is read-only and runs only after signature validation.
+ */
+async function settleRecurringCheckout(stripe:Stripe,session:Stripe.Checkout.Session) {
+  const m=session.metadata??{},userId=Number(m.user_id),paymentId=Number(m.payment_id),planCode=m.plan_code;
+  const subId=stripeObjectId(session.subscription),customerId=stripeObjectId(session.customer);
+  const plan=planCode?getPlan(planCode):undefined;
+  if(!subId||!customerId||!Number.isSafeInteger(userId)||userId<=0||!Number.isSafeInteger(paymentId)||paymentId<=0||!plan?.recurring||!planCode||
+     session.payment_status!=="paid"||!Number.isSafeInteger(session.amount_total)||session.amount_total!<=0||!session.currency) return {invalid:true as const};
+  const settled=await db.transaction(async tx=>{
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"stripe-subscription:"+subId}))`);
+    const [payment]=await tx.select().from(payments).where(eq(payments.id,paymentId)).for("update");
+    const pm=payment?.metadata as {planCode?:string}|null|undefined;
+    if(!payment||payment.userId!==userId||payment.type!=="pro_subscription"||
+      pm?.planCode!==planCode||(payment.stripeSessionId&&payment.stripeSessionId!==session.id)||
+      payment.currency.toLowerCase()!==session.currency!.toLowerCase()||
+      Math.round(Number(payment.amount)*100)!==session.amount_total||["refunded","cancelled"].includes(payment.status))return {invalid:true as const};
+    const remote=await stripe.subscriptions.retrieve(subId,{expand:["latest_invoice"]});
+    if(remote.id!==subId||stripeObjectId(remote.customer)!==customerId)return {invalid:true as const};
+    const evidence=derivePaidSubscriptionState(remote);
+    const rows=await tx.select().from(subscriptions).where(eq(subscriptions.stripeSubscriptionId,subId)).for("update");
+    if(rows.length>1)throw new Error("Abonnement Stripe à rapprocher (doublon historique).");
+    const existing=rows[0];
+    if(existing&&(existing.userId!==userId||existing.planCode!==planCode||(existing.stripeSessionId&&existing.stripeSessionId!==session.id)))return {invalid:true as const};
+    if(payment.subscriptionId&&(!existing||payment.subscriptionId!==existing.id))return {invalid:true as const};
+    // A paid historical checkout is safe to repair, without replaying rewards.
+    // On missing evidence the timestamp is never cleared or guessed.
+    const fields={status:evidence.status,...(evidence.currentPeriodEnd?{currentPeriodEnd:evidence.currentPeriodEnd}:{}),updatedAt:new Date()};
+    let subscriptionId=existing?.id;
+    if(existing){
+      await tx.update(subscriptions).set(fields).where(eq(subscriptions.id,existing.id));
+    }else{
+      const [created]=await tx.insert(subscriptions).values({
+        userId,planCode,category:plan.audience==="franchise"?"franchise_subscription":"pro_subscription",
+        ...fields,stripeSessionId:session.id,stripeSubscriptionId:subId,
+        amount:payment.amount,currency:payment.currency,quotaAnnonces:plan.quotas.maxAnnonces??null,quotaPhotos:plan.quotas.maxPhotos??null,
+      }).returning({id:subscriptions.id});
+      subscriptionId=created.id;
+    }
+    await tx.update(payments).set({status:"paid",subscriptionId,stripeSessionId:session.id,...(stripeObjectId(session.payment_intent)?{stripePaymentIntentId:stripeObjectId(session.payment_intent)}:{}),updatedAt:new Date()}).where(eq(payments.id,paymentId));
+    await tx.update(users).set({stripeCustomerId:customerId,...(evidence.status==="active"&&(plan.audience==="pro"||plan.audience==="franchise")?{accountType:"professionnel" as const}:{})}).where(eq(users.id,userId));
+    return {invalid:false as const,newlyPaid:payment.status!=="paid",activated:evidence.status==="active"&&(!existing||existing.status!=="active"||!existing.currentPeriodEnd),subscriptionId,needsProof:remote.status==="active"&&!evidence.currentPeriodEnd};
+  });
+  if(settled.invalid)return settled;
+  if(settled.newlyPaid){
+    const amount=Math.round(session.amount_total!/100);
+    // Loyalty and supervision are downstream of the committed payment+subscription.
+    // A failed ancillary effect must not undo the financial record or double-credit on retry.
+    try{if(amount>0)await awardPoints(userId,amount,"paiement","payment",paymentId);}catch(err){console.error("[subscription] fidélité:",(err as Error).message);}
+    await superviserPaiement({userId,title:"Paiement confirmé",body:"Votre paiement d’abonnement a bien été reçu.",url:"/compte",action:"payment_succeeded",targetId:paymentId,data:{kind:"subscription",amount,currency:session.currency}});
+    await emitSafe({source:"payment",type:"paiement.reussi",payload:{reference:String(paymentId),montant:amount,devise:session.currency??"eur"}});
+  }
+  if(settled.activated)await superviserPaiement({userId,title:"Abonnement activé",body:`Votre abonnement ${plan.label} est maintenant actif.`,url:"/abonnements",action:"subscription_activated",targetType:"subscription",targetId:settled.subscriptionId,data:{planCode}});
+  // The financial payment is already safely recorded; Stripe retries cannot
+  // duplicate it but may fetch the exact period once remote data is consistent.
+  if(settled.needsProof)throw new Error("Période payée de l’abonnement à confirmer.");
+  return settled;
+}
+
+async function synchronizeRecurringSubscription(stripe:Stripe,subId:string,deleted=false,expectedPaidInvoiceId:string|null=null) {
+  return db.transaction(async tx=>{
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${"stripe-subscription:"+subId}))`);
+    const rows=await tx.select().from(subscriptions).where(eq(subscriptions.stripeSubscriptionId,subId)).for("update");
+    if(!rows.length)return null; // checkout may arrive later; it retrieves the current state.
+    if(rows.length!==1)throw new Error("Abonnement Stripe à rapprocher (doublon historique).");
+    const current=rows[0];
+    // Deletion is terminal for the Stripe subscription id; other lifecycle
+    // events consult the current state rather than a potentially old snapshot.
+    const remote=deleted?null:await stripe.subscriptions.retrieve(subId,{expand:["latest_invoice"]});
+    if(remote&&remote.id!==subId)throw new Error("Abonnement Stripe inattendu.");
+    const evidence=deleted?{status:"cancelled" as const}:derivePaidSubscriptionState(remote);
+    const period="currentPeriodEnd" in evidence?evidence.currentPeriodEnd:undefined;
+    if(remote?.status==="active"&&expectedPaidInvoiceId&&stripeObjectId(remote.latest_invoice)===expectedPaidInvoiceId&&!period)throw new Error("Période de facture Stripe payée à confirmer.");
+    const changed=current.status!==evidence.status||(period&&current.currentPeriodEnd?.getTime()!==period.getTime());
+    if(!changed)return null;
+    const [updated]=await tx.update(subscriptions).set({status:evidence.status,...(period?{currentPeriodEnd:period}:{}),updatedAt:new Date()}).where(eq(subscriptions.id,current.id)).returning();
+    return {updated,previous:current};
+  });
+}
+
 // Webhook Stripe — monté AVANT express.json() avec express.raw().
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripe();
@@ -142,33 +226,40 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     return res.status(200).json({ received: true, configured: false });
   }
 
-  // Un secret de webhook configuré rend la signature obligatoire : sans cela,
-  // n'importe qui pourrait poster un « checkout.session.completed » et faire
-  // passer une commande en payée sans avoir jamais payé.
-  let event: Stripe.Event;
+  // Every financial mutation requires an authenticated Stripe event.
+  // Never accept raw JSON when the webhook secret is absent.
+  if(!env.STRIPE_WEBHOOK_SECRET)return res.status(503).json({received:false,configured:false});
+  let event:Stripe.Event;
   try {
-    const sig = req.headers["stripe-signature"] as string | undefined;
-    if (env.STRIPE_WEBHOOK_SECRET) {
-      if (!sig) return res.status(400).send("Webhook Error: signature Stripe absente.");
-      event = stripe.webhooks.constructEvent(req.body, sig, env.STRIPE_WEBHOOK_SECRET);
-    } else {
-      event = JSON.parse(req.body.toString());
-      console.warn(
-        "[payment] webhook accepté sans signature : STRIPE_WEBHOOK_SECRET absente.",
-      );
-    }
-  } catch (err) {
+    const sig=req.headers["stripe-signature"] as string|undefined;
+    if(!sig)return res.status(400).send("Webhook Error: signature Stripe absente.");
+    event=stripe.webhooks.constructEvent(req.body,sig,env.STRIPE_WEBHOOK_SECRET);
+  }catch(err){
     return res.status(400).send(`Webhook Error: ${(err as Error).message}`);
   }
-
+  const isRecurringEvent=((event.type==="checkout.session.completed"||event.type==="checkout.session.async_payment_succeeded")&&(event.data.object as Stripe.Checkout.Session).mode==="subscription")||((event.type==="invoice.paid"||event.type==="invoice.payment_failed")&&!!invoiceSubscriptionId(event.data.object))||event.type.startsWith("customer.subscription.");
   try {
     switch (event.type) {
+      case "checkout.session.async_payment_succeeded": {
+        const session=event.data.object as Stripe.Checkout.Session;
+        if(session.mode!=="subscription")break;
+        const result=await settleRecurringCheckout(stripe,session);
+        if(result.invalid)return res.status(400).send("Abonnement : paiement non rattaché ou non confirmé.");
+        break;
+      }
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const m = session.metadata || {};
         const paymentId = m.payment_id ? Number(m.payment_id) : null;
         const userId = m.user_id ? Number(m.user_id) : null;
         const planCode = m.plan_code;
+        if(session.mode==="subscription"){
+          // Async payment remains pending until its signed success event.
+          if(session.payment_status!=="paid")break;
+          const result=await settleRecurringCheckout(stripe,session);
+          if(result.invalid)return res.status(400).send("Abonnement : paiement non rattaché ou non confirmé.");
+          break;
+        }
         // Catalogue boosts have their own atomic settlement. The paid state
         // and the listing entitlement are committed together under row lock.
         // Old unsigned or mismatched events cannot grant paid visibility.
@@ -244,39 +335,6 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         }
         // A boost settlement cannot fall through to unrelated fulfilment handlers.
         if(boostSettlement) break;
-        // Abonnement
-        if (session.mode === "subscription" && userId && planCode) {
-          const plan = getPlan(planCode);
-          await db.insert(subscriptions).values({
-            userId,
-            planCode: planCode as any,
-            category:
-              plan?.audience === "franchise"
-                ? "franchise_subscription"
-                : plan?.audience === "pro"
-                  ? "pro_subscription"
-                  : "particulier_boost",
-            status: "active",
-            stripeSessionId: session.id,
-            stripeSubscriptionId: (session.subscription as string) || null,
-            amount: plan ? String(plan.priceEur) : null,
-            currency: "EUR",
-            quotaAnnonces: plan?.quotas.maxAnnonces ?? null,
-            quotaPhotos: plan?.quotas.maxPhotos ?? null,
-          });
-          if (plan?.audience === "pro" || plan?.audience === "franchise") {
-            await db.update(users).set({ accountType: "professionnel" }).where(eq(users.id, userId));
-          }
-          await superviserPaiement({
-            userId,
-            title: "Abonnement activé",
-            body: `Votre abonnement ${plan?.label ?? planCode} est maintenant actif.`,
-            url: "/abonnements",
-            action: "subscription_activated",
-            targetType: "subscription",
-            data: { planCode },
-          });
-        }
         // AL-HOUDOUD·M — offre découverte 3 jours : accès limité, jamais reconduit tacitement.
         if (m.payment_kind === "ia_decouverte" && userId && paymentId) {
           const credits = m.credits_inclus ? Number(m.credits_inclus) : 0;
@@ -542,7 +600,7 @@ export async function handleStripeWebhook(req: Request, res: Response) {
           await db
             .update(payments)
             .set({ status: "cancelled", updatedAt: new Date() })
-            .where(eq(payments.id, paymentId));
+            .where(and(eq(payments.id, paymentId),eq(payments.status,"pending")));
           await superviserPaiement({
             userId,
             title: "Paiement non finalisé",
@@ -594,101 +652,31 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         });
         break;
       }
-      case "invoice.paid": {
-        // Renouvellement d'abonnement réussi → maintien de l'abonnement actif.
-        const invoice = event.data.object as Stripe.Invoice;
-        const subId = (invoice.subscription as string) || null;
-        if (subId) {
-          const [sub] = await db
-            .update(subscriptions)
-            .set({ status: "active", updatedAt: new Date() })
-            .where(eq(subscriptions.stripeSubscriptionId, subId))
-            .returning();
-          if (sub) {
-            await superviserPaiement({
-              userId: sub.userId ?? null,
-              title: "Abonnement renouvelé",
-              body: "Votre abonnement a été renouvelé avec succès.",
-              url: "/abonnements",
-              action: "subscription_renewed",
-              targetType: "subscription",
-              targetId: sub.id,
-            });
-          }
-        }
-        break;
-      }
+      case "invoice.paid":
       case "invoice.payment_failed": {
-        // Échec de renouvellement → abonnement en impayé (past_due) + alerte.
-        const invoice = event.data.object as Stripe.Invoice;
-        const subId = (invoice.subscription as string) || null;
-        if (subId) {
-          const [sub] = await db
-            .update(subscriptions)
-            .set({ status: "past_due", updatedAt: new Date() })
-            .where(eq(subscriptions.stripeSubscriptionId, subId))
-            .returning();
-          if (sub) {
-            await superviserPaiement({
-              userId: sub.userId ?? null,
-              title: "Renouvellement d'abonnement échoué",
-              body: "Le paiement de votre abonnement a échoué. Merci de mettre à jour votre moyen de paiement.",
-              url: "/abonnements",
-              action: "subscription_payment_failed",
-              targetType: "subscription",
-              targetId: sub.id,
-              result: "failure",
-            });
-          }
+        const subId=invoiceSubscriptionId(event.data.object);
+        if(!subId)break;
+        const change=await synchronizeRecurringSubscription(stripe,subId,false,event.type==="invoice.paid"?stripeObjectId(event.data.object):null);
+        if(change&&event.type==="invoice.paid"&&change.updated.status==="active"&&change.updated.currentPeriodEnd&&
+          change.previous.currentPeriodEnd?.getTime()!==change.updated.currentPeriodEnd.getTime()){
+          await superviserPaiement({userId:change.updated.userId,title:"Abonnement renouvelé",body:"La nouvelle période de votre abonnement est confirmée.",url:"/abonnements",action:"subscription_renewed",targetType:"subscription",targetId:change.updated.id});
+        }else if(change&&event.type==="invoice.payment_failed"&&change.updated.status==="past_due"){
+          await superviserPaiement({userId:change.updated.userId,title:"Renouvellement d'abonnement échoué",body:"Le paiement de votre abonnement a échoué. Vérifiez votre moyen de paiement.",url:"/abonnements",action:"subscription_payment_failed",targetType:"subscription",targetId:change.updated.id,result:"failure"});
         }
         break;
       }
-      case "customer.subscription.created": {
-        // Synchronisation défensive : la création normale passe par
-        // checkout.session.completed (qui insère déjà la ligne `subscriptions`).
-        // Ce cas ne fait que réaligner le statut si Stripe livre l'événement
-        // avant, ou pour une souscription créée hors du parcours checkout.
-        const sub = event.data.object as Stripe.Subscription;
-        const mapped = sub.status === "active" || sub.status === "trialing" ? "active" : null;
-        if (mapped) {
-          await db
-            .update(subscriptions)
-            .set({ status: mapped, updatedAt: new Date() })
-            .where(eq(subscriptions.stripeSubscriptionId, sub.id));
-        }
-        break;
-      }
-      case "customer.subscription.updated": {
-        // Synchronise le statut local avec Stripe (actif / impayé / annulé).
-        const sub = event.data.object as Stripe.Subscription;
-        const mapped =
-          sub.status === "active" || sub.status === "trialing"
-            ? "active"
-            : sub.status === "past_due" || sub.status === "unpaid"
-              ? "past_due"
-              : sub.status === "canceled"
-                ? "cancelled"
-                : null;
-        if (mapped) {
-          await db
-            .update(subscriptions)
-            .set({ status: mapped, updatedAt: new Date() })
-            .where(eq(subscriptions.stripeSubscriptionId, sub.id));
-        }
-        break;
-      }
+      case "customer.subscription.created":
+      case "customer.subscription.updated":
       case "customer.subscription.deleted": {
-        const sub = event.data.object as Stripe.Subscription;
-        await db
-          .update(subscriptions)
-          .set({ status: "cancelled", updatedAt: new Date() })
-          .where(eq(subscriptions.stripeSubscriptionId, sub.id));
+        const subId=stripeObjectId(event.data.object);
+        if(subId)await synchronizeRecurringSubscription(stripe,subId,event.type==="customer.subscription.deleted");
         break;
       }
       default:
         break;
     }
   } catch (err) {
+    if(isRecurringEvent){console.error("[subscription] webhook retry:",(err as Error).message);return res.status(503).json({received:true,processed:false});}
     return res.status(200).json({ received: true, processed: false, error: (err as Error).message });
   }
   return res.json({ received: true });

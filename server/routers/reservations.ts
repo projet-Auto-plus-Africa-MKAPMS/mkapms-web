@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { bookings, payments, annonces, serviceTracking, users } from "../schema.js";
 import { notifications } from "../modules/core.js";
 import { ACOMPTE_PALIERS } from "@shared/plans.js";
-import { getStripe } from "../lib/stripe.js";
+import { requireSignedCheckout } from "../lib/stripe.js";
 import { safeCheckoutSession } from "../lib/payment-errors.js";
 import { env } from "../env.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
@@ -28,6 +28,7 @@ export const reservationsRouter = router({
       const [a] = await db.select().from(annonces).where(eq(annonces.id, input.annonceId)).limit(1);
       if (!a) throw new TRPCError({ code: "NOT_FOUND" });
 
+      const stripe=requireSignedCheckout();
       const now = new Date();
       const end = new Date(now.getTime() + 24 * 60 * 60 * 1000);
       const [booking] = await db
@@ -58,10 +59,6 @@ export const reservationsRouter = router({
         })
         .returning();
 
-      const stripe = getStripe();
-      if (!stripe) {
-        return { bookingId: booking.id, url: `/paiement/simulation?payment=${pay.id}`, configured: false };
-      }
       const session = await safeCheckoutSession(
         stripe,
         {
@@ -137,6 +134,7 @@ export const reservationsRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Prix indisponible pour cette annonce." });
       }
 
+      const stripe=requireSignedCheckout();
       let acheminement: { total: number; label: string } | null = null;
       if (input.avecAcheminement) {
         const diag = await diagnostiquer({
@@ -182,10 +180,6 @@ export const reservationsRouter = router({
         })
         .returning();
 
-      const stripe = getStripe();
-      if (!stripe) {
-        return { paymentId: pay.id, url: `/paiement/simulation?payment=${pay.id}`, configured: false };
-      }
       const session = await safeCheckoutSession(
         stripe,
         {

@@ -364,6 +364,7 @@ export default function LivraisonVehicule() {
               Se connecter pour voir vos acheminements
             </BoutonMoteur>
           )}
+          {user && <Link to="/livraison#livraison-preuves" className="flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white p-3 text-sm font-bold"><ShieldCheck size={18}/> QR et preuves d’enlèvement / remise <ArrowRight size={16}/></Link>}
           {user && expeditions.isError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">Le suivi est momentanément indisponible. <button onClick={()=>void expeditions.refetch()} className="font-bold underline">Réessayer</button></p>}
           {user && expeditions.isLoading && <p className="text-xs text-slate-600">Chargement…</p>}
           {user && expeditions.data?.length === 0 && (

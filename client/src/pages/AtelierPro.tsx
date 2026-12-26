@@ -30,14 +30,14 @@ const TABS_ATELIER: { id: AtelierTab; label: string; icon: typeof Wrench }[] = [
   { id: "suivi", label: "Suivi", icon: Eye },
   { id: "planning", label: "Planning", icon: Calendar },
   { id: "ordres", label: "Ordres", icon: ClipboardList },
-  { id: "employes", label: "Employes", icon: Users },
+  { id: "employes", label: "Équipe", icon: Users },
   { id: "stock", label: "Stock", icon: Package },
   { id: "devis", label: "Devis", icon: FileText },
   { id: "factures", label: "Factures", icon: FileText },
   { id: "clients", label: "Clients", icon: Users },
-  { id: "vehicules", label: "Vehicules", icon: Car },
+  { id: "vehicules", label: "Véhicules", icon: Car },
   { id: "catalogue", label: "Catalogue", icon: Search },
-  { id: "pieces", label: "Pieces", icon: ShoppingBag },
+  { id: "pieces", label: "Pièces", icon: ShoppingBag },
 ];
 
 const COULEUR_ETAPE: Record<string, string> = {
@@ -58,6 +58,8 @@ const COULEUR_ETAPE: Record<string, string> = {
   no_show: "bg-red-300",
 };
 
+const ETAPES_PLANIFIEES=["en_attente","confirme","planifiee"];
+const ETAPES_TERMINEES=["termine","honore"];
 const ETAPES_EN_COURS = ["accueil", "diagnostic", "devis_envoye", "en_reparation", "controle_qualite"];
 const ETAPES_ACTIVES = ["en_attente", "confirme", "planifiee", ...ETAPES_EN_COURS, "pret"];
 
@@ -83,12 +85,15 @@ function NonBranchee({ titre, children }: { titre: string; children: ReactNode }
   );
 }
 
-export default function AtelierPro() {
+export default function AtelierPro(){const {token}=useAuth();return <AtelierProContent key={token??"guest"}/>;}
+function AtelierProContent() {
   const { user,token } = useAuth();
   const allowed=isAdmin(user?.role)||isPro(user?.role);
   const [params] = useSearchParams();
   const [tab, setTab] = useState<AtelierTab>(() => TABS_ATELIER.find(t => t.id === params.get("onglet"))?.id ?? "suivi");
-  const [suiviFilter, setSuiviFilter] = useState<string>("actives");
+  const [suiviFilter, setSuiviFilter] = useState<string>(params.get("filtre")==="attente"?"planifies":"actives");
+  const [historyScope,setHistoryScope]=useState<{kind:"client"|"vehicule";id:number;label:string}|null>(null);
+  const [targetId,setTargetId]=useState<number|null>(null);
   const [selection, setSelection] = useState<number | null>(null);
   const [clientQ, setClientQ] = useState("");
   const [vehQ, setVehQ] = useState("");
@@ -98,8 +103,8 @@ export default function AtelierPro() {
   const utils = trpc.useUtils();
   const synthese=useScopedRead(allowed,"atelier-synthese",signal=>utils.client.garages.atelierSynthese.query(undefined,{signal}));
   const stock=useScopedRead(allowed,"atelier-stock",signal=>utils.client.atelierEngine.stock.query(undefined,{signal}));
-  useEffect(()=>{setSelection(null);setClientQ("");setVehQ("");setToast(null);},[token]);
-  useEffect(()=>{const target=TABS_ATELIER.find(t=>t.id===params.get("onglet"));if(target){setTab(target.id);setSelection(null);}},[params]);
+  useEffect(()=>{setSelection(null);setClientQ("");setVehQ("");setToast(null);setHistoryScope(null);setTargetId(null);},[token]);
+  useEffect(()=>{const target=TABS_ATELIER.find(t=>t.id===params.get("onglet"));if(target){setTab(target.id);setSelection(null);setHistoryScope(null);setTargetId(null);if(target.id==="suivi"){setSuiviFilter(params.get("filtre")==="attente"?"planifies":"actives");const id=params.get("intervention");if(id&&/^[1-9][0-9]{0,9}$/.test(id)){setTargetId(Number(id));setSelection(Number(id));setSuiviFilter("tous");}}}},[params,token]);
 
   const changerEtape = trpc.garages.updateIntervention.useMutation({
     onSuccess: (_r, v) => {
@@ -108,7 +113,7 @@ export default function AtelierPro() {
       const lib = synthese.data?.etapes.find((e) => e.code === v.status)?.libelle ?? v.status;
       showToast(`Intervention #${v.rdvId} → ${lib}. Client notifié.`);
     },
-    onError: (e) => showToast(e.message),
+    onError: (e) => {if(token===getToken())showToast(e.message);},
   });
   const mouvement = trpc.atelierEngine.enregistrerStock.useMutation({
     onSuccess: (_r, v) => {
@@ -116,7 +121,7 @@ export default function AtelierPro() {
       stock.refetch();synthese.refetch();
       showToast(`${v.designation} — stock : ${v.quantite}`);
     },
-    onError: (e) => showToast(e.message),
+    onError: (e) => {if(token===getToken())showToast(e.message);},
   });
 
   const interventions = synthese.data?.interventions ?? [];
@@ -127,18 +132,23 @@ export default function AtelierPro() {
   const nb = (codes: string[]) => codes.reduce((s, c) => s + (compteurs[c] ?? 0), 0);
   const compteursOnglets: Partial<Record<AtelierTab, number>> = {
     suivi: nb(ETAPES_ACTIVES),
-    planning: interventions.filter((i) => ["en_attente", "confirme", "planifiee"].includes(i.status) && new Date(i.dateHeure) >= new Date()).length,
+    planning: interventions.filter((i) => ETAPES_PLANIFIEES.includes(i.status)).length,
     stock: stock.data?.lignes.length,
     clients: synthese.data?.clients.length,
     vehicules: synthese.data?.vehicules.length,
   };
 
+  const scoped=useMemo(()=>interventions.filter(i=>(targetId==null||i.id===targetId)&&(!historyScope||(historyScope.kind==="client"?i.clientId===historyScope.id:i.annonceId===historyScope.id))),[interventions,targetId,historyScope]);
+  const scopedCount=(statuses:string[])=>scoped.filter(i=>statuses.includes(i.status)).length;
   const interventionsFiltrees = useMemo(() => {
-    if (suiviFilter === "tous") return interventions;
-    if (suiviFilter === "actives") return interventions.filter((i) => ETAPES_ACTIVES.includes(i.status));
-    if (suiviFilter === "en_cours") return interventions.filter((i) => ETAPES_EN_COURS.includes(i.status));
-    return interventions.filter((i) => i.status === suiviFilter);
-  }, [interventions, suiviFilter]);
+    if (suiviFilter === "tous") return scoped;
+    if (suiviFilter === "actives") return scoped.filter(i=>ETAPES_ACTIVES.includes(i.status));
+    if (suiviFilter === "en_cours") return scoped.filter(i=>ETAPES_EN_COURS.includes(i.status));
+    if (suiviFilter === "planifies") return scoped.filter(i=>ETAPES_PLANIFIEES.includes(i.status));
+    if (suiviFilter === "termines") return scoped.filter(i=>ETAPES_TERMINEES.includes(i.status));
+    return scoped.filter(i=>i.status===suiviFilter);
+  }, [scoped,suiviFilter]);
+
 
   const planningParJour = useMemo(() => {
     const aVenir = interventions
@@ -185,24 +195,25 @@ export default function AtelierPro() {
           {synthese.data?.garages.map((g) => g.name).join(" · ") || "Suivi temps réel, planning, stock, catalogue"}
         </p>
 
-        <div className="mt-3 grid grid-cols-5 gap-1.5">
+        <div className="mt-3 grid grid-cols-2 min-[450px]:grid-cols-5 gap-2">
           {[
-            { label: "A venir", val: nb(["en_attente", "confirme", "planifiee"]), color: "text-blue-400", filter: "planifies" },
+            { label: "À traiter", val: nb(["en_attente", "confirme", "planifiee"]), color: "text-blue-400", filter: "planifies" },
             { label: "En cours", val: nb(ETAPES_EN_COURS), color: "text-orange-400", filter: "en_cours" },
-            { label: "Prets", val: nb(["pret"]), color: "text-green-400", filter: "pret" },
-            { label: "Termines", val: nb(["termine", "honore"]), color: "text-slate-400", filter: "termine" },
+            { label: "Prêts", val: nb(["pret"]), color: "text-green-400", filter: "pret" },
+            { label: "Terminés", val: nb(ETAPES_TERMINEES), color: "text-slate-400", filter: "termines" },
             { label: "Alertes", val: alertes.length, color: "text-red-400", filter: "stock_alert" },
           ].map((s) => (
             <button
               key={s.label}
               onClick={() => {
+                setSelection(null);setHistoryScope(null);setTargetId(null);
                 if (s.filter === "stock_alert") setTab("stock");
-                else { setTab("suivi"); setSuiviFilter(s.filter === "planifies" ? "actives" : s.filter); }
+                else { setTab("suivi"); setSuiviFilter(s.filter); }
               }}
               className="rounded-lg bg-white/5 p-2 text-center hover:bg-white/10 transition cursor-pointer"
             >
               <p className={`text-lg font-black ${s.color}`}>{chargement ? "…" : synthese.isError||stock.isError?"—":s.val}</p>
-              <p className="text-[8px] text-white/50">{s.label}</p>
+              <p className="text-xs text-white/75">{s.label}</p>
             </button>
           ))}
         </div>
@@ -213,7 +224,7 @@ export default function AtelierPro() {
           const Icon = t.icon;
           const c = compteursOnglets[t.id];
           return (
-            <button key={t.id} onClick={() => { setTab(t.id); setSelection(null); }} className={`shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[10px] font-semibold transition ${tab === t.id ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
+            <button key={t.id} onClick={() => { setTab(t.id); setSelection(null); setHistoryScope(null);setTargetId(null); }} aria-pressed={tab===t.id} className={`shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold transition ${tab === t.id ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
               <Icon size={11} /> {t.label}
               {typeof c === "number" && c > 0 && <span className="ml-0.5 text-[9px] opacity-70">({c})</span>}
               {t.id === "stock" && alertes.length > 0 && <span className="ml-0.5 h-4 min-w-4 rounded-full bg-red-500 px-1 text-[8px] font-bold text-white grid place-items-center">{alertes.length}</span>}
@@ -236,20 +247,23 @@ export default function AtelierPro() {
 
         {tab === "suivi" && (
           <div className="space-y-3">
+            {(historyScope||targetId)&&<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 text-sm"><p>{historyScope?`Historique — ${historyScope.label}`:`Intervention #${targetId}`}</p><button className="font-bold text-sky-800 underline" onClick={()=>{setHistoryScope(null);setTargetId(null);setSuiviFilter("tous");}}>Afficher toutes les interventions</button></div>}
             <div className="flex gap-1.5 overflow-x-auto scrollbar-hide">
               {[
-                { id: "actives", label: `Actives (${nb(ETAPES_ACTIVES)})` },
-                { id: "tous", label: `Toutes (${interventions.length})` },
-                ...etapes.filter((e) => (compteurs[e.code] ?? 0) > 0).map((e) => ({ id: e.code, label: `${e.libelle} (${compteurs[e.code]})` })),
+                { id: "actives", label: `Actives (${scopedCount(ETAPES_ACTIVES)})` },
+                { id: "tous", label: `Toutes (${scoped.length})` },
+                { id: "planifies", label: `À traiter (${scopedCount(ETAPES_PLANIFIEES)})` },
+                { id: "termines", label: `Terminées (${scopedCount(ETAPES_TERMINEES)})` },
+                ...etapes.filter((e) => scopedCount([e.code])>0).map((e) => ({id:e.code,label:`${e.libelle} (${scopedCount([e.code])})`})),
               ].map((f) => (
-                <button key={f.id} onClick={() => setSuiviFilter(f.id)} className={`shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${suiviFilter === f.id ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
+                <button key={f.id} onClick={() => setSuiviFilter(f.id)} aria-pressed={suiviFilter===f.id} className={`shrink-0 flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${suiviFilter === f.id ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
                   {f.id !== "actives" && f.id !== "tous" && <span className={`h-2 w-2 rounded-full ${COULEUR_ETAPE[f.id] ?? "bg-slate-400"}`} />}
                   {f.label}
                 </button>
               ))}
             </div>
 
-            {!chargement && interventionsFiltrees.length === 0 && <Vide texte="Aucune intervention pour ce filtre. Les rendez-vous pris par vos clients apparaissent ici automatiquement." />}
+            {!chargement && !synthese.isError && interventionsFiltrees.length === 0 && <Vide texte="Aucune intervention pour ce filtre. Les rendez-vous pris par vos clients apparaissent ici automatiquement." />}
 
             {interventionsFiltrees.map((i) => {
               const ouverte = selection === i.id;
@@ -269,7 +283,7 @@ export default function AtelierPro() {
                   {ouverte && (
                     <div className="mt-3 pt-3 border-t border-[#E5E7EB] space-y-2" onClick={(e) => e.stopPropagation()}>
                       <p className="text-[10px] font-bold text-[#6B7280] uppercase">Étape suivante (le client est notifié)</p>
-                      <div className="grid grid-cols-3 gap-1.5">
+                      <div className="grid grid-cols-2 min-[480px]:grid-cols-3 gap-2">
                         {etapes.filter((e) => e.code !== i.status).map((e) => (
                           <BoutonMoteur
                             key={e.code}
@@ -308,7 +322,7 @@ export default function AtelierPro() {
             <div className="flex gap-1.5">
               <BoutonMoteur code="atelier_ouvrir_planning" className={btnPrimaire}>Planning complet & reports</BoutonMoteur>
             </div>
-            {!chargement && planningParJour.length === 0 && <Vide texte="Aucun rendez-vous à venir." />}
+            {!chargement && !synthese.isError && planningParJour.length === 0 && <Vide texte="Aucun rendez-vous à traiter." />}
             {planningParJour.map(([jour, liste]) => (
               <div key={jour} className="rounded-xl bg-white border border-[#E5E7EB] overflow-hidden">
                 <p className="px-3 py-2 text-[10px] font-bold uppercase text-[#6B7280] bg-[#FAF9F6] capitalize">{fmtJour(liste[0].dateHeure)}</p>
@@ -345,10 +359,10 @@ export default function AtelierPro() {
           </div>
         )}
 
-        {tab === "ordres" && <NonBranchee titre="Ordres de réparation"><BoutonMoteur code="atelier_ordres_reparation" className={btnSecond} onExecuter={() => undefined}>Ordres de réparation</BoutonMoteur></NonBranchee>}
-        {tab === "employes" && <NonBranchee titre="Équipe de l'atelier"><BoutonMoteur code="atelier_employes" className={btnSecond} onExecuter={() => undefined}>Équipe de l'atelier</BoutonMoteur></NonBranchee>}
-        {tab === "devis" && <NonBranchee titre="Devis émis par l'atelier"><BoutonMoteur code="atelier_devis_garage" className={btnSecond} onExecuter={() => undefined}>Devis émis par l'atelier</BoutonMoteur></NonBranchee>}
-        {tab === "factures" && <NonBranchee titre="Factures de l'atelier"><BoutonMoteur code="atelier_factures" className={btnSecond} onExecuter={() => undefined}>Factures de l'atelier</BoutonMoteur></NonBranchee>}
+        {tab === "ordres" && <NonBranchee titre="Ordres de réparation"><p className="text-sm text-slate-600">Le suivi des interventions est disponible. La création d’un ordre signé et de lignes de travaux n’est pas encore reliée à un registre d’ordres.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/ordre-reparation">Ouvrir le dossier de préparation</Link></NonBranchee>}
+        {tab === "employes" && <NonBranchee titre="Équipe de l'atelier"><p className="text-sm text-slate-600">Les affectations individuelles des mécaniciens ne sont pas encore enregistrées par le moteur atelier.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/planning-atelier">Consulter le planning des interventions</Link></NonBranchee>}
+        {tab === "devis" && <NonBranchee titre="Devis émis par l'atelier"><p className="text-sm text-slate-600">Le moteur de demandes de devis client existe ; l’émission de devis rattachés à votre garage n’est pas encore reliée. Le suivi d’étape reste accessible.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/demande-devis">Consulter le parcours de demande de devis</Link></NonBranchee>}
+        {tab === "factures" && <NonBranchee titre="Factures de l'atelier"><p className="text-sm text-slate-600">Les interventions ne portent pas encore de montant facturé ni de facture rattachée. Aucun chiffre d’affaires n’est inventé.</p><Link className="inline-block font-bold text-sky-800 underline" to="/documents">Consulter mes documents enregistrés</Link></NonBranchee>}
 
         {tab === "stock" && (
           <div className="space-y-3">
@@ -409,7 +423,7 @@ export default function AtelierPro() {
         {tab === "clients" && (
           <div className="space-y-3">
             <input value={clientQ} onChange={(e) => setClientQ(e.target.value)} placeholder="Rechercher un client (nom, e-mail, téléphone)" className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs" />
-            {!chargement && clientsFiltres.length === 0 && <Vide texte="Aucun client : les clients apparaissent dès leur premier rendez-vous dans votre garage." />}
+            {!chargement && !synthese.isError && clientsFiltres.length === 0 && <Vide texte="Aucun client : les clients apparaissent dès leur premier rendez-vous dans votre garage." />}
             {clientsFiltres.map((c) => (
               <div key={c.id} className="rounded-xl bg-white p-3 border border-[#E5E7EB]">
                 <div className="flex items-center justify-between gap-2">
@@ -425,7 +439,7 @@ export default function AtelierPro() {
                 <div className="mt-2 flex gap-1.5">
                   {c.phone && <BoutonMoteur code="atelier_client_appeler" telephone={c.phone} className={btnBleu}><span className="inline-flex items-center gap-1"><Phone size={10} /> Appeler</span></BoutonMoteur>}
                   {c.email && <BoutonMoteur code="atelier_client_ecrire" email={c.email} className={btnSecond}><span className="inline-flex items-center gap-1"><Mail size={10} /> Écrire</span></BoutonMoteur>}
-                  <button onClick={() => { setTab("suivi"); setSuiviFilter("tous"); setClientQ(""); }} className={btnPrimaire}>Historique</button>
+                  <button onClick={() => { setTab("suivi"); setSuiviFilter("tous"); setClientQ("");setSelection(null);setTargetId(null);setHistoryScope({kind:"client",id:c.id,label:c.nom}); }} className={btnPrimaire}>Historique</button>
                 </div>
               </div>
             ))}
@@ -435,7 +449,7 @@ export default function AtelierPro() {
         {tab === "vehicules" && (
           <div className="space-y-3">
             <input value={vehQ} onChange={(e) => setVehQ(e.target.value)} placeholder="Rechercher un véhicule (marque, modèle)" className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs" />
-            {!chargement && vehiculesFiltres.length === 0 && <Vide texte="Aucun véhicule : seuls les véhicules rattachés à un rendez-vous (annonce) apparaissent ici." />}
+            {!chargement && !synthese.isError && vehiculesFiltres.length === 0 && <Vide texte="Aucun véhicule : seuls les véhicules rattachés à un rendez-vous (annonce) apparaissent ici." />}
             {vehiculesFiltres.map((v) => (
               <div key={v.annonceId} className="rounded-xl bg-white p-3 border border-[#E5E7EB]">
                 <div className="flex items-center justify-between gap-2">
@@ -450,7 +464,7 @@ export default function AtelierPro() {
                 </div>
                 <div className="mt-2 flex gap-1.5">
                   <Link to={v.url} className={btnPrimaire}><span className="inline-flex items-center gap-1"><ExternalLink size={10} /> Fiche véhicule</span></Link>
-                  <button onClick={() => { setTab("suivi"); setSuiviFilter("tous"); }} className={btnSecond}>Interventions</button>
+                  <button onClick={() => { setTab("suivi"); setSuiviFilter("tous");setSelection(null);setTargetId(null);setHistoryScope({kind:"vehicule",id:v.annonceId,label:`${v.marque} ${v.modele}`}); }} className={btnSecond}>Interventions</button>
                 </div>
               </div>
             ))}

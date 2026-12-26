@@ -52,7 +52,9 @@ for (const [name, engine, viewport] of [
           missionInput = input;
           json = { ...input, id: 741, clientId:activeUser?.id, typeColis: input.typeColis, status: "creee",createdAt:"2026-12-25T18:00:00Z",vehicleTypeRequis:"utilitaire" };
           records.push(json);
-        } else if (proc === "livraison.payMission") throw new Error("Un paiement ne doit pas être déclenché");
+        } else if (proc === "livraison.handoverMyDossiers") json=[];
+        else if (proc === "livraison.handoverDirection") json={parcels:[],vehicles:[],profiles:[],activeVehicles:[]};
+        else if (proc === "livraison.payMission") throw new Error("Un paiement ne doit pas être déclenché");
         else if (proc === "meta.legal") json = null;
         else json = [];
         return { result: { data: { json } } };

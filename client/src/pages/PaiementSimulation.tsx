@@ -1,42 +1,19 @@
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { CheckCircle2, Home, MessageSquare } from "lucide-react";
+import {Link} from "react-router-dom";
+import {AlertCircle,Home,HelpCircle,UserRound} from "lucide-react";
 
-/**
- * Page de confirmation affichée lorsque la passerelle de paiement en ligne
- * (Stripe) n'est pas configurée sur l'environnement. Le paiement est
- * enregistré côté serveur en statut « en attente » ; cette page confirme la
- * prise en compte de la demande au client.
- */
+/** Historical URL remains navigable, but a URL alone never proves that a
+ * payment, reservation, or support request was recorded. */
 export default function PaiementSimulation() {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const paymentId = params.get("payment");
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] flex flex-col items-center justify-center px-6 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-        <CheckCircle2 size={34} className="text-emerald-600" />
-      </div>
-      <h1 className="mt-4 text-xl font-black text-[#111]">Demande enregistrée</h1>
-      <p className="mt-2 max-w-sm text-sm text-slate-500">
-        Votre demande de paiement a bien été prise en compte
-        {paymentId ? ` (référence #${paymentId})` : ""}. L'équipe MKA.P-MS vous contactera pour
-        finaliser la transaction en toute sécurité.
-      </p>
-      <div className="mt-6 flex w-full max-w-sm flex-col gap-2">
-        <button
-          onClick={() => navigate("/messagerie")}
-          className="flex items-center justify-center gap-2 rounded-xl bg-[#111] py-3 text-sm font-bold text-white"
-        >
-          <MessageSquare size={16} /> Ouvrir la messagerie
-        </button>
-        <button
-          onClick={() => navigate("/")}
-          className="flex items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white py-3 text-sm font-bold text-[#374151]"
-        >
-          <Home size={16} /> Retour à l'accueil
-        </button>
-      </div>
-    </div>
-  );
+ return <main className="container-page py-12 md:py-20">
+  <section className="mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-5 md:p-8 text-center">
+   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-800"><AlertCircle size={30}/></div>
+   <h1 className="mt-4 text-xl font-black text-slate-900">Paiement non confirmé</h1>
+   <p className="mt-3 text-sm text-slate-600">Cette page ne confirme aucun règlement ni enregistrement de demande. Retrouvez uniquement vos opérations enregistrées dans votre espace personnel ou contactez l’assistance en cas de doute.</p>
+   <div className="mt-5 grid gap-2">
+    <Link className="btn-primary flex items-center justify-center gap-2" to="/compte"><UserRound size={16}/>Mon espace personnel</Link>
+    <Link className="rounded-xl border p-3 text-sm font-bold flex items-center justify-center gap-2" to="/aide?topic=paiement#contact"><HelpCircle size={16}/>Assistance paiement</Link>
+    <Link className="text-sm underline flex items-center justify-center gap-1" to="/"><Home size={16}/>Accueil</Link>
+   </div>
+  </section>
+ </main>
 }

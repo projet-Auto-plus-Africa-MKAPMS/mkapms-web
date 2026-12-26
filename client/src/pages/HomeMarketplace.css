@@ -5,13 +5,16 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
 }
 .mka-home-search-sticky {
   position: sticky;
-  top: calc(72px + var(--mka-mobile-header-offset, 0px));
+  top: var(--mka-mobile-header-height, 73px);
   z-index: 30;
   background: linear-gradient(110deg, #f8f2e3 0%, #edf5f5 100%);
   box-shadow: 0 4px 12px rgb(23 39 53 / 8%);
 }
 .mka-home-search-panel {
   position: relative;
+  display:flex; align-items:center; gap:8px;
+  min-width: 0;
+  max-width: 100%;
   background: #fff;
   color: #172f3e;
   box-shadow: 0 2px 8px rgb(23 39 53 / 7%);
@@ -96,7 +99,7 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
 .mka-home-demo { background: #f7f3e8; }
 .mka-home-universe-card { width: clamp(140px, 36vw, 190px); aspect-ratio: 7/10; }
 @media (min-width: 1024px) {
-  .mka-home-search-sticky { top: 117px; }
+  .mka-home-search-sticky { top: calc(117px + var(--mka-layout-safe-top, 0px)); }
   .mka-home-listing { width: clamp(220px, 23vw, 280px); }
 }
 @media (prefers-color-scheme: dark) {
@@ -135,14 +138,14 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
 @media (prefers-color-scheme: dark) {
   .mka-home-pro-tile { background: #243746; }
 }
-html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bottom: 82px; }
-@media (min-width: 1024px) { html:has(.mka-marketplace-home) { scroll-padding-top: 190px; scroll-padding-bottom: 0; } }
+html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area-inset-top, 0px)); scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1024px) { html:has(.mka-marketplace-home) { scroll-padding-top: calc(190px + env(safe-area-inset-top, 0px)); scroll-padding-bottom: 0; } }
 
 /* La notice précède Home dans Layout, alors que le spacer 117px appartient à Home. Sur ordinateur, la déplacer visuellement dans ce spacer préserve la hauteur, évite le header fixe et garde les boutons accessibles. */
 @media (min-width: 1024px) { body:has(.mka-marketplace-home) [data-audience-entry="initial"] { position: relative; top: 117px; z-index: 20; } }
 
 /* iOS Safari ne doit pas zoomer/repositionner le formulaire au focus d'une saisie. */
-@media (max-width: 767px) { .mka-home-vehicle-search input:not([type=checkbox]):not([type=radio]), .mka-home-zone input:not([type=checkbox]):not([type=radio]), .mka-home-zone select { font-size: 16px; } }
+@media (max-width: 767px) { .mka-home-vehicle-search input:not([type=checkbox]):not([type=radio]), .mka-home-vehicle-search select, .mka-home-zone input:not([type=checkbox]):not([type=radio]), .mka-home-zone select { font-size: 16px; } }
 
 /* Services de proximité et fidélité : tout reste visible et directement accessible. */
 .mka-home-premium-services {
@@ -244,14 +247,30 @@ html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bott
    cachées dans une seule longue rangée horizontale. */
 .mka-home-listings-grid {
   display: grid;
+  width: 100%; min-width: 0; max-width: 100%;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .mka-home-listings-grid .mka-home-listing { width: 100%; min-width: 0; }
-.mka-home-listings-grid .mka-home-listing > div:last-child { padding: 10px; }
+.mka-home-listings-grid .mka-home-listing > div:last-child { padding: 10px; min-width: 0; overflow-wrap: anywhere; }
 @media (min-width: 640px) {
   .mka-home-listings-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 }
 @media (min-width: 1024px) {
   .mka-home-listings-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+
+/* Mobile : trois vraies colonnes dans la recherche. Les deux commandes
+   gardent leur zone tactile, le texte seul s'enroule lorsque nécessaire. */
+.mka-marketplace-home { width:100%; min-width:0; max-width:100%; }
+.mka-home-desktop-header { padding-top: var(--mka-layout-safe-top, 0px); }
+.mka-home-desktop-spacer { height: calc(117px + var(--mka-layout-safe-top, 0px)); }
+@media (max-width: 767px) {
+  .mka-marketplace-home .mka-home-search-sticky { padding-inline:12px; }
+  .mka-home-search-panel { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:6px; padding:6px 8px; }
+  .mka-home-search-panel:has(> .mka-home-assistant-launcher) { grid-template-columns:minmax(0,1fr) 44px 44px; }
+  .mka-home-search-panel > a { min-width:0; gap:6px; overflow-wrap:anywhere; }
+  .mka-home-search-panel > span, .mka-home-assistant-launcher { width:44px; min-width:0; }
+  .mka-home-search-icon { width:36px; height:36px; }
+  .mka-home-vehicle-search :is(input,select) { min-width:0; max-width:100%; }
 }

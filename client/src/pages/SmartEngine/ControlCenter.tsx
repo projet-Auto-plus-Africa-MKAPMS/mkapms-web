@@ -16,7 +16,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { trpc } from "../../lib/trpc";
-import { useAuth } from "../../lib/auth";
+import { getToken, useAuth } from "../../lib/auth";
+import "./control-room.css";
 import {
   Brain,
   ChevronLeft,
@@ -83,70 +84,76 @@ const TABS: { key: Tab; label: string; icon: typeof Brain }[] = [
   { key: "iaVisibilite", label: "IA — Visibilité et pilotage intelligent", icon: Globe },
 ];
 
+const TAB_GROUPS: {label:string; keys:Tab[]}[] = [
+  {label:"Pilotage",keys:["dashboard","rapport","etat","qualite","sante","alertes","journal","validations"]},
+  {label:"Moteurs & évolution",keys:["moteurs","evolution","optimisation","developpements"]},
+  {label:"Confiance & activité",keys:["recherches","doublons","suspects","annonces","badges","avis","comportement"]},
+  {label:"Intelligence & connaissances",keys:["apprentissage","connaissances","savoir","iaVisibilite"]},
+];
+
+const normalizeSearch = (s:string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 export default function ControlCenter() {
-  const { user } = useAuth();
+  const { user,token,isSessionLoading } = useAuth();
+  if (isSessionLoading || token !== getToken()) return <div className="p-5 text-sm" role="status">Vérification de la session…</div>;
+  if (!user || !token || !["super_admin","admin"].includes(user.role)) return <Navigate to="/" replace />;
+  return <ControlRoom key={`${user.id}:${user.role}`} isPdg={user.role==="super_admin"}/>;
+}
+
+function ControlRoom({isPdg}:{isPdg:boolean}) {
   const [tab, setTab] = useState<Tab>("dashboard");
   const [journalPendingOnly, setJournalPendingOnly] = useState(false);
-  function navigate(t: Tab, opts?: { journalPendingOnly?: boolean }) {
+  const [alertSeverity,setAlertSeverity]=useState<"critical"|undefined>(undefined);
+  const [menuOpen,setMenuOpen]=useState(false);
+  const [query,setQuery]=useState("");
+  const heading=useRef<HTMLHeadingElement>(null);
+  const tabs=TABS.filter(t=>isPdg||!["apprentissage","iaVisibilite"].includes(t.key));
+  function navigate(t: Tab, opts?: { journalPendingOnly?: boolean;alertSeverity?:"critical" }) {
+    if(!tabs.some(x=>x.key===t))return;
     if (t === "journal") setJournalPendingOnly(opts?.journalPendingOnly ?? false);
-    setTab(t);
+    if(t==="alertes")setAlertSeverity(opts?.alertSeverity);
+    setTab(t);setMenuOpen(false);setQuery("");
+    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }
-
-  // Visible des deux côtés : PDG (super_admin) + Directeur/Direction (admin).
-  // Les décisions sensibles restent réservées au PDG (voir isPdg plus bas).
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
-  const isPdg = user?.role === "super_admin";
-  if (!user || !isDirection) {
-    return <Navigate to="/" replace />;
-  }
-
+  const current=tabs.find(t=>t.key===tab)!;
+  const matches=(s:string)=>normalizeSearch(s).includes(normalizeSearch(query.trim()));
+  const visibleGroups=TAB_GROUPS.map(g=>({...g,items:g.keys.map(k=>tabs.find(t=>t.key===k)).filter((t):t is typeof TABS[number]=>!!t&&(matches(t.label)||matches(g.label)))})).filter(g=>g.items.length);
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      {/* Header */}
-      <div className="bg-gradient-to-br from-[#111] to-[#1a1a2e] px-4 pt-6 pb-5">
-        <Link to="/" className="flex items-center gap-1 text-sm text-white/60 mb-3">
-          <ChevronLeft size={14} /> Retour
-        </Link>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#D4AF37]/20">
-            <Brain size={20} className="text-[#D4AF37]" />
-          </div>
-          <div>
-            <h1 className="text-lg font-black text-white">Système Intelligent MKA.P-MS</h1>
-            <p className="text-xs text-white/50">Centre de contrôle — MKA.P-MS Smart Engine</p>
-          </div>
+    <div className="smart-control-room min-h-screen pb-24">
+      <header className="smart-control-hero">
+        <div className="smart-control-atmosphere" aria-hidden="true"/>
+        <div className="smart-control-header">
+          <Link to="/admin" className="smart-control-back"><ChevronLeft size={17}/> Administration</Link>
+          <span className="smart-control-role"><Shield size={15}/> {isPdg?"Direction générale":"Direction"}</span>
         </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-2 overflow-x-auto px-4 py-3 scrollbar-hide">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                tab === t.key
-                  ? "bg-[#D4AF37] text-white"
-                  : "bg-white text-[#374151] border border-[#E5E7EB]"
-              }`}
-            >
-              <Icon size={12} />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
+        <div className="smart-control-brand">
+          <span className="smart-control-mark"><Brain size={28}/></span>
+          <div><p>MKA.P-MS · SMART ENGINE</p><h1>Système Intelligent MKA.P-MS</h1><span>Centre de contrôle et de pilotage de la plateforme principale.</span></div>
+        </div>
+        <div className="smart-control-header-links">
+          <Link to="/admin/systeme-intelligent"><Gauge size={17}/> Audit & capacités <ChevronLeft className="rotate-180" size={16}/></Link>
+          {isPdg&&<Link to="/admin/intelligences/direction"><Brain size={17}/> AL-HUDHUD·M · Direction <ChevronLeft className="rotate-180" size={16}/></Link>}
+        </div>
+      </header>
+      <div className="smart-control-layout">
+        <aside className="smart-control-sidebar">
+          <button type="button" className="smart-control-menu-toggle" aria-expanded={menuOpen} aria-controls="smart-control-nav" onClick={()=>setMenuOpen(v=>!v)}><Layers size={19}/><span><small>Accès aux modules</small><strong>{current.label}</strong></span><ChevronDown size={18}/></button>
+          <div id="smart-control-nav" data-open={menuOpen} className="smart-control-navigation">
+            <label className="smart-control-search"><Search size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un module" aria-label="Rechercher un module"/></label>
+            <nav aria-label="Modules du Système Intelligent">
+              {visibleGroups.map(g=><section key={g.label}><h2>{g.label}</h2>{g.items.map(t=><button type="button" key={t.key} aria-current={tab===t.key?"page":undefined} onClick={()=>navigate(t.key)}><t.icon size={16}/><span>{t.label}</span></button>)}</section>)}
+              {!visibleGroups.length&&<p className="p-2 text-xs">Aucun module trouvé.</p>}
+            </nav>
+          </div>
+        </aside>
       {/* Content */}
-      <div className="px-4">
-        {tab === "dashboard" && <DashboardTab onNavigate={navigate} />}
-        {tab === "rapport" && <RapportTab onNavigate={setTab} />}
-        {tab === "etat" && <EtatPlateformeTab onNavigate={setTab} />}
+      <div className="smart-control-content">
+        <h2 className="smart-control-current" ref={heading} tabIndex={-1}>{current.label}</h2>
+        {tab === "dashboard" && <DashboardTab onNavigate={navigate} isPdg={isPdg} />}
+        {tab === "rapport" && <RapportTab onNavigate={navigate} />}
+        {tab === "etat" && <EtatPlateformeTab onNavigate={navigate} />}
         {tab === "qualite" && <QualiteTab />}
         {tab === "evolution" && <EvolutionTab isPdg={isPdg} />}
-        {tab === "alertes" && <AlertesTab />}
+        {tab === "alertes" && <AlertesTab initialSeverity={alertSeverity} />}
         {tab === "apprentissage" && <ApprentissageTab />}
         {tab === "connaissances" && <ConnaissancesTab />}
         {tab === "savoir" && <BaseConnaissancesTab />}
@@ -163,7 +170,8 @@ export default function ControlCenter() {
         {tab === "validations" && <ValidationsTab />}
         {tab === "avis" && <AvisTab />}
         {tab === "comportement" && <ComportementTab />}
-        {tab === "iaVisibilite" && <IaVisibiliteTab onNavigate={setTab} />}
+        {tab === "iaVisibilite" && <IaVisibiliteTab onNavigate={navigate} />}
+      </div>
       </div>
     </div>
   );
@@ -172,77 +180,62 @@ export default function ControlCenter() {
 /* ═══════════════════════════════════════════════════════════
    TAB : Vue d'ensemble (Dashboard)
    ═══════════════════════════════════════════════════════════ */
-function DashboardTab({ onNavigate }: { onNavigate: (tab: Tab, opts?: { journalPendingOnly?: boolean }) => void }) {
-  const { data, isLoading } = trpc.smartEngine.dashboard.useQuery();
-
-  if (isLoading) return <Loading />;
-  if (!data) return <Empty msg="Aucune donnée disponible" />;
-
-  return (
-    <div className="space-y-4">
-      <h2 className="text-base font-bold text-[#111]">Vue d'ensemble — 30 derniers jours</h2>
-      <p className="text-[11px] text-[#9CA3AF]">Chaque carte est cliquable — appuyez pour voir le détail complet.</p>
-
-      {/* Alertes */}
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard label="Alertes ouvertes" value={data.alerts.openAlerts} color="red" icon={AlertTriangle} onClick={() => onNavigate("alertes")} />
-        <StatCard label="Critiques" value={data.alerts.criticalAlerts} color="red" icon={XCircle} onClick={() => onNavigate("avis")} />
-        <StatCard label="Total alertes" value={data.alerts.totalAlerts} color="gray" icon={Shield} onClick={() => onNavigate("journal")} />
-      </div>
-
-      {/* Recherches */}
-      <div className="grid grid-cols-2 gap-2">
-        <StatCard label="Recherches totales" value={data.searches?.total ?? 0} color="blue" icon={Search} onClick={() => onNavigate("recherches")} />
-        <StatCard label="Sans résultat" value={data.searches?.withoutResults ?? 0} color="orange" icon={XCircle} onClick={() => onNavigate("recherches")} />
-      </div>
-
-      {/* Santé */}
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard label="Éléments OK" value={data.health.ok} color="green" icon={CheckCircle2} onClick={() => onNavigate("sante")} />
-        <StatCard label="Cassés" value={data.health.broken} color="red" icon={XCircle} onClick={() => onNavigate("sante")} />
-        <StatCard label="Lents" value={data.health.slow} color="yellow" icon={Clock} onClick={() => onNavigate("sante")} />
-      </div>
-
-      {/* Activité */}
-      <div className="grid grid-cols-2 gap-2">
-        <StatCard label="Actions système" value={data.activity?.total ?? 0} color="purple" icon={Activity} onClick={() => onNavigate("journal")} />
-        <StatCard label="À valider" value={data.activity?.needsValidation ?? 0} color="orange" icon={CheckCircle2} onClick={() => onNavigate("journal", { journalPendingOnly: true })} />
-      </div>
-
-      {/* Pulse temps réel */}
-      {data.pulse && (
-      <>
-      <h3 className="text-sm font-bold text-[#111] mt-2">Pouls de la plateforme — 7 derniers jours</h3>
-      <div className="grid grid-cols-3 gap-2">
-        <StatCard label="Visites pages" value={data.pulse.pageVisits ?? 0} color="blue" icon={Eye} onClick={() => onNavigate("comportement")} />
-        <StatCard label="Utilisateurs uniques" value={data.pulse.uniqueUsers ?? 0} color="green" icon={Users} onClick={() => onNavigate("comportement")} />
-        <StatCard label="Recherches" value={data.pulse.searches ?? 0} color="purple" icon={Search} onClick={() => onNavigate("recherches")} />
-        <StatCard label="Vues annonces" value={data.pulse.annonceViews ?? 0} color="blue" icon={Eye} onClick={() => onNavigate("comportement")} />
-        <StatCard label="Dépôts" value={data.pulse.deposits ?? 0} color="green" icon={CheckCircle2} onClick={() => onNavigate("comportement")} />
-        <StatCard label="Modifications" value={data.pulse.modifications ?? 0} color="yellow" icon={Activity} onClick={() => onNavigate("journal")} />
-      </div>
-      </>
-      )}
-      <button onClick={() => onNavigate("comportement")} className="w-full text-left rounded-xl bg-[#111] p-3 transition hover:ring-2 hover:ring-[#D4AF37]/60">
-        <p className="text-sm font-bold text-[#D4AF37]">Utilisateurs actifs (15 min)</p>
-        <p className="text-2xl font-black text-white">{data.activeUsers ?? 0}</p>
-        <p className="text-[10px] text-white/40">Appuyez pour le suivi comportemental temps réel →</p>
-      </button>
-
-      {/* Actions rapides */}
-      <div className="space-y-2">
-        <h3 className="text-sm font-bold text-[#111]">Actions rapides</h3>
-        <ActionButtons />
-      </div>
+function DashboardTab({ onNavigate,isPdg }: { onNavigate: (tab: Tab, opts?: { journalPendingOnly?: boolean;alertSeverity?:"critical" }) => void;isPdg:boolean }) {
+  const { data,isLoading,isError,isFetching,refetch,dataUpdatedAt } = trpc.smartEngine.dashboard.useQuery(undefined,{staleTime:30_000,refetchOnWindowFocus:false});
+  const d=!isError?data:undefined;
+  const screens = [
+    {label:"Surveillance & alertes",icon:Shield,items:[
+      ["Alertes ouvertes",d?.alerts.openAlerts,"alertes","red"],
+      ["Critiques ouvertes",d?.alerts.criticalAlerts,"alertes","red"],
+      ["Total des alertes",d?.alerts.totalAlerts,"alertes","gray"],
+    ]},
+    {label:"Recherche & découverte · 30 j",icon:Search,items:[
+      ["Recherches totales",d?.searches?.total,"recherches","blue"],
+      ["Sans résultat",d?.searches?.withoutResults,"recherches","orange"],
+    ]},
+    {label:"Santé des éléments contrôlés",icon:HeartPulse,items:[
+      ["Éléments OK",d?.health.ok,"sante","green"],
+      ["Cassés",d?.health.broken,"sante","red"],
+      ["Lents",d?.health.slow,"sante","yellow"],
+    ]},
+    {label:"Activité & validation · 30 j",icon:Activity,items:[
+      ["Actions système",d?.activity?.total,"journal","purple"],
+      ["À valider",d?.activity?.needsValidation,"journal","orange",true],
+      ["Actifs (15 min)",d?.activeUsers,"comportement","blue"],
+    ]},
+  ] as const;
+  const pulse=[
+    ["Visites pages",d?.pulse?.pageVisits,"comportement"],
+    ["Utilisateurs uniques",d?.pulse?.uniqueUsers,"comportement"],
+    ["Recherches",d?.pulse?.searches,"recherches"],
+    ["Vues annonces",d?.pulse?.annonceViews,"comportement"],
+    ["Dépôts",d?.pulse?.deposits,"comportement"],
+    ["Modifications",d?.pulse?.modifications,"journal"],
+  ] as const;
+  return <div className="smart-control-screens">
+    <div className="smart-screen-toolbar"><div><p>Tableau des signaux</p><small>{isLoading?"Chargement des données…":isError?"Données non vérifiées":d?`Relevé reçu le ${new Date(dataUpdatedAt).toLocaleString("fr-FR")}`:"Aucune donnée reçue"}</small></div>
+      <button type="button" onClick={()=>void refetch()} disabled={isFetching}><RefreshCw size={16} className={isFetching?"animate-spin":""}/> Actualiser</button>
     </div>
-  );
+    {isError&&<p className="smart-screen-error" role="alert">Impossible de vérifier les indicateurs. Les données indisponibles ne sont pas assimilées à zéro.</p>}
+    <div className="smart-screen-grid" aria-label="Écrans de surveillance">{screens.map(({label,icon:Icon,items})=><section key={label} className="smart-screen" aria-label={label}>
+      <h3><Icon size={18}/>{label}</h3>
+      <div className="smart-screen-metrics">{items.map(([name,value,target,color,pending])=><button type="button" key={name} data-color={color} onClick={()=>onNavigate(target,pending?{journalPendingOnly:true}:name==="Critiques ouvertes"?{alertSeverity:"critical"}:undefined)}><span>{name}</span><strong>{typeof value==="number"&&Number.isFinite(value)?value.toLocaleString("fr-FR"):"—"}</strong><ChevronLeft size={14} className="rotate-180" aria-hidden="true"/></button>)}</div>
+    </section>)}</div>
+    <section className="smart-screen smart-screen-wide" aria-label="Pouls de la plateforme"><h3><BarChart3 size={18}/> Pouls de la plateforme · 7 jours</h3><div className="smart-pulse-grid">{pulse.map(([label,value,target])=><button key={label} type="button" onClick={()=>onNavigate(target)}><span>{label}</span><strong>{typeof value==="number"&&Number.isFinite(value)?value.toLocaleString("fr-FR"):"—"}</strong></button>)}</div></section>
+    <section className="smart-quick-actions"><h3>Accès opérationnels</h3><div className="smart-quick-links">{(["rapport","etat","qualite","moteurs","evolution","validations"] as Tab[]).map(key=>{const t=TABS.find(x=>x.key===key)!;return <button key={key} type="button" onClick={()=>onNavigate(key)}><t.icon size={20}/><span>{t.label}</span><ChevronLeft className="rotate-180" size={16}/></button>;})}</div>
+      {isPdg?<><h3>Actions de direction</h3><ActionButtons/></>:<p className="text-sm text-slate-600">Les actions de validation réservées au PDG restent limitées à ce rôle.</p>}
+    </section>
+  </div>;
 }
 
 function ActionButtons() {
-  const analyzeReviews = trpc.smartEngine.analyzeReviews.useMutation();
-  const validateUnivers = trpc.smartEngine.validateUnivers.useMutation();
-  const validateBadges = trpc.smartEngine.validateBadges.useMutation();
-  const registerElements = trpc.smartEngine.registerCriticalElements.useMutation();
+  const [feedback,setFeedback]=useState("");
+  const utils=trpc.useUtils();
+  const options={onSuccess:()=>{setFeedback("Opération terminée. Les indicateurs sont actualisés.");void utils.smartEngine.dashboard.invalidate();},onError:()=>setFeedback("L’opération n’a pas pu être confirmée. Réessayez depuis le module concerné.")};
+  const analyzeReviews = trpc.smartEngine.analyzeReviews.useMutation(options);
+  const validateUnivers = trpc.smartEngine.validateUnivers.useMutation(options);
+  const validateBadges = trpc.smartEngine.validateBadges.useMutation(options);
+  const registerElements = trpc.smartEngine.registerCriticalElements.useMutation(options);
 
   return (
     <div className="grid grid-cols-2 gap-2">
@@ -250,6 +243,7 @@ function ActionButtons() {
       <ActionBtn label="Vérifier univers" icon={Layers} loading={validateUnivers.isPending} onClick={() => validateUnivers.mutate()} />
       <ActionBtn label="Vérifier badges" icon={Star} loading={validateBadges.isPending} onClick={() => validateBadges.mutate()} />
       <ActionBtn label="Enregistrer éléments" icon={Shield} loading={registerElements.isPending} onClick={() => registerElements.mutate()} />
+      {feedback&&<p role="status" className="col-span-2 text-sm text-slate-700">{feedback}</p>}
     </div>
   );
 }
@@ -618,6 +612,7 @@ const KNOWLEDGE_CATS: { key: string; label: string }[] = [
 ];
 
 function ConnaissancesTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const list = trpc.smartEngine.knowledgeList.useQuery({ limit: 300 });
   const stats = trpc.smartEngine.knowledgeStats.useQuery();
   const utils = trpc.useUtils();
@@ -639,7 +634,7 @@ function ConnaissancesTab() {
   const items = list.data ?? [];
 
   function submit() {
-    if (!insight.trim() || add.isPending) return;
+    if (!isPdg || !insight.trim() || add.isPending) return;
     add.mutate(
       {
         category: category as any,
@@ -675,7 +670,7 @@ function ConnaissancesTab() {
 
       <div className="flex gap-2">
         <button
-          onClick={() => setShowForm((v) => !v)}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => setShowForm((v) => !v)}
           className="flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-white"
         >
           <Plus size={14} /> Ajouter
@@ -683,7 +678,7 @@ function ConnaissancesTab() {
         {items.length === 0 && (
           <button
             onClick={() => seed.mutate()}
-            disabled={seed.isPending}
+            title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || seed.isPending}
             className="flex items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-semibold text-[#374151] disabled:opacity-40"
           >
             <RefreshCw size={14} className={seed.isPending ? "animate-spin" : ""} /> Charger la base de départ
@@ -730,7 +725,7 @@ function ConnaissancesTab() {
           />
           <button
             onClick={submit}
-            disabled={add.isPending || !insight.trim()}
+            title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || add.isPending || !insight.trim()}
             className="w-full rounded-lg bg-[#111] py-2 text-sm font-bold text-white disabled:opacity-40"
           >
             Enregistrer
@@ -773,7 +768,7 @@ function ConnaissancesTab() {
                 </a>
               )}
               <button
-                onClick={() => mark.mutate({ id: k.id, applied: !k.applied })}
+                title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => mark.mutate({ id: k.id, applied: !k.applied })}
                 className="mt-2 text-[11px] font-semibold text-[#6B7280] underline"
               >
                 {k.applied ? "Marquer comme non appliqué" : "Marquer comme appliqué"}
@@ -802,6 +797,7 @@ const KB_DOMAIN_LABELS: Record<string, string> = {
 };
 
 function BaseConnaissancesTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const [domain, setDomain] = useState<string>("");
   const [status, setStatus] = useState<string>("");
   // Fiche dépliée : la carte d'une connaissance doit pouvoir s'ouvrir pour
@@ -931,7 +927,7 @@ function BaseConnaissancesTab() {
                   {e.status !== "confirmed" && (
                     <button
                       onClick={() => validate.mutate({ id: e.id, approved: true })}
-                      disabled={validate.isPending}
+                      title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || validate.isPending}
                       className="rounded-lg bg-green-600 px-2 py-1 text-[10px] font-bold text-white disabled:opacity-40"
                     >
                       Confirmer
@@ -940,7 +936,7 @@ function BaseConnaissancesTab() {
                   {e.status !== "rejected" && (
                     <button
                       onClick={() => validate.mutate({ id: e.id, approved: false })}
-                      disabled={validate.isPending}
+                      title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || validate.isPending}
                       className="rounded-lg border border-[#E5E7EB] px-2 py-1 text-[10px] font-semibold text-[#374151] disabled:opacity-40"
                     >
                       Rejeter
@@ -1015,6 +1011,7 @@ function qualityDot(status: string): string {
 }
 
 function QualiteTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const overview = trpc.smartEngine.qualityOverview.useQuery();
   const utils = trpc.useUtils();
   const run = trpc.smartEngine.qualityAuditRun.useMutation({
@@ -1044,7 +1041,7 @@ function QualiteTab() {
       <div className="flex items-center gap-2">
         <button
           onClick={() => run.mutate()}
-          disabled={run.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || run.isPending}
           className="flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
         >
           <RefreshCw size={14} className={run.isPending ? "animate-spin" : ""} /> Lancer un audit qualité
@@ -1382,9 +1379,10 @@ const ALERT_LEVELS: { key: string; label: string; dot: string; text: string }[] 
 const ALERT_LEVEL_MAP: Record<string, { label: string; dot: string; text: string }> =
   Object.fromEntries(ALERT_LEVELS.map((l) => [l.key, l]));
 
-function AlertesTab() {
+function AlertesTab({initialSeverity}:{initialSeverity?:"critical"}) {
+  const isPdg=useAuth().user?.role==="super_admin";
   const utils = trpc.useUtils();
-  const [level, setLevel] = useState<string | undefined>(undefined);
+  const [level, setLevel] = useState<string | undefined>(initialSeverity);
   const [motifNonCorrige, setMotifNonCorrige] = useState<string | null>(null);
 
   const stats = trpc.smartEngine.alertLevelStats.useQuery();
@@ -1420,7 +1418,7 @@ function AlertesTab() {
         <h2 className="text-base font-bold text-[#111]">Alertes</h2>
         <button
           onClick={() => scan.mutate()}
-          disabled={scan.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || scan.isPending}
           className="flex items-center gap-1 rounded-full bg-[#D4AF37] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
         >
           <RefreshCw size={12} className={scan.isPending ? "animate-spin" : ""} />
@@ -1456,7 +1454,7 @@ function AlertesTab() {
       {/* Compteurs par niveau (cliquables = filtre) */}
       <div className="grid grid-cols-4 gap-2">
         {ALERT_LEVELS.map((l) => {
-          const count = (stats.data?.[l.key as keyof typeof stats.data] as number) ?? 0;
+          const count = stats.isError?"—":stats.data?.[l.key as keyof typeof stats.data] ?? "—";
           const active = level === l.key;
           return (
             <button
@@ -1483,8 +1481,10 @@ function AlertesTab() {
       {/* Liste des alertes ouvertes */}
       {list.isLoading ? (
         <Loading />
+      ) : list.isError ? (
+        <p role="alert" className="smart-audit-state">Liste des alertes non vérifiée. <button type="button" className="underline" onClick={()=>void list.refetch()}>Réessayer</button></p>
       ) : !list.data || list.data.length === 0 ? (
-        <Empty msg="Aucune alerte ouverte 🎉" />
+        <Empty msg="Aucune alerte ouverte dans ce périmètre" />
       ) : (
         <div className="space-y-2">
           {list.data.map((a) => {
@@ -1507,14 +1507,14 @@ function AlertesTab() {
                 <div className="mt-2 flex gap-2">
                   <button
                     onClick={() => resolve.mutate({ id: a.id, status: "resolved" })}
-                    disabled={resolve.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || resolve.isPending}
                     className="rounded-full bg-[#111] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
                   >
                     Résolu
                   </button>
                   <button
                     onClick={() => resolve.mutate({ id: a.id, status: "dismissed" })}
-                    disabled={resolve.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || resolve.isPending}
                     className="rounded-full border border-[#E5E7EB] px-3 py-1 text-[11px] font-semibold text-[#374151] disabled:opacity-60"
                   >
                     Ignorer
@@ -1566,6 +1566,7 @@ const DEV_PERMISSION_LABELS: Record<string, string> = {
 };
 
 function DeveloppementsTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const [kind, setKind] = useState<string>("");
   const [permission, setPermission] = useState<string>("");
   const [status, setStatus] = useState<string>("");
@@ -1611,7 +1612,7 @@ function DeveloppementsTab() {
       <div className="flex items-center gap-2">
         <button
           onClick={() => scan.mutate()}
-          disabled={scan.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || scan.isPending}
           className="flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
         >
           <RefreshCw size={14} className={scan.isPending ? "animate-spin" : ""} /> Analyser les développements
@@ -1619,7 +1620,7 @@ function DeveloppementsTab() {
         {permissionsRequises > 0 && (
           <button
             onClick={() => reviewAll.mutate({ permission: "definie" })}
-            disabled={reviewAll.isPending}
+            title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || reviewAll.isPending}
             className="flex items-center gap-1 rounded-xl bg-[#111] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
           >
             <CheckCircle2 size={14} /> Tout marquer permission définie ({permissionsRequises})
@@ -1748,7 +1749,7 @@ function DeveloppementsTab() {
                 {d.status !== "surveille" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, status: "surveille" })}
-                    disabled={review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
                     className="rounded-lg bg-[#111] px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-40"
                   >
                     Mettre sous surveillance
@@ -1757,7 +1758,7 @@ function DeveloppementsTab() {
                 {d.permission === "requise" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, permission: "definie" })}
-                    disabled={review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
                     className="rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-40"
                   >
                     Marquer permission définie
@@ -1766,7 +1767,7 @@ function DeveloppementsTab() {
                 {d.status !== "ignore" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, status: "ignore" })}
-                    disabled={review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
                     className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-[10px] font-bold text-[#6B7280] disabled:opacity-40"
                   >
                     Ignorer
@@ -1782,6 +1783,7 @@ function DeveloppementsTab() {
 }
 
 function OptimisationTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const [status, setStatus] = useState<string>("");
   const stats = trpc.smartEngine.optimizationStats.useQuery();
   const list = trpc.smartEngine.optimizationsList.useQuery({
@@ -1821,7 +1823,7 @@ function OptimisationTab() {
       <div className="flex items-center gap-2">
         <button
           onClick={() => generate.mutate()}
-          disabled={generate.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || generate.isPending}
           className="flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
         >
           <RefreshCw size={14} className={generate.isPending ? "animate-spin" : ""} /> Analyser & proposer
@@ -1900,14 +1902,14 @@ function OptimisationTab() {
                 <div className="mt-2 flex gap-2">
                   <button
                     onClick={() => review.mutate({ id: o.id, decision: "applied" })}
-                    disabled={review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
                     className="rounded-lg bg-green-600 px-3 py-1 text-[11px] font-bold text-white disabled:opacity-40"
                   >
                     Appliquer
                   </button>
                   <button
                     onClick={() => review.mutate({ id: o.id, decision: "rejected" })}
-                    disabled={review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
                     className="rounded-lg border border-[#E5E7EB] px-3 py-1 text-[11px] font-semibold text-[#374151] disabled:opacity-40"
                   >
                     Rejeter
@@ -2243,6 +2245,7 @@ function RecherchesTab() {
    TAB : Doublons
    ═══════════════════════════════════════════════════════════ */
 function DoublonsTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.unresolvedDuplicates.useQuery({ limit: 30 });
   const resolve = trpc.smartEngine.resolveDuplicate.useMutation();
   const utils = trpc.useUtils();
@@ -2261,7 +2264,7 @@ function DoublonsTab() {
               <p className="text-[10px] text-orange-600">Type : {d.type} — Confiance : {d.confidence}%</p>
             </div>
             <button
-              onClick={() => resolve.mutate({ id: d.id }, { onSuccess: () => utils.smartEngine.unresolvedDuplicates.invalidate() })}
+              title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => resolve.mutate({ id: d.id }, { onSuccess: () => utils.smartEngine.unresolvedDuplicates.invalidate() })}
               className="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"
             >
               Résolu
@@ -2277,6 +2280,7 @@ function DoublonsTab() {
    TAB : Comptes suspects
    ═══════════════════════════════════════════════════════════ */
 function SuspectsTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.unresolvedSuspects.useQuery({ limit: 30 });
   const resolve = trpc.smartEngine.resolveSuspect.useMutation();
   const utils = trpc.useUtils();
@@ -2295,7 +2299,7 @@ function SuspectsTab() {
               <p className="text-[10px] text-[#6B7280]">Raison : {s.reason}</p>
             </div>
             <button
-              onClick={() => resolve.mutate({ id: s.id }, { onSuccess: () => utils.smartEngine.unresolvedSuspects.invalidate() })}
+              title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => resolve.mutate({ id: s.id }, { onSuccess: () => utils.smartEngine.unresolvedSuspects.invalidate() })}
               className="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700"
             >
               Résolu
@@ -2311,6 +2315,7 @@ function SuspectsTab() {
    TAB : Annonces mal placées
    ═══════════════════════════════════════════════════════════ */
 function AnnoncesTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.misplacedAnnonces.useQuery({ limit: 30 });
   const validateUnivers = trpc.smartEngine.validateUnivers.useMutation();
 
@@ -2318,7 +2323,7 @@ function AnnoncesTab() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-[#111]">Annonces — vérification univers</h2>
-        <button onClick={() => validateUnivers.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
+        <button title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => validateUnivers.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
           {validateUnivers.isPending ? "Analyse..." : "Lancer l'analyse"}
         </button>
       </div>
@@ -2338,6 +2343,7 @@ function AnnoncesTab() {
    TAB : Badges
    ═══════════════════════════════════════════════════════════ */
 function BadgesTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.badgeAlerts.useQuery({ limit: 30 });
   const validateBadges = trpc.smartEngine.validateBadges.useMutation();
 
@@ -2345,7 +2351,7 @@ function BadgesTab() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-[#111]">Badges — vérification</h2>
-        <button onClick={() => validateBadges.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
+        <button title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => validateBadges.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
           {validateBadges.isPending ? "Analyse..." : "Vérifier badges"}
         </button>
       </div>
@@ -2417,7 +2423,8 @@ function SanteTab() {
    TAB : Journal d'activité
    ═══════════════════════════════════════════════════════════ */
 function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: boolean; onClearFilter?: () => void }) {
-  const { data, isLoading } = trpc.smartEngine.activityLog.useQuery({ limit: pendingOnly ? 100 : 50, offset: 0, needsValidationOnly: pendingOnly });
+  const isPdg=useAuth().user?.role==="super_admin";
+  const { data, isLoading,isError,refetch } = trpc.smartEngine.activityLog.useQuery({ limit: pendingOnly ? 100 : 50, offset: 0, needsValidationOnly: pendingOnly });
   const stats = trpc.smartEngine.activityStats.useQuery(undefined, { enabled: pendingOnly });
   const validateDecision = trpc.smartEngine.validateActivityDecision.useMutation();
   const validateAll = trpc.smartEngine.validateAllActivityDecisions.useMutation();
@@ -2430,11 +2437,13 @@ function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: bool
   };
 
   if (isLoading) return <Loading />;
+  if(isError)return <p role="alert" className="smart-audit-state">Le journal ne peut pas être vérifié. <button type="button" className="underline" onClick={()=>void refetch()}>Réessayer</button></p>;
   if (!data || data.length === 0) {
     return <Empty msg={pendingOnly ? "Aucune action en attente de validation" : "Aucune activité enregistrée"} />;
   }
 
   const onDecision = (id: number, approved: boolean) => {
+    if(!isPdg)return;
     validateDecision.mutate({ id, approved }, { onSuccess: refreshAfterValidation });
   };
 
@@ -2444,6 +2453,7 @@ function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: bool
   const totalPending = stats.data?.needsValidation ?? data.length;
 
   const onValidateAll = () => {
+    if(!isPdg)return;
     if (!window.confirm(`Valider les ${totalPending} action(s) en attente ? Cette décision sera enregistrée comme validée par la direction, pour chacune.`)) return;
     validateAll.mutate({ approved: true }, { onSuccess: refreshAfterValidation });
   };
@@ -2461,7 +2471,7 @@ function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: bool
       {pendingOnly && totalPending > 0 && (
         <button
           onClick={onValidateAll}
-          disabled={validateAll.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || validateAll.isPending}
           className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white active:scale-[0.98] transition disabled:opacity-50"
         >
           {validateAll.isPending ? "Validation en cours…" : `Valider tout (${totalPending})`}
@@ -2482,14 +2492,14 @@ function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: bool
               <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold text-orange-700">À valider</span>
               <button
                 onClick={() => onDecision(a.id, true)}
-                disabled={validateDecision.isPending}
+                title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || validateDecision.isPending}
                 className="rounded-lg bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700 disabled:opacity-50"
               >
                 Valider
               </button>
               <button
                 onClick={() => onDecision(a.id, false)}
-                disabled={validateDecision.isPending}
+                title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || validateDecision.isPending}
                 className="rounded-lg bg-red-100 px-2 py-1 text-[10px] font-bold text-red-700 disabled:opacity-50"
               >
                 Refuser
@@ -2512,6 +2522,7 @@ function JournalTab({ pendingOnly = false, onClearFilter }: { pendingOnly?: bool
    TAB : Validations (apprentissage)
    ═══════════════════════════════════════════════════════════ */
 function ValidationsTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.pendingValidations.useQuery({ limit: 30 });
   const validate = trpc.smartEngine.validateLearned.useMutation();
   const utils = trpc.useUtils();
@@ -2532,13 +2543,13 @@ function ValidationsTab() {
             </div>
             <div className="flex gap-1">
               <button
-                onClick={() => validate.mutate({ id: d.id, approved: true }, { onSuccess: () => utils.smartEngine.pendingValidations.invalidate() })}
+                title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => validate.mutate({ id: d.id, approved: true }, { onSuccess: () => utils.smartEngine.pendingValidations.invalidate() })}
                 className="rounded-lg bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700"
               >
                 Valider
               </button>
               <button
-                onClick={() => validate.mutate({ id: d.id, approved: false }, { onSuccess: () => utils.smartEngine.pendingValidations.invalidate() })}
+                title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => validate.mutate({ id: d.id, approved: false }, { onSuccess: () => utils.smartEngine.pendingValidations.invalidate() })}
                 className="rounded-lg bg-red-100 px-2 py-1 text-[10px] font-bold text-red-700"
               >
                 Refuser
@@ -2555,6 +2566,7 @@ function ValidationsTab() {
    TAB : Avis
    ═══════════════════════════════════════════════════════════ */
 function AvisTab() {
+  const isPdg=useAuth().user?.role==="super_admin";
   const { data, isLoading } = trpc.smartEngine.reviewAlerts.useQuery({ limit: 20 });
   const analyze = trpc.smartEngine.analyzeReviews.useMutation();
 
@@ -2562,7 +2574,7 @@ function AvisTab() {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-[#111]">Analyse des avis</h2>
-        <button onClick={() => analyze.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
+        <button title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg} onClick={() => analyze.mutate()} className="rounded-lg bg-[#D4AF37] px-3 py-1 text-xs font-semibold text-white">
           {analyze.isPending ? "Analyse..." : "Analyser les avis"}
         </button>
       </div>
@@ -2647,7 +2659,7 @@ function Loading() {
 function Empty({ msg }: { msg: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-12">
-      <CheckCircle2 size={32} className="text-emerald-400" />
+      <Database size={30} className="text-slate-400" />
       <p className="mt-2 text-sm text-[#6B7280]">{msg}</p>
     </div>
   );

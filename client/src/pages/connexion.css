@@ -1,0 +1,33 @@
+/* Connexion MAIN : composition compacte, charte officielle conservée. */
+.mka-auth-page{padding:clamp(12px,2.7vh,26px) 12px 24px;background:linear-gradient(180deg,#f7f9fb,#f9fafb 46%,#f3f6f8);color:#182a42}
+.mka-auth-container{max-width:440px;margin-inline:auto;min-width:0}
+.mka-auth-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin:0 0 12px}
+.mka-auth-slogan{height:9px;width:auto;max-width:95%;object-fit:contain;filter:drop-shadow(0 0 .45px #29456b);margin:2px 0 5px}
+.mka-auth-brand h1{font-size:clamp(22px,6vw,28px);line-height:1.2;font-weight:800;letter-spacing:-.025em;margin-top:3px}
+.mka-auth-brand>p{font-size:13px;line-height:1.4;color:#526174;max-width:34ch;margin-top:3px}
+.mka-auth-card{padding:clamp(13px,3vw,23px);border:1px solid #d5dfe8;background:#fff;border-radius:17px;box-shadow:0 8px 26px #1836510e}
+.mka-auth-google{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.mka-auth-google-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:44px;padding:8px 11px;background:white;border:1px solid #c9cfd7;border-radius:11px;color:#303b48;font-size:14px;font-weight:650}
+.mka-auth-google-button:disabled{opacity:.55}
+.mka-auth-google-slot{min-width:0;width:100%;display:flex;justify-content:center;min-height:44px}
+.mka-auth-google-slot>div{max-width:100%}
+.mka-auth-google-unavailable{font-size:12px;line-height:1.45;text-align:center;color:#566578;padding:9px 10px;border:1px solid #e0e6ec;border-radius:10px;background:#f8fafc}
+.mka-auth-divider{position:relative;text-align:center;margin:12px 0}
+.mka-auth-fields{display:grid;gap:10px}
+.mka-auth-fields label{display:block;color:#344156;font-size:13px;line-height:1.35;font-weight:600;margin-bottom:4px}
+.mka-auth-input{display:block;width:100%;min-width:0;min-height:44px;border:1px solid #c6d0dc;border-radius:10px;padding:8px 11px;font-size:16px!important;line-height:1.35;background:white;color:#162338;transition:border-color .15s,box-shadow .15s}
+.mka-auth-input::placeholder{color:#748399}
+.mka-auth-input:focus{outline:none;border-color:#967323;box-shadow:0 0 0 3px #cfb65a32}
+.mka-auth-primary{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;min-height:44px;padding:8px 12px;border-radius:10px;background:#d4af37;color:#202633;font-size:14px;font-weight:800;transition:background .15s}
+.mka-auth-primary:hover{background:#c9a732}
+.mka-auth-primary:disabled{opacity:.6}
+.mka-auth-primary.mka-auth-create{background:#182c45;color:#ffe9a2}
+.mka-auth-text-action{min-height:44px;display:inline-flex;align-items:center;justify-content:center;color:#775917;font-size:13px;font-weight:750;text-align:center;padding:4px}
+.mka-auth-text-action:hover{text-decoration:underline}
+.mka-auth-switch{text-align:center;margin-top:4px}
+.mka-auth-switch>p{font-size:13px;color:#526174}
+.mka-auth-legal{font-size:11px;line-height:1.55;text-align:center;color:#526174;max-width:38ch;margin:5px auto 0}
+.mka-auth-legal a{color:#344c66}
+.mka-auth-page :is(a,button):focus-visible{outline:2px solid #967323;outline-offset:3px}
+@media(min-width:768px){.mka-auth-page{min-height:calc(100dvh - 72px);padding-top:28px}.mka-auth-brand{margin-bottom:17px}.mka-auth-card{padding:22px}.mka-auth-fields{gap:13px}}
+@media(max-height:700px){.mka-auth-page{padding-top:8px}.mka-auth-brand{margin-bottom:8px}.mka-auth-divider{margin:9px 0}}

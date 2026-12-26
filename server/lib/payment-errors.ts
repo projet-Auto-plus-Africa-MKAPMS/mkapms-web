@@ -12,6 +12,7 @@
  * réel de l'échec, sans aucun secret.
  */
 import type Stripe from "stripe";
+import {requireSignedCheckout} from "./stripe.js";
 import { TRPCError } from "@trpc/server";
 import { raiseAlert } from "../smart-engine/services/alert-engine.js";
 
@@ -114,6 +115,7 @@ export async function safeCheckoutSession(
   params: Stripe.Checkout.SessionCreateParams,
   context: { operation: string; userId?: number; onFailure?: () => Promise<void> },
 ): Promise<Stripe.Checkout.Session> {
+  requireSignedCheckout();
   try {
     return await stripe.checkout.sessions.create(params);
   } catch (err) {

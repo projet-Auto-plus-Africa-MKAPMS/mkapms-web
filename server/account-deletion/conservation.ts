@@ -50,6 +50,9 @@ export function dureesEnClair({ piecesJours, journauxJours } = dureesConservatio
 /** Efface ce qui a dépassé sa durée. Rend le nombre de lignes touchées. */
 export async function appliquerConservation(durees = dureesConservation()): Promise<{ pieces: number; journaux: number }> {
   const bilan = { pieces: 0, journaux: 0 };
+  // Matériel d’authentification temporaire, indépendamment de la durée légale
+  // des preuves : invalide après échéance, digest purgé par la routine quotidienne.
+  await db.execute(sql`UPDATE delivery_handover_codes SET digest=NULL, revoked_at=coalesce(revoked_at,now()) WHERE consumed_at IS NULL AND digest IS NOT NULL AND expires_at <= now()`);
 
   if (durees.piecesJours !== null) {
     const r = await db.execute(sql`

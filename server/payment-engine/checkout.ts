@@ -18,14 +18,14 @@
  *   });
  *   return { url };
  *
- * En cas de non-configuration Stripe (mode dégradé), retourne une
- * URL de simulation locale. Le webhook Stripe (server/stripeWebhook.ts)
+ * En cas de non-configuration Stripe, retourne un
+ * refus explicite en l’absence de confirmation signée. Le webhook Stripe (server/stripeWebhook.ts)
  * marquera le payment 'succeeded' à la confirmation.
  */
 import type Stripe from "stripe";
 import { db } from "../db.js";
 import { payments } from "../schema.js";
-import { getStripe } from "../lib/stripe.js";
+import { requireSignedCheckout } from "../lib/stripe.js";
 import { providerTrpcError } from "../lib/payment-errors.js";
 import { env } from "../env.js";
 import { eq } from "drizzle-orm";
@@ -82,7 +82,7 @@ export interface CheckoutInput {
 }
 
 export interface CheckoutResult {
-  /** URL de redirection (Stripe Checkout ou page simulation). */
+  /** URL de redirection (Stripe Checkout signé). */
   url: string;
   /** Vrai si Stripe est actif et a créé une vraie session. */
   configured: boolean;
@@ -92,7 +92,30 @@ export interface CheckoutResult {
   provider?: string;
 }
 
+export function paymentTypeForKind(kind:PaymentKind,override?:string) {
+  const sqlTypeMap: Record<PaymentKind, string> = {
+    depannage_mission: "vehicle_boost",
+    livraison_mission: "vehicle_boost",
+    pieces_order: "vehicle_purchase",
+    depotvente_frais: "vehicle_boost",
+    annonce_boost: "vehicle_boost",
+    garage_prestation: "vehicle_boost",
+    kyc_verification: "vehicle_boost",
+    carte_grise_service: "vehicle_boost",
+    reservation_acompte: "society_acompte",
+    rental_deposit: "society_acompte",
+    vehicule_sur_commande_acompte: "society_acompte",
+    vehicule_sur_commande_solde: "vehicle_purchase",
+    ia_decouverte: "vehicle_boost",
+    ia_abonnement: "vehicle_boost",
+    ia_credits: "vehicle_boost",
+  };
+  return override ?? sqlTypeMap[kind] ?? "vehicle_boost";
+
+}
+
 export async function createPaymentCheckout(input: CheckoutInput): Promise<CheckoutResult> {
+  const stripe=requireSignedCheckout();
   // Résolution du prix côté serveur depuis le registre central (Phase 24).
   // Si un productCode est fourni, le prix du navigateur est totalement ignoré.
   let amount: number;
@@ -117,29 +140,28 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
     throw new Error("Ce produit est gratuit — aucun paiement requis");
   }
 
+  // 3. Orchestrateur : quel prestataire encaisse ce paiement ?
+  // Le checkout ne présume plus d'un prestataire unique ; ajouter un
+  // connecteur ne demandera pas de réécrire ce parcours.
+  const decision = await routePayment({
+    countryCode: (input.countryCode || "FR").toUpperCase(),
+    currency,
+    service: input.kind,
+    preferred: input.preferredProvider ?? null,
+    userId: input.userId,
+  });
+  if (!decision.providerCode) {
+    throw new Error(
+      `${NO_PROVIDER_REASON} — pays ${(input.countryCode || "FR").toUpperCase()}, devise ${currency}`,
+    );
+  }
+
   // 1. Enregistrement du paiement en base (statut pending)
   // Note : l'enum paymentTypeEnum en DB est limité à certaines valeurs.
   // Les nouveaux kinds (depannage, livraison, etc.) sont mappés vers
   // vehicle_boost (service ponctuel) ou vehicle_purchase (achat), la
   // vraie nature reste dans metadata.payment_kind pour le webhook.
-  const sqlTypeMap: Record<PaymentKind, string> = {
-    depannage_mission: "vehicle_boost",
-    livraison_mission: "vehicle_boost",
-    pieces_order: "vehicle_purchase",
-    depotvente_frais: "vehicle_boost",
-    annonce_boost: "vehicle_boost",
-    garage_prestation: "vehicle_boost",
-    kyc_verification: "vehicle_boost",
-    carte_grise_service: "vehicle_boost",
-    reservation_acompte: "society_acompte",
-    rental_deposit: "society_acompte",
-    vehicule_sur_commande_acompte: "society_acompte",
-    vehicule_sur_commande_solde: "vehicle_purchase",
-    ia_decouverte: "vehicle_boost",
-    ia_abonnement: "vehicle_boost",
-    ia_credits: "vehicle_boost",
-  };
-  const paymentTypeSql = input.paymentTypeSql ?? sqlTypeMap[input.kind] ?? "vehicle_boost";
+  const paymentTypeSql = paymentTypeForKind(input.kind,input.paymentTypeSql);
 
   const [pay] = await db
     .insert(payments)
@@ -153,33 +175,6 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
       bookingId: input.bookingId ?? undefined,
     })
     .returning();
-
-  // 2. Stripe indisponible → mode simulation local
-  const stripe = getStripe();
-  if (!stripe) {
-    return {
-      url: `/paiement/simulation?payment=${pay.id}`,
-      configured: false,
-      paymentId: pay.id,
-    };
-  }
-
-  // 3. Orchestrateur : quel prestataire encaisse ce paiement ?
-  // Le checkout ne présume plus d'un prestataire unique ; ajouter un
-  // connecteur ne demandera pas de réécrire ce parcours.
-  const decision = await routePayment({
-    countryCode: (input.countryCode || "FR").toUpperCase(),
-    currency,
-    service: input.kind,
-    preferred: input.preferredProvider ?? null,
-    userId: input.userId,
-  });
-  if (!decision.providerCode) {
-    await db.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
-    throw new Error(
-      `${NO_PROVIDER_REASON} — pays ${(input.countryCode || "FR").toUpperCase()}, devise ${currency}`,
-    );
-  }
 
   // 4. Création de la session Stripe Checkout
   const stringifiedMeta: Record<string, string> = {

@@ -5,7 +5,7 @@ import { resolveAccountRoute, type AccountIdentity } from "@shared/account-routi
 export type AccountTab="annonces"|"toutes-annonces"|"publicites"|"favoris"|"recherches"|"reservations"|"devis"|"abonnements"|"litiges"|"fidelite"|"coffre"|"vehicules"|"rapports"|"services"|"profil"|"notifications"|"wallet"|"notes"|"version"|"assistant-ia";
 const TAB_MODULE:Partial<Record<AccountTab,PermissionModule>>={annonces:"annonces","toutes-annonces":"toutes_annonces",publicites:"publicites",favoris:"favoris",recherches:"recherches",reservations:"reservations",devis:"devis",abonnements:"abonnements",litiges:"litiges",fidelite:"rewards",coffre:"coffre",vehicules:"dossiers",rapports:"rapports",profil:"profil",notifications:"notifications",wallet:"profil","assistant-ia":"profil",notes:"profil",version:"profil",services:"support"};
 export function canSeeAccountTab(role:string|null|undefined,tab:AccountTab):boolean{
-  if(isSupplierOrCarrier(role)&&!["profil","notifications","services","notes","version"].includes(tab))return false;
+  if(isSupplierOrCarrier(role)&&!["profil","notifications","services","notes","version","wallet"].includes(tab))return false;
   const module=TAB_MODULE[tab];
   return !!module&&canAccessModule(role,module);
 }

@@ -363,7 +363,7 @@ function HomeHeaderDesktop() {
 
   return (
     <header
-      className="fixed inset-x-0 top-0 z-50 hidden border-b border-[#E5E7EB] bg-white/95 backdrop-blur lg:block"
+      className="mka-home-desktop-header fixed inset-x-0 top-0 z-50 hidden border-b border-[#E5E7EB] bg-white/95 backdrop-blur lg:block"
       onMouseLeave={() => setOpenKey(null)}
     >
       <div className="mx-auto max-w-[1680px] px-4 xl:px-8">
@@ -836,12 +836,12 @@ export default function Home() {
       {/* Header premium — DESKTOP UNIQUEMENT (mobile/tablette : header partagé du Layout) */}
       <HomeHeaderDesktop />
       {/* Spacer desktop pour compenser le header fixe (aucun effet mobile/tablette) */}
-      <div className="hidden h-[117px] lg:block" />
+      <div aria-hidden="true" className="mka-home-desktop-spacer hidden lg:block" />
 
       {/* ═══════════════════════════════════════════════════════════════════
           LAYOUT 3 COLONNES : PUB GAUCHE | CONTENU | PUB DROITE
           ═══════════════════════════════════════════════════════════════════ */}
-      <div className="max-w-[1400px] xl:max-w-[1680px] 2xl:max-w-[1800px] mx-auto flex">
+      <div className="w-full min-w-0 max-w-[1400px] xl:max-w-[1680px] 2xl:max-w-[1800px] mx-auto flex">
 
         {/* ── PUB GAUCHE (desktop seulement) ── */}
         <aside className="hidden xl:flex flex-col gap-4 w-[160px] shrink-0 pt-4 pl-2 sticky top-20 self-start h-fit">
@@ -924,7 +924,7 @@ export default function Home() {
               ═══════════════════════════════════════════════════════════════ */}
           <section className="mka-home-search-sticky px-4 py-2.5" data-testid="home-intelligent-search">
             <div className="max-w-2xl lg:max-w-none mx-auto">
-              <div className="mka-home-search-panel flex items-center gap-2 rounded-2xl px-3 py-1.5">
+              <div className="mka-home-search-panel rounded-2xl px-3 py-1.5">
                 <Link to="/recherche-universelle" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">
                   <span className="mka-home-search-icon grid shrink-0 place-items-center rounded-xl"><Search size={20} strokeWidth={2.5} /></span>
                   <span className="min-w-0">

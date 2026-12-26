@@ -1,0 +1,67 @@
+/* Le navigateur fournit les insets de sa surface réelle. Ne pas deviner un
+   notch (28px) ni ajouter un second décalage quand l'OS gère déjà ses barres. */
+.mka-shared-layout {
+  --mka-layout-safe-top: env(safe-area-inset-top, 0px);
+  --mka-layout-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --mka-layout-safe-left: env(safe-area-inset-left, 0px);
+  --mka-layout-safe-right: env(safe-area-inset-right, 0px);
+  --mka-mobile-header-offset: var(--mka-layout-safe-top);
+  --mka-mobile-header-height: calc(73px + var(--mka-layout-safe-top));
+  width:100%;
+  max-width:100%;
+  min-width:0;
+}
+.mka-shared-header { padding-top:var(--mka-layout-safe-top); }
+.mka-shared-header-row { display:flex; height:72px; align-items:center; justify-content:space-between; gap:16px; }
+.mka-shared-header-logo { flex-shrink:0; }
+.mka-shared-header-actions { gap:6px; }
+.mka-shared-header-spacer { flex:none; height:var(--mka-mobile-header-height); }
+.mka-shared-layout-content {
+  width:100%;
+  min-width:0;
+  padding-left:var(--mka-layout-safe-left);
+  padding-right:var(--mka-layout-safe-right);
+}
+.mka-shared-bottom-nav {
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  padding-left:var(--mka-layout-safe-left);
+  padding-right:var(--mka-layout-safe-right);
+  padding-bottom:var(--mka-layout-safe-bottom);
+}
+.mka-shared-nav-item { min-height:56px; padding:8px 1px; gap:4px; }
+.mka-shared-nav-item > svg { flex:none; }
+.mka-shared-nav-label {
+  display:block;
+  min-width:0;
+  max-width:100%;
+  font-size:clamp(10px,2.7vw,12px);
+  line-height:1.15;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.mka-shared-nav-spacer { flex:none; height:calc(var(--mka-mobile-nav-content-height,72px) + var(--mka-layout-safe-bottom)); }
+/* Les images officielles restent intactes. Le logo cède de la largeur
+   aux quatre contrôles, même si les tailles rem sont agrandies. */
+@media(max-width:1023px) {
+  .mka-shared-header .mka-shared-header-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:8px;
+    height:72px;
+    width:100%;
+    padding-left:max(10px,var(--mka-layout-safe-left));
+    padding-right:max(10px,var(--mka-layout-safe-right));
+  }
+  .mka-shared-header-logo { flex-shrink:1; min-width:0; width:100%; max-width:144px; }
+  .mka-shared-header-logo > span { width:100%; min-width:0; max-width:100%; }
+  .mka-shared-header-logo img { max-width:100%; object-fit:contain; }
+}
+@media(max-width:767px) {
+  .mka-shared-header-actions { gap:4px; }
+  .mka-shared-header-actions > button, .mka-shared-header-actions > div > button {
+    flex:none;
+    width:40px;
+    height:40px;
+    padding:0;
+  }
+}

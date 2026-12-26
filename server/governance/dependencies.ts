@@ -25,6 +25,7 @@ import { db } from "../db.js";
 import { gvDependencies } from "./schema.js";
 import { providerStates, costSummary } from "../ai-fabric/service.js";
 import { etat as etatShadow } from "../intelligences/shadow.js";
+import { preuveTraficClient } from "../intelligences/autonomie-preuves.js";
 import { SETTINGS_REGISTRY } from "./settings-registry.js";
 
 export const STATUTS_DEPENDANCE = [
@@ -176,15 +177,17 @@ export async function disconnectReadiness(providerId: string): Promise<Disconnec
   // aujourd'hui par openai/mistral est "raisonnement" (ia_texte) — voir
   // capacites.ts. Sans candidat servant une part réelle, la lecture est 0.
   const raisonnement = shadowEtat.find((s) => s.capacite === "raisonnement");
-  const partInterne = raisonnement?.part ?? 0;
+  const trafic = preuveTraficClient(raisonnement ? [raisonnement] : []);
+  const partInterne = trafic.partLocaleConfiguree;
+  bloquants.push(trafic.motif);
   if (partInterne === 0) {
     bloquants.push(
       raisonnement?.candidat
-        ? `Candidat interne « ${raisonnement.candidat} » nommé mais à 0 % de trafic réel (server/intelligences/shadow.ts).`
+        ? `Candidat « ${raisonnement.candidat} » nommé, mais pas de palier configuré pour un modèle local.`
         : "Aucun moteur candidat interne observé pour la capacité « raisonnement ».",
     );
   } else if (partInterne < 100) {
-    bloquants.push(`Remplacement interne à ${partInterne} % de trafic réel seulement (palier suivant : ${raisonnement?.palierSuivant ?? "aucun"}).`);
+    bloquants.push(`Palier local configuré à ${partInterne} % (suivant : ${raisonnement?.palierSuivant ?? "aucun"}); ce n’est pas le trafic servi.`);
   }
 
   // Réglages non connectés qui dépendent structurellement d'un modèle externe.
@@ -205,7 +208,7 @@ export async function disconnectReadiness(providerId: string): Promise<Disconnec
     bloquants.push("Aucun modèle auto-hébergé MKA.P-MS réellement configuré (LOCAL_LLM_URL absent) : le remplacement interne visé n'existe pas encore physiquement.");
   }
 
-  // Score simple et honnête : part interne réelle pèse pour l'essentiel,
+  // Indice préparatoire : part locale configurée pèse pour l'essentiel,
   // chaque bloquant restant grignote le reste — jamais négatif, jamais fabriqué à 100 sans preuve.
   const pourcentage = Math.max(0, Math.min(100, Math.round(partInterne * 0.7) - Math.max(0, bloquants.length - 1) * 5));
   return { pourcentage, bloquants };

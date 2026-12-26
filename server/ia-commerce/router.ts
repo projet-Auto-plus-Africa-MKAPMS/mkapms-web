@@ -6,7 +6,7 @@ import { db } from "../db.js";
 import { subscriptions } from "../schema.js";
 import { resolveProduct, upsertProduct } from "../payment-engine/products.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
-import {getStripe} from "../lib/stripe.js";
+import {requireSignedCheckout} from "../lib/stripe.js";
 import {
   listIaCatalog,
   seedIaCatalog,
@@ -131,7 +131,7 @@ export const iaCommerceRouter = router({
         const [current]=await db.select({id:subscriptions.id}).from(subscriptions).where(and(eq(subscriptions.userId,ctx.user.uid),eq(subscriptions.category,"ia_abonnement"),eq(subscriptions.planCode,produit.code),eq(subscriptions.status,"active"),gt(subscriptions.currentPeriodEnd,new Date()))).limit(1);
         if(current) throw new TRPCError({code:"CONFLICT",message:"Cette formule est déjà active pour votre période en cours."});
       }
-      if(!getStripe())throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement IA est momentanément indisponible. Aucun paiement ni abonnement n’a été enregistré."});
+      requireSignedCheckout();
       return createPaymentCheckout({
         userId: ctx.user.uid,
         kind,

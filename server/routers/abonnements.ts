@@ -6,9 +6,10 @@ import { router, publicProcedure, protectedProcedure, adminProcedure, directionP
 import { db } from "../db.js";
 import { subscriptions, payments, kycProfiles, users, annonces } from "../schema.js";
 import { ALL_PLANS, getPlan } from "@shared/plans.js";
-import { getStripe } from "../lib/stripe.js";
+import { getStripe, requireSignedCheckout } from "../lib/stripe.js";
 import { safeCheckoutSession } from "../lib/payment-errors.js";
 import { env } from "../env.js";
+import {SUBSCRIPTION_CHECKOUT_RETURN,subscriptionPortalReturn} from "@shared/subscription-account-navigation.js";
 
 export const abonnementsRouter = router({
   // Catalogue d'offres (page /abonnements)
@@ -57,11 +58,8 @@ export const abonnementsRouter = router({
         if (!listing) throw new TRPCError({code:"FORBIDDEN",message:"Cette annonce publiée ne vous appartient pas ou n'est plus disponible."});
       }
       const price = plan.priceEur;
-      const stripe = getStripe();
-      // No configured gateway = no payable checkout, no local payment request.
-      // This catalog never uses the generic reservation simulation page.
-      if (!stripe) throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement des abonnements est momentanément indisponible. Aucun paiement ni abonnement n’a été enregistré."});
-      if (plan.audience === "particulier" && !env.STRIPE_WEBHOOK_SECRET) throw new TRPCError({code:"PRECONDITION_FAILED",message:"La confirmation sécurisée du boost est indisponible. Aucun paiement n’a été enregistré."});
+      // No pending local payment or payable session without a signed webhook.
+      const stripe = requireSignedCheckout();
 
       const boostRecord = plan.audience === "particulier" && input.annonceId && plan.durationDays ? boostCheckoutRecord(plan.code,input.annonceId,plan.durationDays) : null;
       if(plan.audience === "particulier" && !boostRecord) throw new TRPCError({code:"BAD_REQUEST",message:"Durée de mise en avant indisponible."});
@@ -114,7 +112,7 @@ export const abonnementsRouter = router({
             quantity: 1,
           },
         ],
-        success_url: `${env.PUBLIC_URL}/compte/abonnements?success=1`,
+        success_url: new URL(SUBSCRIPTION_CHECKOUT_RETURN,env.PUBLIC_URL).href,
         cancel_url: `${env.PUBLIC_URL}/abonnements?canceled=1`,
         },
         {
@@ -163,7 +161,8 @@ export const abonnementsRouter = router({
             "Aucun abonnement actif à gérer. Souscrivez d'abord une offre depuis le catalogue.",
         });
       }
-      const returnUrl = input?.returnUrl || `${env.PUBLIC_URL}/compte/abonnements`;
+      const returnUrl=subscriptionPortalReturn(env.PUBLIC_URL,input?.returnUrl);
+      if(!returnUrl)throw new TRPCError({code:"BAD_REQUEST",message:"Destination de retour non autorisée."});
       const session = await stripe.billingPortal.sessions.create({
         customer: customerId,
         return_url: returnUrl,

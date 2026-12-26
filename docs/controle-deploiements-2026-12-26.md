@@ -1,0 +1,7 @@
+# Contrôle des déploiements – 26 décembre 2026
+
+- Les services portant les domaines de production MAIN (mkapms-app), SHOP (shop-app) et CARTE (mkapms-carte-api) sont les références. Contrôle avant fusion du lot 790 : success pour MAIN #789, SHOP #540 et CARTE #102. Les API publiques de santé répondent 200. Les bases actives MAIN/SHOP sont opérationnelles. Aucun service en état CRASHED dans les 23 environnements examinés.
+- Les anciens échecs (branches de test, moyens de build historiques, anciennes instances sans domaine ou avec URL Railway autogénérée 404) ne sont pas des pannes de la production active. Les dernières erreurs du MAIN, SHOP et CARTE précèdent respectivement les commits déployés de 23, 151 et 8 commits. Ne jamais relancer aveuglément un ancien SHA : cela pourrait écraser des corrections. Contrôler le SHA de main et le domaine réel, puis build/CI/health avant tout déploiement.
+- PR #716 ancienne et divergente : ne pas fusionner simplement pour éliminer un signal historique. Le pipeline npm ci actuel fonctionne; tout nettoyage résiduel doit être isolé à partir du dépôt courant et retesté.
+- Les difficultés DNS des nouveaux/apex domaines et la vérification de propriété nécessitent un travail de configuration distinct. Un redéploiement ne corrige pas DNS ni certificat. Migration volontairement différée; aucun changement effectué.
+- Les diagnostics de santé ne prouvent pas toutes les intégrations métier (ex. un service de contrôle photo sans clé configurée). Ne pas prétendre qu'une fonction non reliée fonctionne.

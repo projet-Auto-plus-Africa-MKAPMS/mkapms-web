@@ -15,9 +15,14 @@ import {
   Play,
   RefreshCw,
   ShieldCheck,
+  Search,
+  Gauge,
+  ChevronDown,
+  Brain,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken,useAuth } from "../lib/auth";
+import "./SmartEngine/control-room.css";
 
 const ETAT_STYLE: Record<string, { pastille: string; texte: string }> = {
   active: { pastille: "bg-emerald-500", texte: "text-emerald-700" },
@@ -45,18 +50,25 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
 }
 
 export default function CentreSystemeIntelligent() {
-  const { user } = useAuth();
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
+  const { user,token,isSessionLoading } = useAuth();
+  if(isSessionLoading||token!==getToken())return <p role="status" className="p-5 text-sm">Vérification de la session…</p>;
+  if(!user||!token||!["super_admin","admin"].includes(user.role))return <Navigate to="/" replace/>;
+  return <AuditWorkspace key={`${user.id}:${user.role}`}/>;
+}
+function AuditWorkspace() {
   const [message, setMessage] = useState<string | null>(null);
   const [ouvert, setOuvert] = useState<string | null>(null);
+  const [filtre,setFiltre]=useState("tous");
+  const [recherche,setRecherche]=useState("");
+  const [confirmerCycle,setConfirmerCycle]=useState(false);
 
   const audit = trpc.smartAudit.latest.useQuery(undefined, {
-    enabled: !!isDirection,
+    
     refetchOnWindowFocus: false,
   });
   const cycles = trpc.smartAudit.cycles.useQuery(
     { limit: 5 },
-    { enabled: !!isDirection, refetchOnWindowFocus: false },
+    {  refetchOnWindowFocus: false },
   );
 
   const auditer = trpc.smartAudit.auditer.useMutation({
@@ -80,73 +92,54 @@ export default function CentreSystemeIntelligent() {
     onError: (e) => setMessage(`Échec du cycle : ${e.message}`),
   });
 
-  if (!user || !isDirection) return <Navigate to="/" replace />;
 
-  const rapport = audit.data ?? null;
+  const rapport = audit.isError?null:audit.data ?? null;
   const enCours = auditer.isPending || executer.isPending;
+  const capacitesFiltrees=rapport?rapport.capacites.filter(c=>(filtre==="tous"||c.etat===filtre)&&[c.label,c.attendu,c.motif].join(" ").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().includes(recherche.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase())):[];
 
   return (
-    <div className="min-h-screen bg-[#f6f6f7] pb-20">
-      <div className="mx-auto max-w-5xl px-4 py-5">
-        <Link to="/admin" className="mb-3 inline-flex items-center gap-1 text-sm text-black/60">
-          <ChevronLeft size={16} /> Retour
-        </Link>
-
-        <header className="rounded-2xl bg-[#111] p-5 text-white">
-          <h1 className="flex items-center gap-2 text-xl font-black">
-            <Activity size={20} className="text-[#d4af37]" />
-            Système Intelligent — ce qu'il sait réellement faire
-          </h1>
-          <p className="mt-2 text-sm text-white/70">
-            Une capacité n'est pas active parce que son code existe. Elle l'est quand son usage est
-            prouvé par des enregistrements réels. Ce qui manque est écrit ci-dessous, capacité par
-            capacité.
-          </p>
-        </header>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => auditer.mutate()}
-            disabled={enCours}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#111] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-          >
-            <RefreshCw size={15} className={auditer.isPending ? "animate-spin" : ""} />
-            Auditer les 16 capacités
-          </button>
-          <button
-            type="button"
-            onClick={() => executer.mutate()}
-            disabled={enCours}
-            className="inline-flex items-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2 text-sm font-bold text-[#111] disabled:opacity-50"
-          >
-            <Play size={15} className={executer.isPending ? "animate-pulse" : ""} />
-            Exécuter le cycle complet
-          </button>
+    <div className="smart-control-room min-h-screen pb-20">
+      <header className="smart-control-hero">
+        <div className="smart-control-atmosphere" aria-hidden="true"/>
+        <div className="smart-control-header">
+          <Link to="/admin" className="smart-control-back"><ChevronLeft size={17}/> Administration</Link>
+          <span className="smart-control-role"><ShieldCheck size={15}/> Direction</span>
         </div>
-
+        <div className="smart-control-brand"><span className="smart-control-mark"><Gauge size={28}/></span><div>
+          <p>MKA.P-MS · CONTRÔLE INTELLIGENT</p><h1>Audit & capacités du Système Intelligent</h1><span>État attesté par les traces d’usage réelles. Un code présent ne constitue pas à lui seul une capacité active.</span>
+        </div></div>
+        <div className="smart-control-header-links"><Link to="/superadmin/smart-engine"><Brain size={17}/> Centre de contrôle <ChevronLeft size={16} className="rotate-180"/></Link></div>
+      </header>
+      <div className="mx-auto max-w-5xl px-3 py-4">
+        <div className="smart-audit-actions">
+          <div className="min-w-0"><h2 className="font-bold text-base">Vérification du système</h2><p className="text-xs text-slate-600 mt-1">Relancer un audit ou exécuter un cycle sur les données réelles.</p></div>
+          <button type="button" onClick={()=>auditer.mutate()} disabled={enCours}><RefreshCw size={17} className={auditer.isPending?"animate-spin":""}/> Auditer les capacités</button>
+          <button type="button" onClick={()=>setConfirmerCycle(true)} disabled={enCours}><Play size={17}/> Exécuter le cycle complet</button>
+        </div>
+        {confirmerCycle&&<section role="region" aria-label="Confirmer le cycle complet" className="smart-audit-confirm">
+          <p className="font-bold">Exécuter le cycle sur les données réelles ?</p>
+          <p className="text-sm">Ce moteur peut créer des alertes, des propositions et appliquer les corrections autorisées par ses règles existantes.</p>
+          <div><button type="button" onClick={()=>setConfirmerCycle(false)}>Annuler</button><button type="button" disabled={enCours} onClick={()=>{setConfirmerCycle(false);executer.mutate();}}>Confirmer le cycle</button></div>
+        </section>}
         {message ? (
-          <p className="mt-3 rounded-xl border border-black/10 bg-white p-3 text-sm text-black/70">
+          <p role="status" className="mt-3 rounded-xl border border-black/10 bg-white p-3 text-sm text-black/70">
             {message}
           </p>
         ) : null}
 
-        {!rapport ? (
-          <p className="mt-4 rounded-xl border border-black/10 bg-white p-4 text-sm text-black/60">
-            Aucun audit n'a encore été effectué. Tant qu'il n'a pas tourné, aucun état n'est affiché
-            — un écran vide vaut mieux qu'un état inventé.
-          </p>
+        {audit.isLoading?<p role="status" className="smart-audit-state">Chargement du dernier audit…</p>:audit.isError?<p role="alert" className="smart-audit-state">Le rapport d’audit n’a pas pu être vérifié. <button type="button" onClick={()=>void audit.refetch()} className="font-bold underline">Réessayer</button></p>:!rapport ? (
+          <p className="smart-audit-state">Aucun audit enregistré. Les capacités sont non vérifiées tant qu’un audit réel n’a pas été effectué.</p>
         ) : (
           <>
-            <section className="mt-4 rounded-2xl border border-black/5 bg-white p-4">
-              <h2 className="flex items-center gap-2 text-sm font-black text-[#111]">
+            <section className="smart-audit-overview mt-4">
+              <h2 className="flex items-center gap-2 text-sm font-black text-white">
                 <ShieldCheck size={16} className="text-[#d4af37]" />
                 Niveau d'autonomie réellement atteint
               </h2>
-              <p className="mt-1 text-lg font-black text-[#111]">
+              <p className="mt-1 text-lg font-black text-white">
                 {AUTONOMIE_LABEL[rapport.autonomie] ?? rapport.autonomie}
               </p>
-              <p className="mt-1 text-sm text-black/60">{rapport.autonomieMotif}</p>
+              <p className="mt-1 text-sm text-slate-200">{rapport.autonomieMotif}</p>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Carte titre="Attestées" valeur={String(rapport.parEtat.active ?? 0)} />
                 <Carte titre="Partielles" valeur={String(rapport.parEtat.partielle ?? 0)} />
@@ -156,13 +149,19 @@ export default function CentreSystemeIntelligent() {
                   valeur={String(rapport.parEtat.non_disponible ?? 0)}
                 />
               </div>
-              <p className="mt-3 rounded-xl bg-[#f6f6f7] p-3 text-[12px] text-black/60">
+              <p className="mt-3 rounded-xl bg-white/10 p-3 text-xs text-white">
                 <strong>Agent développeur :</strong> {rapport.generationCode.detail}
               </p>
             </section>
 
-            <section className="mt-4 space-y-2">
-              {rapport.capacites.map((c) => {
+            <section className="mt-4 space-y-2" aria-label="Capacités auditées">
+              <h2 className="text-base font-bold">Détail des capacités</h2>
+              <div className="smart-audit-filter">
+                <label><Search size={16}/><input aria-label="Rechercher une capacité" placeholder="Rechercher une capacité" value={recherche} onChange={e=>setRecherche(e.target.value)}/></label>
+                <select aria-label="État de la capacité" value={filtre} onChange={e=>setFiltre(e.target.value)}><option value="tous">Tous les états</option><option value="active">Attestées</option><option value="partielle">Partielles</option><option value="inactive">Inactives</option><option value="non_disponible">Non disponibles</option></select>
+              </div>
+              {!capacitesFiltrees.length&&<p role="status" className="smart-audit-state">Aucune capacité ne correspond à ces filtres.</p>}
+              {capacitesFiltrees.map((c) => {
                 const style = ETAT_STYLE[c.etat] ?? ETAT_STYLE.non_disponible;
                 const estOuvert = ouvert === c.code;
                 return (
@@ -170,7 +169,8 @@ export default function CentreSystemeIntelligent() {
                     <button
                       type="button"
                       onClick={() => setOuvert(estOuvert ? null : c.code)}
-                      className="flex w-full items-center gap-3 p-3 text-left"
+                      aria-expanded={estOuvert}
+                      className="flex w-full min-h-14 items-center gap-2 p-3 text-left"
                     >
                       <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${style.pastille}`} />
                       <span className="text-[11px] font-bold text-black/30">{c.ordre}</span>
@@ -178,9 +178,9 @@ export default function CentreSystemeIntelligent() {
                         <span className="block text-sm font-bold text-[#111]">{c.label}</span>
                         <span className={`block text-[11px] ${style.texte}`}>{c.etatLabel}</span>
                       </span>
-                      <span className="text-[11px] text-black/40">
+                      <span className="text-xs text-slate-700 text-right">
                         {c.lignes > 0 ? `${c.lignes} trace(s)` : "aucune trace"}
-                      </span>
+                      </span><ChevronDown size={16} className={estOuvert?"rotate-180 shrink-0":"shrink-0"}/>
                     </button>
                     {estOuvert ? (
                       <div className="border-t border-black/5 px-3 py-3 text-[12px] text-black/70">
@@ -212,7 +212,7 @@ export default function CentreSystemeIntelligent() {
 
         <section className="mt-6">
           <h2 className="mb-2 text-sm font-black text-[#111]">Derniers cycles exécutés</h2>
-          {(cycles.data ?? []).length === 0 ? (
+          {cycles.isLoading?<p role="status" className="smart-audit-state">Chargement des cycles…</p>:cycles.isError?<p role="alert" className="smart-audit-state">Historique des cycles indisponible. <button type="button" onClick={()=>void cycles.refetch()} className="font-bold underline">Réessayer</button></p>:(cycles.data ?? []).length === 0 ? (
             <p className="rounded-xl border border-black/10 bg-white p-3 text-sm text-black/60">
               Aucun cycle n'a encore été exécuté.
             </p>

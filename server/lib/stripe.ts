@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import {TRPCError} from "@trpc/server";
 import { env } from "../env.js";
 
 let _stripe: Stripe | null = null;
@@ -11,6 +12,18 @@ export function getStripe(): Stripe | null {
     });
   }
   return _stripe;
+}
+
+/** A payable session must have a receiving, signed webhook.
+ * Configuration presence is not a claim that the external endpoint is live. */
+export function hasSignedCheckoutConfiguration(config:{STRIPE_SECRET_KEY:string;STRIPE_WEBHOOK_SECRET:string}) {
+  return !!config.STRIPE_SECRET_KEY.trim()&&!!config.STRIPE_WEBHOOK_SECRET.trim();
+}
+export function requireSignedCheckout():Stripe {
+  if(!hasSignedCheckoutConfiguration(env))throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement en ligne est temporairement indisponible : la confirmation sécurisée n’est pas configurée. Aucun paiement n’a été ouvert."});
+  const stripe=getStripe();
+  if(!stripe)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le paiement en ligne est temporairement indisponible."});
+  return stripe;
 }
 
 export const stripeConfigured = () => !!env.STRIPE_SECRET_KEY;
