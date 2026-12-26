@@ -12,6 +12,7 @@ interface Service {
 }
 
 const SERVICES: Service[] = [
+  { icon: Wrench, label: "Portail Pro", desc: "Services B2B, métiers et abonnements", to: "/b2b#services" },
   { icon: Wrench, label: "Garage & réparation", desc: "Trouver un garage vérifié, devis et rendez-vous", to: "/garages" },
   { icon: Search, label: "Contrôle technique", desc: "Prise en charge 100 % en ligne", to: "/garage/controle-technique" },
   { icon: TrendingUp, label: "Reprise & estimation", desc: "Estimation gratuite de votre véhicule", to: "/acheter/estimation" },

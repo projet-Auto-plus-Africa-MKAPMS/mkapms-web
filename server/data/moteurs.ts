@@ -746,8 +746,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 32
+        "textes": 11,
+        "mots": 34
       },
       {
         "fichier": "client/src/pages/Vehicule.tsx",
@@ -1359,8 +1359,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1922,
-    "mots": 7347,
+    "textes": 1923,
+    "mots": 7349,
     "battement": "sonde",
     "manques": [
       {
@@ -11597,8 +11597,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 29,
-        "mots": 179
+        "textes": 30,
+        "mots": 225
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11903,8 +11903,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 95,
-    "mots": 380,
+    "textes": 96,
+    "mots": 426,
     "battement": "sonde",
     "manques": [
       {
@@ -18303,11 +18303,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 6,
+        "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 203
+        "textes": 44,
+        "mots": 213
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18317,8 +18317,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 48,
-        "mots": 215
+        "textes": 83,
+        "mots": 485
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18403,11 +18403,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pro/demarrer"
         ],
-        "cliquables": 5,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 27,
-        "mots": 106
+        "textes": 31,
+        "mots": 129
       }
     ],
     "ecransHotes": [
@@ -18572,8 +18572,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 222,
-    "mots": 1145,
+    "textes": 263,
+    "mots": 1448,
     "battement": "sonde",
     "manques": [
       {

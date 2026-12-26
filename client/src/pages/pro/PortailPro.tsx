@@ -45,7 +45,11 @@ function money(value: number, currency: string) {
   return new Intl.NumberFormat("fr-FR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
 }
 
-export default function PortailPro() {
+export default function PortailPro({embedded=false}:{embedded?:boolean} = {}) {
+  const [query,search]=useState("");
+  const [expanded,expand]=useState(false);
+  const [notice,notify]=useState("");
+  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const navigate = useNavigate();
   const { user } = useAuth();
   const sessionKey = useSessionKey();
@@ -78,7 +82,7 @@ export default function PortailPro() {
   const offer = useLocation().state?.offer;
   const [restored, setRestored] = useState(false);
   useEffect(() => {
-    if (restored || !offer || !countries.data || !professions.data) return;
+    if (embedded || restored || !offer || !countries.data || !professions.data) return;
     if (countries.data.some(c=>c.code===offer.country) && professions.data.some(p=>p.code===offer.job)) {
       setProfession(offer.job);
       setCountry(offer.country);
@@ -92,7 +96,7 @@ export default function PortailPro() {
     if (draft.data.professionCode) setProfession(draft.data.professionCode);
     if (draft.data.countryCode) setCountry(draft.data.countryCode);
     if (draft.data.moduleCodes?.length) setSelected(draft.data.moduleCodes);
-    if (draft.data.step) setStep(draft.data.step as Step);
+    if (!embedded && draft.data.step) setStep(draft.data.step as Step);
   }, [draft.data, restored, offer]);
 
   // Pré-cochage des services recommandés au premier passage sur l'étape.
@@ -101,7 +105,7 @@ export default function PortailPro() {
     if (prefilled || step !== "besoins" || !modules.data) return;
     setPrefilled(true);
     if (selected.length === 0) {
-      setSelected(modules.data.filter((m) => m.recommended && m.code !== "mod_publicite").map((m) => m.code));
+      setSelected(modules.data.filter((m) => (m.recommended && m.code !== "mod_publicite") || m.required).map((m) => m.code));
     }
   }, [step, modules.data, prefilled, selected.length]);
 
@@ -115,11 +119,20 @@ export default function PortailPro() {
     });
   }
 
-  function goTo(next: Step) {
+  function goTo(next: Step, message="") {
+    setRestored(true);
+    search("");
+    notify(message);
     setStep(next);
     persist({ step: next });
+    requestAnimationFrame(()=>document.getElementById("bpSteps")?.scrollIntoView({block:"start"}));
   }
 
+  function goToSelection(next:Step,job:string|null,place:string|null){
+    setRestored(true);search("");notify("");setStep(next);
+    persist({profession:job,country:place,selected:job===profession&&place===country?selected:[],step:next});
+    requestAnimationFrame(()=>document.getElementById("bpSteps")?.scrollIntoView({block:"start"}));
+  }
   function toggleModule(code: string, required: boolean) {
     if (required) return;
     const next = selected.includes(code) ? selected.filter((c) => c !== code) : [...selected, code];
@@ -131,8 +144,20 @@ export default function PortailPro() {
   const selectedCountry = countries.data?.find((c) => c.code === country);
   const selectedProfession = professions.data?.find((p) => p.code === profession);
 
+  const jobs=(professions.data??[]).filter(p=>normalize(p.label+" "+(p.description||"")).includes(normalize(query.trim())));
+  const ready=!!selectedCountry && !!selectedProfession;
+  function openStep(next: Step){
+    if(next==="besoins" || next==="panier"){
+      if(!profession) return goTo("metier","Sélectionnez un métier pour personnaliser votre offre.");
+      if(!selectedCountry) return goTo("pays","Choisissez votre pays pour voir les services et leurs tarifs.");
+      if(!selectedProfession) return goTo("metier","Vérifiez votre métier pour ce pays.");
+      if(next==="panier" && (!modules.data?.length || (!selected.length && !modules.data.some(m=>m.required)))) return goTo("besoins","Choisissez vos services avant de consulter votre offre.");
+    }
+    goTo(next);
+  }
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
+    <div className={embedded?"pb-6":"min-h-screen bg-[#F5F3EF] pb-24"}>
+      {!embedded && <>
       {/* En-tête */}
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <Link to="/" className="flex items-center gap-1 text-sm text-white/60 mb-2">
@@ -153,63 +178,62 @@ export default function PortailPro() {
         </Link>
       </div>
 
-      {/* Fil des étapes */}
-      <div className="px-4 -mt-3">
-        <div className="rounded-xl bg-white border border-[#E5E7EB] p-2 flex items-center gap-1 overflow-x-auto">
+      </>}
+      <div id="bpSteps" style={{scrollMarginTop:125}}>
+      {embedded && <h2 style={{textAlign:"center"}}>Composez votre offre</h2>}
+      <div className="px-4 pt-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
           {STEPS.map((s, i) => {
             const Icon = s.icon;
-            const done = i < stepIndex;
             const active = i === stepIndex;
-            // On ne saute pas en avant : chaque étape a besoin de la précédente.
-            const reachable = i <= stepIndex;
             return (
               <button
                 key={s.id}
-                onClick={() => reachable && goTo(s.id)}
-                disabled={!reachable}
-                className={`shrink-0 flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
-                  active
-                    ? "bg-[#111] text-[#D4AF37]"
-                    : done
-                      ? "bg-[#F5F3EF] text-[#111]"
-                      : "text-[#9CA3AF] cursor-not-allowed"
-                }`}
+                type="button" aria-pressed={active}
+                onClick={()=>openStep(s.id)}
+                className={`flex items-center justify-center gap-2 rounded-xl py-3 px-1 border font-bold text-sm ${active?"bg-[#07182c] text-white":"bg-white text-[#07182c] border-[#adb7c1]"}`}
               >
-                {done ? <Check size={12} /> : <Icon size={12} />} {s.label}
+                <Icon size={19} color={active?"#efc474":"currentColor"}/> {s.label}
               </button>
             );
           })}
         </div>
       </div>
 
+      {notice && <div role="status" className="mx-4 mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{notice}</div>}
+      {(countries.isError||professions.isError) && <div role="alert" className="p-4">Liste indisponible. <button onClick={()=>{void countries.refetch();void professions.refetch()}}>Réessayer</button></div>}
+      </div>
       {/* ── Étape 1 : métier ── */}
       {step === "metier" && (
         <div className="px-4 mt-4">
-          <h2 className="text-sm font-black text-[#111] mb-2">Quel est votre métier ?</h2>
+          {!embedded && <h2 className="text-lg text-center font-black mb-3">Quel est votre métier ?</h2>}
+          <input type="search" aria-label="Rechercher un métier" placeholder="Rechercher un métier" className="w-full bg-white rounded-xl mb-3 border p-3" value={query} onChange={e=>search(e.target.value)}/>
+          {!jobs.length && !!professions.data?.length && <div role="status">Aucun métier trouvé. Modifiez la recherche.</div>}
           {professions.isLoading && <Loading />}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {(professions.data ?? []).map((p) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {jobs.slice(0,embedded&&!expanded&&!query?4:jobs.length).map((p) => (
               <button
                 key={p.code}
                 onClick={() => {
+                  const next=country?"besoins":"pays";
                   setProfession(p.code);
-                  setPrefilled(false);
-                  setSelected([]);
-                  persist({ profession: p.code, step: "pays", selected: [] });
-                  setStep("pays");
+                  if(profession!==p.code){setPrefilled(false);setSelected([])}
+                  goToSelection(next,p.code,country);
                 }}
+                style={embedded?{backgroundImage:"linear-gradient(0deg,#03172bf5, #03172b11),url(/b2b-pro/"+(/garage|carros/i.test(p.label)?"garage":/transport|dépann/i.test(p.label)?"transport":/pièce/i.test(p.label)?"pieces":/loueur/i.test(p.label)?"interieur":"vente")+".webp)",backgroundSize:"cover",backgroundPosition:"center",display:"grid",alignContent:"end",minHeight:135}:undefined}
                 className={`text-left rounded-xl border p-3 transition hover:border-[#D4AF37] hover:shadow-sm ${
                   profession === p.code ? "border-[#D4AF37] bg-white ring-2 ring-[#D4AF37]/30" : "border-[#E5E7EB] bg-white"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#111]">{p.label}</span>
+                  <span className={embedded?"text-white font-bold text-sm":"text-sm font-bold text-[#111]"}>{p.label}</span>
                   <ChevronRight size={14} className="text-[#D4AF37]" />
                 </div>
-                {p.description && <p className="mt-0.5 text-[11px] text-[#6B7280]">{p.description}</p>}
+                {!embedded && p.description && <p className="mt-0.5 text-[11px] text-[#6B7280]">{p.description}</p>}
               </button>
             ))}
           </div>
+          {embedded && !query && jobs.length>4 && <button className="mt-3 w-full py-3 font-bold" onClick={()=>expand(!expanded)}>{expanded?"Réduire la liste":"Tous les métiers ("+jobs.length+")"}</button>}
           {professions.data?.length === 0 && !professions.isLoading && (
             <Empty text="Aucun métier n'est encore ouvert pour ce pays." />
           )}
@@ -220,16 +244,16 @@ export default function PortailPro() {
       {step === "pays" && (
         <div className="px-4 mt-4">
           <h2 className="text-sm font-black text-[#111] mb-2">Dans quel pays exercez-vous ?</h2>
+          <input type="search" aria-label="Rechercher un pays" placeholder="Rechercher un pays" className="w-full bg-white rounded-xl mb-3 border p-3" value={query} onChange={e=>search(e.target.value)}/>
           {countries.isLoading && <Loading />}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {(countries.data ?? []).map((c) => (
+            {(countries.data ?? []).filter(c=>normalize(c.name+" "+c.code).includes(normalize(query.trim()))).map((c) => (
               <button
                 key={c.code}
                 onClick={() => {
                   setCountry(c.code);
-                  setPrefilled(false);
-                  persist({ country: c.code, step: "besoins" });
-                  setStep("besoins");
+                  if(country!==c.code){setPrefilled(false);setSelected([])}
+                  goToSelection(profession?"besoins":"metier",profession,c.code);
                 }}
                 className={`rounded-xl border bg-white p-3 text-left transition hover:border-[#D4AF37] ${
                   country === c.code ? "border-[#D4AF37] ring-2 ring-[#D4AF37]/30" : "border-[#E5E7EB]"
@@ -252,13 +276,14 @@ export default function PortailPro() {
       )}
 
       {/* ── Étape 3 : besoins ── */}
-      {step === "besoins" && (
+      {(step==="besoins"||step==="panier") && !ready && !professions.isLoading && !countries.isLoading && <div role="status" className="p-4">Choisissez un métier disponible dans ce pays. <button className="underline" onClick={()=>openStep(country?"metier":"pays")}>Modifier mon choix</button></div>}
+      {ready && step === "besoins" && (
         <div className="px-4 mt-4">
           <h2 className="text-sm font-black text-[#111]">De quoi avez-vous besoin ?</h2>
           <p className="text-[11px] text-[#6B7280] mb-2">
             {selectedProfession?.label} · {selectedCountry?.name}. Cochez ce que vous voulez, retirez le reste.
           </p>
-          {modules.isLoading && <Loading />}
+          {modules.isLoading && <Loading />}{(modules.isError||modules.data?.length===0)&&<div role="status">Aucun service disponible pour cette sélection. Modifiez le métier ou le pays.</div>}
           <div className="space-y-2">
             {(modules.data ?? []).map((m) => {
               const isOn = selected.includes(m.code) || m.required;
@@ -307,7 +332,7 @@ export default function PortailPro() {
             })}
           </div>
           <button
-            onClick={() => goTo("panier")}
+            onClick={() => openStep("panier")}
             className="mt-4 w-full rounded-xl bg-[#111] py-3 text-sm font-black text-[#D4AF37]"
           >
             Voir mon offre
@@ -316,7 +341,7 @@ export default function PortailPro() {
       )}
 
       {/* ── Étape 4 : panier ── */}
-      {step === "panier" && (
+      {ready && step === "panier" && (
         <div className="px-4 mt-4 space-y-3">
           <h2 className="text-sm font-black text-[#111]">Votre offre MKA.P-MS Pro</h2>
           {quote.isLoading && <Loading />}
@@ -398,7 +423,7 @@ export default function PortailPro() {
                     pays: country ?? "",
                     modules: selected.join(","),
                   });
-                  navigate(user ? `/pro/dossier?${q}` : "/connexion");
+                  navigate(user ? `/pro/dossier?${q}` : "/connexion?tab=register&next=%2Fpro%2Fdemarrer");
                 }}
                 className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-black text-white"
               >

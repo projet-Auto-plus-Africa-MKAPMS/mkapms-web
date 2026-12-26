@@ -327,7 +327,10 @@ export default function EspacePro() {
     return (
       <div className="mx-auto max-w-lg px-6 py-20 text-center">
         <h1 className="mb-4 text-2xl font-bold text-[#111]">Espace Professionnel</h1>
-        <p className="text-[#6B7280]">Connectez-vous pour accéder à votre espace professionnel.</p>
+        <p className="text-[#6B7280]">Explorez les services disponibles pour votre métier et votre pays.</p>
+        <Link className="block rounded-xl p-3 mt-4 bg-[#07182c] text-white" to="/b2b#services">Nos services pro →</Link>
+        <Link className="block py-4 font-bold" to="/pro/demarrer">Composer mon offre</Link>
+        <Link className="underline" to="/connexion?next=%2Fespace-pro">Se connecter</Link>
       </div>
     );
   }
@@ -336,7 +339,7 @@ export default function EspacePro() {
   if (profile.isError) return <p className="p-8 text-center text-slate-500">Votre profil professionnel est indisponible. <button onClick={() => profile.refetch()} className="font-bold underline">Réessayer</button></p>;
   if (!profile.data) {
     return (
-      <ChoixActivite onSelect={(activity) => createProfile.mutate({ activity })} />
+      <><Link className="block p-4 text-center font-bold" to="/b2b#services">Tous les services pro →</Link><ChoixActivite onSelect={(activity) => createProfile.mutate({ activity })} /></>
     );
   }
 
@@ -372,6 +375,7 @@ export default function EspacePro() {
         </button>
       </div>
 
+      <Link to="/b2b#services" className="block py-4 font-bold">Tous les services pro →</Link>
       {/* Tabs */}
       <div className="mb-6 flex gap-1 rounded-lg bg-[#F3F4F6] p-1">
         {(["dashboard", "documents"] as const).map((t) => (
