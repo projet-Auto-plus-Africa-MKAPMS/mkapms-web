@@ -284,7 +284,7 @@ function PrestationsCarrosserie({selections, onChange, description, onDescriptio
     <div className="grid grid-cols-2 gap-1.5">
       {([["carrosserie", "Carrosserie & esthétique"], ["vitrage", "Vision & vitrage"]] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => {setCategory(id); setSearch("");}} className={`min-h-11 rounded-xl px-2 py-1.5 text-xs font-bold ${category === id ? "bg-[#087C91] text-white" : "bg-slate-100 text-[#34465D]"}`}>{label}</button>)}
     </div>
-    <p className="text-xs font-semibold text-[#087C91]" aria-live="polite">{count} prestation{count !== 1 ? "s" : ""} sélectionnée{count !== 1 ? "s" : ""} · Dépliez les familles</p>
+    <p className="text-xs font-semibold text-[#087C91]" aria-live="polite">{count} prestation{count !== 1 ? "s" : ""} sélectionnée{count !== 1 ? "s" : ""} · Dépliez les familles (choix multiples)</p>
     <div className="divide-y divide-[#DCE6EE] rounded-xl border border-[#DCE6EE] bg-white">
       {items.map(t => {
         const open = expanded.includes(t.id) || (!!query && !normaliser(t.label+" "+t.desc).includes(query));
@@ -519,10 +519,10 @@ export default function CarrosserieGarage() {
                   {open && card.id === "estimation" && (
                     <div className="border-t border-[#DCE6EE] bg-[#F3FBFC] px-2 pb-3 pt-2 sm:px-4">
                       <div className="min-w-0 space-y-2 rounded-xl bg-white p-1 sm:p-2">
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "vehicle" ? null : "vehicle")} aria-expanded={landingEstimationPanel === "vehicle"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
-                          <span aria-hidden="true" className="shrink-0 text-lg">🚗</span>
-                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Identifier mon véhicule</span><span className="block text-xs leading-tight text-[#64748B]">Plaque française · VIN · Manuel</span></span>
-                          <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "vehicle" ? "rotate-180" : ""}`} />
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "vehicle" ? null : "vehicle")} aria-expanded={landingEstimationPanel === "vehicle"} className="grid min-h-12 w-full grid-cols-[18px_minmax(0,1fr)_16px] items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-1.5 py-1 text-left">
+                          <span aria-hidden="true" className="shrink-0 text-base">🚗</span>
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Identifier mon véhicule</span><span className="block text-xs leading-tight text-[#64748B]">Plaque FR · VIN · Manuel</span></span>
+                          <ChevronDown size={16} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "vehicle" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "vehicle" && (
                           <div className="rounded-2xl border border-[#DCE6EE] bg-[#FAFCFD] p-3">
@@ -546,10 +546,10 @@ export default function CarrosserieGarage() {
                           </div>
                         )}
 
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "location" ? null : "location")} aria-expanded={landingEstimationPanel === "location"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
-                          <MapPin size={21} className="shrink-0 text-[#08A8C1]" />
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "location" ? null : "location")} aria-expanded={landingEstimationPanel === "location"} className="grid min-h-12 w-full grid-cols-[18px_minmax(0,1fr)_16px] items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-1.5 py-1 text-left">
+                          <MapPin size={18} className="shrink-0 text-[#08A8C1]" />
                           <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Ajouter ma localisation</span><span className="block text-xs leading-tight text-[#64748B]">Ville ou code postal</span></span>
-                          <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "location" ? "rotate-180" : ""}`} />
+                          <ChevronDown size={16} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "location" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "location" && (
                           <div className="rounded-2xl border border-[#DCE6EE] bg-[#FAFCFD] p-3">
@@ -558,10 +558,10 @@ export default function CarrosserieGarage() {
                           </div>
                         )}
 
-                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "service" ? null : "service")} aria-expanded={landingEstimationPanel === "service"} className="flex min-h-12 w-full items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-2 py-1.5 text-left">
-                          <span aria-hidden="true" className="shrink-0 text-lg">🔧</span>
-                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Choisissez votre prestation</span><span className="block text-xs leading-tight text-[#64748B]">{selectedPrestationCount ? `${selectedPrestationCount} sélectionnée(s)` : "Carrosserie et vitrage · Choix multiples"}</span></span>
-                          <ChevronDown size={20} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "service" ? "rotate-180" : ""}`} />
+                        <button type="button" onClick={() => setLandingEstimationPanel(landingEstimationPanel === "service" ? null : "service")} aria-expanded={landingEstimationPanel === "service"} className="grid min-h-12 w-full grid-cols-[18px_minmax(0,1fr)_16px] items-center gap-1.5 rounded-xl border border-[#CBD8E5] bg-white px-1.5 py-1 text-left">
+                          <span aria-hidden="true" className="shrink-0 text-base">🔧</span>
+                          <span className="min-w-0 flex-1"><span className="block text-sm font-bold leading-tight text-[#102A43]">Choisissez votre prestation</span><span className="block text-xs leading-tight text-[#64748B]">{selectedPrestationCount ? `${selectedPrestationCount} sélectionnée(s)` : "Carrosserie & vitrage"}</span></span>
+                          <ChevronDown size={16} className={`shrink-0 text-[#F28C28] transition-transform ${landingEstimationPanel === "service" ? "rotate-180" : ""}`} />
                         </button>
                         {landingEstimationPanel === "service" && (
                           <div className="min-w-0 rounded-xl border border-[#DCE6EE] bg-[#FAFCFD] p-1.5 sm:p-2">

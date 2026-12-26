@@ -9904,7 +9904,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 217,
-        "mots": 857
+        "mots": 859
       },
       {
         "fichier": "client/src/pages/garage/CentreLavage.tsx",
@@ -10418,7 +10418,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 895,
-    "mots": 3963,
+    "mots": 3965,
     "battement": "sonde",
     "manques": [
       {
