@@ -127,10 +127,26 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     await page.getByRole("alert").filter({hasText:"4 photos"}).waitFor();
     await upload.setInputFiles({name:"auto.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==","base64")});
     await page.getByAltText("auto.png",{exact:true}).waitFor();
-    await panel.getByRole("button",{name:"Réduire la discussion"}).click();
+    // Reducing the floating dialogue publishes its closed state and the
+    // portal deliberately remounts its native textarea in a layout effect.
+    // Wait for that real replacement, not merely for the old enabled
+    // textarea to be briefly visible behind the closing panel.
     const autre=page.locator("#question-assistant-portail");
+    const ancienPortail=await autre.elementHandle();
+    assert(ancienPortail,"The portal composer is mounted before minimization");
+    await panel.getByRole("button",{name:"Réduire la discussion"}).click();
+    await panel.waitFor({state:"detached"});
+    await page.waitForFunction(old=>!old.isConnected,ancienPortail);
+    await ancienPortail.dispose();
+    await autre.waitFor({state:"visible"});
+    await page.waitForFunction(()=>{const e=document.querySelector("#question-assistant-portail");return !!e&&!e.disabled;});
+    const autreEnvoyer=autre.locator("..").getByRole("button",{name:"Envoyer",exact:true});
+    assert.equal(await autreEnvoyer.isDisabled(),true,"An empty portal question cannot be sent");
     await autre.fill("Une autre question à conserver");
-    await autre.locator("..").getByRole("button",{name:"Envoyer",exact:true}).click();
+    assert.equal(await autre.inputValue(),"Une autre question à conserver");
+    // Still require React's actual validation to enable Send; never force it.
+    await page.waitForFunction(()=>{const e=document.querySelector("#question-assistant-portail"),b=e?.parentElement?.querySelector('button[type="submit"]');return e?.value==="Une autre question à conserver"&&!!b&&!b.disabled;});
+    await autreEnvoyer.click();
     await panel.getByText(/Votre brouillon dans la discussion est conservé/).waitFor();
     assert.equal(await autre.inputValue(),"Une autre question à conserver");
     assert.equal(await question.inputValue(),"Préparer une comparaison des fournisseurs");
