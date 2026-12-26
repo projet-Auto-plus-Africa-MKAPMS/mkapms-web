@@ -8,7 +8,7 @@ describe("Mini-portail public AL-HUDHUD·M",()=>{
       assert.equal(routeAssistantPublic(path,"","www.mkapms.fr"),true,path);
   });
   it("exclut boutique, sessions privées, formulaires et tableaux de bord",()=>{
-    for(const path of ["/admin","/admin/intelligences","/intelligence","/command","/compte","/connexion","/vente","/vente/stock","/location/mes-candidatures","/finance/centre-factures","/operations/tableau-bord-fondateur","/investissement/devenir-investisseur","/demarches/changement-titulaire"])
+    for(const path of ["/admin","/admin/intelligences","/intelligence","/command","/compte","/connexion","/reset-password","/vente","/vente/stock","/location/mes-candidatures","/finance/centre-factures","/operations/tableau-bord-fondateur","/investissement/devenir-investisseur","/demarches/changement-titulaire"])
       assert.equal(routeAssistantPublic(path,"","www.mkapms.fr"),false,path);
     for(const host of ["shop.mkapms.site","mkapms.shop","www.mkapms.shop"])
       assert.equal(routeAssistantPublic("/intelligences","",host),false,host);

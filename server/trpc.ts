@@ -14,6 +14,8 @@ export interface AuthUser {
    * Facultatif : de nombreuses fixtures de tests construisent un AuthUser directement
    * sans passer par createContext ; absent vaut toujours "non accordé", jamais "accordé". */
   coffreAcces?: boolean;
+  /** Génération lue par sessionActive ; absente uniquement des anciens JWT/fixtures (0). */
+  authSessionVersion?: number;
 }
 
 export async function createContext({ req, res }: CreateExpressContextOptions) {

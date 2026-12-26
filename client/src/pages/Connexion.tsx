@@ -25,7 +25,7 @@ export default function Connexion() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<"login" | "register" | "forgot">(
-    searchParams.get("tab") === "register" ? "register" : "login",
+    searchParams.get("tab") === "register" ? "register" : searchParams.get("tab") === "forgot" ? "forgot" : "login",
   );
   const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: "particulier" });
   const [forgotSent, setForgotSent] = useState(false);
@@ -331,7 +331,7 @@ export default function Connexion() {
 
             {mode === "forgot" && forgotSent && (
               <div role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
-                Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.
+                Si votre demande peut être traitée, vous recevrez un lien de réinitialisation. Vérifiez aussi vos courriers indésirables. Si aucun message n’arrive, réessayez plus tard ou contactez l’assistance.
               </div>
             )}
 

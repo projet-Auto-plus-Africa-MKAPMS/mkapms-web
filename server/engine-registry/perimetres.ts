@@ -77,7 +77,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "identity",
     dossiers: ["identity-os", "auth.ts", "auth-google.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
     routeurs: ["auth", "identity", "kyc", "suppressionCompte", "preferencesUtilisateur"],
-    routes: ["/superadmin/identity-os", "/connexion", "/inscription", "/verify-email", "/suppression-compte", "/utilisateurs/*", "/compte", "/compte/*", "/parametres", "/parametres/*", "/mon-espace", "/superadmin/admin-utilisateurs", "/superadmin/admin-securite", "/admin/demandes-suppression", "/confidentialite"],
+    routes: ["/superadmin/identity-os", "/connexion", "/inscription", "/reset-password", "/verify-email", "/suppression-compte", "/utilisateurs/*", "/compte", "/compte/*", "/parametres", "/parametres/*", "/mon-espace", "/superadmin/admin-utilisateurs", "/superadmin/admin-securite", "/admin/demandes-suppression", "/confidentialite"],
   },
   {
     moteur: "country",

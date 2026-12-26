@@ -10,17 +10,29 @@ export interface JwtPayload {
   uid: number;
   role: string;
   email: string;
+  /** Absent sur les anciens JWT légitimes : génération initiale 0. */
+  authSessionVersion?: number;
 }
 
 const googleClient = new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
 export function signToken(payload: JwtPayload): string {
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: "30d" });
+  return jwt.sign({ ...payload, t: "session", authSessionVersion: payload.authSessionVersion ?? 0 }, env.JWT_SECRET, { expiresIn: "30d", algorithm: "HS256" });
 }
 
 export function verifyToken(token: string): JwtPayload | null {
   try {
-    return jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
+    // Les tickets Google et états OAuth sont signés, mais ne sont pas des
+    // sessions. Seuls les JWT historiques complets ou purpose=session passent.
+    if (!payload || typeof payload !== "object" ||
+      (payload.t !== undefined && payload.t !== "session") ||
+      typeof payload.exp !== "number" || !Number.isFinite(payload.exp) ||
+      !Number.isSafeInteger(payload.uid) || payload.uid <= 0 ||
+      typeof payload.role !== "string" || !payload.role ||
+      typeof payload.email !== "string" || !payload.email ||
+      (payload.authSessionVersion !== undefined && (!Number.isSafeInteger(payload.authSessionVersion) || payload.authSessionVersion < 0))) return null;
+    return payload as JwtPayload;
   } catch {
     return null;
   }
@@ -34,12 +46,12 @@ export async function sessionActive(token: string | null | undefined): Promise<(
   const payload = token ? verifyToken(token) : null;
   if (!payload) return null;
   const [compte] = await db
-    .select({ status: users.status, role:users.role,email:users.email,coffreAcces: users.coffreAcces })
+    .select({ status: users.status, role:users.role,email:users.email,coffreAcces: users.coffreAcces,authSessionVersion: users.authSessionVersion })
     .from(users)
     .where(eq(users.id, payload.uid))
     .limit(1);
-  if (compte?.status !== "active") return null;
-  return { uid: payload.uid, role: compte.role, email: compte.email, coffreAcces: compte.coffreAcces };
+  if (compte?.status !== "active" || (payload.authSessionVersion ?? 0) !== compte.authSessionVersion) return null;
+  return { uid: payload.uid, role: compte.role, email: compte.email, coffreAcces: compte.coffreAcces, authSessionVersion: compte.authSessionVersion };
 }
 
 export async function hashPassword(plain: string): Promise<string> {

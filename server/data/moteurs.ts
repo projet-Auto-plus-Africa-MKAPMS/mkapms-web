@@ -10438,7 +10438,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "suppressionCompte",
       "preferencesUtilisateur"
     ],
-    "fichiersServeur": 20,
+    "fichiersServeur": 21,
     "dependancesDeclarees": [
       "account_routing",
       "achat",
@@ -10642,6 +10642,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/inscription",
       "/mon-espace",
       "/parametres",
+      "/reset-password",
       "/superadmin/admin-securite",
       "/superadmin/admin-utilisateurs",
       "/superadmin/identity-os",
@@ -10690,7 +10691,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 24,
-        "mots": 170
+        "mots": 176
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10735,6 +10736,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "sansAction": 0,
         "textes": 79,
         "mots": 408
+      },
+      {
+        "fichier": "client/src/pages/ResetPassword.tsx",
+        "routes": [
+          "/reset-password"
+        ],
+        "cliquables": 5,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 14,
+        "mots": 86
       },
       {
         "fichier": "client/src/pages/SuppressionCompte.tsx",
@@ -11132,8 +11144,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 550,
-    "mots": 3477,
+    "textes": 564,
+    "mots": 3569,
     "battement": "pont_os",
     "manques": [
       {

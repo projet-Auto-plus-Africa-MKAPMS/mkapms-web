@@ -66,7 +66,21 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
    if(i){await page.evaluate(id=>localStorage.setItem("mkapms_token","fixture-"+id),id);await page.goto(base+"/compte",{waitUntil:"domcontentloaded"});}
    await hub.getByRole("heading",{name:"Compte test "+id}).waitFor({timeout:30000});
    assert(await hub.getByTestId("account-profile").isVisible());
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+4),"overflow "+r.role);
+   // Mesurer au même instant que l'assertion originale, sans attendre ni masquer
+   // un débordement. En cas d'échec, identifier les éléments réels pour la QA WebKit.
+   const geometry=await page.evaluate(()=>{
+    const root=document.documentElement,body=document.body,width=innerWidth;
+    const result={route:location.pathname,viewport:width,rootWidth:root.scrollWidth,bodyWidth:body.scrollWidth,scrollX:window.scrollX,visualWidth:window.visualViewport?.width??null};
+    if(result.rootWidth<=width+4)return {...result,offending:[]};
+    const offending=[...body.querySelectorAll("*")].flatMap(el=>{
+     const b=el.getBoundingClientRect();
+     if(!b.width||!b.height||b.right<=width+4&&b.left>=-4)return [];
+     const st=getComputedStyle(el);
+     return [{tag:el.tagName,classes:String(el.className?.baseVal??el.className).slice(0,160),testId:el.getAttribute("data-testid"),rect:[b.left,b.top,b.width,b.height,b.right].map(n=>Math.round(n*10)/10),client:el.clientWidth,scroll:el.scrollWidth,position:st.position,overflowX:st.overflowX,excess:Math.max(b.right-width,-b.left)}];
+    }).sort((a,b)=>b.excess-a.excess).slice(0,15);
+    return {...result,offending};
+   });
+   assert(geometry.rootWidth<=geometry.viewport+4,"overflow "+r.role+" "+JSON.stringify(geometry));
    if(r.path)assert(await hub.locator("a[href='"+r.path+"']").count()>0,"missing "+r.role+" "+r.path);
    if(!["admin","super_admin"].includes(r.role))assert.equal(await hub.locator("a[href='/comptabilite']").count(),0);
    if(r.role!=="super_admin")assert.equal(await hub.locator("a[href='/superadmin']").count(),0);

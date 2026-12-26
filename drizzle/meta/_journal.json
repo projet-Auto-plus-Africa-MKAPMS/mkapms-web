@@ -1317,6 +1317,13 @@
       "when": 1797916000000,
       "tag": "0189_marketing_consent_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 190,
+      "version": "7",
+      "when": 1797917000000,
+      "tag": "0190_password_recovery_session_generation",
+      "breakpoints": true
     }
   ]
 }

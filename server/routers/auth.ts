@@ -102,7 +102,7 @@ export const authRouter = router({
       const reference = makeReference("U", created.id);
       await db.update(users).set({ reference }).where(eq(users.id, created.id));
       created.reference = reference;
-      const token = signToken({ uid: created.id, role: created.role, email: created.email });
+      const token = signToken({ uid: created.id, role: created.role, email: created.email, authSessionVersion: created.authSessionVersion });
       // Smart Engine — hook inscription (fire-and-forget)
       logActivity({ action: "user.registered", userId: created.id, targetType: "user", targetId: created.id, data: { accountType, role }, result: "success" }).catch(() => {});
       // Email de vérification — fire-and-forget (ne bloque pas l'inscription)
@@ -137,7 +137,7 @@ export const authRouter = router({
         await logAction(u.id, "auth.login_blocked_status", "user", u.id, { status: u.status }, clientMeta(ctx.req));
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email });
+      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       await logAction(u.id, "auth.login", "user", u.id, undefined, clientMeta(ctx.req));
       // Smart Engine — hook connexion (fire-and-forget)
       logActivity({ action: "user.login", userId: u.id, targetType: "user", targetId: u.id, data: { role: u.role }, result: "success" }).catch(() => {});
@@ -163,14 +163,14 @@ export const authRouter = router({
   googleTicket: publicProcedure
     .input(z.object({ ticket: z.string().min(10).max(2000) }))
     .mutation(async ({ input }) => {
-      const uid = consommerTicketApplication(input.ticket);
-      if (!uid) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion Google expirée. Recommencez." });
-      const [u] = await db.select().from(users).where(eq(users.id, uid)).limit(1);
-      if (!u) throw new TRPCError({ code: "UNAUTHORIZED", message: "Compte introuvable." });
+      const ticket = consommerTicketApplication(input.ticket);
+      if (!ticket) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion Google expirée. Recommencez." });
+      const [u] = await db.select().from(users).where(eq(users.id, ticket.uid)).limit(1);
+      if (!u || u.authSessionVersion !== ticket.authSessionVersion) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion Google expirée. Recommencez." });
       if (u.status !== "active") {
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email });
+      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       return { token, user: publicUser(u) };
     }),
 
@@ -188,7 +188,7 @@ export const authRouter = router({
       if (u.status !== "active") {
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email });
+      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       return { token, user: publicUser(u) };
     }),
 
