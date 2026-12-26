@@ -20,6 +20,7 @@ import { db } from "../db.js";
 import { redirRules, redirLogs } from "./schema.js";
 import { DEFAULT_REDIRECT_RULES, OBSERVED_KEYS } from "./catalog.js";
 import { isRoutablePath } from "../data/client-routes.js";
+import { redirectTargetIssue } from "./target-policy.js";
 
 export type EtatZone = "branchee" | "partielle" | "absente";
 
@@ -127,14 +128,13 @@ export async function auditCouverture(): Promise<AuditCouverture> {
 
   const reglesCassees: RegleCassee[] = [];
   for (const r of actives) {
-    if (r.external) continue; // une URL externe ne se valide pas contre nos routes
-    if (!r.target.startsWith("/")) continue;
-    if (!isRoutablePath(r.target)) {
+    const issue=redirectTargetIssue(r.target,!!r.external,r.key);
+    if (issue) {
       reglesCassees.push({
         key: r.key,
         label: r.label,
         target: r.target,
-        motif: `La destination ${r.target} ne correspond à aucune page de la plateforme.`,
+        motif: issue,
       });
     }
   }

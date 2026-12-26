@@ -1,0 +1,135 @@
+/** QA des déplacements de la bulle AL-HUDHUD·M sur des parcours publics réels; fixtures tRPC, aucun appel facturé. */
+import assert from "node:assert/strict";
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_ENTRY || "playwright");
+const base = process.env.QA_BASE_URL || "http://127.0.0.1:5186";
+assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
+const domains = [
+  { code:"automobile", libelle:"Automobile & plateforme", effet:"Véhicules et entretien", limite:"Aucun diagnostic certain." },
+  { code:"professionnel", libelle:"Travail & activité professionnelle", effet:"Devis et organisation", limite:"Ne remplace pas un comptable.",abonnementRequis:true },
+  { code:"vie_quotidienne",libelle:"Vie quotidienne",effet:"Fixture cache obsolète",limite:"N/A" },
+  { code:"sante", libelle:"Santé — information et prudence", effet:"Information générale", limite:"Aucun diagnostic. Urgence : services locaux." },
+];
+for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]) {
+  if (process.env.QA_ENGINE && process.env.QA_ENGINE !== name) continue;
+  const browser = await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
+  try {
+    const page = await browser.newPage({viewport,locale:"fr-FR",hasTouch: name.includes("mobile") || name.includes("small")});
+    const requests=[]; let fail=false,granted=true;
+    await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
+    await page.route("**/api/trpc/**",async route=>{
+      const u=new URL(route.request().url()), names=u.pathname.split("/api/trpc/")[1].split(",");
+      const inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+      const paid=route.request().headers().authorization==="Bearer fixture-pro";
+      const result=names.map((proc,i)=>{
+        const input=inputs[i]?.json??inputs.json??{};let json;
+        if(proc==="auth.me")json=paid?{id:7,role:"user",name:"Compte IA fixture",email:"fixture@example.test",accountType:"particulier",country:"FR"}:null;
+        else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
+        else if(proc==="resilience.acces")json={open:true};
+        else if(proc==="buttonEngine.resoudre")json=input.code==="accueil_intelligences_ouvrir"?{genre:"formulaire",cible:"assistant",cibleCassee:false}:{genre:"navigation",cible:"/intelligences",cibleCassee:false};
+        else if(proc==="buttonEngine.signaler")json={ok:true};
+        else if(proc==="intelligences.domainesPublics")json=domains;
+        else if(proc==="intelligences.accesPublicPro"){assert(paid);assert.equal(input.sessionUserId,7);json={disponible:granted,raison:granted?"accorde":"abonnement"};}
+        else if(proc==="iaCommerce.catalog")json=[{code:"ia_pro_essentiel_mensuel",name:"Professionnel Essentiel fixture",univers:"ia",paymentCase:"ia_abonnement",active:true,price:49,currency:"EUR",metadata:{kind:"abonnement",audience:"professionnel"},meta:{kind:"abonnement",audience:"professionnel",periodiciteLabel:"mensuel"}}];
+        else if(proc==="notifications.unreadCount")json=0;
+        else if(proc==="intelligences.configStatus")json={etat:"available",nom:"AL-HUDHUD·M"};
+        else if(proc==="intelligences.assistant"){
+          if(input.domaine==="professionnel")assert(paid&&granted,"paid domain must not be sent unauthorised");
+          requests.push(input);
+          if(fail)return {error:{json:{message:"Détail technique fixture à masquer",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:proc}}}};
+          json={sessionId:input.sessionId||100+requests.length,reponse:"Réponse de test au message "+requests.length,ok:true,motif:"",motifPublic:""};
+        }
+        else if(proc==="meta.legal")json=null;
+        else json=[];
+        return {result:{data:{json}}};
+      });
+      await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
+    });
+    await page.addInitScript(()=>{
+      class TestSpeech {
+        lang="";continuous=false;interimResults=false;onresult=null;onend=null;onerror=null;
+        start(){setTimeout(()=>this.onresult?.({resultIndex:0,results:[{0:{transcript:"suite dictée",confidence:1},length:1,isFinal:true}]}),100);}
+        stop(){this.onend?.();}
+        abort(){this.stop();}
+      }
+      Object.defineProperty(window,"SpeechRecognition",{value:TestSpeech,configurable:true});
+    });
+    await page.goto(base+"/",{waitUntil:"domcontentloaded"});
+    const panel=page.getByTestId("assistant-public-panel");
+    await page.getByTestId("assistant-public-bulle").waitFor({timeout:30000});
+    const sparkle=page.locator('svg[aria-label="Ouvrir AL-HUDHUD·M"]').locator("..");
+    await page.getByTestId("home-intelligent-search").waitFor();
+    assert.equal(await sparkle.count(),0);
+    // Drag with real pointer input (mobile touch for Chromium, mouse otherwise).
+    const bubble=page.getByTestId("assistant-public-bulle");
+    const launch=bubble.getByRole("button",{name:"Ouvrir la discussion AL-HUDHUD·M"});
+    const hide=bubble.getByRole("button",{name:"Masquer la bulle AL-HUDHUD·M"});
+    await launch.focus();await launch.press("Home");
+    const start=await launch.boundingBox();
+    assert.equal(start.width,44);assert.equal(start.height,44);
+    const hideRect=await hide.boundingBox(); assert.equal(hideRect.width,44);assert.equal(hideRect.height,44);
+    const from={x:start.x+start.width/2,y:start.y+start.height/2};
+    const to={x:33,y:Math.max(145,from.y-70)};
+    if(engine===chromium&&name!=="chromium-desktop"){
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[from]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:(to.x+from.x)/2,y:(to.y+from.y)/2}]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[to]});
+      await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await cdp.detach();
+    }else{
+      await page.mouse.move(from.x,from.y);await page.mouse.down();
+      await page.mouse.move(to.x,to.y,{steps:10});await page.mouse.up();
+    }
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("mkapms_assistant_public_position"))?.x<.1);
+    const moved=await launch.boundingBox();
+    assert(moved.x<50&&Math.abs(moved.y-start.y)>25,"drag must move on both axes");
+    assert.equal(await panel.count(),0,"drag must not open the panel");
+    assert.equal(await sparkle.count(),0,"drag must not reveal a duplicate launcher");
+    const persisted=await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position"));
+    await page.reload({waitUntil:"domcontentloaded"});await launch.waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position")),persisted);
+    const restored=await launch.boundingBox();assert(restored.x<50&&Math.abs(restored.y-moved.y)<30,"reload restores chosen position");
+    await page.setViewportSize({width:viewport.height,height:viewport.width});
+    await page.waitForFunction(()=>{
+      const b=document.querySelector('[data-testid="assistant-public-bulle"]').getBoundingClientRect();
+      const nav=document.querySelector('nav[aria-label="Navigation principale"]').getBoundingClientRect();
+      return b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=(nav.height>0?nav.top:innerHeight);
+    });
+    await page.setViewportSize(viewport);
+    // Keyboard movement and a non-drag tap still retain ordinary behavior.
+    await launch.focus(); const beforeKey=await launch.boundingBox();
+    await launch.press("ArrowRight");const afterKey=await launch.boundingBox();
+    assert(afterKey.x>beforeKey.x+10,"keyboard arrow moves the bubble");
+    // Reserve fixed navigation and sticky search even at extreme positions.
+    await page.evaluate(()=>{const recherche=document.querySelector('[data-testid="home-intelligent-search"]');window.scrollTo(0,recherche.getBoundingClientRect().top+scrollY+180);});
+    await page.waitForFunction(()=>{
+      const recherche=document.querySelector('[data-testid="home-intelligent-search"]');
+      const headers=[...document.querySelectorAll(".mka-shared-header, .mka-home-desktop-header")].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0);
+      return headers.some(h=>Math.abs(h.bottom-recherche.getBoundingClientRect().top)<5);
+    });
+    for(let i=0;i<35;i++)await launch.press("ArrowUp");
+    await page.waitForFunction(()=>{
+      const b=document.querySelector('[data-testid="assistant-public-bulle"]').getBoundingClientRect();
+      const recherche=document.querySelector('[data-testid="home-intelligent-search"]').getBoundingClientRect();
+      const nav=document.querySelector('nav[aria-label="Navigation principale"]').getBoundingClientRect();
+      return b.top>=recherche.bottom&&b.bottom<=(nav.height>0?nav.top:innerHeight);
+    });
+    await launch.click();await panel.waitFor();
+    await panel.getByRole("button",{name:"Réinitialiser la position de la bulle"}).click();
+    assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position"))).x,1);
+    await panel.getByRole("button",{name:"Fermer la discussion"}).click();
+    // Closing on home restores the search launcher, then normal navigation restores bubble.
+    await sparkle.waitFor();await page.goto(base+"/aide");await bubble.waitFor();
+    await page.goto(base+"/");await bubble.waitFor();
+    await hide.click();
+    await sparkle.waitFor();
+    assert.equal(await bubble.count(),0);
+    await sparkle.click();await panel.waitFor();
+    assert.equal(await sparkle.count(),0);
+    await panel.getByRole("button",{name:"Fermer la discussion"}).click();
+    await sparkle.waitFor();
+    assert.equal(await bubble.count(),0);
+    assert.equal(requests.length,0,"drag and UI operations must never submit a message");
+    console.log(name,"PASS déplacement réel, persistance, viewport, clavier, reset, ouverture et accès unique");
+  }finally{await browser.close();}
+}

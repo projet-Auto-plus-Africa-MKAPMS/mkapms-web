@@ -20,6 +20,7 @@ import { db } from "../../db.js";
 import { smartAutoFixes } from "../schema.js";
 import { redirRules, redirLogs } from "../../redirection-engine/schema.js";
 import { createRule } from "../../redirection-engine/service.js";
+import { redirectTargetIssue } from "../../redirection-engine/target-policy.js";
 import { isKnownRoute } from "../../data/client-routes.js";
 import { logActivity } from "./activity-log.js";
 
@@ -158,50 +159,20 @@ export async function applyRedirectionFix(
     return { fixed: false, alreadyOk: false, target: null, key };
   }
 
-  // Une règle active existe déjà ? Le défaut est déjà réglé.
-  const [existing] = await db
-    .select({ id: redirRules.id })
-    .from(redirRules)
-    .where(and(eq(redirRules.key, key), eq(redirRules.active, true)))
-    .limit(1);
-  if (existing) {
-    return { fixed: false, alreadyOk: true, target: null, key };
-  }
+  // A deliberately disabled rule is a Direction decision, never a defect.
+  const [existing] = await db.select({id:redirRules.id,active:redirRules.active})
+    .from(redirRules).where(eq(redirRules.key,key)).limit(1);
+  if(existing)return {fixed:false,alreadyOk:!!existing.active,target:null,key};
 
-  const target = inferRedirectionTarget(key);
-  if (!target) {
-    return { fixed: false, alreadyOk: false, target: null, key };
-  }
+  const target=inferRedirectionTarget(key);
+  if(!target||redirectTargetIssue(target,false,key))return {fixed:false,alreadyOk:false,target:null,key};
 
-  // Créer la règle (createRule gère le conflit de clé unique via insert ; on a
-  // vérifié qu'aucune règle active n'existe. Si une règle inactive existe, on
-  // la réactive plutôt que d'échouer sur la contrainte unique).
-  const [inactive] = await db
-    .select({ id: redirRules.id })
-    .from(redirRules)
-    .where(eq(redirRules.key, key))
-    .limit(1);
-
-  if (inactive) {
-    await db
-      .update(redirRules)
-      .set({ target, active: true, updatedBy: opts?.userId ?? null, updatedAt: new Date() })
-      .where(eq(redirRules.id, inactive.id));
-  } else {
-    await createRule(
-      {
-        key,
-        label: `Auto — ${key}`,
-        kind: lower.startsWith("nav_") || lower.startsWith("univers_") ? "route" : "button",
-        target,
-        active: true,
-        priority: 50,
-        description:
-          "Règle créée automatiquement par le Système Intelligent (auto-réparation d'une redirection sans règle). Modifiable par le PDG.",
-      },
-      opts?.userId ?? 0,
-    );
-  }
+  await createRule({
+    key,label:`Auto — ${key}`,
+    kind:lower.startsWith("nav_")||lower.startsWith("univers_")?"route":"button",
+    target,active:true,priority:50,
+    description:"Règle créée automatiquement par le Système Intelligent (auto-réparation d'une redirection sans règle). Modifiable par le PDG.",
+  },opts?.userId??0);
 
   await learnFix({
     problemType: "redirection",
@@ -275,24 +246,21 @@ export async function healSinglePath(
   from: string,
   opts?: { userId?: number },
 ): Promise<{ healed: boolean; target: string | null }> {
-  if (!from || !from.startsWith("/")) return { healed: false, target: null };
+  if (!from || !from.startsWith("/") || from.startsWith("//") || from.length+5>128) return { healed: false, target: null };
   if (isKnownRoute(from)) return { healed: false, target: null }; // la page existe déjà — rien à réparer
 
   const to = inferPathTarget(from);
   if (!to || to === from) return { healed: false, target: null };
 
-  const aliasKey = `path:${from}`.slice(0, 128);
+  const aliasKey = `path:${from}`;
+  if(redirectTargetIssue(to,false,aliasKey))return {healed:false,target:null};
   const [exists] = await db
     .select({ id: redirRules.id, active: redirRules.active })
     .from(redirRules)
     .where(eq(redirRules.key, aliasKey))
     .limit(1);
   if (exists) {
-    if (!exists.active) {
-      await db.update(redirRules).set({ active: true, updatedAt: new Date() }).where(eq(redirRules.id, exists.id));
-      return { healed: true, target: to };
-    }
-    return { healed: false, target: null }; // déjà réparé
+    return { healed: false, target: null }; // déjà configuré ou désactivé explicitement
   }
 
   await createRule(
@@ -355,7 +323,7 @@ export async function replayLearnedFixes(): Promise<{ reapplied: number }> {
           : typeof params.to === "string"
             ? params.to
             : null;
-      if (!target) continue;
+      if (!target || redirectTargetIssue(target,false,r.matchKey)) continue;
 
       const [rule] = await db
         .select({ id: redirRules.id, active: redirRules.active })
@@ -378,13 +346,7 @@ export async function replayLearnedFixes(): Promise<{ reapplied: number }> {
           0,
         );
         reapplied += 1;
-      } else if (!rule.active) {
-        await db
-          .update(redirRules)
-          .set({ active: true, updatedAt: new Date() })
-          .where(eq(redirRules.id, rule.id));
-        reapplied += 1;
-      }
+      } // Ne jamais réactiver une règle désactivée par la Direction.
     }
   }
   return { reapplied };

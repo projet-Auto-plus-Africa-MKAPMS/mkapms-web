@@ -17,22 +17,24 @@
 .smart-control-header-links a{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1px solid #ffffff39;border-radius:11px;background:#ffffff13;color:#f4f7fa;font-size:12px;font-weight:700}
 .smart-control-header-links a:hover{background:#ffffff29}
 .smart-control-layout{max-width:1500px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:0 auto;padding:14px 12px}
-.smart-control-sidebar,.smart-control-content{min-width:0}
-.smart-control-sidebar{background:#ffffffc9;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #1839570a}
-.smart-control-menu-toggle{display:flex;width:100%;align-items:center;text-align:left;gap:10px;padding:10px 12px;min-height:54px}
-.smart-control-menu-toggle span{flex:1}
-.smart-control-menu-toggle small,.smart-control-menu-toggle strong{display:block;font-size:11px;color:#4e647b}
-.smart-control-menu-toggle strong{font-size:14px;color:#172b44}
-.smart-control-navigation{display:none;padding:10px;overflow:auto;max-height:62dvh;overscroll-behavior:contain}
-.smart-control-navigation[data-open=true]{display:block;border-top:1px solid var(--line)}
-.smart-control-search{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid #bacbd8;background:#fff;border-radius:10px;color:#4e647b}
-.smart-control-search input{width:100%;font-size:14px;min-height:32px;background:transparent;outline:0}
-.smart-control-navigation section{margin-top:13px}
-.smart-control-navigation h2{color:#4b6175;font-size:10px;letter-spacing:.06em;text-transform:uppercase;font-weight:800;padding:0 8px 5px}
-.smart-control-navigation nav button{width:100%;min-height:42px;padding:7px 8px;border-radius:9px;display:flex;align-items:center;gap:9px;text-align:left;font-size:12px;font-weight:650;color:#243b52}
-.smart-control-navigation nav button svg{flex-shrink:0}
-.smart-control-navigation nav button[aria-current=page]{background:#e2ebf5;color:#10395c;box-shadow:inset 3px 0 #b18b40}
-.smart-control-navigation nav button:hover{background:#eef4f9}
+/* Always-visible horizontal modules. Native touch scrolling also works without arrow controls. */
+.smart-control-module-rail,.smart-control-content{min-width:0}
+.smart-control-module-rail{background:#ffffffdb;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #1839570a;padding:9px}
+.smart-control-module-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.smart-control-search{display:flex;align-items:center;gap:8px;flex:1;max-width:380px;min-width:0;padding:4px 9px;border:1px solid #bacbd8;background:#fff;border-radius:10px;color:#4e647b}
+.smart-control-search svg{flex-shrink:0}
+.smart-control-search input{width:100%;min-width:0;font-size:16px;min-height:34px;background:transparent;outline:0}
+.smart-control-scroll-buttons{display:flex;gap:4px}
+.smart-control-scroll-buttons button{width:44px;height:44px;border:1px solid #b9cddd;display:grid;place-items:center;border-radius:10px;color:#214866;background:#f4f8fc}
+.smart-control-scroll-buttons button:disabled{opacity:.42}
+.smart-control-navigation{display:flex;align-items:stretch;gap:7px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#9bb2c6 transparent;padding:8px 4px 9px;min-width:0}
+.smart-control-navigation button{flex:0 0 auto;min-height:44px;padding:8px 12px;border:1px solid #c4d2df;border-radius:10px;display:flex;align-items:center;gap:7px;text-align:left;white-space:nowrap;font-size:13px;font-weight:700;color:#243b52;background:#f7fafc}
+.smart-control-navigation button svg{flex-shrink:0;color:#446783}
+.smart-control-navigation button:hover{background:#e8f1f8}
+.smart-control-navigation button[aria-current=page]{background:#183957;color:#fff;border-color:#183957;box-shadow:inset 0 -3px #d6af57}
+.smart-control-navigation button[aria-current=page] svg{color:#f0d184}
+.smart-control-navigation button:focus-visible{outline-offset:1px}
+.smart-control-no-modules{padding:9px;color:#4b6175;font-size:13px}
 .smart-control-current{font-size:clamp(17px,2vw,24px);font-weight:850;margin:2px 0 12px;outline:none}
 .smart-control-screens{display:grid;gap:12px;padding:clamp(11px,2vw,20px);background:linear-gradient(145deg,#10263a,#223e58);border:1px solid #8da6ba;border-radius:18px;box-shadow:0 16px 38px #12345125;color:#eff6fc}
 .smart-screen-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -65,7 +67,7 @@
 .smart-control-content :is(button,a){overflow-wrap:anywhere}
 .smart-control-content .overflow-x-auto{max-width:100%}
 @media(min-width:650px){.smart-screen-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-pulse-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.smart-quick-links{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(min-width:1024px){.smart-control-layout{grid-template-columns:245px minmax(0,1fr);padding:22px;gap:22px;align-items:start}.smart-control-sidebar{position:sticky;top:12px;max-height:calc(100dvh - 24px);overflow:auto}.smart-control-menu-toggle{display:none}.smart-control-navigation{display:block;max-height:none;padding:14px}.smart-control-navigation[data-open=true]{border-top:0}.smart-control-hero{padding-inline:max(24px,calc((100vw - 1456px)/2))}}
+@media(min-width:1024px){.smart-control-layout{padding:22px;gap:18px}.smart-control-module-rail{padding:12px}.smart-control-hero{padding-inline:max(24px,calc((100vw - 1456px)/2))}}
 @media(prefers-reduced-motion:reduce){.smart-control-atmosphere:after,.smart-control-room .animate-spin,.smart-control-room .animate-pulse{animation:none}}
 .smart-audit-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:13px;border:1px solid #c9d6e1;background:#ffffffd9;border-radius:14px}
 .smart-audit-actions>div{flex:1 0 100%}

@@ -9,8 +9,10 @@
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { akeDiscoveries } from "./schema.js";
-import { createActionTask, validateActionTask } from "../smart-engine/services/action-tasks.js";
+import { akeDiscoveries,akeSources,akeProvenance } from "./schema.js";
+import {queueManualKnowledgeReview} from "../smart-engine/services/action-tasks.js";
+import {discoveryEligibility} from "./discovery-eligibility.js";
+import {DISCOVERY_BATCH_MAX} from "../../shared/knowledge-discovery.js";
 
 export const AKE_CLASSIFICATIONS: Record<string, string> = {
   critique: "Critique",
@@ -55,7 +57,7 @@ export async function recordDiscovery(input: RecordDiscoveryInput) {
     .slice(0, 400);
 
   const [existing] = await db
-    .select({ id: akeDiscoveries.id, decision: akeDiscoveries.decision })
+    .select({ id: akeDiscoveries.id, decision: akeDiscoveries.decision,sourceCode:akeDiscoveries.sourceCode })
     .from(akeDiscoveries)
     .where(eq(akeDiscoveries.signature, signature))
     .limit(1);
@@ -63,17 +65,18 @@ export async function recordDiscovery(input: RecordDiscoveryInput) {
   if (existing) {
     // Une découverte déjà tranchée n'est pas ressuscitée ; une découverte en
     // attente est simplement mise à jour avec les derniers éléments constatés.
-    if (existing.decision === "attente" || existing.decision === "analyser") {
+    if (["attente","analyser","plus_tard"].includes(existing.decision) && existing.sourceCode===(input.sourceCode??null)) {
       await db
         .update(akeDiscoveries)
         .set({
           detail: input.detail ?? undefined,
           interest: input.interest ?? undefined,
           evidence: input.evidence ?? undefined,
+          sourceRef: input.sourceRef ?? undefined,
           classification: input.classification ?? undefined,
           updatedAt: new Date(),
         })
-        .where(eq(akeDiscoveries.id, existing.id));
+        .where(and(eq(akeDiscoveries.id, existing.id),inArray(akeDiscoveries.decision,["attente","analyser","plus_tard"])));
     }
     return { id: existing.id, created: false };
   }
@@ -100,16 +103,18 @@ export async function recordDiscovery(input: RecordDiscoveryInput) {
 
 export async function listDiscoveries(input: {
   decision?: string;
+  offset?: number;
   classification?: string;
   domain?: string;
   limit?: number;
 }) {
   const conds = [];
-  if (input.decision) conds.push(eq(akeDiscoveries.decision, input.decision));
+  if (input.decision==="a_traiter") conds.push(inArray(akeDiscoveries.decision,["attente","analyser","plus_tard"]));
+  else if (input.decision) conds.push(eq(akeDiscoveries.decision, input.decision));
   if (input.classification) conds.push(eq(akeDiscoveries.classification, input.classification));
   if (input.domain) conds.push(eq(akeDiscoveries.domain, input.domain));
 
-  return db
+  const rows=await db
     .select()
     .from(akeDiscoveries)
     .where(conds.length > 0 ? and(...conds) : undefined)
@@ -117,9 +122,14 @@ export async function listDiscoveries(input: {
       sql`case ${akeDiscoveries.classification}
             when 'critique' then 0 when 'important' then 1
             when 'opportunite' then 2 else 3 end`,
-      desc(akeDiscoveries.updatedAt),
+      desc(akeDiscoveries.updatedAt),desc(akeDiscoveries.id),
     )
-    .limit(input.limit ?? 60);
+    .limit(input.limit ?? 60).offset(input.offset??0);
+  const codes=[...new Set(rows.flatMap(r=>r.sourceCode?[r.sourceCode]:[]))];
+  const nodeIds=[...new Set(rows.flatMap(r=>r.nodeId!==null?[r.nodeId]:[]))];
+  const sources=codes.length?await db.select().from(akeSources).where(inArray(akeSources.code,codes)):[];
+  const provenances=nodeIds.length?await db.select().from(akeProvenance).where(inArray(akeProvenance.nodeId,nodeIds)):[];
+  return rows.map(row=>({...row,integration:discoveryEligibility(row,sources.find(s=>s.code===row.sourceCode),provenances.filter(p=>p.nodeId===row.nodeId))}));
 }
 
 /**
@@ -127,58 +137,49 @@ export async function listDiscoveries(input: {
  * tâche d'action et la valide, donc la suite est visible dans le Centre
  * d'Actions avec son résultat ou son échec.
  */
-export async function decideDiscovery(input: {
-  id: number;
-  decision: "oui" | "non" | "plus_tard" | "analyser";
-  note?: string;
-  actorId: number;
-}) {
-  const [row] = await db
-    .select()
-    .from(akeDiscoveries)
-    .where(eq(akeDiscoveries.id, input.id))
-    .limit(1);
-  if (!row) return { ok: false as const, raison: "Découverte introuvable." };
-
-  const now = new Date();
-  let actionTaskId: number | null = row.actionTaskId ?? null;
-  let statutAction: string | null = null;
-
-  if (input.decision === "oui" && actionTaskId === null) {
-    const task = await createActionTask({
-      source: "connaissance",
-      sourceId: row.id,
-      actionType: `manuel:integration_connaissance_${row.domain}`,
-      title: `Intégrer : ${row.title}`,
-      description: row.interest ?? row.detail ?? undefined,
-      params: {
-        domaine: row.domain,
-        service: row.relatedService ?? null,
-        source: row.sourceCode ?? null,
-        reference: row.sourceRef ?? null,
-      },
-      riskLevel: 2,
-      countryCode: row.countryCode,
-      requestedBy: input.actorId,
+type DecisionInput={id:number;decision:"oui"|"non"|"plus_tard"|"analyser";note?:string;actorId:number};
+type DecisionResult={id:number;ok:true;actionTaskId:number|null;statutAction:string|null;alreadyDecided?:boolean}|{id:number;ok:false;raison:string};
+type Transaction=Parameters<Parameters<typeof db.transaction>[0]>[0];
+async function decideLocked(tx:Transaction,input:DecisionInput):Promise<DecisionResult>{
+  const [row]=await tx.select().from(akeDiscoveries).where(eq(akeDiscoveries.id,input.id)).for("update");
+  if(!row)return {id:input.id,ok:false,raison:"Découverte introuvable."};
+  if(row.decision==="oui"&&input.decision==="oui"&&row.actionTaskId!==null)return {id:row.id,ok:true,actionTaskId:row.actionTaskId,statutAction:null,alreadyDecided:true};
+  if(!["attente","analyser","plus_tard"].includes(row.decision)||row.actionTaskId!==null)return {id:row.id,ok:false,raison:"Décision déjà tranchée ou tâche existante."};
+  let actionTaskId:number|null=null,statutAction:string|null=null;
+  if(input.decision==="oui"){
+    const [source]=row.sourceCode?await tx.select().from(akeSources).where(eq(akeSources.code,row.sourceCode)).for("share"):[];
+    const provenance=row.nodeId!==null?await tx.select().from(akeProvenance).where(eq(akeProvenance.nodeId,row.nodeId)).for("share"):[];
+    const eligibility=discoveryEligibility(row,source,provenance);
+    if(!eligibility.eligible)return {id:row.id,ok:false,raison:eligibility.reason??"Source non admissible."};
+    const task=await queueManualKnowledgeReview(tx,{
+      source:"connaissance",sourceId:row.id,actionType:`manuel:integration_connaissance_${row.domain}`.slice(0,48),
+      title:`Intégrer : ${row.title}`.slice(0,240),description:row.interest??row.detail??undefined,
+      params:{domaine:row.domain,service:row.relatedService,source:row.sourceCode,reference:row.sourceRef,
+        preuve:row.evidence,autorisation:source.authorization,referenceAutorisation:source.authorizationRef,
+        pays:row.countryCode,observeLe:row.createdAt.toISOString(),nodeId:row.nodeId,
+        provenance:provenance.filter(p=>p.sourceCode===row.sourceCode).map(p=>({id:p.id,license:p.license,licenseRef:p.licenseRef,sourceRef:p.sourceRef,observedAt:p.observedAt.toISOString()}))},
+      riskLevel:2,countryCode:row.countryCode,requestedBy:input.actorId,
     });
-    actionTaskId = task.id;
-    const run = await validateActionTask(task.id, input.actorId);
-    statutAction = run.status;
+    actionTaskId=task.id;statutAction=task.status;
   }
-
-  await db
-    .update(akeDiscoveries)
-    .set({
-      decision: input.decision,
-      decisionNote: input.note ?? null,
-      decidedBy: input.actorId,
-      decidedAt: now,
-      actionTaskId,
-      updatedAt: now,
-    })
-    .where(eq(akeDiscoveries.id, input.id));
-
-  return { ok: true as const, actionTaskId, statutAction };
+  const now=new Date();
+  await tx.update(akeDiscoveries).set({decision:input.decision,decisionNote:input.note??null,decidedBy:input.actorId,decidedAt:now,actionTaskId,updatedAt:now})
+    .where(eq(akeDiscoveries.id,row.id));
+  return {id:row.id,ok:true,actionTaskId,statutAction};
+}
+export async function decideDiscovery(input:DecisionInput){
+  return db.transaction(tx=>decideLocked(tx,input));
+}
+/** Explicit bounded selection, each decision atomic with its own manual task.
+ * Unexpected failure in one item does not erase the other confirmed decisions. */
+export async function decideDiscoveryBatch(ids:readonly number[],actorId:number){
+  if(!ids.length||ids.length>DISCOVERY_BATCH_MAX||ids.some(id=>!Number.isSafeInteger(id)||id<1||id>2147483647))throw Error("Sélection invalide.");
+  const results:DecisionResult[]=[];
+  for(const id of [...new Set(ids)].sort((a,b)=>a-b)){
+    try{results.push(await decideDiscovery({id,decision:"oui",actorId}));}
+    catch{results.push({id,ok:false,raison:"Résultat serveur non confirmé ; vérifier la décision avant de réessayer."});}
+  }
+  return {results,requested:results.length};
 }
 
 /** Compteurs de la file de décision, par classification et par décision. */

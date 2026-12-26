@@ -71,6 +71,8 @@ import AlerteRisqueImport, { useRisqueImport } from "../components/AlerteRisqueI
 import CoutTotalEstime from "../components/CoutTotalEstime";
 import VenteTrustSection from "../components/editorial/VenteTrustSection";
 import OfficialVehicleHighlights from "../components/OfficialVehicleHighlights";
+import VehicleVideoGallery from "../components/VehicleVideoGallery";
+import {projectVehicleMedia} from "../lib/vehicleMedia";
 import { OFFICIAL_LOA_DURATIONS, officialInstallmentParts, officialVehicleBudget, officialSellerMapQuery } from "@shared/official-vehicle-budget";
 
 /* ── Catégories photo pour galerie (tous véhicules) ── */
@@ -86,8 +88,6 @@ const PHOTO_CATEGORIES: { key: PhotoCategory; label: string }[] = [
   { key: "roues", label: "Roues" },
   { key: "documents", label: "Documents" },
   { key: "autres", label: "Autres" },
-  { key: "video360", label: "Vidéo 360°" },
-  { key: "video", label: "Vidéo" },
 ];
 
 /* ── Véhicules démo (IDs >= 8000) ── */
@@ -332,7 +332,9 @@ export default function Vehicule({ univers }: { univers?: string }) {
   const backUrl = getUniversBase(effectiveCat);
   const backLabel = getUniversLabel(effectiveCat);
 
-  const photosRaw: { url: string; categorie?: string }[] = v.photos?.length ? v.photos.map((p: any) => ({ url: p.url, categorie: p.categorie || null })) : (v.photoPrincipale ? [{ url: v.photoPrincipale, categorie: null }] : []);
+  const media=projectVehicleMedia(v);
+  const photoCategories=media.photoCategories;
+  const photosRaw=media.photoRows.length?media.photoRows:(media.photoPrincipale?[{url:media.photoPrincipale,categorie:null}]:[]);
   const photos = photosRaw.map((p) => p.url);
   const isLocation = v.type === "location";
 
@@ -385,20 +387,20 @@ export default function Vehicule({ univers }: { univers?: string }) {
 
 
   /* Photos catégorisées — fonctionne pour MKA.P-MS stock ET annonces particulier/pro */
-  const hasPhotoCategories = isMkapmsStock && v.photoCategories && Object.keys(v.photoCategories).length > 0;
+  const hasPhotoCategories = isMkapmsStock && Object.values(photoCategories).some(values=>values.length>0);
   const userAnnonceHasCategories = !hasPhotoCategories && photosRaw.some((p) => p.categorie);
   const isAllPhotos = photoCat === "toutes";
   const categoryPhotos = isAllPhotos
     ? photos
     : hasPhotoCategories
-      ? (v.photoCategories[photoCat] || []) as string[]
+      ? (photoCategories[photoCat] || []) as string[]
       : userAnnonceHasCategories
         ? photosRaw.filter((p) => p.categorie === photoCat).map((p) => p.url)
         : [];
   const activeCatPhotos = isAllPhotos ? photos : ((hasPhotoCategories || userAnnonceHasCategories) ? categoryPhotos : photos);
   const activeCatIdx = Math.min(photoIdx, Math.max(0, activeCatPhotos.length - 1));
   const allCategoryPhotos = hasPhotoCategories
-    ? Object.values(v.photoCategories as Record<string, string[]>).flat()
+    ? Object.values(photoCategories).flat()
     : photos;
   const totalPhotoCount = allCategoryPhotos.length;
 
@@ -545,7 +547,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
      PAGE MKA.P-MS OFFICIEL — layout dédié, ordre exact de la maquette
      ══════════════════════════════════════════════════════════════════ */
   if (isMkapmsStock && !isLocation) {
-    const allPhotos = allCategoryPhotos.length > 0 ? allCategoryPhotos : (v.photoPrincipale ? [v.photoPrincipale] : []);
+    const allPhotos = allCategoryPhotos.length > 0 ? allCategoryPhotos : (media.photoPrincipale ? [media.photoPrincipale] : []);
     const mkaPhotoCategories = [
       { key: "exterieur", label: "Extérieur" },
       { key: "interieur", label: "Intérieur" },
@@ -556,16 +558,6 @@ export default function Vehicule({ univers }: { univers?: string }) {
       { key: "roues", label: "Roues" },
       { key: "documents", label: "Documents" },
       { key: "autres", label: "Autres" },
-      { key: "video360_1", label: "Vidéo 360° #1" },
-      { key: "video360_2", label: "Vidéo 360° #2" },
-      { key: "video360_3", label: "Vidéo 360° #3" },
-      { key: "video360_4", label: "Vidéo 360° #4" },
-      { key: "video360_5", label: "Vidéo 360° #5" },
-      { key: "video_1", label: "Vidéo #1" },
-      { key: "video_2", label: "Vidéo #2" },
-      { key: "video_3", label: "Vidéo #3" },
-      { key: "video_4", label: "Vidéo #4" },
-      { key: "video_5", label: "Vidéo #5" },
     ];
 
     /* === GALERIE PHOTO MKA.P-MS (page séparée — filtrage par catégorie) === */
@@ -573,7 +565,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
       const galleryCatPhotos = photoCat === "toutes"
         ? allPhotos
         : hasPhotoCategories
-          ? (v.photoCategories[photoCat] || []) as string[]
+          ? (photoCategories[photoCat] || []) as string[]
           : photosRaw.filter((p) => p.categorie === photoCat).map((p) => p.url);
       const galleryIdx = Math.min(photoIdx, Math.max(0, galleryCatPhotos.length - 1));
       return (
@@ -588,7 +580,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
           <div className="flex gap-2 overflow-x-auto border-b px-4 py-4">
             {[{ key: "toutes", label: "Toutes" }, ...mkaPhotoCategories].filter((c) => {
               if (c.key === "toutes") return true;
-              if (hasPhotoCategories) return (v.photoCategories[c.key] || []).length > 0;
+              if (hasPhotoCategories) return (photoCategories[c.key] || []).length > 0;
               return photosRaw.some((p) => p.categorie === c.key);
             }).map((cat) => (
               <button key={cat.key} onClick={() => { setPhotoCat(cat.key as PhotoCategory); setPhotoIdx(0); }} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition ${photoCat === cat.key ? "border-red-500 text-red-500" : "border-slate-200 text-slate-600 hover:border-slate-400"}`}>
@@ -722,6 +714,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
             </div>
           </div>
         </div>
+
+        {media.clips.length>0&&<div className="container-page mt-3 lg:px-0 lg:max-w-none"><VehicleVideoGallery key={v.id} clips={media.clips}/></div>}
 
         {/* ORDINATEUR uniquement : Acheter + Message côte à côte, juste sous la cage d'infos (comme La Centrale). Mobile garde la barre fixe en bas. Boutons flottants Appel/WhatsApp inchangés. */}
         <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px] mt-4 hidden md:grid grid-cols-2 gap-3 lg:px-0 lg:max-w-none lg:mt-4">
@@ -1164,15 +1158,15 @@ export default function Vehicule({ univers }: { univers?: string }) {
         {/* LIGHTBOX plein écran */}
         {hasPhotoCategories && lightboxOpen && (() => {
           const catPhotos = photoCat === "toutes"
-            ? Object.values(v.photoCategories as Record<string, string[]>).flat()
-            : (v.photoCategories[photoCat] || []) as string[];
+            ? Object.values(photoCategories).flat()
+            : (photoCategories[photoCat] || []) as string[];
           const lbIdx = Math.min(lightboxIdx, Math.max(0, catPhotos.length - 1));
           return (
             <div className="fixed inset-0 z-50 flex flex-col bg-black" onClick={() => { setLightboxOpen(false); setPhotoCat("toutes" as PhotoCategory); setPhotoIdx(0); }}>
               {/* Onglets catégories — descendus sous la barre d'état */}
               <div className="flex items-center justify-between px-4 pb-3" style={{ paddingTop: "max(5rem, calc(env(safe-area-inset-top, 2rem) + 3rem))" }} onClick={(e) => e.stopPropagation()}>
                 <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-                  {PHOTO_CATEGORIES.filter((c) => c.key === "toutes" || (v.photoCategories[c.key] || []).length > 0).map((c) => (
+                  {PHOTO_CATEGORIES.filter((c) => c.key === "toutes" || (photoCategories[c.key] || []).length > 0).map((c) => (
                     <button key={c.key} onClick={() => { setPhotoCat(c.key); setLightboxIdx(0); }} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${photoCat === c.key ? "bg-[#D4AF37] text-black" : "border border-white/30 text-white/70 hover:border-[#D4AF37] hover:text-white"}`}>{c.label}</button>
                   ))}
                 </div>
@@ -1202,7 +1196,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
      NE s'applique PAS aux MKA.P-MS Officiel ni aux Particuliers
      ══════════════════════════════════════════════════════════════════ */
   if ((tier === "professionnel" || tier === "particulier" || tier === "elite" || (tier === "premium" && !isMkapmsStock)) && !isLocation) {
-    const allPhotos = photos.length > 0 ? photos : (v.photoPrincipale ? [v.photoPrincipale] : []);
+    const allPhotos = photos.length > 0 ? photos : (media.photoPrincipale ? [media.photoPrincipale] : []);
     const isParticulier = tier === "particulier";
     const proBadge = isParticulier ? "PARTICULIER" : v.tier === "elite" ? "PRO ELITE" : isBoostActive(v) ? "PRO PREMIUM" : "PRO";
     const proPhotoCategories = [
@@ -1216,8 +1210,6 @@ export default function Vehicule({ univers }: { univers?: string }) {
       { key: "roues", label: "Roues" },
       { key: "documents", label: "Documents" },
       { key: "autres", label: "Autres" },
-      { key: "video360", label: "Vidéo 360°" },
-      { key: "video", label: "Vidéo" },
     ];
     const proAds1 = [
       { title: "Votre pub ici", desc: "Espace disponible" },
@@ -1248,7 +1240,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
           <div className="flex gap-2 overflow-x-auto border-b px-4 py-4">
             {proPhotoCategories.filter((c) => {
               if (c.key === "toutes") return true;
-              if (hasPhotoCategories) return (v.photoCategories[c.key] || []).length > 0;
+              if (hasPhotoCategories) return (photoCategories[c.key] || []).length > 0;
               return photosRaw.some((p) => p.categorie === c.key);
             }).map((cat) => (
               <button key={cat.key} onClick={() => { setPhotoCat(cat.key as PhotoCategory); setPhotoIdx(0); }} className={`shrink-0 rounded-full border px-4 py-2 text-xs font-bold transition ${photoCat === cat.key ? "border-red-500 text-red-500" : "border-slate-200 text-slate-600 hover:border-slate-400"}`}>
@@ -1391,6 +1383,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
               </div>
             </div>
           </div>
+
+          {media.clips.length>0&&<div className="mt-3"><VehicleVideoGallery key={v.id} clips={media.clips}/></div>}
 
           {/* ORDINATEUR uniquement : Appeler + Message côte à côte, juste sous la cage d'infos (comme La Centrale / page officielle). Mobile garde la barre fixe en bas. Bouton flottant WhatsApp (pro) inchangé. */}
           <div className="mt-4 hidden md:grid grid-cols-2 gap-3">
@@ -1964,7 +1958,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
             {(hasPhotoCategories || userAnnonceHasCategories) && (() => {
               const availableCats = PHOTO_CATEGORIES.filter((c) => {
                 if (c.key === "toutes") return true;
-                if (hasPhotoCategories) return (v.photoCategories[c.key] || []).length > 0;
+                if (hasPhotoCategories) return (photoCategories[c.key] || []).length > 0;
                 return photosRaw.some((p) => p.categorie === c.key);
               });
               return availableCats.length > 1 ? (
@@ -2063,6 +2057,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
               ) : null;
             })()}
           </div>
+          <VehicleVideoGallery key={v.id} clips={media.clips}/>
         </section>
 
         {/* ===== 2. PRIX + 3. BOUTONS (bloc d'action — à droite sur desktop, sous les photos sur mobile) ===== */}
@@ -3146,7 +3141,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
         const catPhotos = photoCat === "toutes"
           ? photos
           : hasPhotoCategories
-            ? (v.photoCategories[photoCat] || []) as string[]
+            ? (photoCategories[photoCat] || []) as string[]
             : photosRaw.filter((p) => p.categorie === photoCat).map((p) => p.url);
         const lbIdx = Math.min(lightboxIdx, Math.max(0, catPhotos.length - 1));
         return (
@@ -3156,7 +3151,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
               <div className="flex gap-2 overflow-x-auto scrollbar-hide">
                 {PHOTO_CATEGORIES.filter((c) => {
                   if (c.key === "toutes") return true;
-                  if (hasPhotoCategories) return (v.photoCategories[c.key] || []).length > 0;
+                  if (hasPhotoCategories) return (photoCategories[c.key] || []).length > 0;
                   return photosRaw.some((p) => p.categorie === c.key);
                 }).map((c) => (
                   <button

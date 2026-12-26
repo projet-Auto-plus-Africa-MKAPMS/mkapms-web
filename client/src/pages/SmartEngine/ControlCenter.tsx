@@ -14,9 +14,11 @@
  * - Activité en temps réel
  */
 import { useState, useEffect, useRef } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../../lib/trpc";
 import { getToken, useAuth } from "../../lib/auth";
+import {useScopedRead} from "../../lib/useScopedRead";
+import { DEV_WATCH_PAGE_SIZE, DEV_WATCH_SELECTION_MAX } from "@shared/smart-dev-watch";
 import "./control-room.css";
 import {
   Brain,
@@ -31,7 +33,7 @@ import {
   XCircle,
   Clock,
   RefreshCw,
-  ChevronDown,
+  ChevronRight,
   Star,
   BarChart3,
   FileWarning,
@@ -100,23 +102,52 @@ export default function ControlCenter() {
 }
 
 function ControlRoom({isPdg}:{isPdg:boolean}) {
-  const [tab, setTab] = useState<Tab>("dashboard");
-  const [journalPendingOnly, setJournalPendingOnly] = useState(false);
-  const [alertSeverity,setAlertSeverity]=useState<"critical"|undefined>(undefined);
-  const [menuOpen,setMenuOpen]=useState(false);
+  const [params,setParams]=useSearchParams();
   const [query,setQuery]=useState("");
   const heading=useRef<HTMLHeadingElement>(null);
+  const rail=useRef<HTMLElement>(null);
+  const [edges,setEdges]=useState({left:false,right:false});
   const tabs=TABS.filter(t=>isPdg||!["apprentissage","iaVisibilite"].includes(t.key));
-  function navigate(t: Tab, opts?: { journalPendingOnly?: boolean;alertSeverity?:"critical" }) {
+  const current=tabs.find(t=>t.key===params.get("tab"))??tabs[0];
+  const tab=current.key;
+  const journalPendingOnly=tab==="journal"&&params.get("validation")==="pending";
+  const alertSeverity=tab==="alertes"&&params.get("severity")==="critical"?"critical":undefined;
+  function navigate(t: Tab, opts?: { journalPendingOnly?: boolean;alertSeverity?:"critical" }, fromRail=false) {
     if(!tabs.some(x=>x.key===t))return;
-    if (t === "journal") setJournalPendingOnly(opts?.journalPendingOnly ?? false);
-    if(t==="alertes")setAlertSeverity(opts?.alertSeverity);
-    setTab(t);setMenuOpen(false);setQuery("");
-    requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
+    setParams(previous=>{
+      const next=new URLSearchParams(previous);
+      next.set("tab",t);
+      next.delete("validation");next.delete("severity");
+      if(t==="journal"&&opts?.journalPendingOnly)next.set("validation","pending");
+      if(t==="alertes"&&opts?.alertSeverity)next.set("severity",opts.alertSeverity);
+      return next;
+    });
+    setQuery("");
+    if(!fromRail)requestAnimationFrame(()=>heading.current?.focus({preventScroll:true}));
   }
-  const current=tabs.find(t=>t.key===tab)!;
   const matches=(s:string)=>normalizeSearch(s).includes(normalizeSearch(query.trim()));
-  const visibleGroups=TAB_GROUPS.map(g=>({...g,items:g.keys.map(k=>tabs.find(t=>t.key===k)).filter((t):t is typeof TABS[number]=>!!t&&(matches(t.label)||matches(g.label)))})).filter(g=>g.items.length);
+  const visibleTabs=tabs.filter(t=>matches(t.label)||TAB_GROUPS.some(g=>g.keys.includes(t.key)&&matches(g.label)));
+  function measureRail(){
+    const node=rail.current;if(!node)return;
+    const left=node.scrollLeft>1,right=node.scrollWidth-node.clientWidth-node.scrollLeft>1;
+    setEdges(previous=>previous.left===left&&previous.right===right?previous:{left,right});
+  }
+  function scrollRail(direction:number){
+    const node=rail.current;if(!node)return;
+    node.scrollBy({left:direction*Math.max(120,node.clientWidth*.8),behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  }
+  useEffect(()=>{
+    const node=rail.current;if(!node)return;
+    const active=node.querySelector<HTMLButtonElement>('[aria-current="page"]');
+    if(active&&!query){
+      const bounds=node.getBoundingClientRect(),item=active.getBoundingClientRect();
+      if(item.left<bounds.left+8)node.scrollLeft+=item.left-bounds.left-8;
+      else if(item.right>bounds.right-8)node.scrollLeft+=item.right-bounds.right+8;
+    }
+    measureRail();
+    const observer=new ResizeObserver(measureRail);observer.observe(node);
+    return ()=>observer.disconnect();
+  },[tab,query]);
   return (
     <div className="smart-control-room min-h-screen pb-24">
       <header className="smart-control-hero">
@@ -135,19 +166,22 @@ function ControlRoom({isPdg}:{isPdg:boolean}) {
         </div>
       </header>
       <div className="smart-control-layout">
-        <aside className="smart-control-sidebar">
-          <button type="button" className="smart-control-menu-toggle" aria-expanded={menuOpen} aria-controls="smart-control-nav" onClick={()=>setMenuOpen(v=>!v)}><Layers size={19}/><span><small>Accès aux modules</small><strong>{current.label}</strong></span><ChevronDown size={18}/></button>
-          <div id="smart-control-nav" data-open={menuOpen} className="smart-control-navigation">
-            <label className="smart-control-search"><Search size={16}/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un module" aria-label="Rechercher un module"/></label>
-            <nav aria-label="Modules du Système Intelligent">
-              {visibleGroups.map(g=><section key={g.label}><h2>{g.label}</h2>{g.items.map(t=><button type="button" key={t.key} aria-current={tab===t.key?"page":undefined} onClick={()=>navigate(t.key)}><t.icon size={16}/><span>{t.label}</span></button>)}</section>)}
-              {!visibleGroups.length&&<p className="p-2 text-xs">Aucun module trouvé.</p>}
-            </nav>
+        <section className="smart-control-module-rail" aria-label="Accès aux modules">
+          <div className="smart-control-module-toolbar">
+            <label className="smart-control-search"><Search size={16} aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Rechercher un module" aria-label="Rechercher un module"/></label>
+            <div className="smart-control-scroll-buttons">
+              <button type="button" aria-label="Modules précédents" aria-controls="smart-control-nav" disabled={!edges.left} onClick={()=>scrollRail(-1)}><ChevronLeft size={20}/></button>
+              <button type="button" aria-label="Modules suivants" aria-controls="smart-control-nav" disabled={!edges.right} onClick={()=>scrollRail(1)}><ChevronRight size={20}/></button>
+            </div>
           </div>
-        </aside>
+          <nav id="smart-control-nav" ref={rail} className="smart-control-navigation" aria-label="Modules du Système Intelligent" onScroll={measureRail}>
+            {visibleTabs.map(t=><button type="button" key={t.key} aria-current={tab===t.key?"page":undefined} aria-controls="smart-control-panel" onClick={()=>navigate(t.key,undefined,true)}><t.icon size={16} aria-hidden="true"/><span>{t.label}</span></button>)}
+            {!visibleTabs.length&&<p className="smart-control-no-modules" role="status">Aucun module trouvé.</p>}
+          </nav>
+        </section>
       {/* Content */}
-      <div className="smart-control-content">
-        <h2 className="smart-control-current" ref={heading} tabIndex={-1}>{current.label}</h2>
+      <div id="smart-control-panel" className="smart-control-content" role="region" aria-labelledby="smart-control-heading">
+        <h2 id="smart-control-heading" className="smart-control-current" ref={heading} tabIndex={-1}>{current.label}</h2>
         {tab === "dashboard" && <DashboardTab onNavigate={navigate} isPdg={isPdg} />}
         {tab === "rapport" && <RapportTab onNavigate={navigate} />}
         {tab === "etat" && <EtatPlateformeTab onNavigate={navigate} />}
@@ -166,7 +200,7 @@ function ControlRoom({isPdg}:{isPdg:boolean}) {
         {tab === "annonces" && <AnnoncesTab />}
         {tab === "badges" && <BadgesTab />}
         {tab === "sante" && <SanteTab />}
-        {tab === "journal" && <JournalTab pendingOnly={journalPendingOnly} onClearFilter={() => setJournalPendingOnly(false)} />}
+        {tab === "journal" && <JournalTab pendingOnly={journalPendingOnly} onClearFilter={() => navigate("journal")} />}
         {tab === "validations" && <ValidationsTab />}
         {tab === "avis" && <AvisTab />}
         {tab === "comportement" && <ComportementTab />}
@@ -1566,27 +1600,59 @@ const DEV_PERMISSION_LABELS: Record<string, string> = {
 };
 
 function DeveloppementsTab() {
-  const isPdg=useAuth().user?.role==="super_admin";
+  const {token,user}=useAuth();
+  return <DeveloppementsContent key={`${user?.id}:${token??"guest"}`}/>;
+}
+function DeveloppementsContent(){
+  const {user,token}=useAuth();
+  const isPdg=user?.role==="super_admin";
+  const authorized=isPdg||user?.role==="admin";
   const [kind, setKind] = useState<string>("");
   const [permission, setPermission] = useState<string>("");
   const [status, setStatus] = useState<string>("");
-  const stats = trpc.smartEngine.devLearningStats.useQuery();
-  const list = trpc.smartEngine.devLearningList.useQuery({
-    kind: (kind || undefined) as "moteur" | "table" | "api" | "page" | "bouton" | "formulaire" | undefined,
-    permission: (permission || undefined) as "definie" | "requise" | "publique" | "na" | undefined,
-    status: (status || undefined) as "nouveau" | "surveille" | "ignore" | undefined,
-  });
-  const utils = trpc.useUtils();
-  const refresh = () => {
-    utils.smartEngine.devLearningList.invalidate();
-    utils.smartEngine.devLearningStats.invalidate();
+  const [page,setPage]=useState(1);
+  const [selected,setSelected]=useState<number[]>([]);
+  const utils=trpc.useUtils();
+  const filter={
+    kind:(kind||undefined) as "moteur"|"table"|"api"|"page"|"bouton"|"formulaire"|undefined,
+    permission:(permission||undefined) as "definie"|"requise"|"publique"|"na"|undefined,
+    status:(status||undefined) as "nouveau"|"surveille"|"ignore"|undefined,
   };
-  const scan = trpc.smartEngine.devLearningScan.useMutation({ onSuccess: refresh });
-  const review = trpc.smartEngine.devLearningReview.useMutation({ onSuccess: refresh });
-  const reviewAll = trpc.smartEngine.devLearningReviewAll.useMutation({ onSuccess: refresh });
-
-  const items = list.data ?? [];
-  const permissionsRequises = stats.data?.permissionsRequises ?? 0;
+  const stats=useScopedRead(authorized,"dev-learning-stats",signal=>utils.client.smartEngine.devLearningStats.query(undefined,{signal}));
+  const list=useScopedRead(authorized,JSON.stringify(filter),signal=>utils.client.smartEngine.devLearningList.query(filter,{signal}));
+  const current=()=>!!token&&getToken()===token;
+  const refresh=()=>{if(current()){list.refetch();stats.refetch();}};
+  const scan=trpc.smartEngine.devLearningScan.useMutation({onSuccess:()=>{setSelected([]);setPage(1);refresh();}});
+  const review=trpc.smartEngine.devLearningReview.useMutation({onSuccess:()=>{setSelected([]);refresh();}});
+  const reviewAll=trpc.smartEngine.devLearningReviewAll.useMutation({onSuccess:()=>{setSelected([]);refresh();}});
+  const batch=trpc.smartEngine.devLearningWatchSelected.useMutation({
+    onSuccess:()=>{if(current()){setSelected([]);setPage(1);refresh();}},
+    onError:refresh,
+  });
+  const busy=scan.isPending||review.isPending||reviewAll.isPending||batch.isPending;
+  const items=list.data??[];
+  const eligible=items.filter(d=>d.status==="nouveau");
+  const eligibleIds=new Set(eligible.map(d=>d.id));
+  const checked=selected.filter(id=>eligibleIds.has(id));
+  const checkedSet=new Set(checked);
+  const totalPages=Math.max(1,Math.ceil(items.length/DEV_WATCH_PAGE_SIZE));
+  const shownPage=Math.min(page,totalPages);
+  const pageItems=items.slice((shownPage-1)*DEV_WATCH_PAGE_SIZE,shownPage*DEV_WATCH_PAGE_SIZE);
+  const permissionsRequises=stats.data?.permissionsRequises??0;
+  const maxSelection=Math.min(eligible.length,DEV_WATCH_SELECTION_MAX);
+  const selectionReady=isPdg&&!busy&&!list.isLoading&&!list.isError;
+  function resetFilters(setter:(v:string)=>void,value:string){
+    setter(value);setSelected([]);setPage(1);batch.reset();
+  }
+  function toggle(id:number, on:boolean){
+    if(!selectionReady)return;
+    const updated=on?[...checked,id]:checked.filter(v=>v!==id);
+    setSelected([...new Set(updated)].slice(0,DEV_WATCH_SELECTION_MAX));batch.reset();
+  }
+  function watchSelected(){
+    if(!selectionReady||!checked.length||!current())return;
+    batch.mutate({ids:checked});
+  }
 
   return (
     <div className="space-y-3">
@@ -1598,9 +1664,9 @@ function DeveloppementsTab() {
       </div>
       <p className="text-[11px] text-[#6B7280]">
         À chaque nouveau développement (moteur, table, API, page, bouton), le Système Intelligent
-        l'<b>analyse</b>, comprend sa fonction, l'<b>ajoute à sa surveillance</b> et vérifie qu'une
+        l'<b>analyse</b>, comprend sa fonction et propose de l'<b>ajouter à la surveillance</b> ; il vérifie qu'une
         <b> permission</b> est bien définie (Permission Engine). Détection réelle : APIs du routeur
-        vivant + tables de la base. Aucune donnée n'est modifiée — toi seul décides.
+        vivant + tables de la base. Les décisions modifient uniquement le registre de surveillance ; aucun droit d’accès ni donnée métier n’est modifié.
       </p>
 
       <div className="grid grid-cols-3 gap-2">
@@ -1609,10 +1675,10 @@ function DeveloppementsTab() {
         <StatCard label="Perm. à définir" value={stats.data?.permissionsRequises ?? 0} color="red" icon={Shield} />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => scan.mutate()}
-          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || scan.isPending}
+          title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || busy}
           className="flex items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
         >
           <RefreshCw size={14} className={scan.isPending ? "animate-spin" : ""} /> Analyser les développements
@@ -1620,7 +1686,7 @@ function DeveloppementsTab() {
         {permissionsRequises > 0 && (
           <button
             onClick={() => reviewAll.mutate({ permission: "definie" })}
-            title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || reviewAll.isPending}
+            title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || busy}
             className="flex items-center gap-1 rounded-xl bg-[#111] px-3 py-1.5 text-xs font-bold text-white disabled:opacity-40"
           >
             <CheckCircle2 size={14} /> Tout marquer permission définie ({permissionsRequises})
@@ -1646,7 +1712,7 @@ function DeveloppementsTab() {
         ].map((s) => (
           <button
             key={s.key}
-            onClick={() => setKind(s.key)}
+            disabled={busy} onClick={() => resetFilters(setKind,s.key)}
             className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold ${kind === s.key ? "bg-[#111] text-white" : "bg-white text-[#374151] border border-[#E5E7EB]"}`}
           >
             {s.label}
@@ -1661,7 +1727,7 @@ function DeveloppementsTab() {
         ].map((s) => (
           <button
             key={s.key}
-            onClick={() => setPermission(s.key)}
+            disabled={busy} onClick={() => resetFilters(setPermission,s.key)}
             className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold ${permission === s.key ? "bg-[#111] text-white" : "bg-white text-[#374151] border border-[#E5E7EB]"}`}
           >
             {s.label}
@@ -1676,13 +1742,28 @@ function DeveloppementsTab() {
         ].map((s) => (
           <button
             key={s.key}
-            onClick={() => setStatus(s.key)}
+            disabled={busy} onClick={() => resetFilters(setStatus,s.key)}
             className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold ${status === s.key ? "bg-blue-600 text-white" : "bg-white text-[#374151] border border-[#E5E7EB]"}`}
           >
             {s.label}
           </button>
         ))}
       </div>
+
+      {isPdg&&<section aria-label="Sélection groupée de développements" className="space-y-3 rounded-xl border border-sky-200 bg-sky-50 p-3 sm:p-4">
+        <h3 className="text-sm font-bold text-slate-950">Mettre les nouveaux développements sous surveillance</h3>
+        <p className="text-xs text-slate-600">Cochez les nouveaux éléments souhaités ou sélectionnez tous ceux qui correspondent aux filtres actifs, sur toutes les pages. Cette décision ne valide aucune permission et ne change aucun droit d’accès.</p>
+        <div className="flex flex-wrap gap-2 items-center">
+          <button type="button" disabled={!selectionReady||!eligible.length} onClick={()=>{setSelected(eligible.slice(0,DEV_WATCH_SELECTION_MAX).map(d=>d.id));batch.reset();}} className="min-h-10 rounded-lg border border-sky-300 bg-white px-3 py-2 text-xs font-bold text-sky-900 disabled:opacity-40">{eligible.length>DEV_WATCH_SELECTION_MAX?`Sélectionner un lot de ${DEV_WATCH_SELECTION_MAX} nouveaux sur ${eligible.length}`:`Sélectionner tous les nouveaux (${maxSelection})`}</button>
+          <button type="button" disabled={busy||!selected.length} onClick={()=>{setSelected([]);batch.reset();}} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">Tout désélectionner</button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 text-xs"><strong aria-live="polite">{checked.length} sélectionné(s)</strong><span>· {list.isError?"Registre indisponible":list.isLoading?"Vérification en cours":`${eligible.length} nouveau(x) dans les filtres`}</span></div>
+        {eligible.length>DEV_WATCH_SELECTION_MAX&&<p className="text-xs text-slate-700">Maximum {DEV_WATCH_SELECTION_MAX} éléments par décision. Après traitement du premier lot, sélectionnez à nouveau les nouveaux restants.</p>}
+        <button type="button" disabled={!selectionReady||!checked.length} onClick={watchSelected} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#102334] px-3 py-2.5 text-center text-sm font-bold text-white disabled:opacity-40"><Eye size={16} className="shrink-0"/>{batch.isPending?"Enregistrement…":`Mettre la sélection sous surveillance (${checked.length})`}</button>
+        {batch.data&&!batch.isPending&&<div role="status" className="rounded-lg border border-green-200 bg-white p-3 text-xs text-slate-800"><strong>{batch.data.updatedIds.length} mis sous surveillance sur {batch.data.requested} demandé(s).</strong><p>{batch.data.alreadyWatchedIds.length} déjà sous surveillance · {batch.data.ineligibleIds.length} état non éligible · {batch.data.missingIds.length} introuvable(s).</p><p className="mt-1">Les éléments ignorés ou introuvables n’ont pas été modifiés. Les permissions restent inchangées.</p></div>}
+        {batch.isError&&<p role="alert" className="rounded-lg border border-red-200 bg-white p-3 text-xs text-red-800">Le serveur n’a pas confirmé le résultat. La liste est actualisée ; vérifiez les états avant de réessayer.</p>}
+      </section>}
+      {!isPdg&&<p className="text-xs text-slate-600">Les décisions de surveillance restent réservées au PDG.</p>}
 
       {review.isError && (
         <p className="text-[11px] font-semibold text-rose-600">
@@ -1697,12 +1778,16 @@ function DeveloppementsTab() {
 
       {list.isLoading ? (
         <Loading />
+      ) : list.isError ? (
+        <div role="alert" className="rounded-xl border bg-white p-3 text-sm">Registre indisponible. <button type="button" className="font-bold underline" onClick={refresh}>Réessayer</button></div>
       ) : items.length === 0 ? (
         <Empty msg="Aucun développement enregistré. Appuie sur « Analyser les développements » pour détecter les APIs et tables réelles." />
       ) : (
         <div className="space-y-2">
-          {items.map((d) => (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-2 text-xs text-slate-700"><span>{(shownPage-1)*DEV_WATCH_PAGE_SIZE+1}–{Math.min(shownPage*DEV_WATCH_PAGE_SIZE,items.length)} sur {items.length} éléments filtrés</span><div className="flex items-center gap-2"><button type="button" disabled={busy||shownPage<=1} onClick={()=>setPage(shownPage-1)} className="rounded border px-2 py-2 disabled:opacity-40">Précédent</button><span>Page {shownPage}/{totalPages}</span><button type="button" disabled={busy||shownPage===totalPages} onClick={()=>setPage(shownPage+1)} className="rounded border px-2 py-2 disabled:opacity-40">Suivant</button></div></div>
+          {pageItems.map((d) => (
             <div key={d.id} className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+              {isPdg&&d.status==="nouveau"&&<label className="mb-2 flex min-h-9 items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 shrink-0" aria-label={`Sélectionner ${d.name}`} checked={checkedSet.has(d.id)} disabled={!selectionReady||(!checkedSet.has(d.id)&&checked.length>=DEV_WATCH_SELECTION_MAX)} onChange={e=>toggle(d.id,e.target.checked)}/> Sélectionner ce développement</label>}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -1749,7 +1834,7 @@ function DeveloppementsTab() {
                 {d.status !== "surveille" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, status: "surveille" })}
-                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || busy}
                     className="rounded-lg bg-[#111] px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-40"
                   >
                     Mettre sous surveillance
@@ -1758,7 +1843,7 @@ function DeveloppementsTab() {
                 {d.permission === "requise" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, permission: "definie" })}
-                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || busy}
                     className="rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[10px] font-bold text-white disabled:opacity-40"
                   >
                     Marquer permission définie
@@ -1767,7 +1852,7 @@ function DeveloppementsTab() {
                 {d.status !== "ignore" && (
                   <button
                     onClick={() => review.mutate({ id: d.id, status: "ignore" })}
-                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || review.isPending}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || busy}
                     className="rounded-lg border border-[#E5E7EB] bg-white px-2.5 py-1 text-[10px] font-bold text-[#6B7280] disabled:opacity-40"
                   >
                     Ignorer

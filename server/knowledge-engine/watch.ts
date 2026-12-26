@@ -114,7 +114,7 @@ export interface WatchTopicResult {
   topic: string;
   label: string;
   countryCode: string;
-  statut: "observe" | "aucune_source_autorisee" | "aucun_constat";
+  statut: "observe" | "aucune_source_autorisee" | "aucun_constat" | "collecte_non_connectee" | "erreur_cycle";
   constats: number;
   sourcesAutorisees: number;
   detail: string;
@@ -128,13 +128,14 @@ async function authorizedSources(countryCode: string): Promise<{ code: string; k
       kind: akeSources.kind,
       countryCode: akeSources.countryCode,
       authorization: akeSources.authorization,
+      status:akeSources.status,
     })
     .from(akeSources);
   return rows
     .filter(
       (r) =>
-        r.authorization !== "interdite" &&
-        r.authorization !== "a_verifier" &&
+        ["publique","api_officielle","licence","propriete_mkapms"].includes(r.authorization) &&
+        !["suspendu","interdit","erreur"].includes(r.status) &&
         (r.countryCode === null || r.countryCode === countryCode),
     )
     .map((r) => ({ code: r.code, kind: r.kind }));
@@ -344,7 +345,7 @@ export async function runWatchCycle(opts?: { countryCode?: string }): Promise<{
     for (const topic of WATCH_TOPICS) {
       const utilisables =
         topic.sourceKinds.length === 0
-          ? sources.filter((s) => s.kind === "mkapms")
+          ? sources.filter((s) => s.kind === "mkapms" && s.code === "mkapms_interne")
           : sources.filter((s) => topic.sourceKinds.includes(s.kind));
 
       let statut: WatchTopicResult["statut"] = "aucun_constat";
@@ -374,14 +375,16 @@ export async function runWatchCycle(opts?: { countryCode?: string }): Promise<{
           } else {
             // Sujet nourri par une source externe : elle est autorisée, mais la
             // collecte réelle dépend de sa configuration et de sa synchronisation.
-            detail = `Source autorisée (${utilisables.map((s) => s.code).join(", ")}) : la collecte s'exécutera à la prochaine synchronisation confirmée.`;
+            statut="collecte_non_connectee";
+            detail = `Source déclarée autorisée (${utilisables.map((s) => s.code).join(", ")}), mais aucun collecteur de ce sujet n'est connecté à ce cycle. Aucune surveillance externe confirmée.`;
           }
-          statut = constats > 0 ? "observe" : "aucun_constat";
+          if(statut!=="collecte_non_connectee")statut = constats > 0 ? "observe" : "aucun_constat";
         } catch (e) {
           erreurs.push(
             `${p.code}/${topic.code} : ${e instanceof Error ? e.message : "erreur inconnue"}`,
           );
-          continue;
+          statut="erreur_cycle";
+          detail="Le contrôle n'a pas abouti ; aucun résultat de veille confirmé pour ce sujet.";
         }
       }
 
@@ -414,28 +417,19 @@ export async function runWatchCycle(opts?: { countryCode?: string }): Promise<{
  * ce qui est réellement surveillé, et ce qui ne l'est pas faute d'autorisation.
  */
 export async function watchCoverage() {
-  const rows = await db
-    .select()
-    .from(akeWatchRuns)
-    .orderBy(desc(akeWatchRuns.createdAt))
-    .limit(600);
-
-  const dernier = new Map<string, (typeof rows)[number]>();
-  for (const r of rows) {
-    const key = `${r.countryCode}|${r.topic}`;
-    if (!dernier.has(key)) dernier.set(key, r);
-  }
-
+  const rows=await db.selectDistinctOn([akeWatchRuns.countryCode,akeWatchRuns.topic]).from(akeWatchRuns)
+    .orderBy(akeWatchRuns.countryCode,akeWatchRuns.topic,desc(akeWatchRuns.createdAt),desc(akeWatchRuns.id));
+  const dernier=new Map(rows.map(r=>[`${r.countryCode}|${r.topic}`,r]));
   return [...dernier.values()].map((r) => ({
     countryCode: r.countryCode,
     topic: r.topic,
     label: WATCH_TOPICS.find((t) => t.code === r.topic)?.label ?? r.topic,
     classification:
       WATCH_TOPICS.find((t) => t.code === r.topic)?.classification ?? "information",
-    status: r.status,
+    status: r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"collecte_non_connectee":r.status,
     authorizedSources: r.authorizedSources,
     findings: r.findings,
-    detail: r.detail,
+    detail: r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"Historique : aucune collecte externe démontrée par ce cycle.":r.detail,
     createdAt: r.createdAt,
   }));
 }

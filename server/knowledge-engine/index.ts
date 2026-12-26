@@ -5,7 +5,7 @@
  * une connaissance non tranchée par le PDG ne doit pas fuiter en contenu.
  */
 import { z } from "zod";
-import { directionProcedure, router } from "../trpc.js";
+import { directionProcedure, pdgProcedure, router } from "../trpc.js";
 import {
   AKE_DATA_CLASSES,
   AKE_DOMAINS,
@@ -28,7 +28,7 @@ import {
 import {
   AKE_CLASSIFICATIONS,
   AKE_DECISIONS,
-  decideDiscovery,
+  decideDiscovery,decideDiscoveryBatch,
   discoveryStats,
   listDiscoveries,
   recordDiscovery,
@@ -41,6 +41,8 @@ export const KNOWLEDGE_ENGINE_META = {
   name: "Automotive Knowledge Engine",
   role: "Mémoire automobile reliée, datée et sourcée : connaissance ≠ publication.",
 } as const;
+
+import {DISCOVERY_BATCH_MAX} from "../../shared/knowledge-discovery.js";
 
 const decisionEnum = z.enum(["oui", "non", "plus_tard", "analyser"]);
 
@@ -177,7 +179,8 @@ export const knowledgeEngineRouter = router({
     .input(
       z
         .object({
-          decision: z.enum(["attente", "oui", "non", "plus_tard", "analyser"]).optional(),
+          decision: z.enum(["attente", "oui", "non", "plus_tard", "analyser","a_traiter"]).optional(),
+          offset:z.number().int().min(0).max(1000000).optional(),
           classification: z.enum(["critique", "important", "opportunite", "information"]).optional(),
           domain: z.string().max(40).optional(),
           limit: z.number().int().min(1).max(200).optional(),
@@ -205,10 +208,10 @@ export const knowledgeEngineRouter = router({
     .mutation(async ({ input }) => recordDiscovery(input)),
 
   /** OUI / NON / PLUS TARD / ANALYSER DAVANTAGE. */
-  deciderDecouverte: directionProcedure
+  deciderDecouverte: pdgProcedure
     .input(
       z.object({
-        id: z.number().int().positive(),
+        id: z.number().int().positive().max(2147483647),
         decision: decisionEnum,
         note: z.string().max(2000).optional(),
       }),
@@ -216,6 +219,10 @@ export const knowledgeEngineRouter = router({
     .mutation(async ({ ctx, input }) =>
       decideDiscovery({ ...input, actorId: ctx.user.uid }),
     ),
+
+  deciderDecouvertes: pdgProcedure
+    .input(z.object({ids:z.array(z.number().int().positive().max(2147483647)).min(1).max(DISCOVERY_BATCH_MAX)}))
+    .mutation(async ({ctx,input})=>decideDiscoveryBatch(input.ids,ctx.user.uid)),
 
   // ── Point 87 — absorption des données internes, sans réentraînement ───
   apprendreInterne: directionProcedure
@@ -231,7 +238,7 @@ export const knowledgeEngineRouter = router({
   // ── Points 64-65 — veille mondiale, pays par pays ─────────────────────
   veilleCouverture: directionProcedure.query(async () => watchCoverage()),
 
-  lancerVeille: directionProcedure
+  lancerVeille: pdgProcedure
     .input(z.object({ countryCode: z.string().max(4).optional() }).optional())
     .mutation(async ({ input }) => runWatchCycle({ countryCode: input?.countryCode })),
 

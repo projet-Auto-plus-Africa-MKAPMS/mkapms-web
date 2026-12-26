@@ -38,3 +38,59 @@
 @media(min-width:900px){.admin-link-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.admin-metric-grid{grid-template-columns:repeat(6,minmax(0,1fr))}.admin-metric-grid.admin-metric-grid-finance{grid-template-columns:repeat(4,minmax(0,1fr))}.mka-admin-dashboard [data-admin-section]{scroll-margin-top:calc(134px + var(--mka-mobile-header-offset,0px))}}
 @media(max-width:899px){.admin-console-jump{flex:1 1 100%}}
 @media(max-width:640px){.mka-admin-dashboard [data-admin-section] .card.flex{flex-wrap:wrap;gap:6px}.mka-admin-dashboard [data-admin-section] .card .flex.gap-2{flex-wrap:wrap}.mka-admin-dashboard [data-admin-section] .btn,.mka-admin-dashboard [data-admin-section] .btn-primary,.mka-admin-dashboard [data-admin-section] .btn-outline{white-space:normal;overflow-wrap:anywhere;max-width:100%}.mka-admin-dashboard [data-admin-section] .flex.items-center.justify-between{flex-wrap:wrap;gap:6px}.admin-console-tabs button{font-size:.73rem;padding:5px 3px}.admin-console-hero-main{gap:9px}.admin-console-hero-icon{width:36px;height:36px}}
+/* ADMIN workspace: only the selected authorized section is visible. */
+.mka-admin-dashboard [data-admin-section][hidden],
+.mka-admin-dashboard .admin-recent-disclosures[hidden],
+.mka-admin-dashboard .admin-workspace-overview[hidden],
+.admin-workspace-drawer-backdrop[hidden]{display:none!important}
+.admin-workspace-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start;min-width:0}
+.admin-workspace-main{min-width:0;max-width:100%}
+.admin-workspace-main #admin-dashboard-content{min-width:0}
+.admin-workspace-main #admin-dashboard-content>[data-admin-section]:not([hidden]){margin-top:0!important}
+.admin-workspace-main .admin-recent-disclosures{margin-top:8px;min-width:0}
+.admin-workspace-main .admin-recent-disclosures>section{margin:0!important;padding:0!important;border:0!important;background:transparent!important}
+.admin-workspace-notice{margin:0 0 10px;padding:10px 12px;border:1px solid #e8c98a;background:#fff7e6;border-radius:10px;font-size:.82rem;color:#704d17}
+.admin-workspace-top-controls{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 350px}
+.admin-workspace-top-controls .admin-console-jump{flex:1;min-width:0}
+.admin-workspace-menu-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;min-height:40px;padding:6px 10px;border-radius:9px;background:#173651;color:#ffdf8d;font-size:.8rem;font-weight:750;border:1px solid #173651}
+.admin-workspace-sidebar{display:none}
+.admin-workspace-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.admin-workspace-sidebar-head strong{font-size:.94rem;color:#183650}
+.admin-workspace-sidebar-head span{font-size:.7rem;color:#53687d;white-space:nowrap;margin-left:auto}
+.admin-workspace-search{display:flex;gap:6px;align-items:center;min-width:0;border:1px solid #cbd9e6;border-radius:9px;padding:8px;background:#fff;color:#4f627a}
+.admin-workspace-search input{width:100%;min-width:0;font-size:.82rem;outline:none}
+.admin-workspace-nav{display:flex;flex-direction:column;gap:4px;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.admin-workspace-nav button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;text-align:left;border:1px solid transparent;border-radius:9px;padding:9px 10px;font-size:.8rem;font-weight:650;line-height:1.35;color:#2d485f;overflow-wrap:anywhere;flex:none}
+.admin-workspace-nav button span{min-width:0;flex:1}
+.admin-workspace-nav button svg{flex:none}
+.admin-workspace-nav button:hover{background:#edf3f9;border-color:#d6e1ec}
+.admin-workspace-nav button[aria-current="page"]{background:#173651;color:#ffdf8d;border-color:#173651}
+.admin-workspace-empty{font-size:.82rem;color:#627488;padding:8px}
+.admin-workspace-drawer-backdrop{position:fixed;inset:0;z-index:10050;background:#0d1d32a8;display:flex;align-items:stretch;justify-content:flex-start}
+.admin-workspace-drawer{width:min(88vw,345px);max-width:100%;background:#fff;box-shadow:8px 0 24px #0f172a40;padding:16px 13px max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;min-height:0;color:#14243b}
+.admin-workspace-drawer .admin-workspace-nav{flex:1}
+.admin-workspace-close{border:1px solid #cad7e4;border-radius:8px;padding:6px;color:#294a69;flex:none}
+.admin-responsive-register{min-width:580px;border-collapse:collapse;table-layout:auto}
+.admin-responsive-register th,.admin-responsive-register td{padding:9px 10px;vertical-align:middle;white-space:normal;overflow-wrap:anywhere}
+.admin-responsive-register td:first-child{min-width:180px}
+.admin-responsive-register select{width:100%;min-width:130px}
+@media(min-width:1024px){
+ .admin-workspace-layout{grid-template-columns:minmax(225px,265px) minmax(0,1fr)}
+ .admin-workspace-sidebar{position:sticky;top:calc(138px + var(--mka-mobile-header-offset,0px));max-height:calc(100dvh - 158px - var(--mka-mobile-header-offset,0px));display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0;padding:13px;border:1px solid #d5deea;background:#fff;border-radius:14px;box-shadow:0 3px 12px #14243b0c}
+ .admin-workspace-sidebar .admin-workspace-nav{flex:1;min-height:0}
+ .admin-workspace-menu-toggle,.admin-workspace-drawer-backdrop{display:none!important}
+}
+@media(max-width:1023px){.admin-workspace-top-controls{flex:1 1 100%}}
+@media(max-width:767px){
+ .admin-responsive-register{display:block;width:100%;min-width:0}
+ .admin-responsive-register thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .admin-responsive-register tbody{display:grid;gap:9px;width:100%;min-width:0}
+ .admin-responsive-register tr{display:block;border:1px solid #dce5ef;border-radius:10px;padding:6px 10px;background:#f8fafc;min-width:0}
+ .admin-responsive-register td{display:grid;grid-template-columns:minmax(76px,.7fr) minmax(0,1fr);align-items:center;gap:8px;width:100%;min-width:0;padding:6px 0;border-top:1px solid #e5eaf0}
+ .admin-responsive-register td:first-child{display:block;min-width:0;border-top:0;font-weight:700}
+ .admin-responsive-register td:not(:first-child)::before{content:attr(data-label);font-size:.72rem;font-weight:650;color:#53687d;overflow-wrap:anywhere}
+ .admin-responsive-register select{min-width:0;width:100%;max-width:100%;white-space:normal}
+ .admin-responsive-register button{min-width:0;width:100%;white-space:normal}
+}
+
+.admin-workspace-drawer button:focus-visible,.admin-workspace-drawer input:focus-visible{outline:2px solid #bd8f30;outline-offset:2px}

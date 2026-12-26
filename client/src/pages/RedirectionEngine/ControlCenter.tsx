@@ -377,6 +377,7 @@ function RulesTab() {
 
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ ...EMPTY_FORM });
+  const [edit,setEdit]=useState<{id:number;target:string;external:boolean}|null>(null);
   const items = rules.data ?? [];
 
   function submit() {
@@ -412,7 +413,9 @@ function RulesTab() {
         </button>
       </div>
 
-      {create.error && <p className="text-xs text-red-600">{create.error.message}</p>}
+      {create.error && <p role="alert" className="text-xs text-red-600">{create.error.message}</p>}
+      {update.error && !edit && <p role="alert" className="text-xs text-red-600">{update.error.message}</p>}
+      {del.error && <p role="alert" className="text-xs text-red-600">{del.error.message}</p>}
 
       {showForm && (
         <div className="space-y-2 rounded-xl border border-[#E5E7EB] bg-white p-3">
@@ -458,7 +461,7 @@ function RulesTab() {
               checked={form.external}
               onChange={(e) => setForm({ ...form, external: e.target.checked })}
             />
-            Lien externe (ouvrir dans un nouvel onglet)
+            Lien HTTPS externe (ouvrir dans un nouvel onglet)
           </label>
           <textarea
             value={form.description}
@@ -505,7 +508,9 @@ function RulesTab() {
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
+                  <button type="button" className="min-h-9 text-xs font-bold text-blue-800 underline" onClick={()=>{update.reset();setEdit({id:r.id,target:r.target,external:!!r.external});}}>Modifier la destination</button>
                   <button
+                    type="button" disabled={update.isPending}
                     onClick={() => update.mutate({ id: r.id, active: !r.active })}
                     className={`flex items-center gap-1 text-[11px] font-bold ${r.active ? "text-green-600" : "text-gray-400"}`}
                   >
@@ -523,6 +528,13 @@ function RulesTab() {
                   </button>
                 </div>
               </div>
+              {edit!==null&&edit.id===r.id&&<form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={e=>{e.preventDefault();if(!edit.target.trim()||update.isPending)return;update.mutate({id:r.id,target:edit.target.trim(),external:edit.external},{onSuccess:()=>setEdit(null)});}}>
+                <label className="block text-xs font-bold">Destination de la règle<input aria-label="Nouvelle destination" value={edit.target} onChange={e=>setEdit(d=>d?{...d,target:e.target.value}:d)} required maxLength={512} className="mt-1 block w-full min-w-0 rounded-lg border p-2 text-sm"/></label>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={edit.external} onChange={e=>setEdit(d=>d?{...d,external:e.target.checked}:d)}/> Lien HTTPS externe</label>
+                {update.error&&<p role="alert" className="text-xs text-red-700">{update.error.message}</p>}
+                <p className="text-xs text-slate-600">La règle conserve sa clé, son état et sa priorité. Une destination inexistante est refusée.</p>
+                <div className="flex flex-wrap gap-2"><button type="submit" disabled={update.isPending||!edit.target.trim()} className="min-h-10 rounded-lg bg-slate-900 px-3 text-xs font-bold text-white disabled:opacity-50">Enregistrer la destination</button><button type="button" disabled={update.isPending} onClick={()=>{setEdit(null);update.reset();}} className="min-h-10 rounded-lg border px-3 text-xs font-bold">Annuler</button></div>
+              </form>}
             </div>
           ))}
         </div>

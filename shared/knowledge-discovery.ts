@@ -1,0 +1,2 @@
+export const DISCOVERY_BATCH_MAX=100;
+export const DISCOVERY_PAGE_SIZE=100;

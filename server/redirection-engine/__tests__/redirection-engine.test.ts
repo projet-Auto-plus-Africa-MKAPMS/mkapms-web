@@ -13,7 +13,7 @@
  * réelles insérées par ce test — jamais un chiffre lu en aveugle sur les
  * vraies règles de production.
  *
- * Lancement : `npx tsx server/redirection-engine/__tests__/redirection-engine.test.ts`
+ * Lancement : base PostgreSQL isolée `test_redirection_engine`, TEST_DATABASE_URL et DATABASE_URL identiques.
  */
 import assert from "node:assert/strict";
 import { eq, like } from "drizzle-orm";
@@ -24,6 +24,10 @@ import {
   getStats, getBrokenRedirects, listRules,
 } from "../service.js";
 import { recordTestEvidence } from "../../activation-audit/service.js";
+
+const fixtureUrl = new URL(process.env.TEST_DATABASE_URL || 'postgresql://invalid/');
+assert.equal(process.env.TEST_DATABASE_URL, process.env.DATABASE_URL, "Base de test explicite requise");
+assert.ok(["localhost", "127.0.0.1"].includes(fixtureUrl.hostname) && fixtureUrl.pathname === "/test_redirection_engine", "Base PostgreSQL jetable requise");
 
 let ok = 0;
 let total = 0;
@@ -82,15 +86,15 @@ async function main() {
   const reactivee = await resolveKey(KEY, {});
   verif("resolveKey résout de nouveau une règle réactivée", reactivee.matched === true);
 
-  const regle2 = await createRule({ key: `${PREFIX}bouton_prioritaire`, label: "Prioritaire (test)", target: "/compte-pro", priority: 10 }, TEST_USER);
+  const regle2 = await createRule({ key: `${PREFIX}bouton_prioritaire`, label: "Prioritaire (test)", target: "/favoris", priority: 10 }, TEST_USER);
 
   // ── 4. updateRule modifie réellement la cible ──
-  await updateRule(regle.id, { target: "/compte-modifie" }, TEST_USER);
+  await updateRule(regle.id, { target: "/notifications" }, TEST_USER);
   const resolueModifiee = await resolveKey(KEY, {});
-  verif("updateRule change réellement la cible résolue", resolueModifiee.target === "/compte-modifie");
+  verif("updateRule change réellement la cible résolue", resolueModifiee.target === "/notifications");
 
   // ── 5. reportOutcome journalise le résultat réel d'un parcours ──
-  await reportOutcome({ key: KEY, outcome: "navigated", resolvedTo: "/compte-modifie", source: "test" }, { userId: TEST_USER });
+  await reportOutcome({ key: KEY, outcome: "navigated", resolvedTo: "/notifications", source: "test" }, { userId: TEST_USER });
   const [logNav] = await db.select().from(redirLogs).where(eq(redirLogs.key, KEY)).orderBy(redirLogs.id);
   verif("reportOutcome enregistre un log réel", !!logNav);
 

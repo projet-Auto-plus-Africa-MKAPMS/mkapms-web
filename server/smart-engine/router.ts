@@ -50,7 +50,8 @@ import {
 import { assertRate, sanitizeTeachMessage } from "./services/rate-limiter.js"; // P9
 import { runRetention, retentionCounters } from "./services/retention.js"; // P7
 import { runAlertScan, alertLevelStats, resolveAlertWithLearning } from "./services/alert-engine.js";
-import { scanDevelopments, getDevLearningStats, listDevItems, reviewDevItem, reviewAllRequises } from "./services/dev-learning.js";
+import { DEV_WATCH_SELECTION_MAX } from "../../shared/smart-dev-watch.js";
+import { scanDevelopments, getDevLearningStats, listDevItems, reviewDevItem, reviewAllRequises, watchSelectedDevItems } from "./services/dev-learning.js";
 import { runQualityAudit, getQualityOverview, listQualityAudits } from "./services/quality-engine.js"; // P12
 import { listStaging, getStagingStats, transitionStaging } from "./services/preproduction.js"; // P16
 import { generateEvolutionProposals } from "./services/autonomous-evolution.js"; // P16
@@ -665,6 +666,11 @@ export const smartEngineRouter = router({
         acknowledgedBy: ctx.user.uid,
       });
     }),
+
+  // Explicit PDG selection, not an automatic permission review.
+  devLearningWatchSelected: pdgProcedure
+    .input(z.object({ids:z.array(z.number().int().positive().max(Number.MAX_SAFE_INTEGER)).min(1).max(DEV_WATCH_SELECTION_MAX)}))
+    .mutation(async ({ctx,input})=>watchSelectedDevItems(input.ids,ctx.user.uid)),
 
   // Marque en une fois TOUTES les permissions « à définir » comme définies
   // (ou publiques). Évite de cliquer 100 fois ; la décision est verrouillée.
