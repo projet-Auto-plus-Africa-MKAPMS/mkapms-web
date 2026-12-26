@@ -2,6 +2,13 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, Headphones, ChevronDown, Clock, Check, AlertCircle } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { useAuth } from "../../lib/auth";
+import { isDirection } from "@shared/roles";
+
+function SignalementIaExtrait({ticketId}:{ticketId:number}){
+ const lire=trpc.intelligences.lireSignalementReponse.useMutation();
+ return <div className="my-2 rounded-lg border border-slate-300 bg-slate-50 p-2 text-xs"><p className="font-bold">Signalement IA — contrôle Direction</p><p className="mt-1">Seul l’extrait de la réponse signalée est accessible ; la consultation est journalisée.</p><button type="button" className="mt-2 min-h-11 rounded-lg border border-slate-400 px-3 font-semibold" disabled={lire.isPending} onClick={()=>lire.mutate({ticketId})}>{lire.isPending?"Lecture…":"Consulter l’extrait signalé"}</button>{lire.isError&&<p role="alert" className="mt-2 text-red-700">Extrait non accessible ou indisponible.</p>}{lire.data&&<div className="mt-2"><p className="font-semibold">Réponse #{lire.data.reference} · {lire.data.motif}</p>{lire.data.extrait!==null?<p className="mt-1 whitespace-pre-wrap break-words">{lire.data.extrait}{lire.data.tronque?" […]":""}</p>:<p className="mt-1">La réponse n’est plus conservée.</p>}<button type="button" onClick={()=>lire.reset()} className="mt-2 min-h-11 underline">Masquer l’extrait</button></div>}</div>;
+}
 
 const PRIORITE_LABEL: Record<string, string> = { critique: "Critique", elevee: "Élevée", normale: "Normale", faible: "Faible" };
 
@@ -15,6 +22,7 @@ const PRIORITE_LABEL: Record<string, string> = { critique: "Critique", elevee: "
  * registre inventé pour le back-office.
  */
 export default function AdminSupport() {
+  const {user}=useAuth();const direction=isDirection(user?.role);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [reponses, setReponses] = useState<Record<number, string>>({});
   const utils = trpc.useUtils();
@@ -76,9 +84,11 @@ export default function AdminSupport() {
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
                   <p className="mb-2 text-xs font-bold text-slate-700">Dossier n°{t.id} · {t.userId ? "Compte connecté" : "Demande sans compte"}</p>
-                  <p className="mb-2 break-words text-xs text-slate-700">Contact : {t.contactEmail}</p>
-                  {!t.userId && <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Ce demandeur n'a pas de compte rattaché. Une réponse enregistrée ici ne lui est pas envoyée automatiquement : <a className="font-bold underline" href={`mailto:${t.contactEmail}?subject=${encodeURIComponent("MKA.P-MS - Dossier n°"+t.id)}`}>ouvrir une réponse par e-mail</a> si nécessaire.</p>}
+                  <p className="mb-2 break-words text-xs text-slate-700">Contact : {t.contactEmail||"Aucune adresse fournie"}</p>
+                  {!t.userId && t.contactEmail && <p className="mb-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-900">Ce demandeur n'a pas de compte rattaché. Une réponse enregistrée ici ne lui est pas envoyée automatiquement : <a className="font-bold underline" href={`mailto:${t.contactEmail}?subject=${encodeURIComponent("MKA.P-MS - Dossier n°"+t.id)}`}>ouvrir une réponse par e-mail</a> si nécessaire.</p>}
                   <p className="mb-2 whitespace-pre-wrap break-words text-xs text-slate-700">{t.message}</p>
+                  {!t.userId&&!t.contactEmail&&<p className="mb-2 text-xs text-slate-600">Signalement anonyme : aucune adresse de réponse.</p>}
+                  {direction&&t.sujet.startsWith("Signalement IA — réponse #")&&<SignalementIaExtrait key={t.id} ticketId={t.id}/> }
                   {t.response && <p className="mb-3 whitespace-pre-wrap break-words rounded-lg bg-slate-100 p-2 text-xs"><b>Dernière réponse enregistrée :</b> {t.response}</p>}
                   {respond.error && <p role="alert" className="text-xs text-red-700">La réponse n'a pas été confirmée. Réessayez.</p>}
                   <textarea

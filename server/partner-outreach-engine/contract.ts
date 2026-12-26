@@ -7,20 +7,8 @@
  */
 
 /** Les 11 statuts explicitement demandés (mission Direction 26/10), dans l'ordre du funnel. */
-export const OUTREACH_STATUSES = [
-  "identifie",
-  "contacte",
-  "reponse_recue",
-  "a_verifier",
-  "qualifie",
-  "pilote",
-  "actif",
-  "suspendu",
-  "refuse",
-  "non_livre",
-  "dossier_incomplet",
-] as const;
-export type OutreachStatus = (typeof OUTREACH_STATUSES)[number];
+export { OUTREACH_STATUSES, type OutreachStatus } from "@shared/outreach-statuses.js";
+import type { OutreachStatus } from "@shared/outreach-statuses.js";
 
 export const OUTREACH_STATUS_LABELS: Record<OutreachStatus, string> = {
   identifie: "Identifié",

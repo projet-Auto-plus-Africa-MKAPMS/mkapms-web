@@ -456,6 +456,9 @@ export interface DemandeInput {
 
 export interface DemandeResultat {
   sessionId: number;
+  /** Référence de la seule réponse réellement sauvegardée ; nonce pour invité public. */
+  responseId?: number;
+  reportRef?: string;
   ok: boolean;
   reponse: string;
   motif: string;
@@ -591,7 +594,7 @@ export async function enregistrerEchangeVocal(input: {
   sessionId?: number | null;
   userId: number;
   langue?: string | null;
-}): Promise<{ sessionId: number }> {
+}): Promise<{ sessionId: number; responseId?: number }> {
   const question = input.question.trim().slice(0, 8000);
   const reponse = input.reponse.trim().slice(0, 20_000);
   if (!question || !reponse) throw new Error("ECHANGE_VOCAL_VIDE");
@@ -603,7 +606,7 @@ export async function enregistrerEchangeVocal(input: {
     langue: input.langue ?? "fr",
   });
   const traceId = randomUUID();
-  await db.insert(inMessages).values([
+  const enregistres=await db.insert(inMessages).values([
     { sessionId, cote: "direction", role: "utilisateur", contenu: question, traceId },
     {
       sessionId,
@@ -614,12 +617,12 @@ export async function enregistrerEchangeVocal(input: {
       modele: "gpt-realtime",
       traceId,
     },
-  ]);
+  ]).returning({id:inMessages.id,role:inMessages.role});
   await db.update(inSessions)
     .set({ messages: sql`${inSessions.messages} + 2`, dernierAt: new Date() })
     .where(eq(inSessions.id, sessionId));
   await emitSafe({ source: "intelligences", type: "intelligences.echange", payload: { sessionId, cote: "direction", ok: true, fournisseur: "realtime" } });
-  return { sessionId };
+  return { sessionId, responseId: enregistres.find(m=>m.role==="moteur")?.id };
 }
 
 /** Une question, une réponse réelle — ou le motif exact de l'absence de réponse. */
@@ -704,7 +707,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   const lecture = input.cote === "public" ? lireRegistre(question) : null;
   const courtoisie = lecture ? reponseCourtoisie(lecture, NOM_MOTEUR, question) : null;
   if (lecture && courtoisie) {
-    await db.insert(inMessages).values({
+    const [reponseEnregistree]=await db.insert(inMessages).values({
       sessionId,
       cote: input.cote,
       role: "moteur",
@@ -718,13 +721,15 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       dureeMs: 0,
       contexte: [],
       traceId,
-    });
+    }).returning({id:inMessages.id});
     await db
       .update(inSessions)
       .set({ messages: sql`${inSessions.messages} + 2`, dernierAt: new Date() })
       .where(eq(inSessions.id, sessionId));
     return {
       sessionId,
+      responseId: reponseEnregistree?.id,
+      ...(input.cote==="public"&&!input.userId&&reponseEnregistree?{reportRef:traceId}:{}),
       ok: true,
       reponse: courtoisie,
       motif: "",
@@ -965,7 +970,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
         ]
       : contexte;
 
-  await db.insert(inMessages).values({
+  const [reponseEnregistree]=await db.insert(inMessages).values({
     sessionId,
     cote: input.cote,
     role: "moteur",
@@ -980,7 +985,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     dureeMs: r.dureeMs,
     contexte: contexteAvecOutils,
     traceId,
-  });
+  }).returning({id:inMessages.id});
   await db
     .update(inSessions)
     .set({ messages: sql`${inSessions.messages} + 2`, dernierAt: new Date() })
@@ -1044,6 +1049,8 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   const cotePublic = input.cote === "public";
   return {
     sessionId,
+    responseId: r.ok?reponseEnregistree?.id:undefined,
+    ...(cotePublic&&!input.userId&&r.ok&&reponseEnregistree?{reportRef:traceId}:{}),
     ok: r.ok,
     reponse: r.texte,
     motif: cotePublic ? r.motifPublic : r.motif,

@@ -102,17 +102,16 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 506;
+export const MANQUES_TOTAL = 500;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
-  "dependance_non_declaree": 104,
+  "dependance_non_declaree": 101,
   "dependance_sans_preuve": 53,
   "sans_logique_serveur": 9,
   "ecran_sans_contenu": 308,
   "sans_ecran": 8,
   "bouton_declare_absent_ecran": 11,
   "emission_dynamique": 2,
-  "evenement_hors_catalogue": 3,
   "route_sans_ecran": 1
 };
 
@@ -6406,7 +6405,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "meta"
     ],
-    "fichiersServeur": 40,
+    "fichiersServeur": 41,
     "dependancesDeclarees": [
       "ai_learning",
       "audit",
@@ -8226,7 +8225,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "contract",
       "document_engine",
       "finance",
-      "frontier_os",
       "importafrica",
       "intelligences",
       "order_engine",
@@ -8844,7 +8842,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "eventBus"
     ],
-    "fichiersServeur": 5,
+    "fichiersServeur": 6,
     "dependancesDeclarees": [
       "audit",
       "core",
@@ -9405,20 +9403,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "dependancesDetectees": [
       "core",
-      "document",
       "identity",
-      "payment",
-      "permission",
-      "scheduler",
       "shop_link"
     ],
     "dependances": [
       "core",
-      "document",
       "identity",
-      "payment",
-      "permission",
-      "scheduler",
       "shop_link"
     ],
     "integrationsTechniques": [
@@ -9429,21 +9419,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "frontier-os/index.ts importe trpc.ts",
         "frontier-os/vues.ts charge db.ts"
       ],
-      "document": [
-        "frontier-os/inventaire/plateforme.generated.ts produit un document via Document OS"
-      ],
       "identity": [
         "frontier-os/index.ts importe identity-os/contract.ts",
         "frontier-os/index.ts exige une session Identity (procédure protégée)"
-      ],
-      "payment": [
-        "frontier-os/inventaire/plateforme.generated.ts déclenche un paiement"
-      ],
-      "permission": [
-        "frontier-os/inventaire/plateforme.generated.ts interroge le Permission Engine"
-      ],
-      "scheduler": [
-        "frontier-os/inventaire/plateforme.generated.ts planifie via Scheduler OS"
       ],
       "shop_link": [
         "frontier-os/gouvernance.ts importe shop-link/portier.ts",
@@ -9547,24 +9525,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "textes": 7,
     "mots": 80,
     "battement": "pont_os",
-    "manques": [
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "document — frontier-os/inventaire/plateforme.generated.ts produit un document via Document OS"
-      },
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "payment — frontier-os/inventaire/plateforme.generated.ts déclenche un paiement"
-      },
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "permission — frontier-os/inventaire/plateforme.generated.ts interroge le Permission Engine"
-      },
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "scheduler — frontier-os/inventaire/plateforme.generated.ts planifie via Scheduler OS"
-      }
-    ]
+    "manques": []
   },
   {
     "moteur": "garage",
@@ -11407,7 +11368,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "developerConsent"
     ],
-    "fichiersServeur": 122,
+    "fichiersServeur": 123,
     "dependancesDeclarees": [
       "ai_fabric",
       "audit",
@@ -11590,6 +11551,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "rd_lab",
       "shop_link",
       "smart",
+      "support",
       "vo_engine"
     ],
     "evenementsPublies": [
@@ -11653,6 +11615,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "route": "/parametres",
         "composants": [
           "components/VoiceSettingsPanel.tsx"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/superadmin/AdminSupport.tsx",
+        "route": "/superadmin/admin-support",
+        "composants": [
+          "trpc.intelligences"
         ]
       },
       {
@@ -11810,6 +11779,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "journalActions",
       "journalPermissions",
       "lancerMission",
+      "lireSignalementReponse",
       "marquerEtape",
       "mediaLire",
       "mediaListe",
@@ -11855,6 +11825,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "revoquerCleDeveloppeur",
       "selectRepository",
       "shadow",
+      "signalerReponse",
       "sondeEtat",
       "sondeLancer",
       "status",
@@ -11916,6 +11887,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "acces": [
       "connecte",
+      "direction",
       "pdg",
       "public"
     ],
@@ -14326,11 +14298,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/campagnes-email"
         ],
-        "cliquables": 4,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 16,
-        "mots": 50
+        "textes": 33,
+        "mots": 166
       }
     ],
     "ecransHotes": [
@@ -14378,8 +14350,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 218,
-    "mots": 1012,
+    "textes": 235,
+    "mots": 1128,
     "battement": "sonde",
     "manques": [
       {
@@ -16089,18 +16061,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "battement": "sonde",
     "manques": [
       {
-        "genre": "evenement_hors_catalogue",
-        "detail": "outreach.contact_created"
-      },
-      {
-        "genre": "evenement_hors_catalogue",
-        "detail": "outreach.status_changed"
-      },
-      {
-        "genre": "evenement_hors_catalogue",
-        "detail": "outreach.response_recorded"
-      },
-      {
         "genre": "dependance_non_declaree",
         "detail": "event_bus — partner-outreach-engine/service.ts importe event-bus/service.ts"
       },
@@ -16434,7 +16394,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "depannage",
       "finance",
       "financial_intelligence",
-      "frontier_os",
       "identity",
       "importafrica",
       "intelligences",
@@ -17129,7 +17088,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat",
       "atelier",
       "document_engine",
-      "frontier_os",
       "location",
       "order_engine",
       "payment",
@@ -21653,7 +21611,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependants": [
       "contract",
       "controle_technique",
-      "frontier_os",
       "garage",
       "monitoring",
       "transport",
@@ -23286,6 +23243,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "intelligences",
       "notification",
       "payment",
       "smart"
@@ -23295,6 +23253,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "intelligences",
       "notification",
       "payment",
       "smart"
@@ -23319,6 +23278,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/support.ts exige une session Identity (procédure protégée)",
         "support-os/index.ts importe identity-os/contract.ts",
         "support-os/index.ts exige une session Identity (procédure protégée)"
+      ],
+      "intelligences": [
+        "client/src/pages/superadmin/AdminSupport.tsx appelle trpc.intelligences"
       ],
       "notification": [
         "routers/support.ts importe notification-os/triggers.ts",
@@ -23415,11 +23377,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-support"
         ],
-        "cliquables": 5,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 16,
-        "mots": 64
+        "textes": 21,
+        "mots": 92
       },
       {
         "fichier": "client/src/pages/superadmin/CentreTickets.tsx",
@@ -23495,13 +23457,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 160,
-    "mots": 1020,
+    "textes": 165,
+    "mots": 1048,
     "battement": "pont_os",
     "manques": [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/labs/ReseauExpertsGlobal.tsx (0 texte(s))"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "intelligences — client/src/pages/superadmin/AdminSupport.tsx appelle trpc.intelligences"
       }
     ]
   },

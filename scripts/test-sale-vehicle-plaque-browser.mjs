@@ -92,12 +92,35 @@ for(const [name,engine,executablePath] of engines){
    const wa=page.locator('a[href^="https://wa.me/33123456789"]');if(c.cat==="particulier")assert.equal(await wa.count(),0,"WhatsApp reste absent chez les particuliers");else assert(await wa.count()>0,"WhatsApp pro/officiel conservé");
    const msg=page.getByRole("button",{name:"Message",exact:true}).filter({visible:true}).first();await msg.waitFor();
    assert((await msg.boundingBox()).height>=44,"message tactile ≥44px");
+   // Ne pas se contenter d’un clic avant le délai de 1,5 s de la bannière PWA.
+   if(width<=390){
+    await page.waitForTimeout(2100);
+    assert.equal(await page.getByText("Téléchargez MKA.P-MS",{exact:true}).count(),0,"la bannière PWA ne couvre pas la fiche");
+    assert.equal(await page.getByRole("button",{name:"Installer l'application",exact:true}).count(),0,"la bulle PWA ne couvre pas la fiche");
+   }
    if(c.cat==="officielle"){
     const buy=page.getByRole("button",{name:"Acheter",exact:true}).filter({visible:true}).first();await buy.waitFor();
     assert((await buy.boundingBox()).height>=44,"acheter tactile ≥44px");
     await buy.click();await page.waitForURL(/\/connexion$/);await page.getByRole("button",{name:"Se connecter",exact:true}).first().waitFor(); // only login navigation, no payment
-    await page.goto(base+c.path);await page.getByTestId("sale-vehicle-plaque").waitFor();
+    if(width<=390){
+     // Le passage SPA sur Connexion conserve le prompt et son état réduit.
+     const banner=page.getByText("Téléchargez MKA.P-MS",{exact:true});await banner.waitFor();
+     await page.getByRole("button",{name:"Réduire",exact:true}).click();
+     const bubble=page.getByRole("button",{name:"Installer l'application",exact:true});await bubble.waitFor();
+     await page.goBack();await page.getByTestId("sale-vehicle-plaque").waitFor();
+     assert.equal(await bubble.count(),0,"retour SPA: bulle réduite masquée sur la fiche");
+     assert.equal(await banner.count(),0);
+     assert.equal(await page.evaluate(()=>localStorage.getItem("mkapms_install_dismissed")),null,"masquage temporaire, pas une fermeture permanente");
+    }else{await page.goto(base+c.path);await page.getByTestId("sale-vehicle-plaque").waitFor();}
     await page.getByRole("button",{name:"Message",exact:true}).filter({visible:true}).first().click();await page.waitForURL(/\/connexion$/);await page.getByRole("button",{name:"Se connecter",exact:true}).first().waitFor(); // no message sent
+    if(width<=390){
+     const bubble=page.getByRole("button",{name:"Installer l'application",exact:true});await bubble.waitFor();
+     await page.goBack();await page.getByTestId("sale-vehicle-plaque").waitFor();
+     assert.equal(await bubble.count(),0);
+     const guide=page.getByText("Ajouter le site à l’écran d’accueil",{exact:true});await guide.click();
+     await page.getByText("iPhone / iPad :",{exact:true}).waitFor();
+     assert.equal(await page.locator("details.market-footer-install").getAttribute("open"),"");
+    }
    }
    if(process.env.QA_PLAQUE_SCREENSHOTS&&width===390&&[201,202].includes(c.id)) { /* evidence fixture only; official route may have navigated to login above */ await page.goto(base+c.path);await page.getByTestId("sale-vehicle-plaque").waitFor();await page.getByTestId("sale-vehicle-plaque").screenshot({path:process.env.QA_PLAQUE_SCREENSHOTS+"/"+c.id+".png"}); }
    console.log(name,width,c.path,"PASS plaque",Math.round(geometry.width),Math.round(geometry.height),"prix",ptext);

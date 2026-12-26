@@ -14,7 +14,8 @@ import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assist
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { coffreProcedure, pdgProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
+import { coffreProcedure, directionProcedure, pdgProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
+import { responseReportInput, signalerReponseIa, lireSignalementIa } from "./response-reports.js";
 import { COMMANDES, NOM_MOTEUR, REGLES } from "./regles.js";
 import {
   CAPACITES,
@@ -474,6 +475,9 @@ export const intelligencesRouter = router({
       });
       return { ...lecture, resultats: await compterVehicules(lecture.criteres) };
     }),
+
+  signalerReponse: publicProcedure.input(responseReportInput).mutation(({input,ctx})=>signalerReponseIa(input,{userId:ctx.user?.uid??null,email:ctx.user?.email??null,visitor:empreinte(ctx.user?.uid?`u${ctx.user.uid}`:ctx.req.ip)})),
+  lireSignalementReponse: directionProcedure.input(z.object({ticketId:z.number().int().positive()})).mutation(({input,ctx})=>lireSignalementIa(input.ticketId,ctx.user.uid)),
 
   /** Historique d'une conversation publique (par identifiant de session). */
   filPublic: publicProcedure

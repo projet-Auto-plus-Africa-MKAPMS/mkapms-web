@@ -75,6 +75,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
 import { EtatServiceIntelligence } from "../../../components/EtatServiceIntelligence";
+import AIResponseReport, { type AIResponseReference } from "../../../components/AIResponseReport";
 import { type Intensite, NIVEAUX_INTENSITE, intensiteValide, CLE_INTENSITE_STOCKAGE } from "../../../lib/intensite";
 import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleReponseDiffere } from "../../../lib/modeleIa";
 import { REALTIME_VOICES, REALTIME_VOICE_GROUPS, VOICE_LANGUAGES, addDictationHistory, noiseReductionFor, recognitionLanguage, useVoicePreferences, type RealtimeVoiceName, type VoiceLanguage, type VoicePreferences } from "../../../lib/voicePreferences";
@@ -98,6 +99,7 @@ interface Bulle {
   etapes?: EtapeTravail[];
   /** Création privée rendue directement dans le fil Chat ou Travail. */
   imageSrc?: string;
+  reportReference?: AIResponseReference;
 }
 
 type NiveauImageConversation = "normal" | "premium" | "pro";
@@ -412,6 +414,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           motif: m.motifPublic || "Aucune réponse — le service n'a pas communiqué de motif.",
           outils: outilsDepuisContexte(m.contexte ?? []),
           etapes: etapesDepuisContexte(m.contexte ?? []),
+          reportReference: m.role==="moteur"&&m.ok&&Number.isSafeInteger(m.id)?{sessionId,responseId:m.id}:undefined,
         })),
     );
   }, [sessionId, filServeur.data, filServeur.isFetching, filServeur.isError]);
@@ -448,6 +451,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           texte: r.reponse,
           ok: r.ok,
           progressive: r.ok,
+          reportReference: r.ok&&r.responseId?{sessionId:r.sessionId,responseId:r.responseId}:undefined,
           // Point 5/02A — jamais le motif interne (fournisseur, modèle, code HTTP) dans cette interface.
           motif: r.motifPublic || "Aucune réponse — le service n'a pas communiqué de motif.",
           outils: r.appelsOutils.map((a) => libelleOutil(a.toolId)),
@@ -632,7 +636,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         onAssistantPartial: setTranscriptionVocale,
         onAssistantTranscript: (texte) => {
           setTranscriptionVocale(texte);
-          setFil((f) => [...f, { id: idBulle(), role: "moteur", texte, ok: true, motif: "", outils: [], progressive: false }]);
+          const vocalBulleId=idBulle();
+          setFil((f) => [...f, { id: vocalBulleId, role: "moteur", texte, ok: true, motif: "", outils: [], progressive: false }]);
           const questionVocale = questionsVocales.current.shift();
           if (questionVocale) void enregistrerVocal.mutateAsync({
             question: questionVocale,
@@ -643,6 +648,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             sessionIdRef.current = r.sessionId;
             setSessionId(r.sessionId);
             sessionChargee.current = r.sessionId;
+            if(r.responseId&&mounted.current){const responseId=r.responseId;setFil(f=>f.map(b=>b.id===vocalBulleId?{...b,reportReference:{sessionId:r.sessionId,responseId}}:b));}
             void conversations.refetch();
           }).catch(() => setNotice("L’échange vocal a été entendu, mais son enregistrement dans l’historique a échoué."));
         },
@@ -1431,6 +1437,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   )}
                 </div>
                 )}
+                {b.role==="moteur"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
               </div>
             ))
           )}

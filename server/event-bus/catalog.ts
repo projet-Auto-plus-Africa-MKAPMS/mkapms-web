@@ -42,6 +42,21 @@ export interface EventTypeSpec {
 
 export const EVENT_TYPES: EventTypeSpec[] = [
   {
+    code: "outreach.contact_created", domaine: "service", label: "Contact prospect enregistré",
+    description: "Le moteur de prospection a enregistré un contact ; seule sa référence interne circule.",
+    champs: ["outreachContactId"], emetteurs: ["partner_outreach_engine"],
+  },
+  {
+    code: "outreach.status_changed", domaine: "service", label: "Statut de prospection modifié",
+    description: "Transition enregistrée par une personne autorisée, identifiants internes et statuts uniquement.",
+    champs: ["outreachContactId", "actorId", "from", "to"], emetteurs: ["partner_outreach_engine"],
+  },
+  {
+    code: "outreach.response_recorded", domaine: "service", label: "Réponse prospect enregistrée",
+    description: "Une réponse a été enregistrée dans le dossier ; aucun contenu ni moyen de contact n'est diffusé.",
+    champs: ["outreachContactId"], emetteurs: ["partner_outreach_engine"],
+  },
+  {
     code: "annonce.publiee",
     domaine: "annonce",
     label: "Annonce publiée",

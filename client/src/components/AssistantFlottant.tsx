@@ -18,6 +18,7 @@ import { getToken, useAuth } from "../lib/auth";
 import { useDomain } from "../lib/domain";
 import { useOrdreIntelligences, publierEtatPanneauIntelligences, publierVisibiliteFlottantIntelligences, routeAssistantPublic, type Ordre } from "../lib/assistantIntelligences";
 import { useCurrency } from "../lib/currency";
+import AIResponseReport, { type AIResponseReference } from "./AIResponseReport";
 
 interface Bulle {
   role: "moi" | "assistant";
@@ -25,6 +26,7 @@ interface Bulle {
   ok: boolean;
   motif: string;
   photos?: number;
+  reportReference?: AIResponseReference;
 }
 interface Fil { sessionId: number | null; messages: Bulle[] }
 interface Photo { nom: string; donnees: string }
@@ -198,7 +200,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
           ...(f[cle]?.messages ?? []),
-          { role: "assistant", texte: r.reponse, ok: r.ok, motif: r.motifPublic || r.motif },
+          { role: "assistant", texte: r.reponse, ok: r.ok, motif: r.motifPublic || r.motif, reportReference: r.ok&&r.responseId&&(connecte||r.reportRef)?{sessionId:r.sessionId,responseId:r.responseId,...(r.reportRef?{reportRef:r.reportRef}:{})}:undefined },
         ] },
       }));
     },
@@ -440,6 +442,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       {fil.messages.map((b,i)=><article key={i} className={`min-w-0 max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}>
         <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?"text-blue-100":"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
         {b.ok?<><p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
+        {b.role==="assistant"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
       </article>)}
       {assistant.isPending&&<p role="status" className="inline-flex items-center gap-2 rounded-xl border border-[#d6e0e8] bg-white p-3 text-xs font-medium"><Sparkles size={16}/> Préparation de la réponse…</p>}
     </div>
