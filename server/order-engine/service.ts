@@ -12,6 +12,7 @@ import { db } from "../db.js";
 import { annonces, users } from "../schema.js";
 import { isAdmin, isDirection } from "../../shared/roles.js";
 import { mayReadAssignedOrder, mayAssignOrder } from "../../shared/order-portal-access.js";
+import { validOrderPaymentTerms, orderSaleReadiness, matchesOrderPayment } from "../../shared/order-sale-readiness.js";
 import { emitSafe } from "../event-bus/service.js";
 import { createDocument } from "../document-os/index.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
@@ -251,6 +252,12 @@ export async function attribuerEmploye(input: { orderItemId: number; employeeId:
   });
 }
 
+/** Le solde requis précède toujours la vente finale et le versement fournisseur. */
+function assertSalePaid(commande:typeof orderItems.$inferSelect){
+  const readiness=orderSaleReadiness({...commande,depositConfirmed:commande.depositPaymentRef!==null,balanceConfirmed:commande.balancePaymentRef!==null});
+  if (!readiness.ready) throw new OrderEngineError(readiness.reason ?? "Le paiement intégral doit être confirmé avant la vente.");
+}
+
 /**
  * Avance le statut interne (section 8, demande PDG). Rejette toute
  * transition hors de `INTERNAL_STATUS_TRANSITIONS` — jamais un saut d'étape
@@ -265,6 +272,7 @@ export async function avancerStatut(input: {
 }) {
   const commande = await obtenirCommande(input.orderItemId);
   const from = commande.status as InternalOrderStatus;
+  if (input.to==="vendue") assertSalePaid(commande);
   const allowed = INTERNAL_STATUS_TRANSITIONS[from] ?? [];
   if (!allowed.includes(input.to)) {
     throw new OrderEngineError(`Transition refusée : "${from}" → "${input.to}" n'est pas autorisée.`);
@@ -310,6 +318,8 @@ export async function poserDecision(input: { orderItemId: number; decision: Orde
   if (commande.status !== "pret_visite_livraison" && commande.status !== "decision_finale") {
     throw new OrderEngineError(`Décision impossible : la commande n'est pas prête pour une décision (statut actuel "${commande.status}").`);
   }
+  // Refus avant toute transition, décision, notification ou versement fournisseur.
+  if (input.decision==="accepte") assertSalePaid(commande);
   if (commande.status === "pret_visite_livraison") {
     await avancerStatut({ orderItemId: input.orderItemId, to: "decision_finale", actorType: "employe", actorId: input.decidedBy, note: "Passage en décision finale." });
   }
@@ -385,6 +395,8 @@ export async function validerPrixEtMarge(input: {
   actorId: number;
 }) {
   const commande = await obtenirCommande(input.orderItemId);
+  if (commande.status!=="documents_controles") throw new OrderEngineError("Le prix peut être validé uniquement à l’étape documents contrôlés.");
+  if (!validOrderPaymentTerms(input)) throw new OrderEngineError("Le prix total doit être égal à l’acompte et au solde.");
   const margin = input.totalAmount - input.supplierPrice;
   await db
     .update(orderItems)
@@ -458,8 +470,13 @@ export async function creerCheckoutSolde(input: { orderItemId: number; customerI
  */
 export async function confirmerAcompteRecu(input: { orderItemId: number; amount: number; currency: string; paymentId: number }): Promise<boolean> {
   const commande = await obtenirCommande(input.orderItemId);
-  if (commande.depositPaymentRef) return false;
-  await db.update(orderItems).set({ depositPaymentRef: input.paymentId, updatedAt: new Date() }).where(eq(orderItems.id, input.orderItemId));
+  if (commande.depositPaymentRef!==null) return false;
+  if (!matchesOrderPayment(commande.depositAmount,commande.currency,input.amount,input.currency)) {
+    await journaliser({orderItemId:input.orderItemId,action:"commande.acompte_non_rapproche",actorId:commande.customerId,detail:{paymentId:input.paymentId,amount:input.amount,currency:input.currency}});
+    return false;
+  }
+  const [updated]=await db.update(orderItems).set({depositPaymentRef:input.paymentId,updatedAt:new Date()}).where(and(eq(orderItems.id,input.orderItemId),isNull(orderItems.depositPaymentRef))).returning({id:orderItems.id});
+  if (!updated) return false;
   await journaliser({ orderItemId: input.orderItemId, action: "commande.acompte_recu", actorId: commande.customerId, detail: { amount: input.amount, currency: input.currency } });
   await emitSafe({ source: ORDER_ENGINE_META.name, type: "commande.acompte_recu", payload: { orderItemId: input.orderItemId, amount: input.amount, currency: input.currency } });
   return true;
@@ -467,8 +484,13 @@ export async function confirmerAcompteRecu(input: { orderItemId: number; amount:
 
 export async function confirmerSoldeRecu(input: { orderItemId: number; amount: number; currency: string; paymentId: number }): Promise<boolean> {
   const commande = await obtenirCommande(input.orderItemId);
-  if (commande.balancePaymentRef) return false;
-  await db.update(orderItems).set({ balancePaymentRef: input.paymentId, updatedAt: new Date() }).where(eq(orderItems.id, input.orderItemId));
+  if (commande.balancePaymentRef!==null) return false;
+  if (!matchesOrderPayment(commande.balanceAmount,commande.currency,input.amount,input.currency)) {
+    await journaliser({orderItemId:input.orderItemId,action:"commande.solde_non_rapproche",actorId:commande.customerId,detail:{paymentId:input.paymentId,amount:input.amount,currency:input.currency}});
+    return false;
+  }
+  const [updated]=await db.update(orderItems).set({balancePaymentRef:input.paymentId,updatedAt:new Date()}).where(and(eq(orderItems.id,input.orderItemId),isNull(orderItems.balancePaymentRef))).returning({id:orderItems.id});
+  if (!updated) return false;
   await journaliser({ orderItemId: input.orderItemId, action: "commande.solde_recu", actorId: commande.customerId, detail: { amount: input.amount, currency: input.currency } });
   await emitSafe({ source: ORDER_ENGINE_META.name, type: "commande.solde_recu", payload: { orderItemId: input.orderItemId, amount: input.amount, currency: input.currency } });
   return true;

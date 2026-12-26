@@ -104,6 +104,7 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const categorie=isAchatCategory(params.get("categorie"))?params.get("categorie") as typeof ACHAT_CATEGORIES[number]:undefined;
  const pays=params.get("pays")==="monde"?"":validCountry(params.get("pays")||selectedCountry||user?.country);
  const ville=params.get("ville")||"";
+ const villeExacte=!!ville&&params.get("villeExacte")==="1";
  const postal=params.get("codePostal")||params.get("zone")||"";
  const prixMax=validNumber(params.get("prixMax"));
  const deviseBudget=CURRENCIES[params.get("devise")||""]?params.get("devise")!:"EUR";
@@ -113,12 +114,12 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const famille=familleRaw==="moto"||familleRaw==="auto"||familleRaw==="engin"?familleRaw:undefined;
  const typeURL=params.get("type")==="location"?"location" as const:(boost||premium)&&!params.has("type")?undefined:"vente" as const;
  const page=Math.min(100000, Math.max(1, Math.floor(validNumber(params.get("page"))||1)));
- const [draft,setDraft]=useState({q,seller,categorie:categorie||"",group:group||"",pays,ville,postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)});
- useEffect(()=>setDraft({q,seller,categorie:categorie||"",group:group||"",pays,ville,postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)}),[q,seller,categorie,group,pays,ville,postal,prixMax,deviseBudget]);
+ const [draft,setDraft]=useState({q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)});
+ useEffect(()=>setDraft({q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)}),[q,seller,categorie,group,pays,ville,villeExacte,postal,prixMax,deviseBudget]);
  const [advanced,setAdvanced]=useState(false);
  const scrollResultsOnClick=useRef(false);
- const [saved,setSaved]=useState(false);
- const saveSearch=trpc.searches.create.useMutation({onSuccess:()=>setSaved(true)});
+ const [savedKey,setSavedKey]=useState<string|null>(null);
+ const saveSearch=trpc.searches.create.useMutation();
   const texteURL = params.toString();
   useEffect(()=>{
     // Seulement un raccourci explicitement activé : pas de scroll au chargement,
@@ -167,7 +168,7 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const advancedKeys=["marque","modele","anneeMin","kmMax","prixMin","cylindreeMax","carburant","boite","etat"] as const;
  const [advancedDraft,setAdvancedDraft]=useState<Record<string,string>>(()=>Object.fromEntries(advancedKeys.map(k=>[k,params.get(k)||""])));
  useEffect(()=>setAdvancedDraft(Object.fromEntries(advancedKeys.map(k=>[k,params.get(k)||""]))),[texteURL]);
- const input={...criteresURL,devise:prixMax!==undefined||criteresURL.prixMin!==undefined?deviseBudget:undefined,type:typeURL,q:q||undefined,categorieAnnonce:seller||undefined,categorie,categories,prixMax,ville:ville||undefined,villeExacte:ville?true:undefined,pays:pays||undefined,codePostal:postal||undefined,famille: famille as "auto"|"moto"|"engin"|undefined,boosted:boost||undefined,selectionMka:premium||undefined,limit:PAGE,offset:(page-1)*PAGE};
+ const input={...criteresURL,devise:prixMax!==undefined||criteresURL.prixMin!==undefined?deviseBudget:undefined,type:typeURL,q:q||undefined,categorieAnnonce:seller||undefined,categorie,categories,prixMax,ville:ville||undefined,villeExacte:villeExacte||undefined,pays:pays||undefined,codePostal:postal||undefined,famille: famille as "auto"|"moto"|"engin"|undefined,boosted:boost||undefined,selectionMka:premium||undefined,limit:PAGE,offset:(page-1)*PAGE};
  const list=trpc.annonces.list.useQuery(input,{enabled:!scope.promotions});
 
  const items=list.data?.items??[];
@@ -175,15 +176,19 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
  const titre=scope.title||(typeURL==="location"?"Résultats de location":!embedded&&params.get("resultats")==="1"?"Résultats de recherche":"Catalogue des véhicules");
  const optionsCategorie=achatGroupCategories(draft.group)||[...ACHAT_CATEGORIES];
  const activeAdvanced=Object.entries(criteresURL).filter(([k,v])=>v!==undefined&&v!==""&&k!=="villeExacte"&&k!=="codePostal"&&!(k==="etat"&&scope.etat&&!params.has("etat")));
+ const appliedDraft={q,seller,categorie:categorie||"",group:group||"",pays,ville,villeExacte:villeExacte?"1":"",postal,devise:deviseBudget,prixMax:prixMax==null?"":String(prixMax)};
+ const dirty=Object.keys(appliedDraft).some(k=>draft[k as keyof typeof draft]!==appliedDraft[k as keyof typeof appliedDraft])||advancedKeys.some(k=>(advancedDraft[k]||"")!==(params.get(k)||""));
+ const alertKey=JSON.stringify({...input,limit:undefined,offset:undefined});
+ const saved=savedKey===alertKey;
  const unsupportedAlert=activeAdvanced.some(([k])=>k!=="marque"&&k!=="modele"&&k!=="etat")||boost||premium||typeURL===undefined;
- function modifier(key:keyof typeof draft, value:string){setDraft(d=>({...d,[key]:value,...(key==="group"?{categorie:""}:{}),...(key==="pays"?{ville:"",postal:""}:{})}));}
+ function modifier(key:keyof typeof draft, value:string){setDraft(d=>({...d,[key]:value,...(key==="group"?{categorie:""}:{}),...(key==="pays"?{ville:"",villeExacte:"",postal:""}:{}),...(key==="ville"?{villeExacte:""}:{})}));}
  function apply(groupOverride?:string,categoryOverride?:string){
    const next=new URLSearchParams(params);
-   const fields={q:draft.q.trim(),categorieAnnonce:draft.seller,groupe:groupOverride!==undefined?groupOverride:draft.group,categorie:categoryOverride!==undefined?categoryOverride:groupOverride!==undefined?"":draft.categorie,pays:draft.pays||"monde",ville:draft.ville.trim(),villeExacte:draft.ville.trim()?"1":"",codePostal:draft.postal.trim(),prixMax:draft.prixMax,devise:draft.devise};
+   const fields={q:draft.q.trim(),categorieAnnonce:draft.seller,groupe:groupOverride!==undefined?groupOverride:draft.group,categorie:categoryOverride!==undefined?categoryOverride:groupOverride!==undefined?"":draft.categorie,pays:draft.pays||"monde",ville:draft.ville.trim(),villeExacte:draft.ville.trim()&&draft.villeExacte==="1"?"1":"",codePostal:draft.postal.trim(),prixMax:draft.prixMax,devise:draft.devise};
    Object.entries(fields).forEach(([k,v])=>{if(v||((k==="groupe"&&scope.group)||(k==="categorieAnnonce"&&scope.seller)))next.set(k,v);else next.delete(k);});
-   advancedKeys.forEach(k=>{if(advancedDraft[k])next.set(k,advancedDraft[k]);else if(advanced)next.delete(k);});
+   advancedKeys.forEach(k=>{if(advancedDraft[k])next.set(k,advancedDraft[k]);else next.delete(k);});
    if(advancedDraft.carburant){next.delete("carburants");next.delete("energie");}
-   next.delete("zone");next.delete("vendeurType");next.delete("page");if(groupOverride!==undefined||draft.group)next.delete("famille");next.set("resultats","1");setSaved(false);if((scope.group&&fields.groupe!==scope.group)||(scope.seller&&fields.categorieAnnonce!==scope.seller)){if(scope.etat&&!next.has("etat"))next.set("etat",scope.etat);navigate(`/acheter?${next.toString()}`);}else setParams(next);
+   next.delete("zone");next.delete("vendeurType");next.delete("page");if(groupOverride!==undefined||draft.group)next.delete("famille");next.set("resultats","1");setSavedKey(null);if((scope.group&&fields.groupe!==scope.group)||(scope.seller&&fields.categorieAnnonce!==scope.seller)){if(scope.etat&&!next.has("etat"))next.set("etat",scope.etat);navigate(`/acheter?${next.toString()}`);}else setParams(next);
  }
  function sellerShortcut(shortcut:typeof SELLER_SHORTCUTS[number]){
    const next=new URLSearchParams(params);
@@ -205,17 +210,17 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
      else next.set("places",String(shortcut.places));
    }
    scrollResultsOnClick.current=true;
-   setSaved(false);setParams(next);
+   setSavedKey(null);setParams(next);
  }
  function shortcutActive(shortcut:typeof SELLER_SHORTCUTS[number]){
    if("category" in shortcut)return categorie===shortcut.category;
    if("energy" in shortcut){const actual=criteresURL.carburants?.length?criteresURL.carburants:(criteresURL.carburant?[criteresURL.carburant]:[]);return actual.length===shortcut.energy.length&&shortcut.energy.every(e=>actual.includes(e));}
    return criteresURL.places===shortcut.places;
  }
- function reset(){const next=new URLSearchParams({resultats:"1",pays:pays||"monde"});if(scope.group)next.set("groupe",scope.group);if(scope.seller)next.set("categorieAnnonce",scope.seller);if(typeURL==="location")next.set("type","location");setSaved(false);setParams(next);}
- function remove(key:string){const next=new URLSearchParams(params);next.delete(key);next.delete("page");setParams(next);setSaved(false);}
+ function reset(){const next=new URLSearchParams({resultats:"1",pays:pays||"monde"});if(scope.group)next.set("groupe",scope.group);if(scope.seller)next.set("categorieAnnonce",scope.seller);if(typeURL==="location")next.set("type","location");setSavedKey(null);setParams(next);}
+ function remove(key:string){const next=new URLSearchParams(params);next.delete(key);next.delete("page");setParams(next);setSavedKey(null);}
  function goPage(n:number){const next=new URLSearchParams(params);next.set("resultats","1");next.set("page",String(n));setParams(next);document.getElementById("achat-results")?.scrollIntoView({block:"start"});}
- function save(){if(!user||unsupportedAlert)return;saveSearch.mutate({label:[q,group,seller,ville,pays].filter(Boolean).join(" · ").slice(0,128)||"Catalogue véhicules",univers:typeURL||"vente",filters:{q:q||undefined,marque:criteresURL.marque,modele:criteresURL.modele,etat:criteresURL.etat,categorie,categories,famille,categorieAnnonce:seller||undefined,pays:pays||undefined,ville:ville||undefined,villeExacte:!!ville,codePostal:postal||undefined,prixMax,devise:prixMax!==undefined?deviseBudget:undefined},alertEnabled:true});}
+ function save(){if(!user||unsupportedAlert||dirty||saveSearch.isPending)return;saveSearch.mutate({label:[q,group,seller,ville,pays].filter(Boolean).join(" · ").slice(0,128)||"Catalogue véhicules",univers:typeURL||"vente",filters:{q:q||undefined,marque:criteresURL.marque,modele:criteresURL.modele,etat:criteresURL.etat,categorie,categories,famille,categorieAnnonce:seller||undefined,pays:pays||undefined,ville:ville||undefined,villeExacte:villeExacte||undefined,codePostal:postal||undefined,prixMax,devise:prixMax!==undefined?deviseBudget:undefined},alertEnabled:true},{onSuccess:()=>setSavedKey(alertKey)});}
  return <div className={embedded?"mx-4 mt-4":"mx-auto max-w-6xl min-h-screen px-3 py-4 md:px-6 pb-24"}>
    {!embedded&&<Link to="/acheter" className="mb-3 inline-flex items-center gap-1 text-xs font-bold text-slate-600">← Univers Achat</Link>}
    <section className={embedded?"rounded-xl border border-slate-200 bg-white p-3 md:p-4":"relative overflow-hidden rounded-xl bg-[#142639] p-4 md:p-6 text-white"} aria-label="Catalogue achat">
@@ -245,7 +250,7 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
       <label className="text-xs font-semibold text-slate-700">Famille<select aria-label="Famille" value={draft.group} onChange={e=>modifier("group",e.target.value)} className={FIELD}><option value="">Tous</option>{GROUPS.map(g=><option key={g.id} value={g.id}>{g.label}</option>)}<option value="vtc">Véhicules pour VTC / Taxi</option></select></label>
       <label className="text-xs font-semibold text-slate-700">Catégorie<select aria-label="Catégorie" value={draft.categorie} onChange={e=>modifier("categorie",e.target.value)} className={FIELD}><option value="">Toutes</option>{optionsCategorie.map(c=><option key={c} value={c}>{labelCat(c)}</option>)}</select></label>
       <label className="text-xs font-semibold text-slate-700">Pays<select aria-label="Pays" value={draft.pays} onChange={e=>modifier("pays",e.target.value)} className={FIELD}><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
-      <label className="text-xs font-semibold text-slate-700">Ville (correspondance exacte)<input aria-label="Ville (correspondance exacte)" value={draft.ville} onChange={e=>modifier("ville",e.target.value)} placeholder="Ville" maxLength={120} className={FIELD}/></label>
+      <div><label className="text-xs font-semibold text-slate-700">Ville<input aria-label="Ville" value={draft.ville} onChange={e=>modifier("ville",e.target.value)} placeholder="Ville ou début du nom" maxLength={120} className={FIELD}/></label><label className="mt-1 flex items-center gap-1.5 text-xs text-slate-600"><input type="checkbox" checked={draft.villeExacte==="1"&&!!draft.ville.trim()} disabled={!draft.ville.trim()} onChange={e=>modifier("villeExacte",e.target.checked?"1":"")} className="h-4 w-4 accent-blue-800"/> Ville exacte uniquement</label></div>
       <label className="text-xs font-semibold text-slate-700">Code postal ou secteur<input aria-label="Code postal ou secteur" value={draft.postal} onChange={e=>modifier("postal",e.target.value)} placeholder="Code postal" maxLength={16} className={FIELD}/></label>
       <label className="text-xs font-semibold text-slate-700">Budget maximum<input type="number" min="0" value={draft.prixMax} onChange={e=>modifier("prixMax",e.target.value)} placeholder="Tous budgets" className={FIELD}/></label>
       <label className="text-xs font-semibold text-slate-700">Devise du budget<select value={draft.devise} onChange={e=>modifier("devise",e.target.value)} className={FIELD}>{Object.keys(CURRENCIES).map(c=><option key={c} value={c}>{c}</option>)}</select></label>
@@ -256,7 +261,7 @@ export default function Acheter({scope={},embedded=false,guide=true}:{scope?:Ach
        {[["carburant","Énergie",["essence","diesel","electrique","hybride","hybride_rechargeable","gpl","hydrogene","ethanol","autre"]],["boite","Transmission",["manuelle","automatique","semi_automatique"]],["etat","État",["neuf","occasion","demonstration","accidente"]]].map(([key,label,values])=><label key={key as string} className="text-xs font-semibold text-slate-700">{label as string}<select className={FIELD} value={advancedDraft[key as string]||""} onChange={e=>setAdvancedDraft(d=>({...d,[key as string]:e.target.value}))}><option value="">Tous</option>{(values as string[]).map(c=><option key={c} value={c}>{labelCat(c)}</option>)}</select></label>)}
      </div>}
      <div className="mt-3 flex flex-wrap items-center gap-2"><button type="submit" className="inline-flex items-center gap-2 rounded-lg bg-[#183B56] px-4 py-2.5 text-sm font-bold text-white"><Search size={16}/> Rechercher</button><button type="button" onClick={reset} className="rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-bold">Réinitialiser</button>
-       {user?(!unsupportedAlert?(!saved?<button type="button" disabled={saveSearch.isPending} onClick={save} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold text-blue-800"><BellPlus size={14}/> {saveSearch.isPending?"En cours…":"Créer une alerte"}</button>:<span role="status" className="text-xs font-bold text-emerald-700">Alerte activée</span>):<span className="text-xs text-slate-600">Alerte disponible pour les critères principaux.</span>):<Link to="/connexion" className="text-xs font-bold text-blue-800"><BellPlus size={14} className="inline"/> Connectez-vous pour créer une alerte</Link>}
+       {user?(dirty?<span role="status" className="text-xs font-semibold text-slate-600">Appliquez les critères pour créer une alerte.</span>:!unsupportedAlert?(!saved?<button type="button" disabled={saveSearch.isPending} onClick={save} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-2.5 text-xs font-bold text-blue-800"><BellPlus size={14}/> {saveSearch.isPending?"En cours…":"Créer une alerte"}</button>:<span role="status" className="text-xs font-bold text-emerald-700">Alerte activée</span>):<span className="text-xs text-slate-600">Alerte disponible pour les critères principaux.</span>):<Link to="/connexion" className="text-xs font-bold text-blue-800"><BellPlus size={14} className="inline"/> Connectez-vous pour créer une alerte</Link>}
      </div>{saveSearch.isError&&<p role="alert" className="mt-2 text-xs text-red-700">{saveSearch.error.message}</p>}
      {activeAdvanced.length>0&&<div className="mt-3 flex flex-wrap gap-2">{activeAdvanced.map(([key,v])=><button type="button" onClick={()=>remove(key)} key={key} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{LIBELLE_CRITERE[key]||key} : {Array.isArray(v)?v.join(", "):v===true?"oui":v} ×</button>)}</div>}
    </form>

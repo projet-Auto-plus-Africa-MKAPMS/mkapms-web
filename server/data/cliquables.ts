@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3011;
+export const CLIQUABLES_TOTAL = 3012;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -683,7 +683,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx", total: 13, moteur: 0, liens: 3, boutonsLocaux: 10, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/utilisateurs/TableauBordPerso.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Validation.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 1, zones: 0 },
-  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailClient.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailClient.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx", total: 8, moteur: 0, liens: 3, boutonsLocaux: 5, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/DepotRapide.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/MesCommandes.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
@@ -755,7 +755,7 @@ export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [
   { fichier: "client/src/pages/Abonnements.tsx", ligne: 109, genre: "lien", libelle: "/contact?sujet=Conseil%20abonnement", motif: "destination_inconnue" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 84, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 91, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
-  { fichier: "client/src/pages/Acheter.tsx", ligne: 266, genre: "bouton", libelle: "=total} onClick= className=\"rounded-lg border border-slate-3", motif: "sans_action" },
+  { fichier: "client/src/pages/Acheter.tsx", ligne: 271, genre: "bouton", libelle: "=total} onClick= className=\"rounded-lg border border-slate-3", motif: "sans_action" },
   { fichier: "client/src/pages/comptabilite/WalletAdmin.tsx", ligne: 44, genre: "bouton", libelle: "=(wallets.data?.total??0)} className=\"rounded-lg border bg-w", motif: "sans_action" },
   { fichier: "client/src/pages/finance/LOAFinance.tsx", ligne: 13, genre: "bouton", libelle: "Simulation indisponible", motif: "sans_action" },
   { fichier: "client/src/pages/garage/PreparationVenteVO.tsx", ligne: 16, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },

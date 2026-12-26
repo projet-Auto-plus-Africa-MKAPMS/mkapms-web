@@ -79,11 +79,15 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-seller-shortcuts-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-alert-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
           node scripts/test-encheres-portal-browser.mjs
           node scripts/test-auction-service-authorization.mjs
           node scripts/test-order-portal-browser.mjs
           node scripts/test-order-portal-service.mjs
+          node --import tsx --test scripts/test-order-sale-readiness.ts
+          node scripts/test-order-sale-service.mjs
+          node scripts/test-order-sale-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
@@ -144,6 +148,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_auction_operations'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_auction_operations npx tsx server/auction-engine/__tests__/auction-engine.test.ts
+      - name: Véhicule sur commande — décision après paiement confirmé sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_order_sale'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_sale npm run db:migrate
+          ORDER_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_sale npx tsx server/order-engine/__tests__/order-engine-integration.test.ts
       - name: Portefeuille — référence externe et concurrence sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_wallet_operations'

@@ -745,8 +745,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -781,8 +781,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -795,8 +795,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -820,8 +820,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -834,8 +834,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -848,8 +848,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -862,8 +862,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -876,8 +876,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -890,8 +890,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -1393,13 +1393,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 1897,
-    "mots": 7197,
+    "textes": 1933,
+    "mots": 7350,
     "battement": "sonde",
     "manques": [
       {
         "genre": "bouton_sans_action",
-        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:266"
+        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:271"
       },
       {
         "genre": "dependance_non_declaree",
@@ -1539,8 +1539,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -1550,13 +1550,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 724,
-    "mots": 2999,
+    "textes": 728,
+    "mots": 3016,
     "battement": "sonde",
     "manques": [
       {
         "genre": "bouton_sans_action",
-        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:266"
+        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:271"
       },
       {
         "genre": "dependance_non_declaree",
@@ -1692,8 +1692,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -1703,13 +1703,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 724,
-    "mots": 2999,
+    "textes": 728,
+    "mots": 3016,
     "battement": "sonde",
     "manques": [
       {
         "genre": "bouton_sans_action",
-        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:266"
+        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:271"
       },
       {
         "genre": "dependance_non_declaree",
@@ -1845,8 +1845,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 19,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 85,
-        "mots": 282,
+        "textes": 89,
+        "mots": 299,
         "composantsRendus": [
           "client/src/pages/Acheter.tsx"
         ]
@@ -1856,13 +1856,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 724,
-    "mots": 2999,
+    "textes": 728,
+    "mots": 3016,
     "battement": "sonde",
     "manques": [
       {
         "genre": "bouton_sans_action",
-        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:266"
+        "detail": "« =total} onClick= className=\"rounded-lg border border-slate-3 » client/src/pages/Acheter.tsx:271"
       },
       {
         "genre": "dependance_non_declaree",
@@ -15400,11 +15400,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vehicule-sur-commande/mes-commandes/:orderItemId"
         ],
-        "cliquables": 1,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 21,
-        "mots": 70
+        "textes": 22,
+        "mots": 72
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx",
@@ -15414,8 +15414,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 49,
-        "mots": 184
+        "textes": 50,
+        "mots": 195
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/DepotRapide.tsx",
@@ -15534,8 +15534,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "role:annulee",
       "role:prix_marge_valides"
     ],
-    "textes": 208,
-    "mots": 929,
+    "textes": 210,
+    "mots": 942,
     "battement": "sonde",
     "manques": [
       {

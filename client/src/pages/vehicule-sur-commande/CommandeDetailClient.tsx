@@ -36,6 +36,8 @@ export default function CommandeDetailClient() {
   if (!data||isError) return <div className="p-5 min-h-screen"><p>{user?"Dossier inaccessible ou indisponible.":"Connectez-vous pour retrouver votre dossier."}</p><Link className="underline" to={user?"/vehicule-sur-commande/mes-commandes":"/connexion"}>{user?"Mes commandes":"Connexion"}</Link></div>;
 
   const exception = ["annulee", "litige_en_cours", "rembourse"].includes(data.statutClient);
+  const paymentEnabled=data.paiementPossible&&!exception;
+  const outstanding=(Number(data.depositAmount)>0&&!data.depositPaid)||(Number(data.balanceAmount)>0&&!data.balancePaid);
 
 
   return (
@@ -72,7 +74,7 @@ export default function CommandeDetailClient() {
               <span className="text-sm text-[#374151]">Acompte : {Number(data.depositAmount).toLocaleString("fr-FR")} {data.currency}</span>
               {data.depositPaid ? (
                 <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[10px] font-bold text-green-700">Payé</span>
-              ) : exception ? <span className="text-xs text-slate-600">Dossier non actif</span> : (
+              ) : !paymentEnabled ? <span className="text-xs text-slate-600">Paiement non disponible pour ce dossier</span> : (
                 <button
                   onClick={() => checkoutAcompte.mutate({ orderItemId: id, successPath: `/vehicule-sur-commande/mes-commandes/${id}?paid=1`, cancelPath: `/vehicule-sur-commande/mes-commandes/${id}` })}
                   disabled={checkoutAcompte.isPending}
@@ -83,12 +85,12 @@ export default function CommandeDetailClient() {
               )}
             </div>
           )}
-          {data.balanceAmount && Number(data.balanceAmount)>0 && (data.depositPaid||data.depositAmount!==null&&Number(data.depositAmount)===0) && (
+          {data.balanceAmount && Number(data.balanceAmount)>0 && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm text-[#374151]">Solde : {Number(data.balanceAmount).toLocaleString("fr-FR")} {data.currency}</span>
               {data.balancePaid ? (
                 <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[10px] font-bold text-green-700">Payé</span>
-              ) : exception ? <span className="text-xs text-slate-600">Dossier non actif</span> : (
+              ) : !paymentEnabled ? <span className="text-xs text-slate-600">Paiement non disponible pour ce dossier</span> : !(data.depositPaid||data.depositAmount!==null&&Number(data.depositAmount)===0) ? <span className="text-xs text-slate-600">Acompte à confirmer d’abord</span> : (
                 <button
                   onClick={() => checkoutSolde.mutate({ orderItemId: id, successPath: `/vehicule-sur-commande/mes-commandes/${id}?paid=1`, cancelPath: `/vehicule-sur-commande/mes-commandes/${id}` })}
                   disabled={checkoutSolde.isPending}
@@ -100,6 +102,7 @@ export default function CommandeDetailClient() {
             </div>
           )}
           {(checkoutAcompte.error||checkoutSolde.error)&&<p role="alert" className="text-sm text-red-700">{checkoutAcompte.error?.message??checkoutSolde.error?.message}</p>}
+          {!paymentEnabled&&outstanding&&<div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Un montant reste non confirmé, mais ce dossier ne permet pas de lancer un paiement. <Link className="font-bold underline" to="/aide">Contacter l’assistance</Link> pour vérifier votre situation.</div>}
           {!data.totalAmount && <p className="text-xs text-[#9CA3AF]">Le prix est en cours de validation par notre équipe.</p>}
         </div>
 

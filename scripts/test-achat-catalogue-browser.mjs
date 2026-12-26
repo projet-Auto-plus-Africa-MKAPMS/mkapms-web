@@ -50,7 +50,8 @@ try{
   assert.equal(await p.getByTestId("achat-vehicle-card").count(),1);
   assert(calls.some(([m,a])=>m==="annonces.list"&&a.categories?.includes("pelleteuse")&&a.type==="vente"));
   await p.getByLabel("Pays",{exact:true}).selectOption("GN");
-  await p.getByLabel("Ville (correspondance exacte)").fill("Kankan");
+  await p.getByLabel("Ville",{exact:true}).fill("Kankan");
+  await p.getByLabel("Ville exacte uniquement").check();
   await p.getByRole("button",{name:"Rechercher",exact:true}).click();
   await p.getByText("Aucun véhicule ne correspond à votre recherche.",{exact:true}).waitFor();
   assert.equal(await p.getByTestId("achat-vehicle-card").count(),0);

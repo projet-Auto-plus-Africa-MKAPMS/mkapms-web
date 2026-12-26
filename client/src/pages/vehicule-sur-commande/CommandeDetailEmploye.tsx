@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { orderSaleReadiness, validOrderPaymentTerms } from "@shared/order-sale-readiness";
 import { useParams, Link } from "react-router-dom";
 import { ChevronLeft, ClipboardList, FileText, Loader2, CheckCircle, RotateCcw, Archive, Euro } from "lucide-react";
 import { trpc } from "../../lib/trpc";
@@ -85,6 +86,7 @@ export default function CommandeDetailEmploye() {
   const currentIndex = ETAPES_INTERNES.findIndex((e) => e.key === commande.status);
   const estTerminale = currentIndex < 0; // vendue / retour_en_cours / retournee / remise_en_stock / annulee / litige / remboursee
   const peutDecider = commande.status === "pret_visite_livraison" || commande.status === "decision_finale";
+  const saleReadiness=orderSaleReadiness({...commande,depositConfirmed:commande.depositPaymentRef!==null,balanceConfirmed:commande.balancePaymentRef!==null});
   const peutAvancerSimple = NEXT_SIMPLE[commande.status];
 
   return (
@@ -126,7 +128,7 @@ export default function CommandeDetailEmploye() {
             <input placeholder="Prix fournisseur (confidentiel)" value={prix.supplierPrice} onChange={(e) => setPrix((p) => ({ ...p, supplierPrice: e.target.value }))} className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm" />
             <button
               onClick={() => validerPrix.mutate({ orderItemId: id, totalAmount: Number(prix.totalAmount), depositAmount: Number(prix.depositAmount), balanceAmount: Number(prix.balanceAmount), supplierPrice: Number(prix.supplierPrice) })}
-              disabled={validerPrix.isPending || !prix.totalAmount || !prix.supplierPrice}
+              disabled={validerPrix.isPending || !validOrderPaymentTerms(prix) || !prix.supplierPrice}
               className="w-full rounded-lg bg-[#D4AF37] py-2.5 text-sm font-bold text-[#111] disabled:opacity-50"
             >
               <Euro size={14} className="inline mr-1" /> Valider prix et marge
@@ -145,7 +147,8 @@ export default function CommandeDetailEmploye() {
         {peutDecider && !decision && (
           <div className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-2">
             <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-1">Décision finale</h2>
-            <button onClick={() => poserDecision.mutate({ orderItemId: id, decision: "accepte" })} disabled={poserDecision.isPending} className="w-full flex items-center justify-center gap-2 rounded-lg bg-green-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
+            {!saleReadiness.ready&&<p role="status" className="rounded-lg bg-amber-50 p-2 text-sm text-amber-800">{saleReadiness.reason} Les décisions de retour ou de conservation du véhicule restent possibles.</p>}
+            <button onClick={() => poserDecision.mutate({ orderItemId: id, decision: "accepte" })} disabled={poserDecision.isPending||!saleReadiness.ready} className="w-full flex items-center justify-center gap-2 rounded-lg bg-green-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
               <CheckCircle size={16} /> Vente acceptée
             </button>
             <button onClick={() => poserDecision.mutate({ orderItemId: id, decision: "retourne" })} disabled={poserDecision.isPending} className="w-full flex items-center justify-center gap-2 rounded-lg bg-red-50 py-2.5 text-sm font-bold text-red-700 disabled:opacity-50">

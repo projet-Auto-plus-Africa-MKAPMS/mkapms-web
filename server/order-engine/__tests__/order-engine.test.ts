@@ -30,6 +30,9 @@ import {
 import * as orderEngine from "../service.js";
 import { appRouter } from "../../router.js";
 
+// Fixture historique destructive (wallet plateforme) : base jetable uniquement.
+const testDb = new URL(process.env.DATABASE_URL || "postgresql://invalid.invalid/no_database");
+if (process.env.ORDER_ENGINE_TEST_DB !== "disposable" || !["localhost","127.0.0.1","[::1]"].includes(testDb.hostname) || !/^\/test_order_[a-z0-9_]+$/.test(testDb.pathname)) throw new Error("Ce test exige une base locale test_order_* dédiée et ORDER_ENGINE_TEST_DB=disposable.");
 let ok = 0;
 let total = 0;
 function verif(nom: string, condition: boolean) {
@@ -162,6 +165,11 @@ async function main() {
   verif("6b. aucune étape interne (fournisseur/transport) n'apparaît dans le vocabulaire client", !["vehicule_selectionne", "transport_organise", "commande_fournisseur_creee"].includes(statutClient));
 
   // ── 7. Décision finale « accepté » (section 10) ─────────────────────────
+  await assert.rejects(() => orderEngine.poserDecision({ orderItemId: commande.id, decision:"accepte", decidedBy:EMPLOYEE_ID }), /confirmation du paiement de l.acompte/i);
+  verif("7 préalable. statut et décision inchangés sans paiement", (await orderEngine.obtenirCommandeDetail(commande.id)).commande.status==="pret_visite_livraison" && !(await orderEngine.obtenirCommandeDetail(commande.id)).decision);
+  verif("7 préalable. acompte simulé confirmé",await orderEngine.confirmerAcompteRecu({orderItemId:commande.id,amount:3000,currency:"EUR",paymentId:999101}));
+  await assert.rejects(() => orderEngine.poserDecision({ orderItemId: commande.id, decision:"accepte", decidedBy:EMPLOYEE_ID }), /confirmation du paiement du solde/i);
+  verif("7 préalable. solde simulé confirmé",await orderEngine.confirmerSoldeRecu({orderItemId:commande.id,amount:13000,currency:"EUR",paymentId:999102}));
   await orderEngine.poserDecision({ orderItemId: commande.id, decision: "accepte", decidedBy: EMPLOYEE_ID, note: "Client satisfait." });
   const detailApresVente = await orderEngine.obtenirCommandeDetail(commande.id);
   verif("7. commande close en 'vendue' (jamais un 'remboursee' générique)", detailApresVente.commande.status === "vendue");

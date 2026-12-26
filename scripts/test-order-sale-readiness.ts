@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {validOrderPaymentTerms, orderSaleReadiness,matchesOrderPayment} from "../shared/order-sale-readiness.js";
+const terms={totalAmount:"16000",depositAmount:"3000",balanceAmount:"13000"};
+assert(validOrderPaymentTerms(terms));
+assert(!validOrderPaymentTerms({...terms,balanceAmount:"12999"}));
+assert(!validOrderPaymentTerms({...terms,depositAmount:null}));
+assert(!orderSaleReadiness({...terms,depositConfirmed:false,balanceConfirmed:false}).ready);
+assert(!orderSaleReadiness({...terms,depositConfirmed:true,balanceConfirmed:false}).ready);
+assert(!orderSaleReadiness({...terms,depositConfirmed:false,balanceConfirmed:true}).ready);
+assert(orderSaleReadiness({...terms,depositConfirmed:true,balanceConfirmed:true}).ready);
+assert(orderSaleReadiness({totalAmount:"16000",depositAmount:"0",balanceAmount:"16000",depositConfirmed:false,balanceConfirmed:true}).ready);
+assert(orderSaleReadiness({totalAmount:"16000",depositAmount:"16000",balanceAmount:"0",depositConfirmed:true,balanceConfirmed:false}).ready);
+assert(!orderSaleReadiness({totalAmount:"16000",depositAmount:"0",balanceAmount:"0",depositConfirmed:false,balanceConfirmed:false}).ready);
+assert(matchesOrderPayment("13000","EUR",13000,"eur"));
+assert(!matchesOrderPayment("13000","EUR",12999,"eur"));
+assert(!matchesOrderPayment("13000","EUR",13000,"usd"));
+assert(!matchesOrderPayment(null,"EUR",0,"eur"));
+console.log("PASS coherent terms, all required confirmations, full single installment, no partial/mismatched settlement.");
