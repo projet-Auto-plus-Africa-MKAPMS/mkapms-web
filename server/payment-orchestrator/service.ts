@@ -13,6 +13,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { env } from "../env.js";
+import {hasSignedCheckoutConfiguration} from "../lib/stripe.js";
 import { getCountry } from "../country-os/index.js";
 import { paymentProviders, paymentRoutingDecisions } from "./schema.js";
 
@@ -41,6 +42,7 @@ const IMPLEMENTED_CONNECTORS = new Set<string>(["stripe"]);
 /** Le prestataire dispose-t-il de ses secrets ? Lu à l'exécution, jamais journalisé. */
 function isConfigured(envKey: string | null): boolean {
   if (!envKey) return false;
+  if(envKey==="STRIPE_SECRET_KEY")return hasSignedCheckoutConfiguration(env);
   const value = (env as unknown as Record<string, string | undefined>)[envKey]
     ?? process.env[envKey];
   return typeof value === "string" && value.length > 0;

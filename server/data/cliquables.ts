@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3113;
+export const CLIQUABLES_TOTAL = 3118;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -558,7 +558,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/operations/ProgrammeEntreprisesStrategiques.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/operations/ProgrammePremium.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/operations/TableauBordFondateur.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/PaiementSimulation.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/PaiementSimulation.tsx", total: 3, moteur: 0, liens: 3, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/PaiementVehicule.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Parametres.tsx", total: 18, moteur: 0, liens: 6, boutonsLocaux: 12, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/partenaires/AttributionDemandes.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -749,7 +749,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/VerifyEmail.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/VisibilityEngine/ControlCenter.tsx", total: 10, moteur: 0, liens: 1, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/VOInterne.tsx", total: 26, moteur: 1, liens: 0, boutonsLocaux: 25, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Wallet.tsx", total: 9, moteur: 0, liens: 1, boutonsLocaux: 8, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/Wallet.tsx", total: 13, moteur: 0, liens: 2, boutonsLocaux: 11, sansAction: 0, zones: 0 },
 ];
 
 export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [

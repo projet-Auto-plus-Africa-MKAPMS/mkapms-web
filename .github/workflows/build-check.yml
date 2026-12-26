@@ -75,13 +75,15 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-home-standalone-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-platform-map-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-atelier-vo-owner-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vente-quality-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-delivery-handover-browser.mjs
           node --import tsx scripts/test-delivery-handover-code.ts
-          node --import tsx --test shared/__tests__/subscription-account-navigation.test.ts server/routers/__tests__/stripe-subscription-period.test.ts
+          node --import tsx --test shared/__tests__/subscription-account-navigation.test.ts server/routers/__tests__/stripe-subscription-period.test.ts server/routers/__tests__/signed-checkout-guard.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-account-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-wallet-bank-browser.mjs
           node --import tsx --test server/routers/__tests__/wallet-bank-reservation-guard.test.ts server/intelligences/__tests__/autonomie-preuves.test.ts
@@ -191,6 +193,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_badges_mine'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine node --import tsx server/routers/__tests__/badges-mine.test.ts
+      - name: Checkout — garde signature et types réellement acceptés
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_checkout_guard'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_checkout_guard npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_checkout_guard node --import tsx server/payment-engine/__tests__/checkout.test.ts
       - name: Webhook signé — idempotence sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_webhook_idempotence'

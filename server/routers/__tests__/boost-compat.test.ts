@@ -14,7 +14,7 @@ test("legacy boost delegates exactly once to catalogue checkout without a paymen
  const start=checkout.indexOf("createCheckout:");
  const payment=checkout.slice(start,checkout.indexOf("openPortal:"));
  const insert=payment.indexOf(".insert(payments)");
- for(const guard of ["eq(annonces.ownerId,ctx.user.uid)",'eq(annonces.status,"publiee")',"if (!stripe)","!env.STRIPE_WEBHOOK_SECRET"]) {
+ for(const guard of ["eq(annonces.ownerId,ctx.user.uid)",'eq(annonces.status,"publiee")',"requireSignedCheckout()"]) {
    assert(payment.indexOf(guard)>=0 && payment.indexOf(guard)<insert,guard);
  }
  assert(!payment.includes("/paiement/simulation"));

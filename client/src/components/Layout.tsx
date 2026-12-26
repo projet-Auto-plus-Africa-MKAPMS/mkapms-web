@@ -1,5 +1,6 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
+import "./MobileLayout.css";
 import {
   Home,
   Search,
@@ -17,7 +18,7 @@ import DomainSelector from "./DomainSelector";
 import { Logo } from "./Logo";
 import MarketplaceFooter from "./MarketplaceFooter";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../lib/auth";
 import { NotificationsBell } from "./NotificationsBell";
@@ -43,19 +44,6 @@ const NAV = [
   { to: "/univers", label: "Univers", redirKey: "nav_univers" },
   { to: "/abonnements", label: "Abonnements", redirKey: "nav_abonnements" },
 ];
-
-// Décalage haut du header en mode application installée (PWA).
-// - iPhone : valeur historique 28px (rendu déjà validé, on n'y touche pas).
-// - Android & autres : zone de sécurité native `env(safe-area-inset-top)` qui
-//   s'adapte à chaque appareil (0 si l'OS gère déjà la barre d'état), ce qui
-//   corrige le header « trop bas » sur Samsung sans affecter iPhone.
-function standaloneTopOffset(): string | undefined {
-  if (typeof window === "undefined") return undefined;
-  const iOSStandalone = (navigator as unknown as { standalone?: boolean }).standalone === true;
-  const standalone = window.matchMedia("(display-mode: standalone)").matches || iOSStandalone;
-  if (!standalone) return undefined;
-  return iOSStandalone ? "28px" : "env(safe-area-inset-top, 0px)";
-}
 
 // Élément de menu résolu par le Moteur de Redirection (garde l'état actif).
 function NavItem({ to, label, redirKey }: { to: string; label: string; redirKey: string }) {
@@ -84,13 +72,12 @@ function Header() {
   const isHome = pathname === "/";
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur ${isHome ? "lg:hidden" : ""}`}
-      style={{ paddingTop: standaloneTopOffset() }}
+      className={`mka-shared-header fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur ${isHome ? "lg:hidden" : ""}`}
     >
-      <div className="container-page flex h-[72px] items-center justify-between gap-4 lg:max-w-[1680px]">
+      <div className="mka-shared-header-row container-page lg:max-w-[1680px]">
         <Link
           to="/"
-          className="flex shrink-0 flex-col items-center justify-center leading-none overflow-visible"
+          className="mka-shared-header-logo flex flex-col items-center justify-center leading-none overflow-visible"
           aria-label="MKA.P-MS — Accueil"
           data-testid="header-logo-link"
         >
@@ -151,7 +138,7 @@ function Header() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 lg:hidden">
+        <div className="mka-shared-header-actions flex shrink-0 items-center lg:hidden">
           <DomainSelector />
           {/* Cloche notification : TOUJOURS visible (même utilisateur non connecté
               ou chargement session en cours). Le composant gère lui-même le cas
@@ -192,6 +179,20 @@ function Footer() {
 
 function BottomNav() {
   const loc = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav=navRef.current, shell=nav?.closest<HTMLElement>(".mka-shared-layout");
+    if(!nav||!shell)return;
+    const mesure=()=> {
+      const safeBottom=Number.parseFloat(getComputedStyle(nav).paddingBottom)||0;
+      shell.style.setProperty("--mka-mobile-nav-content-height",`${Math.max(0,Math.ceil(nav.getBoundingClientRect().height-safeBottom))}px`);
+    };
+    mesure();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(mesure):null;
+    if(observer){try{observer.observe(nav,{box:"border-box"});}catch{observer.observe(nav);}}
+    window.addEventListener("resize",mesure);
+    return()=>{observer?.disconnect();window.removeEventListener("resize",mesure);shell.style.removeProperty("--mka-mobile-nav-content-height");};
+  },[]);
   const items = [
     { to: "/", label: "Accueil", icon: Home },
     { to: "/recherche-universelle", label: "Rechercher", icon: Search },
@@ -201,7 +202,7 @@ function BottomNav() {
     { to: "/compte", label: "Compte", icon: User },
   ];
   return (
-    <nav aria-label="Navigation principale" className="fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+    <nav ref={navRef} aria-label="Navigation principale" className="mka-shared-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden">
       {items.map((it) => {
         const Icon = it.icon;
         const active = loc.pathname === it.to;
@@ -210,12 +211,12 @@ function BottomNav() {
             key={it.to}
             to={it.to}
             aria-current={active ? "page" : undefined}
-            className={`flex min-w-0 flex-col items-center justify-center gap-1 py-2.5 text-[10px] min-[380px]:text-[11px] font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23] ${
+            className={`mka-shared-nav-item flex min-w-0 flex-col items-center justify-center font-semibold leading-tight focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23] ${
               active ? "text-brand font-extrabold" : "text-slate-800"
             }`}
           >
             <Icon size={22} strokeWidth={2.5} className={active ? "text-brand" : "text-slate-800"} />
-            {it.label}
+            <span className="mka-shared-nav-label">{it.label}</span>
           </Link>
         );
       })}
@@ -267,17 +268,18 @@ export default function Layout({ children }: { children: ReactNode }) {
         {children}
       </div>
     ) : (
-    <div className="flex min-h-screen flex-col" style={{ "--mka-mobile-header-offset": standaloneTopOffset() ?? "0px" } as CSSProperties}>
+    <div className="mka-shared-layout flex min-h-screen flex-col">
       {/* Bascule dynamique de l'icône PWA / favicon selon état d'authentification */}
       <DynamicPWAIcon />
       <Header />
       {/* Spacer pour compenser le header fixe (même décalage que le header).
           Sur desktop home, le header partagé est masqué → pas de spacer (Home gère le sien). */}
-      <div className={`h-[72px] ${isHome ? "lg:hidden" : ""}`} style={{ marginTop: standaloneTopOffset() }} />
+      <div aria-hidden="true" className={`mka-shared-header-spacer ${isHome ? "lg:hidden" : ""}`} />
       <BackButton />
-      <main className="flex-1 pb-20 lg:pb-0">{children}</main>
+      <main className="mka-shared-layout-content flex-1 min-w-0">{children}</main>
       <Footer />
       <BottomNav />
+      <div aria-hidden="true" className="mka-shared-nav-spacer lg:hidden" />
     </div>
     )}
     {/* Une seule instance, hors du chrome variable : même conversation sur les pages publiques. */}

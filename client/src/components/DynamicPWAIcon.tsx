@@ -10,13 +10,11 @@
  * - Visiteur non connecté  → /icon-192-open.png   (Version 2 – Lune / Expansion)
  * - Utilisateur connecté   → /icon-192-closed.png (Version 1 – Terre / Unité)
  *
- * ⚠️ Limitation iOS Safari : une fois qu'une PWA est ajoutée à l'écran
- * d'accueil iPhone, iOS ne re-télécharge JAMAIS l'icône, quel que soit
- * ce qu'on fait côté client. Cette bascule dynamique est donc effective :
- *   ✅ dans l'onglet Safari (favicon)
- *   ✅ dans la barre d'onglets Chrome/Firefox (favicon)
- *   ✅ dans les PWA Android nouvellement installées après connexion
- *   ❌ pour les PWA iOS déjà installées (limitation Apple)
+ * Le manifeste MAIN conserve ses icônes ouvertes statiques à l'installation.
+ * Les favicons du document suivent la session vérifiée ; apple-touch-icon
+ * représente l’icône ouverte de première installation MAIN. Le système d'exploitation peut garder son icône installée en
+ * cache : aucune modification dynamique d'un raccourci iOS/Android installé
+ * ou d'une icône de l'application native n'est promise par ce composant.
  */
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
@@ -32,8 +30,8 @@ function setIconHref(rel: string, href: string, sizes?: string) {
     if (sizes) el.sizes = sizes;
     document.head.appendChild(el);
   }
-  // Cache-buster léger pour forcer le refetch au changement d'état
-  el.href = `${href}?v=${Date.now()}`;
+  // URLs distinctes : aucune invalidation de cache à chaque rendu.
+  el.href = href;
 }
 
 const MANIFEST_DEFAUT = "/manifest.webmanifest";
@@ -43,22 +41,25 @@ const TITRE_APPLE_INTELLIGENCE = "AL-HUDHUD·M";
 const ICONE_APPLE_INTELLIGENCE = "/icon-intelligence-192.png";
 
 export function DynamicPWAIcon() {
-  const { user } = useAuth();
+  const { user,token,isSessionLoading } = useAuth();
+  const membre = !!user && !!token && !isSessionLoading;
   const { pathname } = useLocation();
   const espaceIA = pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
 
   useEffect(() => {
-    const suffix = user ? "closed" : "open";
-    setIconHref("icon", `/favicon.png`);
+    const suffix = membre ? "closed" : "open";
+    // Éliminer l'ancienne préférence 32px fermée qui primait parfois sur
+    // le favicon 192px ouvert. Le navigateur réduit l'asset officiel 192px.
+    document.head.querySelectorAll("link[rel='icon'][sizes='32x32']").forEach(el=>el.remove());
     setIconHref("icon", `/icon-192-${suffix}.png`, "192x192");
-    setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : `/icon-192-${suffix}.png`);
+    setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : "/icon-192-open.png");
 
     const manifestEl = document.head.querySelector<HTMLLinkElement>("link[rel='manifest']");
     if (manifestEl) manifestEl.href = espaceIA ? MANIFEST_INTELLIGENCE : MANIFEST_DEFAUT;
 
     const titreAppleEl = document.head.querySelector<HTMLMetaElement>("meta[name='apple-mobile-web-app-title']");
     if (titreAppleEl) titreAppleEl.content = espaceIA ? TITRE_APPLE_INTELLIGENCE : TITRE_APPLE_DEFAUT;
-  }, [user?.id, espaceIA]);
+  }, [membre, espaceIA]);
   return null;
 }
 

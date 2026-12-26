@@ -445,8 +445,7 @@ export const carteGriseRouter = router({
 
   /**
    * Souscription à un abonnement Carte Grise (agence / centre auto / autoécole).
-   * Crée un Stripe Checkout via le Payment Engine unifié — mode dégradé automatique
-   * si Stripe n'est pas configuré (URL de simulation locale, webhook confirmera).
+   * Crée un Stripe Checkout via le Payment Engine unifié — refuse tout encaissement lorsque la confirmation sécurisée est indisponible.
    */
   souscrireAbonnement: protectedProcedure
     .input(z.object({

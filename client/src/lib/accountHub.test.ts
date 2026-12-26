@@ -8,6 +8,7 @@ test("no executive navigation for personal, pro, garage, supplier or carrier",()
   assert(!canSeeAccountTab(role,"toutes-annonces"));assert(!canSeeHubService(role,"/comptabilite"));
  }
  assert(!canSeeAccountTab("supplier","annonces"));assert(canSeeAccountTab("supplier","notifications"));
+ assert(canSeeAccountTab("supplier","wallet"));assert(canSeeAccountTab("carrier","wallet"));
 });
 test("PDG, admin, employee and métier use existing permissions and real routes",()=>{
  const pdg=accountHubLinks({role:"super_admin"});

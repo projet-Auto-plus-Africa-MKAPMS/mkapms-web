@@ -102,13 +102,13 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 505;
+export const MANQUES_TOTAL = 504;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
   "dependance_non_declaree": 103,
   "dependance_sans_preuve": 52,
   "sans_logique_serveur": 9,
-  "ecran_sans_contenu": 309,
+  "ecran_sans_contenu": 308,
   "sans_ecran": 8,
   "bouton_declare_absent_ecran": 11,
   "emission_dynamique": 2,
@@ -10730,7 +10730,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 24,
-        "mots": 179
+        "mots": 170
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -11184,7 +11184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 536,
-    "mots": 3347,
+    "mots": 3338,
     "battement": "pont_os",
     "manques": [
       {
@@ -16478,11 +16478,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/paiement/simulation"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 3,
-        "mots": 8
+        "textes": 5,
+        "mots": 35
       },
       {
         "fichier": "client/src/pages/PaiementVehicule.tsx",
@@ -16500,11 +16500,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/wallet"
         ],
-        "cliquables": 9,
+        "cliquables": 13,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 58,
-        "mots": 235
+        "textes": 72,
+        "mots": 320
       },
       {
         "fichier": "client/src/pages/superadmin/AdminAbonnements.tsx",
@@ -16705,6 +16705,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "payoutsFor",
       "pending",
       "pendingBankTransfers",
+      "personalWallets",
       "productPrice",
       "products",
       "productsAll",
@@ -16759,17 +16760,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 218,
-    "mots": 993,
+    "textes": 234,
+    "mots": 1105,
     "battement": "sonde",
     "manques": [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/AbonnementsDefinitifs.tsx (0 texte(s))"
-      },
-      {
-        "genre": "ecran_sans_contenu",
-        "detail": "client/src/pages/PaiementSimulation.tsx (3 texte(s))"
       },
       {
         "genre": "dependance_non_declaree",
@@ -16812,8 +16809,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "preuvesDependances": {
       "core": [
         "payment-orchestrator/index.ts importe trpc.ts",
-        "payment-orchestrator/service.ts importe db.ts",
-        "payment-orchestrator/service.ts importe env.ts"
+        "payment-orchestrator/index.ts importe env.ts",
+        "payment-orchestrator/service.ts importe db.ts"
       ],
       "country": [
         "payment-orchestrator/service.ts importe country-os/index.ts",
@@ -16821,7 +16818,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "payment": [
         "payment-orchestrator/index.ts importe lib/stripe.ts",
-        "payment-orchestrator/index.ts déclenche un paiement"
+        "payment-orchestrator/index.ts déclenche un paiement",
+        "payment-orchestrator/service.ts importe lib/stripe.ts"
       ]
     },
     "dependants": [

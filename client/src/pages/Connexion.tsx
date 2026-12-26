@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import { Logo } from "../components/Logo";
+import "./connexion.css";
 import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
@@ -18,7 +20,8 @@ declare global {
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
 export default function Connexion() {
-  const { login } = useAuth();
+  const { login,user,token,isSessionLoading } = useAuth();
+  const membre=!!user&&!!token&&!isSessionLoading;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<"login" | "register" | "forgot">(
@@ -182,50 +185,30 @@ export default function Connexion() {
   const err = loginM.error || registerM.error || googleM.error || googleTicketM.error;
 
   return (
-    <div className="flex min-h-[calc(100vh-64px)] items-center justify-center bg-[#FAFAFA] px-4 py-12">
-      <div className="w-full max-w-md">
-        {/* Logo + Bienvenue — logo OUVERT (Version 2 – Lune) : surface app principale */}
-        <div className="mb-8 text-center">
-          <img
-            src="/logo-open.png"
-            alt="MKA.P-MS"
-            className="mx-auto mb-3 h-16 w-auto"
-            draggable={false}
-          />
-          {/* Nom officiel de marque (image charte) — remplace l'ancien texte */}
-          <img
-            src="/brand/wordmark.png"
-            alt="MKA.P-MS"
-            className="mx-auto h-7 w-auto"
-            draggable={false}
-          />
-          {/* Slogan officiel (image charte) */}
-          <img
-            src="/brand/slogan.png"
-            alt="PROTÉGER · RELIER · SERVIR LE MONDE ENTIER"
-            className="mx-auto mt-2 h-3 w-auto"
-            draggable={false}
-          />
-          <p className="mt-3 text-[#374151]">
-            {mode === "login" && "Bienvenue ! Connectez-vous pour accéder à votre espace."}
-            {mode === "register" && "Créez votre compte et rejoignez la communauté MKA.P-MS."}
-            {mode === "forgot" && "Entrez votre email pour réinitialiser votre mot de passe."}
+    <div className="mka-auth-page">
+      <div className="mka-auth-container">
+        <header className="mka-auth-brand">
+          <Logo variant={membre?"closed":"open"} size={32} withWordmark data-testid="connexion-logo" />
+          <img src="/brand/slogan.png" alt="PROTÉGER · RELIER · SERVIR LE MONDE ENTIER" className="mka-auth-slogan" draggable={false}/>
+          <h1>{mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}</h1>
+          <p>
+            {mode === "login" && "Accédez à votre espace MKA.P-MS."}
+            {mode === "register" && "Choisissez votre type de compte."}
+            {mode === "forgot" && "Saisissez votre adresse email pour recevoir un lien de réinitialisation."}
           </p>
-        </div>
-
-        {/* Card */}
-        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-8 shadow-sm">
+        </header>
+        <section className="mka-auth-card" aria-label="Accès à votre compte">
           {/* Google */}
           {mode !== "forgot" && (
             <>
               {enApplication ? (
                 googleConfig.data?.application ? (
-                  <div className="flex flex-col items-center gap-2">
+                  <div className="mka-auth-google">
                     <button
                       type="button"
                       onClick={() => void ouvrirGoogleApplication()}
                       disabled={googleTicketM.isPending}
-                      className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-4 text-sm font-medium text-[#3C4043] disabled:opacity-60"
+                      className="mka-auth-google-button"
                       data-testid="google-bouton-application"
                     >
                       <span className="text-base font-bold text-[#4285F4]">G</span>
@@ -237,17 +220,17 @@ export default function Connexion() {
                 ) : googleConfig.isLoading ? (
                   <p className="text-center text-xs text-[#9CA3AF]">Chargement de la connexion Google…</p>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-[#E5E7EB] px-4 py-3 text-center text-sm text-[#6B7280]" data-testid="google-non-configure">
-                    La connexion avec Google n'est pas encore activée dans l'application. Utilisez votre adresse email ci-dessous.
+                  <div className="mka-auth-google-unavailable" data-testid="google-non-configure">
+                    Google n’est pas encore activé dans cette application. Connectez-vous par email.
                   </div>
                 )
               ) : googleConfig.data?.site ? (
-                <div className="flex flex-col items-center gap-2">
+                <div className="mka-auth-google">
                   <button
                     type="button"
                     onClick={() => { saveGoogleResume(reprise()); window.location.assign("/api/auth/google/app/site"); }}
                     disabled={googleTicketM.isPending}
-                    className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-full border border-[#DADCE0] bg-white px-4 text-sm font-medium text-[#3C4043] disabled:opacity-60"
+                    className="mka-auth-google-button"
                     data-testid="google-bouton-site"
                   >
                     <span className="text-base font-bold text-[#4285F4]">G</span>
@@ -257,8 +240,8 @@ export default function Connexion() {
                   {googleAppErreur && <p className="text-center text-xs text-red-600">{googleAppErreur}</p>}
                 </div>
               ) : googleClientId ? (
-                <div className="flex flex-col items-center gap-2">
-                  <div ref={googleDiv} className="flex min-h-[44px] w-full justify-center" data-testid="google-bouton" />
+                <div className="mka-auth-google">
+                  <div ref={googleDiv} className="mka-auth-google-slot" data-testid="google-bouton" />
                   {googleEtat === "chargement" && <p className="text-xs text-[#9CA3AF]">Chargement de la connexion Google…</p>}
                   {googleEtat === "indisponible" && (
                     <p className="text-xs text-red-600" role="alert">
@@ -271,35 +254,37 @@ export default function Connexion() {
                 <p className="text-center text-xs text-[#9CA3AF]">Chargement de la connexion Google…</p>
               ) : (
                 // Aucun identifiant Google configuré : on le dit, on ne montre pas un bouton qui ne fait rien.
-                <div className="rounded-xl border border-dashed border-[#E5E7EB] px-4 py-3 text-center text-sm text-[#6B7280]" data-testid="google-non-configure">
-                  La connexion avec Google n'est pas encore activée sur ce site. Utilisez votre adresse email ci-dessous.
+                <div className="mka-auth-google-unavailable" data-testid="google-non-configure">
+                  Google n'est pas encore activé sur ce site. Connectez-vous par email.
                 </div>
               )}
 
-              <div className="relative my-6 text-center">
+              <div className="mka-auth-divider">
                 <div className="absolute inset-x-0 top-1/2 h-px bg-[#E5E7EB]" />
-                <span className="relative bg-white px-4 text-xs font-medium text-[#9CA3AF]">ou par email</span>
+                <span className="relative bg-white px-3 text-xs font-medium text-slate-600">ou par email</span>
               </div>
             </>
           )}
 
           {/* Form */}
-          <div className="space-y-4">
+          <div className="mka-auth-fields">
             {mode === "register" && (
               <>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-[#374151]">Nom complet</label>
+                  <label htmlFor="connexion-name">Nom complet</label>
                   <input
-                    className="w-full rounded-xl border border-[#D1D5DB] px-4 py-3 text-sm text-[#111] outline-none transition focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20"
+                    id="connexion-name" autoComplete="name"
+                    className="mka-auth-input"
                     placeholder="Prénom et nom"
                     value={form.name}
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-[#374151]">Type de compte</label>
+                  <label htmlFor="connexion-profile">Type de compte</label>
                   <select
-                    className="w-full rounded-xl border border-[#D1D5DB] px-4 py-3 text-sm text-[#111] outline-none transition focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20"
+                    id="connexion-profile" 
+                    className="mka-auth-input"
                     value={form.profileType}
                     onChange={(e) => setForm((f) => ({ ...f, profileType: e.target.value }))}
                   >
@@ -307,15 +292,16 @@ export default function Connexion() {
                       <option key={p.type} value={p.type}>{p.label}</option>
                     ))}
                   </select>
-                  <p className="mt-1 text-xs text-[#9CA3AF]">{getProfile(form.profileType)?.description}</p>
+                  <p className="mt-1 text-xs text-slate-600">{getProfile(form.profileType)?.description}</p>
                 </div>
               </>
             )}
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-[#374151]">Adresse email</label>
+              <label htmlFor="connexion-email">Adresse email</label>
               <input
-                className="w-full rounded-xl border border-[#D1D5DB] px-4 py-3 text-sm text-[#111] outline-none transition focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20"
+                id="connexion-email" autoComplete="email" autoCapitalize="none" inputMode="email" spellCheck={false}
+                    className="mka-auth-input"
                 type="email"
                 placeholder="votre@email.com"
                 value={form.email}
@@ -325,9 +311,10 @@ export default function Connexion() {
 
             {mode !== "forgot" && (
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-[#374151]">Mot de passe</label>
+                <label htmlFor="connexion-password">Mot de passe</label>
                 <input
-                  className="w-full rounded-xl border border-[#D1D5DB] px-4 py-3 text-sm text-[#111] outline-none transition focus:border-[#D4AF37] focus:ring-2 focus:ring-[#D4AF37]/20"
+                  id="connexion-password" autoComplete={mode==="register"?"new-password":"current-password"}
+                    className="mka-auth-input"
                   type="password"
                   placeholder="••••••••"
                   value={form.password}
@@ -337,13 +324,13 @@ export default function Connexion() {
             )}
 
             {err && (
-              <div className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+              <div role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
                 {err.message}
               </div>
             )}
 
             {mode === "forgot" && forgotSent && (
-              <div className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
                 Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.
               </div>
             )}
@@ -351,14 +338,14 @@ export default function Connexion() {
             {mode === "login" && (
               <>
                 <button
-                  className="w-full rounded-xl bg-[#D4AF37] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#C5A028] disabled:opacity-50"
+                  type="button" className="mka-auth-primary"
                   disabled={loginM.isPending}
                   onClick={() => loginM.mutate({ email: form.email, password: form.password })}
                 >
                   {loginM.isPending ? "Connexion…" : "Se connecter"}
                 </button>
                 <button
-                  className="w-full text-center text-sm font-medium text-[#D4AF37] hover:underline"
+                  type="button" className="mka-auth-text-action"
                   onClick={() => setMode("forgot")}
                 >
                   Mot de passe oublié ?
@@ -368,7 +355,7 @@ export default function Connexion() {
 
             {mode === "register" && (
               <button
-                className="w-full rounded-xl bg-[#111] px-4 py-3 text-sm font-bold text-[#D4AF37] transition hover:bg-[#222] disabled:opacity-50"
+                type="button" className="mka-auth-primary mka-auth-create"
                 disabled={registerM.isPending}
                 onClick={() => registerM.mutate({
                   email: form.email,
@@ -384,7 +371,7 @@ export default function Connexion() {
 
             {mode === "forgot" && (
               <button
-                className="w-full rounded-xl bg-[#D4AF37] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#C5A028] disabled:opacity-50"
+                type="button" className="mka-auth-primary"
                 disabled={forgotM.isPending || !form.email || forgotSent}
                 onClick={() => forgotM.mutate({ email: form.email })}
               >
@@ -392,19 +379,19 @@ export default function Connexion() {
               </button>
             )}
           </div>
-        </div>
+        </section>
 
         {/* Switch mode */}
-        <div className="mt-6 text-center">
+        <div className="mka-auth-switch">
           {mode === "forgot" ? (
-            <button className="text-sm font-medium text-[#6B7280] hover:text-[#111]" onClick={() => setMode("login")}>
+            <button type="button" className="mka-auth-text-action" onClick={() => setMode("login")}>
               ← Retour à la connexion
             </button>
           ) : (
             <p className="text-sm text-[#6B7280]">
               {mode === "login" ? "Pas encore de compte ?" : "Déjà inscrit ?"}{" "}
               <button
-                className="font-semibold text-[#D4AF37] hover:underline"
+                type="button" className="mka-auth-text-action"
                 onClick={() => setMode(mode === "login" ? "register" : "login")}
               >
                 {mode === "login" ? "Créer un compte" : "Se connecter"}
@@ -414,7 +401,7 @@ export default function Connexion() {
         </div>
 
         {/* Footer */}
-        <p className="mt-8 text-center text-xs text-[#9CA3AF]">
+        <p className="mka-auth-legal">
           Consultez les{" "}
           <a href="/aide#cgv" className="underline hover:text-[#6B7280]">repères des conditions d’utilisation</a>
           {" "}et la{" "}

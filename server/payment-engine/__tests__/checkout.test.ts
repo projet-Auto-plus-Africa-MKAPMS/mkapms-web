@@ -27,7 +27,8 @@ import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { db } from "../../db.js";
 import { payments } from "../../schema.js";
-import { createPaymentCheckout } from "../checkout.js";
+import { createPaymentCheckout,paymentTypeForKind } from "../checkout.js";
+import {env} from "../../env.js";
 
 let ok = 0;
 let total = 0;
@@ -58,6 +59,7 @@ function verifieAppelantNePasseVaLeurInvalide(fichier: string, valeurInvalide: s
 }
 
 async function main() {
+  const target=new URL(env.DATABASE_URL);assert(["postgres:","postgresql:"].includes(target.protocol)&&["localhost","127.0.0.1","[::1]"].includes(target.hostname)&&target.pathname==="/test_checkout_guard","Base jetable loopback test_checkout_guard obligatoire.");
   // 1. Les deux valeurs jadis codées en dur sont réellement invalides.
   await verifieValeurEnumRejetee("garage_prestation");
   await verifieValeurEnumRejetee("carte_grise");
@@ -66,19 +68,16 @@ async function main() {
   verifieAppelantNePasseVaLeurInvalide("server/routers/devis.ts", "garage_prestation");
   verifieAppelantNePasseVaLeurInvalide("server/routers/cartegrise.ts", "carte_grise");
 
-  // 3. Le chemin réel (sans override, via le kind) produit bien une valeur acceptée.
-  const res = await createPaymentCheckout({
-    userId: 1,
-    kind: "garage_prestation",
-    amount: 10,
-    currency: "EUR",
-    label: "Devis test (non-régression)",
-    successPath: "/test?paid=1",
-    cancelPath: "/test?canceled=1",
-  });
-  const [row] = await db.select().from(payments).where(eq(payments.id, res.paymentId)).limit(1);
-  verif("Le chemin réel (kind sans override) produit un type accepté par l'enum", row?.type === "vehicle_boost");
-  await db.delete(payments).where(eq(payments.id, res.paymentId));
+  // 3. The same mapping used by real checkout remains accepted by the
+  // actual PostgreSQL enum, without creating any external checkout.
+  const type=paymentTypeForKind("garage_prestation");
+  const [row]=await db.insert(payments).values({userId:1,type:type as any,amount:"10",currency:"EUR",status:"pending"}).returning();
+  verif("Le mapping réel produit un type accepté par l’enum",row.type==="vehicle_boost");
+  await db.delete(payments).where(eq(payments.id,row.id));
+  // A read-only local preflight: even with a configured fixture key, the
+  // missing webhook secret forbids creating a payable session.
+  env.STRIPE_SECRET_KEY="sk_test_fixture_only";env.STRIPE_WEBHOOK_SECRET="";
+  await assert.rejects(()=>createPaymentCheckout({userId:1,kind:"garage_prestation",amount:10,successPath:"/test",cancelPath:"/test"}),e=>(e as {code?:string}).code==="PRECONDITION_FAILED");
 
   console.log(`\n${ok}/${total} vérifications réussies.`);
   if (ok !== total) process.exitCode = 1;

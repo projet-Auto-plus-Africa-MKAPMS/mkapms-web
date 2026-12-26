@@ -42,6 +42,31 @@
       }
       button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
       @media (max-height: 500px) { main { gap: 10px; } }
+      /* Paysage court: le logo occupe une colonne, plutôt qu'une ligne
+         entière. Le texte peut grandir librement et défiler si nécessaire. */
+      @media (max-height: 420px) {
+        main { gap: 8px; padding: 12px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+        svg { width: clamp(64px, 19vmin, 104px); }
+        h1 { line-height: 1.2; }
+        p { line-height: 1.4; overflow-wrap: anywhere; }
+        button { margin-top: 0; padding-block: 9px; }
+      }
+      @media (max-height: 420px) and (min-width: 480px) {
+        main {
+          display: grid;
+          grid-template-columns: minmax(64px, 104px) minmax(0, 400px);
+          grid-template-areas: "logo titre" "logo texte" "logo bouton";
+          gap: 8px 16px;
+          justify-content: center;
+          align-content: center;
+          align-items: center;
+          text-align: left;
+        }
+        svg { grid-area: logo; justify-self: center; }
+        h1 { grid-area: titre; }
+        p { grid-area: texte; max-width: none; }
+        button { grid-area: bouton; justify-self: start; max-width: 100%; }
+      }
     </style>
   </head>
   <body>

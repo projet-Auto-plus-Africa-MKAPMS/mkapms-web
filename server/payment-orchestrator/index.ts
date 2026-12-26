@@ -8,7 +8,8 @@
  */
 import { z } from "zod";
 import { adminProcedure, publicProcedure, router } from "../trpc.js";
-import { checkStripeKey } from "../lib/stripe.js";
+import { checkStripeKey,hasSignedCheckoutConfiguration } from "../lib/stripe.js";
+import {env} from "../env.js";
 import {
   listProviders,
   orchestratorHealth,
@@ -50,6 +51,7 @@ export const paymentOrchestratorRouter = router({
       // Un prestataire dont les identifiants sont refusés n'encaisse rien :
       // on ne présente pas de moyens de paiement qui échoueront au clic.
       if (decision.providerCode === "stripe") {
+        if(!hasSignedCheckoutConfiguration(env))return {...decision,providerCode:null,providerLabel:null,reason:"Confirmation sécurisée des paiements indisponible."};
         const key = await checkStripeKey();
         if (!key.canCharge) {
           return {

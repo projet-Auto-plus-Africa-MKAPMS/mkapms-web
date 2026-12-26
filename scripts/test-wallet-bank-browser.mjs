@@ -7,21 +7,23 @@ const calls=[];
 try {
  const page=await browser.newPage({viewport:{width:320,height:820},isMobile:true,hasTouch:true,locale:"fr-FR"});
  await page.addInitScript(()=>localStorage.setItem("mkapms_token","fixture-owner"));
- let demandes=[],balance=100;
+ let demandes=[],balance=100,duplicate=false,role="user",empty=false;
+ const wallet=(id=3,currency="GNF",amount=String(balance))=>({id,userId:1,ownerType:"user",currency,soldeDisponible:amount,soldeAttente:"0",soldeBloque:"0",totalVire:"0",totalEncaisse:amount,payoutFrequency:"manuel"});
  const bank=[{id:12,bankAccountId:12,userId:1,walletId:3,titulaire:"Fixture bancaire",banque:"Banque Fixture",iban:"GB82WEST12345698765432",isDefault:true,verified:false}];
  await page.route("**/api/trpc/**",async route=>{
   const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(",");
   const response=names.map((n,i)=>{
    calls.push(n);let json;
-   const body=JSON.parse(route.request().postData()||"{}"); const input=(body[String(i)]??body)?.json;
-   if(n==="auth.me")json={id:1,name:"Fixture",role:"user",accountType:"particulier",email:"fixture@example.invalid"};
+   const body=JSON.parse(route.request().postData()||"{}"); const query=JSON.parse(u.searchParams.get("input")||"{}"); const input=(route.request().method()==="GET"?(query[String(i)]??query):(body[String(i)]??body))?.json;
+   if(n==="auth.me")json={id:1,name:"Fixture",role,accountType:"particulier",email:"fixture@example.invalid"};
    else if(n==="modules.list")json=[];
    else if(n==="resilience.acces")json={open:true};
    else if(n==="currency.rates")json={rates:{EUR:1},live:false};
-   else if(n==="wallet.me")json={id:3,userId:1,currency:"GNF",soldeDisponible:String(balance),soldeAttente:"0",soldeBloque:"0",totalVire:"0",totalEncaisse:"100.00",payoutFrequency:"manuel"};
-   else if(n==="wallet.bankAccounts")json=bank;
-   else if(n==="wallet.transactions")json=[];
-   else if(n==="wallet.payouts")json=demandes;
+   else if(n==="wallet.personalWallets")json=empty?[]:duplicate?[wallet(),wallet(9,"EUR","77.00")]:[wallet()];
+   else if(n==="wallet.me")json=input?.walletId===9?wallet(9,"EUR","77.00"):wallet();
+   else if(n==="wallet.bankAccounts")json=input?.walletId===9?[{...bank[0],id:99,walletId:9,titulaire:"Fixture legacy",iban:"GB29NWBK60161331926819"}]:bank;
+   else if(n==="wallet.transactions")json=input?.walletId===9?[{id:98,type:"credit",montant:"77",currency:"EUR",description:"Journal ancien",createdAt:new Date().toISOString()}]:[];
+   else if(n==="wallet.payouts")json=input?.walletId===9?[]:demandes;
    else if(n==="wallet.requestPayout"){
     assert.equal(input.montant,60);assert.equal(input.bankAccountId,12);assert.match(input.requestId,/^[\da-f-]{36}$/);
     balance-=60;json={id:4,montant:"60.00",status:"demande",bankAccountId:12,currency:"GNF",createdAt:new Date().toISOString()};demandes=[json];
@@ -52,5 +54,36 @@ try {
  await page.getByText("Portefeuille MKA.P-MS",{exact:true}).waitFor({timeout:30000});
  await page.getByText("40,00 GNF",{exact:true}).waitFor();
  assert.equal(calls.filter(n=>n==="wallet.requestPayout").length,1);
- console.log("PASS actual 320px wallet and account routes, currency, private masked IBAN, nonverified label, confirm before request, fake receipt, no automatic transfer or real payment.");
+ duplicate=true;
+ await page.goto(base+"/wallet");
+ await page.getByText("Rapprochement nécessaire",{exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Préparer la demande",exact:true}).count(),0);
+ await page.getByRole("button",{name:/Portefeuille #9/}).click();
+ await page.getByText("77,00 EUR",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Journal",exact:true}).click();
+ await page.getByText(/Journal ancien/).waitFor();
+ await page.getByRole("button",{name:"Comptes bancaires",exact:true}).click();
+ await page.getByText("Fixture legacy",{exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Retirer",exact:true}).count(),0);
+ assert.equal(await page.getByText("GB29NWBK60161331926819",{exact:true}).count(),0);
+ await page.getByRole("button",{name:"Afficher IBAN",exact:true}).click();
+ await page.getByText("GB29NWBK60161331926819",{exact:true}).waitFor();
+ await page.getByRole("button",{name:/Portefeuille #3/}).click();
+ await page.getByText("40,00 GNF",{exact:true}).waitFor();
+ assert.equal(await page.getByText("77,00 EUR",{exact:true}).count(),0);
+ assert.equal(calls.filter(n=>n==="wallet.requestPayout").length,1);
+ duplicate=false;role="supplier";
+ await page.goto(base+"/wallet");
+ await page.getByText("Portefeuille personnel et activité partenaire",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Préparer la demande",exact:true}).waitFor();
+ empty=true;role="carrier";
+ await page.goto(base+"/wallet");
+ await page.getByText(/Aucun portefeuille personnel existant/).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Préparer la demande",exact:true}).count(),0);
+ await page.goto(base+"/paiement/simulation?payment=999999");
+ await page.getByText("Paiement non confirmé",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Demande enregistrée",{exact:true}).count(),0);
+ assert.equal(await page.getByText(/999999/).count(),0);
+ console.log("PASS actual 320px wallet and account routes; separate legacy balances/ledger/banks/read-only; partner existing rights and empty partner; no real transfer.");
+
 }finally{await browser.close();}
