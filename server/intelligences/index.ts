@@ -1,3 +1,5 @@
+import { accesPublicProfessionnel } from "./acces-public-pro.js";
+import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy.js";
 /**
  * MKA.P-MS AI — surface tRPC.
  *
@@ -411,11 +413,13 @@ export const intelligencesRouter = router({
   domainesPublics: publicProcedure.query(async () => {
     const tous = await domaines();
     return tous
-      .filter((d) => d.actif && d.cotes.includes("public"))
-      .map((d) => ({ code: d.code, libelle: d.libelle, effet: d.effet, limite: d.limite }));
+      .filter((d) => d.actif && d.cotes.includes("public") && domainePublicAutorise(d.code))
+      .map((d) => ({ code: d.code, libelle: d.libelle, effet: d.effet, limite: d.limite, abonnementRequis:domainePublicPayant(d.code) }));
   }),
 
-  /** Côté public — assistant mondial : automobile, vie quotidienne, travail, et domaines ouverts. */
+  accesPublicPro: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()})).query(({ctx,input})=>{if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});return accesPublicProfessionnel(ctx.user.uid);}),
+
+  /** Côté public — automobile libre, travail professionnel sur abonnement IA vérifié. */
   assistant: publicProcedure
     .input(
       z.object({

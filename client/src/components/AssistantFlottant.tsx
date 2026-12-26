@@ -1,3 +1,6 @@
+import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
+import { usePublicProAccess } from "../lib/publicAssistantAccess";
+import PublicProAccess from "./PublicProAccess";
 /**
  * AL-HUDHUD·M — portail public. Réutilise les domaines ouverts, le chat,
  * les sessions, la vision et la dictée navigateur existants. Aucun accès
@@ -118,10 +121,12 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const panneau = useRef<HTMLElement>(null);
   const boutonBulle = useRef<HTMLButtonElement>(null);
   const domaines = trpc.intelligences.domainesPublics.useQuery(undefined, { refetchOnWindowFocus: false });
-  const ouverts = domaines.data ?? [];
+  const ouverts = (domaines.data ?? []).filter(d=>domainePublicAutorise(d.code));
+  const pro=usePublicProAccess();
   const choisi = ouverts.find((d) => d.code === domaine) ?? ouverts[0] ?? null;
   const code = choisi?.code ?? domaine;
   const fil = fils[code] ?? FIL_VIDE;
+  const proBloque=domainePublicPayant(code)&&!pro.access.disponible;
 
   useEffect(() => {
     if (choisi && choisi.code !== domaine) setDomaine(choisi.code);
@@ -131,6 +136,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const assistant = trpc.intelligences.assistant.useMutation({
     onSuccess: (r, v) => {
       const cle = v.domaine ?? "automobile";
+      if(domainePublicPayant(cle))pro.refresh();
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
           ...(f[cle]?.messages ?? []),
@@ -140,13 +146,14 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     },
     onError: (_e, v) => {
       const cle = v.domaine ?? "automobile";
+      if(domainePublicPayant(cle))pro.refresh();
       setFils((f) => ({ ...f, [cle]: { ...f[cle] ?? FIL_VIDE, messages: [
         ...(f[cle]?.messages ?? []), { role: "assistant", texte: "", ok: false, motif: ERREUR_SERVICE },
       ] } }));
     },
   });
   const bloque = assistant.isPending || lecturePhotos || dictee;
-  const peutEnvoyer = !!choisi && question.trim().length >= 2 && !bloque;
+  const peutEnvoyer = !!choisi && !proBloque && question.trim().length >= 2 && !bloque;
 
 
   useEffect(() => {
@@ -187,7 +194,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   }
   function envoyer(texte = question, cible = code, inclurePhotos = true) {
     const q = texte.trim(), domaineCible = ouverts.find(d=>d.code===cible);
-    if (!domaineCible || q.length < 2 || q.length > MAX_QUESTION || bloque || token !== getToken()) return false;
+    if (!domaineCible || (domainePublicPayant(cible)&&!pro.access.disponible) || q.length < 2 || q.length > MAX_QUESTION || bloque || token !== getToken()) return false;
     const filCible = fils[cible] ?? FIL_VIDE;
     const images = inclurePhotos ? photos : [];
     setDomaine(cible);
@@ -226,6 +233,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     ouvrir(!ordre.envoyer);
     const cible = ouverts.find(d=>d.code===ordre.domaine)?.code;
     if (!cible) { setNote("Ce domaine n’est pas disponible pour le moment."); return; }
+    if(domainePublicPayant(cible)&&!pro.access.disponible){setDomaine(cible);return;}
     const autreBrouillon = Boolean(question.trim() && (question.trim() !== ordre.question.trim() || cible !== code));
     if (bloque || photos.length > 0 || autreBrouillon) {
       setNote("Votre brouillon dans la discussion est conservé. Terminez-le avant de transmettre une autre question depuis le portail.");
@@ -235,10 +243,10 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       if (envoyer(ordre.question,cible,false)) ordre.accepter();
     } else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); ordre.accepter(); }
   // Les références de l'état courant sont nécessaires à chaque ordre.
-  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token]));
+  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible]));
   async function choisirPhotos(files: FileList | null) {
     const nouvelles = Array.from(files ?? []);
-    if (!nouvelles.length || bloque || !choisi) return;
+    if (!nouvelles.length || bloque || !choisi || proBloque) return;
     setErreurPhoto("");
     if (photos.length + nouvelles.length > MAX_PHOTOS || nouvelles.some((f) => !MIME_PHOTOS.includes(f.type) || f.size === 0 || f.size > MAX_IMAGE_BYTES)) {
       setErreurPhoto("Ajoutez jusqu’à 4 photos JPEG, PNG ou WebP, de 5,5 Mo maximum chacune.");
@@ -257,7 +265,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
 
   function basculerDictee() {
     if (dictee) { dicteeRef.current?.stop(); return; }
-    if (assistant.isPending || lecturePhotos || !choisi) return;
+    if (assistant.isPending || lecturePhotos || !choisi || proBloque) return;
     setErreurMicro("");
     if (!speechRecognitionConstructor()) {
       setErreurMicro("Ce navigateur ne prend pas en charge la dictée. Vous pouvez écrire votre question.");
@@ -307,13 +315,13 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
 
     <div className="shrink-0 border-b border-[#e5edf3] px-3 py-1.5">
       <div role="group" aria-label="Domaines de la discussion" className="flex max-w-full gap-1.5 overflow-x-auto pb-1">
-        {ouverts.map(d=><button key={d.code} type="button" aria-label={d.libelle} aria-pressed={d.code===code} disabled={bloque} onClick={()=>changerDomaine(d.code)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${d.code===code?"border-[#163d61] bg-[#163d61] text-white":"border-[#d2dde5] bg-white text-[#234765]"} disabled:opacity-60`}>{d.libelle}</button>)}
+        {ouverts.map(d=><button key={d.code} type="button" aria-label={d.libelle} aria-pressed={d.code===code} disabled={bloque} onClick={()=>changerDomaine(d.code)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${d.code===code?"border-[#163d61] bg-[#163d61] text-white":"border-[#d2dde5] bg-white text-[#234765]"} disabled:opacity-60`}>{d.libelle}{domainePublicPayant(d.code)&&!pro.access.disponible?" · abonnement":""}</button>)}
       </div>
     </div>
 
     <div ref={boite} aria-live="polite" aria-label="Conversation" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f3f7fa] px-3 py-3">
       <EtatServiceIntelligence compact/>
-      {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : choisi && fil.messages.length===0 ? <div className="rounded-xl border border-[#d6e0e8] bg-white p-3"><p className="font-bold text-sm">Comment pouvons-nous vous aider ?</p><p className="mt-1 text-xs leading-relaxed text-slate-600">{choisi.effet}</p><p className="mt-1 text-xs font-medium leading-relaxed text-[#784b18]">{choisi.limite}</p></div> : null}
+      {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh}/> : choisi && fil.messages.length===0 ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
       {fil.messages.map((b,i)=><article key={i} className={`min-w-0 max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}>
         <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?"text-blue-100":"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
         {b.ok?<><p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
@@ -325,12 +333,12 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
       <form onSubmit={e=>{e.preventDefault();if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
-        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Écrivez votre question ici…" rows={1} maxLength={MAX_QUESTION} disabled={!choisi}
+        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Écrivez votre question ici…" rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
           className="block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"/>
         <div className="mt-1.5 flex min-w-0 items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
-            <label title="Joindre des photos" className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6e0e8] px-2 py-2 text-xs font-semibold ${bloque||!choisi||photos.length>=MAX_PHOTOS?"opacity-45":"cursor-pointer hover:bg-[#eff5fa]"}`}><ImagePlus size={17}/><span className="sr-only">Photos</span><input aria-label="Joindre des photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={bloque||!choisi||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/></label>
-            <button type="button" onClick={basculerDictee} disabled={!choisi||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold disabled:opacity-45 ${dictee?"border-red-300 bg-red-50 text-red-700":"border-[#d6e0e8]"}`}>{dictee?<MicOff size={17}/>:<Mic size={17}/>}</button>
+            <label title="Joindre des photos" className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6e0e8] px-2 py-2 text-xs font-semibold ${bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS?"opacity-45":"cursor-pointer hover:bg-[#eff5fa]"}`}><ImagePlus size={17}/><span className="sr-only">Photos</span><input aria-label="Joindre des photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/></label>
+            <button type="button" onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold disabled:opacity-45 ${dictee?"border-red-300 bg-red-50 text-red-700":"border-[#d6e0e8]"}`}>{dictee?<MicOff size={17}/>:<Mic size={17}/>}</button>
             {pathname!=="/intelligences"&&<Link to="/intelligences" className="inline-flex shrink-0 items-center px-1 text-[10px] font-bold text-[#17456b] underline" aria-label="Ouvrir l’assistant en plein écran">Portail complet</Link>}
             {pathname==="/intelligences"&&connecte&&<Link to="/intelligence" className="inline-flex shrink-0 px-1 text-[10px] font-bold text-[#17456b] underline">Mon espace</Link>}
           </div>
@@ -341,7 +349,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       {dictee&&<p role="status" className="mt-1 text-xs font-medium text-red-700">Dictée en cours. Arrêtez-la avant l’envoi.</p>}
       {(erreurMicro||erreurPhoto)&&<p role="alert" className="mt-1 text-xs font-medium text-red-700">{erreurMicro||erreurPhoto}</p>}
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
-      <p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>
+      <p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>
     </div>
   </section>;
 }

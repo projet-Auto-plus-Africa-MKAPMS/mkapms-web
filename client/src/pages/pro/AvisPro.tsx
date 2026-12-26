@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { BadgeCheck, ChevronLeft, MessageSquare, Sparkles, Star } from "lucide-react";
 import { trpc } from "../../lib/trpc";
-import { useAuth } from "../../lib/auth";
+import { useAuth, getToken } from "../../lib/auth";
+import OwnerPage from "../../components/OwnerPage";
+import {useOwnerResource} from "../../lib/useOwnerResource";
 
 /**
  * Espace réponse du professionnel (point 50).
@@ -33,15 +35,17 @@ function Etoiles({ note }: { note: number }) {
   );
 }
 
-export default function AvisPro() {
-  const { user } = useAuth();
-  const donnees = trpc.reputationEngine.avisDeMesCibles.useQuery(undefined, { enabled: !!user });
-  const utils = trpc.useUtils();
+export default function AvisPro(){return <OwnerPage><AvisProContent/></OwnerPage>;}
+function AvisProContent() {
+  const { token } = useAuth();
+  const client=trpc.useUtils().client;
+  const donnees=useOwnerResource(signal=>client.reputationEngine.avisDeMesCibles.query(undefined,{signal}));
   const repondre = trpc.reviewsV2.respond.useMutation({
     onSuccess: () => {
+      if(token!==getToken())return;
       setBrouillons({});
       setSuggestionDe(null);
-      utils.reputationEngine.avisDeMesCibles.invalidate();
+      donnees.refetch();
     },
   });
 
@@ -49,22 +53,7 @@ export default function AvisPro() {
   const [suggestionDe, setSuggestionDe] = useState<number | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const suggestion = trpc.reputationEngine.suggestionReponse.useQuery(
-    { reviewId: suggestionDe ?? 0 },
-    { enabled: suggestionDe !== null },
-  );
-
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="mb-2 text-xl font-black text-[#111]">Avis reçus</h1>
-        <p className="mb-6 text-gray-600">Connectez-vous avec votre compte professionnel.</p>
-        <Link to="/connexion" className="rounded-xl bg-[#111] px-4 py-2 text-sm font-bold text-white">
-          Se connecter
-        </Link>
-      </div>
-    );
-  }
+  const suggestion=useOwnerResource(signal=>suggestionDe===null?Promise.resolve(null):client.reputationEngine.suggestionReponse.query({reviewId:suggestionDe},{signal}),String(suggestionDe));
 
   const avis = donnees.data?.avis ?? [];
   const cibles = donnees.data?.cibles ?? [];
@@ -80,14 +69,15 @@ export default function AvisPro() {
           <MessageSquare size={20} className="text-[#D4AF37]" /> Avis reçus
         </h1>
         <p className="mt-1 text-sm text-white/70">
-          {avis.length} avis sur {cibles.length} fiche(s) — {sansReponse} sans réponse.
+          {donnees.data?`${avis.length} avis sur ${cibles.length} fiche(s) — ${sansReponse} sans réponse.`:"Lecture de vos fiches…"}
         </p>
       </div>
 
       <div className="mx-auto max-w-3xl px-4 py-5">
         {donnees.isLoading && <p className="text-sm text-gray-600">Chargement…</p>}
 
-        {!donnees.isLoading && avis.length === 0 && (
+        {donnees.error&&<p role="alert" className="text-sm text-red-700">{donnees.error} <button type="button" className="underline" onClick={donnees.refetch}>Réessayer</button></p>}
+        {!donnees.isLoading && !donnees.isError && donnees.data && avis.length === 0 && (
           <p className="rounded-2xl border border-[#E5E7EB] bg-white p-4 text-sm text-gray-600">
             Aucun avis ne concerne encore vos fiches professionnelles.
           </p>
@@ -177,7 +167,9 @@ export default function AvisPro() {
                         type="button"
                         onClick={() => {
                           setErreur(null);
-                          setSuggestionDe(a.id);
+                          if(token!==getToken())return;
+                          if(suggestionDe===a.id)suggestion.refetch();
+                          else setSuggestionDe(a.id);
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-[#111] px-3 py-2 text-xs font-bold text-[#111]"
                       >
@@ -186,14 +178,16 @@ export default function AvisPro() {
                           ? "Préparation…"
                           : "Proposer une réponse"}
                       </button>
+                      {suggestionDe===a.id&&suggestion.error&&<p role="alert" className="w-full text-xs text-red-700">{suggestion.error}</p>}
                       <button
                         type="button"
                         disabled={brouillon.trim().length < 3 || repondre.isPending}
                         onClick={() => {
                           setErreur(null);
+                          if(token!==getToken())return;
                           repondre.mutate(
                             { reviewId: a.id, responseText: brouillon.trim() },
-                            { onError: (e) => setErreur(e.message) },
+                            { onError: (e) => {if(token===getToken())setErreur(e.message);} },
                           );
                         }}
                         className="rounded-xl bg-[#111] px-4 py-2 text-xs font-bold text-white disabled:opacity-40"

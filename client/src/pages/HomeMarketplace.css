@@ -11,18 +11,30 @@ html:has(.mka-marketplace-home), body:has(.mka-marketplace-home) {
   box-shadow: 0 4px 12px rgb(23 39 53 / 8%);
 }
 .mka-home-search-panel {
+  position: relative;
   background: #fff;
   color: #172f3e;
   box-shadow: 0 2px 8px rgb(23 39 53 / 7%);
 }
 .mka-home-search-icon {
-  width: 36px;
-  height: 36px;
-  background: #f9edcd;
-  color: #805c12;
+  width: 42px;
+  height: 42px;
+  background: linear-gradient(135deg,#172f3e,#244858);
+  color: #f4d575;
+  border: 1px solid #c59d35;
 }
 .mka-home-search-hint { color: #46596a; }
-.mka-home-search-panel > span button { width: 36px; height: 36px; }
+.mka-home-zone { margin-top: 3px; display: flex; justify-content: flex-start; }
+.mka-home-zone-badge { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 28px; padding: 3px 8px; border-radius: 999px; background: #fff; color: #172f3e; border: 1px solid #d5bd79; font-size: 11px; font-weight: 700; line-height: 1.15; }
+/* Ancrage au panneau entier : à 320px les libellés peuvent s'étendre sur
+   plusieurs lignes, donc la hauteur des icônes ne suffit pas. */
+.mka-home-search-panel > span, .mka-home-search-panel > .mka-home-assistant-launcher { position: static; }
+.mka-home-search-panel .mka-compact-motor-message, .mka-home-search-panel > span > span[role] { top: calc(100% + 35px); }
+.mka-home-zone-badge:focus-visible { outline: 2px solid #b88b23; outline-offset: 2px; }
+.mka-home-zone-popover { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; width: min(340px,100%); max-height: min(430px,55dvh); overflow-y: auto; overscroll-behavior: contain; background: #fff; color: #172f3e; border: 1px solid #d5bd79; border-radius: 12px; box-shadow: 0 8px 26px rgb(23 39 53 / 22%); padding: 10px 12px; }
+.mka-home-search-panel > span > button, .mka-home-assistant-launcher > :is(button,a) { width: 44px; height: 44px; flex-shrink: 0; }
+.mka-home-assistant-launcher > :is(button,a) { background: linear-gradient(135deg,#172f3e,#244858); color: #f4d575; border: 1px solid #c59d35; }
+.mka-home-assistant-launcher > :is(button,a):focus-visible { outline: 2px solid #b88b23; outline-offset: 2px; }
 .mka-home-vehicle-search {
   background: linear-gradient(120deg, #f6f1e4 0%, #edf4f6 100%);
   color: #172f3e;
@@ -130,4 +142,4 @@ html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bott
 @media (min-width: 1024px) { body:has(.mka-marketplace-home) [data-audience-entry="initial"] { position: relative; top: 117px; z-index: 20; } }
 
 /* iOS Safari ne doit pas zoomer/repositionner le formulaire au focus d'une saisie. */
-@media (max-width: 767px) { .mka-home-vehicle-search input:not([type=checkbox]):not([type=radio]), .mka-home-zone input:not([type=checkbox]):not([type=radio]) { font-size: 16px; } }
+@media (max-width: 767px) { .mka-home-vehicle-search input:not([type=checkbox]):not([type=radio]), .mka-home-zone input:not([type=checkbox]):not([type=radio]), .mka-home-zone select { font-size: 16px; } }

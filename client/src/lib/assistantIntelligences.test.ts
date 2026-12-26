@@ -16,3 +16,9 @@ describe("Mini-portail public AL-HUDHUD·M",()=>{
       assert.equal(routeAssistantPublic("/pieces",query,"www.mkapms.site"),false,query);
   });
 });
+import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
+it("automobile public; professionnel sur abonnement; aucun autre domaine public",()=>{
+ assert(domainePublicAutorise("automobile"));assert(!domainePublicPayant("automobile"));
+ assert(domainePublicAutorise("professionnel"));assert(domainePublicPayant("professionnel"));
+ for(const domaine of ["vie_quotidienne","sante","technique","religion"])assert(!domainePublicAutorise(domaine));
+});

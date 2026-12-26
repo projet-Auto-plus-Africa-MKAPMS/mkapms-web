@@ -40,11 +40,17 @@ export default function Aide() {
     const requestedTopic=params.get("topic");
     const requestedKind=params.get("motif");
     const requestedReference=params.get("reference");
+    const requestedSubject=params.get("sujet");
     if(requestedTopic && HELP_TOPICS.some(t=>t.id===requestedTopic)) {
       setTopic(requestedTopic);setFormTopic(requestedTopic);setQuery("");setShowAll(false);
     }
     if(requestedKind && HELP_REQUEST_KINDS.some(k=>k===requestedKind)) setKind(requestedKind as HelpRequestKind);
     if(requestedReference) setReference(requestedReference.slice(0,120));
+    // Optional deep-link prefill only. Never submit or change identity/message from URL.
+    if(requestedSubject!==null && requestedTopic && HELP_TOPICS.some(t=>t.id===requestedTopic)) {
+      setSubject(requestedSubject.replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,160));
+      setSent(null);
+    }
   },[params]);
   const utils=trpc.useUtils();
   const tickets=trpc.support.myTickets.useQuery(undefined,{enabled:!!user});

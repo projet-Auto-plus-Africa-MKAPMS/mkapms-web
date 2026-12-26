@@ -146,11 +146,11 @@ export const SECTIONS_SOMMAIRE: readonly SectionSommaire[] = [
     titre: "MKA.P-MS AI",
     entrees: [
       { chemin: "/ia/abonnements", titre: "AL-HOUDOUD·M", vide: false },
-      { chemin: "/ia/i-a-estimation", titre: "Estimation", vide: false },
       { chemin: "/ia/i-a-aide-devis", titre: "I a aide devis", vide: false },
       { chemin: "/ia/i-a-analyse-marche", titre: "I a analyse marche", vide: false },
       { chemin: "/ia/i-a-assistant-client", titre: "I a assistant client", vide: false },
       { chemin: "/ia/i-a-detection-fraude", titre: "I a detection fraude", vide: false },
+      { chemin: "/ia/i-a-estimation", titre: "I a estimation", vide: false },
     ],
   },
   {

@@ -1,15 +1,25 @@
-import { Link } from "react-router-dom";
-import { ChevronLeft, Award, Star, Shield, Check, Clock, MessageSquare } from "lucide-react";
-const CRITERES = [{ label: "Avis clients", score: 96 }, { label: "Litiges résolus", score: 98 }, { label: "Délais respectés", score: 94 }, { label: "Documents complets", score: 100 }];
-const BADGES = [{ label: "Vérifié", ok: true }, { label: "Premium", ok: true }, { label: "Elite", ok: false }, { label: "Expert VO", ok: false }];
-export default function QualiteVendeur() {
-  const avg = Math.round(CRITERES.reduce((s, c) => s + c.score, 0) / CRITERES.length);
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-blue-800 px-4 pt-6 pb-5"><Link to="/vente/resume-vendeur" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Dashboard</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Award size={20} /> Qualité Vendeur</h1></div>
-      <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 text-center"><p className="text-3xl font-black text-blue-700">{avg}/100</p><p className="text-sm font-bold text-green-600 mt-1">Excellent</p></div>
-      <div className="px-4 mt-3 space-y-2">{CRITERES.map(c => (<div key={c.label} className="rounded-xl bg-white border border-[#E5E7EB] p-3"><div className="flex justify-between text-sm"><span className="text-[#111]">{c.label}</span><span className="font-bold text-blue-700">{c.score}%</span></div><div className="mt-1.5 h-1.5 rounded-full bg-[#E5E7EB]"><div className="h-full rounded-full bg-blue-600" style={{width:`${c.score}%`}} /></div></div>))}</div>
-      <div className="px-4 mt-4"><h3 className="text-sm font-bold text-[#111]">Badges</h3><div className="mt-2 flex flex-wrap gap-2">{BADGES.map(b => (<span key={b.label} className={`rounded-full px-3 py-1 text-xs font-bold ${b.ok ? "bg-blue-600 text-white" : "bg-[#E5E7EB] text-[#9CA3AF]"}`}>{b.label}</span>))}</div></div>
-    </div>
-  );
+import {Link} from "react-router-dom";
+import {Award,ChevronLeft,Clock,FileText,MessageSquare,ShieldCheck,Star} from "lucide-react";
+import {trpc} from "../../lib/trpc";
+import {useOwnerResource} from "../../lib/useOwnerResource";
+import OwnerPage from "../../components/OwnerPage";
+
+export default function QualiteVendeur(){return <OwnerPage><SellerQuality/></OwnerPage>;}
+function SellerQuality(){
+ const client=trpc.useUtils().client;
+ const reviews=useOwnerResource(signal=>client.reputationEngine.avisDeMesCibles.query(undefined,{signal}));
+ const disputes=useOwnerResource(signal=>client.disputes.mine.query(undefined,{signal}));
+ const ownAccountReviews=reviews.data?.avis.filter(a=>a.targetType==="user")??[];
+ const withoutResponse=ownAccountReviews.filter(a=>!a.responseText).length;
+ const saleDisputes=disputes.data?.filter(d=>d.univers==="vente")??[];
+ return <div className="min-h-screen bg-[#F5F3EF] pb-24">
+  <header className="bg-gradient-to-br from-[#102334] to-[#173c55] p-5 text-white"><div className="mx-auto max-w-4xl"><Link className="inline-flex items-center gap-1 text-sm text-white/75" to="/compte?tab=annonces"><ChevronLeft size={16}/> Mes annonces</Link><h1 className="mt-3 flex items-center gap-3 text-xl font-black"><Award className="shrink-0 text-[#D4AF37]" size={24}/> Qualité de mon activité vendeur</h1><p className="mt-2 text-sm text-white/80">Consultez les données disponibles de votre compte et les démarches pour améliorer vos services.</p></div></header>
+  <main className="mx-auto max-w-4xl space-y-3 p-4">
+   <section className="rounded-xl border bg-white p-4"><h2 className="flex items-center gap-2 font-bold"><Star size={20} className="text-[#967215]"/> Avis reçus sur mon compte</h2>{reviews.isLoading?<p role="status" className="mt-2 text-sm">Chargement…</p>:reviews.error?<p role="alert" className="mt-2 text-sm text-red-700">{reviews.error} <button className="underline" onClick={reviews.refetch}>Réessayer</button></p>:<div className="mt-3 grid grid-cols-2 gap-3"><div className="rounded-lg bg-slate-50 p-3"><p className="text-2xl font-black">{ownAccountReviews.length}</p><p className="text-xs text-slate-600">Avis du compte dans la liste reçue</p></div><div className="rounded-lg bg-slate-50 p-3"><p className="text-2xl font-black">{withoutResponse}</p><p className="text-xs text-slate-600">Sans réponse enregistrée</p></div></div>}<p className="mt-2 text-xs text-slate-600">Le registre renvoie jusqu’à 50 avis de vos cibles réunies. Ces nombres ne sont pas un score global de fiabilité.</p><Link className="mt-2 inline-block text-sm font-bold text-sky-800 underline" to="/pro/avis">Consulter et traiter les avis reçus</Link></section>
+   <section className="rounded-xl border bg-white p-4"><h2 className="flex items-center gap-2 font-bold"><MessageSquare size={20} className="text-[#967215]"/> Litiges de vente</h2>{disputes.isLoading?<p role="status" className="mt-2 text-sm">Chargement…</p>:disputes.error?<p role="alert" className="mt-2 text-sm text-red-700">{disputes.error} <button className="underline" onClick={disputes.refetch}>Réessayer</button></p>:<p className="mt-2 text-sm"><strong>{saleDisputes.length}</strong> dossier(s) de vente ouvert(s) par vous et enregistré(s) dans votre historique.</p>}<p className="mt-1 text-xs text-slate-600">Ce registre ne recense pas tous les litiges ouverts par des tiers, et ne justifie aucun taux de résolution.</p><Link className="mt-2 inline-block text-sm font-bold text-sky-800 underline" to="/compte?tab=litiges">Suivre mes litiges</Link></section>
+   <section className="rounded-xl border bg-white p-4"><h2 className="flex items-center gap-2 font-bold"><Clock size={20} className="text-[#967215]"/> Délais et suivi client</h2><p className="mt-2 text-sm text-slate-600">Consultez vos échanges et engagements. Aucun indicateur fiabilisé de respect des délais n’est calculé ici.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="rounded-lg border p-2 text-sm font-bold" to="/compte?tab=reservations">Réservations</Link><Link className="rounded-lg border p-2 text-sm font-bold" to="/messagerie">Messagerie</Link></div></section>
+   <section className="rounded-xl border bg-white p-4"><h2 className="flex items-center gap-2 font-bold"><FileText size={20} className="text-[#967215]"/> Documents et annonces</h2><p className="mt-2 text-sm text-slate-600">Vérifiez les pièces réellement déposées, leur statut et les exigences du pays concerné.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="rounded-lg border p-2 text-sm font-bold" to="/compte/validation">Vérification du compte</Link><Link className="rounded-lg border p-2 text-sm font-bold" to="/documents">Mes documents</Link><Link className="rounded-lg bg-[#102334] p-2 text-sm font-bold text-white" to="/vente/controle-qualite">Préparer une annonce</Link></div></section>
+   <section className="rounded-xl border border-amber-200 bg-amber-50 p-4"><h2 className="flex items-center gap-2 font-bold text-amber-950"><ShieldCheck size={20}/> Badges et évaluations officielles</h2><p className="mt-2 text-sm text-amber-900">Les badges et notations internes relèvent des procédures habilitées. Cet écran ne délivre aucun badge, ne confirme aucune certification et ne calcule aucun score inventé.</p><Link className="mt-2 inline-block text-sm font-bold text-amber-950 underline" to="/aide">Consulter l’assistance</Link></section>
+  </main>
+ </div>;
 }

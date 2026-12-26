@@ -77,7 +77,8 @@ export function lireRegistre(question: string): LectureRegistre {
   const aAuRevoir = AU_REVOIR.test(t);
   const aCompliment = COMPLIMENT.test(t);
   const aExcuse = EXCUSE.test(t);
-  const porteQuestion = MOTS_QUESTION.test(t) && !(court && (aMerci || aBonjour || aAuRevoir));
+  // Une demande courte accompagnée d’une salutation reste une demande réelle.
+  const porteQuestion = MOTS_QUESTION.test(t);
 
   let intention: Intention = "question";
   if (!porteQuestion) {

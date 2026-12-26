@@ -171,18 +171,21 @@ export default function OffresIA() {
     parAudience.set(audience, byTier);
   }
 
-  const [tab, setTab] = useState<string>(AUDIENCE_ORDER[0]);
+  const audienceDemandee=params.get("audience");
+  const [tab, setTab] = useState<string>(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?audienceDemandee:AUDIENCE_ORDER[0]);
   const [tabChoisiManuellement, setTabChoisiManuellement] = useState(false);
+  useEffect(()=>{if(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)){setTab(audienceDemandee);setTabChoisiManuellement(false);}},[audienceDemandee]);
 
   // Par défaut, ouvre la première catégorie qui a réellement des offres
   // actives plutôt qu'une catégorie vide (normal en début de déploiement,
   // le PDG activant les audiences une à une).
   useEffect(() => {
     if (tabChoisiManuellement || !catalog.data) return;
+    if(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)){setTab(audienceDemandee);return;}
     const premiereNonVide = AUDIENCE_ORDER.find((a) => (parAudience.get(a)?.size ?? 0) > 0);
     if (premiereNonVide) setTab(premiereNonVide);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog.data]);
+  }, [catalog.data,audienceDemandee]);
 
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [checkoutErr, setCheckoutErr] = useState<string | null>(null);
@@ -209,7 +212,7 @@ export default function OffresIA() {
   function lancerCheckout(code: string) {
     setCheckoutErr(null);
     if (!user) {
-      navigate(`/connexion?return=${encodeURIComponent("/ia/abonnements")}`);
+      navigate(`/connexion?return=${encodeURIComponent(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?"/ia/abonnements?audience="+audienceDemandee:"/ia/abonnements")}`);
       return;
     }
     setPendingCode(code);
@@ -219,7 +222,7 @@ export default function OffresIA() {
   function lancerEssai() {
     setEssaiErr(null);
     if (!user) {
-      navigate(`/connexion?return=${encodeURIComponent("/ia/abonnements")}`);
+      navigate(`/connexion?return=${encodeURIComponent(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?"/ia/abonnements?audience="+audienceDemandee:"/ia/abonnements")}`);
       return;
     }
     essai.mutate();

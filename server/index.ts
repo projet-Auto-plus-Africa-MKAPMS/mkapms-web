@@ -1,3 +1,4 @@
+import {installFrontendStatic} from "./frontend-static.js";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -382,15 +383,14 @@ app.get("/.well-known/assetlinks.json", (_req, res) => {
 if (isProd) {
   const clientDir = path.resolve(__dirname, "public");
   const indexPath = path.join(clientDir, "index.html");
-  app.use(express.static(clientDir, { index: false }));
-  // Fichiers déposés directement dans « public/ » à la racine du dépôt
-  // (vérifications Google, ads.txt…). Servis après le client compilé pour ne
-  // jamais masquer un asset de build.
-  app.use(express.static(path.resolve(process.cwd(), "public"), { index: false }));
+  // Fichiers du build puis fichiers publics de vérification, avant le fallback SPA.
+  installFrontendStatic(app,clientDir,path.resolve(process.cwd(),"public"));
   app.get("*", async (req, res) => {
     if (looksLikeProbePath(req.path)) {
       return res.status(404).type("text/plain").send("Not found");
     }
+    // Revalider le document d’entrée pour ne pas conserver un ancien graphe de chunks.
+    res.set("Cache-Control","no-cache, must-revalidate");
     try {
       const baseHtml = await readFile(indexPath, "utf8");
       const html = await injectAnnonceSeo(req, baseHtml);

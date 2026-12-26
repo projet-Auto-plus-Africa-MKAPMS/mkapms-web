@@ -62,11 +62,15 @@ jobs:
           node scripts/test-qualite-globale-browser.mjs
           node scripts/test-livraison-browser.mjs
           node scripts/test-assistant-public-browser.mjs
+          node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts
+          node scripts/test-univers-chunk-recovery-browser.mjs
+          node --import tsx server/__tests__/frontend-static.test.ts
           node scripts/test-historique-browser.mjs
           node scripts/test-investisseurs-portail-browser.mjs
           node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
           node scripts/test-home-actions-quality-browser.mjs
           node scripts/test-home-hero-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-mic-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-zone-browser.mjs
           node --import tsx --test shared/__tests__/home-proximity.test.ts
           node scripts/test-home-banner-lifecycle.mjs
@@ -90,6 +94,11 @@ jobs:
           node scripts/test-order-sale-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
+          ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs )
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-subscription-contact-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-metiers-browser.mjs
+          node --import tsx --test client/src/lib/iaMetiers.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-restoration-browser.mjs

@@ -31,6 +31,7 @@
  *    sans minuterie sur la surface PDG ; ses tours terminés restent enregistrés
  *    dans ce même fil de conversation.
  */
+import type { BrouillonMetier } from "../../../lib/iaMetiersDraft";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import "../workspace.css";
@@ -197,7 +198,9 @@ function causeVocale(erreur: unknown): CauseVocale {
   return { type: "autre", texte: "La session vocale n’a pas pu démarrer." };
 }
 
-export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction, dicteeServeur = false }: {
+export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction, dicteeServeur = false, brouillonMetier = null, onBrouillonMetierLu }: {
+  brouillonMetier?: BrouillonMetier | null;
+  onBrouillonMetierLu?: () => void;
   navigation?: ReactNode; active?: boolean; mode?: "chat" | "travail"; onActivate?: () => void; onChooseModule?: (key: string) => void; children?: ReactNode; searchQuery?: string;
   /** Compte autorisé à la transcription serveur (PDG) : la dictée enregistre tout le message puis l'écrit en une fois. */
   dicteeServeur?: boolean;
@@ -339,6 +342,21 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }, [question]);
   useMenuDansEcran(carteSaisie, menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
+  const brouillonMetierLu=useRef<string|null>(null);
+  useEffect(()=>{
+    if(!brouillonMetier||brouillonMetierLu.current===brouillonMetier.id)return;
+    brouillonMetierLu.current=brouillonMetier.id;
+    if(sessionIdRef.current!==null||questionRef.current.trim()){
+      setNotice("La conversation contient déjà une saisie. Le brouillon métier n’a pas remplacé votre texte.");
+      onBrouillonMetierLu?.();return;
+    }
+    questionRef.current=brouillonMetier.texte;
+    drafts.current.set("new",brouillonMetier.texte);
+    setQuestion(brouillonMetier.texte);
+    setNotice("Brouillon métier à relire. Aucun message envoyé, aucun crédit consommé.");
+    onBrouillonMetierLu?.();
+  },[brouillonMetier?.id]);
+
   function saveDraft() { drafts.current.set(String(sessionId ?? "new"), question); }
   const normalise = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 

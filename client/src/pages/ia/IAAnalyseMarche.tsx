@@ -1,18 +1,24 @@
+import { useState } from "react";
 import { TrendingUp } from "lucide-react";
-import OutilIntelligencePro from "../../components/OutilIntelligencePro";
-
-export default function IAAnalyseMarche() {
-  return (
-    <OutilIntelligencePro
-      titre="Analyse marché"
-      Icone={TrendingUp}
-      description="Posez vos questions sur les tendances, la demande ou le positionnement prix d'un véhicule ou d'une pièce — réponses générales, pas des données de marché garanties."
-      placeholder="Ex. : La demande est-elle forte pour les SUV diesel en ce moment ?"
-      suggestions={[
-        "Quelle est la demande pour les citadines électriques ?",
-        "Comment me positionner face à la concurrence locale ?",
-        "Quels arguments mettre en avant pour un véhicule d'occasion ?",
-      ]}
-    />
-  );
+import { useCurrency } from "../../lib/currency";
+import { WORLD_COUNTRIES,countryName } from "@shared/countries";
+import { CURRENCIES,COUNTRY_CURRENCY } from "@shared/currency";
+import { trpc } from "../../lib/trpc";
+import { getAnnonceUrl } from "../../lib/annonceUrl";
+import { AssistantMetierLayout,PasserAIA,LienMetier,champMetier,carteMetier } from "../../components/AssistantMetierLayout";
+import { comparablesExacts,type MarcheCritere } from "../../lib/iaMetiers";
+export default function IAAnalyseMarche(){
+ const courant=useCurrency(),[marque,setMarque]=useState(""),[modele,setModele]=useState(""),[pays,setPays]=useState(courant.country??""),[devise,setDevise]=useState(courant.currency||""),[ville,setVille]=useState(""),[criteres,setCriteres]=useState<MarcheCritere|null>(null);
+ const valid=marque.trim().length>0&&modele.trim().length>0&&!/[%_]/.test(marque+modele+ville)&&WORLD_COUNTRIES.some(c=>c.code===pays)&&/^[A-Z]{3}$/.test(devise);
+ const demande=trpc.annonces.list.useQuery({type:"vente",limit:50,pays:criteres?.pays,devise:criteres?.devise,marque:criteres?.marque,modele:criteres?.modele,ville:criteres?.ville,villeExacte:!!criteres?.ville},{enabled:!!criteres,retry:false,staleTime:0});
+ // Le moteur applique des filtres marque/modèle partiels. Le sous-échantillon
+ // ci-dessous retient uniquement les valeurs exactes, même pays et devise.
+ const lignes=criteres&&!demande.isError?comparablesExacts(demande.data?.items??[],criteres):[];
+ const format=(prix:string|number|null|undefined)=>prix!=null&&Number.isFinite(Number(prix))&&Number(prix)>0?Number(prix).toLocaleString("fr-FR")+" "+criteres?.devise:"Prix non renseigné";
+ return <AssistantMetierLayout titre="Observation du marché" icone={TrendingUp} description="Consultez les annonces de vente publiées sur MKA.P-MS selon un périmètre choisi. Il s’agit d’un échantillon de prix affichés, pas de prix de transactions ni de mesure de la demande réelle.">
+ <section className={carteMetier}><h2 className="font-bold">Choisir les comparables</h2><form className="mt-3 grid gap-3 md:grid-cols-2" onSubmit={e=>{e.preventDefault();if(valid){const c={marque:marque.trim(),modele:modele.trim(),pays,devise,ville:ville.trim()||undefined};if(JSON.stringify(c)===JSON.stringify(criteres))void demande.refetch();else setCriteres(c);}}}><label className="text-xs font-semibold">Marque<input className={champMetier} required maxLength={60} value={marque} onChange={e=>setMarque(e.target.value)} placeholder="Toyota"/></label><label className="text-xs font-semibold">Modèle exact<input className={champMetier} required maxLength={60} value={modele} onChange={e=>setModele(e.target.value)} placeholder="Yaris"/></label><label className="text-xs font-semibold">Pays<select aria-label="Pays" required className={champMetier} value={pays} onChange={e=>{setPays(e.target.value);setDevise(COUNTRY_CURRENCY[e.target.value]??"");}}><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label><label className="text-xs font-semibold">Devise affichée<input className={champMetier} list="devises-marche" value={devise} maxLength={3} onChange={e=>setDevise(e.target.value.toUpperCase())} placeholder="Code ISO, ex. GNF" required/><datalist id="devises-marche">{Object.keys(CURRENCIES).map(c=><option key={c} value={c}/>)}</datalist></label><label className="text-xs font-semibold">Ville exacte (facultatif)<input className={champMetier} maxLength={100} value={ville} onChange={e=>setVille(e.target.value)} placeholder="Conakry"/></label><button type="submit" disabled={!valid||demande.isFetching} className="self-end min-h-11 rounded-xl bg-[#163d61] px-4 text-sm font-bold text-white disabled:opacity-45">Rechercher les annonces</button></form><p className="mt-2 text-xs text-slate-600">Aucun élargissement automatique du pays ou de la ville. Les devises ne sont jamais mélangées.</p></section>
+ {criteres&&<section className={carteMetier}><h2 className="font-bold">Échantillon : {criteres.marque} {criteres.modele}</h2><p className="mt-1 text-xs text-slate-600">{countryName(criteres.pays)}{criteres.ville?" · "+criteres.ville:""} · {criteres.devise}</p>{demande.isFetching?<p role="status" className="mt-3 text-sm">Recherche des annonces…</p>:demande.isError?<p role="alert" className="mt-3 text-sm text-red-700">Impossible de vérifier les annonces. <button type="button" className="font-bold underline" onClick={()=>void demande.refetch()}>Réessayer</button></p>:demande.isSuccess?<><p className="mt-3 text-sm font-bold">{lignes.length} annonce{lignes.length!==1?"s":""} exacte{lignes.length!==1?"s":""} dans les {demande.data.items.length} premières annonces retournées (maximum 50).</p>{lignes.length===0?<p className="mt-2 text-sm text-slate-600">Aucun comparable exact dans cet échantillon. Ce n’est pas une preuve d’absence d’offre ou de demande sur le marché.</p>:<div className="mt-3 grid gap-2 md:grid-cols-2">{lignes.map(a=><LienMetier key={a.id} to={getAnnonceUrl(a.id,a.categorieAnnonce,a.vendeurType)}>{a.titre} · {format(a.prix)}</LienMetier>)}</div>}<p className="mt-3 text-xs text-slate-600">Les prix affichés ne sont pas des prix de vente conclus. Pas de moyenne, tendance, estimation ou garantie calculée à partir de cet échantillon.</p></>:null}</section>}
+ <div className="grid gap-2 md:grid-cols-2"><LienMetier to="/acheter/estimation">Ouvrir le moteur d’estimation</LienMetier><LienMetier to="/acheter">Parcourir les annonces</LienMetier></div>
+ {criteres&&demande.isSuccess&&<PasserAIA texte={`Aide-moi à interpréter un échantillon d’annonces de vente MKA.P-MS pour ${criteres.marque} ${criteres.modele}, pays ${countryName(criteres.pays)}, devise ${criteres.devise}. ${lignes.length} comparables exacts sur ${demande.data.items.length} annonces retournées. N'invente aucune tendance ou demande, distingue prix affichés et transactions conclues; ne prends aucune action.`}/>}
+ </AssistantMetierLayout>;
 }

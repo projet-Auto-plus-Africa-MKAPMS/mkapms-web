@@ -1,10 +1,13 @@
+import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
+import { usePublicProAccess } from "../lib/publicAssistantAccess";
+import PublicProAccess from "../components/PublicProAccess";
 /** Portail public AL-HUDHUD·M : découverte et recherche. Le seul fil
  * conversationnel est le mini-portail du Layout, partagé avec les autres pages. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowDownLeft, BriefcaseBusiness, Car, ChevronLeft, HeartPulse, House,
-  LogIn, MessageCircle, Send, Sparkles, Wrench,
+  ArrowDownLeft, BriefcaseBusiness, Car, ChevronLeft,
+  LogIn, MessageCircle, Send, Sparkles,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { EtatServiceIntelligence } from "../components/EtatServiceIntelligence";
@@ -18,26 +21,12 @@ const DOMAINES = {
     "Comment comparer une location et un achat ?",
     "Comment préparer une demande de devis pour mon garage ?",
   ] },
-  vie_quotidienne: { nom: "Vie quotidienne", icone: House, titre: "Faites avancer vos projets du quotidien", exemples: [
-    "Aidez-moi à rédiger un courrier clair et professionnel.",
-    "Comment organiser un déplacement et comparer les options ?",
-    "Aidez-moi à comprendre et traduire un texte.",
-  ] },
   professionnel: { nom: "Activité pro", icone: BriefcaseBusiness, titre: "Structurez et développez votre activité", exemples: [
     "Préparez une trame de devis détaillé pour un client.",
     "Comment comparer plusieurs fournisseurs selon mes critères ?",
     "Aidez-moi à structurer un plan de suivi des stocks.",
   ] },
-  sante: { nom: "Santé", icone: HeartPulse, titre: "Comprendre et préparer une consultation", exemples: [
-    "Comment préparer mes questions pour une consultation médicale ?",
-    "Comment comprendre le vocabulaire d’un compte rendu médical ?",
-    "Quels éléments noter avant d’échanger avec un médecin ?",
-  ] },
-  technique: { nom: "Technique & industrie", icone: Wrench, titre: "Comprendre les technologies et les méthodes", exemples: [
-    "Expliquez les principes d’une chaîne de production.",
-    "Comment organiser une démarche de contrôle qualité ?",
-    "Comment lire les différents éléments d’un schéma électrique ?",
-  ] },
+
 } satisfies Record<string, { nom: string; icone: typeof Car; titre: string; exemples: string[] }>;
 
 export default function AssistantIntelligences() {
@@ -52,22 +41,24 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
   const [domaine,setDomaine]=useState("automobile");
   const ouvert = usePanneauIntelligencesOuvert();
   const domaines=trpc.intelligences.domainesPublics.useQuery(undefined,{refetchOnWindowFocus:false});
-  const ouverts=domaines.data??[];
+  const ouverts=(domaines.data??[]).filter(d=>domainePublicAutorise(d.code));
+  const pro=usePublicProAccess();
   const choisi=ouverts.find(d=>d.code===domaine)??ouverts[0];
   const code=choisi?.code??domaine;
+  const proBloque=domainePublicPayant(code)&&!pro.access.disponible;
   const presentation=DOMAINES[code as keyof typeof DOMAINES];
   function ouvrir() {
-    if (!disponible) return;
+    if (!disponible||proBloque) return;
     if (question.trim() && choisi) proposerQuestionIntelligences(question.trim(),choisi.code,false);
     else ouvrirIntelligences();
   }
   function envoyer() {
     const texte=question.trim();
-    if(!disponible||!choisi||texte.length<2||texte.length>4000) return;
+    if(!disponible||!choisi||proBloque||texte.length<2||texte.length>4000) return;
     if (proposerQuestionIntelligences(texte,choisi.code,true)) setQuestion("");
   }
   return <div className="min-w-0 bg-gradient-to-br from-[#eef5fa] via-[#f9f8f2] to-[#e9f1fb] text-[#132c46]">
-    <MetaSEO title="AL-HUDHUD·M | Assistant automobile et professionnel" description="Préparez vos projets automobiles, professionnels et du quotidien avec l’assistant AL-HUDHUD·M de MKA.P-MS." url="https://www.mkapms.fr/intelligences"
+    <MetaSEO title="AL-HUDHUD·M | Assistant automobile et professionnel" description="Assistance automobile de MKA.P-MS et espace professionnel sur abonnement IA." url="https://www.mkapms.fr/intelligences"
       schema={{"@context":"https://schema.org","@type":"SoftwareApplication",name:"AL-HUDHUD·M",applicationCategory:"BusinessApplication",operatingSystem:"Web",provider:{"@type":"Organization",name:"MKA.P-MS"}}}/>
     <section className="mx-auto min-h-[calc(100dvh-140px)] max-w-4xl min-w-0 px-3 py-4 md:px-7 md:py-7">
       <nav className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold md:text-sm" aria-label="Assistant : navigation">
@@ -83,15 +74,15 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
         <div role="group" aria-label="Domaines à explorer" className="flex max-w-full gap-2 overflow-x-auto pb-2">
           {ouverts.map(d=>{
             const item=DOMAINES[d.code as keyof typeof DOMAINES],Icon=item?.icone??Sparkles;
-            return <button key={d.code} type="button" aria-label={`Explorer ${d.libelle}`} aria-pressed={d.code===code} onClick={()=>setDomaine(d.code)} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2.5 text-xs font-bold transition md:text-sm ${d.code===code?"border-[#143e63] bg-[#143e63] text-white shadow-sm":"border-[#d2dde5] bg-white/80 text-[#234765] hover:border-[#9bb4c9]"}`}><Icon size={16}/>{item?.nom??d.libelle}</button>;
+            return <button key={d.code} type="button" aria-label={`Explorer ${d.libelle}`} aria-pressed={d.code===code} onClick={()=>setDomaine(d.code)} className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-2.5 text-xs font-bold transition md:text-sm ${d.code===code?"border-[#143e63] bg-[#143e63] text-white shadow-sm":"border-[#d2dde5] bg-white/80 text-[#234765] hover:border-[#9bb4c9]"}`}><Icon size={16}/>{item?.nom??d.libelle}{domainePublicPayant(d.code)&&!pro.access.disponible?" · abonnement":""}</button>;
           })}
         </div>
         <details className="mt-1 text-xs leading-relaxed text-slate-600"><summary className="cursor-pointer font-semibold">Périmètre et limites de ce domaine</summary><p className="mt-2">{choisi.effet}</p><p className="mt-1 font-medium">{choisi.limite}</p></details>
-        {code==="sante"&&<p className="mt-2 text-xs font-medium leading-relaxed text-[#784b18]">{choisi.limite}</p>}
+
       </>}
-      <section className="mt-7" aria-labelledby="titre-exploration">
+      {proBloque?<div className="mt-5"><PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh}/></div>:<section className="mt-7" aria-labelledby="titre-exploration">
         <p className="text-xs font-bold uppercase tracking-wider text-[#875d1b]">Explorez · préparez · comprenez</p>
-        <h2 id="titre-exploration" className="mt-2 text-2xl font-black leading-tight md:text-3xl">{presentation?.titre??choisi?.libelle??"Comment pouvons-nous vous aider ?"}</h2>
+        <h2 id="titre-exploration" className="mt-2 text-2xl font-black leading-tight md:text-3xl">{presentation?.titre??choisi?.libelle??"Assistant automobile"}</h2>
         <p className="mt-2 text-sm leading-relaxed text-slate-600">Saisissez votre question : la discussion s’ouvre dans une fenêtre séparée, que vous pouvez réduire sans quitter cette page.</p>
         <div className="mt-4 rounded-2xl border border-[#c7d7e5] bg-white p-3 shadow-sm">
           <form onSubmit={e=>{e.preventDefault();envoyer();}} className="flex min-w-0 items-center gap-2">
@@ -104,10 +95,10 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
         {choisi&&presentation&&<div className="mt-5 grid gap-2 md:grid-cols-3">
           {presentation.exemples.map(e=><button type="button" key={e} onClick={()=>proposerQuestionIntelligences(e,choisi.code,false)} disabled={!disponible} className="flex min-w-0 items-center gap-2 rounded-2xl border border-[#d6e0e8] bg-white/90 p-3 text-left text-sm font-medium leading-snug text-[#1d4364] shadow-sm hover:border-[#9bb4c9] disabled:opacity-50"><span className="min-w-0 flex-1">{e}</span><ArrowDownLeft size={16} className="shrink-0 text-[#9b741e]"/></button>)}
         </div>}
-      </section>
+      </section>}
       <section className="mt-8 grid gap-3 pb-10 md:grid-cols-2" aria-label="Fonctionnement du mini-portail">
         <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Une discussion qui vous accompagne</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">Réduisez la fenêtre en bulle, déplacez-la sur le côté de votre choix et retrouvez le fil en cours pendant votre navigation sur les pages publiques de MKA.P-MS.</p></div>
-        <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Un espace public responsable</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Espace conversationnel public.":"Accessible gratuitement sans connexion, dans la limite du service."} Vos échanges sont conservés. Ne transmettez ni document personnel ni donnée bancaire. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p></div>
+        <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Un espace public responsable</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Espace conversationnel public.":"Accessible gratuitement sans connexion, dans la limite du service."} Les crédits IA peuvent être consommés selon votre offre et votre usage. Vos échanges sont conservés. Ne transmettez ni document personnel ni donnée bancaire. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p></div>
       </section>
     </section>
   </div>;

@@ -9,9 +9,9 @@ import {
   Truck, Zap, FileText, CreditCard, Phone, Settings, Eye, Navigation,
   Briefcase, Building2, Stethoscope, BadgeCheck, CarFront, Bus, HardHat,
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
-  BookOpen, Cog, Play, Pause, Bell, MessageSquare, Wallet, User,
+  BookOpen, Cog, Play, Bell, MessageSquare, Wallet, User,
   QrCode, RefreshCw, ThumbsUp,
-  SlidersHorizontal, ChevronUp, ShoppingBag
+  SlidersHorizontal, ChevronUp, ShoppingBag, X
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { SmartLink } from "../lib/redirect";
@@ -485,6 +485,9 @@ export default function Home() {
   /* Carrousel principal vidéo */
   const [heroVidIdx, setHeroVidIdx] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
+  const [heroLinkHovered, setHeroLinkHovered] = useState(false);
+  const [heroLinkFocused, setHeroLinkFocused] = useState(false);
+  const heroLinkEngaged = heroLinkHovered || heroLinkFocused;
   const [heroReducedMotion, setHeroReducedMotion] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [heroVisible, setHeroVisible] = useState(true);
   const [heroConnectionSlow, setHeroConnectionSlow] = useState(false);
@@ -516,12 +519,12 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
-    if (heroPaused || heroReducedMotion || heroLite || !heroVisible) return;
+    if (heroPaused || heroReducedMotion || heroLite || !heroVisible || heroLinkEngaged) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setHeroVidIdx(i => (i + 1) % HOME_HERO_VIDEOS.length);
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [heroPaused, heroReducedMotion, heroLite, heroVisible]);
+  }, [heroPaused, heroReducedMotion, heroLite, heroVisible, heroLinkEngaged]);
   useEffect(() => {
     const current = heroVideoRefs.current[heroVidIdx];
     if (current) { try { current.currentTime = 0; } catch {} }
@@ -630,6 +633,11 @@ export default function Home() {
   const zoneInitiale: HomeZone = {pays: choisiPays || comptePays, ville: (choisiPays || comptePays) === comptePays && comptePays ? (user?.city || "").trim() : ""};
   const [zoneManuelle,setZoneManuelle] = useState<HomeZone|null>(null);
   const zone = zoneManuelle ?? zoneInitiale;
+  const [zoneOuverte,setZoneOuverte]=useState(false);
+  const zoneBadgeRef=useRef<HTMLButtonElement>(null);
+  const zonePanelRef=useRef<HTMLDivElement>(null);
+  const zoneCloseRef=useRef<HTMLButtonElement>(null);
+  const [paysSaisi,setPaysSaisi]=useState(zone.pays);
   const [villeSaisie,setVilleSaisie] = useState(zone.ville);
   const [postalSaisi,setPostalSaisi]=useState(zone.codePostal||"");
   const [locating,setLocating]=useState(false);
@@ -646,16 +654,34 @@ export default function Home() {
       setZoneManuelle(prev => prev?.pays === choisiPays ? prev : null);
     }
   },[choisiPays]);
-  useEffect(()=>{setVilleSaisie(zone.ville);setPostalSaisi(zone.codePostal||"");},[zone.ville,zone.pays,zone.codePostal]);
+  useEffect(()=>{setPaysSaisi(zone.pays);setVilleSaisie(zone.ville);setPostalSaisi(zone.codePostal||"");},[zone.ville,zone.pays,zone.codePostal]);
+  function fermerZone(restaurerFocus=true) {
+    setZoneOuverte(false);
+    if(restaurerFocus) zoneBadgeRef.current?.focus({preventScroll:true});
+  }
+  useEffect(()=>{
+    if(!zoneOuverte)return;
+    zoneCloseRef.current?.focus({preventScroll:true});
+    function keyboard(e:KeyboardEvent){if(e.key==="Escape"){e.preventDefault();fermerZone();}}
+    function dehors(e:PointerEvent){if(e.target instanceof Node&&!zonePanelRef.current?.contains(e.target)&&!zoneBadgeRef.current?.contains(e.target))fermerZone(false);}
+    document.addEventListener("keydown",keyboard);
+    document.addEventListener("pointerdown",dehors);
+    return()=>{document.removeEventListener("keydown",keyboard);document.removeEventListener("pointerdown",dehors);};
+  },[zoneOuverte]);
+  function basculerZone() {
+    if(zoneOuverte){fermerZone();return;}
+    setPaysSaisi(zone.pays);setVilleSaisie(zone.ville);setPostalSaisi(zone.codePostal||"");
+    setZoneOuverte(true);
+  }
   function changerPays(pays:string) {
-    gpsRequest.current++;setLocating(false);setGpsMessage("");
-    setZoneManuelle({pays,ville:""});
-    setVilleSaisie("");setPostalSaisi("");
-    if (pays) setCountry(pays);
+    setPaysSaisi(pays);setVilleSaisie("");setPostalSaisi("");
   }
   function appliquerVille() {
     gpsRequest.current++;setLocating(false);setGpsMessage("");
-    if (zone.pays) setZoneManuelle({pays:zone.pays,ville:villeSaisie.trim(),codePostal:postalSaisi.trim()});
+    setZoneManuelle({pays:paysSaisi,ville:paysSaisi?villeSaisie.trim():"",codePostal:paysSaisi?postalSaisi.trim():""});
+    // Le choix mondial concerne cette recherche, sans imposer de changement de devise.
+    if(paysSaisi&&paysSaisi!==zone.pays)setCountry(paysSaisi);
+    fermerZone();
   }
   function elargirZone() {
     gpsRequest.current++;setLocating(false);setGpsMessage("");
@@ -770,7 +796,7 @@ export default function Home() {
   });
   const modelesDisponibles = sMarque ? getModelsForBrand(sMarque) : [];
 
-  const villesZone=trpc.annonces.facettes.useQuery({pays:zone.pays||undefined},{enabled:Boolean(zone.pays),staleTime:5*60*1000});
+  const villesZone=trpc.annonces.facettes.useQuery({pays:paysSaisi||undefined},{enabled:zoneOuverte&&Boolean(paysSaisi),staleTime:5*60*1000});
   const scope={pays:zone.pays||undefined,ville:zone.ville||undefined,villeExacte:Boolean(zone.ville),codePostal:zone.codePostal||undefined,proximite:zone.proximite,limit:10} as const;
   // Conserver les sources de mise en avant, leur éligibilité et le tri du
   // serveur, sans badges ni catégories commerciales dans l'accueil.
@@ -837,18 +863,17 @@ export default function Home() {
                 poster={v.src.replace(/\.mp4$/, ".jpg")}
                 muted playsInline loop preload={heroLite || heroReducedMotion ? "none" : i === heroVidIdx ? "auto" : "metadata"}
                 aria-hidden="true"
-                className="absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
                 style={{ opacity: i === heroVidIdx ? 1 : 0 }}
               />
             ))}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
             <div className="relative z-10 flex min-h-[220px] flex-col items-center justify-center px-5 py-7 text-center md:min-h-[340px] md:px-8 lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]">
               <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
               <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-[1.07] text-white">Achetez, vendez, louez, réparez</h1>
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>
-              <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/40 bg-black/45 px-4 py-2 text-xs font-bold text-white backdrop-blur-md md:text-sm" data-testid="home-hero-service">{HOME_HERO_VIDEOS[heroVidIdx].label}<ArrowRight size={15}/></Link>
+              <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
             </div>
-            {!heroReducedMotion && <button type="button" className="absolute bottom-2 right-2 z-20 grid h-11 w-11 place-items-center rounded-full bg-black/55 text-white" onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}} aria-label={heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"} title={heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"}>{heroPaused || heroLite ? <Play size={16}/> : <Pause size={16}/>}</button>}
           </section>
 
           {/* ═══════════════════════════════════════════════════════════════
@@ -882,6 +907,7 @@ export default function Home() {
                 </Link>
               ))}
             </div>
+            {!heroReducedMotion && <div className="mx-auto mt-1 flex max-w-2xl justify-end lg:max-w-none"><button type="button" data-testid="home-hero-motion-control" className="inline-flex min-h-11 items-center px-2 text-[11px] font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-[#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#926c18]" onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>{heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"}</button></div>}
           </section>
 
 
@@ -900,6 +926,9 @@ export default function Home() {
                 </Link>
                 <MicroVocal
                   titre="Dicter ma recherche — véhicules, pièces, services, aide"
+                  recherche
+                  rechercheManuelle="/recherche-universelle"
+                  taille={20}
                   onTexte={(texte, final) => {
                     if (final && texte.trim()) {
                       navigate(`/recherche-universelle?q=${encodeURIComponent(texte.trim())}`);
@@ -907,7 +936,36 @@ export default function Home() {
                   }}
                   className="shrink-0"
                 />
-                <BoutonIntelligences code="accueil_intelligences_ouvrir" />
+                <BoutonIntelligences code="accueil_intelligences_ouvrir" className="mka-home-assistant-launcher" />
+              </div>
+              <div className="mka-home-zone relative" data-testid="home-market-zone">
+                <button ref={zoneBadgeRef} type="button" onClick={basculerZone}
+                  aria-label={`Zone d’annonces : ${zoneName(zone)}`}
+                  aria-haspopup="dialog" aria-expanded={zoneOuverte}
+                  aria-controls={zoneOuverte?"mka-home-zone-panel":undefined}
+                  className="mka-home-zone-badge">
+                  <MapPin size={13} aria-hidden="true" className="shrink-0"/>
+                  <span className="truncate">{zoneName(zone)}</span>
+                  <ChevronDown size={13} aria-hidden="true" className={`shrink-0 transition-transform ${zoneOuverte?"rotate-180":""}`}/>
+                </button>
+                {zoneOuverte&&<div ref={zonePanelRef} id="mka-home-zone-panel" role="dialog" aria-labelledby="mka-home-zone-title" className="mka-home-zone-popover">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 id="mka-home-zone-title" className="text-sm font-bold text-slate-900">Destination des annonces</h2>
+                    <button ref={zoneCloseRef} type="button" onClick={()=>fermerZone()} aria-label="Fermer la zone d’annonces" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-slate-300 text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800"><X size={16}/></button>
+                  </div>
+                  <form className="mt-2 grid grid-cols-1 gap-2" onSubmit={e=>{e.preventDefault();appliquerVille();}}>
+                    <label className="text-xs font-semibold text-slate-700">Pays<select aria-label="Pays des annonces" value={paysSaisi} onChange={e=>changerPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+                    <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!paysSaisi} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Choisir ou saisir une ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
+                    <label className="text-xs font-semibold text-slate-700">Code postal / secteur (facultatif)<input aria-label="Code postal des annonces" disabled={!paysSaisi} value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Non obligatoire" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+                    <button type="submit" className="rounded-lg bg-[#172f3e] px-3 py-2.5 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">Afficher les annonces</button>
+                  </form>
+                  <div className="mt-3 border-t border-slate-200 pt-2">
+                    <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
+                    <p className="mt-1 text-[11px] leading-4 text-slate-600">Facultatif. La localisation automatique utilise uniquement une autorisation déjà accordée.</p>
+                    {gpsMessage && <p role="status" className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{gpsMessage}</p>}
+                    {zone.proximite && <button type="button" onClick={elargirZone} className="mt-2 text-xs font-bold underline text-slate-800">Revenir au filtre manuel</button>}
+                  </div>
+                </div>}
               </div>
             </div>
           </section>
@@ -949,6 +1007,7 @@ export default function Home() {
                   <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#D4AF37]/30 bg-white px-3 py-2">
                     <MicroVocal
                       titre="Dicter ma recherche de véhicule"
+                      recherche
                       onTexte={(texte, final) => {
                         setSLecture(texte);
                         if (final && texte.trim().length > 2) {
@@ -1155,21 +1214,6 @@ export default function Home() {
             </div>
           </section>
 
-          <section className="mka-home-zone px-4 py-3 bg-white border-t border-slate-200" data-testid="home-market-zone">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-start gap-2 min-w-0"><MapPin size={19} className="text-[#9A6E19] shrink-0 mt-0.5"/><div><h2 className="text-base font-bold text-[#111]">Votre zone d’annonces</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}{!zoneManuelle && zone.ville ? " · Profil renseigné" : ""}</p></div></div>
-              <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
-            </div>
-            <form className="grid grid-cols-1 md:grid-cols-[1fr_1fr_.7fr_auto] gap-2 items-end" onSubmit={e=>{e.preventDefault();appliquerVille();}}>
-              <label className="text-xs font-semibold text-slate-700">Pays des annonces<select aria-label="Pays des annonces" value={zone.pays} onChange={e=>changerPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
-              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!zone.pays} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Choisir ou saisir une ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
-              <label className="text-xs font-semibold text-slate-700">Code postal / secteur<input aria-label="Code postal des annonces" disabled={!zone.pays} value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Facultatif" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
-              <button type="submit" disabled={!zone.pays} className="rounded-lg bg-[#111827] px-3 py-2.5 text-sm font-bold text-white disabled:opacity-40">Afficher les annonces</button>
-            </form>
-            <p className="mt-2 text-[11px] leading-4 text-slate-600">Choisissez une destination ou utilisez votre position si vous le souhaitez. La localisation automatique utilise uniquement une autorisation déjà accordée.</p>
-            {gpsMessage && <p role="status" className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{gpsMessage}</p>}
-            {zone.proximite && <button type="button" onClick={elargirZone} className="mt-2 text-xs font-bold underline text-slate-800">Revenir au filtre manuel</button>}
-          </section>
           <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,10)} type="vente" testId="home-listings-sale" />
 
           <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" />

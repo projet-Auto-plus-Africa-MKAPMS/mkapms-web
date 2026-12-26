@@ -12,6 +12,7 @@ import MetaSEO from "../components/MetaSEO";
 import Breadcrumb from "../components/Breadcrumb";
 
 const eur = (amount: number) => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(amount);
+const contactOffer=(subject:string)=>"/aide?topic=paiement&motif=question&sujet="+encodeURIComponent(subject)+"#contact";
 const categoryNames:Partial<Record<PlanCategory,string>>={particulier:"Annonces particulières",pro_vente:"Vente professionnelle",vo:"Véhicules d’occasion",garage:"Garage+",location:"Location",vtc_taxi:"VTC / Taxi",pieces:"Pièces",encheres:"Enchères",autodata:"Données techniques",comptable_independant:"Cabinet indépendant"};
 export default function Abonnements() {
  const { user,token,isSessionLoading }=useAuth();
@@ -61,9 +62,10 @@ export default function Abonnements() {
  function loginFor(p?:Plan){navigate("/connexion?next="+encodeURIComponent(p?planHref(p.category,p.code):planHref(category)));}
  function begin(p:Plan){
   setError("");
+  // A request for an offer is a support form, not a financial checkout or account requirement.
+  if(p.priceEur===null)return navigate(contactOffer("Demande d’offre : "+p.label));
   if(!user)return loginFor(p);
   if(!authReady)return;
-  if(p.priceEur===null)return navigate("/contact?sujet="+encodeURIComponent(p.label));
   if(p.audience!=="particulier"&&!professional)return navigate("/pro/demarrer");
   const annonceId=p.audience==="particulier"?Number(listingId):undefined;
   if(p.audience==="particulier"&&!listings?.items.some(a=>a.id===annonceId)){setError("Sélectionnez une annonce publiée de votre compte.");return;}
@@ -101,12 +103,12 @@ export default function Abonnements() {
      <div className="mt-2 text-xl font-black text-[#12334d]">{p.priceEur===null?"Sur demande":price(p.priceEur)} <span className="text-xs font-normal text-slate-500">{p.recurring?"/ mois":p.durationDays?"/ "+p.durationDays+" jours":""}</span></div>
      <ul className="mt-3 space-y-1.5 text-sm text-slate-700">{(expanded===p.code?p.features:p.features.slice(0,2)).map((feature,i)=><li className="flex gap-2 leading-snug" key={i}><Check className="mt-0.5 shrink-0 text-emerald-700" size={14}/><span>{feature}</span></li>)}</ul>
      <button type="button" onClick={()=>details(p)} aria-expanded={expanded===p.code} className="mt-3 flex items-center justify-between gap-2 py-2 text-xs font-bold text-sky-800">{expanded===p.code?"Réduire les détails":"Voir tous les détails"} <ChevronDown size={16} className={expanded===p.code?"rotate-180":""}/></button>
-     <button type="button" data-testid={"subscribe-btn-"+p.code} onClick={()=>begin(p)} disabled={isSessionLoading||checkout.isPending||(!!user&&p.audience==="particulier"&&!listingId)} className="mt-auto rounded-xl bg-[#0f314c] text-white text-sm font-bold px-3 py-3 flex items-center justify-center gap-2 disabled:opacity-50">{checkout.isPending&&pendingCode===p.code?"Ouverture…":p.priceEur===null?"Demander une offre":!user?"Se connecter pour choisir":p.audience!=="particulier"&&!professional?"Accéder au parcours Pro":p.recurring?"Continuer vers le paiement":"Choisir pour cette annonce"}<ArrowRight size={15}/></button>
+     <button type="button" data-testid={"subscribe-btn-"+p.code} onClick={()=>begin(p)} disabled={p.priceEur!==null&&(isSessionLoading||checkout.isPending||(!!user&&p.audience==="particulier"&&!listingId))} className="mt-auto rounded-xl bg-[#0f314c] text-white text-sm font-bold px-3 py-3 flex items-center justify-center gap-2 disabled:opacity-50">{checkout.isPending&&pendingCode===p.code?"Ouverture…":p.priceEur===null?"Demander une offre":!user?"Se connecter pour choisir":p.audience!=="particulier"&&!professional?"Accéder au parcours Pro":p.recurring?"Continuer vers le paiement":"Choisir pour cette annonce"}<ArrowRight size={15}/></button>
     </article>)}</div></section>)}
     {category==="particulier"&&!search&&<section className="bg-white p-4 rounded-2xl border border-slate-200"><h3 className="font-bold">Photos supplémentaires</h3><p className="mt-1 text-sm text-slate-600">{FREE_PHOTOS} photos incluses gratuitement. Options à l'unité au dépôt d'annonce.</p><div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">{PHOTO_PACKS.map(p=><div key={p.code} className="p-3 rounded-xl bg-slate-100 text-sm"><p>{p.label}</p><strong>{price(p.priceEur)}</strong></div>)}</div><Link to="/vendre?depot=1" className="mt-3 inline-block underline text-sm font-bold text-sky-800">Déposer une annonce</Link></section>}
     {category==="publicite"&&!search&&<section className="bg-white border border-slate-200 rounded-xl p-4"><h3 className="font-bold">Emplacements publicitaires</h3><p className="text-sm text-slate-600 mt-1">Grille mensuelle de référence ; disponibilité et conditions à confirmer auprès de l’équipe, sans achat direct.</p><div className="grid gap-2 md:grid-cols-2 mt-3">{AD_PLACEMENTS.map(p=><div key={p.code} className="rounded-lg bg-slate-100 p-3 flex flex-wrap justify-between gap-2"><div><p className="font-semibold text-sm">{p.label}</p><p className="text-xs text-slate-600">{p.emplacement}</p></div><strong className="text-sm">{price(p.priceEur)}<span className="font-normal"> / mois</span></strong></div>)}</div><Link to="/demande-publicite" className="inline-flex items-center gap-2 mt-4 text-sm font-bold text-sky-800 underline">Demander une campagne spécifique <ArrowRight size={15}/></Link></section>}
    </section>
-   <section className="rounded-2xl bg-[#e6edf2] p-4 md:p-6 text-sm text-slate-700"><div className="flex items-center gap-2"><ShieldCheck size={18} className="text-sky-900"/><h2 className="font-bold text-slate-900">Conditions de souscription</h2></div><p className="mt-2">Tarifs contractuels affichés en euros. Les conversions locales sont indicatives. Les abonnements professionnels nécessitent une vérification des documents. La souscription et les modalités finales sont confirmées au paiement ; sélectionner une offre ne crée pas d’abonnement.</p><Link to="/contact?sujet=Conseil%20abonnement" className="inline-block mt-3 font-bold underline text-sky-800">Contacter l’équipe</Link></section>
+   <section className="rounded-2xl bg-[#e6edf2] p-4 md:p-6 text-sm text-slate-700"><div className="flex items-center gap-2"><ShieldCheck size={18} className="text-sky-900"/><h2 className="font-bold text-slate-900">Conditions de souscription</h2></div><p className="mt-2">Tarifs contractuels affichés en euros. Les conversions locales sont indicatives. Les abonnements professionnels nécessitent une vérification des documents. La souscription et les modalités finales sont confirmées au paiement ; sélectionner une offre ne crée pas d’abonnement.</p><Link to={contactOffer("Conseil abonnement")} className="inline-block mt-3 font-bold underline text-sky-800">Contacter l’équipe</Link></section>
   </main>
  </div>;
 }

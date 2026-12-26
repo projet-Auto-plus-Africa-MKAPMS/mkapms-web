@@ -1,13 +1,13 @@
 /**
  * MKA.P-MS AI — domaines d'assistance du côté public.
  *
- * L'assistant public ne se limite plus à l'automobile : il aide dans la vie
- * quotidienne et dans le travail, partout où la plateforme est ouverte. Chaque
- * domaine porte sa propre consigne, sa propre limite, et son propre interrupteur
+ * L’assistant public couvre automobile et plateforme; le travail professionnel
+ * exige un abonnement IA professionnel vérifié. Les autres domaines restent
+ * réservés à l’espace privé. Chaque domaine porte sa consigne, sa limite et son interrupteur
  * gouverné par le PDG : un domaine construit n'est pas un domaine ouvert.
  *
- * Le côté public est strictement commercial : aucun domaine religieux n'y est
- * proposé ni servi, quel que soit l'interrupteur. Deux domaines sont
+ * Le côté public ne propose ni vie quotidienne, ni santé, ni technique, ni religion,
+ * quel que soit l’interrupteur. Deux domaines sont
  * volontairement plus stricts que les autres :
  *  - `religion` : réservé à la direction (PDG). Aucune source inventée. Une
  *    réponse sans référence exacte (sourate et verset, recueil et numéro) doit
@@ -63,7 +63,7 @@ export const DOMAINES: DomaineSpec[] = [
       "Domaine : aide à la vie quotidienne. Sois concret et utile : rédaction, explication, traduction, calcul, organisation, apprentissage. Pour le juridique, le médical et le financier personnel, explique le cadre général puis renvoie vers un professionnel.",
     actifParDefaut: true,
     sourceObligatoire: false,
-    cotes: ["public", "direction"],
+    cotes: ["direction"],
   },
   {
     code: "professionnel",
@@ -115,7 +115,7 @@ export const DOMAINES: DomaineSpec[] = [
     ].join("\n"),
     actifParDefaut: true,
     sourceObligatoire: false,
-    cotes: ["public", "direction"],
+    cotes: ["direction"],
   },
   {
     code: "technique",
@@ -128,7 +128,7 @@ export const DOMAINES: DomaineSpec[] = [
       "Domaine : technique, électronique et industrie. Explique les principes, les architectures et les méthodes de mise au point. Rappelle qu'aucune conception n'est validée sans essais mesurés et homologation ; ne donne pas de valeur de réglage comme si elle était vérifiée.",
     actifParDefaut: false,
     sourceObligatoire: false,
-    cotes: ["public", "direction"],
+    cotes: ["direction"],
   },
 ];
 
