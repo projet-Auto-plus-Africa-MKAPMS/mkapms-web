@@ -75,7 +75,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-payment-register-browser.mjs
-          node --import tsx --test server/routers/__tests__/admin-payment-register-guard.test.ts server/accounting-internal/__tests__/journal-currency.test.ts
+          node --import tsx --test server/routers/__tests__/admin-payment-register-guard.test.ts server/accounting-internal/__tests__/journal-currency.test.ts server/support-os/__tests__/payment-chain-summary.test.ts
           QA_WEBKIT=1 node scripts/test-mobile-offline-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-home-standalone-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs

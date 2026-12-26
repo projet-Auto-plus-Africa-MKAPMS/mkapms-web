@@ -21,7 +21,8 @@ import { and, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { payments, supportTickets, users } from "../schema.js";
 import { paymentEvents, paymentTransactions } from "../payment-engine/schema.js";
-import { paymentChainAudit } from "../payment-engine/chain-audit.js";
+import { paymentChainAudit, type LinkState } from "../payment-engine/chain-audit.js";
+import {summarizePaymentChain,type PaymentChainSummary} from "./payment-chain-summary.js";
 import { smartAlerts } from "../smart-engine/schema.js";
 
 /** Domaines qu'un message client peut viser, avec leurs mots déclencheurs. */
@@ -39,6 +40,8 @@ export interface EtapeDossier {
   /** Ce qui a réellement été lu. Jamais une supposition. */
   constat: string;
   lu: boolean;
+  /** Optional evidence state; reading an audit is not proof of conformity. */
+  etat?:LinkState;
 }
 
 export interface Dossier {
@@ -100,6 +103,7 @@ async function construire(input: {
   const domaine = domainePour(input.texte);
   const etapes: EtapeDossier[] = [];
   const manques: string[] = [];
+  let paymentChain:PaymentChainSummary|undefined;
 
   // ── 1. Le compte ─────────────────────────────────────────────────────────
   let client: Dossier["client"] = null;
@@ -144,7 +148,7 @@ async function construire(input: {
       libelle: "Commande / panier",
       constat:
         transactions.length === 0
-          ? "Aucune transaction enregistrée pour ce compte : le client n'a jamais atteint l'écran de paiement, ou il utilise un autre compte."
+          ? "Aucune transaction du moteur interne observée pour ce compte dans la fenêtre consultée. Le parcours et la cause restent à vérifier."
           : `${transactions.length} transaction(s), dont ${enAttente.length} restée(s) sans conclusion. Dernière : ${transactions[0].reference} (${transactions[0].status}, ${transactions[0].amount} ${transactions[0].currency}).`,
       lu: true,
     });
@@ -191,7 +195,7 @@ async function construire(input: {
     etapes.push({
       etape: "erreur",
       libelle: "Erreur enregistrée",
-      constat: derniereErreur || "Transaction en échec sans aucun événement journalisé : l'échec n'a pas été raconté par le prestataire.",
+      constat: derniereErreur || "Transaction en échec sans événement journalisé : le motif n’est pas établi.",
       lu: !!derniereErreur,
     });
     if (!derniereErreur) manques.push("Le journal de la transaction en échec est vide : la cause côté prestataire n'est pas récupérable ici.");
@@ -199,7 +203,7 @@ async function construire(input: {
     etapes.push({
       etape: "erreur",
       libelle: "Erreur enregistrée",
-      constat: "Aucun échec de paiement enregistré pour ce compte : le blocage est probablement en amont du prestataire (bouton, produit, pays, connexion).",
+      constat: "Aucun échec de paiement observé dans les transactions consultées pour ce compte. La cause du blocage n’est pas établie.",
       lu: true,
     });
   }
@@ -207,23 +211,19 @@ async function construire(input: {
   // ── 5. Prestataire : état réel de la chaîne, pas une impression ─────────
   if (domaine.code === "paiement") {
     try {
-      const chaine = await paymentChainAudit();
-      const casses = chaine.links.filter((l) => l.state === "defaillant" || l.state === "non_verifiable");
+      const chaine=await paymentChainAudit();
+      paymentChain=summarizePaymentChain(chaine.links);
       etapes.push({
-        etape: "prestataire",
-        libelle: "Prestataire & chaîne de paiement",
-        constat:
-          casses.length === 0
-            ? "Toute la chaîne de paiement est conforme : le défaut est propre à ce client, pas général."
-            : `${casses.length} maillon(s) en défaut : ${casses.map((l) => `${l.label} — ${l.evidence}`).join(" · ")}`,
-        lu: true,
+        etape:"prestataire",libelle:"Prestataire & chaîne de paiement",
+        constat:paymentChain.constat,lu:true,etat:paymentChain.etat,
       });
+      manques.push(...paymentChain.manques);
     } catch (e) {
       etapes.push({
         etape: "prestataire",
         libelle: "Prestataire & chaîne de paiement",
-        constat: `Chaîne de paiement illisible : ${(e as Error).message}`,
-        lu: false,
+        constat: "Chaîne de paiement indisponible : vérification non établie.",
+        lu: false,etat:"non_verifiable",
       });
       manques.push("L'audit de la chaîne de paiement n'a pas pu être exécuté.");
     }
@@ -261,6 +261,7 @@ async function construire(input: {
     derniereErreur,
     alertes: alertes.length,
     transactions: transactions.length,
+    paymentChain,
   });
 
   return {
@@ -295,20 +296,21 @@ async function transactionsDe(userId: number) {
     .limit(20);
 }
 
-function conclure(x: {
+export function conclure(x: {
   domaine: string;
   aCompte: boolean;
   echecs: number;
   derniereErreur: string;
   alertes: number;
   transactions: number;
+  paymentChain?:PaymentChainSummary;
 }): { cause: string; solution: string; action: Dossier["actionProposee"] } {
   if (x.alertes > 0) {
     return {
-      cause: `Défaut déjà signalé sur ${x.domaine} : ce client subit une panne connue, ce n'est pas un cas isolé.`,
+      cause: x.domaine==="paiement"?"Une alerte de paiement est ouverte ; son lien avec ce dossier doit être vérifié.":`Défaut déjà signalé sur ${x.domaine} : ce client subit une panne connue, ce n'est pas un cas isolé.`,
       solution:
-        "Traiter l'alerte ouverte avant de répondre individuellement : la réponse au client dépend de la correction, sinon la même demande reviendra.",
-      action: { libelle: `Ouvrir l'alerte ${x.domaine} et lancer sa correction`, permission: "alertes.traiter", executee: false },
+        x.domaine==="paiement"?"Examiner l’alerte et vérifier sa correspondance avec le dossier avant de proposer une correction.":"Traiter l'alerte ouverte avant de répondre individuellement : la réponse au client dépend de la correction, sinon la même demande reviendra.",
+      action: { libelle: x.domaine==="paiement"?"Examiner l’alerte de paiement":`Ouvrir l'alerte ${x.domaine} et lancer sa correction`, permission: "alertes.traiter", executee: false },
     };
   }
   if (!x.aCompte) {
@@ -322,25 +324,31 @@ function conclure(x: {
     if (x.echecs > 0) {
       return {
         cause: x.derniereErreur
-          ? `Paiement refusé par le prestataire : ${x.derniereErreur.slice(0, 200)}`
-          : "Paiement en échec sans motif journalisé côté prestataire.",
+          ? `Transaction locale en échec : événement enregistré ${x.derniereErreur.slice(0, 200)}. Attribution au prestataire à confirmer.`
+          : "Transaction locale en échec, cause non établie.",
         solution:
           "Vérifier le motif exact du refus : un refus banque (fonds, plafond, 3-D Secure) se règle avec le client ; un refus technique se règle par une nouvelle tentative après correction, jamais en forçant la commande à « payée ».",
         action: { libelle: "Proposer une nouvelle tentative de paiement au client", permission: "paiement.relancer", executee: false },
       };
     }
+    if(x.paymentChain?.etat==="defaillant"){
+      return {
+        cause:"Un écart est constaté dans la chaîne de paiement ; son lien avec le dossier du client n’est pas établi.",
+        solution:"Examiner les maillons en défaut identifiés, puis comparer le parcours du client (pays, offre, référence et date) avant toute proposition de nouvelle tentative.",
+        action:{libelle:"Contrôler le produit tarifé et la règle du pays du client",permission:"paiement.regles.lire",executee:false},
+      };
+    }
     if (x.transactions === 0) {
       return {
-        cause: "Le client n'a jamais atteint le prestataire : aucune transaction n'a été créée. Le blocage est en amont (bouton, produit non tarifé, pays non ouvert, session expirée).",
-        solution:
-          "Reproduire son parcours avec son pays et son offre, puis contrôler la présence du produit tarifé et la règle du pays. Le paiement n'est pas en cause tant qu'aucune transaction n'existe.",
-        action: { libelle: "Contrôler le produit tarifé et la règle du pays du client", permission: "paiement.regles.lire", executee: false },
+        cause:"Cause non établie : aucune transaction du moteur interne n’a été observée dans la fenêtre consultée. Cela ne prouve pas que le client n’a jamais atteint le prestataire.",
+        solution:"Reproduire le parcours avec le pays, l’offre et la date, puis vérifier les éléments de paiement et les éventuels maillons non vérifiables.",
+        action:{libelle:"Contrôler le produit tarifé et la règle du pays du client",permission:"paiement.regles.lire",executee:false},
       };
     }
     return {
-      cause: "Aucun échec technique : les transactions du client se sont conclues normalement.",
-      solution: "Demander la date, le montant et l'écran exact, puis rapprocher de la transaction correspondante.",
-      action: null,
+      cause:"Cause non établie : aucun échec n’est observé parmi les transactions consultées. Leur conclusion et la disponibilité du prestataire ne sont pas prouvées par ce seul constat.",
+      solution:"Demander la date, le montant et l'écran exact, puis rapprocher de la transaction et vérifier les maillons partiels ou non vérifiables.",
+      action:null,
     };
   }
   return {
@@ -355,7 +363,7 @@ function reponse(nom: string, domaine: string, solution: string): string {
   return [
     bonjour,
     "",
-    `Nous avons repris votre dossier (${domaine.toLowerCase()}) et examiné votre parcours de bout en bout.`,
+    `Nous avons repris votre dossier (${domaine.toLowerCase()}) et examiné les éléments disponibles.`,
     "",
     solution,
     "",

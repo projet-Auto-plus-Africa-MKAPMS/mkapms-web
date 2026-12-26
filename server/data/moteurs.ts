@@ -23184,7 +23184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "support",
       "disputes"
     ],
-    "fichiersServeur": 3,
+    "fichiersServeur": 4,
     "dependancesDeclarees": [
       "audit",
       "core",
@@ -23239,7 +23239,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "payment": [
         "support-os/diagnostic.ts importe payment-engine/schema.ts",
-        "support-os/diagnostic.ts importe payment-engine/chain-audit.ts"
+        "support-os/diagnostic.ts importe payment-engine/chain-audit.ts",
+        "support-os/payment-chain-summary.ts importe payment-engine/chain-audit.ts"
       ],
       "smart": [
         "support-os/diagnostic.ts importe smart-engine/schema.ts",
