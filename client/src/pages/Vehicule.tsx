@@ -1,3 +1,4 @@
+import "./vehicle-sale-plaque.css";
 import { isBoostActive } from "@shared/boost";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { useEffect, useState, useRef } from "react";
@@ -700,15 +701,15 @@ export default function Vehicule({ univers }: { univers?: string }) {
         <div className="lg:min-w-0">
         {/* Carte prix montée au-dessus de la photo — même système Pro */}
         <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px] -mt-12 relative z-10 lg:mt-0 lg:px-0 lg:max-w-none">
-          <div className="rounded-2xl border-2 border-[#111] bg-white p-5 pb-6 text-center" style={{boxShadow: '0 0 18px rgba(212,175,55,0.35), 0 4px 20px rgba(0,0,0,0.12)'}}>
-            <h1 className="text-xl font-extrabold text-[#111] md:text-2xl">{v.titre}</h1>
+          <div className="mka-sale-plaque mka-sale-plaque--official" data-testid="sale-vehicle-plaque">
+            <h1 className="mka-sale-plaque__title">{v.titre}</h1>
             {v.motorisation && <p className="mt-1 text-sm text-slate-500">{v.marque} {v.modele} {v.motorisation}</p>}
             <p className="mt-0.5 text-xs text-slate-400">Réf. annonce : DEMO-{v.id}</p>
-            <p className="mt-2 text-2xl font-extrabold text-[#B8960C]">{formatPrice(Number(v.prix))}</p>
+            <p className="mka-sale-plaque__price">{formatPrice(Number(v.prix))}</p>
             <p className="text-xs text-slate-500">Prix TTC · Frais inclus</p>
             <p className="mt-1 text-xs text-slate-500">ou {Math.round(Number(v.prix) / 60)} €/mois</p>
             <div className="mt-2"><span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37] bg-[#FFFDF5] px-3 py-0.5 text-[10px] font-bold text-[#D4AF37]"><ShieldCheck size={10} /> MKA.P-MS Certifié</span></div>
-            <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 cursor-pointer hover:bg-slate-100 transition" onClick={() => window.open(`https://mkapms-carte-api-production.up.railway.app/?q=${encodeURIComponent(v.ville || "Belloy-en-France 95270")}&mode=car`, "_blank", "noopener,noreferrer")}>
+            <div className="mka-sale-plaque__location mt-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 cursor-pointer hover:bg-slate-100 transition" onClick={() => window.open(`https://mkapms-carte-api-production.up.railway.app/?q=${encodeURIComponent(v.ville || "Belloy-en-France 95270")}&mode=car`, "_blank", "noopener,noreferrer")}>
               <MapPin size={14} className="text-red-500" />
               <span className="text-xs font-medium text-slate-600">{v.ville || "Belloy-en-France"} · 95270</span>
             </div>
@@ -719,8 +720,8 @@ export default function Vehicule({ univers }: { univers?: string }) {
 
         {/* ORDINATEUR uniquement : Acheter + Message côte à côte, juste sous la cage d'infos (comme La Centrale). Mobile garde la barre fixe en bas. Boutons flottants Appel/WhatsApp inchangés. */}
         <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px] mt-4 hidden md:grid grid-cols-2 gap-3 lg:px-0 lg:max-w-none lg:mt-4">
-          <button className="flex h-14 items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-base font-bold text-white transition hover:bg-[#1f2626]" onClick={primaryAction}><ShoppingCart size={18} /> Acheter</button>
-          <button className="flex h-14 items-center justify-center gap-2 rounded-xl bg-[#111] text-base font-bold text-white transition hover:bg-[#333]" onClick={messageAction}><Mail size={18} /> Message</button>
+          <button className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-base font-bold text-white transition hover:bg-[#1f2626]" onClick={primaryAction}><ShoppingCart size={18} /> Acheter</button>
+          <button className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#111] text-base font-bold text-white transition hover:bg-[#333]" onClick={messageAction}><Mail size={18} /> Message</button>
         </div>
         </div>{/* fin colonne droite (desktop) */}
         </div>{/* fin disposition 2 colonnes (desktop) */}
@@ -1120,11 +1121,11 @@ export default function Vehicule({ univers }: { univers?: string }) {
         </div>
 
         {/* Barre fixe mobile MKA.P-MS — décollée, disparaît au scroll */}
-        <div className={`fixed inset-x-0 z-30 border-t-2 border-[#D4AF37]/30 bg-white p-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden transition-all duration-300 ${scrollHidden ? "translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} style={{ bottom: 'calc(52px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className={`fixed inset-x-0 z-30 border-t-2 border-[#D4AF37]/30 bg-white px-3 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden transition-all duration-300 ${scrollHidden ? "translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} style={{ bottom: 'calc(52px + env(safe-area-inset-bottom, 0px))' }}>
           <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px]">
             <div className="grid grid-cols-2 gap-3">
-              <button className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-sm font-bold text-white" onClick={primaryAction}><ShoppingCart size={16} /> Acheter</button>
-              <button className="flex h-[52px] items-center justify-center gap-2 rounded-xl bg-[#111] text-sm font-bold text-white" onClick={messageAction}><Mail size={16} /> Message</button>
+              <button className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-sm font-bold text-white" onClick={primaryAction}><ShoppingCart size={16} /> Acheter</button>
+              <button className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#111] text-sm font-bold text-white" onClick={messageAction}><Mail size={16} /> Message</button>
             </div>
           </div>
         </div>
@@ -1358,11 +1359,11 @@ export default function Vehicule({ univers }: { univers?: string }) {
         <div className="lg:min-w-0">
         {/* ===== CARTE INFO (overlap sur la photo, style Le Bon Coin) ===== */}
         <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px] -mt-12 relative z-10 lg:mt-0 lg:px-0 lg:max-w-none">
-          <div className="rounded-2xl border-2 border-[#111] bg-white p-5 pb-6" style={{boxShadow: '0 0 18px rgba(212,175,55,0.35), 0 4px 20px rgba(0,0,0,0.12)'}}>
-            <h1 className="text-center text-xl font-extrabold text-[#111] md:text-2xl">{v.titre}</h1>
+          <div className="mka-sale-plaque" data-testid="sale-vehicle-plaque">
+            <h1 className="mka-sale-plaque__title">{v.titre}</h1>
             <p className="text-center mt-1 text-xs text-slate-500">{v.ville || "Lyon"} · {v.annee || "2023"} · {v.kilometrage ? `${v.kilometrage.toLocaleString("fr-FR")} km` : ""} · {v.carburant || "Essence"}</p>
             <div className="mt-2 flex items-center justify-center gap-2 flex-wrap">
-              <span className="text-2xl font-extrabold text-[#111]">{formatPrice(Number(v.prix))}</span>
+              <span className="mka-sale-plaque__price">{formatPrice(Number(v.prix))}</span>
               {estimateQuery.data && Number(v.prix) > 0 && (() => {
                 const est = estimateQuery.data;
                 const prixNum = Number(v.prix);
@@ -1374,7 +1375,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
             <div className="mt-2 text-center"><span className="inline-flex items-center gap-1 rounded-full border border-green-600 bg-green-50 px-3 py-0.5 text-[10px] font-bold text-green-700"><ShieldCheck size={10} /> {isParticulier ? "Particulier vérifié" : "Pro vérifié"}</span></div>
 
             {/* VENDEUR PRO — carte maps premium petite + icône */}
-            <div className="mt-3 rounded-lg overflow-hidden border border-slate-200 cursor-pointer" onClick={() => window.open(`https://www.google.com/maps/search/${encodeURIComponent((v.vendeur?.nom || 'MKA Motors') + ' ' + (v.ville || 'Paris'))}`, '_blank')}>
+            <div className="mka-sale-plaque__map mt-3 rounded-lg overflow-hidden border border-slate-200 cursor-pointer" onClick={() => window.open(`https://www.google.com/maps/search/${encodeURIComponent((v.vendeur?.nom || 'MKA Motors') + ' ' + (v.ville || 'Paris'))}`, '_blank')}>
               <div className="w-full h-[50px] bg-gradient-to-r from-slate-100 to-slate-200 flex items-center justify-center">
                 <MapPin size={20} className="text-red-500" />
               </div>

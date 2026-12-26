@@ -51,12 +51,14 @@ const VERDICT_TON: Record<string, string> = {
   remplacable: "bg-emerald-50 text-emerald-700",
   fournisseur_unique: "bg-amber-50 text-amber-700",
   aucun_fournisseur: "bg-red-50 text-red-700",
+  couverture_partielle: "bg-amber-50 text-amber-700",
 };
 
 const VERDICT_LABEL: Record<string, string> = {
-  remplacable: "Remplaçable",
-  fournisseur_unique: "Fournisseur unique",
-  aucun_fournisseur: "Aucun fournisseur",
+  remplacable: "Alternatives recensées",
+  fournisseur_unique: "Raccordement unique",
+  couverture_partielle: "Couverture partielle",
+  aucun_fournisseur: "Non attesté",
 };
 
 const ETAT_TON: Record<string, string> = {
@@ -379,7 +381,7 @@ export default function CentreIA() {
               <p className="text-[11px] text-black/50">
                 Payer pour construire des capacités durables plutôt que refaire éternellement les
                 mêmes tâches — à condition de pouvoir changer d'acteur. Une capacité critique tenue
-                par un seul fournisseur est signalée, même si tout fonctionne aujourd'hui.
+                par un seul raccordement est signalée. Cette couverture du registre ne garantit pas la disponibilité actuelle des services.
               </p>
             </div>
             {(dependance.data?.capacites ?? []).map((c) => (
@@ -400,7 +402,7 @@ export default function CentreIA() {
                 <p className="mt-1 text-[11px] text-black/60">{c.detail}</p>
                 {c.configurables.length > 0 ? (
                   <p className="mt-1 text-[10px] text-black/40">
-                    Alternatives possibles, non branchées : {c.configurables.join(", ")}.
+                    Candidats hors couverture (accès, câblage, périmètre ou suspension) : {c.configurables.join(", ")}.
                   </p>
                 ) : null}
               </div>

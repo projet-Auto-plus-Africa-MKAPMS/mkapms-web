@@ -30,6 +30,7 @@ import { rsFailureLessons } from "../resilience/schema.js";
 import { smartActionTasks } from "../smart-engine/schema.js";
 import { logActivity } from "../smart-engine/services/activity-log.js";
 import { afCostEntries, afMemoryBackups, afProviders, afRoutes } from "./schema.js";
+import { assessDependency, type DependencyVerdict } from "./dependency-readiness.js";
 
 /** Point 84 — capacités externes dont MKA.P-MS ne doit dépendre d'aucun acteur unique. */
 export const CAPABILITIES: { code: string; label: string; critique: boolean }[] = [
@@ -193,7 +194,7 @@ export const PROVIDER_CATALOG: {
     code: "stripe",
     label: "Stripe",
     capability: "paiement",
-    envKeys: ["STRIPE_SECRET_KEY"],
+    envKeys: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
     dataResidency: null,
     confidentialityMax: "personnelle",
     unitCostCents: null,
@@ -228,12 +229,12 @@ export const PROVIDER_CATALOG: {
     code: "smtp_prive",
     label: "SMTP propre MKA.P-MS",
     capability: "email",
-    envKeys: ["SMTP_HOST", "SMTP_USER"],
+    envKeys: ["SMTP_USER", "SMTP_PASS"],
     dataResidency: "Infrastructure MKA.P-MS",
     confidentialityMax: "confidentielle",
     unitCostCents: null,
     unitLabel: "1000 e-mails",
-    switchingNote: "Alternative interne : supprime la dépendance à un routeur d'e-mails externe.",
+    switchingNote: "Transport SMTP par server/services/email.ts. SMTP_HOST, SMTP_PORT et SMTP_FROM sont optionnels (valeurs par défaut) ; compte et mot de passe requis. La configuration ne prouve pas la remise d’un e-mail.",
   },
   {
     code: "analytique_interne",
@@ -261,27 +262,27 @@ export const PROVIDER_CATALOG: {
   },
   {
     code: "voix_ecoute_serveur",
-    label: "Transcription serveur (parole vers texte)",
+    label: "Transcription serveur — OpenAI natif (parole vers texte)",
     capability: "voix_ecoute",
-    envKeys: ["SPEECH_TO_TEXT_API_KEY"],
-    dataResidency: null,
+    envKeys: ["OPENAI_API_KEY"],
+    dataResidency: "États-Unis",
     confidentialityMax: "interne",
     unitCostCents: null,
     unitLabel: "minute",
     switchingNote:
-      "Nécessaire pour dicter depuis les navigateurs sans Web Speech et pour les langues africaines mal reconnues côté appareil. Absent : aucune transcription serveur n'existe.",
+      "Adaptateurs natifs de transcription de fichiers et temps réel dans server/intelligences/provider.ts. Ils utilisent OPENAI_API_KEY ; la clé ne prouve ni permission de modèle, ni activation, ni résultat de transcription. Consulter les fonctions et la sonde IA. Aucun fournisseur autonome n’est ajouté au routeur.",
   },
   {
     code: "voix_parole_serveur",
-    label: "Synthèse vocale (texte vers parole)",
+    label: "Synthèse vocale serveur — OpenAI natif (texte vers parole)",
     capability: "voix_parole",
-    envKeys: ["TEXT_TO_SPEECH_API_KEY"],
-    dataResidency: null,
+    envKeys: ["OPENAI_API_KEY"],
+    dataResidency: "États-Unis",
     confidentialityMax: "publique",
     unitCostCents: null,
     unitLabel: "1000 caractères",
     switchingNote:
-      "Absent : l'assistant écrit mais ne parle pas. Indispensable pour les visiteurs qui lisent difficilement.",
+      "Adaptateurs natifs texte-vers-parole et aperçu de voix dans server/intelligences/provider.ts. Ils utilisent OPENAI_API_KEY ; la clé ne prouve ni permission de modèle, ni activation, ni lecture réussie. Consulter les fonctions et la sonde IA. Le navigateur conserve son repli ; aucun fournisseur autonome n’est ajouté au routeur.",
   },
   {
     code: "recherche_web_externe",
@@ -510,8 +511,8 @@ export interface CapabilityDependency {
   critique: boolean;
   disponibles: string[];
   configurables: string[];
-  /** remplacable | fournisseur_unique | aucun_fournisseur */
-  verdict: "remplacable" | "fournisseur_unique" | "aucun_fournisseur";
+  /** Couverture structurelle, pas une preuve de disponibilité du fournisseur. */
+  verdict: DependencyVerdict;
   detail: string;
 }
 
@@ -521,37 +522,12 @@ export async function dependencyReport(): Promise<{
   risqueEleve: number;
 }> {
   const states = await providerStates();
-  const capacites = CAPABILITIES.map((c) => {
-    const pour = states.filter((s) => s.capability === c.code);
-    const disponibles = pour.filter((s) => s.status === "actif" || s.status === "configure");
-    const configurables = pour.filter((s) => s.status === "non_configure");
-
-    let verdict: CapabilityDependency["verdict"];
-    let detail: string;
-    if (disponibles.length === 0) {
-      verdict = "aucun_fournisseur";
-      detail =
-        configurables.length > 0
-          ? `Aucun fournisseur branché. ${configurables.length} candidat(s) au catalogue, aucun accès fourni.`
-          : "Aucun fournisseur branché et aucun candidat au catalogue.";
-    } else if (disponibles.length === 1) {
-      verdict = "fournisseur_unique";
-      detail = `Dépendance à un seul fournisseur (${disponibles[0].label}). ${disponibles[0].switchingNote ?? ""}`.trim();
-    } else {
-      verdict = "remplacable";
-      detail = `${disponibles.length} fournisseurs interchangeables : un arrêt ou une hausse de prix n'immobilise pas la plateforme.`;
-    }
-
-    return {
-      capability: c.code,
-      label: c.label,
-      critique: c.critique,
-      disponibles: disponibles.map((s) => s.label),
-      configurables: configurables.map((s) => s.label),
-      verdict,
-      detail,
-    };
-  });
+  const capacites = CAPABILITIES.map((c) => ({
+    capability: c.code,
+    label: c.label,
+    critique: c.critique,
+    ...assessDependency(c.code, states),
+  }));
 
   return {
     capacites,

@@ -123,24 +123,61 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
       return b.left>=0&&b.top>=0&&b.right<=innerWidth&&b.bottom<=(nav.height>0?nav.top:innerHeight);
     });
     await page.setViewportSize(viewport);
+    // WebKit can acknowledge setViewportSize before its portrait layout and
+    // visual viewport have caught up. Wait for the actual CSS viewport and a
+    // painted layout, rather than computing a scroll target during rotation.
+    await page.waitForFunction(({width,height})=>Math.abs(innerWidth-width)<=1&&Math.abs(innerHeight-height)<=1,viewport);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     // Keyboard movement and a non-drag tap still retain ordinary behavior.
     await launch.focus(); const beforeKey=await launch.boundingBox();
     await launch.press("ArrowRight");const afterKey=await launch.boundingBox();
     assert(afterKey.x>beforeKey.x+10,"keyboard arrow moves the bubble");
     // Reserve fixed navigation and sticky search even at extreme positions.
-    await page.evaluate(()=>{const recherche=document.querySelector('[data-testid="home-intelligent-search"]');window.scrollTo(0,recherche.getBoundingClientRect().top+scrollY+180);});
-    await page.waitForFunction(()=>{
-      const recherche=document.querySelector('[data-testid="home-intelligent-search"]');
-      const headers=[...document.querySelectorAll(".mka-shared-header, .mka-home-desktop-header")].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0);
-      return headers.some(h=>Math.abs(h.bottom-recherche.getBoundingClientRect().top)<5);
-    });
-    for(let i=0;i<35;i++)await launch.press("ArrowUp");
-    await page.waitForFunction(()=>{
-      const b=document.querySelector('[data-testid="assistant-public-bulle"]').getBoundingClientRect();
-      const recherche=document.querySelector('[data-testid="home-intelligent-search"]').getBoundingClientRect();
-      const nav=document.querySelector('nav[aria-label="Navigation principale"]').getBoundingClientRect();
-      return b.top>=recherche.bottom&&b.bottom<=(nav.height>0?nav.top:innerHeight);
-    });
+    // Avoid focus-induced scrolling or a stale rect after rotation. Exercise
+    // the real sticky toolbar against two different sections below its normal
+    // flow position. This is stronger than accepting one coincidentally
+    // aligned position, and still fails if the toolbar is not genuinely sticky.
+    await launch.evaluate(el=>el.blur());
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:"auto"}));
+    await page.waitForFunction(()=>scrollY<=1);
+    async function waitPinned(){
+      try{
+        await page.waitForFunction(()=>{
+          const recherche=document.querySelector('[data-testid="home-intelligent-search"]');
+          if(!recherche||scrollY<=0||getComputedStyle(recherche).position!=="sticky")return false;
+          const headers=[...document.querySelectorAll(".mka-shared-header, .mka-home-desktop-header")].map(e=>e.getBoundingClientRect()).filter(r=>r.height>0);
+          return headers.some(h=>Math.abs(h.bottom-recherche.getBoundingClientRect().top)<5);
+        });
+      }catch(error){
+        const diagnostic=await page.evaluate(()=>{
+          const s=document.querySelector('[data-testid="home-intelligent-search"]'),r=s?.getBoundingClientRect(),css=s&&getComputedStyle(s);
+          return {scrollY,innerWidth,innerHeight,searchTop:r?.top,searchBottom:r?.bottom,position:css?.position,cssTop:css?.top,headers:[...document.querySelectorAll(".mka-shared-header,.mka-home-desktop-header")].map(e=>{const r=e.getBoundingClientRect();return {height:r.height,top:r.top,bottom:r.bottom};})};
+        });
+        throw new Error("Recherche non épinglée sous le header : "+JSON.stringify(diagnostic),{cause:error});
+      }
+    }
+    const catalogue=page.getByTestId("home-listings-sale");
+    async function reserveBubble(){
+      // Focus without asking the browser to scroll the fixed launcher back
+      // into view; real keyboard events still pass through its handler.
+      await launch.evaluate(el=>el.focus({preventScroll:true}));
+      for(let i=0;i<35;i++)await page.keyboard.press("ArrowUp");
+      await page.waitForFunction(()=>JSON.parse(localStorage.getItem("mkapms_assistant_public_position"))?.y===0);
+      await waitPinned();
+      await page.waitForFunction(()=>{
+        const b=document.querySelector('[data-testid="assistant-public-bulle"]').getBoundingClientRect();
+        const recherche=document.querySelector('[data-testid="home-intelligent-search"]').getBoundingClientRect();
+        const nav=document.querySelector('nav[aria-label="Navigation principale"]').getBoundingClientRect();
+        return b.top>=recherche.bottom&&b.bottom<=(nav.height>0?nav.top:innerHeight);
+      });
+      await launch.evaluate(el=>el.blur());
+    }
+    await catalogue.waitFor();await catalogue.evaluate(el=>el.scrollIntoView({block:"start",behavior:"auto"}));
+    await waitPinned();await reserveBubble();const firstScroll=await page.evaluate(()=>scrollY);
+    const univers=page.getByRole("heading",{name:"Nos univers",exact:true});
+    await univers.waitFor();await univers.evaluate(el=>el.scrollIntoView({block:"start",behavior:"auto"}));
+    await page.waitForFunction(first=>scrollY>first+30,firstScroll);
+    await waitPinned();await reserveBubble();
     await launch.click();await panel.waitFor();
     await panel.getByRole("button",{name:"Réinitialiser la position de la bulle"}).click();
     assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem("mkapms_assistant_public_position"))).x,1);

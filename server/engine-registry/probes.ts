@@ -88,7 +88,7 @@ export const ENGINE_PROBES: EngineProbe[] = [
   { engine: "transport", tables: ["locations", "location_calendar"] },
   { engine: "comptabilite", tables: ["factures", "invoices", "finance_transactions", "finance_documents"] },
   { engine: "importafrica", tables: ["vehicules", "countries"] },
-  { engine: "marketing", tables: ["visibility_publications", "visibility_channels"] },
+  { engine: "marketing", tables: ["visibility_publications", "visibility_channels", "newsletter_subscribers", "email_campaigns", "email_campaign_recipients", "newsletter_rate_limits"] },
   { engine: "cartegrise", tables: ["user_documents", "plate_lookups"] },
 
   // ── Univers marketplace ──
@@ -166,7 +166,7 @@ export const ENGINE_PROBES: EngineProbe[] = [
   },
   {
     engine: "intelligences",
-    tables: ["in_sessions", "in_messages", "in_usage", "in_actions"],
+    tables: ["in_sessions", "in_messages", "in_usage", "in_actions", "developer_consent_attempts", "developer_github_connections"],
   },
   {
     engine: "smart_audit",

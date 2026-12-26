@@ -280,6 +280,13 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   const codeSupprime=await lire("delivery_handover_codes","titulaire");
   assert.equal(codeSupprime.digest,null,"secret temporaire effacé du compte fermé");
   assert.ok(codeSupprime.revoked_at,"secret du compte fermé révoqué");
+  const remise=await lire("email_campaign_recipients","titulaire");
+  assert.ok(remise,"le résultat de remise reste sans identité");
+  assert.equal(remise.subscriber_id,null,"journal marketing détaché du compte supprimé");
+  assert.equal(await lire("newsletter_subscribers","titulaire"),null,"adresse et consentement supprimés");
+  assert.equal(Number((await lire("email_campaign_recipients","temoin")).subscriber_id),NUMERO.temoin,"autre consentement inchangé");
+  assert.equal(await lire("developer_consent_attempts","titulaire"),null,"demande OAuth effacée");
+  assert.equal(await lire("developer_github_connections","titulaire"),null,"jeton OAuth effacé");
 
   // L'adresse du titulaire ne doit plus exister nulle part, sauf la signature d'un contrat (preuve).
   const avecAdresse: string[] = [];
@@ -421,7 +428,25 @@ test("durées de conservation : sans réglage rien ne part, avec réglage seul l
     }
   }
 
-  assert.deepEqual(await appliquerConservation({ piecesJours: null, journauxJours: null }), { pieces: 0, journaux: 0 });
+  // Jetons marketing expirés et clés de quota : purge indépendante des réglages.
+  const keyOld="qa-newsletter-expired-rate",keyNew="qa-newsletter-live-rate";
+  await pool.query("DELETE FROM newsletter_rate_limits WHERE key IN ($1,$2)",[keyOld,keyNew]);
+  await pool.query("INSERT INTO newsletter_rate_limits(key,expires_at) VALUES ($1,$2),($3,$4)",[keyOld,ilYA(1),keyNew,ilYA(-1)]);
+  await nettoyerLigne("newsletter_subscribers","temoin");
+  await remplir("newsletter_subscribers","temoin", {active:true, consent_confirmed_at:ilYA(10), consent_version:"fixture-version", confirmation_hash:"expired-fixture",confirmation_expires_at:ilYA(1),pending_source:"fixture"});
+  try {
+    assert.deepEqual(await appliquerConservation({ piecesJours: null, journauxJours: null }), { pieces: 0, journaux: 0 });
+    assert.equal((await pool.query("SELECT key FROM newsletter_rate_limits WHERE key=$1",[keyOld])).rowCount,0);
+    assert.equal((await pool.query("SELECT key FROM newsletter_rate_limits WHERE key=$1",[keyNew])).rowCount,1);
+    const subscriber=await lire("newsletter_subscribers","temoin");
+    assert.ok(subscriber,"le consentement existant n'est pas effacé par le quota");
+    assert.equal(subscriber.active,true);
+    assert.equal(subscriber.consent_version,"fixture-version");
+    assert.equal(subscriber.confirmation_hash,null);
+    assert.equal(subscriber.confirmation_expires_at,null);
+    assert.equal(subscriber.pending_source,null);
+  } finally { await pool.query("DELETE FROM newsletter_rate_limits WHERE key IN ($1,$2)",[keyOld,keyNew]); }
+
   assert.ok(await lire("kyc_documents", "titulaire"));
 
   assert.equal((await appliquerConservation({ piecesJours: 30, journauxJours: 365 })).pieces, 1);

@@ -29,6 +29,9 @@ import { emailCompteSupprime, emailConfirmerSuppression, sendEmail } from "../se
 import { adRequests, type AdOrigine, type AdStatut } from "./schema.js";
 import { engagementsEnCours } from "./engagements.js";
 import { REGLES_ACTIVITE, REGLES_PERSONNE } from "./registre.js";
+import {developerGithubConnections} from "../connectors/developer-consent/schema.js";
+import {githubConfig,revokeGithub} from "../connectors/developer-consent/github.js";
+import {cleMaitre,dechiffrer} from "../intelligences/coffre.js";
 
 /** Inventaire de ce qui a réellement été fait, conservé avec la demande. */
 export interface EffetsSuppression {
@@ -39,6 +42,8 @@ export interface EffetsSuppression {
   abonnementsResilies: number;
   /** Faux si le prestataire de paiement a refusé : la direction doit le faire à la main. */
   moyensDePaiementEffaces: boolean;
+  /** null sans autorisation; false si révocation distante non confirmée (local toujours supprimé). */
+  connecteurGithubRevoque?: boolean|null;
 }
 
 /** Ce que le moteur utilise du prestataire de paiement (remplaçable dans les essais). */
@@ -144,6 +149,20 @@ export async function executerSuppression(
       sql`SELECT table_name AS nom FROM information_schema.tables WHERE table_schema = 'public'`,
     );
     const presentes = new Set(rows.map((r) => r.nom));
+    let connecteurGithubRevoque:boolean|null=null;
+    // The owner row is locked above; new grants take this same lock before
+    // persistence. Remote revocation is best effort, never blocks local purge.
+    if(presentes.has("developer_github_connections")){
+      const [grant]=await tx.select({token:developerGithubConnections.token,expiresAt:developerGithubConnections.expiresAt}).from(developerGithubConnections).where(eq(developerGithubConnections.ownerId,userId)).for("update");
+      if(grant){
+        connecteurGithubRevoque=false;
+        if(grant.expiresAt<=new Date())connecteurGithubRevoque=true;
+        else try{
+          const config=githubConfig(),key=cleMaitre();
+          if(config&&key)connecteurGithubRevoque=await revokeGithub(config,dechiffrer(key,userId,grant.token));
+        }catch{/* no secret or upstream error logged */}
+      }
+    }
     const detail: Record<string, number> = {};
     let lignesSupprimees = 0;
     let lignesAnonymisees = 0;
@@ -206,7 +225,7 @@ export async function executerSuppression(
       .set({ userId, email: adresseEffacee(userId), motif: "" })
       .where(or(eq(adRequests.userId, userId), sql`lower(${adRequests.email}) = lower(${compte.email})`));
 
-    return { lignesSupprimees, lignesAnonymisees, detail, abonnementsResilies: resilies };
+    return { lignesSupprimees, lignesAnonymisees, detail, abonnementsResilies: resilies,connecteurGithubRevoque };
   });
   if (!effets) return null;
 

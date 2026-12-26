@@ -20,6 +20,7 @@ import {
   timestamp,
   uuid,
   varchar,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // ===== ENUMS =====
@@ -853,10 +854,20 @@ export const newsletterSubscribers = pgTable("newsletter_subscribers", {
   langue: varchar("langue", { length: 8 }),
   source: varchar("source", { length: 64 }).notNull().default("footer"),
   active: boolean("active").notNull().default(true),
-  // Lien de désabonnement sans connexion requise. Généré à l'inscription ; pour les
-  // abonnés déjà présents avant cette colonne, généré au premier envoi de campagne
-  // (campaign-engine.ts) plutôt que par une migration de données séparée.
+  // Lien de désabonnement sans connexion requise. Généré à la confirmation
+  // explicite ; les anciens jetons restent valides, sans consentement supposé.
   unsubscribeToken: varchar("unsubscribe_token", { length: 64 }),
+  consentConfirmedAt: timestamp("consent_confirmed_at", { withTimezone: true }),
+  consentVersion: varchar("consent_version", { length: 64 }),
+  consentPurpose: varchar("consent_purpose", { length: 64 }),
+  audienceRole: varchar("audience_role", { length: 24 }),
+  suppressedAt: timestamp("suppressed_at", { withTimezone: true }),
+  confirmationHash: varchar("confirmation_hash", { length: 64 }),
+  confirmationExpiresAt: timestamp("confirmation_expires_at", { withTimezone: true }),
+  pendingCountry: varchar("pending_country", { length: 2 }),
+  pendingLanguage: varchar("pending_language", { length: 8 }),
+  pendingRole: varchar("pending_role", { length: 24 }),
+  pendingSource: varchar("pending_source", { length: 64 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -877,8 +888,30 @@ export const emailCampaigns = pgTable("email_campaigns", {
   totalRecipients: integer("total_recipients").notNull().default(0),
   totalSent: integer("total_sent").notNull().default(0),
   totalFailed: integer("total_failed").notNull().default(0),
+  totalSkipped: integer("total_skipped").notNull().default(0),
+  totalUncertain: integer("total_uncertain").notNull().default(0),
+  audienceHash: varchar("audience_hash", { length: 64 }),
+  audienceRole: varchar("audience_role", { length: 24 }),
+  langue: varchar("langue", { length: 8 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   sentAt: timestamp("sent_at"),
+});
+
+// Journal de campagne : aucun email brut ni corps du message par destinataire.
+export const emailCampaignRecipients = pgTable("email_campaign_recipients", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  campaignId: integer("campaign_id").notNull().references(() => emailCampaigns.id, { onDelete: "cascade" }),
+  subscriberId: bigint("subscriber_id", { mode: "number" }).references(() => newsletterSubscribers.id, { onDelete: "set null" }),
+  consentConfirmedAt: timestamp("consent_confirmed_at", { withTimezone: true }).notNull(),
+  status: varchar("status", { length: 16 }).notNull().default("pending"),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+}, t => ({ uniqueRecipient: uniqueIndex("email_campaign_recipient_unique").on(t.campaignId, t.subscriberId) }));
+
+export const newsletterRateLimits = pgTable("newsletter_rate_limits", {
+  key: varchar("key", { length: 64 }).primaryKey(),
+  n: integer("n").notNull().default(1),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
 // ===== TARIFS LIVRAISON =====
@@ -1384,3 +1417,5 @@ export * from "./vehicle-delivery/schema"; // Vehicle Delivery Engine — achemi
 export * from "./account-deletion/schema"; // Suppression de compte — demandes tracées (isolé)
 export * from "./media-authenticity/schema"; // Media Authenticity — provenance et réutilisation des médias et documents (isolé)
 export * from "./atelier-engine/schema"; // Moteur d'Atelier — validations, contrôle qualité, stock garage, reports de RDV (isolé)
+
+export * from "./connectors/developer-consent/schema.js";

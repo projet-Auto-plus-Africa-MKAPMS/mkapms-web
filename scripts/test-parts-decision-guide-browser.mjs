@@ -54,11 +54,23 @@ try{
   if(process.env.QA_SCREEN_DIR){
     for(let i=0;i<4;i++){const section=extra.nth(i);await section.evaluate(e=>e.scrollIntoView({block:"start"}));await section.screenshot({path:`${process.env.QA_SCREEN_DIR}/parts-${width}-section${i+6}.png`});}
   }
+  // The condition chips rerender immediately, before the asynchronous tRPC
+  // request necessarily reaches the fixture. Wait for recorded real catalogue
+  // arguments, not an arbitrary sleep or the visual state alone. A previously
+  // fetched neuf result is valid when the query engine serves its cache.
+  async function waitCatalogueCondition(condition){
+   const matched=()=>calls.some(([p,a])=>p==="pieces.catalog"&&a.condition===condition&&!a.brandsOnly);
+   const deadline=Date.now()+30000;
+   while(!matched()&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+   assert(matched(),`Expected pieces.catalog request for condition=${condition} at ${width}px`);
+  }
   await guide.getByRole("button",{name:"Voir les pièces d’occasion",exact:true}).click();
   await page.waitForFunction(()=>document.querySelector(".pc-results")?.textContent?.includes("Occasion"));
+  await waitCatalogueCondition("occasion");
   assert(calls.some(([p,a])=>p==="pieces.catalog"&&a.condition==="occasion"));
   await guide.getByRole("button",{name:"Voir les pièces neuves",exact:true}).click();
-  await page.waitForFunction(()=>!document.querySelector(".pc-results")?.textContent?.includes("Occasion"));
+  await page.waitForFunction(()=>{const results=document.querySelector(".pc-results");return !!results&&!results.textContent?.includes("Occasion");});
+  await waitCatalogueCondition("neuf");
   assert(calls.some(([p,a])=>p==="pieces.catalog"&&a.condition==="neuf"));
   await guide.getByRole("link",{name:"Ouvrir la demande de devis",exact:true}).click();
   await page.waitForURL(/\/garage\/demande-devis$/);await page.getByRole("heading",{name:"Demande de devis",exact:true}).waitFor();

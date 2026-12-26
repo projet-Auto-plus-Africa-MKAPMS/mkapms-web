@@ -69,6 +69,28 @@ async function choose(page,mobile,id){
  if(mobile)assert.equal(await page.locator("#admin-section-drawer").isVisible(),false);
 }
 async function verifyMenu(page,mobile,role,tab){
+ // The sidebar is mounted before useAdminSectionItems has collected the new
+ // scope's sections in its effect (and a MutationObserver/animation frame
+ // can update it again). Wait for the actual authorized DOM and the populated
+ // sidebar, including on mobile before opening the drawer. Do not compare
+ // fabricated or previous-tab entries; the strict ordered equality below
+ // still catches incorrect, duplicated or unauthorized anchors.
+ const expectedCount=role==="super_admin"?mapping.filter(x=>x.tab===tab).length:null;
+ try{
+  await page.waitForFunction(expected=>{
+   const content=document.querySelector("#admin-dashboard-content"),sidebar=document.querySelector(".admin-workspace-sidebar");
+   if(!content||!sidebar)return false;
+   const dom=content.querySelectorAll("[data-admin-section][id],[data-admin-menu-alias][id]");
+   const choices=sidebar.querySelectorAll('button[data-admin-section-choice]:not([data-admin-section-choice=""])');
+   return dom.length>0&&choices.length===dom.length&&(expected===null||dom.length===expected);
+  },expectedCount,{timeout:30000});
+ }catch(error){
+  const diagnostic=await page.evaluate(()=>({
+   mounted:[...document.querySelectorAll("#admin-dashboard-content [data-admin-section][id],#admin-dashboard-content [data-admin-menu-alias][id]")].map(e=>e.id),
+   menu:[...document.querySelectorAll(".admin-workspace-sidebar button[data-admin-section-choice]")].map(e=>e.dataset.adminSectionChoice).filter(Boolean)
+  }));
+  throw new Error(role+" "+tab+" menu did not finish collecting sections: "+JSON.stringify(diagnostic),{cause:error});
+ }
  const pane=await menu(page,mobile);
  const dom=await page.locator("#admin-dashboard-content [data-admin-section][id],#admin-dashboard-content [data-admin-menu-alias][id]").evaluateAll(es=>es.map(e=>e.id));
  const entries=await pane.locator("button[data-admin-section-choice]").evaluateAll(es=>es.map(e=>e.dataset.adminSectionChoice).filter(Boolean));

@@ -1,4 +1,5 @@
 import { router } from "./trpc.js";
+import {developerConsentRouter} from "./connectors/developer-consent/index.js";
 import { investmentRouter } from "./investment/router.js";
 import { authRouter } from "./routers/auth.js";
 import { annoncesRouter } from "./routers/annonces.js";
@@ -159,6 +160,7 @@ import { iaCommerceRouter } from "./ia-commerce/router.js";
 
 export const appRouter = router({
   auth: authRouter,
+  developerConsent: developerConsentRouter,
   annonces: annoncesRouter,
   garages: garagesRouter,
   devis: devisRouter,

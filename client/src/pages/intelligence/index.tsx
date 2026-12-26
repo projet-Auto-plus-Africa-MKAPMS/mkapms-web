@@ -162,7 +162,8 @@ export default function MKAPMSIntelligence() {
   const { user,token,isSessionLoading } = useAuth();
   const location=useLocation(),navigate=useNavigate();
   const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
-  const [module, setModule] = useState<CleModule>("conversation");
+  const [module, setModule] = useState<CleModule>(()=>new URLSearchParams(location.search).get("connecteurs")==="1"?"parametres":"conversation");
+  useEffect(()=>{if(new URLSearchParams(location.search).get("connecteurs")==="1"){setModule("parametres");setWorkMode(false)}},[location.search]);
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);

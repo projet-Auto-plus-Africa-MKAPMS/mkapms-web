@@ -4,68 +4,36 @@ import { TRPCError } from "@trpc/server";
 import { HOME_BANNER_KEYS, canActivateHomeBanner, homeBannerDraftSchema, homeBannerStateSchema } from "../services/home-banner-rules.js";
 import { router, publicProcedure, adminProcedure, pdgProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { qrCodes, referralCodes, banners, newsletterSubscribers, pubRequests } from "../schema.js";
-import { prepareCampaign, createCampaign, listCampaigns, confirmSend, unsubscribeByToken } from "../services/campaign-engine.js";
+import { qrCodes, referralCodes, banners, pubRequests } from "../schema.js";
+import { prepareCampaign, createCampaign, listCampaigns, confirmSend, refreshAudience, resumeCampaign } from "../services/campaign-engine.js";
+import { requestNewsletter, confirmNewsletter, unsubscribeByToken } from "../services/newsletter-consent.js";
+import { AUDIENCE_ROLES } from "../services/marketing-consent-policy.js";
+import { isKnownCountryCode } from "../partner-engine/world-countries.js";
+const segment=z.object({pays:z.string().length(2).refine(isKnownCountryCode).optional(),langue:z.string().regex(/^[a-z]{2,3}(?:-[a-zA-Z]{2,4})?$/).max(8).optional(),audienceRole:z.enum(AUDIENCE_ROLES).optional()});
 
 // Marketing / QR codes / parrainage / bannières (Plan Partie 2 §18).
 export const marketingRouter = router({
-  /**
-   * Inscription à la lettre d'information depuis le pied de page.
-   * Ré-inscrire une adresse déjà connue la réactive au lieu d'échouer.
-   */
+  // Demande de consentement explicite. Aucun ancien abonné n'est réactivé
+  // par un formulaire public; seul le lien personnel à usage unique confirme.
   subscribeNewsletter: publicProcedure
-    .input(
-      z.object({
-        email: z.string().email().max(190),
-        pays: z.string().length(2).optional(),
-        langue: z.string().max(8).optional(),
-        source: z.string().max(64).default("footer"),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      const email = input.email.trim().toLowerCase();
-      await db
-        .insert(newsletterSubscribers)
-        .values({ ...input, email })
-        .onConflictDoUpdate({
-          target: newsletterSubscribers.email,
-          set: { active: true, updatedAt: new Date() },
-        });
-      return { ok: true as const, email };
-    }),
-
-  // ── CAMPAGNES E-MAIL (lettre d'information) — réservé PDG ─────────────────
-  // La base d'abonnés consentants et l'envoi transactionnel existaient déjà
-  // séparément (voir server/services/campaign-engine.ts) ; rien ne les reliait.
-  // Jamais d'envoi en un seul geste : prepareAudience() compte sans envoyer,
-  // confirmSend() déclenche l'envoi réel après validation explicite.
-  campaignAudience: pdgProcedure
-    .input(z.object({ pays: z.string().length(2).optional() }).default({}))
-    .query(async ({ input }) => prepareCampaign(input.pays)),
-
-  campaignList: pdgProcedure.query(async () => listCampaigns()),
-
+    .input(segment.extend({email:z.string().email().max(190),source:z.string().max(64).default("footer"),consent:z.literal(true)}))
+    .mutation(({ctx,input})=>requestNewsletter(input,ctx.req.ip??"unknown")),
+  confirmNewsletter: publicProcedure.input(z.object({token:z.string().max(64)}))
+    .mutation(async ({input})=>({ok:await confirmNewsletter(input.token)})),
+  campaignAudience: pdgProcedure.input(segment.default({})).query(({input})=>prepareCampaign(input)),
+  campaignList: pdgProcedure.query(()=>listCampaigns()),
   campaignCreate: pdgProcedure
-    .input(
-      z.object({
-        subject: z.string().min(1).max(200),
-        message: z.string().min(1).max(20000),
-        pays: z.string().length(2).optional(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => createCampaign({ ...input, createdBy: ctx.user.uid })),
-
-  // Deuxième étape explicite, distincte de campaignCreate : rien n'est envoyé
-  // avant cet appel-ci, qui ne peut démarrer un envoi qu'une seule fois par
-  // campagne (transition draft→sending atomique, server/services/campaign-engine.ts).
+    .input(segment.extend({subject:z.string().trim().min(1).max(200).refine(v=>!/[\r\n]/.test(v)),message:z.string().trim().min(1).max(20000)}))
+    .mutation(({ctx,input})=>createCampaign({...input,createdBy:ctx.user.uid})),
+  campaignRefreshAudience: pdgProcedure.input(z.object({campaignId:z.number().int().positive()}))
+    .mutation(({input})=>refreshAudience(input.campaignId)),
   campaignConfirmSend: pdgProcedure
-    .input(z.object({ campaignId: z.number().int().positive() }))
-    .mutation(async ({ input }) => confirmSend(input.campaignId)),
-
-  // Désabonnement — public, sans connexion requise, un jeton propre à chaque abonné.
-  unsubscribe: publicProcedure
-    .input(z.object({ token: z.string().min(1) }))
-    .mutation(async ({ input }) => ({ ok: await unsubscribeByToken(input.token) })),
+    .input(z.object({campaignId:z.number().int().positive(),expectedAudienceHash:z.string().regex(/^[a-f0-9]{64}$/)}))
+    .mutation(({ctx,input})=>confirmSend(input.campaignId,input.expectedAudienceHash,ctx.user.uid)),
+  campaignResume: pdgProcedure.input(z.object({campaignId:z.number().int().positive()}))
+    .mutation(({ctx,input})=>resumeCampaign(input.campaignId,ctx.user.uid)),
+  unsubscribe: publicProcedure.input(z.object({token:z.string().max(64)}))
+    .mutation(async ({input})=>({ok:await unsubscribeByToken(input.token)})),
 
   banners: publicProcedure
     .input(z.object({ emplacement: z.string().optional() }).default({}))

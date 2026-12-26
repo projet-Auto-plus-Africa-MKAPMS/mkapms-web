@@ -1254,8 +1254,8 @@ export const intelligencesRouter = router({
 
   /** Constate l'état réel côté Railway — n'appelle jamais un déploiement. */
   verifierPublicationDeploiement: protectedProcedure
-    .input(z.object({ id: z.number().int().positive() }))
-    .mutation(({ input }) => verifierPublicationDeploiementSvc(input.id)),
+    .input(z.object({ id: z.number().int().positive(), deploymentId:z.string().max(64).optional() }))
+    .mutation(({ input,ctx }) => verifierPublicationDeploiementSvc({ ...input,actorId:ctx.user.uid,role:ctx.user.role })),
 
   /** Point 150 — plan de détachement des fournisseurs, étape par étape. */
   planAutonomie: pdgProcedure
