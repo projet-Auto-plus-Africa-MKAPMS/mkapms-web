@@ -5,7 +5,19 @@ import { useAuth } from "./auth";
 import { trpc } from "./trpc";
 
 const CURRENCY_KEY = "mkapms_currency";
+const COUNTRY_ORIGIN_KEY = "mkapms_country_origin";
 const COUNTRY_KEY = "mkapms_country"; // Partie B §5 : mémorisation du pays choisi.
+
+type CountryOrigin = "manual" | "automatic" | "unknown";
+function readCountryOrigin(): CountryOrigin {
+  try {
+    const provenance=localStorage.getItem(COUNTRY_ORIGIN_KEY);
+    if(provenance==="manual"||provenance==="automatic")return provenance;
+    const raw=localStorage.getItem("mkapms_country_selection");
+    const selection=raw?JSON.parse(raw):null;
+    return selection?.countryCode===localStorage.getItem(COUNTRY_KEY) && (selection.source==="manual" || selection.source==="automatic") ? selection.source : "unknown";
+  } catch {return "unknown";}
+}
 
 // Devine le pays à partir de la locale du navigateur (ex. "fr-FR" -> "FR").
 function guessCountryFromBrowser(): string | null {
@@ -17,8 +29,10 @@ function guessCountryFromBrowser(): string | null {
 interface CurrencyCtx {
   currency: string;
   country: string | null;
+  /** Pays explicitement sélectionné, distinct de la locale du navigateur. */
+  selectedCountry: string | null;
   setCurrency: (c: string) => void;
-  setCountry: (c: string) => void;
+  setCountry: (c: string, origin?: "manual"|"automatic") => void;
   format: (amountEur: number) => string;
   auto: boolean; // true si la devise suit automatiquement le pays
   live: boolean; // true si les taux proviennent du fournisseur en direct
@@ -27,6 +41,7 @@ interface CurrencyCtx {
 const Ctx = createContext<CurrencyCtx>({
   currency: "EUR",
   country: null,
+  selectedCountry: null,
   setCurrency: () => {},
   setCountry: () => {},
   format: (a) => formatPrice(a, "EUR"),
@@ -40,6 +55,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [manual, setManual] = useState<string | null>(() => localStorage.getItem(CURRENCY_KEY));
   const [country, setCountryState] = useState<string | null>(() => localStorage.getItem(COUNTRY_KEY));
+  const [origin,setOrigin]=useState<CountryOrigin>(readCountryOrigin);
 
   // Taux récupérés dynamiquement (router currency.rates), pivot EUR, cache serveur 1 h.
   const ratesQuery = trpc.currency.rates.useQuery(undefined, {
@@ -63,9 +79,11 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
     setManual(c);
     localStorage.setItem(CURRENCY_KEY, c);
   }
-  function setCountry(c: string) {
+  function setCountry(c: string, provenance: "manual"|"automatic" = "manual") {
     setCountryState(c);
+    setOrigin(provenance);
     localStorage.setItem(COUNTRY_KEY, c);
+    localStorage.setItem(COUNTRY_ORIGIN_KEY,provenance);
     // Un changement de pays remet la devise en mode automatique. L'utilisateur
     // peut toujours la surcharger ensuite avec le sélecteur de devise.
     setManual(null);
@@ -89,9 +107,9 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<CurrencyCtx>(
-    () => ({ currency, country: effectiveCountry, setCurrency, setCountry, format, auto: !manual, live }),
+    () => ({ currency, country: effectiveCountry, selectedCountry: origin==="manual" ? country : null, setCurrency, setCountry, format, auto: !manual, live }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currency, manual, effectiveCountry, liveRates, live],
+    [currency, manual, effectiveCountry, country, origin, liveRates, live],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

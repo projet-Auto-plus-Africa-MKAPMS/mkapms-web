@@ -1,3 +1,4 @@
+import { isBoostActive } from "@shared/boost";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BellPlus, Star, MapPin } from "lucide-react";
@@ -35,6 +36,7 @@ const ZONES = [
 ];
 
 const LIBELLE_CRITERE: Record<string, string> = {
+  villeExacte: "Ville exacte",
   marque: "Marque",
   modele: "Modèle",
   prixMin: "Prix min",
@@ -70,7 +72,7 @@ export default function Acheter() {
   const prixMax = params.get("prixMax") ? Number(params.get("prixMax")) : undefined;
   const { country } = useCurrency();
   // Filtrage par pays : ?pays= explicite prioritaire, sinon pays actif du visiteur.
-  const pays = params.get("pays") || country || undefined;
+  const pays = params.get("pays") === "monde" ? undefined : params.get("pays") || country || undefined;
 
   /**
    * Critères venus de la recherche d'accueil (dictée ou filtres). Ils sont
@@ -100,6 +102,7 @@ export default function Acheter() {
       etat: texte("etat"),
       couleur: texte("couleur"),
       codePostal: texte("codePostal"),
+      villeExacte: p.get("villeExacte")==="1" ? true : undefined,
       puissanceMax: nombre("puissanceMax"),
       kmMin: nombre("kmMin"),
       cylindreeMin: nombre("cylindreeMin"),
@@ -209,8 +212,8 @@ export default function Acheter() {
   // Séparer annonces par niveau : MKA.P-MS Officiel > Premium > Pro > Particulier
   const allItems = list.data?.items || [];
   const mkapmsItems = allItems.filter((v: any) => v.categorieAnnonce === "officielle");
-  const premiumItems = allItems.filter((v: any) => (v.boosted || v.selectionMka) && v.categorieAnnonce !== "officielle");
-  const proItems = allItems.filter((v: any) => v.categorieAnnonce === "professionnelle" && !v.boosted && !v.selectionMka);
+  const premiumItems = allItems.filter((v: any) => (isBoostActive(v) || v.selectionMka) && v.categorieAnnonce !== "officielle");
+  const proItems = allItems.filter((v: any) => v.categorieAnnonce === "professionnelle" && !isBoostActive(v) && !v.selectionMka);
   const particulierItems = allItems.filter((v: any) => !mkapmsItems.includes(v) && !premiumItems.includes(v) && !proItems.includes(v));
 
   return (

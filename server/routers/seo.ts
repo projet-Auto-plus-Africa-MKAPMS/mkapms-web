@@ -1,3 +1,4 @@
+import { boostActiveSql } from "../modules/boost-active.js";
 import { z } from "zod";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import {
@@ -220,7 +221,7 @@ export const seoRouter = router({
           .select()
           .from(annonces)
           .where(and(eq(annonces.status, "publiee"), clause))
-          .orderBy(desc(annonces.boosted), desc(annonces.publishedAt), desc(annonces.createdAt))
+          .orderBy(desc(boostActiveSql), desc(annonces.publishedAt), desc(annonces.createdAt))
           .limit(limit);
       };
 
@@ -268,7 +269,7 @@ export const seoRouter = router({
         .select()
         .from(annonces)
         .where(eq(annonces.status, "publiee"))
-        .orderBy(desc(annonces.boosted), desc(annonces.publishedAt), desc(annonces.createdAt))
+        .orderBy(desc(boostActiveSql), desc(annonces.publishedAt), desc(annonces.createdAt))
         .limit(limit);
       return {
         scope: "national" as const,

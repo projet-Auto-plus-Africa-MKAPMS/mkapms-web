@@ -2,6 +2,8 @@ import { statutAnnonceIA, preparerAnnonceIA, demandeAnnonceIA } from "../modules
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
+import { proximityInputSchema } from "@shared/home-proximity.js";
+import { distanceKmSql } from "../proximity-engine/distance.js";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, publicProcedure, protectedProcedure } from "../trpc.js";
@@ -11,7 +13,9 @@ import { getPlan } from "@shared/plans.js";
 import { logAction } from "../audit.js";
 import { makeReference } from "../reference.js";
 import { sendEmail, emailAnnoncePubliee, emailAnnonceModifiee, emailAnnonceSupprimee, emailAnnonceProlongee } from "../services/email.js";
-import { createPaymentCheckout } from "../payment-engine/checkout.js";
+import { abonnementsRouter } from "./abonnements.js";
+import { isBoostActive, legacyBoostPlan } from "@shared/boost.js";
+import { boostActiveSql } from "../modules/boost-active.js";
 // Smart Engine — hooks (fire-and-forget, jamais bloquants)
 import { logSearch } from "../smart-engine/services/search-analytics.js";
 import { recordView } from "../smart-engine/services/user-memory.js";
@@ -204,6 +208,7 @@ export const annoncesRouter = router({
         modele: z.string().optional(),
         ville: z.string().optional(),
         villeExacte: z.boolean().optional(),
+        proximite: proximityInputSchema.optional(),
         pays: z.string().optional(),
         devise: z.string().regex(/^[A-Z]{3}$/).optional(),
         segmentLocation: z.enum(["particulier", "professionnel", "vtc_taxi"]).optional(),
@@ -229,7 +234,7 @@ export const annoncesRouter = router({
           ? or(eq(annonces.segmentLocation,input.segmentLocation),and(isNull(annonces.segmentLocation),eq(annonces.categorieAnnonce,legacyCategory)))!
           : eq(annonces.segmentLocation,input.segmentLocation));
       }
-      if (input.boosted !== undefined) conds.push(eq(annonces.boosted, input.boosted));
+      if (input.boosted !== undefined) conds.push(input.boosted ? boostActiveSql : sql<boolean>`not ${boostActiveSql}`);
       if (input.selectionMka !== undefined) conds.push(eq(annonces.selectionMka, input.selectionMka));
       if (input.miseAvantAccueil !== undefined) conds.push(eq(annonces.miseAvantAccueil, input.miseAvantAccueil));
       if (input.prixMax !== undefined) conds.push(lte(annonces.prix, String(input.prixMax)));
@@ -312,6 +317,19 @@ export const annoncesRouter = router({
       if (input.pays) {
         conds.push(eq(annonces.pays, input.pays));
       }
+      if (input.proximite) {
+        // Rayon réel AVANT limite/tri commercial. Coordonnées arrondies
+        // comme dans pourLePublic : ne pas révéler la localisation exacte
+        // du vendeur à travers une recherche par rayon. Aucun repli national.
+        const position = {
+          latitude: Math.round(input.proximite.latitude * 100) / 100,
+          longitude: Math.round(input.proximite.longitude * 100) / 100,
+        };
+        const distance = distanceKmSql(sql`round(${annonces.latitude},2)`, sql`round(${annonces.longitude},2)`, position);
+        conds.push(isNotNull(annonces.latitude),isNotNull(annonces.longitude));
+        conds.push(sql`abs(${annonces.latitude}) <= 90 and abs(${annonces.longitude}) <= 180`);
+        conds.push(sql`${distance} <= ${input.proximite.radiusKm}`);
+      }
       if (input.q) {
         // Search OS : accents neutralisés et synonymes (« 4x4 » → « suv »…).
         // Chaque terme saisi doit être trouvé (lui ou un synonyme) dans un champ.
@@ -338,7 +356,7 @@ export const annoncesRouter = router({
           .select()
           .from(annonces)
           .where(where)
-          .orderBy(desc(annonces.boosted), desc(annonces.publishedAt), desc(annonces.createdAt))
+          .orderBy(desc(boostActiveSql), desc(annonces.publishedAt), desc(annonces.createdAt))
           .limit(input.limit)
           .offset(input.offset),
       );
@@ -493,6 +511,7 @@ export const annoncesRouter = router({
 
       return {
         ...(isOwner || isAdmin ? a : pourLePublic(a)),
+        boosted: isBoostActive(a),
         vehiculeSurCommandeLabel,
         vehiculeSurCommandeLocation: vehiculeSurCommandeDetails?.vehicleLocation ?? null,
         vehiculeSurCommandePrepDetails: vehiculeSurCommandeDetails?.deliveryPrepDetails ?? null,
@@ -865,11 +884,12 @@ export const annoncesRouter = router({
 
   // Mes annonces (espace compte)
   mine: protectedProcedure.query(async ({ ctx }) => {
-    return db
+    const rows = await db
       .select()
       .from(annonces)
       .where(eq(annonces.ownerId, ctx.user.uid))
       .orderBy(desc(annonces.createdAt));
+    return rows.map(a=>({...a,boosted:isBoostActive(a)}));
   }),
 
   // État du quota d'annonces (alerte préventive côté client, jamais de blocage)
@@ -1224,7 +1244,7 @@ export const annoncesRouter = router({
       for (const p of photos) {
         if (!photoMap.has(p.annonceId!)) photoMap.set(p.annonceId!, p.url);
       }
-      return rows.map((r) => ({ ...r, photoPrincipale: photoMap.get(r.id) ?? null }));
+      return rows.map((r) => ({ ...r, boosted: isBoostActive(r), photoPrincipale: photoMap.get(r.id) ?? null }));
     }),
 
   update: protectedProcedure
@@ -1535,48 +1555,16 @@ export const annoncesRouter = router({
       return { ok: true, expiresAt: newExpires };
     }),
 
-  // ── Mise en avant payante (boost) d'une annonce ──
-  // 4 options tarifées (barème indicatif Partie 3 §7) :
-  //   - boost_7j        : 9.90 €    (badge + top de recherche 7 jours)
-  //   - boost_30j       : 24.90 €   (badge + top de recherche 30 jours)
-  //   - mise_avant_home : 39.90 €   (mise en avant sur la page d'accueil)
-  //   - premium_30j     : 79.90 €   (top absolu, badge premium, priorité Intelligence)
+  // Legacy entry point: use the same published-listing, ownership, price,
+  // payment and webhook checks as the catalogue. Never start a second payment.
   boostAnnonce: protectedProcedure
     .input(z.object({
-      annonceId: z.number(),
+      annonceId: z.number().int().positive(),
       option: z.enum(["boost_7j", "boost_30j", "mise_avant_home", "premium_30j"]),
     }))
     .mutation(async ({ ctx, input }) => {
-      const [a] = await db.select().from(annonces).where(eq(annonces.id, input.annonceId)).limit(1);
-      if (!a) throw new TRPCError({ code: "NOT_FOUND", message: "Annonce introuvable" });
-      if (a.ownerId !== ctx.user.uid) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Annonce d'un autre utilisateur" });
-      }
-      const priceByOption: Record<string, number> = {
-        boost_7j: 9.9,
-        boost_30j: 24.9,
-        mise_avant_home: 39.9,
-        premium_30j: 79.9,
-      };
-      const labelByOption: Record<string, string> = {
-        boost_7j: "Boost 7 jours",
-        boost_30j: "Boost 30 jours",
-        mise_avant_home: "Mise en avant accueil",
-        premium_30j: "Premium 30 jours",
-      };
-      const montant = priceByOption[input.option];
-      const res = await createPaymentCheckout({
-        userId: ctx.user.uid,
-        kind: "annonce_boost",
-        paymentTypeSql: "vehicle_boost",
-        amount: montant,
-        currency: "EUR",
-        label: `${labelByOption[input.option]} — ${a.titre ?? `Annonce #${a.id}`}`,
-        metadata: { annonceId: a.id, boostOption: input.option },
-        successPath: `/vehicule/${a.id}?boost=1`,
-        cancelPath: `/vehicule/${a.id}?boost=0`,
-        vehicleId: a.id,
-      });
-      return res;
+      const planCode = legacyBoostPlan(input.option);
+      if (!planCode) throw new TRPCError({code:"BAD_REQUEST",message:"Cette option autonome n’est pas disponible dans le catalogue actuel. Consultez les offres de mise en avant avant tout paiement."});
+      return abonnementsRouter.createCaller(ctx).createCheckout({planCode,annonceId:input.annonceId});
     }),
 });

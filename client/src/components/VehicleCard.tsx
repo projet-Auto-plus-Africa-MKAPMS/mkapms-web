@@ -1,3 +1,4 @@
+import { isBoostActive } from "@shared/boost";
 import { Link } from "react-router-dom";
 import { MapPin, Gauge, Calendar, Fuel } from "lucide-react";
 import { useCurrency } from "../lib/currency";
@@ -20,6 +21,7 @@ export interface VehicleCardData {
   ville?: string | null;
   vendeurType?: string | null;
   boosted?: boolean | null;
+  boostedUntil?: Date | string | null;
   photoPrincipale?: string | null;
   tier?: string | null;
   status?: string | null;
@@ -39,7 +41,7 @@ export interface VehicleCardData {
 function getCardTier(v: VehicleCardData): "officiel" | "elite" | "premium" | "professionnel" | "particulier" {
   if ((v.id >= 8000 && v.id <= 8005) || v.categorieAnnonce === "officielle" || v.ownership === "plateforme") return "officiel";
   if (v.tier === "elite") return "elite";
-  if (v.boosted && v.vendeurType === "professionnel") return "premium";
+  if (isBoostActive(v) && v.vendeurType === "professionnel") return "premium";
   if (v.vendeurType === "professionnel" || v.vendeurType === "concession") return "professionnel";
   return "particulier";
 }
@@ -90,7 +92,7 @@ export default function VehicleCard({ v, compact = false, borderless = false }: 
     vendeurType: v.vendeurType,
     type: v.type,
     status: v.status,
-    boosted: v.boosted,
+    boosted: v.boosted, boostedUntil:v.boostedUntil,
     certified: v.certified,
     tier: v.tier,
     planCode: v.planCode,

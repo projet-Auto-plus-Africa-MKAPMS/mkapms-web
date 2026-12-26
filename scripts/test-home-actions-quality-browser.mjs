@@ -45,11 +45,11 @@ for(const [name,engine,viewport,mobile] of cases){
       await page.getByTestId("home-vehicle-search-actions").waitFor();
     }
     await openHome();
-    const recent=page.getByRole("heading",{name:"VÉHICULES RÉCENTS",exact:true}).locator("../..").getByRole("link",{name:"Voir tout"});
-    assert.equal(await recent.getAttribute("href"),"/acheter?resultats=1");
+    const recent=page.getByTestId("home-listings-sale").getByRole("link",{name:"Catalogue"});
+    assert.equal(await recent.getAttribute("href"),"/acheter?resultats=1&type=vente&pays=monde");
     const actions=page.getByTestId("home-vehicle-search-actions");
     await actions.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
-    const sizes=await actions.evaluate(e=>({group:e.getBoundingClientRect().width,buttons:[...e.querySelectorAll("button")].map(b=>{const r=b.getBoundingClientRect(),t=b.querySelector("span"),text=t.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,scroll:b.scrollWidth,client:b.clientWidth,textLeft:text.left,textRight:text.right,left:r.left,right:r.right};})}));
+    const sizes=await actions.evaluate(e=>({group:e.getBoundingClientRect().width,buttons:[...e.querySelectorAll("a")].map(b=>{const r=b.getBoundingClientRect(),t=b.querySelector("span"),text=t.getBoundingClientRect();return {width:r.width,height:r.height,top:r.top,scroll:b.scrollWidth,client:b.clientWidth,textLeft:text.left,textRight:text.right,left:r.left,right:r.right};})}));
     assert(sizes.group<=421,"actions trop larges "+JSON.stringify(sizes));
     assert.equal(sizes.buttons.length,2);
     for(const b of sizes.buttons){assert(b.height>=44&&b.height<=46,"hauteur non compacte/accessibilité "+JSON.stringify(b));assert(b.scroll<=b.client+1);assert(b.textLeft>=b.left&&b.textRight<=b.right,"texte rogné "+JSON.stringify(b));}
@@ -65,8 +65,14 @@ for(const [name,engine,viewport,mobile] of cases){
     await select("Budget max","15000");
     await search.getByPlaceholder("Ville",{exact:true}).fill("Kankan");
     await select("Pays","GN");
-    await search.getByPlaceholder("Code postal",{exact:true}).fill("12345");
-    await actions.getByRole("button",{name:"Rechercher",exact:true}).click();
+    const postcode=search.getByPlaceholder("Code postal",{exact:true});
+    await postcode.fill("12345");
+    // Real native navigation href reflects the current form before tapping.
+    const href=await actions.getByRole("link",{name:"Rechercher",exact:true}).getAttribute("href");
+    assert(href?.includes("codePostal=12345")&&href.includes("resultats=1"));
+    await postcode.press("Tab"); // equivalent to leaving the field/dismissing the keyboard
+    await actions.evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+    await actions.getByRole("link",{name:"Rechercher",exact:true}).click();
     await page.waitForURL(/acheter\?.*resultats=1/);
     const p=new URL(page.url()).searchParams;
     const expected={type:"location",categorie:"citadine",marque:"Peugeot",modele:"208",prixMax:"15000",ville:"Kankan",pays:"GN",codePostal:"12345",resultats:"1"};
@@ -76,7 +82,7 @@ for(const [name,engine,viewport,mobile] of cases){
     assert(queries.some(([m,a])=>m==="annonces.list"&&a.type==="location"&&a.marque==="Peugeot"&&a.modele==="208"&&a.pays==="GN"&&a.codePostal==="12345"&&a.ville==="Kankan"&&a.prixMax===15000));
 
     await openHome();
-    await actions.getByRole("button",{name:"Simuler / Estimer",exact:true}).click();
+    await actions.getByRole("link",{name:"Simuler / Estimer",exact:true}).click();
     await page.waitForURL(base+"/acheter/estimation");
     await page.getByText("Commencer mon estimation",{exact:true}).waitFor();
 

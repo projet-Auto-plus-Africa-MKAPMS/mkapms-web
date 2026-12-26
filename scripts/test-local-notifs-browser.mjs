@@ -114,8 +114,10 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.setViewportSize({width:1440,height:900});
   const bell=()=>page.getByRole("button",{name:"Notifications",exact:true}).filter({visible:true}).first();
   await bell().click();
-  await page.getByText("Message fixture compte un",{exact:true}).waitFor();
+  await page.getByTestId("notifications-bell-panel").getByText("Message fixture compte un",{exact:true}).waitFor();
   assert.equal(notifQueries.filter(q=>q.limit===15).at(-1).sessionUserId,1);
+  await page.getByRole("button",{name:"Fermer les notifications"}).click();
+  await page.getByTestId("notifications-bell-panel").waitFor({state:"detached"});
   // Déconnexion puis nouvelle connexion dans la même SPA — cache conservé
   // au niveau applicatif, mais aucune donnée du premier compte ne doit rester.
   await page.getByRole("button",{name:"Quitter",exact:true}).click();
@@ -128,7 +130,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   assert.equal(await page.getByText("Message fixture compte un",{exact:true}).count(),0);
   assert.equal(await page.getByText("Devis fixture compte un",{exact:true}).count(),0);
   await bell().click();
-  await page.getByText("Notification du deuxième compte",{exact:true}).nth(1).waitFor();
+  await page.getByTestId("notifications-bell-panel").getByText("Notification du deuxième compte",{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelectorAll("button").length>0);
   assert.equal(notifQueries.filter(q=>q.limit===15).at(-1).sessionUserId,2);
   assert.equal(await page.getByText("Message fixture compte un",{exact:true}).count(),0);

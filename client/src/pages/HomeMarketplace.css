@@ -128,3 +128,6 @@ html:has(.mka-marketplace-home) { scroll-padding-top: 148px; scroll-padding-bott
 
 /* La notice précède Home dans Layout, alors que le spacer 117px appartient à Home. Sur ordinateur, la déplacer visuellement dans ce spacer préserve la hauteur, évite le header fixe et garde les boutons accessibles. */
 @media (min-width: 1024px) { body:has(.mka-marketplace-home) [data-audience-entry="initial"] { position: relative; top: 117px; z-index: 20; } }
+
+/* iOS Safari ne doit pas zoomer/repositionner le formulaire au focus d'une saisie. */
+@media (max-width: 767px) { .mka-home-vehicle-search input:not([type=checkbox]):not([type=radio]), .mka-home-zone input:not([type=checkbox]):not([type=radio]) { font-size: 16px; } }

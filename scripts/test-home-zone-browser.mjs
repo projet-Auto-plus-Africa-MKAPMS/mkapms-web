@@ -1,0 +1,115 @@
+/** Local mocked tRPC; no real user data, paid rank changes, or transactions. */
+import assert from "node:assert/strict";
+const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
+const base=process.env.QA_BASE_URL||"http://127.0.0.1:5196";
+assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
+const rows=[
+ {id:100,titre:"Fixture Conakry officiel",categorieAnnonce:"officielle",vendeurType:"professionnel",pays:"GN",ville:"Conakry",codePostal:"101",latitude:"9.54",longitude:"-13.68",type:"vente",famille:"auto",prix:7500},
+ {id:101,titre:"Fixture Conakry prioritaire",boosted:true,categorieAnnonce:"professionnelle",pays:"GN",ville:"Conakry",codePostal:"101",latitude:"9.55",longitude:"-13.67",type:"vente",famille:"auto",prix:8000},
+ {id:102,titre:"Fixture Conakry sélection",selectionMka:true,categorieAnnonce:"particulier",pays:"GN",ville:"Conakry",codePostal:"102",type:"vente",famille:"auto",prix:9000},
+ {id:103,titre:"Fixture Kankan",categorieAnnonce:"particulier",pays:"GN",ville:"Kankan",codePostal:"201",latitude:"10.38",longitude:"-9.31",type:"vente",famille:"auto",prix:2500},
+ {id:104,titre:"Fixture Paris",categorieAnnonce:"particulier",pays:"FR",ville:"Paris",codePostal:"75001",latitude:"48.85",longitude:"2.35",type:"vente",famille:"auto",prix:5000},
+ {id:105,titre:"Fixture location Conakry",categorieAnnonce:"professionnelle",pays:"GN",ville:"Conakry",codePostal:"101",latitude:"9.54",longitude:"-13.65",type:"location",famille:"auto",prixJour:35},
+ {id:106,titre:"Fixture moto Conakry",categorieAnnonce:"particulier",pays:"GN",ville:"Conakry",codePostal:"101",latitude:"9.52",longitude:"-13.66",type:"vente",famille:"moto",prix:350},
+];
+let browser;
+const queries=[];
+async function launch(){return chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});}
+async function setup(width, profile=null, chosen=null, geo="prompt", origin="manual") {
+ const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR"});
+ await ctx.addInitScript(({profile,chosen,geo,origin})=>{
+   if(profile)localStorage.setItem("mkapms_token","fixture-token");if(chosen){localStorage.setItem("mkapms_country",chosen);localStorage.setItem("mkapms_country_origin",origin)}
+   let calls=0;Object.defineProperty(window,"fixtureGeoCalls",{get:()=>calls});
+   Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:geo})}});
+   Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(ok,fail)=>{calls++;if(geo==="denied")fail({code:1});else ok({coords:{latitude:9.53721,longitude:-13.67729,accuracy:40}});}}});
+ }, {profile,chosen,geo,origin});
+ const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
+ await p.route("**/api/trpc/**",async route=>{
+  const u=new URL(route.request().url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+  const results=ns.map((m,i)=>{
+   const a=inputs[i]?.json??inputs.json??{};queries.push([m,a]);let json;
+   if(m==="auth.me")json=profile;
+   else if(m==="currency.rates")json={rates:{EUR:1,GNF:10000},live:false};
+   else if(m==="resilience.acces")json={open:true};
+   else if(m==="annonces.list") {
+     // Intentionally append a foreign and another town result: the homepage
+     // must fail closed even if an old response or malformed data is received.
+     const items=rows.filter(r=>(!a.pays||r.pays===a.pays)&&(!a.ville||r.ville===a.ville)&&(!a.codePostal||(r.codePostal||"").startsWith(a.codePostal))&&(!a.type||r.type===a.type)&&(!a.famille||r.famille===a.famille)&&(!a.categorieAnnonce||r.categorieAnnonce===a.categorieAnnonce)&&(!a.boosted||r.boosted)&&(!a.selectionMka||r.selectionMka));
+     json={items:a.proximite?[...items,rows[2],rows[3],rows[4]]:a.pays==="GN"&&a.ville==="Conakry"&&!a.codePostal?[...items,rows[3],rows[4]]:items,total:items.length};
+   }
+   else if(m==="annonces.facettes")json={pays:[{valeur:"GN",n:6},{valeur:"FR",n:1}],villes:[{valeur:"Conakry",n:5},{valeur:"Kankan",n:1}],couleurs:[],marques:[],categories:[]};
+   else if(m==="meta.legal")json=null;
+   else return {error:{json:{message:"fixture unavailable",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:m}}}};
+   return {result:{data:{json}}};
+  });
+  await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?results:results[0])});
+ });
+ await p.goto(base,{waitUntil:"domcontentloaded"});
+ await p.getByTestId("home-market-zone").waitFor({timeout:90000});
+ return {ctx,p,errors};
+}
+try{
+ for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
+  browser=await launch();
+  const {ctx,p,errors}=await setup(width);
+  const scope=p.getByTestId("home-market-zone");
+  await p.locator('[data-home-annonce="104"]').waitFor(); // world explicitly shown on guest, not guessed FR
+  assert.equal(await scope.getByLabel("Pays des annonces").inputValue(),"");
+  assert.equal(await p.evaluate(()=>window.fixtureGeoCalls),0);
+  assert.equal(await p.locator("[data-home-annonce]").count(),7);
+  assert.equal(await p.locator("[data-home-annonce='100']").getAttribute("href"),"/acheter/mkapms-officiel/vehicule/100");
+  assert.equal(await p.locator("[data-home-annonce='101']").getAttribute("href"),"/acheter/professionnel/vehicule/101");
+  assert.equal(await p.locator("[data-home-annonce='105']").getAttribute("href"),"/louer/pro/vehicule/105");
+  assert(!/STOCK OFFICIEL|ANNONCES BOOSTÉES|ANNONCES PREMIUM|DEMO \/ TEST/i.test(await p.locator(".mka-marketplace-home").innerText()));
+  assert(queries.some(([m,a])=>m==="annonces.list"&&a.boosted===true&&!a.pays));
+  await scope.getByLabel("Pays des annonces").selectOption("GN");
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===6);
+  await scope.getByLabel("Ville des annonces").fill("Conakry");await scope.getByRole("button",{name:"Afficher les annonces"}).click();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===5);
+  assert.equal(await p.locator('[data-home-annonce="104"], [data-home-annonce="103"]').count(),0);
+  assert(queries.some(([m,a])=>m==="annonces.list"&&a.pays==="GN"&&a.ville==="Conakry"&&a.villeExacte===true&&a.selectionMka===true));
+  const link=p.getByTestId("home-listings-sale").getByRole("link",{name:"Catalogue"});
+  assert.equal(await link.getAttribute("href"),"/acheter?resultats=1&type=vente&pays=GN&ville=Conakry&villeExacte=1");
+  await scope.getByLabel("Ville des annonces").fill("Dabola");await scope.getByRole("button",{name:"Afficher les annonces"}).click();
+  await p.getByTestId("home-listings-sale").getByText("Aucune annonce dans cette zone",{exact:true}).waitFor();
+  assert.equal(await p.locator("[data-home-annonce]").count(),0);
+  assert.equal(await p.locator(".mka-home-demo").count(),0);
+  await p.getByTestId("home-listings-sale").getByRole("button",{name:"Tout le pays : Guinée"}).click();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===6);
+  await scope.getByLabel("Code postal des annonces").fill("101");await scope.getByRole("button",{name:"Afficher les annonces"}).click();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===4);
+  assert(queries.some(([m,a])=>m==="annonces.list"&&a.pays==="GN"&&a.codePostal==="101"));
+  await scope.getByRole("button",{name:"Me localiser"}).click();
+  await scope.getByText("Position approximative (coordonnées arrondies)",{exact:false}).waitFor();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===4);
+  assert.equal(await p.locator('[data-home-annonce="102"], [data-home-annonce="103"], [data-home-annonce="104"]').count(),0);
+  assert(queries.some(([m,a])=>m==="annonces.list"&&a.pays==="GN"&&a.proximite?.latitude===9.54&&a.proximite?.longitude===-13.68&&a.proximite?.radiusKm===50));
+  assert.equal(await p.evaluate(()=>window.fixtureGeoCalls),1);
+  assert(!JSON.stringify(await p.evaluate(()=>({...localStorage}))).includes("-13.68"));
+  await scope.getByRole("button",{name:"Revenir au filtre manuel"}).click();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===6);
+  assert(!(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2)),width+"px overflow");
+  assert.deepEqual(errors,[]);
+  await ctx.close();await browser.close();browser=undefined;
+  console.log(width+"px PASS world, country, exact city, code postal, voluntary GPS, defensive no fallback, paid sources, real route, empty");
+ }
+ browser=await launch();const {ctx,p}=await setup(390,{id:808,name:"Profile fixture",email:"test@fixture.invalid",role:"user",accountType:"particulier",country:"GN",city:"Kankan",emailVerified:true});
+ await p.locator('[data-home-annonce="103"]').waitFor();await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===1);
+ assert.equal(await p.getByTestId("home-market-zone").getByLabel("Pays des annonces").inputValue(),"GN");
+ assert.equal(await p.getByTestId("home-market-zone").getByLabel("Ville des annonces").inputValue(),"Kankan");
+ await ctx.close();console.log("PASS account country/city respected without GPS or locale guess");
+ const granted=await setup(390,null,null,"granted");
+ await granted.p.getByTestId("home-market-zone").getByText("Position approximative (coordonnées arrondies)",{exact:false}).waitFor();
+ await granted.p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===4);
+ assert.equal(await granted.p.evaluate(()=>window.fixtureGeoCalls),1);
+ await granted.ctx.close();console.log("PASS GPS only after existing permission granted");
+ const denied=await setup(390,null,"FR","denied","automatic");
+ await denied.p.locator('[data-home-annonce="100"]').waitFor();
+ assert.equal(await denied.p.getByTestId("home-market-zone").getByLabel("Pays des annonces").inputValue(),"");
+ assert.equal(await denied.p.evaluate(()=>window.fixtureGeoCalls),0);
+ await denied.p.getByTestId("home-market-zone").getByRole("button",{name:"Me localiser"}).click();
+ await denied.p.getByText("Position refusée ou indisponible.",{exact:false}).waitFor();
+ assert.equal(await denied.p.getByTestId("home-market-zone").getByLabel("Pays des annonces").inputValue(),"");
+ await denied.ctx.close();console.log("PASS automatic guessed language/device country ignored, denied GPS retains manual/world");
+} finally{await browser?.close();}

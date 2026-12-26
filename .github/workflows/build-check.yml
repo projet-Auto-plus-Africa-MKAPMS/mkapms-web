@@ -66,6 +66,14 @@ jobs:
           node scripts/test-investisseurs-portail-browser.mjs
           node --import tsx --test server/seo-index-policy.test.ts server/seo-intent.test.ts shared/__tests__/seo-canonical.test.ts client/src/lib/assistantIntelligences.test.ts scripts/test-service-continuation.ts
           node scripts/test-home-actions-quality-browser.mjs
+          node scripts/test-home-hero-browser.mjs
+          node scripts/test-home-zone-browser.mjs
+          node --import tsx --test shared/__tests__/home-proximity.test.ts
+          node scripts/test-home-banner-lifecycle.mjs
+          node scripts/test-home-banner-admin-browser.mjs
+          node scripts/test-home-ad-screens-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-notifications-bell-browser.mjs
+          node --import tsx --test shared/__tests__/boost.test.ts server/routers/__tests__/boost-compat.test.ts server/routers/__tests__/boost-settlement.test.ts
           node scripts/test-seo-nearby-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
@@ -110,6 +118,11 @@ jobs:
       # avis clients illisibles (corrigés par la migration 0180).
       - name: La base issue des migrations accepte ce que le code écrit
         run: npm run check:schema-base
+      - name: Boost — paiement et visibilité atomiques sur base PostgreSQL isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_boost_settlement'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_boost_settlement npm run db:migrate
+          BOOST_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_boost_settlement node --import tsx --test server/routers/__tests__/boost-settlement.integration.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
         run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
       - name: Vérifier la file de livraison sur base jetable

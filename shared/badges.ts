@@ -1,3 +1,4 @@
+import { isBoostActive } from "./boost.js";
 // MKA.P-MS — Système de badges officiels
 // Chaque badge est attribué automatiquement selon le compte, l'abonnement, le statut du véhicule.
 // Maximum 3 badges affichés simultanément, classés par priorité.
@@ -189,6 +190,7 @@ export interface BadgeInput {
   type?: string | null;              // "vente" | "location"
   status?: string | null;            // "publiee" | "vendue" | "reservee" | "archivee"
   boosted?: boolean | null;
+  boostedUntil?: Date | string | null;
   certified?: boolean | null;
   tier?: string | null;              // "elite" | "business" | "enterprise"
   planCode?: string | null;          // "start" | "premium" | "elite" | "business" | "enterprise"
@@ -231,8 +233,8 @@ export function computeBadges(v: BadgeInput): Badge[] {
   const plan = v.planCode || v.tier;
   if (plan === "enterprise") badges.push(BADGE_ENTERPRISE);
   else if (plan === "business") badges.push(BADGE_BUSINESS);
-  else if (plan === "elite" || (v.boosted && v.vendeurType === "professionnel" && v.id >= 8000)) badges.push(BADGE_ELITE);
-  else if (plan === "premium" || v.boosted) badges.push(BADGE_PREMIUM);
+  else if (plan === "elite" || (isBoostActive(v) && v.vendeurType === "professionnel" && v.id >= 8000)) badges.push(BADGE_ELITE);
+  else if (plan === "premium" || isBoostActive(v)) badges.push(BADGE_PREMIUM);
   else if (plan === "start") badges.push(BADGE_START);
 
   // PRO RECOMMANDÉ MKA.P-MS (50+ ventes, 4.5+/5, 0 litige grave)

@@ -1,3 +1,4 @@
+import { isBoostActive } from "@shared/boost";
 import { BoutonMoteur } from "../lib/boutonMoteur";
 import { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
@@ -52,7 +53,7 @@ function getVehicleTier(v: any): VehicleTier {
   // Elite: boosted + officiel vendeurType
   if (v.tier === "elite") return "elite";
   // Premium: boosted annonces pro
-  if (v.boosted && v.vendeurType === "professionnel") return "premium";
+  if (isBoostActive(v) && v.vendeurType === "professionnel") return "premium";
   // Professionnel
   if (v.categorieAnnonce === "professionnelle" || v.vendeurType === "professionnel" || v.vendeurType === "concession") return "professionnel";
   return "particulier";
@@ -1203,7 +1204,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
   if ((tier === "professionnel" || tier === "particulier" || tier === "elite" || (tier === "premium" && !isMkapmsStock)) && !isLocation) {
     const allPhotos = photos.length > 0 ? photos : (v.photoPrincipale ? [v.photoPrincipale] : []);
     const isParticulier = tier === "particulier";
-    const proBadge = isParticulier ? "PARTICULIER" : v.tier === "elite" ? "PRO ELITE" : v.boosted ? "PRO PREMIUM" : "PRO";
+    const proBadge = isParticulier ? "PARTICULIER" : v.tier === "elite" ? "PRO ELITE" : isBoostActive(v) ? "PRO PREMIUM" : "PRO";
     const proPhotoCategories = [
       { key: "toutes", label: "Toutes" },
       { key: "exterieur", label: "Extérieur" },
@@ -2030,7 +2031,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
               {(() => {
                 const vehicleBadges = computeBadges({
                   id: v.id, vendeurType: v.vendeurType, type: v.type,
-                  status: v.status, boosted: v.boosted, certified: v.certified,
+                  status: v.status, boosted: v.boosted, boostedUntil: v.boostedUntil, certified: v.certified,
                   tier: v.tier, planCode: v.planCode, createdAt: v.createdAt,
                   vehiculeSurCommandeLabel: v.vehiculeSurCommandeLabel,
                 }).filter((b) => !(isMkapmsStock && (b.code === "vendeur_pro" || b.code === "garage_verifie")));
