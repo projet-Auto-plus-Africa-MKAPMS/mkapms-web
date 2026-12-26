@@ -79,7 +79,22 @@ try{
   assert.deepEqual(errors,[]);
   await ctx.close();console.log(width+" desktop WORLD PASS real registry, stock, zone, GPS voluntary, world reset, card routes");
  }
- let t=await pageFor(1440,{geo:"granted"});await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});await t.p.getByTestId("world-market-zone").getByText("Position approximative (coordonnées arrondies)",{exact:false}).waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===2);assert.equal(await t.p.evaluate(()=>window.fixtureGeoCalls),1);await t.ctx.close();console.log("WORLD existing GPS permission auto PASS");
+ const profileStart=calls.length;
+ let t=await pageFor(1440,{profile:{id:809,name:"Fixture",email:"test@fixture.invalid",role:"user",accountType:"particulier",country:"FR",city:"Belloy-en-France"}});
+ await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});
+ const profileZone=t.p.getByTestId("world-market-zone");
+ await t.p.locator('[data-world-annonce="703"]').waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===1);
+ assert.equal(await profileZone.getByLabel("Ville des annonces").inputValue(),"");
+ assert.equal(await profileZone.getByLabel("Ville des annonces").getAttribute("placeholder"),"Ville");
+ assert(!calls.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.ville==="Belloy-en-France"));
+ await profileZone.getByRole("button",{name:"Utiliser la ville de mon profil"}).click();
+ assert.equal(await profileZone.getByLabel("Ville des annonces").inputValue(),"Belloy-en-France");
+ assert.equal(await t.p.locator("[data-world-annonce]").count(),1);
+ await profileZone.getByRole("button",{name:"Afficher les annonces"}).click();
+ await t.p.getByTestId("world-listings").getByText("Aucune annonce pour cette destination",{exact:true}).waitFor();
+ assert(calls.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.pays==="FR"&&a.ville==="Belloy-en-France"&&a.villeExacte));
+ await t.ctx.close();console.log("WORLD profile country retained, town only on explicit application PASS");
+ t=await pageFor(1440,{geo:"granted"});await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});await t.p.getByTestId("world-market-zone").getByText("Position approximative (coordonnées arrondies)",{exact:false}).waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===2);assert.equal(await t.p.evaluate(()=>window.fixtureGeoCalls),1);await t.ctx.close();console.log("WORLD existing GPS permission auto PASS");
  failRegistry=true;
  t=await pageFor(1440,{geo:"denied"});await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});const zone=t.p.getByTestId("world-market-zone");await zone.getByText("Registre des pays momentanément indisponible",{exact:false}).waitFor();await zone.getByLabel("Rechercher un pays").fill("Japon");await zone.getByRole("button",{name:"Japon Destination"}).click();await t.p.getByTestId("world-listings").getByText("Aucune annonce pour cette destination",{exact:true}).waitFor();assert.equal(await t.p.locator("[data-world-annonce]").count(),0);await zone.getByRole("button",{name:"Me localiser"}).click();await zone.getByText("Position refusée ou indisponible.",{exact:false}).waitFor();await t.ctx.close();console.log("WORLD registry unavailable and permission denied: usable manual filter, no fake countries/stock PASS");
  failRegistry=false;

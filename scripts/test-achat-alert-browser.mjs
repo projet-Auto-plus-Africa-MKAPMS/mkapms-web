@@ -29,6 +29,9 @@ try {
      await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?res:res[0])});
    });
    await p.goto(base+"/acheter/particulier?pays=GN&ville=Conakry&villeExacte=1",{waitUntil:"domcontentloaded"});
+   const toggle=p.getByTestId("achat-search").getByRole("button",{name:/Rechercher un véhicule/});
+   await toggle.waitFor({timeout:30000});assert.equal(await toggle.getAttribute("aria-expanded"),"false");
+   await toggle.click();
    const query=p.getByLabel("Marque, modèle ou référence"),ville=p.getByLabel("Ville",{exact:true}),exact=p.getByLabel("Ville exacte uniquement"),alert=p.getByRole("button",{name:"Créer une alerte"}),submit=p.getByRole("button",{name:"Rechercher",exact:true});
    const card=p.getByTestId("achat-vehicle-card");
    await alert.waitFor({timeout:30000}); await card.first().waitFor();

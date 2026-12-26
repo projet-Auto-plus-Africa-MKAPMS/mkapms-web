@@ -64,8 +64,11 @@ export default function HomeSite() {
   const { selectedCountry, setCountry } = useCurrency();
   const {user,isSessionLoading}=useAuth();
   const profileCountry=validCountry(user?.country);
+  const profileCity=(user?.city||"").trim();
   const paysChoisi=selectedCountry===null?profileCountry:validCountry(selectedCountry);
-  const fallback:Zone={pays:paysChoisi,ville:paysChoisi&&paysChoisi===profileCountry?(user?.city||"").trim():"",postal:""};
+  // Comme sur l'accueil principal, une ville du profil n'est pas appliquée à
+  // la recherche sans choix explicite. Le pays sélectionné reste conservé.
+  const fallback:Zone={pays:paysChoisi,ville:"",postal:""};
   const [manualZone,setManualZone]=useState<Zone|null>(null);
   const zone=manualZone??fallback;
   const [ville,setVille]=useState(zone.ville);
@@ -214,10 +217,11 @@ export default function HomeSite() {
               <button type="button" onClick={()=>choisirPays("")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">Toutes les destinations</button>
             </div>
             <form onSubmit={e=>{e.preventDefault();appliquerVille();}} className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
-              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input aria-label="Ville des annonces" value={ville} disabled={!zone.pays} onChange={e=>setVille(e.target.value)} maxLength={120} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input aria-label="Ville des annonces" placeholder="Ville" value={ville} disabled={!zone.pays} onChange={e=>setVille(e.target.value)} maxLength={120} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
               <label className="text-xs font-semibold text-slate-700">Code postal / secteur<input aria-label="Code postal des annonces" value={postal} disabled={!zone.pays} onChange={e=>setPostal(e.target.value)} maxLength={16} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
               <button type="submit" disabled={!zone.pays} className="rounded-lg bg-[#183B56] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">Afficher les annonces</button>
             </form>
+            {profileCity && zone.pays && zone.pays === profileCountry && <button type="button" onClick={()=>setVille(profileCity)} className="mt-2 min-h-8 rounded-md px-1 text-xs font-semibold text-slate-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800">Utiliser la ville de mon profil</button>}
             {gpsMessage&&<p role="status" className="mt-2 text-xs leading-5 text-slate-700">{gpsMessage}</p>}
             {zone.proximite&&<button type="button" onClick={modeManuel} className="mt-2 text-xs font-bold underline">Revenir au filtre manuel</button>}
             <p className="mt-2 text-[11px] leading-4 text-slate-600">La recherche automatique de position utilise uniquement une permission déjà accordée. Sans position fiable, vous pouvez choisir votre destination.</p>

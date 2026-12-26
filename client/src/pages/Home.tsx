@@ -9,7 +9,7 @@ import {
   Truck, Zap, FileText, CreditCard, Phone, Settings, Eye, Navigation,
   Briefcase, Building2, Stethoscope, BadgeCheck, CarFront, Bus, HardHat,
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
-  BookOpen, Cog, Play, Bell, MessageSquare, Wallet, User,
+  BookOpen, Cog, Play, Pause, Bell, MessageSquare, Wallet, User,
   QrCode, RefreshCw, ThumbsUp,
   SlidersHorizontal, ChevronUp, ShoppingBag, X
 } from "lucide-react";
@@ -208,6 +208,7 @@ type HomeZone = { pays: string; ville: string; codePostal?: string; proximite?:H
 const normalizeTown = (s?:string|null) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[\s\p{P}]+/gu," ").trim();
 const validCountry = (c?:string|null) => WORLD_COUNTRIES.some(p => p.code === c?.toUpperCase()) ? c!.toUpperCase() : "";
 function zoneName(zone:HomeZone) { return [zone.proximite ? `Position approximative · rayon ${zone.proximite.radiusKm} km` : zone.ville, zone.codePostal, countryName(zone.pays)].filter(Boolean).join(" · ") || "Toutes les destinations"; }
+function zoneBadgeLabel(zone:HomeZone) { return zone.proximite ? "Autour de moi" : zone.ville || zone.codePostal || "Ville"; }
 function homeCatalogueHref(zone:HomeZone, type:"vente"|"location", famille?:"moto"|"auto") {
   const p = new URLSearchParams({resultats:"1",type});
   p.set("pays",zone.pays || "monde");
@@ -616,12 +617,14 @@ export default function Home() {
   const [sLecture, setSLecture] = useState("");
 
   // La locale du navigateur est une préférence linguistique, pas une position.
-  // Seul le choix explicite du pays, la ville choisie ou le profil renseigné
-  // peuvent personnaliser les annonces. Le GPS utilise une permission acquise ou un clic.
+  // Le pays mémorisé ou celui du compte reste disponible, mais la ville du
+  // profil n'est pas une destination de recherche : aucun filtre ville imposé.
+  // La ville est choisie dans ce panneau, le GPS nécessite une permission acquise ou un clic.
   const { country, selectedCountry, setCountry } = useCurrency();
   const comptePays = validCountry(user?.country);
+  const compteVille = (user?.city || "").trim();
   const choisiPays = validCountry(selectedCountry);
-  const zoneInitiale: HomeZone = {pays: choisiPays || comptePays, ville: (choisiPays || comptePays) === comptePays && comptePays ? (user?.city || "").trim() : ""};
+  const zoneInitiale: HomeZone = {pays: choisiPays || comptePays, ville: ""};
   const [zoneManuelle,setZoneManuelle] = useState<HomeZone|null>(null);
   const zone = zoneManuelle ?? zoneInitiale;
   const [zoneOuverte,setZoneOuverte]=useState(false);
@@ -882,6 +885,13 @@ export default function Home() {
               <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>
               <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
             </div>
+            {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
+              aria-label={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
+              title={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
+              className="absolute right-2 top-2 z-20 grid h-11 w-11 place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>
+              {heroLite || heroPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+            </button>}
           </section>
 
           {/* ═══════════════════════════════════════════════════════════════
@@ -915,7 +925,6 @@ export default function Home() {
                 </Link>
               ))}
             </div>
-            {!heroReducedMotion && <div className="mx-auto mt-1 flex max-w-2xl justify-end lg:max-w-none"><button type="button" data-testid="home-hero-motion-control" className="inline-flex min-h-11 items-center px-2 text-[11px] font-medium text-slate-600 underline decoration-slate-300 underline-offset-2 hover:text-[#111] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#926c18]" onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>{heroLite ? "Lire les vidéos" : heroPaused ? "Reprendre les vidéos" : "Mettre les vidéos en pause"}</button></div>}
           </section>
 
 
@@ -953,7 +962,7 @@ export default function Home() {
                   aria-controls={zoneOuverte?"mka-home-zone-panel":undefined}
                   className="mka-home-zone-badge">
                   <MapPin size={13} aria-hidden="true" className="shrink-0"/>
-                  <span className="truncate">{zoneName(zone)}</span>
+                  <span className="truncate">{zoneBadgeLabel(zone)}</span>
                   <ChevronDown size={13} aria-hidden="true" className={`shrink-0 transition-transform ${zoneOuverte?"rotate-180":""}`}/>
                 </button>
                 {zoneOuverte&&<div ref={zonePanelRef} id="mka-home-zone-panel" role="dialog" aria-labelledby="mka-home-zone-title" className="mka-home-zone-popover">
@@ -963,7 +972,8 @@ export default function Home() {
                   </div>
                   <form className="mt-2 grid grid-cols-1 gap-2" onSubmit={e=>{e.preventDefault();appliquerVille();}}>
                     <label className="text-xs font-semibold text-slate-700">Pays<select aria-label="Pays des annonces" value={paysSaisi} onChange={e=>changerPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
-                    <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!paysSaisi} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Choisir ou saisir une ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
+                    <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!paysSaisi} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
+                    {compteVille && comptePays && paysSaisi === comptePays && <button type="button" onClick={()=>setVilleSaisie(compteVille)} className="w-fit min-h-8 rounded-md px-1 py-1 text-left text-xs font-semibold text-slate-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800">Utiliser la ville de mon profil</button>}
                     <label className="text-xs font-semibold text-slate-700">Code postal / secteur (facultatif)<input aria-label="Code postal des annonces" disabled={!paysSaisi} value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Non obligatoire" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
                     <button type="submit" className="rounded-lg bg-[#172f3e] px-3 py-2.5 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">Afficher les annonces</button>
                   </form>
