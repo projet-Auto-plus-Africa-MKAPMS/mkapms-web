@@ -23,8 +23,8 @@
  * (pas une boucle) pour un modèle réellement incompatible.
  *
  * Exerce le vrai code de production (`appeler()` réel) ; seul `fetch` est
- * injecté, `fournisseurImpose` évite de dépendre de la Fabrique Intelligence
- * (DB) pour ce scénario ciblé — même philosophie que
+ * injecté ; la Fabrique Intelligence est exercée sur la base de test locale
+ * isolée (fournisseur imposé vérifié comme en production) — même philosophie que
  * fuite-fournisseurs.test.ts et independance-openai.test.ts.
  *
  * Le modèle résolu et la valeur de reasoning_effort qui fonctionne sont tous
@@ -74,7 +74,7 @@ const OUTIL_TEST: OutilFonction = {
 
 function entree(fournisseurImpose: "openai" | "openai_vision" | "mistral", avecOutils = true) {
   return {
-    capacite: "ia_texte" as const,
+    capacite: fournisseurImpose === "openai_vision" ? "ia_vision" as const : "ia_texte" as const,
     tache: "test_reasoning_effort",
     moteur: "intelligences",
     systeme: "test",
@@ -92,6 +92,10 @@ function reponseSucces(): unknown {
 }
 
 async function main() {
+  const raw=process.env.DATABASE_URL;
+  assert(raw,"Base locale de test explicite requise.");
+  const url=new URL(raw);
+  assert(["localhost","127.0.0.1"].includes(url.hostname)&&url.pathname==="/test_shadow_release"&&!url.search&&!url.hash,"Base locale jetable uniquement.");
   restaurerEnv();
 
   // ═══ Compartiment "openai" : la famille gpt-5.6-sol/luna/terra réelle — "none" suffit ═══

@@ -10,6 +10,8 @@ import { z } from "zod";
 import { isDirection } from "@shared/roles.js";
 import { adminProcedure, directionProcedure, publicProcedure, protectedProcedure, router } from "../trpc.js";
 import { INVESTABLE_UNIVERSES } from "../investment/schema.js";
+import {readDossier,directionEntry,ownerCorrection,ownerMessage,dossierReference,dossierBody,correctionValues,operationalSchema} from "./dossier.js";
+import { networkDetail, opportunityDetail } from "./dossiers.js";
 import { WORLD_COUNTRIES } from "./world-countries.js";
 import {
   applyAsPartner,
@@ -101,12 +103,18 @@ export const partnerEngineRouter = router({
     .input(z.object({reference:z.string().regex(/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/).max(24).optional()}).optional())
     .query(({ctx,input})=>listMyApplications(ctx.user.uid,input?.reference)),
 
+  dossier: adminProcedure.input(z.object({reference:dossierReference})).query(({ctx,input})=>readDossier(input.reference,{userId:ctx.user.uid,admin:true,direction:isDirection(ctx.user.role)})),
+  myDossier: protectedProcedure.input(z.object({reference:dossierReference})).query(({ctx,input})=>readDossier(input.reference,{userId:ctx.user.uid})),
+  dossierEntry: directionProcedure.input(z.object({ref:dossierReference,kind:z.enum(["internal_note","response","request","operational"]),body:dossierBody,fields:z.array(z.string().max(80)).max(20).optional(),operational:operationalSchema.optional()}).strict()).mutation(({ctx,input})=>directionEntry({...input,actorId:ctx.user.uid})),
+  correctDossier: protectedProcedure.input(z.object({ref:dossierReference,requestId:z.number().int().positive(),values:correctionValues,body:dossierBody}).strict()).mutation(({ctx,input})=>ownerCorrection({...input,actorId:ctx.user.uid})),
+  messageDossier: protectedProcedure.input(z.object({ref:dossierReference,body:dossierBody}).strict()).mutation(({ctx,input})=>ownerMessage({...input,actorId:ctx.user.uid})),
   review: directionProcedure
     .input(
       z.object({
         id: z.number().int().positive(),
         decision: z.enum(["en_examen", "acceptee", "refusee"]),
         note: z.string().max(2000).optional(),
+        inAppOnly: z.literal(true).optional(),
       }),
     )
     .mutation(({ ctx, input }) =>
@@ -116,6 +124,8 @@ export const partnerEngineRouter = router({
   network: adminProcedure
     .input(z.object({ countryCode: z.string().min(2).max(4).optional() }).optional())
     .query(({ input }) => partnerNetwork(input?.countryCode)),
+
+  networkDetail: adminProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>networkDetail(input.id,isDirection(ctx.user.role))),
 
   createContract: directionProcedure
     .input(
@@ -171,6 +181,8 @@ export const partnerEngineRouter = router({
   opportunities: adminProcedure
     .input(z.object({ status: z.string().max(16).optional() }).optional())
     .query(({ input }) => listOpportunities(input?.status)),
+
+  opportunityDetail: adminProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>opportunityDetail(input.id,isDirection(ctx.user.role))),
 
   /** Prépare page SEO, contenus et campagne — tout reste en brouillon. */
   prepareActions: directionProcedure

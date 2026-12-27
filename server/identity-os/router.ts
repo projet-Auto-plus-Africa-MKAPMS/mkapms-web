@@ -39,6 +39,8 @@ import {
   verifyGoogleIdToken,
 } from "../auth.js";
 import { makeReference } from "../reference.js";
+import {createPasswordAccount,findUniquePasswordAccount} from "../auth-account-lock.js";
+import { compteDepuisGoogle } from "../auth-google.js";
 import { logAction, clientMeta } from "../audit.js";
 import {
   audit,
@@ -254,11 +256,7 @@ export const identityRouter = router({
         await recordLoginAttempt(input.email, false, { reason: "lockout", ip: meta.ipAddress, ua: meta.userAgent });
         throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Trop de tentatives — réessayez dans quelques minutes" });
       }
-      const [u] = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, input.email.toLowerCase()))
-        .limit(1);
+      const u = await findUniquePasswordAccount(input.email);
       if (!u || !u.passwordHash) {
         await recordLoginAttempt(input.email, false, { reason: "unknown_or_no_hash", ip: meta.ipAddress, ua: meta.userAgent });
         await audit({ action: "identity.login_failed", reason: "unknown_or_no_hash", metadata: { email: input.email }, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
@@ -325,27 +323,16 @@ export const identityRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const existing = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, input.email.toLowerCase()))
-        .limit(1);
-      if (existing.length) {
-        throw new TRPCError({ code: "CONFLICT", message: "Email déjà utilisé" });
-      }
       const role = input.accountType === "professionnel" ? "pro" : "user";
       const passwordHash = await hashPassword(input.password);
-      const [created] = await db
-        .insert(users)
-        .values({
+      const created = await createPasswordAccount({
           email: input.email.toLowerCase(),
           passwordHash,
           name: input.name,
           phone: input.phone,
           accountType: input.accountType,
           role,
-        })
-        .returning();
+      });
       const reference = makeReference("U", created.id);
       await db.update(users).set({ reference }).where(eq(users.id, created.id));
       const identity = await resolveIdentityForUser(created.id, {
@@ -399,25 +386,7 @@ export const identityRouter = router({
         await audit({ action: "identity.oauth_google.failed", reason: "invalid_id_token", ipAddress: meta.ipAddress, userAgent: meta.userAgent });
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Google non vérifié" });
       }
-      let [u] = await db.select().from(users).where(eq(users.email, profile.email.toLowerCase())).limit(1);
-      if(reviewMarker(u))throw new TRPCError({code:"UNAUTHORIZED",message:"Utilisez la connexion de démonstration dédiée."});
-      if (!u) {
-        [u] = await db
-          .insert(users)
-          .values({
-            email: profile.email.toLowerCase(),
-            name: profile.name,
-            googleId: profile.googleId,
-            avatarUrl: profile.picture,
-            emailVerified: true,
-            role: "user",
-          })
-          .returning();
-        const reference = makeReference("U", u.id);
-        await db.update(users).set({ reference }).where(eq(users.id, u.id));
-      } else if (!u.googleId) {
-        await db.update(users).set({ googleId: profile.googleId, emailVerified: true }).where(eq(users.id, u.id));
-      }
+      const u = await compteDepuisGoogle(profile);
       const identity = await resolveIdentityForUser(u.id, {
         type: mapLegacyRoleToType(u.role),
         email: u.email,
@@ -427,7 +396,7 @@ export const identityRouter = router({
       const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       if (identity) {
         if (!await persistSession(identity.id, u.id, u.authSessionVersion, { userAgent: meta.userAgent, ip: meta.ipAddress })) throw new TRPCError({code:"UNAUTHORIZED",message:"Session expirée. Reconnectez-vous."});
-        await db.update(identities).set({ lastLoginAt: new Date(), emailVerified: true }).where(eq(identities.id, identity.id));
+        await db.update(identities).set({lastLoginAt:new Date(),...(u.email.toLowerCase()===profile.email.toLowerCase()&&identity.email?.toLowerCase()===u.email.toLowerCase()?{emailVerified:true}:{})}).where(eq(identities.id,identity.id));
       }
       await audit({ identityId: identity?.id, action: "identity.oauth_google.success", metadata: { legacyUserId: u.id }, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
       return {

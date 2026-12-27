@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Search, Check, Send } from "lucide-react";
 import { trpc } from "../../lib/trpc";
+import { useCurrency } from "../../lib/currency";
 import { useAuth } from "../../lib/auth";
 import FileUpload from "../../components/FileUpload";
 
@@ -16,6 +17,8 @@ export default function DemandeDevis() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const {country}=useCurrency();
+  const draft=(useLocation().state as {diagnosticDescription?:string}|null)?.diagnosticDescription;
   const [method, setMethod] = useState<"plaque" | "vin" | "manuelle">("plaque");
   const [immat, setImmat] = useState("");
   const [vin, setVin] = useState("");
@@ -23,8 +26,8 @@ export default function DemandeDevis() {
   const [modele, setModele] = useState("");
   const [annee, setAnnee] = useState("");
   const [motorisation, setMotorisation] = useState("");
-  const [intervention, setIntervention] = useState<string>(() => ({"mecanicien-domicile":"Mécanicien à domicile", pneus:"Pneus", "lavage-esthetique":"Lavage et esthétique"} as Record<string,string>)[searchParams.get("service")||""] ?? "");
-  const [description, setDescription] = useState("");
+  const [intervention, setIntervention] = useState<string>(() => ({"mecanicien-domicile":"Mécanicien à domicile", pneus:"Pneus", diagnostics:"Diagnostic", diagnostic:"Diagnostic", "lavage-esthetique":"Lavage et esthétique"} as Record<string,string>)[searchParams.get("service")||""] ?? "");
+  const [description, setDescription] = useState(draft??"");
   const [urgence, setUrgence] = useState<(typeof URGENCES)[number]>("Normal");
   const [photos, setPhotos] = useState<string[]>([]);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -57,12 +60,13 @@ export default function DemandeDevis() {
         .filter(Boolean)
         .join("\n"),
       photos,
+      pays:country||undefined,
     });
   }
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Demande de devis</h1><p className="mt-1 text-sm text-white/60">Devis gratuit en 24h</p></div>
+      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Demande de devis</h1><p className="mt-1 text-sm text-white/60">Demande de devis à chiffrer par un garage</p></div>
       <div className="px-4 mt-4 flex gap-2">{(["plaque", "vin", "manuelle"] as const).map(m => (<button key={m} onClick={() => setMethod(m)} className={`flex-1 rounded-lg py-2 text-xs font-bold ${method === m ? "bg-[#D4AF37] text-white" : "bg-white border border-[#E5E7EB] text-[#6B7280]"}`}>{m === "plaque" ? "Plaque" : m === "vin" ? "VIN" : "Manuelle"}</button>))}</div>
       <div className="mx-4 mt-3 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
         {method === "plaque" && <><label className="text-xs text-[#6B7280]">Plaque d'immatriculation</label><div className="flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2.5"><Search size={14} className="text-[#6B7280]" /><input type="text" value={immat} onChange={(e) => setImmat(e.target.value.toUpperCase())} placeholder="AB-123-CD" className="w-full bg-transparent text-sm outline-none" /></div></>}
@@ -87,7 +91,7 @@ export default function DemandeDevis() {
             ))}
           </div>
         </div>
-        <div><label className="text-xs text-[#6B7280]">Décrivez le problème</label><textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Bruit au freinage, voyant allumé..." className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm h-20" /></div>
+        <div><label htmlFor="garage-problem-description" className="text-xs text-[#6B7280]">Décrivez le problème</label><textarea id="garage-problem-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Bruit au freinage, voyant allumé..." className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm h-20" /></div>
         <div>
           <label className="text-xs text-[#6B7280]">Photos ou vidéo du problème</label>
           <FileUpload

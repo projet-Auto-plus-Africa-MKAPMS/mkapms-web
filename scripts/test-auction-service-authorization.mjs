@@ -10,7 +10,7 @@ const fixture={name:"auction-service-fixture",setup(b){
  b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\.\/country-os\/index\.js|\.\.\/notification-os\/triggers\.js|\.\.\/visibility-os\/index\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
   if(a.path==="drizzle-orm")return{contents:'export const eq=(col,val)=>row=>row[col]===val,and=(...fn)=>row=>fn.every(f=>f(row)),desc=()=>null,gte=()=>()=>true,inArray=(col,val)=>row=>val.includes(row[col]),lte=()=>()=>true,sql=()=>()=>true;'};
-  if(a.path.endsWith("auth.js"))return{contents:'export const sessionActive=async()=>null;'};
+  if(a.path.endsWith("auth.js"))return{contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
   if(a.path.endsWith("country-os/index.js"))return{contents:'export const requireOpenCountry=async()=>({defaultCurrency:"EUR"});'};
   if(a.path.endsWith("visibility-os/index.js"))return{contents:'export const ingest=async()=>{};'};
   if(a.path.endsWith("notification-os/triggers.js"))return{contents:'export const notifyEvent=async()=>{};'};

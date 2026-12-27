@@ -28,7 +28,8 @@ import {
 import { registre, spec, type CodeCapacite } from "./capacites.js";
 import { autorise } from "./autonomie.js";
 import { permissionsDuMoteur, permissionsDuRole, verifier } from "./permissions.js";
-import { candidatSert, configuration, enregistrer as enregistrerComparaison } from "./shadow.js";
+import { permitsObservation } from "./shadow-version.js";
+import { candidatSert, configuration, enregistrer as enregistrerComparaison, type Configuration } from "./shadow.js";
 import { inCapaciteEtat } from "./schema.js";
 import type { Confidentiality } from "../ai-fabric/service.js";
 import { MOTIF_PUBLIC_INDISPONIBLE } from "./identite.js";
@@ -63,6 +64,8 @@ export interface DemandeCapacite {
   isolation?: "SHOP";
   /** Frontière serveur du généraliste public : pas de candidat, comparaison ou fournisseur imposé. */
   executionOrdinaireSeulement?: true;
+  /** Internal verified evaluation source; never from an RPC argument. */
+  shadowObservation?: "synthetic" | "consent_verified";
   capacite: CodeCapacite;
   /** Moteur MKA appelant : tracé, et refusé s'il ne se nomme pas. */
   moteur: string;
@@ -255,7 +258,9 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
   }
 
   const media = demande.capacite === "image" || demande.capacite === "voix" || demande.capacite === "transcription" ? demande.capacite : undefined;
-  const shadow = media || demande.isolation === "SHOP" || demande.executionOrdinaireSeulement ? null : await configuration(demande.capacite);
+  const observationAutorisee=permitsObservation(demande.shadowObservation,demandee)&&s.capaciteFabrique==="ia_texte"&&!demande.images?.length&&!demande.historique?.length&&!demande.outils?.length&&!demande.sortieStructuree;
+  // No secondary copy of a client prompt without a separately verified opt-in.
+  const shadow = media || demande.isolation==="SHOP" || demande.executionOrdinaireSeulement || !observationAutorisee ? null : await configuration(demande.capacite);
   const parCandidat = candidatSert(shadow);
 
   const commun = {
@@ -288,11 +293,11 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
    * fournisseur.
    */
   const r = parCandidat && shadow
-    ? await appeler({ ...commun, fournisseurImpose: shadow.candidat, rang: "candidat" })
+    ? await appeler({ ...commun, fournisseurImpose: shadow.candidat, rang: "candidat", candidateVersion:shadow.candidateVersion??undefined,candidateEpoch:shadow.candidateEpoch??undefined,shadowObservation:demande.shadowObservation,candidateServing:true })
     : await appeler({ ...commun, fournisseurImpose: etat?.fournisseurImpose ?? undefined });
 
   if (shadow?.actif && !parCandidat) {
-    void observerEnParallele(demande, s.capaciteFabrique, shadow.candidat, r);
+    void observerEnParallele(demande, s.capaciteFabrique, shadow, r);
   }
 
   return { ...r, capacite: demande.capacite, repli: s.repliInterne };
@@ -306,10 +311,12 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
 async function observerEnParallele(
   demande: DemandeCapacite,
   capaciteFabrique: "ia_texte" | "ia_vision",
-  candidat: string,
+  scope: Configuration,
   officiel: AppelResultat,
 ): Promise<void> {
   try {
+    if(!scope.candidateVersion||!scope.candidateEpoch||!permitsObservation(demande.shadowObservation,demande.confidentialite??"publique"))return;
+    const candidat=scope.candidat;
     const ombre = await appeler({
       capacite: capaciteFabrique,
       tache: demande.capacite,
@@ -323,6 +330,7 @@ async function observerEnParallele(
       maxTokens: demande.maxTokens,
       fournisseurImpose: candidat,
       rang: "candidat",
+      candidateVersion:scope.candidateVersion,candidateEpoch:scope.candidateEpoch,shadowObservation:demande.shadowObservation,
     });
 
     await enregistrerComparaison({
@@ -330,13 +338,15 @@ async function observerEnParallele(
       tache: demande.capacite,
       fournisseur: officiel.fournisseur,
       candidat,
+      candidateVersion:scope.candidateVersion,
+      candidateEpoch:scope.candidateEpoch,
       texteFournisseur: officiel.texte,
       texteCandidat: ombre.texte,
       okFournisseur: officiel.ok,
       okCandidat: ombre.ok,
       dureeFournisseurMs: officiel.dureeMs,
       dureeCandidatMs: ombre.dureeMs,
-      motifCandidat: ombre.motif,
+      motifCandidat: ombre.ok ? "Réponse candidate reçue." : "Réponse candidate refusée ou indisponible.",
     });
   } catch {
     // L'observation en parallèle ne doit jamais dégrader la réponse du client.

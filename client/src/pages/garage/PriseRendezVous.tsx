@@ -65,6 +65,7 @@ function RendezVousAtelier() {
       ville: garageChoisi.city ?? undefined,
       codePostal: garageChoisi.postalCode ?? undefined,
       pays: garageChoisi.country ?? undefined,
+      garageId:garageChoisi.id,
     });
   }
 

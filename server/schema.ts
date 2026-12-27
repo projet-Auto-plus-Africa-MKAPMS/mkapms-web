@@ -355,9 +355,21 @@ export const devis = pgTable("devis", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/** Prix émis et consentis : les lignes et la fiscalité sont figées au moment de l'offre. */
+export interface GarageQuoteSnapshot {
+  version:number; garageId:number; issuerId:number; country:string; currency:string;
+  issuedAt:string; validUntil:string;
+  lines:{id:number;designation:string;quantite:string;prixUnitaireHt:string;type:string;catalogId:number|null}[];
+  totalHt:number; tauxTva:number; totalTva:number; totalTtc:number;
+}
 export const devisGarageRequests = pgTable("devis_garage_requests", {
   id: serial("id").primaryKey(),
   userId: integer("user_id"),
+  garageId: integer("garage_id"),
+  requestedServices: jsonb("requested_services").$type<string[]>(),
+  offerVersion: integer("offer_version").notNull().default(0),
+  offerSnapshot: jsonb("offer_snapshot").$type<GarageQuoteSnapshot>(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   contactNom: varchar("contact_nom", { length: 128 }).notNull(),
   contactEmail: varchar("contact_email", { length: 255 }).notNull(),
   contactTelephone: varchar("contact_telephone", { length: 32 }),
@@ -377,6 +389,9 @@ export const devisGarageRequests = pgTable("devis_garage_requests", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const garageServiceTariffs=pgTable("garage_service_tariffs",{
+ id:serial("id").primaryKey(),garageId:integer("garage_id").notNull(),serviceKey:varchar("service_key",{length:200}).notNull(),mode:varchar("mode",{length:12}).notNull(),amountHt:numeric("amount_ht",{precision:12,scale:2}).notNull(),minutes:integer("minutes"),currency:varchar("currency",{length:4}).notNull(),scopeNote:text("scope_note").notNull(),sourceNote:text("source_note").notNull(),active:boolean("active").notNull().default(true),updatedAt:timestamp("updated_at",{withTimezone:true}).notNull().defaultNow(),
+},t=>[uniqueIndex("garage_service_tariff_key_idx").on(t.garageId,t.serviceKey)]);
 export const devisItems = pgTable("devis_items", {
   id: serial("id").primaryKey(),
   devisId: integer("devis_id").notNull(),

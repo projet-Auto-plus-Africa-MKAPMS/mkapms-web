@@ -75,7 +75,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Transversaux fondateurs ────────────────────────────────────────────
   {
     moteur: "identity",
-    dossiers: ["identity-os", "auth.ts", "auth-google.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
+    dossiers: ["identity-os", "auth.ts", "auth-google.ts", "auth-account-lock.ts", "auth-google-owner-link.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
     routeurs: ["auth", "identity", "kyc", "suppressionCompte", "preferencesUtilisateur", "review"],
     routes: ["/superadmin/identity-os", "/connexion", "/inscription", "/reset-password", "/verify-email", "/suppression-compte", "/utilisateurs/*", "/compte", "/compte/*", "/parametres", "/parametres/*", "/mon-espace", "/superadmin/admin-utilisateurs", "/superadmin/admin-securite", "/admin/demandes-suppression", "/confidentialite"],
   },
@@ -161,9 +161,9 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "support",
-    dossiers: ["support-os", "routers/support.ts"],
+    dossiers: ["support-os", "routers/support.ts", "support-dossiers.ts"],
     routeurs: ["supportOs", "support", "disputes"],
-    routes: ["/aide", "/labs/reseau-experts", "/labs/reseau-experts-global", "/labs/stationnement-intelligent", "/superadmin/admin-support", "/superadmin/centre-tickets", "/superadmin/admin-litiges"],
+    routes: ["/aide", "/aide/dossier/:ticketId", "/admin/support/:ticketId", "/labs/reseau-experts", "/labs/reseau-experts-global", "/labs/stationnement-intelligent", "/superadmin/admin-support", "/superadmin/centre-tickets", "/superadmin/admin-litiges"],
   },
   {
     moteur: "contract",
@@ -670,7 +670,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     moteur: "partner_engine",
     dossiers: ["partner-engine"],
     routeurs: ["partnerEngine", "partners", "partnerApi"],
-    routes: ["/partenaires", "/partenaires/*", "/rejoindre", "/superadmin/partenaires"],
+    routes: ["/partenaires", "/partenaires/*", "/rejoindre", "/superadmin/partenaires", "/superadmin/partenaires/reseau/:partnerId", "/superadmin/partenaires/opportunites/:opportunityId"],
   },
   {
     // LOT 1 du Plan Maître Fournisseurs — registre, onboarding, connecteurs,

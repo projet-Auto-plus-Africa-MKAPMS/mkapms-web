@@ -88,6 +88,8 @@ function valeur(table: string, c: Colonne, qui: Role): unknown {
 /** Colonnes dont la base impose les valeurs, ou dont le sens compte pour l'essai. */
 const PRECISIONS: Record<string, Record<string, unknown>> = {
   users: { role: "pro" },
+  partner_application_entries: { kind: "response", request_id: null },
+  support_ticket_events: { kind: "response" },
   delivery_handover_assignments: { kind: "parcel",actor_id:NUMERO.equipe },
   delivery_handover_codes: {phase:"pickup",attempts:0,digest:"SYNTHETIC-DIGEST",consumed_by:null,expires_at:new Date(Date.now()+3600000)},
   subscriptions: { status: "active" },
@@ -269,6 +271,9 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
     await remplir(t, "anonyme", { user_id: null, contact_email: adresse("titulaire") });
     await remplir(t, "voisin", { user_id: null, contact_email: adresse("temoin") });
   }
+  // Auteur supprimé sur le dossier d'un autre compte : ne jamais effacer son historique.
+  const crossSupport=(await pool.query("INSERT INTO support_ticket_events(ticket_id,actor_id,kind,body) VALUES($1,$2,'response','Réponse professionnelle conservée') RETURNING id",[NUMERO.temoin,NUMERO.titulaire])).rows[0].id;
+  const crossPartner=(await pool.query("INSERT INTO partner_application_entries(application_id,actor_id,kind,body) VALUES($1,$2,'response','Réponse partenaire conservée') RETURNING id",[NUMERO.temoin,NUMERO.titulaire])).rows[0].id;
   const avant = new Map<string, unknown>();
   for (const t of concernees) avant.set(t, await lire(t, "temoin"));
 
@@ -280,6 +285,13 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   assert.equal(effets.moyensDePaiementEffaces, true);
 
   for (const t of concernees) assert.deepEqual(await lire(t, "temoin"), avant.get(t), `« ${t} » d'un autre compte a changé`);
+  assert.equal(await lire("support_ticket_events","titulaire"),null,"historique du dossier personnel supprimé par cascade");
+  assert.equal(await lire("partner_application_entries","titulaire"),null,"historique de candidature personnelle supprimé par cascade");
+  const supportOther=(await pool.query("SELECT actor_id,body FROM support_ticket_events WHERE id=$1",[crossSupport])).rows[0];
+  const partnerOther=(await pool.query("SELECT actor_id,body FROM partner_application_entries WHERE id=$1",[crossPartner])).rows[0];
+  assert.deepEqual(supportOther,{actor_id:null,body:"Réponse professionnelle conservée"});
+  assert.deepEqual(partnerOther,{actor_id:null,body:"Réponse partenaire conservée"});
+
   for (const t of sansConnexion) assert.equal((await lire(t, "voisin"))?.contact_email, adresse("temoin"), `« ${t} » d'une autre adresse a changé`);
 
   const supprimees = new Set(regles.filter((r) => r.sort === "supprimer").map((r) => r.table));

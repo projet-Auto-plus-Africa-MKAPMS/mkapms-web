@@ -16,7 +16,9 @@ import { reviewMarker } from "@shared/review-scope.js";
 import { randomUUID } from "node:crypto";
 import { Router, type Request } from "express";
 import jwt from "jsonwebtoken";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import {lockRegistrationEmail} from "./auth-account-lock.js";
 import { OAuth2Client } from "google-auth-library";
 import { db } from "./db.js";
 import { env } from "./env.js";
@@ -45,30 +47,38 @@ export function googleSiteParRedirection(req: Request): boolean {
   return googleApplicationConfiguree() && retourSiteDeclare(req.get("host"));
 }
 
-/** Compte rattaché à l'adresse Google vérifiée : créé s'il n'existe pas, lié sinon. */
+/** Resolve only the authenticated Google subject. Email-only matches require explicit owner reauthentication. */
 export async function compteDepuisGoogle(profile: GoogleProfile): Promise<Compte> {
-  const email = profile.email.toLowerCase();
-  let [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if(reviewMarker(u))throw new Error("Compte de démonstration : connexion par identifiants uniquement.");
-  if (!u) {
-    [u] = await db
-      .insert(users)
-      .values({
-        email,
-        name: profile.name,
-        googleId: profile.googleId,
-        avatarUrl: profile.picture,
-        emailVerified: true,
-        role: "user",
-      })
-      .returning();
-    const reference = makeReference("U", u.id);
-    await db.update(users).set({ reference }).where(eq(users.id, u.id));
-    u.reference = reference;
-  } else if (!u.googleId) {
-    await db.update(users).set({ googleId: profile.googleId, emailVerified: true }).where(eq(users.id, u.id));
-  }
-  return u;
+  const email=profile.email.toLowerCase();
+  const refused=()=>new TRPCError({code:"UNAUTHORIZED",message:"Un compte existe déjà pour cette adresse. Connectez-vous avec vos identifiants habituels ou utilisez la récupération de compte vérifiée. Aucune liaison Google automatique n’a été effectuée."});
+  return db.transaction(async(tx)=>{
+    // Same subject/email acquisitions serialize, including first-time sign-in (no DB migration needed).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'google:sub:'+profile.googleId}))`);
+    await lockRegistrationEmail(tx,email);
+    const linked=await tx.select().from(users).where(eq(users.googleId,profile.googleId)).limit(2).for("update");
+    if(linked.length>1)throw new TRPCError({code:"UNAUTHORIZED",message:"Connexion Google à vérifier avec l’assistance."});
+    if(linked.length===1){
+      const u=linked[0];
+      if(reviewMarker(u))throw new TRPCError({code:"UNAUTHORIZED",message:"Compte de démonstration : connexion par identifiants uniquement."});
+      if(u.status!=="active")throw new TRPCError({code:"FORBIDDEN",message:"Ce compte n’est plus actif."});
+      // A linked provider may change its email. The immutable subject remains the account,
+      // but never changes or verifies the canonical email on the strength of a different address.
+      if(u.email.toLowerCase()===email&&!u.emailVerified){
+        const [verified]=await tx.update(users).set({emailVerified:true}).where(eq(users.id,u.id)).returning();
+        return verified;
+      }
+      return u;
+    }
+    const existing=await tx.select({id:users.id}).from(users).where(sql`lower(${users.email})=${email}`).limit(1).for("update");
+    if(existing.length)throw refused();
+    // Both public password registration routes share the email lock. Historically unrestricted
+    // administrative provisioning remains a separate uniqueness/preflight audit.
+    const [u]=await tx.insert(users).values({email,name:profile.name,googleId:profile.googleId,avatarUrl:profile.picture,emailVerified:true,role:"user"}).returning();
+    if(!u)throw refused();
+    const reference=makeReference("U",u.id);
+    await tx.update(users).set({reference}).where(eq(users.id,u.id));
+    return {...u,reference};
+  });
 }
 
 export function creerTicketApplication(uid: number, authSessionVersion = 0): string {
@@ -173,7 +183,8 @@ googleApplicationRouter.get("/retour", async (req, res) => {
     }
     res.redirect(rendre({ ticket: creerTicketApplication(u.id, u.authSessionVersion) }));
   } catch (e) {
-    console.warn("[auth-google] retour", e instanceof Error ? e.message : e);
+    if(e instanceof TRPCError)return res.redirect(rendre({erreur:e.message}));
+    console.warn("[auth-google] retour échoué");
     res.redirect(rendre({ erreur: "La connexion Google a échoué. Réessayez." }));
   }
 });

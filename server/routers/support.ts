@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { HELP_ARTICLES, HELP_TOPICS, HELP_REQUEST_KINDS, HELP_KIND_LABEL } from "@shared/help-center.js";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries.js";
-import { TRPCError } from "@trpc/server";
 import { desc, eq } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { supportTickets } from "../schema.js";
+import {appendTicketEvent,ticketDetail} from "../support-dossiers.js";
 import { logAction, clientMeta } from "../audit.js";
 
 // Centre d'aide / contact + messagerie support (§11.4)
@@ -61,51 +61,27 @@ export const supportRouter = router({
       .orderBy(desc(supportTickets.createdAt));
   }),
 
-  // Réponse de la Direction à un message (back-office). Notifie le client.
-  respond: adminProcedure
-    .input(
-      z.object({
-        id: z.number().int().positive(),
-        response: z.string().trim().min(1).max(12000),
-        status: z.enum(["ouvert", "en_cours", "resolu", "ferme"]).default("resolu"),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const [t] = await db
-        .update(supportTickets)
-        .set({
-          response: input.response,
-          respondedAt: new Date(),
-          status: input.status,
-          assignedTo: ctx.user.uid,
-          updatedAt: new Date(),
-        })
-        .where(eq(supportTickets.id, input.id))
-        .returning();
-      if (!t) throw new TRPCError({ code:"NOT_FOUND", message:"Dossier introuvable" });
-      if (t.userId) {
-        await notifyEvent({
-          userId: t.userId,
-          event: "support_reponse",
-          vars: { sujet: t.sujet, extrait: input.response.slice(0, 80) },
-          url: "/aide#mes-demandes",
-        });
-      }
-      await logAction(ctx.user.uid, "support.respond", "support_ticket", input.id, { status: input.status }, clientMeta(ctx.req));
-      return { ok: true };
-    }),
+  // Dossier privé exact, pas d'accès par référence seule ou par email invité.
+  myDetail: protectedProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>ticketDetail(input.id,ctx.user.uid,false)),
+  adminDetail: adminProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>ticketDetail(input.id,ctx.user.uid,true)),
 
-  // Mise à jour du statut sans réponse (back-office).
-  setStatus: adminProcedure
-    .input(z.object({ id: z.number(), status: z.enum(["ouvert", "en_cours", "resolu", "ferme"]) }))
-    .mutation(async ({ ctx, input }) => {
-      await db
-        .update(supportTickets)
-        .set({ status: input.status, updatedAt: new Date() })
-        .where(eq(supportTickets.id, input.id));
-      await logAction(ctx.user.uid, "support.status", "support_ticket", input.id, { status: input.status }, clientMeta(ctx.req));
-      return { ok: true };
-    }),
+  // Réponse enregistrée avec historique transactionnel. Ancien contrat conservé,
+  // la nouvelle fiche choisit explicitement une notification in-app uniquement.
+  respond: adminProcedure.input(z.object({id:z.number().int().positive(),response:z.string().trim().min(1).max(12000),status:z.enum(["ouvert","en_cours","resolu","ferme"]).default("resolu"),inAppOnly:z.boolean().default(false)})).mutation(async({ctx,input})=>{
+    const {ticket:t}=await appendTicketEvent({id:input.id,actorId:ctx.user.uid,admin:true,kind:"response",body:input.response,status:input.status});
+    if(t.userId)await notifyEvent({userId:t.userId,event:"support_reponse",vars:{sujet:t.sujet,extrait:input.response.slice(0,80)},url:`/aide/dossier/${t.id}`,...(input.inAppOnly?{channels:["inapp"]}:{} )});
+    await logAction(ctx.user.uid,"support.respond","support_ticket",input.id,{status:input.status},clientMeta(ctx.req));return {ok:true};
+  }),
+  setStatus: adminProcedure.input(z.object({id:z.number().int().positive(),status:z.enum(["ouvert","en_cours","resolu","ferme"])})).mutation(async({ctx,input})=>{
+    const result=await appendTicketEvent({id:input.id,actorId:ctx.user.uid,admin:true,kind:"status",status:input.status});
+    if(result.changed)await logAction(ctx.user.uid,"support.status","support_ticket",input.id,{status:input.status},clientMeta(ctx.req));return {ok:true};
+  }),
+  addInternalNote: adminProcedure.input(z.object({id:z.number().int().positive(),body:z.string().trim().min(1).max(6000)})).mutation(async({ctx,input})=>{
+    await appendTicketEvent({id:input.id,actorId:ctx.user.uid,admin:true,kind:"internal_note",body:input.body});return {ok:true};
+  }),
+  addMyMessage: protectedProcedure.input(z.object({id:z.number().int().positive(),body:z.string().trim().min(1).max(6000)})).mutation(async({ctx,input})=>{
+    await appendTicketEvent({id:input.id,actorId:ctx.user.uid,admin:false,kind:"customer_message",body:input.body});return {ok:true};
+  }),
 
   // Contrat historique conservé pour les clients existants, source unique.
   faq: publicProcedure.query(() => HELP_ARTICLES.map(({ q, a }) => ({ q, a }))),

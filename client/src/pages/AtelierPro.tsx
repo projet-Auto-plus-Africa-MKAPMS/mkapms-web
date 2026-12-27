@@ -1,3 +1,4 @@
+import GarageQuoteDesk from "../components/GarageQuoteDesk";
 import { useMemo, useState, useEffect, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -361,7 +362,7 @@ function AtelierProContent() {
 
         {tab === "ordres" && <NonBranchee titre="Ordres de réparation"><p className="text-sm text-slate-600">Le suivi des interventions est disponible. La création d’un ordre signé et de lignes de travaux n’est pas encore reliée à un registre d’ordres.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/ordre-reparation">Ouvrir le dossier de préparation</Link></NonBranchee>}
         {tab === "employes" && <NonBranchee titre="Équipe de l'atelier"><p className="text-sm text-slate-600">Les affectations individuelles des mécaniciens ne sont pas encore enregistrées par le moteur atelier.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/planning-atelier">Consulter le planning des interventions</Link></NonBranchee>}
-        {tab === "devis" && <NonBranchee titre="Devis émis par l'atelier"><p className="text-sm text-slate-600">Le moteur de demandes de devis client existe ; l’émission de devis rattachés à votre garage n’est pas encore reliée. Le suivi d’étape reste accessible.</p><Link className="inline-block font-bold text-sky-800 underline" to="/garage/demande-devis">Consulter le parcours de demande de devis</Link></NonBranchee>}
+        {tab === "devis" && <GarageQuoteDesk key={token??"guest"} allowed={allowed} garages={synthese.data?.garages??[]}/>}
         {tab === "factures" && <NonBranchee titre="Factures de l'atelier"><p className="text-sm text-slate-600">Les interventions ne portent pas encore de montant facturé ni de facture rattachée. Aucun chiffre d’affaires n’est inventé.</p><Link className="inline-block font-bold text-sky-800 underline" to="/documents">Consulter mes documents enregistrés</Link></NonBranchee>}
 
         {tab === "stock" && (

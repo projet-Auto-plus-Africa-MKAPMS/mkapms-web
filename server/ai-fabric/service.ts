@@ -17,6 +17,9 @@
  *    registre central et y ajoute depuis quand, l'impact et l'action
  *    proposée (point 89).
  */
+import { eligibleProviders } from "./provider-policy.js";
+import { isKnownCountryCode } from "../partner-engine/world-countries.js";
+import { evaluateAction, reglesConfirmees } from "../country-policy/service.js";
 import { createHash } from "node:crypto";
 import { count, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db.js";
@@ -555,10 +558,13 @@ export interface RouteInput {
   confidentiality?: Confidentiality;
   /** Plafond de coût unitaire accepté, en centimes. */
   maxUnitCostCents?: number;
+  /** Explicit route constraints, used equally by imposed and fallback paths. */
+  providerCode?: string;
+  excludeProviderCodes?: readonly string[];
 }
 
 export interface RouteDecision {
-  verdict: "route" | "aucun_fournisseur" | "refus_confidentialite" | "refus_capacite";
+  verdict: "route" | "aucun_fournisseur" | "refus_confidentialite" | "refus_capacite" | "refus_pays";
   providerCode: string | null;
   providerLabel: string | null;
   reason: string;
@@ -599,8 +605,24 @@ export async function chooseProvider(input: RouteInput): Promise<RouteDecision> 
     });
   }
 
+  // Ordinary primary routes keep their existing registry contract. A new
+  // imposed or fallback route must not inherit authorization from another
+  // provider/country. Sensitive transfers need an exact confirmed provider rule.
+  const modele = input.capability === "ia_texte" || input.capability === "ia_vision";
+  const constrained=!!input.providerCode||!!input.excludeProviderCodes?.length;
+  const strict=modele&&constrained;
+  if (strict && input.countryCode != null && !isKnownCountryCode(input.countryCode)) {
+    return journalise({verdict:"refus_pays",providerCode:null,providerLabel:null,reason:"Pays de traitement inconnu.",candidates:[]});
+  }
+  let autorisationsPays:Set<string>|null=null;
+  if (strict && (confidentiality === "personnelle" || confidentiality === "confidentielle")) {
+    const policy=await evaluateAction({actionType:"ia_traitement_donnees_personnelles",domain:"donnees_personnelles",countryCode:input.countryCode??null});
+    if(policy.verdict!=="autorise"||!input.countryCode) return journalise({verdict:"refus_pays",providerCode:null,providerLabel:null,reason:policy.reason,candidates:[]});
+    const rules=await reglesConfirmees(input.countryCode,"donnees_personnelles");
+    autorisationsPays=new Set(rules.filter(r=>r.effect==="autorise"&&r.verifiedBy!=null&&!!r.sourceRef?.trim()&&r.topic?.startsWith("ia:")).map(r=>r.topic!.slice(3)));
+  }
   const states = await providerStates();
-  const pour = states.filter((s) => s.capability === input.capability);
+  const pour = states.filter((s) => s.capability === input.capability && (!input.providerCode || s.code===input.providerCode) && !input.excludeProviderCodes?.includes(s.code));
   // LOT IA02A — règle non négociable : un fournisseur dont le câblage réel
   // (server/intelligences/provider.ts) n'est pas CONNECTED_AND_TESTED n'est
   // jamais sélectionné, même si sa clé d'environnement est configurée. La
@@ -626,9 +648,7 @@ export async function chooseProvider(input: RouteInput): Promise<RouteDecision> 
     });
   }
 
-  const habilites = utilisables.filter(
-    (s) => levelIndex(s.confidentialityMax) >= levelIndex(confidentiality),
-  );
+  const habilites = eligibleProviders(utilisables,{...input,confidentiality});
   if (habilites.length === 0) {
     return journalise({
       verdict: "refus_confidentialite",
@@ -639,13 +659,16 @@ export async function chooseProvider(input: RouteInput): Promise<RouteDecision> 
     });
   }
 
+  const paysHabilites=autorisationsPays?habilites.filter(s=>autorisationsPays!.has(s.code)):habilites;
+  if(!paysHabilites.length)return journalise({verdict:"refus_pays",providerCode:null,providerLabel:null,
+    reason:"Aucune autorisation pays/fournisseur confirmée pour ce nouveau routage sensible.",candidates:[]});
   const dansLeBudget =
     input.maxUnitCostCents === undefined
-      ? habilites
-      : habilites.filter(
+      ? paysHabilites
+      : paysHabilites.filter(
           (s) => s.unitCostCents !== null && s.unitCostCents <= (input.maxUnitCostCents ?? 0),
         );
-  const finalistes = dansLeBudget.length > 0 ? dansLeBudget : habilites;
+  const finalistes = dansLeBudget.length > 0 ? dansLeBudget : paysHabilites;
 
   // Priorité : usage déjà constaté, puis coût connu le plus bas, puis plafond
   // de confidentialité le plus élevé (le plus souverain).

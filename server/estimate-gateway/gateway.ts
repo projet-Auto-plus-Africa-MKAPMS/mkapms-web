@@ -173,8 +173,8 @@ export async function estimerReparationGarage(
   }
   const devis = await devisDuClient(input.devisId, input.userId);
   const montant = await calculerMontantDevis(devis);
-  if (!montant.chiffrable) {
-    return estimationIndisponible({ ...base, country: devis.pays ?? null }, [montant.manque ?? "Devis sans ligne chiffrée par le garage."]);
+  if (!montant.chiffrable||!montant.offreVerifiee) {
+    return estimationIndisponible({ ...base, country: devis.pays ?? null }, [montant.manque ?? "Aucune offre valide et émise par le garage."]);
   }
   return {
     ...base,

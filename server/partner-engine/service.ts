@@ -24,12 +24,15 @@ import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
 import { ingest } from "../visibility-os/index.js";
 import {
   partnerApplications,
+  partnerApplicationEntries,
   partnerContracts,
   partnerCoverage,
   partnerLeads,
   partnerOpportunities,
 } from "./schema.js";
 import { PARTNER_SERVICES, findPartnerService } from "./services.js";
+import {assertNoOpenCorrection} from "./dossier.js";
+import {partnerDetailUrl,partnerOwnerUrl} from "../../shared/partner-application-fields.js";
 import { partnerJourney } from "../../shared/partner-journeys.js";
 
 /** Type de partenaire de la table historique `partners`, déduit du métier. */
@@ -138,7 +141,7 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
         userId: input.userId,
         event: "partenaire_candidature",
         vars: { reference: app.reference, metier: input.profession },
-        url: input.profession === "investisseur" ? "/investissement" : `/partenaires/mes-candidatures?reference=${encodeURIComponent(app.reference)}`,
+        url: input.profession === "investisseur" ? "/investissement" : partnerOwnerUrl(app.reference),
       });
     } catch { /* notification best-effort */ }
   }
@@ -153,7 +156,7 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
         societe: input.companyName,
         zone: input.city ? `${input.city} (${input.countryCode})` : input.countryCode,
       },
-      `/superadmin/partenaires?tab=candidatures&reference=${encodeURIComponent(app.reference)}`,
+      partnerDetailUrl(app.reference),
     );
   } catch { /* notification best-effort */ }
 
@@ -193,6 +196,7 @@ export interface ReviewInput {
   decision: "en_examen" | "acceptee" | "refusee";
   note?: string | null;
   reviewerId: number;
+  inAppOnly?:true;
 }
 
 /**
@@ -210,6 +214,7 @@ export async function reviewApplication(input: ReviewInput) {
 
   if (app.status === input.decision) return {app, partnerId: app.partnerId, changed: false};
   if (app.status === "acceptee" || app.status === "refusee") throw new Error("Cette candidature a déjà fait l’objet d’une décision définitive.");
+  if(input.decision==="acceptee")await assertNoOpenCorrection(tx,app.id);
   let partnerId = app.partnerId;
   if (input.decision === "acceptee" && partnerId === null) {
     const [p] = await tx
@@ -250,6 +255,12 @@ export async function reviewApplication(input: ReviewInput) {
     })
     .where(eq(partnerApplications.id, input.id));
 
+    // La nouvelle fiche enregistre le message de décision explicitement visible
+    // dans le compte candidat. Les notes anciennes ne sont pas republiées.
+    if(input.inAppOnly&&app.userId&&app.profession!=="investisseur"){
+      const label=input.decision==="acceptee"?"Dossier accepté":input.decision==="refusee"?"Dossier refusé":"Dossier en examen";
+      await tx.insert(partnerApplicationEntries).values({applicationId:app.id,actorId:input.reviewerId,kind:"response",body:`${label}.${input.note?" "+input.note:""}`});
+    }
     return {app, partnerId, changed:true};
   });
 
@@ -258,11 +269,12 @@ export async function reviewApplication(input: ReviewInput) {
       await notifyEvent({
         userId: app.userId,
         event: "partenaire_decision",
+        ...(input.inAppOnly?{channels:["inapp" as const]}:{}),
         vars: {
           decision: input.decision === "acceptee" ? "acceptée" : input.decision === "refusee" ? "refusée" : "en examen",
           note: input.note ?? (input.decision === "acceptee" ? "Votre dossier est accepté. Le partenariat reste soumis aux étapes de mise en service." : "Consultez le suivi de votre candidature."),
         },
-        url: app.profession === "investisseur" ? "/investissement" : `/partenaires/mes-candidatures?reference=${encodeURIComponent(app.reference)}`,
+        url: app.profession === "investisseur" ? "/investissement" : partnerOwnerUrl(app.reference),
       });
     } catch { /* notification best-effort */ }
   }

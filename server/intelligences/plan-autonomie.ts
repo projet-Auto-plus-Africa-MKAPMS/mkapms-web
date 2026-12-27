@@ -17,7 +17,7 @@ import { providerStates } from "../ai-fabric/service.js";
 import { FONCTIONS } from "./fonctions.js";
 import { CAPACITES } from "./capacites.js";
 import { etat as etatShadow } from "./shadow.js";
-import { inAppels, inPlanAutonomie, inShadowRuns } from "./schema.js";
+import { inAppels, inPlanAutonomie } from "./schema.js";
 import { comparaisonLocaleAttestee, modeleLocalAtteste, preuveTraficClient } from "./autonomie-preuves.js";
 
 export type StatutEtape = "attente" | "en_cours" | "atteinte" | "abandonnee";
@@ -122,7 +122,7 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
   const depuis = new Date(Date.now() - 365 * 24 * 3600 * 1000);
 
   const depuis24h = new Date(Date.now() - 24 * 3600 * 1000);
-  const [[mesures], [notes], fournisseurs, shadow, decisions, [succesLocaux], comparaisonsLocales] = await Promise.all([
+  const [[mesures], [notes], fournisseurs, shadow, decisions, [succesLocaux]] = await Promise.all([
     db
       .select({
         total: count(),
@@ -138,11 +138,7 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
     etatShadow(),
     db.select().from(inPlanAutonomie),
     db.select({ total: count() }).from(inAppels).where(and(eq(inAppels.fournisseur, "modele_local"), eq(inAppels.ok, true), gte(inAppels.createdAt, depuis24h))),
-    db.select({
-      capacite: inShadowRuns.capacite,
-      total: count(),
-      favorables: sql<number>`coalesce(sum(case when ${inShadowRuns.okFournisseur} and ${inShadowRuns.okCandidat} and ${inShadowRuns.similarite} >= 60 then 1 else 0 end), 0)::int`,
-    }).from(inShadowRuns).where(and(eq(inShadowRuns.candidat, "modele_local"), gte(inShadowRuns.createdAt, depuis))).groupBy(inShadowRuns.capacite),
+
   ]);
 
   const parEtape = new Map(decisions.map((d) => [d.etape, d]));
@@ -156,8 +152,9 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
   const succesLocaux24h = Number(succesLocaux?.total ?? 0);
   const localJoignable = modeleLocalAtteste(local?.status, succesLocaux24h);
 
-  const observees = shadow.filter((s) => s.actif && s.candidat === "modele_local" && comparaisonsLocales.some(c=>c.capacite===s.capacite && Number(c.total)>0)).length;
-  const nbComparaisonsLocales = comparaisonsLocales.reduce((total,row)=>total+Number(row.total),0);
+  const comparaisonsLocales=shadow.filter(s=>s.candidat==="modele_local").map(s=>({capacite:s.capacite,total:s.preuves.comparaisons,favorables:s.preuves.favorables}));
+  const observees = shadow.filter((s) => s.actif && s.candidat === "modele_local" && comparaisonsLocales.some(c=>c.capacite===s.capacite && c.total>0)).length;
+  const nbComparaisonsLocales = comparaisonsLocales.reduce((total,row)=>total+row.total,0);
   const trafic = preuveTraficClient(shadow);
   const partMax = trafic.partLocaleConfiguree;
   const capacitePreuve = comparaisonsLocales.find(c=>comparaisonLocaleAttestee(Number(c.total),Number(c.favorables)));
@@ -185,7 +182,7 @@ export async function plan(cibleMois = 5): Promise<PlanAutonomie> {
     },
     shadow_ouvert: {
       remplie: observees > 0,
-      constat: `${observees} capacité(s) observée(s) avec candidat local, ${nbComparaisonsLocales} comparaison(s) locales enregistrées sur 12 mois.`,
+      constat: `${observees} capacité(s) observée(s) avec candidat local, ${nbComparaisonsLocales} comparaison(s) locales de la version et du cycle courants sur 30 jours.`,
     },
     preuves: {
       remplie: capacitePreuve !== undefined,

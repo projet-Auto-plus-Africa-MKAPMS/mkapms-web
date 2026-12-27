@@ -411,8 +411,8 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "pieces",
     label: "Pièces Auto Engine",
     category: "univers",
-    dependencies: ["core","identity","payment","notification","product_engine","avis_reputation","event_bus","payment_orchestrator","proximity_engine"],
-    description: "Boutiques, stocks, références, commandes.",
+    dependencies: ["core","identity","payment","notification","product_engine","avis_reputation","event_bus","payment_orchestrator","proximity_engine","achat"],
+    description: "Boutiques, stocks, références, commandes et rattachement autorisé aux devis garage.",
     state: "active",
   },
   {

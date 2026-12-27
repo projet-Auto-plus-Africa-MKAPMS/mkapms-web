@@ -1,0 +1,46 @@
+/** Disposable local-only DB. No real OAuth token/provider or account data. */
+import assert from "node:assert/strict";
+const url=new URL(process.env.DATABASE_URL||'');
+assert.ok(['127.0.0.1','localhost'].includes(url.hostname));assert.equal(url.pathname,'/mka_identity_link_fixture');
+const {db,pool}=await import('../../db.js');
+const {users}=await import('../../schema.js');
+const {identities,identityEmailVerifications}=await import('../schema.js');
+const {verifiedGoogleProfile}=await import('../../auth.js');
+const {compteDepuisGoogle}=await import('../../auth-google.js');
+const {createPasswordAccount,findUniquePasswordAccount}=await import('../../auth-account-lock.js');
+const {confirmEmailVerification}=await import('../complete.js');
+const {hashToken}=await import('../crypto.js');
+const {eq}=await import('drizzle-orm');
+const base={iss:'https://accounts.google.com',aud:'test-client',email_verified:true,sub:'unique-sub',email:'google@example.invalid',name:'Fixture'};
+try {
+ assert.equal(verifiedGoogleProfile(base,'test-client')?.googleId,base.sub);
+ for(const claim of [{...base,iss:'https://evil.example'},{...base,aud:'wrong'},{...base,email_verified:false},{...base,sub:''},{...base,email:'invalid'}])assert.equal(verifiedGoogleProfile(claim,'test-client'),null);
+ const profile=verifiedGoogleProfile(base,'test-client')!;
+ const [a,b]=await Promise.all([compteDepuisGoogle(profile),compteDepuisGoogle(profile)]);assert.equal(a.id,b.id);assert.equal(a.role,'user');assert.equal(a.emailVerified,true);
+ const racingEmail='race-register@example.invalid';
+ const concurrent=await Promise.allSettled([createPasswordAccount({email:racingEmail,name:'Password',passwordHash:'fixture'}),compteDepuisGoogle({...profile,email:racingEmail,googleId:'race-sub'}),createPasswordAccount({email:racingEmail.toUpperCase(),name:'Other',passwordHash:'fixture'})]);
+ assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);assert.ok(await findUniquePasswordAccount(racingEmail));
+ const [local]=await db.insert(users).values({email:'local@example.invalid',name:'Local',passwordHash:'unchanged'}).returning();
+ await assert.rejects(compteDepuisGoogle({...profile,email:local.email,googleId:'other-google'}),/identifiants habituels/);
+ assert.equal((await db.select().from(users).where(eq(users.id,local.id)))[0].googleId,null);
+ await assert.rejects(compteDepuisGoogle({...profile,googleId:'imposter'}),/identifiants habituels/);
+ await db.update(users).set({emailVerified:false}).where(eq(users.id,a.id));
+ const prev=await compteDepuisGoogle({...profile,email:local.email});assert.equal(prev.id,a.id);assert.equal(prev.email,profile.email);assert.equal(prev.emailVerified,false);
+ await db.update(users).set({status:'suspended'}).where(eq(users.id,a.id));await assert.rejects(compteDepuisGoogle(profile),/actif/);
+ await db.update(users).set({status:'active'}).where(eq(users.id,a.id));
+ await db.insert(users).values({email:'duplicate-sub@example.invalid',name:'Duplicate',googleId:profile.googleId});await assert.rejects(compteDepuisGoogle(profile),/assistance/);
+ const [linkedPdg]=await db.insert(users).values({email:'founder-fixture@example.invalid',googleId:'existing-pdg-sub',name:'PDG fixture',role:'super_admin'}).returning();
+ assert.equal((await compteDepuisGoogle({...profile,email:linkedPdg.email,googleId:'existing-pdg-sub'})).role,'super_admin');
+ await assert.rejects(compteDepuisGoogle({...profile,email:linkedPdg.email,googleId:'attacker'}),/identifiants habituels/);
+ await db.insert(users).values({email:'duplicate-email@example.invalid',name:'Duplicate one'});await db.insert(users).values({email:'DUPLICATE-EMAIL@example.invalid',name:'Duplicate two'});assert.equal(await findUniquePasswordAccount('duplicate-email@example.invalid'),undefined);
+ const [ident]=await db.insert(identities).values({legacyUserId:local.id,email:local.email,type:'user'}).returning();
+ const issue=async(email:string,token:string,expired=false)=>db.insert(identityEmailVerifications).values({identityId:ident.id,email,tokenHash:hashToken(token),expiresAt:new Date(Date.now()+(expired?-1000:60000))});
+ await issue('old@example.invalid','stale');assert.equal((await confirmEmailVerification('stale')).ok,false);
+ await issue(local.email,'expired',true);assert.equal((await confirmEmailVerification('expired')).ok,false);
+ await issue(local.email,'changed');await db.update(users).set({email:'new@example.invalid'}).where(eq(users.id,local.id));assert.equal((await confirmEmailVerification('changed')).ok,false);
+ await db.update(users).set({email:local.email}).where(eq(users.id,local.id));await issue(local.email,'race');
+ const results=await Promise.all([confirmEmailVerification('race'),confirmEmailVerification('race')]);assert.equal(results.filter(r=>r.ok).length,1);
+ assert.equal((await db.select().from(users).where(eq(users.id,local.id)))[0].emailVerified,true);assert.equal((await db.select().from(identities).where(eq(identities.id,ident.id)))[0].emailVerified,true);
+ assert.equal((await confirmEmailVerification('race')).ok,false);
+ console.log('Google issuer/audience/subject, linked email-only separation, disabled/duplicate, email stale/expiry/atomic concurrent verification PASS');
+} finally {await pool.end();}

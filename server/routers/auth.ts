@@ -19,12 +19,14 @@ import { requestEmailVerification } from "../identity-os/complete.js";
 import { resolveIdentityForUser } from "../identity-os/index.js";
 import { compteDepuisGoogle, consommerTicketApplication, googleApplicationConfiguree, googleSiteParRedirection } from "../auth-google.js";
 
+import {createPasswordAccount,findUniquePasswordAccount} from "../auth-account-lock.js";
+import {connectVerifiedGoogleOwner,googleOwnerLinkOriginAllowed} from "../auth-google-owner-link.js";
 import { reviewMarker } from "@shared/review-scope.js";
 
 function publicUser(u: typeof users.$inferSelect) {
   const reviewScope = reviewMarker(u);
   if(reviewScope) return {
-    id:u.id,email:u.email,name:u.name,firstName:null,lastName:null,phone:null,avatarUrl:null,logoUrl:null,role:"user",staffPosition:null,proCategory:null,reference:null,accountType:"particulier",companyName:null,companySiret:null,companySiren:null,hasVat:false,vatNumber:null,addressLine:null,postalCode:null,city:null,country:null,currency:null,emailVerified:u.emailVerified,twoFactorEnabled:false,isReviewDemoAccount:reviewScope==="command",reviewScope,
+    id:u.id,email:u.email,name:u.name,firstName:null,lastName:null,phone:null,avatarUrl:null,logoUrl:null,role:"user",staffPosition:null,proCategory:null,reference:null,accountType:"particulier",companyName:null,companySiret:null,companySiren:null,hasVat:false,vatNumber:null,addressLine:null,postalCode:null,city:null,country:null,currency:null,emailVerified:u.emailVerified,googleLinked:false,twoFactorEnabled:false,isReviewDemoAccount:reviewScope==="command",reviewScope,
   };
   // Utiliser try/catch sur les champs nouveaux pour éviter tout crash
   // si la migration n'a pas encore été appliquée en production.
@@ -58,6 +60,7 @@ function publicUser(u: typeof users.$inferSelect) {
     country: u.country,
     currency: u.currency,
     emailVerified: u.emailVerified,
+    googleLinked: !!u.googleId,
     twoFactorEnabled: safeGet("twoFactorEnabled", false),
     // Compte de démonstration pour une revue Google Play (COMMAND) — jamais
     // un droit d'accès, juste un aiguillage client vers un écran statique
@@ -83,29 +86,18 @@ export const authRouter = router({
       }),
     )
     .mutation(async ({ input }) => {
-      const existing = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, input.email.toLowerCase()))
-        .limit(1);
-      if (existing.length) {
-        throw new TRPCError({ code: "CONFLICT", message: "Email déjà utilisé" });
-      }
       const profile = input.profileType ? getProfile(input.profileType) : undefined;
       const accountType = profile?.accountType ?? input.accountType;
       const role = profile?.role ?? (accountType === "professionnel" ? "pro" : "user");
       const passwordHash = await hashPassword(input.password);
-      const [created] = await db
-        .insert(users)
-        .values({
+      const created = await createPasswordAccount({
           email: input.email.toLowerCase(),
           passwordHash,
           name: input.name,
           phone: input.phone,
           accountType,
           role,
-        })
-        .returning();
+      });
       const reference = makeReference("U", created.id);
       await db.update(users).set({ reference }).where(eq(users.id, created.id));
       created.reference = reference;
@@ -126,11 +118,7 @@ export const authRouter = router({
   login: publicProcedure
     .input(z.object({ email: z.string().email(), password: z.string() }))
     .mutation(async ({ ctx, input }) => {
-      const [u] = await db
-        .select()
-        .from(users)
-        .where(eq(users.email, input.email.toLowerCase()))
-        .limit(1);
+      const u = await findUniquePasswordAccount(input.email);
       if (!u || !u.passwordHash) {
         await logAction(u?.id ?? null, "auth.login_failed", "user", u?.id ?? null, { email: input.email }, clientMeta(ctx.req));
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
@@ -165,6 +153,7 @@ export const authRouter = router({
     clientId: env.GOOGLE_CLIENT_ID || null,
     application: googleApplicationConfiguree(),
     site: googleSiteParRedirection(ctx.req),
+    ownerLink: googleOwnerLinkOriginAllowed(ctx.req.get("host"),ctx.req.get("origin"),env.GOOGLE_LINK_BROWSER_ORIGINS,env.GOOGLE_CLIENT_ID),
   })),
 
   /** Applications Android : échange le ticket à usage unique rendu par /api/auth/google/app/retour. */
@@ -199,6 +188,17 @@ export const authRouter = router({
       }
       const token = signToken({ uid: u.id, role: reviewMarker(u) ? "user" : u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       return { token, user: publicUser(u) };
+    }),
+
+  // Explicit personal account linking. No automatic association based on the e-mail address.
+  connectGoogle: protectedProcedure
+    .input(z.object({idToken:z.string().min(20).max(20000),password:z.string().min(1).max(128),mfaCode:z.string().min(1).max(64).optional()}).strict())
+    .mutation(async({ctx,input})=>{
+      if(!googleOwnerLinkOriginAllowed(ctx.req.get("host"),ctx.req.get("origin"),env.GOOGLE_LINK_BROWSER_ORIGINS,env.GOOGLE_CLIENT_ID))throw new TRPCError({code:"PRECONDITION_FAILED",message:"Liaison Google indisponible sur ce portail."});
+      const profile=await verifyGoogleIdToken(input.idToken);
+      if(!profile)throw new TRPCError({code:"UNAUTHORIZED",message:"Identité Google non vérifiée."});
+      const meta=clientMeta(ctx.req);
+      return connectVerifiedGoogleOwner({uid:ctx.user.uid,authSessionVersion:ctx.user.authSessionVersion??0,profile,password:input.password,mfaCode:input.mfaCode,ipAddress:meta.ipAddress,userAgent:meta.userAgent});
     }),
 
   me: publicProcedure.query(async ({ ctx }) => {

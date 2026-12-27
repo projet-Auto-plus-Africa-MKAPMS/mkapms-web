@@ -78,13 +78,13 @@ export default function CentreSupportUtilisateur() {
             {(mesTickets.data ?? []).map((t) => (
               <div key={t.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#111]">{t.sujet}</h3>
+                  <h3 className="min-w-0 break-words text-sm font-bold text-[#111]"><Link to={`/aide/dossier/${t.id}`}>{t.sujet}</Link></h3>
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${t.status === "resolu" ? "text-green-600 bg-green-50" : "text-slate-600 bg-slate-100"}`}>
                     {t.status === "resolu" && <Check size={10} className="inline mr-0.5" />}
                     {STATUT_LABEL[t.status] ?? t.status}
                   </span>
                 </div>
-                <p className="text-xs text-[#6B7280] mt-1">{t.message}</p>
+                <Link to={`/aide/dossier/${t.id}`} className="inline-flex min-h-11 items-center font-bold text-sm text-sky-800 underline">Ouvrir le dossier →</Link><p className="text-xs text-[#6B7280] mt-1">{t.message}</p>
                 {t.response && (
                   <div className="mt-2 rounded-lg bg-[#F5F3EF] p-2">
                     <p className="text-[10px] font-bold text-[#111]">Réponse MKA.P-MS</p>

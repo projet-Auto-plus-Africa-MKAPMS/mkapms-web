@@ -195,3 +195,18 @@ export const partnerOpportunities = pgTable(
     statusIdx: index("partner_opportunities_status_idx").on(t.status, t.priority),
   }),
 );
+
+/** Journal distinct : les déclarations, corrections et échanges ne se confondent
+ * jamais avec une décision, un contrat ou une activation. */
+export const partnerApplicationEntries = pgTable("partner_application_entries",{
+ id:serial("id").primaryKey(),
+ applicationId:integer("application_id").notNull().references(()=>partnerApplications.id,{onDelete:"cascade"}),
+ actorId:integer("actor_id"),
+ kind:varchar("kind",{length:24}).notNull(),
+ body:text("body").notNull(),
+ fields:jsonb("fields").$type<string[]>().notNull().default([]),
+ requestId:integer("request_id"),
+ before:jsonb("before_snapshot").$type<Record<string,unknown>|null>(),
+ after:jsonb("after_snapshot").$type<Record<string,unknown>|null>(),
+ createdAt:timestamp("created_at").notNull().defaultNow(),
+},t=>({byApplication:index("partner_application_entries_application_idx").on(t.applicationId,t.id)}));

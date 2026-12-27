@@ -81,7 +81,7 @@ export default function CentreReclamations() {
             <div key={r.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4">
               <div className="flex justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#111]">
-                  {r.sujet.slice(PREFIXE_OBJET.length)}
+                  <Link to={`/aide/dossier/${r.id}`}>{r.sujet.slice(PREFIXE_OBJET.length)}</Link>
                 </h3>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${statut.classe}`}>
                   {statut.texte}
@@ -91,7 +91,7 @@ export default function CentreReclamations() {
                 REC-{String(r.id).padStart(3, "0")} ·{" "}
                 {r.createdAt ? new Date(r.createdAt).toLocaleDateString("fr-FR") : ""}
               </p>
-              <p className="mt-1 text-[11px] text-[#374151] whitespace-pre-line">{r.message}</p>
+              <Link to={`/aide/dossier/${r.id}`} className="inline-flex min-h-11 items-center font-bold text-sm text-sky-800 underline">Ouvrir le dossier →</Link><p className="mt-1 text-[11px] text-[#374151] whitespace-pre-line">{r.message}</p>
               {r.response && (
                 <p className="mt-2 rounded-lg bg-[#F5F3EF] p-2 text-[11px] text-[#111]">
                   <span className="font-bold">Réponse : </span>{r.response}

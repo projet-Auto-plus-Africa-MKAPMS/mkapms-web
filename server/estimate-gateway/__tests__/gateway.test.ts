@@ -105,7 +105,7 @@ async function main() {
   verif("3. sans devis : business_engine_missing", garageSansDevis.status === "business_engine_missing");
   verif("3. sans devis : amount est null", garageSansDevis.amount === null);
 
-  // Avec un vrai devis chiffré par un garage : le montant vient des lignes réelles.
+  // Une ligne historique ne prouve plus une offre émise : l’historique ne devient jamais un devis ferme.
   const [devisTest] = await db
     .insert(devisGarageRequests)
     .values({
@@ -122,9 +122,8 @@ async function main() {
     { devisId: devisTest.id, designation: "Huile 5L", quantite: "1", prixUnitaireHt: "45.00", type: "piece" },
   ]);
   const garageAvecDevis = await estimerReparationGarage({ devisId: devisTest.id, userId: PDG_ID }, "test-trace-6");
-  verif("3. avec devis chiffré : status ok", garageAvecDevis.status === "ok");
-  verif("3. avec devis chiffré : quality LIVE_QUOTE (devis réel, pas une prédiction)", garageAvecDevis.quality === "LIVE_QUOTE");
-  verif("3. avec devis chiffré : montant HT+TVA cohérent (125 HT minimum)", (garageAvecDevis.amount ?? 0) >= 125);
+  verif("3. lignes historiques sans offre émise : unavailable", garageAvecDevis.status === "unavailable");
+  verif("3. aucune estimation payable depuis un ancien dossier", garageAvecDevis.amount===null);
   await db.delete(devisItems).where(eq(devisItems.devisId, devisTest.id));
   await db.delete(devisGarageRequests).where(eq(devisGarageRequests.id, devisTest.id));
 

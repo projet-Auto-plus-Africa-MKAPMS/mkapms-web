@@ -1,3 +1,4 @@
+import {ESTIMATION_SERVICE_CATALOG} from "@shared/garage-services";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -183,47 +184,7 @@ const REPAIR_TYPES = [
 ];
 
 
-const ESTIMATION_SERVICE_CATALOG = [
-  { id: "mecanicien-domicile", label: "Mécanicien à domicile", description: "Intervention mécanique sur place, selon le véhicule et la zone", repairId: "autre", segment: "mecanique", manual: true },
-  { id: "nouveau", label: "Nouveau", description: "Une prestation récente ou non listée", repairId: "autre", segment: "mecanique", manual: true },
-  { id: "revision", label: "Révisions et vidange", description: "Entretien périodique, vidange et filtres", repairId: "revision", segment: "mecanique" },
-  { id: "freinage", label: "Freinage", description: "Plaquettes, disques et liquide de frein", repairId: "freinage", segment: "mecanique" },
-  { id: "distribution", label: "Distribution", description: "Courroie, chaîne et pompe à eau", repairId: "moteur", segment: "mecanique" },
-  { id: "pieces-moteur", label: "Pièces moteur", description: "Moteur, turbo, EGR et pièces associées", repairId: "moteur", segment: "mecanique" },
-  { id: "embrayage", label: "Embrayage", description: "Embrayage et transmission de puissance", repairId: "autre", segment: "mecanique" },
-  { id: "suspension", label: "Suspension", description: "Amortisseurs, ressorts et liaisons au sol", repairId: "autre", segment: "mecanique" },
-  { id: "geometrie", label: "Géométrie", description: "Parallélisme et réglage des trains roulants", repairId: "pneus", segment: "mecanique" },
-  { id: "demarrage-charge", label: "Démarrage et charge", description: "Batterie, alternateur et démarreur", repairId: "electricite", segment: "mecanique" },
-  { id: "echappement-fap", label: "Échappement et FAP", description: "Échappement, filtre à particules et antipollution", repairId: "autre", segment: "mecanique" },
-  { id: "climatisation", label: "Climatisation", description: "Recharge, entretien et diagnostic", repairId: "climatisation", segment: "mecanique" },
-  { id: "pneumatiques", label: "Pneumatiques (hors achat)", description: "Montage, équilibrage et crevaison", repairId: "pneus", segment: "mecanique" },
-  { id: "direction", label: "Direction", description: "Direction, crémaillère et assistance", repairId: "autre", segment: "mecanique" },
-  { id: "transmission", label: "Transmission", description: "Boîte, cardans et transmission", repairId: "autre", segment: "mecanique" },
-  { id: "carrosserie-esthetique", label: "Carrosserie et esthétique", description: "Tôlerie, peinture et remise en état", repairId: "autre", segment: "carrosserie" },
-  { id: "vision-parebrise", label: "Vision et pare-brise", description: "Pare-brise, vitrages et visibilité", repairId: "autre", segment: "carrosserie" },
-  { id: "pare-brise", label: "Remplacement pare-brise", description: "Pare-brise avant, capteurs et recalibrage", repairId: "autre", segment: "carrosserie" },
-  { id: "vitres-laterales", label: "Vitres latérales", description: "Vitres de portes et mécanismes de lève-vitre", repairId: "autre", segment: "carrosserie" },
-  { id: "lunette-arriere", label: "Lunette arrière", description: "Remplacement et dégivrage de lunette arrière", repairId: "autre", segment: "carrosserie" },
-  { id: "pare-chocs", label: "Pare-chocs", description: "Réparation, remplacement et peinture des pare-chocs", repairId: "autre", segment: "carrosserie" },
-  { id: "ailes", label: "Ailes et passages de roue", description: "Réparation ou remplacement des ailes", repairId: "autre", segment: "carrosserie" },
-  { id: "portes", label: "Portières et serrures", description: "Portière, serrure, charnière et lève-vitre", repairId: "autre", segment: "carrosserie" },
-  { id: "capot-coffre", label: "Capot et coffre", description: "Réglage, remplacement et réparation", repairId: "autre", segment: "carrosserie" },
-  { id: "peinture", label: "Peinture carrosserie", description: "Peinture complète, élément ou retouche", repairId: "autre", segment: "carrosserie" },
-  { id: "debosselage", label: "Débosselage sans peinture", description: "Petits impacts, grêle et bosses", repairId: "autre", segment: "carrosserie" },
-  { id: "tolerie", label: "Tôlerie et redressage", description: "Redressage, soudure et remise en ligne", repairId: "autre", segment: "carrosserie" },
-  { id: "retroviseurs", label: "Rétroviseurs", description: "Coque, miroir, clignotant et réglage", repairId: "autre", segment: "carrosserie" },
-  { id: "phares-feux", label: "Phares et feux", description: "Optiques, feux arrière et éclairage extérieur", repairId: "autre", segment: "carrosserie" },
-  { id: "jantes-esthetique", label: "Jantes et esthétique", description: "Jantes, plastiques et finitions extérieures", repairId: "autre", segment: "carrosserie" },
-  { id: "diagnostics", label: "Contrôles et diagnostics", description: "Contrôle électronique et diagnostic", repairId: "diagnostic", segment: "mecanique" },
-  { id: "diagnostic-electronique", label: "Diagnostic électronique", description: "Lecture des codes défauts, calculateurs, voyants et systèmes électroniques", repairId: "diagnostic", segment: "mecanique" },
-  { id: "pre-controle-technique", label: "Pré-contrôle technique", description: "Vérification des points contrôlés avant le contrôle technique", repairId: "diagnostic", segment: "mecanique" },
-  { id: "controle-ampoules", label: "Contrôle ampoules et éclairage", description: "Ampoules, feux, phares, clignotants et éclairage extérieur", repairId: "diagnostic", segment: "mecanique" },
-  { id: "controle-etat-complet", label: "Contrôle état complet du véhicule", description: "Contrôle visuel, niveaux, sécurité, usure et éléments essentiels", repairId: "diagnostic", segment: "mecanique" },
-  { id: "controle-plaquettes", label: "Contrôle plaquettes et freinage", description: "Plaquettes, disques, liquide et état général du freinage", repairId: "diagnostic", segment: "mecanique" },
-  { id: "controle-pneus", label: "Contrôle pneus et sécurité", description: "Pression, usure, témoins et état des pneumatiques", repairId: "diagnostic", segment: "mecanique" },
-  { id: "recherche-pannes", label: "Recherche de pannes", description: "Identifier l'origine d'un problème", repairId: "diagnostic", segment: "mecanique" },
-  { id: "rdv-autre", label: "Prise de RDV (autre problème)", description: "Décrire une demande qui n'est pas listée", repairId: "autre", segment: "mecanique", manual: true },
-] as const;
+
 
 const CRENEAUX = ["08:00", "09:00", "10:00", "11:00", "14:00", "15:00", "16:00", "17:00"];
 
@@ -346,6 +307,7 @@ export default function Devis() {
   );
   const garages = garagesQuery.data?.items ?? [];
   const selectedGarage = garages.find((g) => g.id === selectedGarageId);
+  const tarifs=trpc.devis.estimerTarifs.useQuery({garageIds:garages.slice(0,20).map(g=>g.id),keys:estimationSelections,country:country??""},{enabled:mode==="estimation"&&estimationStep===2&&!!country&&garages.length>0&&estimationSelections.length>0,retry:false});
 
   /* Estimation */
   const estimation = useMemo(() => {
@@ -432,6 +394,9 @@ export default function Devis() {
       typeIntervention: selectedRepair?.label || "Autre",
       description: `${selectedSubType}${descriptionLibre ? ` — ${descriptionLibre}` : ""}`,
       ville: positionSearch || undefined,
+      pays: country || undefined,
+      garageId: selectedGarage?.id,
+      ...(selectedGarage&&selectedDate&&selectedCreneau?{description:`${selectedSubType}${descriptionLibre?` — ${descriptionLibre}`:""} — créneau souhaité ${selectedDate} à ${selectedCreneau} (à confirmer)`}:{})
     });
   }
 
@@ -646,9 +611,9 @@ export default function Devis() {
 
           {estimationStep === 2 && (
             <section className="space-y-4">
-              <div className="rounded-[28px] bg-gradient-to-br from-[#063B5C] to-[#087B91] p-5 text-white shadow-2xl"><p className="text-xs font-bold uppercase tracking-wider text-white/70">Estimation indicative</p><h2 className="mt-2 text-3xl font-black">{estimationTotals.min} – {estimationTotals.max} €</h2><p className="mt-1 text-sm text-white/80">{selectedServiceCount} prestation{selectedServiceCount > 1 ? "s" : ""} sélectionnée{selectedServiceCount > 1 ? "s" : ""} · {positionSearch || "Zone à préciser"}</p><p className="mt-3 text-xs text-white/70">Durée indicative cumulée : {Math.floor(estimationTotals.durationMin / 60)}h{(estimationTotals.durationMin % 60).toString().padStart(2, "0")} à {Math.floor(estimationTotals.durationMax / 60)}h{(estimationTotals.durationMax % 60).toString().padStart(2, "0")}</p></div>
+              <div className="rounded-[28px] bg-gradient-to-br from-[#063B5C] to-[#087B91] p-5 text-white shadow-2xl"><p className="text-xs font-bold uppercase tracking-wider text-white/70">Estimation indicative</p><h2 className="mt-2 text-3xl font-black">Sur devis réel</h2><p className="mt-1 text-sm text-white/80">{selectedServiceCount} prestation{selectedServiceCount > 1 ? "s" : ""} sélectionnée{selectedServiceCount > 1 ? "s" : ""} · {positionSearch || "Zone à préciser"}</p><p className="mt-3 text-xs text-white/70">Consultez les tarifs réels configurés par chaque garage ci-dessous; les travaux non chiffrés nécessitent un devis.</p></div>
               <div className="rounded-[28px] border border-white/60 bg-white p-5 shadow-2xl"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black text-[#102A43]">Garages compatibles</h2><p className="text-xs text-[#64748B]">{estimationCategory === "carrosserie" ? "Carrosserie, peinture et vitrage" : "Mécanique et entretien"} · classés par note.</p></div><button type="button" onClick={() => setEstimationStep(1)} className="text-xs font-bold text-[#087B91]">Modifier les détails</button></div>
-                <div className="mt-4 space-y-3">{garagesQuery.isFetching && <p className="py-5 text-center text-sm text-[#64748B]">Recherche des garages partenaires…</p>}{!garagesQuery.isFetching && estimateGarages.length === 0 && <p className="py-5 text-center text-sm text-[#64748B]">Aucun garage compatible trouvé pour cette zone.</p>}{estimateGarages.slice(0, 10).map((garage) => <div key={garage.id} className="rounded-2xl border border-[#DCE6EE] p-4"><div className="flex items-start gap-3"><img src={garage.coverUrl || "/categories/loc_berline.jpg"} alt="" className="h-14 w-16 rounded-lg object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-[#102A43]">{garage.name}</p><p className="mt-1 text-xs text-[#64748B]">{[garage.city, garage.addressLine].filter(Boolean).join(" · ")}</p><div className="mt-1 flex items-center gap-1 text-xs"><Star size={12} className="fill-[#D4AF37] text-[#D4AF37]" /><b>{Number(garage.rating || 0).toFixed(1)}</b><span className="text-[#94A3B8]">({garage.reviewCount || 0} avis)</span></div></div><div className="text-right"><p className="text-xs font-black text-[#0B6B8F]">{estimationTotals.min} – {estimationTotals.max} €</p><p className="text-[10px] text-[#94A3B8]">indicatif</p></div></div><p className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Coordonnées protégées. La réservation, les échanges et le paiement restent dans MKA.P-MS.</p><button type="button" onClick={() => navigate(`/garages?devis=1&garage=${garage.id}&source=estimation`)} className="mt-3 w-full rounded-xl bg-[#087B91] py-3 text-xs font-bold text-white">Choisir ce garage et continuer</button></div>)}</div>
+                <div className="mt-4 space-y-3">{garagesQuery.isFetching && <p className="py-5 text-center text-sm text-[#64748B]">Recherche des garages partenaires…</p>}{!garagesQuery.isFetching && estimateGarages.length === 0 && <p className="py-5 text-center text-sm text-[#64748B]">Aucun garage compatible trouvé pour cette zone.</p>}{estimateGarages.slice(0, 10).map((garage) => <div key={garage.id} className="rounded-2xl border border-[#DCE6EE] p-4"><div className="flex items-start gap-3"><img src={garage.coverUrl || "/categories/loc_berline.jpg"} alt="" className="h-14 w-16 rounded-lg object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-[#102A43]">{garage.name}</p><p className="mt-1 text-xs text-[#64748B]">{[garage.city, garage.addressLine].filter(Boolean).join(" · ")}</p><div className="mt-1 flex items-center gap-1 text-xs"><Star size={12} className="fill-[#D4AF37] text-[#D4AF37]" /><b>{Number(garage.rating || 0).toFixed(1)}</b><span className="text-[#94A3B8]">({garage.reviewCount || 0} avis)</span></div></div><div className="text-right"><p className="text-xs font-black text-[#0B6B8F]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?`${tarifs.data.find(t=>t.garageId===garage.id)!.totalTtc!.toLocaleString("fr-FR")} ${tarifs.data.find(t=>t.garageId===garage.id)!.currency} TTC`:"À chiffrer"}</p><p className="text-[10px] text-[#94A3B8]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?"Tarifs renseignés par le garage, à confirmer":"offre du garage"}</p></div></div>{tarifs.data?.find(t=>t.garageId===garage.id)?.lines.map(l=><div key={l.id} className="mt-2 text-xs break-words rounded-lg bg-slate-50 p-2"><strong>{l.label} : {l.totalHt.toLocaleString("fr-FR")} HT</strong><p>Source : {l.source} · {l.scope}</p>{l.minutes&&<p>Temps renseigné : {l.minutes} min</p>}<p>Mis à jour : {new Date(l.updatedAt).toLocaleDateString("fr-FR")}</p></div>)}<p className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Coordonnées protégées. La réservation, les échanges et le paiement restent dans MKA.P-MS.</p><button type="button" onClick={() => navigate(`/garages?devis=1&garage=${garage.id}&source=estimation`,{state:{garageDraft:{marque:vehicule.marque,modele:vehicule.modele,annee:vehicule.annee,kilometrage:vehicule.kilometrage,ville:positionSearch,description:[...estimationSelections.map(k=>k.split("::").join(" : ")),descriptionLibre].filter(Boolean).join(" ; "),keys:estimationSelections}}})} className="mt-3 w-full rounded-xl bg-[#087B91] py-3 text-xs font-bold text-white">Choisir ce garage et continuer</button></div>)}</div>
                 <p className="mt-4 text-[11px] leading-relaxed text-[#64748B]">Les coordonnées directes du garage ne sont pas affichées dans l'estimation. Toute réservation, annulation, messagerie et paiement passent par la plateforme afin de protéger le client et le garage.</p>
               </div>
             </section>
@@ -1063,15 +1028,15 @@ export default function Devis() {
               {estimation && (
                 <>
                   <div className="text-center rounded-xl bg-[#FFFBEB] border-2 border-[#D4AF37] p-4 mb-4">
-                    <p className="text-2xl font-black text-[#D4AF37]">{estimation.totalMin} € – {estimation.totalMax} € <span className="text-sm font-normal text-[#6B7280]">TTC</span></p>
-                    <p className="text-xs text-[#6B7280] mt-1">Durée estimée : {Math.floor(estimation.dureeMin / 60)}h{(estimation.dureeMin % 60).toString().padStart(2, "0")} à {Math.floor(estimation.dureeMax / 60)}h{(estimation.dureeMax % 60).toString().padStart(2, "0")}</p>
+                    <p className="text-2xl font-black text-[#D4AF37]">Sur devis réel</p>
+                    <p className="text-xs text-[#6B7280] mt-1">Durée à confirmer par le garage</p>
                   </div>
 
                   <h4 className="text-xs font-bold text-[#111] mb-2">Détail de l'estimation</h4>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-[#6B7280]">Main d'œuvre</span>
-                      <span className="font-semibold">{estimation.moMin} – {estimation.moMax} €</span>
+                      <span className="font-semibold">À chiffrer</span>
                     </div>
                     {selectedRepair.pieces.length > 0 && (
                       <>
@@ -1079,14 +1044,14 @@ export default function Devis() {
                         {selectedRepair.pieces.map((p) => (
                           <div key={p.nom} className="flex justify-between text-xs">
                             <span className="text-[#6B7280]">{p.nom}</span>
-                            <span className="font-semibold">{p.prixMin} – {p.prixMax} €</span>
+                            <span className="font-semibold">Prix à confirmer</span>
                           </div>
                         ))}
                       </>
                     )}
                     <div className="border-t border-[#DCE6EE] pt-2 mt-2 flex justify-between font-bold">
                       <span>Total estimé</span>
-                      <span className="text-[#D4AF37]">{estimation.totalMin} – {estimation.totalMax} €</span>
+                      <span className="text-[#D4AF37]">À chiffrer</span>
                     </div>
                   </div>
                 </>
@@ -1344,8 +1309,8 @@ export default function Devis() {
                   </div>
                   {estimation && (
                     <div className="mt-2 rounded-xl bg-[#F3F8FA] p-3">
-                      <div className="flex justify-between text-xs"><span className="text-[#6B7280]">Estimation</span><span className="font-bold text-[#D4AF37]">{estimation.totalMin} – {estimation.totalMax} € TTC</span></div>
-                      <div className="flex justify-between text-xs mt-1"><span className="text-[#6B7280]">Durée estimée</span><span className="font-semibold">{Math.floor(estimation.dureeMin / 60)}h{(estimation.dureeMin % 60).toString().padStart(2, "0")} – {Math.floor(estimation.dureeMax / 60)}h{(estimation.dureeMax % 60).toString().padStart(2, "0")}</span></div>
+                      <div className="flex justify-between text-xs"><span className="text-[#6B7280]">Estimation</span><span className="font-bold text-[#D4AF37]">Sur devis réel</span></div>
+                      <div className="flex justify-between text-xs mt-1"><span className="text-[#6B7280]">Durée estimée</span><span className="font-semibold">À confirmer</span></div>
                     </div>
                   )}
                 </div>
@@ -1424,7 +1389,7 @@ export default function Devis() {
                 {estimation && (
                   <div className="flex justify-between items-center mb-3">
                     <span className="text-sm font-bold text-[#111]">Total estimé</span>
-                    <span className="text-lg font-black text-[#D4AF37]">{estimation.totalMin} – {estimation.totalMax} € TTC</span>
+                    <span className="text-lg font-black text-[#D4AF37]">Sur devis réel</span>
                   </div>
                 )}
                 <p className="text-[10px] text-[#6B7280]">Le paiement se fera après l'intervention au garage.</p>

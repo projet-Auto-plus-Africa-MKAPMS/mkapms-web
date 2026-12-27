@@ -10,6 +10,8 @@ export const env = {
   JWT_SECRET: get("JWT_SECRET", "dev-insecure-secret-change-me"),
   GOOGLE_CLIENT_ID: get("GOOGLE_CLIENT_ID"),
   GOOGLE_CLIENT_SECRET: get("GOOGLE_CLIENT_SECRET"),
+  // Only explicitly verified HTTPS JavaScript origins enable the optional owner-link form.
+  GOOGLE_LINK_BROWSER_ORIGINS: get("GOOGLE_LINK_BROWSER_ORIGINS"),
   // Domaines dont l'adresse /api/auth/google/app/retour est déclarée dans Google Cloud
   // (séparés par une virgule) : la connexion Google du site y passe par redirection serveur.
   GOOGLE_RETOUR_HOTES: get("GOOGLE_RETOUR_HOTES", "www.mkapms.fr"),

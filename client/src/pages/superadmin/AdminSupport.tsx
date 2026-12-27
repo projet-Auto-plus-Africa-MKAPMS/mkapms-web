@@ -81,6 +81,7 @@ export default function AdminSupport() {
                   <ChevronDown size={12} className={`text-[#9CA3AF] transition ${isExp ? "rotate-180" : ""}`} />
                 </div>
               </button>
+              <Link to={`/admin/support/${t.id}`} className="mx-3 mb-2 inline-flex min-h-11 items-center text-sm font-bold text-sky-800 underline">Ouvrir le dossier complet →</Link>
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
                   <p className="mb-2 text-xs font-bold text-slate-700">Dossier n°{t.id} · {t.userId ? "Compte connecté" : "Demande sans compte"}</p>

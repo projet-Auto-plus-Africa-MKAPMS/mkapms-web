@@ -1,7 +1,7 @@
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
 import { useState, useEffect, useRef } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { MapPin, Phone, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
@@ -180,6 +180,7 @@ function GaragesMain() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const estimationSource = searchParams.get("source") === "estimation";
+  const draft=(useLocation().state as {garageDraft?:{marque?:string;modele?:string;annee?:string;kilometrage?:string;ville?:string;description?:string;keys?:string[]}}|null)?.garageDraft;
   const [q, setQ] = useState("");
   const [city, setCity] = useState("");
   const [noteMin, setNoteMin] = useState("");
@@ -198,10 +199,10 @@ function GaragesMain() {
 
   // Champs devis
   const [f, setF] = useState({
-    vehiculeMarque: "", vehiculeModele: "", vehiculeAnnee: "",
-    immatriculation: "", vin: "", kilometrage: "",
-    typeIntervention: "", description: "",
-    ville: "", codePostal: "",
+    vehiculeMarque: draft?.marque??"", vehiculeModele: draft?.modele??"", vehiculeAnnee: draft?.annee??"",
+    immatriculation: "", vin: "", kilometrage: draft?.kilometrage??"",
+    typeIntervention: draft?.description?"Prestations sélectionnées":"", description: draft?.description??"",
+    ville: draft?.ville??"", codePostal: "",
     contactNom: "", contactEmail: "", contactTelephone: "",
     fournisseurPiece: "garage",
   });
@@ -271,9 +272,12 @@ function GaragesMain() {
       vehiculeAnnee: f.vehiculeAnnee ? Number(f.vehiculeAnnee) : undefined,
       immatriculation: f.immatriculation || undefined,
       typeIntervention: f.typeIntervention,
-      description: f.description || undefined,
+      description: [f.description,selectedPieces.length?`Pièces à chiffrer : ${selectedPieces.map(p=>`${p.nom} ×${p.qty}`).join(" ; ")}`:"",selectedDate&&selectedCreneau?`Créneau souhaité ${selectedDate} à ${selectedCreneau} (à confirmer)`:""].filter(Boolean).join(" — ")||undefined,
       ville: f.ville || undefined,
       codePostal: f.codePostal || undefined,
+      pays: country || undefined,
+      garageId: selectedGarageObj?.id,
+      requestedServices:draft?.keys,
     });
   }
 
@@ -431,7 +435,7 @@ function GaragesMain() {
                     <SelectOrType label="Modèle" value={f.vehiculeModele} placeholder={f.vehiculeMarque ? "Saisir ou choisir" : "Choisir d’abord la marque"} options={modelOptions} open={openPicker === "modele"} onToggle={() => setOpenPicker(openPicker === "modele" ? null : "modele")} onChange={(value) => set("vehiculeModele", value)} />
                     <SelectOrType label="Année" value={f.vehiculeAnnee} placeholder="Ex. 2020" options={yearOptions} open={openPicker === "annee"} onToggle={() => setOpenPicker(openPicker === "annee" ? null : "annee")} onChange={(value) => set("vehiculeAnnee", value)} />
                     <SelectOrType label="Kilométrage actuel" value={f.kilometrage} placeholder="Ex. 125 000 km" options={mileageOptions.map((value) => `${Number(value).toLocaleString("fr-FR")} km`)} open={openPicker === "kilometrage"} onToggle={() => setOpenPicker(openPicker === "kilometrage" ? null : "kilometrage")} onChange={(value) => set("kilometrage", value.replace(/\s?km$/i, "").replace(/\s/g, ""))} />
-                    <div className="sm:col-span-2"><label className="label">Type d’intervention *</label><select className="input bg-white" value={f.typeIntervention} onChange={(e) => set("typeIntervention", e.target.value)}><option value="">Choisir…</option>{["Révision / entretien", "Freinage", "Pneumatiques", "Distribution", "Climatisation", "Carrosserie", "Diagnostic électronique", "Vidange", "Embrayage", "Suspension", "Échappement", "Électricité", "Autre"].map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
+                    <div className="sm:col-span-2"><label className="label">Type d’intervention *</label><select className="input bg-white" value={f.typeIntervention} onChange={(e) => set("typeIntervention", e.target.value)}><option value="">Choisir…</option>{draft?.description&&<option value="Prestations sélectionnées">Prestations sélectionnées</option>}{["Révision / entretien", "Freinage", "Pneumatiques", "Distribution", "Climatisation", "Carrosserie", "Diagnostic électronique", "Vidange", "Embrayage", "Suspension", "Échappement", "Électricité", "Autre"].map((t) => <option key={t} value={t}>{t}</option>)}</select></div>
                   </div>
                   <div className="mt-3"><label className="label">Description du problème</label><textarea className="input min-h-20 bg-white text-sm" value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Décrivez votre problème ou l’intervention souhaitée..." /></div>
                 </div>}
@@ -466,14 +470,14 @@ function GaragesMain() {
                       <span className="ml-2 text-[9px] text-[#9CA3AF]">{p.ref}</span>
                       <span className="ml-2 text-[9px] px-1.5 py-0.5 rounded-full bg-[#F3F4F6] text-[#6B7280]">{p.categorie}</span>
                     </div>
-                    <span className="shrink-0 text-sm font-bold text-[#D4AF37]">{p.prix} €</span>
+                    <span className="shrink-0 text-sm font-bold text-[#D4AF37]">Sur devis</span>
                   </button>
                 ))}
                 {filteredPieces.length === 0 && <p className="py-6 text-center text-sm text-[#9CA3AF]">Aucune pièce trouvée — le garage pourra la commander.</p>}
               </div>
               {selectedPieces.length > 0 && (
                 <div className="mt-3 rounded-lg bg-[#D4AF37]/5 border border-[#D4AF37]/30 p-2 text-xs text-[#D4AF37] font-semibold">
-                  {selectedPieces.length} pièce(s) sélectionnée(s) — Total : {totalPieces} €
+                  {selectedPieces.length} pièce(s) sélectionnée(s) — total à chiffrer
                 </div>
               )}
             </div>
@@ -501,13 +505,13 @@ function GaragesMain() {
                         <span className="w-6 text-center text-sm font-bold">{p.qty}</span>
                         <button type="button" onClick={() => updateQty(p.ref, 1)} className="rounded-full border border-[#E5E7EB] p-1 hover:bg-[#F3F4F6]"><Plus size={12} /></button>
                       </div>
-                      <span className="w-16 text-right text-sm font-bold text-[#D4AF37]">{p.prix * p.qty} €</span>
+                      <span className="w-16 text-right text-sm font-bold text-[#D4AF37]">Sur devis</span>
                       <button type="button" onClick={() => removePiece(p.ref)} className="text-red-400 hover:text-red-600 text-xs">×</button>
                     </div>
                   ))}
                   <div className="rounded-lg bg-[#D4AF37]/5 border border-[#D4AF37]/30 p-3 flex justify-between items-center">
                     <span className="font-bold text-[#111]">Total pièces</span>
-                    <span className="text-lg font-extrabold text-[#D4AF37]">{totalPieces} €</span>
+                    <span className="text-lg font-extrabold text-[#D4AF37]">À chiffrer</span>
                   </div>
                 </div>
               )}
@@ -618,8 +622,8 @@ function GaragesMain() {
                 {selectedPieces.length > 0 && (
                   <div className="rounded-lg bg-[#F8F9FA] p-3">
                     <p className="text-xs font-semibold text-[#D4AF37]">Pièces ({selectedPieces.length})</p>
-                    {selectedPieces.map((p) => <p key={p.ref} className="text-[#111]">{p.nom} x{p.qty} — <b>{p.prix * p.qty} €</b></p>)}
-                    <p className="mt-1 font-bold text-[#D4AF37]">Total : {totalPieces} €</p>
+                    {selectedPieces.map((p) => <p key={p.ref} className="text-[#111]">{p.nom} x{p.qty} — <b>Sur devis</b></p>)}
+                    <p className="mt-1 font-bold text-[#D4AF37]">Total : À chiffrer</p>
                     <p className="text-[10px] text-[#6B7280]">{f.fournisseurPiece === "garage" ? "→ Le garage fournit" : "→ Vous ramenez les pièces"}</p>
                   </div>
                 )}

@@ -1352,6 +1352,34 @@
       "when": 1797921000000,
       "tag": "0194_isolated_review_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 195,
+      "version": "7",
+      "when": 1797922000000,
+      "tag": "0195_shadow_candidate_release",
+      "breakpoints": true
+    },
+    {
+      "idx": 196,
+      "version": "7",
+      "when": 1797923000000,
+      "tag": "0196_garage_quote_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 197,
+      "version": "7",
+      "when": 1797925000000,
+      "tag": "0198_partner_application_dossier",
+      "breakpoints": true
+    },
+    {
+      "idx": 198,
+      "version": "7",
+      "when": 1797926000000,
+      "tag": "0199_support_ticket_events",
+      "breakpoints": true
     }
   ]
 }
