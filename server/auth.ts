@@ -55,7 +55,10 @@ export async function inspectSession(token: string | null | undefined): Promise<
   const payload=activePayload??(token?readSignedSession(token,true):null);
   if(!payload)return {user:null,reviewBlocked:false};
   const [compte] = await db.select({status:users.status,role:users.role,email:users.email,coffreAcces:users.coffreAcces,authSessionVersion:users.authSessionVersion,reviewScope:users.reviewScope,isReviewDemoAccount:users.isReviewDemoAccount}).from(users).where(eq(users.id,payload.uid)).limit(1);
-  const reviewScope=reviewMarker(compte);
+  // L'effacement légal d'une ancienne démo COMMAND déjà révoquée avant 0194
+  // anonymise son e-mail (son ancien drapeau avait été effacé). Le JWT signé
+  // ne peut alors servir qu'au REFUS, jamais à rétablir une identité.
+  const reviewScope=reviewMarker(compte)??(compte?.status==="deleted"&&reviewMarker({email:payload.email})==="blocked"?"blocked":null);
   if(reviewScope==="blocked"||!activePayload||compte?.status!=="active"||(payload.authSessionVersion??0)!==compte.authSessionVersion)return {user:null,reviewBlocked:!!reviewScope};
   return {user:{uid:payload.uid,role:reviewScope?"user":compte.role,email:compte.email,coffreAcces:reviewScope?false:compte.coffreAcces,authSessionVersion:compte.authSessionVersion,reviewScope},reviewBlocked:false};
 }

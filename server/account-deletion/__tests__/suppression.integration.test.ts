@@ -35,7 +35,7 @@ const IDENTIFIE =
 /** Gardées volontairement : un produit n'est pas une personne, et la fiche d'un chauffeur appartient à son employeur. */
 const HORS_SUJET = new Set(["parts_catalog", "drivers"]);
 
-const NUMERO = { titulaire: 900_001, temoin: 900_002, equipe: 900_003, pdg: 900_004, lien: 900_005, occupe: 900_006, anonyme: 900_007, voisin: 900_008 } as const;
+const NUMERO = { titulaire: 900_001, temoin: 900_002, equipe: 900_003, pdg: 900_004, lien: 900_005, occupe: 900_006, anonyme: 900_007, voisin: 900_008, revue: 900_009, ancienneRevue: 900_010 } as const;
 type Role = keyof typeof NUMERO;
 const adresse = (qui: Role) => `${qui}@essai.invalid`;
 const marque = (qui: Role) => `SECRET-${qui}`;
@@ -68,6 +68,10 @@ function cle(table: string, qui: Role): string {
 }
 
 function valeur(table: string, c: Colonne, qui: Role): unknown {
+  // Ces comptes de recette simulent des clients/agents ordinaires. Le marqueur
+  // de revue est un discriminant de sécurité, pas une chaîne de données à effacer.
+  // Les comptes de revue légitimes et leur révocation ont leur propre suite.
+  if (table === "users" && c.nom === "review_scope") return null;
   if (c.nom === "id") return cle(table, qui);
   if (/^int[48]$/.test(c.type)) return NUMERO[qui];
   if (c.premiere !== null) return c.defaut ? undefined : c.premiere;
@@ -327,8 +331,25 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   const compte = (await lire("users", "titulaire")) as Record<string, unknown>;
   assert.equal(compte.status, "deleted");
   assert.equal(compte.role, "user");
+  assert.equal(compte.review_scope, null, "un compte ordinaire supprimé ne devient jamais un compte de revue");
   assert.equal(compte.stripe_customer_id, null);
   assert.equal(await executerSuppression(NUMERO.titulaire, NUMERO.titulaire, prestataire), null, "deuxième demande : sans effet");
+});
+
+test("l'effacement d'une identité de revue conserve le refus, y compris ancien COMMAND anonymisé",async()=>{
+  const {signToken,inspectSession}=await import("../../auth.js");
+  const base={role:"user",account_type:"particulier",coffre_acces:false,stripe_customer_id:null,password_hash:"FIXTURE_REVIEW_HASH"};
+  await remplir("users","revue",{...base,review_scope:"command",is_review_demo_account:true});
+  await remplir("users","ancienneRevue",{...base,email:"revue-command-abcdef12@mkapms.local",review_scope:null,is_review_demo_account:false,status:"suspended"});
+  for(const qui of ["revue","ancienneRevue"] as const){
+    const avant=await lire("users",qui);const token=signToken({uid:NUMERO[qui],role:"user",email:String(avant.email),authSessionVersion:Number(avant.auth_session_version)});
+    if(qui==="revue")assert.equal((await inspectSession(token)).user?.reviewScope,"command");
+    else assert.equal((await inspectSession(token)).reviewBlocked,true);
+    assert.ok(await executerSuppression(NUMERO[qui],NUMERO[qui],null));
+    const apres=await lire("users",qui);assert.equal(apres.status,"deleted");assert.equal(apres.email,`supprime-${NUMERO[qui]}@compte-supprime.invalid`);assert.equal(apres.password_hash,null);assert.equal(apres.is_review_demo_account,false);
+    assert.equal(apres.review_scope,qui==="revue"?"command":null,"marqueur moderne immuable; aucune rétroécriture historique");
+    const refus=await inspectSession(token);assert.equal(refus.user,null);assert.equal(refus.reviewBlocked,true,"le jeton de revue ne retombe jamais en visiteur");
+  }
 });
 
 test("chaque engagement en cours empêche la suppression", async () => {

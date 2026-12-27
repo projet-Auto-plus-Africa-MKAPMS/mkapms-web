@@ -38,7 +38,10 @@ test("aucune relance quand la réponse est utilisable ou que l'arrêt a une autr
   assert.equal(corpsRelanceBudget(JSON.stringify({}), corps), null);
 });
 
-test("mode Travail : budget de sortie élargi (le chat garde 4000)", () => {
+test("mode Travail PDG seul : budget initial 16 000 ; chat et travail personnel restent à 4000", () => {
   const source = readFileSync("server/intelligences/service.ts", "utf8");
-  assert.match(source, /maxTokens: input\.mode === "travail" \? 16_000 : 4000,/);
+  assert.match(source, /const estPdg = input\.role === "super_admin";/, "le rôle réellement issu de la session commande le budget");
+  assert.match(source, /const estDirection = estPdg;/);
+  assert.match(source, /maxTokens: estDirection && input\.mode === "travail" \? 16_000 : 4000,/);
+  assert.doesNotMatch(source, /maxTokens: input\.mode === "travail" \? 16_000 : 4000,/, "un abonnement développeur n'ouvre pas le budget PDG");
 });
