@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Real Android emulator capture. No browser frames, DOM injection, login or mutation.
 
-Only the hard-coded, read-only UI actions below are attempted. A shot is accepted
-only when the expected visible WebView text is found in the foreground package.
-Private screens remain unavailable without an authorized account. Login/gate shots
-are QA evidence, not automatically suitable for a Play listing.
+Only the hard-coded, read-only UI actions and trusted MAIN public App Links
+below are attempted. A listing candidate requires expected visible WebView text
+in the foreground package. If native accessibility cannot settle, a genuine
+foreground screenshot may be saved solely for manual visual QA, never automatically
+as a listing candidate. Private screens remain unavailable without an authorized
+account. Login/gate shots are QA evidence, not suitable for a Play listing.
 """
 import argparse
 import hashlib
@@ -27,11 +29,14 @@ APPS = {
     "command": "com.mkapms.command",
 }
 PROFILES = {
-    "phone": (1080, 2160, 420),
-    "tablet7": (1200, 1920, 320),
-    "tablet10": (1600, 2560, 300),
+    "phone": (1080, 1920, 420),
+    "tablet7": (1080, 1920, 315),
+    "tablet10": (1440, 2560, 294),
 }
 VERSION = 10709
+# The exact 10709 MAIN manifest exposes HTTPS App Links and TrustedPublicAppLink
+# allows these paths. Dedicated variants must never be redirected this way.
+MAIN_PUBLIC_PATHS = ("/", "/acheter", "/louer", "/pieces", "/devis")
 PLAY_APK_SHA = {
     "com.mkapms.app": "024ede327d588b7fb72f1aaf4c87e132763f8efc6cafd74323fba0e97c193e1c",
     "com.mkapms.pro": "e365ca215324f985ce00e03531727ee47834e8a885934e07ec5834b33bc18169",
@@ -104,14 +109,22 @@ def match_label(nodes, text, width, height, exact=False):
     found.sort()
     return found[0][-1]
 
+def optional_measurement_refusal(nodes, width, height):
+    """Only the disposable emulator's optional measurement banner; do not consent."""
+    title = any(match_label(nodes, name, width, height) for name in
+                ("Mesure d’audience facultative", "Mesure d'audience facultative"))
+    if not title:
+        return None
+    return match_label(nodes, "Refuser", width, height, exact=True)
+
 def rgb_screenshot(data, width, height, target):
     """Only convert opaque PNG to RGB. No resize, cropping, frames or retouch."""
     with Image.open(io.BytesIO(data)) as im:
         im.load()
         if im.format != "PNG" or im.size != (width, height):
             raise RuntimeError(f"Screen size mismatch: {im.format} {im.size}")
-        if min(im.size) < 320 or max(im.size) > 3840 or max(im.size) > 2.3 * min(im.size):
-            raise RuntimeError("Image outside Play screenshot dimensions")
+        if min(im.size) < 320 or max(im.size) > 3840 or max(im.size) * 9 != min(im.size) * 16:
+            raise RuntimeError("Image outside Play screenshot dimensions or required 9:16/16:9 format")
         if "A" in im.getbands() and im.getchannel("A").getextrema() != (255, 255):
             raise RuntimeError("Screenshot is not fully opaque")
         rgb = im.convert("RGB")
@@ -158,7 +171,7 @@ class Device:
             raise RuntimeError(f"Unexpected emulator density: {density}")
         self.metadata = {
             "profile": self.profile, "width": self.width, "height": self.height,
-            "density": self.density, "virtual_diagonal_inches": round(
+            "density": self.density, "play_aspect_ratio": "9:16", "virtual_diagonal_inches": round(
                 (self.width ** 2 + self.height ** 2) ** .5 / self.density, 2),
             "model": self.shell("getprop", "ro.product.model"),
             "android_api": self.shell("getprop", "ro.build.version.sdk"),
@@ -169,12 +182,12 @@ class Device:
         lines = self.shell("dumpsys", "activity", "activities", timeout=15).splitlines()
         resumed = [l.strip() for l in lines if "mResumedActivity:" in l or "topResumedActivity=" in l]
         return any(re.search(rf"\b{re.escape(self.pkg)}/", l) for l in resumed)
-    def tree(self):
+    def tree(self, retries=3):
         if not self.foreground():
             raise RuntimeError(f"Expected foreground package {self.pkg}")
         # A video may keep the UI busy; retry bounded native dumps, never inject a page.
         err = None
-        for _ in range(3):
+        for _ in range(retries):
             try:
                 self.shell("uiautomator", "dump", "--compressed", "/sdcard/mka-capture.xml", timeout=18)
                 data = self.adb("exec-out", "cat", "/sdcard/mka-capture.xml", timeout=8, binary=True)
@@ -190,9 +203,23 @@ class Device:
     def wait_markers(self, expected, timeout=45):
         deadline = time.monotonic() + timeout
         last = None
+        refused = False
         while time.monotonic() < deadline:
             try:
-                nodes = self.tree()
+                # The outer loop owns the deadline. A busy animated page must
+                # not cause three full dump timeouts per single polling attempt.
+                nodes = self.tree(retries=1)
+                refusal = optional_measurement_refusal(nodes, self.width, self.height)
+                banner = any(match_label(nodes, name, self.width, self.height) for name in
+                             ("Mesure d’audience facultative", "Mesure d'audience facultative"))
+                if banner:
+                    if refusal and not refused:
+                        x1,y1,x2,y2 = refusal
+                        self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                        refused = True
+                    last = "Optional measurement banner still visible"
+                    time.sleep(1)
+                    continue
                 if any(match_label(nodes, t, self.width, self.height) for t in
                        ("Connexion indisponible", "ERR_INTERNET_DISCONNECTED", "ERR_NAME_NOT_RESOLVED",
                         "ERR_CONNECTION", "Page Web non disponible", "L’univers est momentanément indisponible")):
@@ -232,6 +259,27 @@ class Device:
             self.tap("Menu")
             self.wait_markers(["Menu MKA.P-MS"], timeout=20)
         self.tap(label, scroll=True)
+    def open_main_public(self, path):
+        # The exact native MAIN app handles these allowlisted links with
+        # onNewIntent/TrustedPublicAppLink, retaining its own WebView and package.
+        if self.pkg != APPS["grandpublic"] or path not in MAIN_PUBLIC_PATHS:
+            raise RuntimeError("Only verified MAIN public App Links are allowed")
+        if not self.foreground():
+            raise RuntimeError("MAIN must already be launched")
+        self.shell("am", "start", "-W", "-a", "android.intent.action.VIEW",
+                   "-d", "https://www.mkapms.fr" + path,
+                   "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        time.sleep(2)
+        if not self.foreground():
+            raise RuntimeError("App Link left the expected native package")
+    def reopen_pro_entry(self):
+        # Fresh process only, not a cleared profile; no account or private data.
+        if self.pkg != APPS["pro"]:
+            raise RuntimeError("Only PRO can reopen this entry")
+        self.shell("am", "force-stop", self.pkg)
+        self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        self.wait_markers(["Connectez-vous pour accéder à votre espace professionnel",
+                           "Espace Professionnel"], timeout=45)
     def install(self, variant, apk):
         self.pkg = APPS[variant]
         apk_sha = sha(apk.read_bytes())
@@ -259,12 +307,26 @@ class Device:
         self.metadata["package_id"] = self.pkg
         self.metadata["version_code"] = VERSION
         self.metadata["version_name"] = "1.7.9"
-    def shot(self, directory, slug, markers, candidate=True):
+    def shot(self, directory, slug, markers, candidate=True, visual_qa=False):
         if len(self.shots) >= 8:
             raise RuntimeError("Play maximum eight screenshots")
-        _, marker = self.wait_markers(markers)
-        time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
-        _, marker = self.wait_markers([marker], timeout=15)
+        try:
+            _, marker = self.wait_markers(markers)
+            time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
+            _, marker = self.wait_markers([marker], timeout=15)
+        except RuntimeError as exc:
+            # A busy native accessibility hierarchy is not a failed rendering.
+            # The actual screenshot stays QA-only, awaiting visual validation.
+            # Never mistake an offline/error page or another foreground for a listing.
+            message = str(exc)
+            recoverable = ("UI hierarchy unavailable" in message or
+                           "Expected visible text not yet found" in message)
+            if not visual_qa or not recoverable or not self.foreground():
+                raise
+            self.save_screen(directory, slug, None, False, markers, message[:300])
+            return
+        self.save_screen(directory, slug, marker, candidate, markers)
+    def save_screen(self, directory, slug, marker, candidate, markers, manual_reason=None):
         if not self.foreground():
             raise RuntimeError("Wrong foreground package")
         raw = self.adb("exec-out", "screencap", "-p", timeout=15, binary=True)
@@ -274,12 +336,18 @@ class Device:
         if digest in {s["sha256"] for s in self.shots}:
             target.unlink()
             raise RuntimeError("Duplicate screenshot")
-        self.shots.append({
+        data = {
             "file": target.name, "screen": slug, "expected_visible_text": marker,
+            "planned_visible_text": markers, "visible_text_verified": marker is not None,
             "sha256": digest, "raw_native_png_sha256": sha(raw),
-            "listing_candidate": candidate, "capture": "adb exec-out screencap -p",
-        })
-        print(f"{self.pkg} {self.profile} captured {target.name} (candidate={candidate})", flush=True)
+            "listing_candidate": bool(candidate and marker is not None),
+            "capture": "adb exec-out screencap -p",
+        }
+        if manual_reason:
+            data["manual_visual_review_required"] = True
+            data["manual_review_reason"] = manual_reason
+        self.shots.append(data)
+        print(f"{self.pkg} {self.profile} captured {target.name} (candidate={data['listing_candidate']})", flush=True)
     def attempt(self, name, action):
         try:
             action()
@@ -288,23 +356,37 @@ class Device:
             print(f"{self.pkg} {self.profile} {name} NOT CAPTURED: {str(exc)[:300]}", flush=True)
 
     def plan(self, variant, directory):
-        def shot(slug, markers, candidate=True):
-            self.shot(directory, slug, markers, candidate)
+        def shot(slug, markers, candidate=True, visual_qa=False):
+            self.shot(directory, slug, markers, candidate, visual_qa)
         def menu_page(label, slug, markers, candidate=True):
             self.open_menu(label)
             shot(slug, markers, candidate)
+        garage_text = ["Réseau de réparation", "Réparation & Entretien", "Garages certifiés",
+                       "Devis réparation", "Comparez les garages", "Identifiez votre véhicule"]
         if variant == "grandpublic":
-            self.attempt("accueil", lambda: shot("accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule"]))
-            self.attempt("achat", lambda: menu_page("Acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
-            self.attempt("location", lambda: menu_page("Louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
-            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
-            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
+            # Use official Android App Links instead of depending on the
+            # animated home page ever becoming idle. First a static page
+            # where the optional measurement banner can be refused, then
+            # other public services and finally the authentic home page.
+            def link_page(path, slug, markers):
+                self.open_main_public(path)
+                shot(slug, markers, visual_qa=True)
+            self.attempt("pieces", lambda: link_page("/pieces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("achat", lambda: link_page("/acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
+            self.attempt("location", lambda: link_page("/louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
+            self.attempt("garage", lambda: link_page("/devis", "garage", garage_text))
+            self.attempt("accueil", lambda: link_page("/", "accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule", "Recherche intelligente", "Véhicules à vendre"]))
         elif variant == "pro":
             self.attempt("espace-pro-prive", lambda: shot("espace-pro-prive", ["Connectez-vous pour accéder à votre espace professionnel"], False))
-            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
-            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
-            self.attempt("services", lambda: menu_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial"]))
-            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            def pro_page(label, slug, markers):
+                # Reset only the process between destinations. A video on one
+                # public page must not block menu navigation to every next page.
+                self.reopen_pro_entry()
+                self.open_menu(label)
+                shot(slug, markers, visual_qa=True)
+            self.attempt("pieces", lambda: pro_page("Pièces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("services", lambda: pro_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial", "L’automobile, dans toutes ses dimensions"]))
+            self.attempt("garage", lambda: pro_page("Devis & Garage", "garage", garage_text))
         elif variant == "intelligence":
             self.attempt("espace-prive", lambda: shot("espace-prive", ["AL-HUDHUD·M garde vos conversations", "Connexion requise"], False))
             def public():
@@ -330,10 +412,15 @@ class Device:
                 shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"])
             self.attempt("portail-investisseur", explore)
             def scroll_to(slug, marker):
-                for _ in range(6):
+                # Move past the previous screenshot, and require the section
+                # marker in the upper 65% so content is actually showcased.
+                # This avoids near-duplicate hero images on large tablets.
+                self.scroll()
+                for _ in range(12):
                     try:
-                        nodes=self.tree()
-                        if match_label(nodes, marker, self.width, self.height):
+                        nodes=self.tree(retries=1)
+                        box=match_label(nodes, marker, self.width, self.height)
+                        if box and box[1] < self.height * .65:
                             shot(slug, [marker]); return
                     except RuntimeError:
                         pass
@@ -350,11 +437,12 @@ class Device:
         else:
             raise RuntimeError("Unknown variant")
 
-    def capture_all(self):
+    def capture_all(self, variants=None):
         self.check_device()
         final = []
         device_meta = dict(self.metadata)
-        for variant, pkg in APPS.items():
+        for variant in (variants or APPS):
+            pkg = APPS[variant]
             self.metadata = dict(device_meta)
             directory = self.output / variant / self.profile
             directory.mkdir(parents=True, exist_ok=True)
@@ -374,6 +462,8 @@ class Device:
                     "listing_candidates": candidates,
                     "private_screens_blocked": variant in ("pro","intelligence","investor","command"),
                     "status": "captured" if len(self.shots)>=2 else "incomplete",
+                    "listing_status": ("manual-review-required" if candidates >= 2
+                                       else "insufficient-verified-listing-candidates"),
                     "publication_status": "manual-review-required"}
             # Ensure no stale metadata from a failed previous variant.
             data["package_id"] = pkg
@@ -393,11 +483,13 @@ def main():
     parser.add_argument("--aabs", type=Path)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--source", required=True, choices=("verified-10709-aab-qa-resigned", "official-10709-play-signed"))
+    parser.add_argument("--variants", nargs="+", choices=APPS, default=list(APPS),
+                        help="Optional isolated QA subset; no change to default all-app run")
     args=parser.parse_args()
     if args.source=="verified-10709-aab-qa-resigned" and args.aabs is None:
         parser.error("--aabs is required to verify the exact original bundle source")
     args.out.mkdir(parents=True, exist_ok=True)
-    return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all() else 1
+    return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all(list(dict.fromkeys(args.variants))) else 1
 
 if __name__ == "__main__":
     sys.exit(main())

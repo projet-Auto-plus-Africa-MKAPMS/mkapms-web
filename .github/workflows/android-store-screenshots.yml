@@ -28,16 +28,16 @@ jobs:
         include:
           - device: phone
             width: 1080
-            height: 2160
+            height: 1920
             density: 420
           - device: tablet7
-            width: 1200
+            width: 1080
             height: 1920
-            density: 320
+            density: 315
           - device: tablet10
-            width: 1600
+            width: 1440
             height: 2560
-            density: 300
+            density: 294
     env:
       ANDROID_SERIAL: emulator-5554
       DEVICE: ${{ matrix.device }}
@@ -152,6 +152,8 @@ jobs:
       - name: Capturer les vraies vues de l’application via ADB (réseau public uniquement)
         run: |
           set -euo pipefail
+          # Toutes les applications sont recapturées réellement en 9:16
+          # (les originaux du run 52066672861 restent inchangés).
           "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/capture-android-store-screens.py \
             --serial "$ANDROID_SERIAL" --device "$DEVICE" --apks "$RUNNER_TEMP/store-audit/apks" \
             --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10709-aab-qa-resigned
@@ -164,7 +166,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-native-screens-10709-${{ matrix.device }}
+          name: android-native-screens-10709-9x16-${{ matrix.device }}
           path: |
             ${{ runner.temp }}/store-captures/**/*.png
             ${{ runner.temp }}/store-captures/**/*.json
