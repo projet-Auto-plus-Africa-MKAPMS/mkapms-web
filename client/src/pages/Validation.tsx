@@ -1,18 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect,useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Clock, ShieldAlert, Upload } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useAuth,getToken } from "../lib/auth";
 import {
   profilesForRole,
   PROFILE_LIST,
   documentsObligatoires,
-  type ProfileDef,
+  type ProfileDef,type DocType,
 } from "@shared/profiles";
 import FileUpload from "../components/FileUpload";
 import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
 import {dedicatedAuthVariant,dedicatedAuthPresentation} from "../lib/appVariant";
 import "./connexion.css";
+import {useScopedRead} from "../lib/useScopedRead";
 
 const STATUS_LABEL: Record<string, string> = {
   non_demarre: "Non démarré",
@@ -24,14 +25,14 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 export default function Validation() {
-  const { user } = useAuth();
+  const { user } = useAuth();const credential=getToken();
   const variant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation();
   const nativeValidation=!!variant&&presentation?.signup===true;
   const utils = trpc.useUtils();
-  const myProfile = trpc.kyc.myProfile.useQuery(undefined, { enabled: !!user });
+  const myProfile=useScopedRead(!!user,"own-kyc",signal=>utils.client.kyc.myProfile.query(undefined,{signal}));
   const durees = trpc.suppressionCompte.conditions.useQuery().data?.durees;
   const submit = trpc.kyc.submitDocuments.useMutation({
-    onSuccess: () => utils.kyc.myProfile.invalidate(),
+    onSuccess: () => {setDocs({});myProfile.refetch();void utils.kyc.myProfile.invalidate();},
   });
 
   // Profils possibles pour le rôle ; l'utilisateur confirme son activité.
@@ -46,6 +47,7 @@ export default function Validation() {
     Record<string, { url: string; mimeType?: string; size?: number }>
   >({});
 
+  useEffect(()=>{setDocs({});const known=myProfile.data?.profile?.profileType;if(known&&options.some(p=>p.type===known))setProfileType(known);},[user?.id,myProfile.data?.profile?.profileType]);
   if (!user) {
     return (
       <div className="container-page py-16 text-center" data-native-auth={nativeValidation?variant:undefined}>
@@ -58,16 +60,18 @@ export default function Validation() {
 
   const status = myProfile.data?.profile?.status;
   const submitted = myProfile.data?.documents ?? [];
+  const correctionRequest=myProfile.data?.correctionRequest;
+  const extraRequested=(correctionRequest?.requested??[]).filter(r=>!profile?.documents.some(d=>d.docType===r.docType&&d.label===r.fileName));
 
   function setDoc(key: string, value: { url: string; mimeType?: string; size?: number }) {
-    setDocs((d) => ({ ...d, [key]: value }));
+    if(credential===getToken())setDocs((d) => ({ ...d, [key]: value }));
   }
 
   // Une pièce compte comme fournie si elle vient d'être déposée ou si elle est
   // déjà enregistrée dans le dossier (même type et même libellé).
   function estFournie(docType: string, label: string, key: string): boolean {
     if (docs[key]) return true;
-    return submitted.some((s) => s.docType === docType && (s.fileName ?? "") === label);
+    return submitted.some((s)=>s.docType===docType&&(!s.expiresAt||new Date(s.expiresAt)>new Date())&&((s.fileName??"")===label||profile?.documents.filter(d=>d.docType===docType).length===1));
   }
 
   const manquantes = profile
@@ -81,7 +85,7 @@ export default function Validation() {
 
   function handleSubmit() {
     if (!profile || manquantes.length) return;
-    const payload = profile.documents
+    const payload:{docType:DocType;fileUrl:string;fileName?:string;mimeType?:string;sizeBytes?:number}[] = profile.documents
       .map((d, i) => {
         const fichier = docs[`${d.docType}_${i}`];
         return {
@@ -93,6 +97,7 @@ export default function Validation() {
         };
       })
       .filter((d) => d.fileUrl.length > 0);
+    for(const r of extraRequested){const f=docs["requested_"+r.id];if(f)payload.push({docType:r.docType as DocType,fileUrl:f.url,fileName:r.fileName??undefined,mimeType:f.mimeType,sizeBytes:f.size});}
     if (!payload.length) return;
     submit.mutate({ profileType: profile.type, documents: payload });
   }
@@ -104,6 +109,8 @@ export default function Validation() {
         Soumettez vos documents. Un membre de l'équipe MKA.P-MS les vérifie avant d'activer l'accès complet.
       </p>
 
+      {myProfile.isError&&<p role="alert" className="mt-4 text-red-700">Dossier indisponible. <button className="underline" onClick={myProfile.refetch}>Réessayer</button></p>}
+      {correctionRequest&&<section className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4"><h2 className="font-bold">Compléments demandés par l’équipe</h2><p className="whitespace-pre-wrap mt-2">{correctionRequest.message}</p><p className="mt-2 text-sm">Vos pièces valides déjà enregistrées sont conservées. Remplacez les justificatifs signalés.</p></section>}
       {status && (
         <div className={`mt-6 flex items-center gap-3 rounded-xl border p-4 ${
           status === "valide" ? "border-green-200 bg-green-50 text-green-700"
@@ -125,7 +132,7 @@ export default function Validation() {
           <select
             className="input mt-1"
             value={profileType}
-            onChange={(e) => setProfileType(e.target.value)}
+            onChange={(e) => {setProfileType(e.target.value);setDocs({});}}
           >
             {options.map((p) => (
               <option key={p.type} value={p.type}>{p.label}</option>
@@ -139,12 +146,12 @@ export default function Validation() {
           <div className="mt-4 space-y-4">
             {profile?.documents.map((d, i) => {
               const key = `${d.docType}_${i}`;
-              const already = submitted.find((s) => s.docType === d.docType);
+              const already = submitted.find((s) => s.docType === d.docType&&((s.fileName??"")===d.label||profile.documents.filter(x=>x.docType===d.docType).length===1));
               return (
                 <div key={key}>
                   <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
                     <Upload size={14} className="text-gold-dark" /> {d.label}
-                    {already && <span className="badge bg-green-100 text-green-700">déjà soumis</span>}
+                    {already && <span className="badge bg-green-100 text-green-700">déjà soumis</span>}{correctionRequest?.requested.some(r=>r.id===already?.id)&&<span className="badge bg-amber-100 text-amber-900">À remplacer</span>}
                   </label>
                   <div className="mt-1">
                     <FileUpload
@@ -181,9 +188,10 @@ export default function Validation() {
             </p>
           )}
 
+          {extraRequested.map(r=><div key={r.id} className="border rounded-lg p-3 mt-4"><p className="font-semibold">Justificatif à remplacer : {r.fileName??r.docType}</p><FileUpload label="Déposer le remplacement" multiple={false} maxFiles={1} onUploaded={files=>{if(files[0])setDoc("requested_"+r.id,{url:files[0].url,mimeType:files[0].mimeType,size:files[0].size})}}/></div>)}
           <button
             className="btn-primary mt-5"
-            disabled={submit.isPending || manquantes.length > 0}
+            disabled={submit.isPending || manquantes.length !== 0 || !Object.keys(docs).length}
             onClick={handleSubmit}
           >
             {submit.isPending ? "Envoi…" : "Envoyer pour validation"}

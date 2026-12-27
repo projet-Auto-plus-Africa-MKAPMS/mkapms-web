@@ -270,8 +270,8 @@ function AdminSession() {
   const labList = trpc.lab.list.useQuery(undefined, { enabled });
   // Parties 24-29
   const procOrders = trpc.procurement.listOrders.useQuery(undefined, { enabled });
-  const hrRecords = trpc.hr.records.useQuery(undefined, { enabled });
-  const hrLeaves = trpc.hr.leaves.useQuery(undefined, { enabled });
+  const hrRecords = useScopedRead(direction,"rh-records",signal=>readUtils.client.hr.records.query(undefined,{signal}));
+  const hrLeaves = useScopedRead(direction,"rh-leaves",signal=>readUtils.client.hr.leaves.query(undefined,{signal}));
   const qualityList = trpc.quality.list.useQuery(undefined, { enabled });
   const investor = trpc.investor.overview.useQuery(undefined, { enabled });
   const mediaList = trpc.media.list.useQuery(undefined, { enabled });
@@ -299,9 +299,9 @@ function AdminSession() {
   // Parties 24-29
   const createOrder = trpc.procurement.createOrder.useMutation({ onSuccess: () => { utils.procurement.listOrders.invalidate(); setOrder({ category: "vehicule", total: 0, notes: "" }); } });
   const setOrderStatus = trpc.procurement.setOrderStatus.useMutation({ onSuccess: () => utils.procurement.listOrders.invalidate() });
-  const createLeave = trpc.hr.createLeave.useMutation({ onSuccess: () => { utils.hr.leaves.invalidate(); setLeave({ userId: "", type: "conge", reason: "" }); } });
-  const decideLeave = trpc.hr.decideLeave.useMutation({ onSuccess: () => utils.hr.leaves.invalidate() });
-  const upsertHr = trpc.hr.upsertRecord.useMutation({ onSuccess: () => { utils.hr.records.invalidate(); setHr({ userId: "", poste: "", contractType: "cdi", salaire: 0 }); } });
+  const createLeave = trpc.hr.createLeave.useMutation({ onSuccess: () => { hrLeaves.refetch();utils.hr.leaves.invalidate(); setLeave({ userId: "", type: "conge", reason: "" }); } });
+  const decideLeave = trpc.hr.decideLeave.useMutation({ onSuccess: () => {hrLeaves.refetch();void utils.hr.leaves.invalidate();} });
+  const upsertHr = trpc.hr.upsertRecord.useMutation({ onSuccess: () => { hrRecords.refetch();utils.hr.records.invalidate(); setHr({ userId: "", poste: "", contractType: "cdi", salaire: 0 }); } });
   const rateQuality = trpc.quality.rate.useMutation({ onSuccess: () => { utils.quality.list.invalidate(); setQuality({ targetType: "garage", targetId: "", grade: "B", note: "" }); } });
   const addMedia = trpc.media.add.useMutation({ onSuccess: () => { utils.media.list.invalidate(); setMedia({ type: "photo", title: "", url: "", channel: "" }); } });
   const removeMedia = trpc.media.remove.useMutation({ onSuccess: () => utils.media.list.invalidate() });
@@ -1825,6 +1825,8 @@ function AdminSession() {
           <section className="mt-10" id="admin-centre-rh" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-rh")}>
             <h2 className="text-lg font-bold text-slate-800">Centre RH <span className="text-xs font-normal text-gold-dark">(Direction)</span></h2>
             <p className="text-xs text-slate-500">Fiches employé (contrat, poste, salaire), congés/absences, évaluations — relié à Finance+.</p>
+            <Link to="/superadmin/centre-r-h" className="mt-3 inline-flex min-h-11 items-center underline font-bold text-sky-800">Consulter mes demandes RH / dossiers</Link>
+            {direction&&<>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (hr.userId) upsertHr.mutate({ userId: Number(hr.userId), poste: hr.poste || undefined, contractType: hr.contractType as "cdi", salaire: Number(hr.salaire) || undefined }); }}>
               <input className="input max-w-[110px]" type="number" placeholder="ID user" value={hr.userId} onChange={(e) => setHr({ ...hr, userId: e.target.value })} />
               <input className="input max-w-[160px]" placeholder="Poste" value={hr.poste} onChange={(e) => setHr({ ...hr, poste: e.target.value })} />
@@ -1836,7 +1838,7 @@ function AdminSession() {
             </form>
             <div className="mt-2 space-y-1">
               {hrRecords.data?.map((r) => (
-                <div key={r.userId} className="card p-2 text-xs text-slate-700">User #{r.userId} — {r.poste ?? "—"} · {r.contractType}{r.salaire ? ` · ${r.salaire} ${r.currency}` : ""}</div>
+                <Link to={"/superadmin/admin-employes?employe="+r.userId} key={r.userId} className="block card p-2 text-xs text-slate-700 underline">User #{r.userId} — {r.poste ?? "—"} · {r.contractType}{r.salaire ? ` · ${r.salaire} ${r.currency}` : ""}</Link>
               ))}
             </div>
             <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); if (leave.userId) createLeave.mutate({ userId: Number(leave.userId), type: leave.type as "conge", reason: leave.reason || undefined }); }}>
@@ -1850,12 +1852,13 @@ function AdminSession() {
             <div className="mt-2 space-y-1">
               {hrLeaves.data?.map((l) => (
                 <div key={l.id} className="card flex items-center justify-between p-2 text-xs">
-                  <span className="text-slate-700">User #{l.userId} · {l.type} <span className={l.status === "approuve" ? "text-green-600" : l.status === "refuse" ? "text-red-600" : "text-slate-400"}>({l.status})</span></span>
+                  <Link to={"/superadmin/centre-r-h?demande="+l.id} className="text-slate-700 underline">User #{l.userId} · {l.type} <span className={l.status === "approuve" ? "text-green-600" : l.status === "refuse" ? "text-red-600" : "text-slate-400"}>({l.status})</span></Link>
                   {l.status === "demande" && <span className="flex gap-1"><button className="btn-outline !py-0.5 !text-xs !border-green-500 !text-green-600" onClick={() => decideLeave.mutate({ id: l.id, status: "approuve" })}>Approuver</button><button className="btn-outline !py-0.5 !text-xs !border-red-400 !text-red-500" onClick={() => decideLeave.mutate({ id: l.id, status: "refuse" })}>Refuser</button></span>}
                 </div>
               ))}
               {hrLeaves.data?.length === 0 && <p className="text-sm text-slate-500">Aucune demande.</p>}
             </div>
+            </>}
           </section>
 
           {/* Partie 26 — Centre Qualité */}

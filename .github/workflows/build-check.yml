@@ -92,8 +92,10 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-kpi-drilldown-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-hr-kyc-dossier-browser.mjs
           node --import tsx --test scripts/test-native-auth-variants.ts
           node scripts/test-native-ia-dictation-lifecycle.mjs
+          node scripts/test-native-speech-adapter.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-auth-variants-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-ia-guest-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
@@ -427,6 +429,11 @@ jobs:
         run: npx tsx server/intelligences/univers/__tests__/univers.test.ts
       # Une table qui désigne une personne et que la suppression de compte ignore
       # est une donnée personnelle gardée sans le dire : la livraison s'arrête ici.
+      - name: RH/KYC — dossiers, pièces, corrections et séparation des droits sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_hr_kyc_dossier'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_hr_kyc_dossier node --import tsx server/migrate.ts
+          TEST_HR_KYC_DOSSIER_DB=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_hr_kyc_dossier node --import tsx --test server/modules/__tests__/hr-kyc-dossier.integration.test.ts
       - name: Suppression de compte (rien d'oublié, rien de touché chez les autres)
         run: npm run test:suppression-compte
 

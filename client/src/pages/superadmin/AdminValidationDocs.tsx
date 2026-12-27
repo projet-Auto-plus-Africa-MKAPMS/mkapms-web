@@ -7,66 +7,20 @@ import { BoutonMoteur } from "../../lib/boutonMoteur";
 // décision côté serveur (`admin.validateKyc`), avec le constat d'authenticité
 // déjà enregistré par le moteur au dépôt de la pièce.
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link,useLocation,useSearchParams } from "react-router-dom";
+import DossierKyc,{KycPieces} from "./DossierKyc";
+import {useAuth} from "../../lib/auth";
+import {useScopedRead} from "../../lib/useScopedRead";
+import {isAdmin} from "@shared/roles";
 import { ChevronLeft, FileCheck, ChevronDown, Check, X, Clock, Eye } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 
-const LIBELLE_PIECE: Record<string, string> = {
-  piece_identite: "Pièce d'identité",
-  permis_conduire: "Permis de conduire",
-  justificatif_domicile: "Justificatif de domicile",
-  kbis: "KBIS / registre du commerce",
-  rib: "RIB",
-  carte_grise: "Carte grise",
-  controle_technique: "Contrôle technique",
-  autre: "Autre pièce",
-};
-
-function DossierPieces({ profileId }: { profileId: number }) {
-  const pieces = trpc.admin.kycDocuments.useQuery({ profileId });
-
-  if (pieces.isLoading)
-    return <p className="text-[10px] text-[#6B7280]">Chargement des pièces…</p>;
-  if (pieces.error)
-    return <p className="text-[10px] text-red-600">Pièces illisibles : {pieces.error.message}</p>;
-  if (!pieces.data || pieces.data.length === 0)
-    return (
-      <p className="text-[10px] font-semibold text-amber-700">
-        Aucune pièce enregistrée pour ce dossier : il ne peut pas être validé en l'état.
-      </p>
-    );
-
-  return (
-    <div className="space-y-1.5">
-      {pieces.data.map((p) => (
-        <div key={p.id} className="rounded-lg bg-[#F5F3EF] p-2 flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-bold text-[#111]">
-              {LIBELLE_PIECE[p.docType] ?? p.docType}
-            </p>
-            <p className="truncate text-[9px] text-[#6B7280]">
-              {p.fileName ?? p.fileUrl} · {p.sizeBytes ? `${Math.round(p.sizeBytes / 1024)} Ko` : "taille inconnue"}
-            </p>
-          </div>
-          <a
-            href={p.fileUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="shrink-0 rounded-lg bg-blue-500 px-2 py-1.5 text-[9px] font-bold text-white flex items-center gap-1"
-          >
-            <Eye size={10} /> Voir
-          </a>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export default function AdminValidationDocs() {
+  const {user}=useAuth();const utils=trpc.useUtils();const {pathname}=useLocation();const [params]=useSearchParams();const raw=params.get("dossier")??"";const id=/^[1-9][0-9]{0,9}$/.test(raw)?Number(raw):null;
   const [expanded, setExpanded] = useState<number | null>(null);
   const [erreur, setErreur] = useState("");
 
-  const dossiers = trpc.admin.kycPending.useQuery();
+  const dossiers=useScopedRead(isAdmin(user?.role)&&!id,"kyc-pending",signal=>utils.client.admin.kycPending.query(undefined,{signal}));
   const decider = trpc.admin.validateKyc.useMutation({
     onSuccess: () => {
       setErreur("");
@@ -86,6 +40,7 @@ export default function AdminValidationDocs() {
     return await decider.mutateAsync({ profileId, action });
   };
 
+  if(id)return <DossierKyc key={String(user?.id)+":"+id} profileId={id} back={pathname}/>;
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5">
@@ -114,9 +69,9 @@ export default function AdminValidationDocs() {
       )}
 
       <div className="px-4 mt-4 space-y-2">
-        {dossiers.error && (
+        {dossiers.isError && (
           <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700">
-            Dossiers non chargés : {dossiers.error.message}
+            Dossiers non chargés. <button className="underline" onClick={dossiers.refetch}>Réessayer</button>
           </p>
         )}
         {dossiers.data?.length === 0 && (
@@ -128,7 +83,7 @@ export default function AdminValidationDocs() {
           const isExp = expanded === d.id;
           return (
             <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] overflow-hidden">
-              <button onClick={() => setExpanded(isExp ? null : d.id)} className="w-full text-left p-3 flex items-center gap-3">
+              <Link to={pathname+"?dossier="+d.id} className="w-full text-left p-3 flex items-center gap-3">
                 <div className="h-8 w-8 rounded-full grid place-items-center bg-amber-50">
                   <Clock size={14} className="text-amber-500" />
                 </div>
@@ -139,22 +94,24 @@ export default function AdminValidationDocs() {
                     {d.submittedAt ? ` · déposé le ${new Date(d.submittedAt).toLocaleDateString("fr-FR")}` : ""}
                   </p>
                 </div>
-                <ChevronDown size={12} className={`text-[#9CA3AF] transition ${isExp ? "rotate-180" : ""}`} />
-              </button>
+                <Eye size={14} className="text-sky-900" />
+              </Link>
+              <button type="button" className="inline-flex min-h-11 items-center gap-1 px-3 text-sm underline" aria-expanded={isExp} onClick={()=>setExpanded(isExp?null:d.id)}><ChevronDown size={12}/>{isExp?"Réduire l’aperçu":"Aperçu rapide"}</button>
+              <Link className="inline-flex min-h-11 items-center px-3 text-sm underline font-bold text-sky-900" to={pathname+"?dossier="+d.id}>Ouvrir le dossier complet →</Link>
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
-                  <DossierPieces profileId={d.id} />
+                  <KycPieces profileId={d.id} />
                   <div className="flex gap-2 mt-2">
                     <BoutonMoteur code="admin_kyc_valider"
                       onExecuter={() => decision(d.id, "valide")}
-                      desactive={decider.isPending ? "Décision en cours" : undefined}
+                      desactive={decider.isPending ? "Décision en cours" : d.status!=="en_validation"?"Attendre le nouveau dépôt":undefined}
                       className="flex-1 rounded-lg bg-green-500 py-1.5 text-[9px] font-bold text-white flex items-center justify-center gap-1 disabled:opacity-50"
                     >
                       <Check size={10} /> Valider
                     </BoutonMoteur>
                     <BoutonMoteur code="admin_kyc_refuser"
                       onExecuter={() => decision(d.id, "refuse")}
-                      desactive={decider.isPending ? "Décision en cours" : undefined}
+                      desactive={decider.isPending ? "Décision en cours" : d.status!=="en_validation"?"Attendre le nouveau dépôt":undefined}
                       className="flex-1 rounded-lg bg-red-50 py-1.5 text-[9px] font-bold text-red-600 flex items-center justify-center gap-1 disabled:opacity-50"
                     >
                       <X size={10} /> Refuser

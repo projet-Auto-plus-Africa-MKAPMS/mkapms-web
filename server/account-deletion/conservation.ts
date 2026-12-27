@@ -71,6 +71,17 @@ export async function appliquerConservation(durees = dureesConservation()): Prom
       WHERE d.profile_id = p.id AND p.status IN ('valide', 'refuse')
         AND p.validated_at < now() - make_interval(days => ${durees.piecesJours})`);
     bilan.pieces = r.rowCount ?? 0;
+    // Les constats de pièces et messages de compléments peuvent contenir
+    // leurs noms ou des informations personnelles. Ils suivent la même
+    // durée que les pièces; la décision, les dates et le type d'événement
+    // restent enregistrés sans inventer de nouvel historique.
+    await db.execute(sql`UPDATE kyc_dossier_entries e SET metadata=NULL,message='Détails effacés selon la durée de conservation.'
+      FROM kyc_profiles p WHERE e.profile_id=p.id AND p.status IN ('valide','refuse')
+        AND p.validated_at < now() - make_interval(days => ${durees.piecesJours})
+        AND (e.metadata IS NOT NULL OR e.message<>'Détails effacés selon la durée de conservation.')`);
+    await db.execute(sql`UPDATE kyc_profiles SET notes=NULL WHERE status IN ('valide','refuse')
+      AND validated_at < now() - make_interval(days => ${durees.piecesJours}) AND notes IS NOT NULL`);
+
   }
 
   if (durees.journauxJours !== null) {

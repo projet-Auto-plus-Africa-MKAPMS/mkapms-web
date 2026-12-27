@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Permission facultative, pour la dictée Android à la demande dans IA seulement. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- Visibilité du service SpeechRecognizer sous Android 11+. -->
+    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
+</manifest>

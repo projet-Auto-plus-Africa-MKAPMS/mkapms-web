@@ -98,6 +98,7 @@ const PRECISIONS: Record<string, Record<string, unknown>> = {
   // contact et une échéance résiduelle pour éprouver leur effacement.
   parts_guest_orders: { state: "claimed", claim_expires_at: new Date(Date.now() + 3600000), email_state: "sent" },
   audit_logs: { entity_type: "user" },
+  kyc_dossier_entries:{kind:"request",request_id:null},
   in_media_productions: { mime: "image/png", operation: "image", statut: "READY" },
   hr_weekly_tasks: { day: 1, start_minute: 0, end_minute: 60 },
   fo_audit_logs: { actor_type: "pdg", result: "ok" },
@@ -312,6 +313,8 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
     }
   }
   assert.deepEqual(restes, [], "données personnelles encore présentes");
+  assert.equal(await lire("kyc_dossier_entries","titulaire"),null,"Historique de justificatifs du titulaire supprimé");
+  assert.ok(await lire("kyc_dossier_entries","temoin"),"Historique de l’autre compte préservé");
   assert.ok(await lire("delivery_handover_assignments","titulaire"));
   const codeSupprime=await lire("delivery_handover_codes","titulaire");
   assert.equal(codeSupprime.digest,null,"secret temporaire effacé du compte fermé");
@@ -453,6 +456,12 @@ test("équipe : la direction décide, et le stock de MKA.P-MS reste", async () =
   await remplir("annonces", "equipe", { ownership: "plateforme", status: "publiee" });
   await remplir("kyc_profiles", "equipe");
   await remplir("kyc_documents", "equipe");
+  await remplir("kyc_dossier_entries","equipe",{kind:"request",request_id:null,metadata:JSON.stringify({name:marque("equipe")})});
+  if(!await lire("kyc_profiles","temoin"))await remplir("kyc_profiles","temoin");
+  await nettoyerLigne("kyc_dossier_entries","voisin");
+  await remplir("kyc_dossier_entries","voisin",{kind:"request",request_id:null,profile_id:NUMERO.temoin,actor_id:NUMERO.equipe,message:"Échange conservé pour le titulaire"});
+  if(!await lire("hr_leaves","equipe"))await remplir("hr_leaves","equipe");
+  const [leaveAudit]=(await pool.query("INSERT INTO audit_logs(actor_id,action,entity_type,entity_id,metadata) VALUES($1,'hr.leave.correction_requested','leave',$2,$3) RETURNING id",[NUMERO.pdg,NUMERO.equipe,JSON.stringify({message:marque("equipe")})])).rows;
   const employe = suppressionCompteCaller({ uid: NUMERO.equipe, role: "employee", email: adresse("equipe") });
   await assert.rejects(employe.supprimerMonCompte({ confirmation: "SUPPRIMER" }), /direction/);
 
@@ -460,6 +469,13 @@ test("équipe : la direction décide, et le stock de MKA.P-MS reste", async () =
   const { rows } = await pool.query("SELECT id FROM ad_requests WHERE email = $1", [adresse("equipe")]);
   assert.equal((await direction.traiter({ id: rows[0].id, action: "effectuer", decision: "Départ confirmé" }))?.statut, "effectuee");
   assert.equal(await lire("kyc_documents", "equipe"), null);
+  assert.equal(await lire("kyc_dossier_entries","equipe"),null);
+  const related=await lire("kyc_dossier_entries","voisin");
+  assert.ok(related);assert.equal(Number(related.profile_id),NUMERO.temoin);assert.equal(related.actor_id,null);assert.equal(related.message,"Échange conservé pour le titulaire");
+  assert.ok(await lire("hr_leaves","equipe"),"historique RH légal interne conservé");
+  assert.equal((await pool.query("SELECT metadata FROM audit_logs WHERE id=$1",[leaveAudit.id])).rows[0].metadata,null);
+  await pool.query("DELETE FROM audit_logs WHERE id=$1",[leaveAudit.id]);
+
   const annonce = (await lire("annonces", "equipe")) as Record<string, unknown>;
   assert.equal(annonce.status, "publiee");
   assert.equal(annonce.contact_telephone, marque("equipe"));
@@ -479,6 +495,7 @@ test("durées de conservation : sans réglage rien ne part, avec réglage seul l
     await nettoyerLigne("kyc_documents", qui);
     await remplir("kyc_profiles", qui, { status, validated_at });
     await remplir("kyc_documents", qui);
+    await remplir("kyc_dossier_entries",qui,{kind:"request",request_id:null,metadata:JSON.stringify({name:marque(qui)}),message:marque(qui)});
   }
   for (const table of ["audit_logs", "smart_activity_log", "smart_search_logs"]) {
     for (const [qui, jours] of [["titulaire", 400], ["temoin", 1]] as const) {
@@ -513,6 +530,10 @@ test("durées de conservation : sans réglage rien ne part, avec réglage seul l
   assert.ok(await lire("kyc_profiles", "titulaire"), "la décision reste, seules les pièces partent");
   assert.ok(await lire("kyc_documents", "temoin"));
   assert.ok(await lire("kyc_documents", "occupe"));
+  const oldHistory=await lire("kyc_dossier_entries","titulaire"),recentHistory=await lire("kyc_dossier_entries","temoin"),pendingHistory=await lire("kyc_dossier_entries","occupe");
+  assert.equal(oldHistory.metadata,null);assert.equal(oldHistory.message,"Détails effacés selon la durée de conservation.");
+  assert.equal(recentHistory.message,marque("temoin"));assert.equal(pendingHistory.message,marque("occupe"));
+
   for (const [table, champ] of [["audit_logs", "ip_address"], ["smart_activity_log", "user_id"], ["smart_search_logs", "user_id"]]) {
     const [ancien, recent] = [await lire(table, "titulaire"), await lire(table, "temoin")];
     assert.ok(ancien, `${table} : la ligne reste, elle ne désigne plus personne`);

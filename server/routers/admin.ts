@@ -1,4 +1,5 @@
 import { notifyPublishedAnnonce } from "../modules/search-alerts.js";
+import {kycDossierDetail,readKycFile,requestKycCorrection} from "../modules/kyc-dossier.js";
 import { deciderKyc } from "../modules/kyc-decision.js";
 import { z } from "zod";
 import { KPI_PERIODS, kpiPeriodStart } from "@shared/admin-kpi.js";
@@ -361,6 +362,9 @@ export const adminRouter = router({
       return db.select().from(kycDocuments).where(eq(kycDocuments.profileId, input.profileId));
     }),
 
+  kycDossier:adminProcedure.input(z.object({profileId:z.number().int().positive()})).query(({input})=>kycDossierDetail(input.profileId)),
+  kycFile:adminProcedure.input(z.object({profileId:z.number().int().positive(),documentId:z.number().int().positive()})).mutation(({ctx,input})=>readKycFile(input.profileId,input.documentId,ctx.user.uid)),
+  kycRequestCorrection:adminProcedure.input(z.object({profileId:z.number().int().positive(),message:z.string().trim().min(1).max(2000),documentIds:z.array(z.number().int().positive()).max(40).default([])})).mutation(({ctx,input})=>requestKycCorrection(ctx.user.uid,input)),
   validateKyc: adminProcedure
     .input(z.object({ profileId: z.number(), action: z.enum(["valide", "refuse"]), reason: z.string().optional() }))
     .mutation(async ({ ctx, input }) => deciderKyc(ctx.user.uid, input)),

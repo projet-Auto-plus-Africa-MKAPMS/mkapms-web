@@ -171,8 +171,13 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("support_tickets", demandes),
   supprimer("change_requests", de("user_id")),
 
-  // Pièces d'identité et documents
-  ...famille("kyc_profiles", de("user_id"), { kyc_documents: "profile_id" }),
+  // Pièces d'identité et documents. Le journal d'action conserve la trace
+  // minimale, pas les détails personnels d'un dossier supprimé.
+  vider("audit_logs", ({id})=>sql`(entity_type='kyc_profile' AND entity_id IN (SELECT id FROM kyc_profiles WHERE user_id=${id})) OR (entity_type='kyc_document' AND entity_id IN (SELECT d.id FROM kyc_documents d JOIN kyc_profiles p ON p.id=d.profile_id WHERE p.user_id=${id})) OR (entity_type='leave' AND entity_id IN (SELECT id FROM hr_leaves WHERE user_id=${id}))`,{metadata:null}),
+  // Le départ d'un examinateur ne doit pas faire disparaître les réponses
+  // d'un autre titulaire. L'auteur est anonymisé sur les dossiers conservés.
+  vider("kyc_dossier_entries",de("actor_id"),{actor_id:null}),
+  ...famille("kyc_profiles", de("user_id"), { kyc_documents: "profile_id",kyc_dossier_entries:"profile_id" }),
   supprimer("user_documents", de("user_id")),
   supprimer("document_verifications", de("user_id")),
   supprimer("ce_document_vault", de("owner_id")),

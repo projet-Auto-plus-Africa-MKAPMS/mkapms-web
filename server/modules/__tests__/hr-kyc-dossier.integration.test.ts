@@ -1,0 +1,66 @@
+/** Real migrated PostgreSQL local fixture; no real user, document, payment or external provider. */
+import assert from "node:assert/strict";
+import {test} from "node:test";
+const raw=process.env.TEST_HR_KYC_DOSSIER_DB;
+test("KYC detailed correction + employee private requests, persisted and isolated",{skip:!raw},async()=>{
+ const url=new URL(raw!);assert(["localhost","127.0.0.1"].includes(url.hostname)&&url.pathname==="/test_hr_kyc_dossier"&&!url.search&&!url.hash&&!!url.port,"Local disposable database only");
+ process.env.DATABASE_URL=url.href;
+ const realFetch=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("External network blocked by fixture")};
+ const {db,pool}=await import("../../db.js");
+ const {users,kycProfiles,kycDocuments,notifications,hrRecords,auditLogs}=await import("../../schema.js");
+ const {eq,and}=await import("drizzle-orm");
+ const {kycRouter}=await import("../../routers/kyc.js");const {adminRouter}=await import("../../routers/admin.js");const {hrRouter}=await import("../../routers/operations.js");
+ type Context=import("../../trpc.js").Context;
+ const create=async(role:"user"|"pro"|"employee"|"admin"|"super_admin",suffix:string)=>(await db.insert(users).values({email:suffix+"@fixture.invalid",name:"Fixture "+suffix,role}).returning({id:users.id}))[0].id;
+ const ctx=(role:string|null,uid=0):Context=>({user:role?{uid,role,email:"fixture@example.invalid"}:null,req:{} as Context["req"],res:{} as Context["res"]});
+ try{
+  const ownerId=await create("pro","owner"),otherId=await create("pro","other"),pdgId=await create("super_admin","pdg"),staffId=await create("employee","staff"),staff2=await create("employee","staff2");
+  const owner=kycRouter.createCaller(ctx("pro",ownerId)),other=kycRouter.createCaller(ctx("pro",otherId)),anon=kycRouter.createCaller(ctx(null)),admin=adminRouter.createCaller(ctx("super_admin",pdgId)),employee=adminRouter.createCaller(ctx("employee",staffId)),noAdmin=adminRouter.createCaller(ctx("pro",ownerId));
+  const file=(suffix:string)=>"data:application/pdf;base64,"+Buffer.from("%PDF-1.4\n% synthetic "+suffix+"\n%%EOF").toString("base64");
+  const docs=[{docType:"kbis" as const,fileName:"KBIS ou équivalent",fileUrl:file("kbis")},{docType:"piece_identite" as const,fileName:"Pièce d'identité du dirigeant",fileUrl:file("id")},{docType:"justificatif_domicile" as const,fileName:"Justificatif de domicile du dirigeant",fileUrl:file("address")}];
+  await assert.rejects(owner.submitDocuments({profileType:"pro_vente",documents:[docs[0]]}),{code:"BAD_REQUEST"});
+  const result=await owner.submitDocuments({profileType:"pro_vente",documents:docs});assert.equal(result.status,"en_validation");
+  const profileId=result.profileId;const detail=await admin.kycDossier({profileId});assert.equal(detail.profile.profileType,"pro_vente");assert.equal(detail.documents.length,3);assert.deepEqual(detail.missing,[]);assert(detail.documents.every(d=>!("fileUrl" in d)));assert.equal((await employee.kycDossier({profileId})).profile.userId,ownerId);
+  await assert.rejects(noAdmin.kycDossier({profileId}),{code:"FORBIDDEN"});await assert.rejects(anon.myProfile(),{code:"UNAUTHORIZED"});assert.equal((await other.myProfile()).profile,null);
+  const old=detail.documents.find(d=>d.docType==="kbis")!;const view=await admin.kycFile({profileId,documentId:old.id});assert.equal(view.mimeType,"application/pdf");assert.equal(Buffer.from(view.base64,"base64").toString(),Buffer.from(docs[0].fileUrl.split(",")[1],"base64").toString());
+  const second=await other.submitDocuments({documents:[{docType:"piece_identite",fileName:"Autre fixture",fileUrl:file("other")}]});
+  const secondDetail=await admin.kycDossier({profileId:second.profileId});assert.equal(secondDetail.required,null);
+  await assert.rejects(admin.kycFile({profileId,documentId:secondDetail.documents[0].id}),{code:"NOT_FOUND"});
+  await assert.rejects(admin.kycRequestCorrection({profileId,message:"Mauvaise pièce",documentIds:[secondDetail.documents[0].id]}),{code:"BAD_REQUEST"});
+  await admin.kycRequestCorrection({profileId,message:"Remplacer le registre",documentIds:[old.id]});
+  const own=await owner.myProfile();assert.equal(own.profile?.status,"en_cours");assert.equal(own.correctionRequest?.message,"Remplacer le registre");assert.equal(own.correctionRequest?.requested[0].id,old.id);assert(!("notes" in own.profile!));
+  assert.equal((await other.myProfile()).correctionRequest,null);
+  await assert.rejects(admin.validateKyc({profileId,action:"valide"}),{code:"CONFLICT"});
+  await assert.rejects(owner.submitDocuments({profileType:"pro_vente",documents:[{...docs[1],fileUrl:file("wrong")}] }),{code:"BAD_REQUEST"});
+  const replacement=await owner.submitDocuments({profileType:"pro_vente",documents:[{...docs[0],fileUrl:file("replacement")}]});assert.equal(replacement.documentsEnregistres,3);
+  const updated=await admin.kycDossier({profileId});assert.equal(updated.request,null);assert(updated.documents.filter(d=>d.docType!=="kbis").every(d=>detail.documents.some(x=>x.id===d.id)));assert.notEqual(updated.documents.find(d=>d.docType==="kbis")?.id,old.id);assert(updated.entries.some(e=>e.kind==="completed"));
+  const retained=updated.documents.find(d=>d.docType==="piece_identite")!;
+  await db.update(kycDocuments).set({expiresAt:new Date("2000-01-01")}).where(eq(kycDocuments.id,retained.id));
+  await assert.rejects(admin.validateKyc({profileId,action:"valide"}),{code:"BAD_REQUEST"});
+  await db.update(kycDocuments).set({expiresAt:null}).where(eq(kycDocuments.id,retained.id));
+  await admin.validateKyc({profileId,action:"valide"});await admin.validateKyc({profileId,action:"valide"});assert.equal((await owner.myProfile()).profile?.status,"valide");
+  const history=await db.select().from(auditLogs).where(and(eq(auditLogs.entityType,"kyc_profile"),eq(auditLogs.entityId,profileId),eq(auditLogs.action,"kyc.valide")));assert.equal(history.length,1);
+  const ownerNotifs=await db.select().from(notifications).where(eq(notifications.userId,ownerId));assert(ownerNotifs.some(n=>n.title==="Justificatifs à compléter"));assert.equal(ownerNotifs.filter(n=>n.title==="Dossier de vérification validé").length,1);
+  // Real HR rows, owner access and Direction processing.
+  await db.insert(hrRecords).values({userId:staffId,poste:"Technicien fixture",contractType:"cdd",salaire:"1234",currency:"EUR"});
+  const hr=hrRouter.createCaller(ctx("super_admin",pdgId)),staff=hrRouter.createCaller(ctx("employee",staffId)),another=hrRouter.createCaller(ctx("employee",staff2)),publicHr=hrRouter.createCaller(ctx("pro",ownerId));
+  for(const endpoint of [()=>staff.records(),()=>staff.leaves(),()=>staff.evaluations(),()=>staff.staffDetail({userId:staffId})])await assert.rejects(endpoint(),{code:"FORBIDDEN"});
+  await assert.rejects(publicHr.requestMyLeave({type:"conge",startDate:"2027-01-10",endDate:"2027-01-12"}),{code:"FORBIDDEN"});
+  await assert.rejects(hr.createLeave({userId:ownerId,type:"conge"}),{code:"NOT_FOUND"});
+  await assert.rejects(staff.requestMyLeave({type:"conge",startDate:"2027-02-31",endDate:"2027-02-28"}),{code:"BAD_REQUEST"});
+  const leave=await staff.requestMyLeave({type:"conge",startDate:"2027-01-10",endDate:"2027-01-12",reason:"Fixture"});assert.equal(leave.status,"demande");assert.equal(leave.endDate?.toISOString(),"2027-01-12T23:59:59.999Z");
+  assert.deepEqual((await staff.myLeaves()).map(x=>x.id),[leave.id]);assert.deepEqual(await another.myLeaves(),[]);
+  await assert.rejects(another.myLeaveDetail({id:leave.id}),{code:"NOT_FOUND"});await assert.rejects(staff.leaveDetail({id:leave.id}),{code:"FORBIDDEN"});
+  assert.equal((await hr.staffDetail({userId:staffId})).record?.salaire,"1234.00");await hr.saveStaffOperational({id:staffId,poste:"Technicien confirmé fixture",service:"Atelier",adresse:"Adresse fixture",statut:"actif"});const changed=await hr.staffDetail({userId:staffId});assert.equal(changed.record?.poste,"Technicien confirmé fixture");assert.equal(changed.record?.salaire,"1234.00");assert.equal(changed.record?.contractType,"cdd");assert.equal(changed.identity.email,"staff@fixture.invalid");assert.equal((await hr.leaveDetail({id:leave.id})).identity?.id,staffId);
+  await hr.askLeaveCorrection({id:leave.id,message:"Précisez la date de fin"});
+  const request=(await staff.myLeaveDetail({id:leave.id})).correction!;assert.equal(request.message,"Précisez la date de fin");
+  await assert.rejects(hr.decideLeave({id:leave.id,status:"approuve"}),{code:"CONFLICT"});
+  await assert.rejects(another.correctMyLeave({id:leave.id,correctionId:request.id,data:{type:"conge",startDate:"2027-01-11",endDate:"2027-01-13"}}),{code:"NOT_FOUND"});
+  await staff.correctMyLeave({id:leave.id,correctionId:request.id,data:{type:"conge",startDate:"2027-01-11",endDate:"2027-01-13",reason:"Nouvelle précision fixture"}});
+  await assert.rejects(staff.correctMyLeave({id:leave.id,correctionId:request.id,data:{type:"conge",startDate:"2027-01-11",endDate:"2027-01-13"}}),{code:"CONFLICT"});
+  await hr.decideLeave({id:leave.id,status:"approuve",message:"Accepté fixture"});await hr.decideLeave({id:leave.id,status:"approuve",message:"Accepté fixture"});
+  const treated=await staff.myLeaveDetail({id:leave.id});assert.equal(treated.leave.status,"approuve");assert.equal(treated.correction,null);assert.equal(treated.leave.startDate?.toISOString(),"2027-01-11T00:00:00.000Z");assert(treated.history.every(e=>!("actorId" in e)));assert(treated.history.some(e=>e.message==="Accepté fixture"));
+  await assert.rejects(hr.decideLeave({id:leave.id,status:"refuse"}),{code:"CONFLICT"});
+  const staffNotifications=await db.select().from(notifications).where(eq(notifications.userId,staffId));assert.equal(staffNotifications.filter(n=>n.title==="Décision enregistrée — RH").length,1);
+ }finally{globalThis.fetch=realFetch;await pool.end();}
+});

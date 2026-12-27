@@ -1,6 +1,6 @@
 import { isAdmin } from "@shared/roles.js";
 import { TRPCError } from "@trpc/server";
-import { staffDirectory, staffPlanning, saveStaffProfile, addStaffTask, cancelStaffTask, staffProfileInput, staffTaskInput } from "../modules/hr-direction.js";
+import { staffDirectory, staffPlanning, saveStaffProfile, addStaffTask, cancelStaffTask, staffProfileInput, staffTaskInput,staffDetail,ensureStaffTarget,createStaffLeaveInput,myLeaveInput,createStaffLeave,listMyLeaves,hrLeaveDetail,askLeaveCorrection,correctMyLeave,decideStaffLeave,staffOperationalInput,saveStaffOperational } from "../modules/hr-direction.js";
 // Routers transverses Parties 7-18 : litiges, partenaires, entrepôts, pays,
 // fidélité, coffre-fort numérique, dossier véhicule.
 // Base unique : tout est relié aux mêmes users / logs / paiements.
@@ -968,7 +968,15 @@ export const hrRouter = router({
   saveStaffProfile: directionProcedure.input(staffProfileInput).mutation(({ctx,input})=>saveStaffProfile(ctx.user,input)),
   addStaffTask: directionProcedure.input(staffTaskInput).mutation(({ctx,input})=>addStaffTask(ctx.user,input)),
   cancelStaffTask: directionProcedure.input(z.object({id:z.number().int().positive()})).mutation(({ctx,input})=>cancelStaffTask(ctx.user,input.id)),
-  records: adminProcedure.query(async () => {
+  saveStaffOperational:directionProcedure.input(staffOperationalInput).mutation(({ctx,input})=>saveStaffOperational(ctx.user,input)),
+  staffDetail:directionProcedure.input(z.object({userId:z.number().int().positive()})).query(({input})=>staffDetail(input.userId)),
+  leaveDetail:directionProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>hrLeaveDetail(input.id,ctx.user,false)),
+  myLeaves:protectedProcedure.query(({ctx})=>listMyLeaves(ctx.user)),
+  myLeaveDetail:protectedProcedure.input(z.object({id:z.number().int().positive()})).query(({ctx,input})=>hrLeaveDetail(input.id,ctx.user,true)),
+  requestMyLeave:protectedProcedure.input(myLeaveInput).mutation(({ctx,input})=>createStaffLeave(ctx.user,{...input,userId:ctx.user.uid},true)),
+  askLeaveCorrection:directionProcedure.input(z.object({id:z.number().int().positive(),message:z.string().trim().min(1).max(1000)})).mutation(({ctx,input})=>askLeaveCorrection(ctx.user,input)),
+  correctMyLeave:protectedProcedure.input(z.object({id:z.number().int().positive(),correctionId:z.number().int().positive(),data:myLeaveInput})).mutation(({ctx,input})=>correctMyLeave(ctx.user,{id:input.id,correctionId:input.correctionId,...input.data})),
+  records: directionProcedure.query(async () => {
     return db.select().from(hrRecords);
   }),
   upsertRecord: directionProcedure
@@ -983,6 +991,7 @@ export const hrRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      await ensureStaffTarget(input.userId,ctx.user.role);
       await db
         .insert(hrRecords)
         .values({
@@ -1007,28 +1016,18 @@ export const hrRouter = router({
       await logAction(ctx.user.uid, "hr.record", "user", input.userId, { poste: input.poste }, clientMeta(ctx.req));
       return { ok: true };
     }),
-  leaves: adminProcedure.query(async () => {
+  leaves: directionProcedure.query(async () => {
     return db.select().from(hrLeaves).orderBy(desc(hrLeaves.createdAt)).limit(100);
   }),
-  createLeave: directionProcedure
-    .input(z.object({ userId: z.number(), type: z.enum(["conge", "absence", "maladie", "formation"]).default("conge"), startDate: z.string().optional(), endDate: z.string().optional(), reason: z.string().max(1000).optional() }))
-    .mutation(async ({ input }) => {
-      const [l] = await db.insert(hrLeaves).values({ userId: input.userId, type: input.type, startDate: input.startDate ? new Date(input.startDate) : null, endDate: input.endDate ? new Date(input.endDate) : null, reason: input.reason ?? null }).returning();
-      return l;
-    }),
-  decideLeave: directionProcedure
-    .input(z.object({ id: z.number(), status: z.enum(["demande", "approuve", "refuse"]) }))
-    .mutation(async ({ ctx, input }) => {
-      await db.update(hrLeaves).set({ status: input.status }).where(eq(hrLeaves.id, input.id));
-      await logAction(ctx.user.uid, "hr.leave", "leave", input.id, { status: input.status }, clientMeta(ctx.req));
-      return { ok: true };
-    }),
-  evaluations: adminProcedure.query(async () => {
+  createLeave:directionProcedure.input(createStaffLeaveInput).mutation(({ctx,input})=>createStaffLeave(ctx.user,input)),
+  decideLeave:directionProcedure.input(z.object({id:z.number().int().positive(),status:z.enum(["demande","approuve","refuse"]),message:z.string().trim().max(1000).optional()})).mutation(({ctx,input})=>decideStaffLeave(ctx.user,input)),
+  evaluations: directionProcedure.query(async () => {
     return db.select().from(hrEvaluations).orderBy(desc(hrEvaluations.createdAt)).limit(100);
   }),
   createEvaluation: directionProcedure
     .input(z.object({ userId: z.number(), score: z.number().min(0).max(100).optional(), objectifs: z.string().max(2000).optional(), commentaire: z.string().max(2000).optional(), prime: z.number().optional() }))
     .mutation(async ({ ctx, input }) => {
+      await ensureStaffTarget(input.userId,ctx.user.role);
       const [e] = await db.insert(hrEvaluations).values({ userId: input.userId, score: input.score ?? null, objectifs: input.objectifs ?? null, commentaire: input.commentaire ?? null, prime: input.prime != null ? String(input.prime) : null, evaluatedBy: ctx.user.uid }).returning();
       return e;
     }),
