@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
+import { nativeSpeechAvailable, startNativeSpeech } from "../lib/nativeSpeech";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
 import { getToken, useAuth } from "../lib/auth";
 import { useDomain } from "../lib/domain";
@@ -197,7 +198,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [lecturePhotos, setLecturePhotos] = useState(false);
   const [erreurPhoto, setErreurPhoto] = useState("");
-  const dicteeRef = useRef<{ stop: () => void } | null>(null);
+  const dicteeRef = useRef<{ stop: () => void; cancel?: () => void } | null>(null);
   const generationDicteeNative=useRef(0);
   const entree = useRef<HTMLTextAreaElement>(null);
   const boite = useRef<HTMLDivElement>(null);
@@ -221,7 +222,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   useEffect(() => {
     if (choisi && choisi.code !== domaine) setDomaine(choisi.code);
   }, [choisi?.code, domaine]);
-  useEffect(() => () => {generationDicteeNative.current++;try{dicteeRef.current?.stop();}catch{/* session déjà arrêtée */}}, []);
+  useEffect(() => () => {generationDicteeNative.current++;const courante=dicteeRef.current;dicteeRef.current=null;try{if(courante?.cancel)courante.cancel();else courante?.stop();}catch{/* session déjà arrêtée */}}, []);
+  useEffect(()=>()=>{const courante=dicteeRef.current;if(!courante?.cancel)return;generationDicteeNative.current++;dicteeRef.current=null;courante.cancel();setDictee(false);},[pathname,search,connecte,code]);
 
   const assistant = trpc.intelligences.assistant.useMutation({
     onSuccess: (r, v) => {
@@ -412,6 +414,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       // onerror pendant start(). Aucun état bloqué ni ancien résultat ne doit
       // empêcher l'utilisateur de continuer à saisir/envoyer du texte.
       if (dictee) {
+        // Le pont natif restitue le dernier texte après stop; ne pas invalider sa génération.
+        if(dicteeRef.current?.cancel){dicteeRef.current.stop();return;}
         generationDicteeNative.current++;
         const precedente=dicteeRef.current;dicteeRef.current=null;setDictee(false);
         try{precedente?.stop();}catch{/* déjà arrêtée */}
@@ -419,7 +423,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       }
       if (assistant.isPending || lecturePhotos || !choisi || proBloque) return;
       setErreurMicro("");
-      if (!speechRecognitionConstructor()) {
+      const natif=nativeSpeechAvailable();
+      if (!natif && !speechRecognitionConstructor()) {
         setErreurMicro("La dictée n’est pas disponible sur cet appareil. Vous pouvez écrire et envoyer votre question.");return;
       }
       const generation=++generationDicteeNative.current, prefixe=question.trim();
@@ -431,12 +436,13 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       };
       setComposerMenu(null);setDictee(true);
       try{
-        const session=startDictation(preferredRecognitionLocale(),{
+        const demarrer=natif?startNativeSpeech:startDictation;
+        const session:{stop:()=>void;cancel?:()=>void}|null=demarrer(preferredRecognitionLocale(),{
           onText:texte=>{if(!terminee&&generationDicteeNative.current===generation)setQuestion([prefixe,texte].filter(Boolean).join(" ").slice(0,MAX_QUESTION));},
           onError:message=>terminer(message),onEnd:()=>terminer(),
         });
         if(!session){terminer("La dictée n’a pas pu démarrer.");return;}
-        if(terminee||generationDicteeNative.current!==generation){try{session.stop();}catch{/* erreur synchrone */}return;}
+        if(terminee||generationDicteeNative.current!==generation){try{if(session.cancel)session.cancel();else session.stop();}catch{/* erreur synchrone */}return;}
         dicteeRef.current=session;
       }catch{terminer("La dictée n’a pas pu démarrer.");}
       return;
