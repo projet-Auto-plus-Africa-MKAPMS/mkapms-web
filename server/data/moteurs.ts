@@ -7597,6 +7597,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/RepriseVehicule.tsx",
+        "route": "/acheter/reprise",
+        "composants": [
+          "lib/currency.tsx",
+          "trpc.country"
+        ]
+      },
+      {
         "fichier": "client/src/pages/EspaceProVente.tsx",
         "route": "/acheter/espace-pro",
         "composants": [
@@ -25664,7 +25672,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "country": [
         "vo-engine/service.ts importe country-os/index.ts",
-        "client/src/pages/EstimationAuto.tsx embarque lib/currency.tsx (trpc.currency)"
+        "client/src/pages/EstimationAuto.tsx embarque lib/currency.tsx (trpc.currency)",
+        "client/src/pages/RepriseVehicule.tsx appelle trpc.country"
       ],
       "intelligences": [
         "vo-engine/index.ts importe market-price-intelligence/service.ts"
@@ -25701,11 +25710,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/acheter/reprise"
         ],
-        "cliquables": 5,
+        "cliquables": 16,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 15,
-        "mots": 45
+        "textes": 87,
+        "mots": 535
       },
       {
         "fichier": "client/src/pages/VehiculesCertifies.tsx",
@@ -25722,7 +25731,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       }
     ],
-    "ecransHotes": [],
+    "ecransHotes": [
+      {
+        "fichier": "client/src/pages/Admin.tsx",
+        "route": "/admin/*",
+        "composants": [
+          "components/admin/RepriseQueue.tsx"
+        ]
+      }
+    ],
     "procedures": [
       "accepterOffre",
       "addDossierItem",
@@ -25748,8 +25765,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 115,
-    "mots": 432,
+    "textes": 187,
+    "mots": 922,
     "battement": "sonde",
     "manques": []
   },

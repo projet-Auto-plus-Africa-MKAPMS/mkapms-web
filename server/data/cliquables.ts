@@ -40,12 +40,13 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3276;
+export const CLIQUABLES_TOTAL = 3295;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AccountInteriorMenu.tsx", total: 6, moteur: 0, liens: 0, boutonsLocaux: 4, sansAction: 0, zones: 2 },
   { fichier: "client/src/components/admin/AdminDashboardUI.tsx", total: 10, moteur: 0, liens: 0, boutonsLocaux: 8, sansAction: 0, zones: 2 },
+  { fichier: "client/src/components/admin/RepriseQueue.tsx", total: 8, moteur: 0, liens: 0, boutonsLocaux: 8, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AIResponseReport.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AnnonceAssisteeIA.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AssistantFlottant.tsx", total: 14, moteur: 0, liens: 4, boutonsLocaux: 10, sansAction: 0, zones: 0 },
@@ -632,7 +633,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/RedirectionEngine/ControlCenter.tsx", total: 10, moteur: 0, liens: 1, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Rejoindre.tsx", total: 8, moteur: 0, liens: 8, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/RenouvellementFlotte.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/RepriseVehicule.tsx", total: 5, moteur: 0, liens: 2, boutonsLocaux: 3, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/RepriseVehicule.tsx", total: 16, moteur: 0, liens: 7, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/ResetPassword.tsx", total: 5, moteur: 0, liens: 4, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Rewards.tsx", total: 6, moteur: 0, liens: 4, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/SearchAccess.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },

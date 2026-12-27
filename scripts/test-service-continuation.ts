@@ -18,6 +18,10 @@ test("départ natif préservé, onglet dédié autorisé seulement au même pér
  assert.equal(resolveSessionDestination("/investissement","/investissement?onglet=ledger","/compte"),"/investissement?onglet=ledger");
  assert.equal(resolveSessionDestination("/espace-pro","/investissement?onglet=ledger","/compte"),"/espace-pro");
  assert.equal(resolveSessionDestination(null,"//bad.invalid","/compte"),"/compte");
+ assert.equal(resumeService("/acheter/reprise"),"/acheter/reprise");
+ assert.equal(resolveSessionDestination("/","/acheter/reprise","/compte"),"/acheter/reprise");
+ for(const native of ["/espace-pro","/admin","/intelligence","/investissement"]) assert.equal(resolveSessionDestination(native,"/acheter/reprise","/compte"),native);
+ assert.equal(resolveSessionDestination("/","/acheter/reprise?next=https://evil.invalid","/compte"),"/");
  assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel","/compte"),"/intelligences?domaine=professionnel");
  assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel&next=https://evil.invalid","/compte"),"/intelligence");
  assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=direction","/compte"),"/intelligence");
