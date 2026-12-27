@@ -156,7 +156,7 @@ jobs:
           # (les originaux du run 52066672861 restent inchangés).
           "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/capture-android-store-screens.py \
             --serial "$ANDROID_SERIAL" --device "$DEVICE" --apks "$RUNNER_TEMP/store-audit/apks" \
-            --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10709-aab-qa-resigned
+            --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10709-aab-qa-resigned --variants pro
 
       - name: Arrêter l'émulateur
         if: always()
@@ -166,7 +166,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-native-screens-10709-9x16-${{ matrix.device }}
+          name: android-native-screens-10709-9x16-pro-retry-${{ matrix.device }}
           path: |
             ${{ runner.temp }}/store-captures/**/*.png
             ${{ runner.temp }}/store-captures/**/*.json

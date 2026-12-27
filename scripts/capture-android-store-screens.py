@@ -384,9 +384,10 @@ class Device:
                 self.reopen_pro_entry()
                 self.open_menu(label)
                 shot(slug, markers, visual_qa=True)
-            self.attempt("pieces", lambda: pro_page("Pièces", "pieces", ["Catalogue de pièces"]))
             self.attempt("services", lambda: pro_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial", "L’automobile, dans toutes ses dimensions"]))
-            self.attempt("garage", lambda: pro_page("Devis & Garage", "garage", garage_text))
+            self.attempt("livraison", lambda: pro_page("Livraison", "livraison", ["Livraison et transport de véhicules", "Transport de véhicules", "Transport & Livraison", "Livraison de véhicule"]))
+            self.attempt("demarches", lambda: pro_page("Démarches administratives", "demarches", ["Démarches administratives", "Vos démarches", "Les démarches automobiles"]))
+            self.attempt("pieces", lambda: pro_page("Pièces", "pieces", ["Catalogue de pièces"]))
         elif variant == "intelligence":
             self.attempt("espace-prive", lambda: shot("espace-prive", ["AL-HUDHUD·M garde vos conversations", "Connexion requise"], False))
             def public():
