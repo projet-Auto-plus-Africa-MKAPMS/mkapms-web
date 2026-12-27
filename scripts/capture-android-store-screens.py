@@ -388,15 +388,23 @@ class Device:
             self.attempt("transport", lambda: pro_page("Transport & Livraison", "transport", ["Proposez vos trajets", "Transport & livraison"], "/b2b?metier=transport"))
         elif variant == "intelligence":
             self.attempt("conversation-directe", lambda: shot("conversation-directe", ["Comment puis-je vous aider", "Écrivez votre question ici", "Votre question"]))
-            def pro_info():
-                self.tap("Travail & activité professionnelle", "Travail & activité professionnelle · abonnement")
-                shot("activite-pro", ["Offres IA professionnelles", "Connectez-vous pour vérifier votre abonnement IA professionnel"])
-            self.attempt("activite-pro", pro_info)
-            def offres():
-                self.tap("Offres IA professionnelles", "Offres et abonnements IA", scroll=True)
-                self.route="/ia/abonnements?audience=professionnel"
-                shot("offres-ia", ["Abonnements par profil", "Choisir cette formule"])
-            self.attempt("offres-ia", offres)
+            # Current dedicated native interface presents Chat/Travail in
+            # a standalone header. These are real guest UI taps only, not
+            # substitute pages, sign-ins, or provider/payment calls.
+            def work_gate():
+                self.tap("Travail")
+                shot("travail-acces", ["Espace Travail", "Revenir au Chat"], False)
+                self.tap("Revenir au Chat")
+            self.attempt("travail-acces", work_gate)
+            def menu_guest():
+                self.tap("Ouvrir le menu")
+                shot("menu-public", ["Travail professionnel", "Automobile & plateforme"], visual_qa=True)
+            self.attempt("menu-public", menu_guest)
+            def automobile():
+                self.tap("Automobile & plateforme")
+                self.route="/intelligences?domaine=automobile"
+                shot("assistant-automobile", ["Discussion générale", "Posez votre question automobile"], visual_qa=True)
+            self.attempt("assistant-automobile", automobile)
         elif variant == "investor":
             self.route="/investisseurs/espace-investisseurs"
             self.attempt("portail-investisseur", lambda: shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"], visual_qa=True))
