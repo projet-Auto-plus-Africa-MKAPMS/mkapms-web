@@ -10739,11 +10739,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/connexion"
         ],
-        "cliquables": 6,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 24,
-        "mots": 176
+        "textes": 27,
+        "mots": 173
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10820,8 +10820,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 12,
-        "mots": 62
+        "textes": 14,
+        "mots": 80
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -11209,8 +11209,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 564,
-    "mots": 3612,
+    "textes": 569,
+    "mots": 3627,
     "battement": "pont_os",
     "manques": [
       {
@@ -11219,7 +11219,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "bouton_sans_action",
-        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:178"
+        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:184"
       },
       {
         "genre": "ecran_sans_contenu",

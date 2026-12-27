@@ -10,6 +10,9 @@ import {
   type ProfileDef,
 } from "@shared/profiles";
 import FileUpload from "../components/FileUpload";
+import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
+import {dedicatedAuthVariant,dedicatedAuthPresentation} from "../lib/appVariant";
+import "./connexion.css";
 
 const STATUS_LABEL: Record<string, string> = {
   non_demarre: "Non démarré",
@@ -22,6 +25,8 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function Validation() {
   const { user } = useAuth();
+  const variant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation();
+  const nativeValidation=!!variant&&presentation?.signup===true;
   const utils = trpc.useUtils();
   const myProfile = trpc.kyc.myProfile.useQuery(undefined, { enabled: !!user });
   const durees = trpc.suppressionCompte.conditions.useQuery().data?.durees;
@@ -43,7 +48,8 @@ export default function Validation() {
 
   if (!user) {
     return (
-      <div className="container-page py-16 text-center">
+      <div className="container-page py-16 text-center" data-native-auth={nativeValidation?variant:undefined}>
+        {nativeValidation&&<DedicatedAuthBrand title="Validation de votre compte professionnel"/>}
         <p className="text-slate-600">Connectez-vous pour accéder à la validation de votre compte.</p>
         <Link to="/connexion" className="btn-primary mt-4 inline-block">Se connecter</Link>
       </div>
@@ -92,8 +98,8 @@ export default function Validation() {
   }
 
   return (
-    <div className="container-page py-10">
-      <h1 className="text-2xl font-extrabold text-slate-900">Validation de votre compte professionnel</h1>
+    <div className={`container-page py-10 ${nativeValidation?"mka-auth-page":""}`} data-native-auth={nativeValidation?variant:undefined}>
+      {nativeValidation?<div className="mx-auto max-w-lg"><DedicatedAuthBrand member title="Validation de votre compte professionnel"/></div>:<h1 className="text-2xl font-extrabold text-slate-900">Validation de votre compte professionnel</h1>}
       <p className="mt-2 text-slate-500">
         Soumettez vos documents. Un membre de l'équipe MKA.P-MS les vérifie avant d'activer l'accès complet.
       </p>
@@ -189,6 +195,7 @@ export default function Validation() {
           </p>
         </div>
       </div>
+      {nativeValidation&&presentation&&<div className="mt-5 text-center"><Link to={presentation.start} className="btn-outline inline-flex">{presentation.back}</Link><p className="mt-2 text-xs text-slate-600">L’accès aux services soumis à validation reste limité jusqu’à décision de l’équipe.</p></div>}
     </div>
   );
 }

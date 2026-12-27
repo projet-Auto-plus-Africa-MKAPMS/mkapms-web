@@ -1,4 +1,5 @@
 import NativeSessionStatus from "../components/NativeSessionStatus";
+import NativeAppLogout from "../components/NativeAppLogout";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
@@ -427,6 +428,7 @@ function AdminSession() {
     <div className="mka-admin-dashboard">
       <DashboardHero title="Back-office" description="Pilotage opérationnel · Auto Plus Africa" role={pdg?"Direction / PDG":direction?"Administration / Direction":"Équipe back-office"}>
         {direction&&<button type="button" className="admin-console-role" onClick={()=>selectTab("direction")} title="Aller à l’onglet Administrateur / Directeur">Espace direction <span aria-hidden="true">→</span></button>}
+        <NativeAppLogout variant="command" className="border-white/30 text-white"/>
       </DashboardHero>
       <DashboardTabs active={activeTab} direction={direction} onSelect={selectTab} scope={scope} sections={sections} onSectionSelect={selectSection} menuOpen={menuOpen} onMenuToggle={()=>menuOpen?closeSectionMenu():setMenuOpen(true)}/>
       <div className="admin-workspace-layout">

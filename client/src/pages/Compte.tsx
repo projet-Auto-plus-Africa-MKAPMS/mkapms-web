@@ -1,3 +1,4 @@
+import {accountLogoutDestination,dedicatedAuthVariant} from "../lib/appVariant";
 import {subscriptionAccountDetails} from "@shared/subscription-account-navigation";
 import {PersonalWalletPanel} from "./Wallet";
 import { usePrivateSubscriptions } from "../lib/privateSubscriptions";
@@ -1297,7 +1298,7 @@ function ProfilForm() {
           <Settings size={15} /> Paramètres du compte
         </Link>
         <button
-          onClick={() => { logout(); navigate("/"); }}
+          onClick={() => { logout(); navigate(accountLogoutDestination(),dedicatedAuthVariant()?{replace:true}:undefined); }}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-600 transition hover:bg-red-100 active:scale-[0.99]"
         >
           <LogOut size={16} /> Déconnexion

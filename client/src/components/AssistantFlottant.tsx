@@ -13,7 +13,7 @@ import PublicProAccess from "./PublicProAccess";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type KeyboardEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  AlertTriangle, ImagePlus, Mic, MicOff, Plus, Send, Sparkles, X, ArrowLeftRight, MessageCircle, RotateCcw, Menu, UserRound, ChevronRight, Paperclip, ShieldCheck,
+  AlertTriangle, ImagePlus, Mic, MicOff, Plus, Send, Sparkles, X, ArrowLeftRight, MessageCircle, RotateCcw, Menu, UserRound, ChevronRight, Paperclip, ShieldCheck, Camera, FileText, Library, Brain, Gauge, Bot, AudioLines, ArrowUp, LockKeyhole,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
@@ -184,6 +184,11 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   const portee = standalone ? "standalone" : "plateforme";
   const [menuVisiteur,setMenuVisiteur]=useState(false);
   const [travailVisiteur,setTravailVisiteur]=useState(false);
+  const [composerMenu,setComposerMenu]=useState<"pieces"|"reflexion"|"modele"|"vocal"|null>(null);
+  const photosNatives=useRef<HTMLInputElement>(null);
+  const cameraNative=useRef<HTMLInputElement>(null);
+  const basculerMenu=(menu: NonNullable<typeof composerMenu>)=>setComposerMenu(m=>m===menu?null:menu);
+  useEffect(()=>{setComposerMenu(null);},[travailVisiteur,pathname,search]);
   const [guestKey] = useState(()=>standalone&&!connecte?nouvelleCleVisiteur():null);
   const sessionInviteeValide = !standalone || connecte || !!guestKey;
   const [domaine, setDomaine] = useState(() => standalone ? "generaliste" : pleinEcran && domaineExplicite === "professionnel" ? "professionnel" : "automobile");
@@ -193,6 +198,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   const [lecturePhotos, setLecturePhotos] = useState(false);
   const [erreurPhoto, setErreurPhoto] = useState("");
   const dicteeRef = useRef<{ stop: () => void } | null>(null);
+  const generationDicteeNative=useRef(0);
   const entree = useRef<HTMLTextAreaElement>(null);
   const boite = useRef<HTMLDivElement>(null);
   const panneau = useRef<HTMLElement>(null);
@@ -215,7 +221,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   useEffect(() => {
     if (choisi && choisi.code !== domaine) setDomaine(choisi.code);
   }, [choisi?.code, domaine]);
-  useEffect(() => () => dicteeRef.current?.stop(), []);
+  useEffect(() => () => {generationDicteeNative.current++;try{dicteeRef.current?.stop();}catch{/* session déjà arrêtée */}}, []);
 
   const assistant = trpc.intelligences.assistant.useMutation({
     onSuccess: (r, v) => {
@@ -401,6 +407,40 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   }
 
   function basculerDictee() {
+    if (pleinEcran) {
+      // Une WebView Android peut émettre not-allowed sans onend, ou appeler
+      // onerror pendant start(). Aucun état bloqué ni ancien résultat ne doit
+      // empêcher l'utilisateur de continuer à saisir/envoyer du texte.
+      if (dictee) {
+        generationDicteeNative.current++;
+        const precedente=dicteeRef.current;dicteeRef.current=null;setDictee(false);
+        try{precedente?.stop();}catch{/* déjà arrêtée */}
+        return;
+      }
+      if (assistant.isPending || lecturePhotos || !choisi || proBloque) return;
+      setErreurMicro("");
+      if (!speechRecognitionConstructor()) {
+        setErreurMicro("La dictée n’est pas disponible sur cet appareil. Vous pouvez écrire et envoyer votre question.");return;
+      }
+      const generation=++generationDicteeNative.current, prefixe=question.trim();
+      let terminee=false;
+      const terminer=(erreur?:string)=>{
+        if(terminee||generationDicteeNative.current!==generation)return;
+        terminee=true;const precedente=dicteeRef.current;dicteeRef.current=null;setDictee(false);
+        if(erreur){setErreurMicro(`${erreur} Vous pouvez écrire et envoyer votre question.`);try{precedente?.stop();}catch{/* déjà arrêtée */}}
+      };
+      setComposerMenu(null);setDictee(true);
+      try{
+        const session=startDictation(preferredRecognitionLocale(),{
+          onText:texte=>{if(!terminee&&generationDicteeNative.current===generation)setQuestion([prefixe,texte].filter(Boolean).join(" ").slice(0,MAX_QUESTION));},
+          onError:message=>terminer(message),onEnd:()=>terminer(),
+        });
+        if(!session){terminer("La dictée n’a pas pu démarrer.");return;}
+        if(terminee||generationDicteeNative.current!==generation){try{session.stop();}catch{/* erreur synchrone */}return;}
+        dicteeRef.current=session;
+      }catch{terminer("La dictée n’a pas pu démarrer.");}
+      return;
+    }
     if (dictee) { dicteeRef.current?.stop(); return; }
     if (assistant.isPending || lecturePhotos || !choisi || proBloque) return;
     setErreurMicro("");
@@ -469,6 +509,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
           <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>
           <Link to="/intelligences?domaine=automobile" className="flex items-center gap-3 p-3"><Sparkles/><span>Automobile &amp; plateforme</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/intelligences?domaine=professionnel" className="flex items-center gap-3 p-3"><Paperclip/><span>Travail professionnel</span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
         </div>
       </aside></div>}
@@ -496,21 +538,43 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"mt-[10vh]":"rounded-2xl border border-[#d6e0e8]"}`}><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{standalone ? "Posez librement une question, apprenez, rédigez, traduisez ou préparez du code. La discussion est disponible sans compte dans la limite du service." : connecte ? "Posez votre question automobile." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p>{!standalone&&<Link to="/ia/abonnements" className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">Offres et abonnements IA</Link>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
-      {!travailVisiteur&&fil.messages.map((b,i)=><article key={i} className={`min-w-0 max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}>
-        <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?"text-blue-100":"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
+      {!travailVisiteur&&fil.messages.map((b,i)=><article key={i} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
+        <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?(pleinEcran?"text-sky-800":"text-blue-100"):"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
         {b.ok?<><p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
         {b.role==="assistant"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
       </article>)}
       {assistant.isPending&&<p role="status" className="inline-flex items-center gap-2 rounded-xl border border-[#d6e0e8] bg-white p-3 text-xs font-medium"><Sparkles size={16}/> Préparation de la réponse…</p>}
     </div>
 
-    <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overflow-y-auto overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${standalone?"alhud-composer-wrap w-full max-w-4xl self-center":""}`}>
+    <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${pleinEcran?"alhud-composer-wrap w-full max-w-4xl self-center overflow-visible":"overflow-y-auto"}`}>
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
-      <form className={standalone?"alhud-composer flex items-end gap-2":""} onSubmit={e=>{e.preventDefault();if(peutEnvoyer)envoyer();}}>
+      <form className={pleinEcran?"alhud-composer flex items-end gap-2":""} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
         <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Écrivez votre question ici…" rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
-          className={standalone?"alhud-composer-input flex-1 rounded-xl p-2 text-base outline-none":"block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"}/>
-        <div className={standalone?"flex w-full min-w-0 items-center justify-between gap-1.5":"mt-1.5 flex min-w-0 items-center justify-between gap-1.5"}>
+          className={pleinEcran?"alhud-composer-input flex-1 rounded-xl p-2 text-base outline-none":"block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"}/>
+        {pleinEcran ? <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1" data-testid="native-guest-tools">
+          <button type="button" className="alhud-composer-action" aria-label="Ajouter une pièce jointe" aria-expanded={composerMenu==="pieces"} aria-haspopup="menu" onClick={()=>basculerMenu("pieces")}><Paperclip size={20}/></button>
+          <input ref={cameraNative} hidden type="file" accept="image/*" capture="environment" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
+          <input ref={photosNatives} hidden type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
+          <button type="button" className="alhud-composer-action" aria-label="Intensité de réflexion" aria-expanded={composerMenu==="reflexion"} title="Réglage disponible dans l’espace connecté" onClick={()=>basculerMenu("reflexion")}><Gauge size={20}/></button>
+          <button type="button" className="alhud-composer-action" aria-label="Modèle et agents" aria-expanded={composerMenu==="modele"} title="Modèle automatique dans cette discussion" onClick={()=>basculerMenu("modele")}><Bot size={20}/></button>
+          <button type="button" className={`alhud-composer-action ${dictee?"ring-2 ring-red-400":""}`} onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"}>{dictee?<MicOff size={20}/>:<Mic size={20}/>}</button>
+          <button type="button" className="alhud-composer-action border border-slate-200" aria-label="Conversation vocale directe : disponibilité" aria-expanded={composerMenu==="vocal"} title="Non disponible dans cette discussion" onClick={()=>basculerMenu("vocal")}><AudioLines size={20}/></button>
+          <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className="alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"><ArrowUp size={18}/><span className="sr-only">Envoyer</span></button>
+          {composerMenu&&<>
+            <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu de saisie" onClick={()=>setComposerMenu(null)}/>
+            {composerMenu==="pieces"?<div className="alhud-attachment-menu" role="menu" aria-label="Pièces jointes">
+              <button type="button" role="menuitem" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onClick={()=>{cameraNative.current?.click();setComposerMenu(null);}}><Camera/>Caméra</button>
+              <button type="button" role="menuitem" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onClick={()=>{photosNatives.current?.click();setComposerMenu(null);}}><ImagePlus/>Photos</button>
+              <Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="flex items-center gap-3 rounded-xl p-3 text-sm font-bold"><FileText size={20}/><span>Documents et fichiers <small className="block font-normal text-slate-500">{connecte?"Espace personnel · selon vos droits":"Connexion requise"}</small></span>{!connecte&&<LockKeyhole size={15} className="ml-auto"/>}</Link>
+              <Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="flex items-center gap-3 rounded-xl p-3 text-sm font-bold"><Library size={20}/><span>Bibliothèque personnelle <small className="block font-normal text-slate-500">{connecte?"Espace personnel · selon vos droits":"Connexion requise"}</small></span>{!connecte&&<LockKeyhole size={15} className="ml-auto"/>}</Link>
+            </div>:<div className="alhud-composer-popover rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="dialog" aria-label={composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}>
+              <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}</h3><button type="button" className="rounded-full p-1" aria-label="Fermer ce réglage" onClick={()=>setComposerMenu(null)}><X size={18}/></button></div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-600">{composerMenu==="reflexion"?"Cette discussion utilise un réglage automatique. Les réglages de réflexion de votre espace personnel dépendent de vos droits.":composerMenu==="modele"?"Dans cette discussion, le modèle est choisi automatiquement. Les outils de travail dépendent de votre compte et de ses droits. Les agents et modèles internes de la Direction ne sont pas accessibles ici.":"La conversation vocale directe n’est pas disponible dans cette discussion. Le microphone de dictée reste utilisable sur les appareils compatibles."}</p>
+              {composerMenu!=="vocal"&&<Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="mt-3 inline-flex rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white">{connecte?"Mon espace IA":"Se connecter"}</Link>}
+            </div>}
+          </>}
+        </div> : <div className="mt-1.5 flex min-w-0 items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             <label title="Joindre des photos" className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6e0e8] px-2 py-2 text-xs font-semibold ${bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS?"opacity-45":"cursor-pointer hover:bg-[#eff5fa]"}`}><ImagePlus size={17}/><span className="sr-only">Photos</span><input aria-label="Joindre des photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/></label>
             <button type="button" onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold disabled:opacity-45 ${dictee?"border-red-300 bg-red-50 text-red-700":"border-[#d6e0e8]"}`}>{dictee?<MicOff size={17}/>:<Mic size={17}/>}</button>
@@ -518,7 +582,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
             {!pleinEcran&&pathname==="/intelligences"&&connecte&&<Link to="/intelligence" className="inline-flex shrink-0 px-1 text-[10px] font-bold text-[#17456b] underline">Mon espace</Link>}
           </div>
           <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className={standalone?"alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40":"ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#163d61] px-2.5 py-2 text-xs font-bold text-white disabled:opacity-45"}><Send size={16}/><span className={standalone?"sr-only":""}>Envoyer</span></button>
-        </div>
+        </div>}
       </form>
       {lecturePhotos&&<p role="status" className="mt-1 text-xs">Préparation des photos…</p>}
       {dictee&&<p role="status" className="mt-1 text-xs font-medium text-red-700">Dictée en cours. Arrêtez-la avant l’envoi.</p>}

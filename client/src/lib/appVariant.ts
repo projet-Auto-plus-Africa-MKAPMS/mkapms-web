@@ -35,3 +35,31 @@ export function nativeVariantFromUserAgent(ua: string): NativeVariant | null {
 export function isDedicatedVariant(variant: NativeVariant): boolean {
   return typeof navigator !== "undefined" && nativeVariantFromUserAgent(navigator.userAgent) === variant;
 }
+
+/** UI/navigation only. Native identity never authorizes API calls or modifies roles. */
+export function nativeVariantCurrent(): NativeVariant|null {
+  return typeof navigator === "undefined" ? null : nativeVariantFromUserAgent(navigator.userAgent);
+}
+export function dedicatedAuthVariant(): Exclude<NativeVariant,"grandpublic">|null {
+  const variant=nativeVariantCurrent();
+  return variant&&variant!=="grandpublic"?variant:null;
+}
+export const DEDICATED_AUTH_PRESENTATION={
+  pro:{name:"MKA.P-MS PRO",service:"Espace professionnel",back:"Retour à l’espace professionnel",start:variantes.pro.startPath,signup:true,defaultProfile:"pro_vente",hint:"Votre compte MKA.P-MS, vos outils professionnels."},
+  intelligence:{name:"AL-HUDHUD·M",service:"MKA.P-MS AI",back:"Retour à AL-HUDHUD·M",start:variantes.intelligence.startPath,signup:true,defaultProfile:"particulier",hint:"Connectez votre compte MKA.P-MS pour retrouver vos conversations et vos outils IA."},
+  investor:{name:"MKA.P-MS Investisseur",service:"Espace investisseurs",back:"Retour à l’espace investisseurs",start:variantes.investor.startPath,signup:true,defaultProfile:"particulier",hint:"Votre compte MKA.P-MS donne accès à vos dossiers investisseurs. L’inscription ne vaut pas candidature acceptée ni contrat."},
+  command:{name:"MKA.P-MS COMMAND",service:"Espace interne sécurisé",back:"Retour à COMMAND",start:variantes.command.startPath,signup:false,defaultProfile:"particulier",hint:"Espace réservé aux comptes employés et Direction autorisés. Aucun accès n’est accordé par l’application seule."},
+} as const;
+export const dedicatedAuthPresentation=()=>{const v=dedicatedAuthVariant();return v?DEDICATED_AUTH_PRESENTATION[v]:null;};
+/** Only four dedicated WebView auth screens; MAIN web/native remains unchanged. */
+export function isDedicatedAuthPath(pathname:string):boolean {
+  const v=dedicatedAuthVariant();const path=pathname.replace(/\/$/, "")||"/";
+  return !!v&&(["/connexion","/inscription","/reset-password"].includes(path)||(v!=="command"&&path==="/compte/validation"));
+}
+export function dedicatedAppReturnPath():string|null {return dedicatedAuthPresentation()?.start??null;}
+export function modeForAuth(tab:string|null,signup:boolean):"login"|"register"|"forgot" {
+  return tab==="forgot"?"forgot":tab==="register"&&signup?"register":"login";
+}
+
+/** Existing public MAIN/web sign-out destination retained. */
+export function accountLogoutDestination():string {return dedicatedAuthVariant()?"/connexion":"/";}
