@@ -97,7 +97,9 @@ test("candidatures réelles : dépôt, notification ciblée, séparation des com
  await assert.rejects(garageOwner.correctDossier({ref:d.reference,requestId:pending.request!.id,values:{city:"Potsdam","detail:equipements":"Test",contactEmail:"fraud@example.invalid"},body:"Trop de champs"}),{code:"BAD_REQUEST"});
  await garageOwner.correctDossier({ref:d.reference,requestId:pending.request!.id,values:{city:"Potsdam","detail:equipements":"Deux ponts de test"},body:"Compléments fournis"});
  const after=await direction.dossier({reference:d.reference});assert.equal(after.request,null);assert.equal(after.application.city,"Potsdam");assert.equal(after.application.details?.equipements,"Deux ponts de test");
- const change=after.entries.find(e=>e.kind==="correction");assert(change&&"before" in change&&change.before?.city==="Berlin"&&change.after?.city==="Potsdam");
+ const change=after.entries.find(e=>e.kind==="correction");assert(change&&"before" in change&&"after" in change);
+ assert(change.before&&typeof change.before==="object"&&"city" in change.before);assert.equal(change.before.city,"Berlin");
+ assert(change.after&&typeof change.after==="object"&&"city" in change.after);assert.equal(change.after.city,"Potsdam");
  await assert.rejects(garageOwner.correctDossier({ref:d.reference,requestId:pending.request!.id,values:{city:"Autre","detail:equipements":"Autre"},body:"Rejeu"}),{code:"CONFLICT"});
  await garageOwner.messageDossier({ref:d.reference,body:"Je reste disponible."});
  const n=(await pool.query("SELECT user_id,url,title FROM notifications WHERE title LIKE 'Compléments%' OR title LIKE 'Réponse à votre candidature%'")).rows;
