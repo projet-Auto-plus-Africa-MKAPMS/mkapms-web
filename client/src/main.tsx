@@ -2,7 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink } from "@trpc/client";
+import { httpBatchLink, httpLink, splitLink } from "@trpc/client";
 import superjson from "superjson";
 import { trpc } from "./lib/trpc";
 import { getToken, AuthProvider } from "./lib/auth";
@@ -26,15 +26,28 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
+// These three read queries are needed for the register to render its honest,
+// searchable state. A long runtime diagnostic in the same HTTP batch must
+// not hold the catalogue/list behind it. Other calls keep their existing batch.
+const immediateRegistryReads = new Set([
+  "engineRegistry.inventaire",
+  "engineRegistry.list",
+  "engineRegistry.stats",
+]);
+const transportOptions = {
+  url: "/api/trpc",
+  transformer: superjson,
+  headers() {
+    const token = getToken();
+    return token ? { authorization: `Bearer ${token}` } : {};
+  },
+};
 const trpcClient = trpc.createClient({
   links: [
-    httpBatchLink({
-      url: "/api/trpc",
-      transformer: superjson,
-      headers() {
-        const token = getToken();
-        return token ? { authorization: `Bearer ${token}` } : {};
-      },
+    splitLink({
+      condition: op => op.type === "query" && immediateRegistryReads.has(op.path),
+      true: httpLink(transportOptions),
+      false: httpBatchLink(transportOptions),
     }),
   ],
 });

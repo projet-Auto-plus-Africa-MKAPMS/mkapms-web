@@ -14,6 +14,7 @@ import { db } from "../db.js";
 import { raiseAlert } from "../smart-engine/services/alert-engine.js";
 import { MOTEURS } from "../data/moteurs.js";
 import { ROUTEURS_PARTAGES } from "../engine-registry/perimetres.js";
+import { autoActivationHoldReason } from "../engine-registry/business-capabilities.js";
 import {
   activationAuditItems,
   activationAuditRuns,
@@ -180,7 +181,8 @@ export function buildItem(engine: Inventory["engines"][number], inv: Inventory):
   const moteurConnecte = engine.missingDependencies.length === 0;
   const connecte = !!router && moteurConnecte && missingRouters.length === 0;
   const tech = technicalStatus(engine);
-  const active = tech === "ok" || tech === "partiel";
+  const hold = autoActivationHoldReason(engine.name, engine.state);
+  const active = !hold && (tech === "ok" || tech === "partiel");
   const accessible = routes.length > 0;
   const utilise = usage ? usage.rows > 0 : false;
   const teste = !!test && test.allSuccess && test.total > 0;
@@ -190,6 +192,7 @@ export function buildItem(engine: Inventory["engines"][number], inv: Inventory):
   const systemeIntelligentConnecte = !!engine.lastHeartbeat;
 
   const manquant: string[] = [];
+  if (hold) manquant.push(hold);
   if (!router) manquant.push("aucune procédure tRPC exposée pour ce moteur");
   if (missingRouters.length > 0) manquant.push(`services tRPC manquants : ${missingRouters.join(", ")}`);
   if (engine.missingDependencies.length > 0) {
@@ -226,7 +229,7 @@ export function buildItem(engine: Inventory["engines"][number], inv: Inventory):
       : router
       ? `Dépendance manquante : ${engine.missingDependencies.join(", ")}.`
       : "Le moteur est déclaré et vivant mais aucune procédure tRPC ne l'expose : rien ne peut l'appeler.";
-  } else if (teste && tech === "ok" && utilise && systemeIntelligentConnecte && (!usage || usage.tablesAbsentes.length === 0)) {
+  } else if (!hold && teste && tech === "ok" && utilise && systemeIntelligentConnecte && (!usage || usage.tablesAbsentes.length === 0)) {
     etat = "operationnelle";
     motif = `Exposé (${router!.queries + router!.mutations} procédures), vivant, ${usage?.rows ?? 0} enregistrement(s), ${test!.passed}/${test!.total} test(s) réussi(s).`;
   } else {

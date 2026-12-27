@@ -9,6 +9,8 @@
 import assert from "node:assert/strict";
 import { identityRouter } from "../router.js";
 import { IDENTITY_OS_META } from "../service.js";
+import { requestPhoneVerification, confirmPhoneVerification } from "../complete.js";
+import { readFileSync } from "node:fs";
 
 const procs = (identityRouter as any)._def?.procedures ?? {};
 const keys = Object.keys(procs);
@@ -74,5 +76,28 @@ assert.equal(
   "Maturity level Sprint 3 (règle MOS #14)",
 );
 
+// Téléphone : un transport SMS absent ne crée ni ne valide d'OTP, même pour
+// les anciens codes. Appel via la vraie procédure protégée, sans base réelle.
+const fixture = { user: { uid: 987654, role: "user", email: "fixture@example.invalid" },
+  req: { headers: {} }, res: {} } as any;
+const caller = identityRouter.createCaller(fixture);
+const unavailable = (error: unknown) =>
+  (error as { code?: string }).code === "SERVICE_UNAVAILABLE" &&
+  String((error as Error).message).includes("momentanément indisponible");
+await assert.rejects(() => caller.phone.sendVerification({ phone: "+999123456789" }), unavailable);
+await assert.rejects(() => caller.phone.verify({ code: "123456" }), unavailable);
+await assert.rejects(() => requestPhoneVerification(987654, "+999123456789"), unavailable);
+await assert.rejects(() => confirmPhoneVerification(987654, "123456"), unavailable);
+await assert.rejects(() => identityRouter.createCaller({ ...fixture, user: null }).phone.sendVerification({ phone: "+999123456789" }),
+  error => (error as { code?: string }).code === "UNAUTHORIZED");
+// Garde source étroite : aucun chemin téléphone ne doit écrire en base,
+// produire ou journaliser un secret sans raccordement vérifié.
+const service = readFileSync(new URL("../complete.ts", import.meta.url), "utf8");
+const phoneSection = service.slice(service.indexOf("// 2. VÉRIFICATION TÉLÉPHONE"), service.indexOf("// 3. MOT DE PASSE"));
+assert.doesNotMatch(phoneSection, /\bdb\.|\bconsole\.|generateNumericOtp|phone_verification\.sent/);
+const routeSource = readFileSync(new URL("../router.ts", import.meta.url), "utf8");
+const phoneRoutes = routeSource.slice(routeSource.indexOf("  phone: router({"), routeSource.indexOf("  password: router({"));
+assert.doesNotMatch(phoneRoutes, /resolveIdentityForUser|\bdb\.|\bconsole\./);
+console.log("✅ téléphone indisponible sans transport : aucun faux envoi, code historique refusé");
 console.log(`✅ identity-os/router — surface OK (${keys.length} procédures)`);
 console.log("   procs:", keys.sort().join(", "));
