@@ -60,6 +60,20 @@ def cmd(*args, timeout=30, binary=False):
                        timeout=timeout, check=True)
     return p.stdout if binary else p.stdout.decode("utf-8", "replace").strip()
 
+def verify_apk_badging(badging, package):
+    """Check exact APK identity and SDK bounds in old and new AAPT2 output.
+
+    Build Tools 36.0.0 (AAPT2 2.20) emits minSdkVersion, while AAPT2 2.19
+    emits sdkVersion. Reject absent, inconsistent or unexpected values.
+    """
+    if not re.search(rf"(?m)^package: name='{re.escape(package)}' versionCode='{VERSION}' versionName='1\.7\.9'(?:\s|$)", badging):
+        raise RuntimeError("APK identity/version mismatch")
+    minimum = re.findall(r"(?m)^\s*(?:minSdkVersion|sdkVersion)\s*:\s*'([^']+)'[ \t]*$", badging)
+    target = re.findall(r"(?m)^\s*targetSdkVersion\s*:\s*'([^']+)'[ \t]*$", badging)
+    if set(minimum) != {"24"} or set(target) != {"36"}:
+        raise RuntimeError(f"APK SDK bounds mismatch: min={minimum!r}, target={target!r}; expected 24/36")
+    return {"min_sdk_version": 24, "target_sdk_version": 36}
+
 def bounds(node, width, height):
     m = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds", ""))
     if not m:
@@ -227,10 +241,7 @@ class Device:
             if self.aabs is None or sha((self.aabs/f"{self.pkg}.aab").read_bytes()) != AAB_SHA[self.pkg]:
                 raise RuntimeError("Exact source AAB verification failed")
         badging = cmd(self.aapt2, "dump", "badging", str(apk), timeout=30)
-        if not re.search(rf"package: name='{re.escape(self.pkg)}' versionCode='{VERSION}' versionName='1\.7\.9'", badging):
-            raise RuntimeError("APK identity/version mismatch")
-        if "sdkVersion:'24'" not in badging or "targetSdkVersion:'36'" not in badging:
-            raise RuntimeError("APK SDK bounds mismatch")
+        self.metadata.update(verify_apk_badging(badging, self.pkg))
         self.adb("install", "-r", str(apk), timeout=90)
         package_info = self.shell("dumpsys", "package", self.pkg)
         if f"versionCode={VERSION}" not in package_info:
@@ -353,6 +364,7 @@ class Device:
                 self.plan(variant, directory)
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 self.failure.append({"screen": "package", "reason": str(exc)[:300]})
+                print(f"{pkg} {self.profile} PACKAGE NOT CAPTURED: {str(exc)[:300]}", flush=True)
             finally:
                 # The output must never contain APKs, keys or user data.
                 self.adb("shell", "am", "force-stop", pkg)

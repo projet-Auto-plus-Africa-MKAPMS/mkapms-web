@@ -86,6 +86,32 @@ class CaptureToolsTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             physical.check_device()
 
+    def test_exact_sdk_bounds_across_aapt2_versions(self):
+        manifest = ("package: name='com.mkapms.app' versionCode='10709' "
+                    "versionName='1.7.9' compileSdkVersion='36'\n")
+        expected = {"min_sdk_version": 24, "target_sdk_version": 36}
+        for minimum in ("sdkVersion:'24'", "minSdkVersion:'24'", "minSdkVersion: '24'",
+                        "sdkVersion:'24'\nminSdkVersion:'24'"):
+            with self.subTest(minimum=minimum):
+                self.assertEqual(capture.verify_apk_badging(
+                    manifest + minimum + "\ntargetSdkVersion:'36'\n",
+                    "com.mkapms.app"), expected)
+        for invalid in ("minSdkVersion:'23'\ntargetSdkVersion:'36'",
+                        "minSdkVersion:'24'\ntargetSdkVersion:'35'",
+                        "targetSdkVersion:'36'",
+                        "minSdkVersion:'24'",
+                        "sdkVersion:'23'\nminSdkVersion:'24'\ntargetSdkVersion:'36'",
+                        "minSdkVersion:'24'\ntargetSdkVersion:'36'\ntargetSdkVersion:'35'"):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(RuntimeError):
+                    capture.verify_apk_badging(manifest + invalid + "\n", "com.mkapms.app")
+        with self.assertRaises(RuntimeError):
+            capture.verify_apk_badging(manifest + "minSdkVersion:'24'\ntargetSdkVersion:'36'",
+                                       "com.mkapms.command")
+        with self.assertRaises(RuntimeError):
+            capture.verify_apk_badging(manifest.replace("10709", "10708") +
+                                       "minSdkVersion:'24'\ntargetSdkVersion:'36'", "com.mkapms.app")
+
     def test_exact_package_map(self):
         self.assertEqual(len(set(capture.APPS.values())),5)
         self.assertEqual(set(capture.APPS.values()),set(capture.AAB_SHA))
