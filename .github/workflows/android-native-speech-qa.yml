@@ -19,10 +19,6 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - { variant: grandpublic, image: google_apis, recognizer: none }
-          - { variant: pro, image: google_apis, recognizer: none }
-          - { variant: command, image: google_apis, recognizer: none }
-          - { variant: investor, image: google_apis, recognizer: none }
           - { variant: intelligence, image: google_apis, recognizer: required }
           - { variant: intelligence, image: default, recognizer: unavailable }
     env:

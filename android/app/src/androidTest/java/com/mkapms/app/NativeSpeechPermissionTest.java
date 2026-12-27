@@ -19,9 +19,6 @@ import com.getcapacitor.PluginCall;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.matcher.ViewMatchers.withText;
 
 import static org.junit.Assert.*;
 /** Smoke test on each flavor. No voice captured, no permission granted by the test. */
@@ -87,21 +84,39 @@ public class NativeSpeechPermissionTest {
                 return;
             }
             if("unavailable".equals(InstrumentationRegistry.getArguments().getString("recognizer")))fail("The AOSP fixture unexpectedly contains a recognition service");
-            onView(withText("Annuler")).perform(click());
+            assertTrue("Actual native consent dialog not visible; callback="+first.code,clickConsent("Annuler",first));
             assertTrue(first.done.await(15,TimeUnit.SECONDS));assertEquals("cancelled",first.result.getString("status"));
             assertEquals(PackageManager.PERMISSION_DENIED,app.checkSelfPermission(Manifest.permission.RECORD_AUDIO));
             CaptureCall second=new CaptureCall("qa-listen-deny","listen");
             scenario.onActivity(activity->plugin.get().listen(second));
-            onView(withText("Autoriser la dictée")).perform(click());
+            assertTrue("Actual native consent dialog not visible; callback="+second.code,clickConsent("Autoriser la dictée",second));
             assertTrue("Android permission must be visibly denied",clickSystemDeny());
             assertTrue(second.done.await(15,TimeUnit.SECONDS));assertEquals("PERMISSION_DENIED",second.code);
             assertEquals(PackageManager.PERMISSION_DENIED,app.checkSelfPermission(Manifest.permission.RECORD_AUDIO));
             CaptureCall third=new CaptureCall("qa-listen-retry","listen");
             scenario.onActivity(activity->plugin.get().listen(third));
-            onView(withText("Annuler")).perform(click());
+            assertTrue("Actual native retry dialog not visible; callback="+third.code,clickConsent("Annuler",third));
             assertTrue(third.done.await(15,TimeUnit.SECONDS));assertEquals("cancelled",third.result.getString("status"));
             android.util.Log.i("MkapmsSpeechQA","DENIAL+CANCEL: native confirmation cancelled, real Android microphone permission denied, retry cancelled; zero audio");
         }
+    }
+
+    private static boolean clickConsent(String label,CaptureCall call) throws Exception {
+        long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);
+        while(System.nanoTime()<deadline){
+            if(call.done.getCount()==0)throw new AssertionError("Native consent terminated before interaction: "+call.code);
+            AccessibilityNodeInfo root=InstrumentationRegistry.getInstrumentation().getUiAutomation().getRootInActiveWindow();
+            if(root!=null){
+                for(AccessibilityNodeInfo button:root.findAccessibilityNodeInfosByViewId("android:id/"+("Annuler".equals(label)?"button2":"button1"))){
+                    if(button.getText()!=null&&label.equalsIgnoreCase(button.getText().toString())&&button.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+                }
+                for(AccessibilityNodeInfo button:root.findAccessibilityNodeInfosByText(label)){
+                    if(button.getText()!=null&&label.equalsIgnoreCase(button.getText().toString())&&button.performAction(AccessibilityNodeInfo.ACTION_CLICK))return true;
+                }
+            }
+            Thread.sleep(150);
+        }
+        return false;
     }
     private static boolean clickSystemDeny() throws Exception {
         long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(20);
