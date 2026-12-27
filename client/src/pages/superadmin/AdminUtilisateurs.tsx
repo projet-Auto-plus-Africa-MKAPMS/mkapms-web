@@ -1,5 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState,useEffect } from "react";
+import { Link,useLocation } from "react-router-dom";
+import {useAuth} from "../../lib/auth";
+import {useScopedRead} from "../../lib/useScopedRead";
+import {isAdmin} from "@shared/roles";
 import { ChevronLeft, Users, Search, Shield, Car, Wrench, Key, ChevronDown, X, Phone, Mail, MapPin, Calendar, AlertTriangle, Trash2, Edit3, Ban, CheckCircle, MessageSquare, Send, Star } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 
@@ -22,6 +25,10 @@ const ROLE_ICONS: Record<string, typeof Users> = { user: Users, pro: Car, garage
 const ROLE_LABELS: Record<string, string> = { user: "Particulier", pro: "Professionnel", garage: "Garage / Atelier", vtc: "VTC / Taxi", carrosserie: "Carrosserie", admin: "Administrateur", super_admin: "PDG" };
 
 export default function AdminUtilisateurs() {
+  const {user,isSessionLoading}=useAuth();const allowed=isAdmin(user?.role);
+  const {search:locationSearch}=useLocation();const q=new URLSearchParams(locationSearch);
+  const parseProfile=():"particulier"|"professionnel"|"particulier-pro"|undefined=>{const p=q.get("profil");return p==="particulier"||p==="professionnel"||p==="particulier-pro"?p:undefined;};
+  const [month,setMonth]=useState(q.get("periode")==="mois");const [profile,setProfile]=useState(parseProfile);const [page,setPage]=useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | "active" | "suspended">("");
   const [expanded, setExpanded] = useState<number | null>(null);
@@ -35,10 +42,14 @@ export default function AdminUtilisateurs() {
   const [deletionSent, setDeletionSent] = useState(false);
 
   const utils = trpc.useUtils();
-  const statsQ = trpc.admin.usersStats.useQuery();
-  const listQ = trpc.admin.usersList.useQuery({ limit: 50, search: search.trim() || undefined, status: statusFilter || undefined });
-
-  const invalidateAll = () => { utils.admin.usersList.invalidate(); utils.admin.usersStats.invalidate(); };
+  const filters={search:search.trim()||undefined,status:statusFilter||undefined,period:month?"mois" as const:undefined,profile};
+  const scope=JSON.stringify(filters);
+  const statsQ=useScopedRead(allowed,"users-stats",signal=>utils.client.admin.usersStats.query(undefined,{signal}));
+  const listQ=useScopedRead(allowed,"users-list:"+scope+":"+page,signal=>utils.client.admin.usersList.query({...filters,limit:50,offset:page*50},{signal}));
+  const countQ=useScopedRead(allowed,"users-count:"+scope,signal=>utils.client.admin.usersCount.query({...filters,limit:50,offset:0},{signal}));
+  useEffect(()=>{setMonth(q.get("periode")==="mois");setProfile(parseProfile());setPage(0)},[locationSearch]);
+  useEffect(()=>{setPage(0);setExpanded(null)},[scope]);
+  const invalidateAll = () => { utils.admin.usersList.invalidate(); utils.admin.usersStats.invalidate(); listQ.refetch();statsQ.refetch();countQ.refetch(); };
   const suspendUser = trpc.admin.suspendUser.useMutation({ onSuccess: () => { invalidateAll(); setActionDone("Compte suspendu"); setTimeout(() => setActionDone(null), 2500); }, onError: (e) => alert(e.message) });
   const reactivateUser = trpc.admin.reactivateUser.useMutation({ onSuccess: () => { invalidateAll(); setActionDone("Compte réactivé"); setTimeout(() => setActionDone(null), 2500); }, onError: (e) => alert(e.message) });
   const requestDeletion = trpc.admin.requestUserDeletion.useMutation({ onSuccess: () => { setDeletionSent(true); setTimeout(() => setDeletionSent(false), 3000); }, onError: (e) => alert(e.message) });
@@ -46,6 +57,7 @@ export default function AdminUtilisateurs() {
   const updateProfile = trpc.admin.updateUserProfile.useMutation({ onSuccess: () => { invalidateAll(); setEditModal(null); setActionDone("Profil mis à jour"); setTimeout(() => setActionDone(null), 2000); }, onError: (e) => alert(e.message) });
 
   const users = listQ.data ?? [];
+  const canNext=countQ.data!==undefined?(page+1)*50<countQ.data:users.length===50;
   const profUser = profilModal ? users.find((u) => u.id === profilModal) : null;
   const contUser = contactModal ? users.find((u) => u.id === contactModal) : null;
   const editUser = editModal ? users.find((u) => u.id === editModal) : null;
@@ -61,6 +73,7 @@ export default function AdminUtilisateurs() {
     setProfilModal(null);
   }
 
+  if(!allowed)return <main className="container-page py-10" role="status">{isSessionLoading?"Vérification de la session…":"Accès réservé à l’équipe MKA.P-MS."}</main>;
   return (
     <div className="min-h-screen bg-[#0A0A0A] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5 border-b border-white/5">
@@ -68,7 +81,7 @@ export default function AdminUtilisateurs() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-black text-white flex items-center gap-2 tracking-tighter italic">UTILISATEURS</h1>
-            <p className="mt-1 text-[10px] font-bold text-[#D4AF37] uppercase tracking-widest opacity-80">{statsQ.data ? `${statsQ.data.total - statsQ.data.suspendus} COMPTES ACTIFS` : "…"}</p>
+            <p className="mt-1 text-[10px] font-bold text-[#D4AF37] uppercase tracking-widest opacity-80">{statsQ.data ? `${statsQ.data.total - statsQ.data.suspendus} COMPTES RÉELS ACTIFS` : "…"}</p>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-[#D4AF37]/10 flex items-center justify-center border border-[#D4AF37]/20 shadow-lg shadow-[#D4AF37]/5">
             <Users size={24} className="text-[#D4AF37]" />
@@ -84,7 +97,7 @@ export default function AdminUtilisateurs() {
 
       <div className="px-4 mt-6 grid grid-cols-4 gap-2">
         {[
-          { l: "Total", v: statsQ.data ? String(statsQ.data.total) : "—", c: "text-[#D4AF37]" },
+          { l: "Comptes réels", v: statsQ.data ? String(statsQ.data.total) : "—", c: "text-[#D4AF37]" },
           { l: "Pros", v: statsQ.data ? String(statsQ.data.pros) : "—", c: "text-blue-400" },
           { l: "Nouveaux ce mois", v: statsQ.data ? String(statsQ.data.nouveauxCeMois) : "—", c: "text-green-400" },
           { l: "Suspendus", v: statsQ.data ? String(statsQ.data.suspendus) : "—", c: "text-red-400" },
@@ -108,7 +121,10 @@ export default function AdminUtilisateurs() {
         </div>
       </div>
 
+      <div className="px-4 mt-3 grid gap-2 sm:grid-cols-2"><label className="text-sm text-white">Période<select className="input w-full mt-1 text-slate-900" value={month?"mois":""} onChange={e=>setMonth(e.target.value==="mois")}><option value="">Toutes</option><option value="mois">Ce mois</option></select></label><label className="text-sm text-white">Profil<select className="input w-full mt-1 text-slate-900" value={profile??""} onChange={e=>{const p=e.target.value;setProfile(p==="particulier"||p==="professionnel"||p==="particulier-pro"?p:undefined)}}><option value="">Tous</option><option value="particulier-pro">Particuliers et professionnels</option><option value="particulier">Particuliers</option><option value="professionnel">Professionnels</option></select></label></div>
       <div className="px-4 mt-4 space-y-3">
+        {countQ.data!==undefined&&<p className="text-sm text-white">{countQ.data} compte(s) réel(s) correspondant(s)</p>}
+        {listQ.isError&&<p role="alert" className="text-white">Registre indisponible. <button className="underline" onClick={()=>listQ.refetch()}>Réessayer</button></p>}
         {listQ.isLoading && <p className="text-center text-xs text-white/30 py-8">Chargement…</p>}
         {!listQ.isLoading && users.length === 0 && <p className="text-center text-xs text-white/30 py-8">Aucun utilisateur trouvé.</p>}
         {users.map((u) => {
@@ -162,6 +178,7 @@ export default function AdminUtilisateurs() {
         })}
       </div>
 
+      <div className="px-4 mt-4 flex flex-wrap gap-2 text-white"><button className="rounded border p-2 disabled:opacity-40" disabled={page===0} onClick={()=>setPage(v=>Math.max(0,v-1))}>Précédent</button><button className="rounded border p-2 disabled:opacity-40" disabled={!canNext} onClick={()=>setPage(v=>v+1)}>Suivant</button></div>
       {/* ── Modal Profil complet ── */}
       {profUser && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={() => setProfilModal(null)}>

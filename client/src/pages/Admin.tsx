@@ -1,6 +1,9 @@
 import NativeSessionStatus from "../components/NativeSessionStatus";
+import NativeAppLogout from "../components/NativeAppLogout";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ADMIN_KPI_LINKS } from "@shared/admin-kpi";
+import AdminKpiRegister from "../components/admin/AdminKpiRegister";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { trpc } from "../lib/trpc";
 import { getToken, useAuth } from "../lib/auth";
@@ -88,6 +91,9 @@ const SECTION_TABS: Record<string, AdminDashboardTab> = {
   'admin-annonces-a-valider': 'backoffice',
   'gestion-annonces': 'backoffice',
   'garages-a-valider': 'backoffice',
+  'admin-registre-garages': 'backoffice',
+  'admin-registre-devis': 'backoffice',
+  'admin-registre-reservations': 'backoffice',
   'admin-documents-a-verifier-siret-kbis-rib-identite': 'backoffice',
   'admin-candidatures-de-location-flotte': 'backoffice',
   'admin-candidatures-payees-creer-le-contrat': 'backoffice',
@@ -185,18 +191,23 @@ function AdminSession() {
   const enabled = !!user && isAdmin(user.role);
   const direction = !!user && isDirection(user.role);
   const pdg = user?.role === "super_admin";
-  const { hash, key: navigationKey } = useLocation();
+  const { hash, search:locationSearch, key: navigationKey } = useLocation();
+  const query=new URLSearchParams(locationSearch),soldOnly=query.get("annonces")==="vendue",openOnly=query.get("litiges")==="ouverts";
 
   const readUtils=trpc.useUtils();
   const stats=useScopedRead(enabled,"admin-global-stats:"+user?.role,signal=>readUtils.client.admin.stats.query(undefined,{signal}));
   const dashboard=useScopedRead(direction,"admin-finance-dashboard",signal=>readUtils.client.admin.dashboard.query(undefined,{signal}));
-  const disputesList = trpc.disputes.listAll.useQuery(undefined, { enabled });
+  const disputesList = trpc.disputes.listAll.useQuery(openOnly?{openOnly:true}:undefined,{enabled});
   const partnersList = trpc.partners.list.useQuery(undefined, { enabled: direction });
   const warehousesList = trpc.warehouses.list.useQuery(undefined, { enabled: direction });
   const countriesList = trpc.countries.listAll.useQuery(undefined, { enabled: direction });
   const annoncesPending = trpc.admin.annoncesPending.useQuery(undefined, { enabled });
   const [annoncesFilter, setAnnoncesFilter] = useState<"vente" | "location" | undefined>(undefined);
-  const annoncesAll = trpc.admin.annoncesAll.useQuery({ limit: 50, offset: 0, type: annoncesFilter }, { enabled });
+  const [annoncesPage,setAnnoncesPage]=useState(0);
+  useEffect(()=>{setAnnoncesPage(0);setAnnoncesFilter(undefined)},[locationSearch]);
+  useEffect(()=>setAnnoncesPage(0),[annoncesFilter]);
+  const annoncesAll=trpc.admin.annoncesAll.useQuery({limit:50,offset:annoncesPage*50,type:annoncesFilter,status:soldOnly?"vendue":undefined},{enabled});
+  const canNextAnnonces=!!annoncesAll.data&&(annoncesPage+1)*50<annoncesAll.data.total;
   const garagesPending = trpc.admin.garagesPending.useQuery(undefined, { enabled });
   const kycPending = trpc.admin.kycPending.useQuery(undefined, { enabled });
   const payments=useScopedRead(direction,"admin-payments",signal=>readUtils.client.admin.paymentsList.query({limit:20},{signal}));
@@ -415,18 +426,19 @@ function AdminSession() {
   }
 
   const cards = [
-    { l: "Utilisateurs", v: stats.data?.users, icon: Users, tone:"blue", to:"/superadmin/admin-utilisateurs" },
-    { l: "Annonces", v: stats.data?.annonces, icon: Car, tone:"green", to:"/admin#gestion-annonces" },
-    { l: "Garages", v: stats.data?.garages, icon: Wrench, tone:"gold", to:"/admin#garages-a-valider" },
-    { l: "Abonnements", v: stats.data?.subscriptions, icon: BadgeCheck, tone:"purple", to:"/comptabilite/abonnements",directionOnly:true },
-    { l: "Paiements", v: stats.data?.payments, icon: CreditCard, tone:"teal", to:"/superadmin/admin-paiements",directionOnly:true },
-    { l: "Demandes de devis", v: stats.data?.devis, icon: FileText, tone:"rose", to:direction?"/admin#admin-devis-kpi":undefined },
+    { l: "Utilisateurs", v: stats.data?.users, icon: Users, tone:"blue", to:ADMIN_KPI_LINKS.users },
+    { l: "Annonces", v: stats.data?.annonces, icon: Car, tone:"green", to:ADMIN_KPI_LINKS.annonces },
+    { l: "Garages", v: stats.data?.garages, icon: Wrench, tone:"gold", to:ADMIN_KPI_LINKS.garages },
+    { l: "Abonnements", v: stats.data?.subscriptions, icon: BadgeCheck, tone:"purple", to:ADMIN_KPI_LINKS.subscriptions,directionOnly:true },
+    { l: "Paiements", v: stats.data?.payments, icon: CreditCard, tone:"teal", to:ADMIN_KPI_LINKS.payments,directionOnly:true },
+    { l: "Demandes de devis", v: stats.data?.devis, icon: FileText, tone:"rose", to:ADMIN_KPI_LINKS.devis },
   ].filter(c=>direction||!c.directionOnly);
 
   return (
     <div className="mka-admin-dashboard">
       <DashboardHero title="Back-office" description="Pilotage opérationnel · Auto Plus Africa" role={pdg?"Direction / PDG":direction?"Administration / Direction":"Équipe back-office"}>
         {direction&&<button type="button" className="admin-console-role" onClick={()=>selectTab("direction")} title="Aller à l’onglet Administrateur / Directeur">Espace direction <span aria-hidden="true">→</span></button>}
+        <NativeAppLogout variant="command" className="border-white/30 text-white"/>
       </DashboardHero>
       <DashboardTabs active={activeTab} direction={direction} onSelect={selectTab} scope={scope} sections={sections} onSectionSelect={selectSection} menuOpen={menuOpen} onMenuToggle={()=>menuOpen?closeSectionMenu():setMenuOpen(true)}/>
       <div className="admin-workspace-layout">
@@ -434,7 +446,7 @@ function AdminSession() {
         <div className="admin-workspace-main">
           {anchor&&SECTION_TABS[anchor]&&!canOpen&&<p role="status" className="admin-workspace-notice">Cette rubrique n’est pas accessible à votre compte.</p>}
           <div hidden={!overview} className="admin-workspace-overview">
-            <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
+            <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme. Utilisateurs : comptes réels, hors démonstration et comptes supprimés." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
             <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.l} label={c.l} value={c.v} icon={c.icon} tone={c.tone as DashboardTone} to={c.to} loading={stats.isLoading} error={stats.isError}/>)}</div>
           </div>
           <div id="admin-dashboard-content">
@@ -448,22 +460,22 @@ function AdminSession() {
           return (
         <div className="admin-metric-grid admin-metric-grid-finance">
           {[
-            { l: "Paiements EUR du jour", icon:CreditCard, tone:"blue", to:"/superadmin/admin-paiements", v: eur(dashboard.data?.caJour) },
-            { l: "Paiements EUR semaine", icon:CreditCard, tone:"blue", to:"/superadmin/admin-paiements", v: eur(dashboard.data?.caSemaine) },
-            { l: "Paiements EUR du mois", icon:CreditCard, tone:"teal", to:"/superadmin/admin-paiements", v: eur(dashboard.data?.caMois) },
-            { l: "Paiements EUR de l’année", icon:CreditCard, tone:"teal", to:"/superadmin/admin-paiements", v: eur(dashboard.data?.caAnnee) },
-            { l: "Abonnements payés EUR (mois)", icon:BadgeCheck, tone:"purple", to:"/comptabilite/abonnements", v: eur(dashboard.data?.commissionsMois) },
-            { l: "Remboursements EUR (mois)", icon:Wallet, tone:"rose", to:"/superadmin/admin-paiements", v: eur(dashboard.data?.remboursementsMois) },
-            { l: "Abonnements actifs", icon:BadgeCheck, tone:"purple", to:"/comptabilite/abonnements", v: dashboard.data?.abonnementsActifs },
-            { l: "Nouveaux comptes (mois)", icon:Users, tone:"blue", to:"/superadmin/admin-utilisateurs", v: dashboard.data?.nouveauxComptes },
-            { l: "dont particuliers / pros", icon:Users, tone:"blue", to:"/superadmin/admin-utilisateurs", v: dashboard.data ? `${dashboard.data.nouveauxParticuliers} / ${dashboard.data.nouveauxPros}` : "—" },
-            { l: "Véhicules vendus", icon:Car, tone:"green", to:"/superadmin/admin-vente", v: dashboard.data?.vehiculesVendus },
-            { l: "Réservations", icon:CalendarDays, tone:"gold", to:"/admin#admin-dernieres-reservations", v: dashboard.data?.reservations },
-            { l: "Paiements en attente", icon:CreditCard, tone:"gold", to:"/superadmin/admin-paiements", v: dashboard.data?.paiementsEnAttente },
-            { l: "Paiements échoués", icon:CircleAlert, tone:"rose", to:"/superadmin/admin-paiements", v: dashboard.data?.paiementsEchoues, alert: !!dashboard.data?.paiementsEchoues },
-            { l: "Litiges ouverts", icon:Shield, tone:"rose", to:"/admin#admin-centre-de-litiges", v: dashboard.data?.litigesOuverts, alert: !!dashboard.data?.litigesOuverts },
-            { l: "KYC à vérifier", icon:FileText, tone:"gold", to:"/admin#admin-documents-a-verifier-siret-kbis-rib-identite", v: dashboard.data?.kycEnAttente, alert: !!dashboard.data?.kycEnAttente },
-            { l: "Annonces à valider", icon:Car, tone:"gold", to:"/admin#admin-annonces-a-valider", v: dashboard.data?.annoncesEnAttente, alert: !!dashboard.data?.annoncesEnAttente },
+            { l: "Paiements EUR du jour", icon:CreditCard, tone:"blue", to:ADMIN_KPI_LINKS.paidDay, v: eur(dashboard.data?.caJour) },
+            { l: "Paiements EUR semaine", icon:CreditCard, tone:"blue", to:ADMIN_KPI_LINKS.paidWeek, v: eur(dashboard.data?.caSemaine) },
+            { l: "Paiements EUR du mois", icon:CreditCard, tone:"teal", to:ADMIN_KPI_LINKS.paidMonth, v: eur(dashboard.data?.caMois) },
+            { l: "Paiements EUR de l’année", icon:CreditCard, tone:"teal", to:ADMIN_KPI_LINKS.paidYear, v: eur(dashboard.data?.caAnnee) },
+            { l: "Abonnements payés EUR (mois)", icon:BadgeCheck, tone:"purple", to:ADMIN_KPI_LINKS.paidSubscriptions, v: eur(dashboard.data?.commissionsMois) },
+            { l: "Remboursements EUR (mois)", icon:Wallet, tone:"rose", to:ADMIN_KPI_LINKS.refunds, v: eur(dashboard.data?.remboursementsMois) },
+            { l: "Abonnements actifs", icon:BadgeCheck, tone:"purple", to:ADMIN_KPI_LINKS.activeSubscriptions, v: dashboard.data?.abonnementsActifs },
+            { l: "Nouveaux comptes réels (mois)", icon:Users, tone:"blue", to:ADMIN_KPI_LINKS.newUsers, v: dashboard.data?.nouveauxComptes },
+            { l: "dont particuliers / pros", icon:Users, tone:"blue", to:ADMIN_KPI_LINKS.newByType, v: dashboard.data ? `${dashboard.data.nouveauxParticuliers} / ${dashboard.data.nouveauxPros}` : "—" },
+            { l: "Véhicules vendus", icon:Car, tone:"green", to:ADMIN_KPI_LINKS.sold, v: dashboard.data?.vehiculesVendus },
+            { l: "Réservations", icon:CalendarDays, tone:"gold", to:ADMIN_KPI_LINKS.reservations, v: dashboard.data?.reservations },
+            { l: "Paiements en attente", icon:CreditCard, tone:"gold", to:ADMIN_KPI_LINKS.pending, v: dashboard.data?.paiementsEnAttente },
+            { l: "Paiements échoués", icon:CircleAlert, tone:"rose", to:ADMIN_KPI_LINKS.failed, v: dashboard.data?.paiementsEchoues, alert: !!dashboard.data?.paiementsEchoues },
+            { l: "Litiges ouverts", icon:Shield, tone:"rose", to:ADMIN_KPI_LINKS.disputes, v: dashboard.data?.litigesOuverts, alert: !!dashboard.data?.litigesOuverts },
+            { l: "KYC à vérifier", icon:FileText, tone:"gold", to:ADMIN_KPI_LINKS.kyc, v: dashboard.data?.kycEnAttente, alert: !!dashboard.data?.kycEnAttente },
+            { l: "Annonces à valider", icon:Car, tone:"gold", to:ADMIN_KPI_LINKS.pendingAds, v: dashboard.data?.annoncesEnAttente, alert: !!dashboard.data?.annoncesEnAttente },
           ].map((c) => (
             <MetricTile key={c.l} label={c.l} value={c.v} icon={c.icon} tone={c.tone as DashboardTone} to={c.to} alert={c.alert} loading={dashboard.isLoading} error={dashboard.isError}/>
           ))}
@@ -1010,6 +1022,7 @@ function AdminSession() {
       {/* Centre de litiges (Partie 8) */}
       <section className="mt-10" id="admin-centre-de-litiges" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-de-litiges")}>
         <h2 className="text-lg font-bold text-slate-800">Centre de litiges</h2>
+        <p className="mt-2 text-sm">{openOnly?"Filtre actif : litiges ouverts / en analyse":"Tous les litiges"} · <Link className="underline" to={openOnly?"/admin#admin-centre-de-litiges":ADMIN_KPI_LINKS.disputes}>{openOnly?"Afficher tous les litiges":"Afficher les litiges ouverts"}</Link></p>
         <p className="text-xs text-slate-500">Ouverture → preuves → analyse → décision (remboursement ou clôture).</p>
         <div className="mt-3 space-y-2">
           {disputesList.data?.map((d) => (
@@ -1054,7 +1067,8 @@ function AdminSession() {
       {/* ── Gestion complète des annonces ── */}
       <section id="gestion-annonces" className="mt-10 scroll-mt-24" data-admin-section tabIndex={-1} hidden={!sectionVisible("gestion-annonces")}>
         <h2 className="text-lg font-bold text-slate-800">Gestion des annonces <span className="text-xs font-normal text-gold-dark">({annoncesAll.data?.total ?? 0} annonces)</span></h2>
-        <div className="mt-2 flex gap-2">
+        <p className="mt-2 text-sm">{soldOnly?"Filtre actif : statut vendue":"Tous les statuts"} · <Link className="underline" to={soldOnly?ADMIN_KPI_LINKS.annonces:ADMIN_KPI_LINKS.sold}>{soldOnly?"Tous les statuts":"Vendues"}</Link></p>
+        <div className="mt-2 flex flex-wrap gap-2">
           <button onClick={() => setAnnoncesFilter(undefined)} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${!annoncesFilter ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Toutes</button>
           <button onClick={() => setAnnoncesFilter("vente")} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${annoncesFilter === "vente" ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Vente</button>
           <button onClick={() => setAnnoncesFilter("location")} className={`rounded-full px-3 py-1 text-xs font-semibold transition ${annoncesFilter === "location" ? "bg-[#111] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>Location</button>
@@ -1100,7 +1114,11 @@ function AdminSession() {
           ))}
           {annoncesAll.data?.items.length === 0 && <p className="text-sm text-slate-500">Aucune annonce trouvée.</p>}
         </div>
+        <div className="mt-3 flex flex-wrap gap-2"><button className="btn-outline" disabled={annoncesPage===0} onClick={()=>setAnnoncesPage(v=>Math.max(0,v-1))}>Précédent</button><button className="btn-outline" disabled={!canNextAnnonces} onClick={()=>setAnnoncesPage(v=>v+1)}>Suivant</button></div>
       </section>
+      <section id="admin-registre-garages" className="mt-10" data-admin-section data-admin-label="Registre des garages" tabIndex={-1} hidden={!sectionVisible("admin-registre-garages")}>{sectionVisible("admin-registre-garages")&&<AdminKpiRegister dataset="garages"/>}</section>
+      <section id="admin-registre-devis" className="mt-10" data-admin-section data-admin-label="Registre des demandes de devis" tabIndex={-1} hidden={!sectionVisible("admin-registre-devis")}>{sectionVisible("admin-registre-devis")&&<AdminKpiRegister dataset="devis"/>}</section>
+      <section id="admin-registre-reservations" className="mt-10" data-admin-section data-admin-label="Registre des réservations" tabIndex={-1} hidden={!sectionVisible("admin-registre-reservations")}>{sectionVisible("admin-registre-reservations")&&<AdminKpiRegister dataset="reservations"/>}</section>
 
       {/* Garages à valider */}
       <section id="garages-a-valider" className="mt-10" data-admin-section tabIndex={-1} hidden={!sectionVisible("garages-a-valider")}>

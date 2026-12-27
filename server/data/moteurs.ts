@@ -5516,11 +5516,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/comptabilite/abonnements"
         ],
-        "cliquables": 4,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 75,
+        "textes": 27,
+        "mots": 98,
         "composantsRendus": [
           "client/src/pages/superadmin/AdminAbonnements.tsx"
         ]
@@ -5689,8 +5689,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 396,
-    "mots": 1548,
+    "textes": 401,
+    "mots": 1571,
     "battement": "sonde",
     "manques": [
       {
@@ -6949,6 +6949,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "homeStats",
       "indexEntity",
       "intelligence",
+      "kpiRegister",
       "kpis",
       "kycDocuments",
       "kycPending",
@@ -6975,6 +6976,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "overview",
       "paymentDetail",
       "paymentProviderCheck",
+      "paymentsFilterCount",
       "paymentsList",
       "paymentsStats",
       "promoList",
@@ -7008,6 +7010,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "updateSupplier",
       "updateUserProfile",
       "upload",
+      "usersCount",
       "usersList",
       "usersStats",
       "validateGarage",
@@ -10739,11 +10742,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/connexion"
         ],
-        "cliquables": 6,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 24,
-        "mots": 176
+        "textes": 27,
+        "mots": 173
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -10820,8 +10823,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 1,
-        "textes": 12,
-        "mots": 62
+        "textes": 14,
+        "mots": 80
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -10850,11 +10853,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-utilisateurs"
         ],
-        "cliquables": 24,
+        "cliquables": 27,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 134
+        "textes": 56,
+        "mots": 171
       },
       {
         "fichier": "client/src/pages/utilisateurs/AbonnementsUtilisateur.tsx",
@@ -11209,8 +11212,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 564,
-    "mots": 3612,
+    "textes": 584,
+    "mots": 3664,
     "battement": "pont_os",
     "manques": [
       {
@@ -11219,7 +11222,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "bouton_sans_action",
-        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:178"
+        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:184"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -16679,11 +16682,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-abonnements"
         ],
-        "cliquables": 4,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 75
+        "textes": 27,
+        "mots": 98
       },
       {
         "fichier": "client/src/pages/superadmin/AdminBadges.tsx",
@@ -16715,8 +16718,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 32,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 118,
-        "mots": 533
+        "textes": 126,
+        "mots": 549
       },
       {
         "fichier": "client/src/pages/superadmin/AdminTarifsIA.tsx",
@@ -16832,6 +16835,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "adminAllPayouts",
       "adminAllWallets",
       "adminCatalog",
+      "adminCount",
       "adminCreditWallet",
       "adminHistory",
       "adminList",
@@ -16923,8 +16927,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 317,
-    "mots": 1498,
+    "textes": 330,
+    "mots": 1537,
     "battement": "sonde",
     "manques": [
       {

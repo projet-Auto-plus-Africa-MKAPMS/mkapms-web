@@ -1,4 +1,5 @@
 import { useState } from "react";
+import {ADMIN_KPI_LINKS} from "@shared/admin-kpi";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
 import { useScopedRead } from "../../lib/useScopedRead";
@@ -67,17 +68,17 @@ export default function SuperAdminDashboard(){
 
   if(!allowed)return <main className="container-page py-10" role="status">{isSessionLoading?"Vérification de vos accès…":"Accès réservé à l’équipe MKA.P-MS."}</main>;
   const cards=[
-    {label:"Utilisateurs",value:stats.data?.users,icon:Users,tone:"blue",to:"/superadmin/admin-utilisateurs"},
-    {label:"Annonces",value:stats.data?.annonces,icon:Car,tone:"green",to:"/admin#gestion-annonces"},
-    {label:"Garages",value:stats.data?.garages,icon:Wrench,tone:"gold",to:"/admin#garages-a-valider"},
-    {label:"Abonnements",value:stats.data?.subscriptions,icon:BadgeCheck,tone:"purple",to:"/comptabilite/abonnements",directionOnly:true},
-    {label:"Paiements",value:stats.data?.payments,icon:CreditCard,tone:"teal",to:"/superadmin/admin-paiements",directionOnly:true},
-    {label:"Demandes de devis",value:stats.data?.devis,icon:FileText,tone:"rose",to:direction?"/admin#admin-devis-kpi":undefined},
+    {label:"Utilisateurs",value:stats.data?.users,icon:Users,tone:"blue",to:ADMIN_KPI_LINKS.users},
+    {label:"Annonces",value:stats.data?.annonces,icon:Car,tone:"green",to:ADMIN_KPI_LINKS.annonces},
+    {label:"Garages",value:stats.data?.garages,icon:Wrench,tone:"gold",to:ADMIN_KPI_LINKS.garages},
+    {label:"Abonnements",value:stats.data?.subscriptions,icon:BadgeCheck,tone:"purple",to:ADMIN_KPI_LINKS.subscriptions,directionOnly:true},
+    {label:"Paiements",value:stats.data?.payments,icon:CreditCard,tone:"teal",to:ADMIN_KPI_LINKS.payments,directionOnly:true},
+    {label:"Demandes de devis",value:stats.data?.devis,icon:FileText,tone:"rose",to:ADMIN_KPI_LINKS.devis},
   ].filter(c=>direction||!c.directionOnly);
   return <main className="mka-admin-dashboard">
     <DashboardHero title="Super Admin" description="Répertoire des services et des fonctions de pilotage." role={pdg?"Fondateur / PDG":direction?"Direction":"Équipe back-office"}><Link className="admin-console-role" to="/admin">Back-office →</Link></DashboardHero>
     <div className="admin-console-sticky"><div className="min-w-0 flex-1"><label className="admin-console-search !mt-0"><Search size={16} aria-hidden="true"/><input value={search} onChange={e=>setSearch(e.target.value)} aria-label="Rechercher un accès" placeholder="Rechercher un accès…"/></label></div><DashboardSectionIndex scope={user?.role+":"+search}/></div>
-    <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
+    <DashboardMetricsHeader title="Vue d’ensemble" description="Totaux enregistrés sur la plateforme. Utilisateurs : comptes réels, hors démonstration et comptes supprimés." onRefresh={stats.refetch} loading={stats.isLoading} error={stats.isError}/>
     <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.label} {...c} tone={c.tone as DashboardTone} loading={stats.isLoading} error={stats.isError}/>)}</div>
     <div id="admin-dashboard-content">
       {shortcuts.length>0&&<section id="superadmin-raccourcis" data-admin-section><h2 className="font-bold mb-3">Accès rapides</h2><div className="admin-link-grid">{shortcuts.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>}

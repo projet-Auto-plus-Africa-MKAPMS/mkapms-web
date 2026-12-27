@@ -75,6 +75,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
+import { isDedicatedVariant } from "../../../lib/appVariant";
 import { EtatServiceIntelligence } from "../../../components/EtatServiceIntelligence";
 import AIResponseReport, { type AIResponseReference } from "../../../components/AIResponseReport";
 import { type Intensite, NIVEAUX_INTENSITE, intensiteValide, CLE_INTENSITE_STOCKAGE } from "../../../lib/intensite";
@@ -214,6 +215,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   /** Appelé après une action sur la liste rendue dans le menu principal (le menu se referme). */
   onHistoryAction?: () => void;
 } = {}) {
+  const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [fil, setFil] = useState<Bulle[]>([]);
   const [question, setQuestion] = useState("");
@@ -573,6 +575,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
 
   async function arreterDictee() {
+    if (nativeNonDirection) {
+      dicteeGeneration.current++;modeDictee.current=null;
+      const courante=dictation.current;dictation.current=null;
+      dicteeAnnulation.current?.abort();dicteeAnnulation.current=null;
+      setEcoute(false);try{await courante?.stop();}catch{/* navigateur déjà arrêté */}return;
+    }
     if (modeDictee.current === "enregistree") { await terminerDicteeEnregistree(false); return; }
     modeDictee.current = null;
     const courante = dictation.current;
@@ -711,6 +719,29 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     setEtatDictee("connexion");
 
     setEcoute(true);
+    if(nativeNonDirection){
+      // Les endpoints vocaux temps réel sont réservés à la Direction côté
+      // serveur. Ne jamais les appeler en repli depuis un compte ordinaire.
+      // La WebView peut refuser le micro sans terminer la session.
+      let terminee=false;
+      const finir=(erreur?:string)=>{
+        if(terminee||generation!==dicteeGeneration.current)return;
+        terminee=true;const precedente=dictation.current;dictation.current=null;
+        modeDictee.current=null;dicteeAnnulation.current=null;setEcoute(false);
+        if(erreur){setNotice(`${erreur} Vous pouvez écrire et envoyer votre message.`);try{void precedente?.stop();}catch{/* déjà arrêtée */}}
+      };
+      if(!speechRecognitionConstructor()){finir("La dictée n’est pas disponible sur cet appareil.");return;}
+      try{
+        const directe=startDictation(recognitionLanguage(voicePreferences),{
+          onText:texte=>{if(terminee||generation!==dicteeGeneration.current)return;const prochain=[base.trim(),texte.trim()].filter(Boolean).join(" ").slice(0,LONGUEUR_MAX_MESSAGE);questionRef.current=prochain;setQuestion(prochain);},
+          onError:message=>finir(message),onEnd:()=>finir(),
+        });
+        if(!directe){finir("La dictée n’a pas pu démarrer.");return;}
+        if(terminee||generation!==dicteeGeneration.current){try{directe.stop();}catch{/* erreur synchrone */}return;}
+        dictation.current=directe;setEtatDictee("direct");setDiagVocal("dictée du navigateur");
+      }catch{finir("La dictée n’a pas pu démarrer.");}
+      return;
+    }
     let confirme = "";
     let debut = "";
     let partielCourant = "";
@@ -1614,6 +1645,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     </>
                   ) : null}
                 </div> : null}
+                {nativeNonDirection && mode === "travail" ? <button type="button" className="alhud-composer-action" aria-label="Intensité de réflexion : disponibilité" title="Réglage non proposé dans ce mode Travail" onClick={()=>setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.")}><Gauge className="h-5 w-5"/></button> : null}
+                {nativeNonDirection ? <button type="button" className="alhud-composer-action" aria-label="Modèle et agents : disponibilité" title="Le modèle est sélectionné automatiquement" onClick={()=>setNotice("Le modèle de votre espace personnel est sélectionné automatiquement. Les modèles et agents internes de la Direction ne sont pas accessibles à ce compte.")}><Bot className="h-5 w-5"/></button> : null}
                 {dicteeServeur ? <div>
                   <button
                     type="button"
@@ -1680,6 +1713,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 >
                   <Mic className="h-5 w-5" />
                 </button>
+                {nativeNonDirection ? <button type="button" className="alhud-composer-action border border-slate-200" aria-label="Conversation vocale directe : disponibilité" title="Non disponible pour ce compte" onClick={()=>setNotice("La conversation vocale directe n’est pas disponible pour ce compte. La dictée microphone reste utilisable sur les appareils compatibles.")}><AudioLines className="h-5 w-5"/></button> : null}
                 {dicteeServeur ? <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button> : null}
                 <button
                   type="button"

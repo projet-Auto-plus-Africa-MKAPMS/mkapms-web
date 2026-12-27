@@ -2,13 +2,14 @@ import { resumeService } from "@shared/serviceNavigation";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken,useAuth } from "../lib/auth";
 import { Logo } from "../components/Logo";
 import "./connexion.css";
 import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
-import { departApplication } from "../lib/appVariant";
+import { departApplication,dedicatedAuthVariant,dedicatedAuthPresentation,modeForAuth } from "../lib/appVariant";
+import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
 import { saveGoogleResume, takeGoogleResume, resolveSessionDestination } from "../lib/continuation";
 
 declare global {
@@ -20,14 +21,15 @@ declare global {
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 
 export default function Connexion() {
-  const { login,user,token,isSessionLoading } = useAuth();
+  const { login,logout,user,token,isSessionLoading } = useAuth();
   const membre=!!user&&!!token&&!isSessionLoading;
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<"login" | "register" | "forgot">(
-    searchParams.get("tab") === "register" ? "register" : searchParams.get("tab") === "forgot" ? "forgot" : "login",
-  );
-  const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: "particulier" });
+  const [searchParams,setSearchParams] = useSearchParams();
+  const nativeVariant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation(),signupAllowed=presentation?.signup!==false;
+  const [mode, setMode] = useState<"login" | "register" | "forgot">(modeForAuth(searchParams.get("tab"),signupAllowed));
+  const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: (presentation?.defaultProfile??"particulier") as string });
+  const changeMode=(next:"login"|"register"|"forgot")=>{if(next==="register"&&!signupAllowed)return;if(presentation){const p=new URLSearchParams(searchParams);next==="login"?p.delete("tab"):p.set("tab",next);setSearchParams(p);setForm(f=>({...f,password:""}));setForgotSent(false);}setMode(next);};
+  useEffect(()=>{if(presentation)setMode(modeForAuth(searchParams.get("tab"),signupAllowed));},[presentation,searchParams,signupAllowed]);
   const [forgotSent, setForgotSent] = useState(false);
   const googleDiv = useRef<HTMLDivElement>(null);
 
@@ -39,7 +41,7 @@ export default function Connexion() {
   const allerAccueil = async (u: Parameters<typeof homePathForSession>[0]) => {
     const destination = resolveSessionDestination(await departApplication(), reprise(), homePathForSession(u));
     callbackResume.current = undefined;
-    navigate(destination);
+    navigate(destination,presentation?{replace:true}:undefined);
   };
   const loginM = trpc.auth.login.useMutation({
     onSuccess: (r) => {
@@ -51,7 +53,8 @@ export default function Connexion() {
     onSuccess: (r) => {
       login(r.token, r.user as any);
       const prof = getProfile(r.profileType);
-      navigate(prof?.needsValidation ? "/compte/validation" : (reprise() ?? homePathForSession(r.user as any)));
+      if(presentation){if(prof?.needsValidation)navigate("/compte/validation",{replace:true});else void allerAccueil(r.user as any);}
+      else navigate(prof?.needsValidation ? "/compte/validation" : (reprise() ?? homePathForSession(r.user as any)));
     },
   });
   const googleM = trpc.auth.googleLogin.useMutation({
@@ -62,6 +65,8 @@ export default function Connexion() {
   });
   // Applications Android : Google refuse son bouton dans la WebView, la connexion passe par le navigateur du téléphone.
   const enApplication = isNativeApp();
+  // Remote WebView UA controls only presentation. Google still requires the actual native bridge.
+  const googleNativeUi=!!presentation||enApplication;
   const [googleAppErreur, setGoogleAppErreur] = useState("");
   const googleTicketM = trpc.auth.googleTicket.useMutation({
     onSuccess: (r) => {
@@ -72,7 +77,7 @@ export default function Connexion() {
   const googleTicketCallback = useRef(googleTicketM.mutate);
   googleTicketCallback.current = googleTicketM.mutate;
   useEffect(() => {
-    if (!enApplication) return;
+    if (!enApplication || !signupAllowed) return;
     let retirer: (() => void) | undefined;
     let annule = false;
     void (async () => {
@@ -97,11 +102,12 @@ export default function Connexion() {
       annule = true;
       retirer?.();
     };
-  }, [enApplication]);
+  }, [enApplication,signupAllowed]);
   // Site sur un domaine dont le retour Google est déclaré : le ticket revient sur /connexion.
   useEffect(() => {
-    if (enApplication) return;
     const params = new URLSearchParams(window.location.search);
+    if(!signupAllowed){if(params.has("google_ticket")||params.has("google_erreur")){params.delete("google_ticket");params.delete("google_erreur");const reste=params.toString();window.history.replaceState(window.history.state,"",`${window.location.pathname}${reste?`?${reste}`:""}`);}return;}
+    if (enApplication) return;
     const ticket = params.get("google_ticket");
     const erreur = params.get("google_erreur");
     if (!ticket && !erreur) return;
@@ -116,8 +122,9 @@ export default function Connexion() {
     window.history.replaceState(null, "", `${window.location.pathname}${reste ? `?${reste}` : ""}`);
     if (ticket) googleTicketCallback.current({ ticket });
     else setGoogleAppErreur(erreur || "La connexion Google a échoué. Réessayez.");
-  }, [enApplication]);
+  }, [enApplication,signupAllowed]);
   async function ouvrirGoogleApplication() {
+    if(!signupAllowed)return;
     setGoogleAppErreur("");
     try {
       const { App } = await import("@capacitor/app");
@@ -136,7 +143,7 @@ export default function Connexion() {
   });
 
   // Identifiant client Google : variable de construction si elle existe, sinon celle du serveur (lue à l'exécution).
-  const googleConfig = trpc.auth.googleConfig.useQuery(undefined, { staleTime: Infinity, retry: 1 });
+  const googleConfig = trpc.auth.googleConfig.useQuery(undefined, { staleTime: Infinity, retry: 1, enabled:signupAllowed });
   const googleClientId = GOOGLE_CLIENT_ID || googleConfig.data?.clientId || null;
   const [googleEtat, setGoogleEtat] = useState<"chargement" | "pret" | "indisponible">("chargement");
   const googleCallback = useRef(googleM.mutate);
@@ -144,7 +151,7 @@ export default function Connexion() {
 
   useEffect(() => {
     // Pas de bouton Google dans « mot de passe oublié » ; il revient (et se redessine) quand on repasse en connexion ou inscription.
-    if (!googleClientId || mode === "forgot" || enApplication || googleConfig.isLoading || googleConfig.data?.site) return;
+    if (!signupAllowed || !googleClientId || mode === "forgot" || googleNativeUi || googleConfig.isLoading || googleConfig.data?.site) return;
     setGoogleEtat("chargement");
     let annule = false;
     let essais = 0;
@@ -180,14 +187,14 @@ export default function Connexion() {
     return () => {
       annule = true;
     };
-  }, [googleClientId, mode, enApplication, googleConfig.isLoading, googleConfig.data?.site]);
+  }, [googleClientId, mode, signupAllowed, googleNativeUi, googleConfig.isLoading, googleConfig.data?.site]);
 
   const err = loginM.error || registerM.error || googleM.error || googleTicketM.error;
 
   return (
-    <div className="mka-auth-page">
+    <div className="mka-auth-page" data-native-auth={nativeVariant??undefined}>
       <div className="mka-auth-container">
-        <header className="mka-auth-brand">
+        {presentation?<DedicatedAuthBrand member={membre} title={mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}/>:<header className="mka-auth-brand">
           <Logo variant={membre?"closed":"open"} size={32} withWordmark data-testid="connexion-logo" />
           <img src="/brand/slogan.png" alt="PROTÉGER · RELIER · SERVIR LE MONDE ENTIER" className="mka-auth-slogan" draggable={false}/>
           <h1>{mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}</h1>
@@ -196,13 +203,14 @@ export default function Connexion() {
             {mode === "register" && "Choisissez votre type de compte."}
             {mode === "forgot" && "Saisissez votre adresse email pour recevoir un lien de réinitialisation."}
           </p>
-        </header>
+        </header>}
+        {presentation&&membre&&token===getToken()&&<div className="mka-native-active-account"><p>Un compte MKA.P-MS est déjà connecté sur cet appareil.</p><div><button type="button" className="mka-auth-text-action" onClick={()=>void allerAccueil(user)}>Retour à l’application</button><button type="button" className="mka-auth-text-action" onClick={()=>{if(token===getToken()){logout();setForm(f=>({...f,password:""}));}}}>Déconnexion</button></div></div>}
         <section className="mka-auth-card" aria-label="Accès à votre compte">
           {/* Google */}
-          {mode !== "forgot" && (
+          {mode !== "forgot" && signupAllowed && (
             <>
-              {enApplication ? (
-                googleConfig.data?.application ? (
+              {googleNativeUi ? (
+                enApplication && googleConfig.data?.application ? (
                   <div className="mka-auth-google">
                     <button
                       type="button"
@@ -221,7 +229,7 @@ export default function Connexion() {
                   <p className="text-center text-xs text-[#9CA3AF]">Chargement de la connexion Google…</p>
                 ) : (
                   <div className="mka-auth-google-unavailable" data-testid="google-non-configure">
-                    Google n’est pas encore activé dans cette application. Connectez-vous par email.
+                    {presentation?"Google n’est pas disponible dans cette application pour le moment. Connectez-vous par email.":"Google n’est pas encore activé dans cette application. Connectez-vous par email."}
                   </div>
                 )
               ) : googleConfig.data?.site ? (
@@ -266,9 +274,10 @@ export default function Connexion() {
             </>
           )}
 
+          {!signupAllowed&&<p className="mb-3 text-sm text-slate-600">Utilisez les identifiants attribués à votre compte interne. La récupération reste disponible si vous avez oublié votre mot de passe.</p>}
           {/* Form */}
           <div className="mka-auth-fields">
-            {mode === "register" && (
+            {mode === "register" && signupAllowed && (
               <>
                 <div>
                   <label htmlFor="connexion-name">Nom complet</label>
@@ -281,7 +290,7 @@ export default function Connexion() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="connexion-profile">Type de compte</label>
+                  <label htmlFor="connexion-profile">{presentation?"Type de compte MKA.P-MS":"Type de compte"}</label>
                   <select
                     id="connexion-profile" 
                     className="mka-auth-input"
@@ -346,14 +355,14 @@ export default function Connexion() {
                 </button>
                 <button
                   type="button" className="mka-auth-text-action"
-                  onClick={() => setMode("forgot")}
+                  onClick={() => changeMode("forgot")}
                 >
                   Mot de passe oublié ?
                 </button>
               </>
             )}
 
-            {mode === "register" && (
+            {mode === "register" && signupAllowed && (
               <button
                 type="button" className="mka-auth-primary mka-auth-create"
                 disabled={registerM.isPending}
@@ -384,20 +393,20 @@ export default function Connexion() {
         {/* Switch mode */}
         <div className="mka-auth-switch">
           {mode === "forgot" ? (
-            <button type="button" className="mka-auth-text-action" onClick={() => setMode("login")}>
+            <button type="button" className="mka-auth-text-action" onClick={() => changeMode("login")}>
               ← Retour à la connexion
             </button>
-          ) : (
+          ) : signupAllowed ? (
             <p className="text-sm text-[#6B7280]">
               {mode === "login" ? "Pas encore de compte ?" : "Déjà inscrit ?"}{" "}
               <button
                 type="button" className="mka-auth-text-action"
-                onClick={() => setMode(mode === "login" ? "register" : "login")}
+                onClick={() => changeMode(mode === "login" ? "register" : "login")}
               >
                 {mode === "login" ? "Créer un compte" : "Se connecter"}
               </button>
             </p>
-          )}
+          ) : <p className="text-sm text-slate-600">Les comptes internes sont attribués par la Direction. Aucune inscription publique dans COMMAND.</p>}
         </div>
 
         {/* Footer */}

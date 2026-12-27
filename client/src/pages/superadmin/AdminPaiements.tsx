@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {imprimerFeuille} from "../../lib/documents";
-import {Link} from "react-router-dom";
+import {Link,useLocation} from "react-router-dom";
+import {KPI_PERIODS,KPI_PERIOD_LABELS,parseKpiPeriod,type KpiPeriod} from "@shared/admin-kpi";
 import {ArrowLeft,ShieldCheck,Wallet,Search,Clock,AlertCircle,CheckCircle2,BookOpen,ChevronRight,RefreshCw,Tag} from "lucide-react";
 import {getToken,useAuth} from "../../lib/auth";
 import {useScopedRead} from "../../lib/useScopedRead";
@@ -84,8 +85,14 @@ export default function AdminPaiements(){
  const {user,token,isSessionLoading}=useAuth();
  const allowed=isDirection(user?.role),pdg=user?.role==="super_admin";
  const [tab,setTab]=useState<"payments"|"audit"|"registry">("payments");
- const [status,setStatus]=useState<Filter>("tous");
- const [currency,setCurrency]=useState("");
+ const {search:locationSearch}=useLocation();
+ const query=new URLSearchParams(locationSearch);
+ const readStatus=()=>statuses.find(([id])=>id===query.get("statut"))?.[0]??"tous";
+ const readCurrency=()=>/^[A-Za-z0-9]{2,8}$/.test(query.get("devise")??"")?query.get("devise")!.toUpperCase():"";
+ const [status,setStatus]=useState<Filter>(readStatus);
+ const [currency,setCurrency]=useState(readCurrency);
+ const [periodFilter,setPeriodFilter]=useState<KpiPeriod|undefined>(()=>parseKpiPeriod(query.get("periode")));
+ const [paymentType,setPaymentType]=useState<"pro_subscription"|undefined>(()=>query.get("type")==="pro_subscription"?"pro_subscription":undefined);
  const [search,setSearch]=useState("");
  const [applied,setApplied]=useState("");
  const [page,setPage]=useState(0);
@@ -100,12 +107,16 @@ export default function AdminPaiements(){
  const [actionError,setActionError]=useState("");
  const utils=trpc.useUtils();
  const stats=useScopedRead(allowed,"admin-payment-stats",signal=>utils.client.admin.paymentsStats.query(undefined,{signal}));
- const list=useScopedRead(allowed&&tab==="payments","admin-payments:"+JSON.stringify([status,currency,applied,page]),signal=>utils.client.admin.paymentsList.query({limit:51,offset:page*50,status:status==="tous"?undefined:status,currency:currency||undefined,search:applied||undefined},{signal}));
+ const filters={status:status==="tous"?undefined:status,currency:currency||undefined,search:applied||undefined,period:periodFilter,paymentType};
+ const scope=JSON.stringify(filters);
+ const list=useScopedRead(allowed&&tab==="payments","admin-payments:"+scope+":"+page,signal=>utils.client.admin.paymentsList.query({...filters,limit:51,offset:page*50},{signal}));
+ const filteredCount=useScopedRead(allowed&&tab==="payments","admin-payments-count:"+scope,signal=>utils.client.admin.paymentsFilterCount.query({...filters,limit:51,offset:0},{signal}));
  const detail=useScopedRead(allowed&&tab==="payments"&&selected!==null,"admin-payment-detail:"+selected,signal=>utils.client.admin.paymentDetail.query({paymentId:selected!},{signal}));
  const audit=useScopedRead(pdg&&tab==="audit","payment-audit",signal=>utils.client.paymentEngine.audit.query(undefined,{signal}));
  const chain=useScopedRead(pdg&&tab==="audit","payment-chain",signal=>utils.client.paymentEngine.chainAudit.query(undefined,{signal}));
  const products=useScopedRead(pdg&&tab==="registry","payment-products",signal=>utils.client.paymentEngine.productsAll.query(undefined,{signal}));
  useEffect(()=>{setTab("payments");setSelected(null);setConfirm(null);setMessage("");setActionError("");setBusy(false);},[token]);
+ useEffect(()=>{setStatus(readStatus());setCurrency(readCurrency());setPeriodFilter(parseKpiPeriod(query.get("periode")));setPaymentType(query.get("type")==="pro_subscription"?"pro_subscription":undefined);setPage(0);setSelected(null);},[locationSearch]);
  const switchTab=(next:typeof tab)=>{setTab(next);setConfirm(null);setMessage("");setActionError("");setSelected(null)};
  const filterStatus=(s:Filter)=>{setStatus(s);setPage(0);setSelected(null);setConfirm(null)};
  const mutate=async(action:"seed"|"remind")=>{
@@ -144,9 +155,9 @@ export default function AdminPaiements(){
  <label className="block text-xs font-bold">Devise<select value={currency} onChange={e=>{setCurrency(e.target.value);setPage(0);setSelected(null)}} className="input w-full mt-1"><option value="">Toutes</option>{stats.data?.byCurrency.map(c=><option key={c.currency} value={c.currency}>{c.currency}</option>)}</select></label>
  <button type="submit" className="btn-primary flex items-center justify-center gap-2 self-end"><Search size={16}/> Rechercher</button>
  </form>{applied&&<button className="text-xs underline" onClick={()=>{setApplied("");setSearch("");setPage(0);setSelected(null)}}>Effacer la recherche « {applied} »</button>}
- <p className="text-xs text-slate-500">Filtres actifs : {statuses.find(([id])=>id===status)?.[1]} · {currency||"Toutes les devises"}</p>
+ <div className="grid gap-2 sm:grid-cols-2"><label className="text-xs font-bold">Période<select className="input w-full mt-1" value={periodFilter??""} onChange={e=>{setPeriodFilter(parseKpiPeriod(e.target.value));setPage(0);setSelected(null)}}><option value="">Toutes</option>{KPI_PERIODS.map(p=><option key={p} value={p}>{KPI_PERIOD_LABELS[p]}</option>)}</select></label><label className="text-xs font-bold">Type<select className="input w-full mt-1" value={paymentType??""} onChange={e=>{setPaymentType(e.target.value==="pro_subscription"?"pro_subscription":undefined);setPage(0);setSelected(null)}}><option value="">Tous</option><option value="pro_subscription">Abonnements professionnels</option></select></label></div><p className="text-xs text-slate-500">Filtres actifs : {statuses.find(([id])=>id===status)?.[1]} · {currency||"Toutes les devises"} · {periodFilter?KPI_PERIOD_LABELS[periodFilter]:"Toutes périodes"}{paymentType?" · Abonnements professionnels":""}</p>{periodFilter&&<p className="text-xs">Période du tableau de bord selon l’heure du serveur et la date de création, pas la date d’encaissement.</p>}
  </Panel>
- <Panel title="Paiements enregistrés">
+ <Panel title="Paiements enregistrés">{filteredCount.data!==undefined&&<p className="font-semibold text-sm">{filteredCount.data} paiement(s) correspondant(s)</p>}
  {list.isLoading?<p role="status" className="text-sm">Chargement…</p>:list.isError?<ErrorRead retry={list.refetch}/>:!rows.length?<p className="text-sm text-slate-500">Aucun paiement ne correspond à ces critères.</p>:<div className="space-y-2">{rows.map((p:Payment)=><button type="button" key={p.id} onClick={()=>{setSelected(p.id);setTreatmentOpen(false);setConfirm(null);setMessage("");setActionError("")}} className="w-full text-left rounded-xl border border-slate-200 bg-white p-3 flex flex-wrap gap-2 items-start"><div className="min-w-0 flex-1"><p className="text-sm font-bold break-words">{p.clientName||p.clientEmail||"Utilisateur #"+p.userId}</p><p className="text-xs text-slate-500 break-words">PAY-{p.id} · {types[p.type]??p.type} · {date(p.createdAt)}</p><Badge status={p.status}/></div><div className="min-w-0 text-right"><p className="text-sm text-[#9A751B] font-black break-all">{money(p.amount,p.currency)}</p><span className="inline-flex items-center gap-1 text-xs text-sky-800 font-bold">Voir détails <ChevronRight size={14}/></span></div></button>)}</div>}
  <div className="flex justify-between gap-2 text-xs"><button className="rounded-lg border p-2 disabled:opacity-40" disabled={page===0||list.isLoading} onClick={()=>{setPage(p=>p-1);setSelected(null)}}>Précédent</button><span className="self-center">Page {page+1}</span><button className="rounded-lg border p-2 disabled:opacity-40" disabled={list.isLoading||(list.data?.length??0)<51} onClick={()=>{setPage(p=>p+1);setSelected(null)}}>Suivant</button></div>
  </Panel>

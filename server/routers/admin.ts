@@ -1,6 +1,7 @@
 import { notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { deciderKyc } from "../modules/kyc-decision.js";
 import { z } from "zod";
+import { KPI_PERIODS, kpiPeriodStart } from "@shared/admin-kpi.js";
 import { TRPCError } from "@trpc/server";
 import { desc, eq, ne, sql, and, or } from "drizzle-orm";
 import {comptaRapprochements} from "../accounting-internal/schema.js";
@@ -57,10 +58,23 @@ function assertPeutModererCible(actorRole: string, target: { role: string; accou
   }
 }
 
+const realAccountMarker=and(sql`${users.reviewScope} IS NULL`,eq(users.isReviewDemoAccount,false),sql`coalesce(${users.email},'') !~* '^revue-command-[a-f0-9]{8}@mkapms[.]local$'`);
+const visibleRealAccount=and(realAccountMarker,ne(users.status,"deleted"));
+const userListInput=z.object({limit:z.number().int().min(1).max(500).default(50),offset:z.number().int().min(0).max(1000000).default(0),search:z.string().trim().min(1).optional(),professionalOnly:z.boolean().optional(),status:z.enum(["active","suspended","deleted"]).optional(),period:z.enum(["mois"]).optional(),profile:z.enum(["particulier","professionnel","particulier-pro"]).optional()});
+function userListWhere(input:z.infer<typeof userListInput>){
+ const q=input.search?`%${input.search.toLowerCase()}%`:undefined;
+ return and(realAccountMarker,input.status?eq(users.status,input.status):ne(users.status,"deleted"),q?dsql`(lower(${users.name}) like ${q} or lower(${users.email}) like ${q})`:undefined,input.professionalOnly?dsql`(${users.accountType} = 'professionnel' OR ${users.role} IN ('pro','garage','society'))`:undefined,input.period?dsql`${users.createdAt} >= ${kpiPeriodStart(input.period)}`:undefined,input.profile==="particulier-pro"?dsql`${users.accountType} IN ('particulier','professionnel')`:input.profile?eq(users.accountType,input.profile):undefined);
+}
+const paymentListInput=z.object({limit:z.number().int().min(1).max(100).default(50),offset:z.number().int().min(0).max(1000000).default(0),status:z.enum(["pending","paid","failed","refunded","cancelled"]).optional(),currency:z.string().regex(/^[A-Za-z0-9]{2,8}$/).transform(v=>v.toUpperCase()).optional(),search:z.string().trim().max(120).optional(),period:z.enum(KPI_PERIODS).optional(),paymentType:z.literal("pro_subscription").optional()});
+function paymentListWhere(input:z.infer<typeof paymentListInput>){
+ const search=input.search?.toLowerCase();const numeric=search?.match(/^(?:pay-?|#)?([0-9]{1,15})$/)?.[1];
+ return and(input.status?eq(payments.status,input.status):undefined,input.currency?(input.period?eq(payments.currency,input.currency):sql`upper(${payments.currency})=${input.currency}`):undefined,input.period?sql`${payments.createdAt} >= ${kpiPeriodStart(input.period)}`:undefined,input.paymentType?eq(payments.type,input.paymentType):undefined,search?or(sql`strpos(lower(coalesce(${users.name},'')),${search})>0`,sql`strpos(lower(coalesce(${users.email},'')),${search})>0`,sql`strpos(lower(coalesce(${payments.stripePaymentIntentId},'')),${search})>0`,sql`strpos(lower(coalesce(${payments.stripeSessionId},'')),${search})>0`,numeric&&Number.isSafeInteger(Number(numeric))?eq(payments.id,Number(numeric)):undefined):undefined);
+}
+
 // Back-office (§10)
 export const adminRouter = router({
   stats: adminProcedure.query(async ({ctx}) => {
-    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(and(ne(users.status,"deleted"),sql`${users.reviewScope} IS NULL`,eq(users.isReviewDemoAccount,false)));
+    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(visibleRealAccount);
     const [a] = await db.select({ c: sql<number>`count(*)::int` }).from(annonces);
     const [g] = await db.select({ c: sql<number>`count(*)::int` }).from(garagesPublics);
     const [s] = await db.select({ c: sql<number>`count(*)::int` }).from(subscriptions);
@@ -74,10 +88,8 @@ export const adminRouter = router({
 
   // Parties 13 & 16 — Centre de commandement PDG : tout en un écran.
   dashboard: directionProcedure.query(async () => {
-    const startDay = new Date(); startDay.setHours(0, 0, 0, 0);
-    const startWeek = new Date(); startWeek.setDate(startWeek.getDate() - 7);
-    const startMonth = new Date(); startMonth.setDate(1); startMonth.setHours(0, 0, 0, 0);
-    const startYear = new Date(); startYear.setMonth(0, 1); startYear.setHours(0, 0, 0, 0);
+    const now=new Date();
+    const startDay=kpiPeriodStart("jour",now),startWeek=kpiPeriodStart("semaine",now),startMonth=kpiPeriodStart("mois",now),startYear=kpiPeriodStart("annee",now);
     const num = (v: unknown) => Number(v ?? 0);
 
     const sumPaid = async (from: Date) => {
@@ -87,7 +99,7 @@ export const adminRouter = router({
     };
     const countUsersSince = async (from: Date, type: string) => {
       const [r] = await db.select({ c: dsql<number>`count(*)::int` })
-        .from(users).where(dsql`${users.createdAt} >= ${from} and ${users.accountType} = ${type} and ${users.reviewScope} is null and ${users.isReviewDemoAccount} = false`);
+        .from(users).where(and(visibleRealAccount,dsql`${users.createdAt} >= ${from} and ${users.accountType} = ${type}`));
       return num(r?.c);
     };
 
@@ -109,7 +121,7 @@ export const adminRouter = router({
     const [subsActive] = await db.select({ c: dsql<number>`count(*)::int` })
       .from(subscriptions).where(dsql`${subscriptions.status} = 'active'`);
     const [newAccounts] = await db.select({ c: dsql<number>`count(*)::int` })
-      .from(users).where(dsql`${users.createdAt} >= ${startMonth}`);
+      .from(users).where(and(visibleRealAccount,dsql`${users.createdAt} >= ${startMonth}`));
     const newParticuliers = await countUsersSince(startMonth, "particulier");
     const newPros = await countUsersSince(startMonth, "professionnel");
     const [sold] = await db.select({ c: dsql<number>`count(*)::int` })
@@ -197,27 +209,8 @@ export const adminRouter = router({
     };
   }),
 
-  usersList: adminProcedure
-    .input(
-      z.object({
-        limit: z.number().default(50),
-        offset: z.number().default(0),
-        search: z.string().trim().min(1).optional(),
-        professionalOnly: z.boolean().optional(),
-        status: z.enum(["active", "suspended", "deleted"]).optional(),
-      }),
-    )
-    .query(async ({ input }) => {
-      const conds = [];
-      if (input.search) {
-        const q = `%${input.search.toLowerCase()}%`;
-        conds.push(dsql`(lower(${users.name}) like ${q} or lower(${users.email}) like ${q})`);
-      }
-      if(input.professionalOnly) conds.push(dsql`(${users.accountType} = 'professionnel' OR ${users.role} IN ('pro','garage','society'))`);
-      // Un compte supprimé n'est plus qu'un numéro qui tient les factures : il n'a rien à faire dans la liste.
-      conds.push(input.status ? eq(users.status, input.status) : ne(users.status, "deleted"));
-      const where = and(...conds);
-
+  usersList: adminProcedure.input(userListInput).query(async ({input})=>{
+      const where=userListWhere(input);
       const rows = await db
         .select({
           id: users.id, email: users.email, name: users.name, phone: users.phone,
@@ -227,7 +220,7 @@ export const adminRouter = router({
         })
         .from(users)
         .where(where)
-        .orderBy(desc(users.createdAt))
+        .orderBy(desc(users.createdAt),desc(users.id))
         .limit(input.limit)
         .offset(input.offset);
 
@@ -256,28 +249,30 @@ export const adminRouter = router({
       }));
     }),
 
+  usersCount:adminProcedure.input(userListInput).query(async({input})=>{const [r]=await db.select({n:sql<number>`count(*)::int`}).from(users).where(userListWhere(input));return r?.n??0;}),
   usersStats: adminProcedure.query(async () => {
     const debutMois = new Date();
     debutMois.setDate(1);
     debutMois.setHours(0, 0, 0, 0);
-    const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(ne(users.status, "deleted"));
+    const [total] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(visibleRealAccount);
     const [pros] = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(users)
-      .where(and(eq(users.accountType, "professionnel"), ne(users.status, "deleted")));
-    const [nouveaux] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(sql`${users.createdAt} >= ${debutMois}`);
-    const [suspendus] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(eq(users.status, "suspended"));
+      .where(and(eq(users.accountType, "professionnel"), visibleRealAccount));
+    const [nouveaux] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(and(visibleRealAccount,sql`${users.createdAt} >= ${debutMois}`));
+    const [suspendus] = await db.select({ n: sql<number>`count(*)::int` }).from(users).where(and(realAccountMarker,eq(users.status, "suspended")));
     return { total: total?.n ?? 0, pros: pros?.n ?? 0, nouveauxCeMois: nouveaux?.n ?? 0, suspendus: suspendus?.n ?? 0 };
   }),
 
   // Liste complète des annonces pour l'admin
   annoncesAll: adminProcedure
-    .input(z.object({ limit: z.number().default(50), offset: z.number().default(0), type: z.enum(["vente", "location"]).optional() }).default({}))
+    .input(z.object({ limit: z.number().int().min(1).max(500).default(50), offset: z.number().int().min(0).max(1000000).default(0), type: z.enum(["vente", "location"]).optional(), status:z.literal("vendue").optional() }).default({}))
     .query(async ({ input }) => {
       const conds: any[] = [];
       if (input.type) conds.push(eq(annonces.type, input.type));
+      if(input.status)conds.push(eq(annonces.status,input.status));
       const where = conds.length ? conds.reduce((a, b) => dsql`${a} AND ${b}`) : undefined;
-      const rows = await db.select().from(annonces).where(where).orderBy(desc(annonces.createdAt)).limit(input.limit).offset(input.offset);
+      const rows = await db.select().from(annonces).where(where).orderBy(desc(annonces.createdAt),desc(annonces.id)).limit(input.limit).offset(input.offset);
       const ids = rows.map((r) => r.id);
       const photos = ids.length ? await db.select().from(annoncePhotos).where(dsql`${annoncePhotos.annonceId} in (${dsql.join(ids, dsql`, `)})`).orderBy(annoncePhotos.ordre) : [];
       const photoMap = new Map<number, string>();
@@ -372,37 +367,25 @@ export const adminRouter = router({
 
   // Registre Direction : pagination stable, filtres côté serveur, pas de
   // regroupement de devises ni de lecture d'objets sensibles du prestataire.
-  paymentsList: directionProcedure
-    .input(z.object({
-      limit:z.number().int().min(1).max(100).default(50),
-      offset:z.number().int().min(0).max(1000000).default(0),
-      status:z.enum(["pending","paid","failed","refunded","cancelled"]).optional(),
-      currency:z.string().regex(/^[A-Za-z0-9]{2,8}$/).transform(v=>v.toUpperCase()).optional(),
-      search:z.string().trim().max(120).optional(),
-    }))
-    .query(async ({input})=>{
-      const search=input.search?.toLowerCase();
-      const numeric=search?.match(/^(?:pay-?|#)?([0-9]{1,15})$/)?.[1];
-      const predicates=[
-        input.status?eq(payments.status,input.status):undefined,
-        input.currency?sql`upper(${payments.currency})=${input.currency}`:undefined,
-        search?or(
-          sql`strpos(lower(coalesce(${users.name},'')),${search})>0`,
-          sql`strpos(lower(coalesce(${users.email},'')),${search})>0`,
-          sql`strpos(lower(coalesce(${payments.stripePaymentIntentId},'')),${search})>0`,
-          sql`strpos(lower(coalesce(${payments.stripeSessionId},'')),${search})>0`,
-          numeric&&Number.isSafeInteger(Number(numeric))?eq(payments.id,Number(numeric)):undefined,
-        ):undefined,
-      ];
+  paymentsList: directionProcedure.input(paymentListInput).query(async({input})=>{
       return db.select({
         id:payments.id,userId:payments.userId,clientName:users.name,clientEmail:users.email,
         type:payments.type,amount:payments.amount,currency:payments.currency,status:payments.status,
         stripePaymentIntentId:payments.stripePaymentIntentId,stripeSessionId:payments.stripeSessionId,
         createdAt:payments.createdAt,updatedAt:payments.updatedAt,
       }).from(payments).leftJoin(users,eq(users.id,payments.userId))
-        .where(and(...predicates)).orderBy(desc(payments.createdAt),desc(payments.id)).limit(input.limit).offset(input.offset);
+        .where(paymentListWhere(input)).orderBy(desc(payments.createdAt),desc(payments.id)).limit(input.limit).offset(input.offset);
     }),
 
+  paymentsFilterCount:directionProcedure.input(paymentListInput).query(async({input})=>{const [r]=await db.select({n:sql<number>`count(*)::int`}).from(payments).leftJoin(users,eq(users.id,payments.userId)).where(paymentListWhere(input));return r?.n??0;}),
+
+  // Read-only, minimal register matching the source dashboard's exact totals.
+  kpiRegister:adminProcedure.input(z.object({dataset:z.enum(["garages","devis","reservations"]),offset:z.number().int().min(0).max(1000000).default(0),limit:z.number().int().min(1).max(100).default(50)})).query(async({input})=>{
+   const {dataset,offset,limit}=input;
+   if(dataset==="garages"){const [r]=await db.select({n:sql<number>`count(*)::int`}).from(garagesPublics);const rows=await db.select({id:garagesPublics.id,label:garagesPublics.name,status:garagesPublics.status,country:garagesPublics.country,date:garagesPublics.createdAt}).from(garagesPublics).orderBy(desc(garagesPublics.createdAt),desc(garagesPublics.id)).limit(limit).offset(offset);return {total:r.n,rows};}
+   if(dataset==="devis"){const [r]=await db.select({n:sql<number>`count(*)::int`}).from(devisGarageRequests);const rows=await db.select({id:devisGarageRequests.id,label:sql<string>`'Demande de devis'`,status:devisGarageRequests.status,country:devisGarageRequests.pays,date:devisGarageRequests.createdAt}).from(devisGarageRequests).orderBy(desc(devisGarageRequests.createdAt),desc(devisGarageRequests.id)).limit(limit).offset(offset);return {total:r.n,rows};}
+   const [r]=await db.select({n:sql<number>`count(*)::int`}).from(bookings);const rows=await db.select({id:bookings.id,label:bookings.type,status:bookings.status,country:sql<null>`NULL`,date:bookings.createdAt}).from(bookings).orderBy(desc(bookings.createdAt),desc(bookings.id)).limit(limit).offset(offset);return {total:r.n,rows};
+  }),
   paymentDetail: directionProcedure
     .input(z.object({paymentId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}))
     .query(async ({input})=>{

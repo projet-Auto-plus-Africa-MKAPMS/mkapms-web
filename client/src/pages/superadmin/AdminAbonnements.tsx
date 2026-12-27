@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link,useLocation } from "react-router-dom";
 import { ChevronLeft, CreditCard, ChevronDown, Users, TrendingUp, AlertCircle, X } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { getToken,useAuth } from "../../lib/auth";
@@ -29,12 +29,16 @@ const STATUT_LABEL: Record<string, string> = {
 type Row=inferRouterOutputs<AppRouter>["abonnements"]["adminList"][number];
 type Stats=inferRouterOutputs<AppRouter>["abonnements"]["adminStats"];
 type History=inferRouterOutputs<AppRouter>["abonnements"]["adminHistory"];
-type Snapshot={credential:string;rows?:Row[];stats?:Stats;error?:boolean};
+type Snapshot={credential:string;scope:string;rows?:Row[];stats?:Stats;total?:number|null;error?:boolean};
+function parseStatus(v:string|null):Row["status"]|"tous"{return v&&Object.hasOwn(STATUT_LABEL,v)?v as Row["status"]:"tous";}
 export default function AdminAbonnements({compta=false}:{compta?:boolean}) {
   const {user,token,isSessionLoading}=useAuth();
   const canRead=!!token&&token===getToken()&&!isSessionLoading&&isDirection(user?.role);
   const [search,setSearch]=useState("");
-  const [status,setStatus]=useState("tous");
+  const {search:locationSearch}=useLocation();
+  const [status,setStatus]=useState(()=>parseStatus(new URLSearchParams(locationSearch).get("statut")));
+  const [page,setPage]=useState(0);const scope=status+":"+page;
+  useEffect(()=>{setStatus(parseStatus(new URLSearchParams(locationSearch).get("statut")));setPage(0)},[locationSearch]);
   const [snapshot,setSnapshot]=useState<Snapshot>();
   const [history,setHistory]=useState<{credential:string;id:number;rows?:History;error?:boolean}>();
   const utils=trpc.useUtils();
@@ -48,9 +52,10 @@ export default function AdminAbonnements({compta=false}:{compta?:boolean}) {
     if(!canRead||!token)return;
     const controller=new AbortController();
     const valid=()=>!controller.signal.aborted&&getToken()===token;
-    void Promise.all([client.current.abonnements.adminStats.query(undefined,{signal:controller.signal}),client.current.abonnements.adminList.query({}, {signal:controller.signal})]).then(([stats,rows])=>{if(valid())setSnapshot({credential:token,stats,rows});}).catch(()=>{if(valid())setSnapshot({credential:token,error:true});});
+    const filter=status==="tous"?undefined:status;
+    void Promise.all([client.current.abonnements.adminStats.query(undefined,{signal:controller.signal}),client.current.abonnements.adminList.query({status:filter,limit:200,offset:page*200}, {signal:controller.signal}),client.current.abonnements.adminCount.query({status:filter},{signal:controller.signal}).catch(()=>null)]).then(([stats,rows,total])=>{if(valid())setSnapshot({credential:token,scope,stats,rows,total});}).catch(()=>{if(valid())setSnapshot({credential:token,scope,error:true});});
     return()=>controller.abort();
-  },[canRead,token]);
+  },[canRead,token,scope]);
   useEffect(()=>{
     setHistory(undefined);if(!canRead||!token||historique===null)return;
     const controller=new AbortController();
@@ -58,9 +63,10 @@ export default function AdminAbonnements({compta=false}:{compta?:boolean}) {
     void client.current.abonnements.adminHistory.query({subscriptionId:historique},{signal:controller.signal}).then(rows=>{if(valid())setHistory({credential:token,id:historique,rows});}).catch(()=>{if(valid())setHistory({credential:token,id:historique,error:true});});
     return()=>controller.abort();
   },[canRead,token,historique]);
-  const current=canRead&&snapshot?.credential===token?snapshot:undefined;
+  const current=canRead&&snapshot?.credential===token&&snapshot.scope===scope?snapshot:undefined;
   const statsQ={data:current?.stats};
   const rows=current?.rows?.filter(a=>(status==="tous"||a.status===status)&&(!search||[a.userName,a.userEmail,a.planCode,getPlan(a.planCode)?.label].join(" ").toLowerCase().includes(search.toLowerCase())));
+  const canNext= current?.total!=null?(page+1)*200<current.total:(current?.rows?.length??0)===200;
   const listQ={data:rows,isLoading:canRead&&!current,isError:!!current?.error};
   const visibleHistory=canRead&&history?.credential===token&&history.id===historique?history:undefined;
   const historyQ={data:visibleHistory?.rows,isLoading:canRead&&historique!==null&&!visibleHistory,isError:!!visibleHistory?.error};
@@ -89,8 +95,10 @@ export default function AdminAbonnements({compta=false}:{compta?:boolean}) {
 
       <div className="px-4 mt-4">
         {!canRead&&!isSessionLoading&&<p role="alert" className="text-sm text-red-700">Accès interne autorisé requis.</p>}
-        <p className="text-sm text-slate-600">Registre des abonnements réellement enregistrés (200 derniers dossiers). Les tarifs contractuels des dossiers historiques ne sont pas recalculés.</p>
-        <div className="mt-3 flex flex-wrap gap-2"><input aria-label="Rechercher un abonnement" className="flex-1 min-w-0 border border-slate-300 rounded-lg p-2 text-sm" placeholder="Client, code, offre…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Statut" className="border border-slate-300 rounded-lg p-2 text-sm" value={status} onChange={e=>setStatus(e.target.value)}><option value="tous">Tous les statuts</option>{Object.entries(STATUT_LABEL).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
+        <p className="text-sm text-slate-600">Registre des abonnements réellement enregistrés (200 dossiers par page). Les tarifs contractuels des dossiers historiques ne sont pas recalculés.</p>
+        <div className="mt-3 flex flex-wrap gap-2"><input aria-label="Rechercher un abonnement" className="flex-1 min-w-0 border border-slate-300 rounded-lg p-2 text-sm" placeholder="Client, code, offre…" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Statut" className="border border-slate-300 rounded-lg p-2 text-sm" value={status} onChange={e=>{setStatus(parseStatus(e.target.value));setPage(0)}}><option value="tous">Tous les statuts</option>{Object.entries(STATUT_LABEL).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></div>
+        {current?.total!=null&&<p className="text-sm mt-2">{current.total} abonnement(s) correspondant(s) au statut. La recherche texte porte sur la page affichée.</p>}
+        <div className="mt-2 flex gap-2"><button className="btn-outline" disabled={page===0} onClick={()=>setPage(v=>Math.max(0,v-1))}>Précédent</button><button className="btn-outline" disabled={!canNext} onClick={()=>setPage(v=>v+1)}>Suivant</button></div>
         {rows?.length!==undefined&&rows.length>0&&<button type="button" className="mt-3 text-sm font-bold text-sky-800 underline" onClick={()=>telechargerCSV("abonnements-mkapms",[{cle:"reference",titre:"Référence"},{cle:"offre",titre:"Offre"},{cle:"client",titre:"Client"},{cle:"montant",titre:"Montant enregistré"},{cle:"devise",titre:"Devise"},{cle:"statut",titre:"Statut"}], rows.map(r=>({reference:String(r.id),offre:getPlan(r.planCode)?.label??r.planCode,client:r.userName??r.userEmail??String(r.userId),montant:r.amount??"",devise:r.currency,statut:STATUT_LABEL[r.status]??r.status}))) }>Exporter les dossiers affichés (CSV)</button>}
         {listQ.isError&&<p role="alert" className="text-sm text-red-700 mt-2">Impossible de charger le registre.</p>}
       </div>
