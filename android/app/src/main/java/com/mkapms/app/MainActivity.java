@@ -14,6 +14,8 @@ public class MainActivity extends BridgeActivity {
         // son propre écran d'explication.
         if (getBridge() != null) {
             getBridge().getWebView().setWebChromeClient(new PositionApproximativeChromeClient(getBridge()));
+            // Android 15/16 : les barres visibles ne doivent jamais couvrir la WebView.
+            SafeWebViewInsets.install(getWindow(), getBridge().getWebView());
         }
     }
 
