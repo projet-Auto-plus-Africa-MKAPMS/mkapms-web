@@ -17,7 +17,7 @@
  * Aucune logique métier des moteurs n'est dupliquée ici : la page consomme
  * uniquement le registre central et les contrats déjà enregistrés.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../../lib/trpc";
 import { getToken, useAuth } from "../../lib/auth";
@@ -192,7 +192,8 @@ export default function EngineRegistryControlCenter() {
 
 function RegistryRoom({isPdg}:{isPdg:boolean}) {
   const isDirection=true;
-  const [params]=useSearchParams();
+  const [params,setParams]=useSearchParams();
+  const exactEngine = params.get("moteur")?.trim() ?? "";
   const inventaire = trpc.engineRegistry.inventaire.useQuery();
 
   const list = trpc.engineRegistry.list.useQuery(undefined, {
@@ -273,7 +274,24 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
   const [opFilter, setOpFilter] = useState<OperationalState | "all">("all");
   const [quick, setQuick] = useState<QuickFilter>("all");
   const [stateFilter, setStateFilter] = useState<EngineState | "all">("all");
-  const [search, setSearch] = useState(() => params.get("rechercher") ?? "");
+  const [search, setSearch] = useState(() => exactEngine || params.get("rechercher") || "");
+  // An exact link is distinct from the existing substring search. Updating it
+  // on the same route or with browser history must select that engine only.
+  useEffect(() => {
+    setSearch(exactEngine || params.get("rechercher") || "");
+    if (exactEngine) {
+      setQuick("all"); setStateFilter("all"); setOpFilter("all");
+    }
+  }, [params, exactEngine]);
+  const editSearch = (value: string) => {
+    setSearch(value);
+    if (exactEngine) {
+      const next = new URLSearchParams(params);
+      next.delete("moteur");
+      if (value) next.set("rechercher", value); else next.delete("rechercher");
+      setParams(next, { replace: true });
+    }
+  };
 
   const engines = (list.data ?? []) as EngineRow[];
   const readiness = useMemo(
@@ -301,6 +319,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
     if (quick === "degraded" && !(e.health === "degraded" || e.health === "down")) return false;
     if (stateFilter !== "all" && e.state !== stateFilter) return false;
     const normalize = (v:string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    if (exactEngine) return e.name === exactEngine;
     const q = normalize(search.trim());
     if (q && !(normalize(`${e.label} ${e.name} ${e.description ?? ""}`).includes(q)))
       return false;
@@ -308,12 +327,17 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
   };
   const filtered = engines.filter(matchesFilters);
   const hasActiveFilter =
-    quick !== "all" || stateFilter !== "all" || opFilter !== "all" || search.trim() !== "";
+    quick !== "all" || stateFilter !== "all" || opFilter !== "all" || !!exactEngine || search.trim() !== "";
   const resetFilters = () => {
     setQuick("all");
     setStateFilter("all");
     setOpFilter("all");
     setSearch("");
+    if (params.has("moteur") || params.has("rechercher")) {
+      const next = new URLSearchParams(params);
+      next.delete("moteur"); next.delete("rechercher");
+      setParams(next, { replace: true });
+    }
   };
 
 
@@ -358,8 +382,9 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
           <h2 className="font-bold text-slate-900">Accès direct à tous les moteurs</h2>
           <label className="flex items-center gap-2 rounded-lg border border-slate-300 p-2">
             <Search size={16} className="shrink-0 text-slate-500"/>
-            <input aria-label="Recherche directe par nom ou identifiant" className="min-w-0 w-full outline-none text-sm" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nom ou identifiant du moteur…" />
+            <input aria-label="Recherche directe par nom ou identifiant" className="min-w-0 w-full outline-none text-sm" value={search} onChange={e=>editSearch(e.target.value)} placeholder="Nom ou identifiant du moteur…" />
           </label>
+          {exactEngine && <p className="break-all text-xs text-slate-600" role="status">Identifiant exact : <strong>{exactEngine}</strong>. Modifiez la recherche pour explorer les autres moteurs.</p>}
           <div className="flex flex-wrap gap-2 items-center">
             <button type="button" aria-pressed={quick==="inactive"} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900" onClick={()=>{resetFilters();setQuick("inactive");}}>Non actifs{disponible ? ` (${engines.length-activeCount})` : ""}</button>
             <a href="#liste-registre" className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">Voir les résultats ↓</a>
@@ -368,7 +393,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
           <p className="text-xs text-slate-600">{inventaire.isSuccess ? `${inventaire.data.total} déclarés. ` : "Inventaire non vérifié. "}{disponible ? `${engines.length} observés. ` : "Registre non vérifié. "}L’état métier se vérifie sur preuve, pas uniquement sur la santé du moteur.</p>
           {nonObserves.length > 0 && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
             <strong>{nonObserves.length} déclarés mais non observés — état non vérifié.</strong>
-            <ul>{nonObserves.filter(m => (m.label+" "+m.moteur).toLowerCase().includes(search.trim().toLowerCase())).map(m => <li key={m.moteur}>{m.label} · {m.moteur}</li>)}</ul>
+            <ul>{nonObserves.filter(m => exactEngine ? m.moteur === exactEngine : (m.label+" "+m.moteur).toLowerCase().includes(search.trim().toLowerCase())).map(m => <li key={m.moteur}>{m.label} · {m.moteur}</li>)}</ul>
           </div>}
           {list.isError && <p role="alert" className="text-xs text-amber-800">Registre indisponible : aucun état courant confirmé. <button className="font-bold underline" onClick={()=>list.refetch()}>Réessayer</button></p>}
         </div>
@@ -571,7 +596,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               value={search}
-              onChange={(ev) => setSearch(ev.target.value)}
+              onChange={(ev) => editSearch(ev.target.value)}
               placeholder="Rechercher un moteur…"
               className="w-56 max-w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-700 outline-none focus:border-slate-400"
             />

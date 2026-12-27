@@ -8,6 +8,7 @@
  * et complètent les tables `identity_*` livrées en Sprint 1.
  */
 import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { db } from "../db.js";
 import { users, sessions } from "../schema.js";
 import { comparePassword, signToken } from "../auth.js";
@@ -18,14 +19,12 @@ import {
   identityEmailVerifications,
   identityLoginAttempts,
   identityMfaSecrets,
-  identityPhoneVerifications,
   identitySessions,
 } from "./schema.js";
 import {
   computeTotp,
   generateAiAgentKey,
   generateBackupCodes,
-  generateNumericOtp,
   generateOpaqueToken,
   generateTotpSecret,
   hashToken,
@@ -106,69 +105,31 @@ export async function confirmEmailVerification(token: string) {
 // 2. VÉRIFICATION TÉLÉPHONE (OTP SMS 6 chiffres)
 // ────────────────────────────────────────────────────────────────────────
 
-const PHONE_OTP_TTL_MIN = 10;
-const PHONE_OTP_MAX_ATTEMPTS = 5;
-
-export async function requestPhoneVerification(
-  identityId: number,
-  phone: string,
-  meta: { ip?: string | null } = {},
-) {
-  const code = generateNumericOtp(6);
-  const codeHash = hashToken(code);
-  const expiresAt = new Date(Date.now() + PHONE_OTP_TTL_MIN * 60 * 1000);
-  await db.insert(identityPhoneVerifications).values({
-    identityId,
-    phone,
-    codeHash,
-    expiresAt,
-    requestedIp: meta.ip ?? null,
+/** Aucun transport SMS approuvé n'est relié ici.
+ * Les codes précédemment émis par l'ancien chemin ne peuvent pas être
+ * considérés comme remis au titulaire. Ne jamais produire ni accepter
+ * d'OTP de vérification avant d'avoir un transport réel et vérifié.
+ * Les téléphones déjà vérifiés restent inchangés.
+ */
+export function phoneVerificationUnavailable(): never {
+  throw new TRPCError({
+    code: "SERVICE_UNAVAILABLE",
+    message: "La vérification par SMS est momentanément indisponible. Utilisez les autres moyens de connexion disponibles.",
   });
-  // Envoi SMS — best-effort. Le connecteur SMS est branché par le module
-  // notifications si configuré. Sinon, on log en dev pour permettre le test.
-  console.log(`[identity-os] phone OTP for ${phone}: ${code} (expires ${expiresAt.toISOString()})`);
-  await audit({ identityId, action: "identity.phone_verification.sent", metadata: { phone } });
-  return { ok: true, expiresAt };
 }
 
-export async function confirmPhoneVerification(identityId: number, code: string) {
-  const [row] = await db
-    .select()
-    .from(identityPhoneVerifications)
-    .where(
-      and(
-        eq(identityPhoneVerifications.identityId, identityId),
-        isNull(identityPhoneVerifications.verifiedAt),
-        gt(identityPhoneVerifications.expiresAt, new Date()),
-      ),
-    )
-    .orderBy(desc(identityPhoneVerifications.createdAt))
-    .limit(1);
-  if (!row) return { ok: false, reason: "no_pending_or_expired" as const };
-  if (row.attempts >= PHONE_OTP_MAX_ATTEMPTS) {
-    return { ok: false, reason: "too_many_attempts" as const };
-  }
-  await db
-    .update(identityPhoneVerifications)
-    .set({ attempts: row.attempts + 1 })
-    .where(eq(identityPhoneVerifications.id, row.id));
-  if (row.codeHash !== hashToken(code)) {
-    return { ok: false, reason: "wrong_code" as const };
-  }
-  await db
-    .update(identityPhoneVerifications)
-    .set({ verifiedAt: new Date() })
-    .where(eq(identityPhoneVerifications.id, row.id));
-  await db
-    .update(identities)
-    .set({ phoneVerified: true, updatedAt: new Date() })
-    .where(eq(identities.id, identityId));
-  const [ident] = await db.select().from(identities).where(eq(identities.id, identityId)).limit(1);
-  if (ident?.legacyUserId) {
-    await db.update(users).set({ phoneVerified: true }).where(eq(users.id, ident.legacyUserId));
-  }
-  await audit({ identityId, action: "identity.phone_verified", metadata: { phone: row.phone } });
-  return { ok: true as const };
+// Signatures préservées pour les appelants ; aucune écriture ni journal
+// sensible tant que le transport n'est pas branché et validé.
+export async function requestPhoneVerification(
+  _identityId: number,
+  _phone: string,
+  _meta: { ip?: string | null } = {},
+): Promise<never> {
+  return phoneVerificationUnavailable();
+}
+
+export async function confirmPhoneVerification(_identityId: number, _code: string): Promise<never> {
+  return phoneVerificationUnavailable();
 }
 
 // ────────────────────────────────────────────────────────────────────────

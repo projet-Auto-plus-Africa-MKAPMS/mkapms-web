@@ -68,6 +68,13 @@ export const engineRegistryRouter = router({
     return listEngines();
   }),
 
+  // Fiches de préparation internes : lecture seule strictement PDG.
+  businessCapabilities: pdgProcedure.query(async () => {
+    const { collectRouterSurface } = await import("../activation-audit/inventory.js");
+    const { capabilityProjection } = await import("./business-capabilities.js");
+    return capabilityProjection(await collectRouterSurface());
+  }),
+
   stats: directionProcedure.query(async () => {
     return getStats();
   }),

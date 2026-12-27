@@ -62,8 +62,8 @@ identity.me                                      → identité courante + contex
 ```
 identity.email.sendVerification()                → envoie lien email
 identity.email.verify({ token })                 → confirme + sync users.emailVerified
-identity.phone.sendVerification({ phone })       → envoie OTP 6 chiffres
-identity.phone.verify({ code })                  → confirme + sync users.phoneVerified
+identity.phone.sendVerification({ phone })       → indisponible tant qu'un transport SMS approuvé n'est pas raccordé
+identity.phone.verify({ code })                  → indisponible ; les codes historiques non fiables sont refusés, les statuts déjà vérifiés préservés
 ```
 
 **Récupération de compte** (2)

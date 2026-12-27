@@ -55,7 +55,6 @@ import {
   changePassword as changePasswordSvc,
   confirmEmailVerification,
   confirmPasswordReset,
-  confirmPhoneVerification,
   createAiAgent,
   isLockedOut,
   listAiAgents,
@@ -71,7 +70,7 @@ import {
   reissueToken,
   requestEmailVerification,
   requestPasswordReset,
-  requestPhoneVerification,
+  phoneVerificationUnavailable,
   revokeAiAgent,
 } from "./complete.js";
 import { DEFAULT_ROLES_BY_TYPE, type IdentityRole, type IdentityType } from "./contract.js";
@@ -473,20 +472,12 @@ export const identityRouter = router({
   phone: router({
     sendVerification: protectedProcedure
       .input(z.object({ phone: z.string().min(5).max(32) }))
-      .mutation(async ({ ctx, input }) => {
-        const identity = await resolveIdentityForUser(ctx.user.uid);
-        if (!identity) throw new TRPCError({ code: "UNAUTHORIZED" });
-        return requestPhoneVerification(identity.id, input.phone, { ip: clientMeta(ctx.req).ipAddress });
-      }),
+      // Ne pas créer de dossier d'identité ni de code avant un transport approuvé.
+      .mutation(() => phoneVerificationUnavailable()),
     verify: protectedProcedure
       .input(z.object({ code: z.string().length(6) }))
-      .mutation(async ({ ctx, input }) => {
-        const identity = await resolveIdentityForUser(ctx.user.uid);
-        if (!identity) throw new TRPCError({ code: "UNAUTHORIZED" });
-        const r = await confirmPhoneVerification(identity.id, input.code);
-        if (!r.ok) throw new TRPCError({ code: "BAD_REQUEST", message: r.reason });
-        return { ok: true };
-      }),
+      // Les anciens codes de l'implémentation sans transport ne sont pas fiables.
+      .mutation(() => phoneVerificationUnavailable()),
   }),
 
   // ────────────────────────────────────────────────────────────────────

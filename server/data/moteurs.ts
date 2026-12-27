@@ -6401,7 +6401,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "meta"
     ],
-    "fichiersServeur": 41,
+    "fichiersServeur": 42,
     "dependancesDeclarees": [
       "ai_learning",
       "audit",
@@ -6640,8 +6640,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 16,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 89,
-        "mots": 635
+        "textes": 91,
+        "mots": 647
       },
       {
         "fichier": "client/src/pages/GlobalCountryEngine.tsx",
@@ -7104,8 +7104,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 621,
-    "mots": 3193,
+    "textes": 623,
+    "mots": 3205,
     "battement": "contrat",
     "manques": [
       {
@@ -22837,11 +22837,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/smart-engine"
         ],
-        "cliquables": 81,
+        "cliquables": 82,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 341,
-        "mots": 1699
+        "textes": 354,
+        "mots": 1780
       }
     ],
     "ecransHotes": [
@@ -23017,8 +23017,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 416,
-    "mots": 2023,
+    "textes": 429,
+    "mots": 2104,
     "battement": "contrat",
     "manques": [
       {

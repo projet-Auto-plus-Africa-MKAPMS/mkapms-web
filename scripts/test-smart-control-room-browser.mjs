@@ -6,18 +6,22 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const dashboard={alerts:{openAlerts:4,criticalAlerts:2,totalAlerts:19},health:{ok:7,broken:0,slow:1,total:8},searches:{total:22,withoutResults:5},activity:{total:13,needsValidation:3},pulse:{pageVisits:31,uniqueUsers:10,searches:11,annonceViews:6,deposits:1,modifications:0},activeUsers:2};
 // Synthetic registry fixture. Counts mirror the reported scenario, not production data.
 const names=["document_engine","logistics_engine","order_engine","parts_engine","payout_engine","supplier_engine","vehicle_engine","investment"];
-const observed=[...Array.from({length:91},(_,i)=>({key:"fixture_"+i,name:"Moteur test "+i,state:"active"})),...names.map(key=>({key,name:key==="investment"?"Investissement":key,state:"staging"}))].map(e=>({...e,status:e.state==="active"?"actif":"prévu",health:"ok",version:"1",description:"Description fixture",dependencies:[],metrics:[]}));
+const observed=[...Array.from({length:91},(_,i)=>({key:i===0?"document":"fixture_"+i,name:i===0?"Document OS":"Moteur test "+i,state:"active"})),...names.map(key=>({key,name:key==="investment"?"Investissement":key==="document_engine"?"Document Engine":key,state:"staging"}))].map(e=>({...e,status:e.state==="active"?"actif":"prévu",health:"ok",version:"1",description:"Description fixture",dependencies:[],metrics:[]}));
+const capabilityCards=names.map((engine,i)=>({engine,namespaces:["fixture"],scope:"Périmètre fixture",testFile:"fixture.test.ts",prerequisite:"Validation Direction fixture",surfaces:[{namespace:"fixture",mounted:true}],productionProof:"non_verifiee",automaticPromotion:"validation_metier_requise",...(i===2?{ci:{run:1,job:2,commit:"fixture",scope:"Test historique fixture sans paiement réel"}}:{})}));
+const registryRows=observed.map(e=>({name:e.key,label:e.name,category:"fixture",state:e.state,health:e.health,version:e.version,description:e.description,dependencies:[],lastHeartbeat:null}));
 const declared={total:100,moteurs:[...observed.map(e=>({moteur:e.key,label:e.name})),{moteur:"declared_only",label:"Moteur déclaré seulement"}]};
 const rapport={autonomie:"proposition",autonomieMotif:"Fixture preuves disponibles",total:2,parEtat:{active:1,partielle:1},generationCode:{detail:"Fixture code non vérifié"},capacites:[{code:"obs",ordre:1,label:"Observation technique",etat:"active",etatLabel:"Attestée",lignes:9,attendu:"Traces de contrôle",motif:"Preuve fixture",manquant:[],autonomie:"observation"},{code:"pro",ordre:2,label:"Proposition",etat:"partielle",etatLabel:"Partielle",lignes:0,attendu:"Traces de proposition",motif:"Incomplet",manquant:["Validation requise"],autonomie:"proposition"}]};
 for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  async function setup(role){
-  const ctx=await browser.newContext({viewport,locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),calls=[];let fail=false,auditFail=false;
+  const ctx=await browser.newContext({viewport,locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),calls=[],batches=[];let fail=false,auditFail=false,registryFail=false,diagnosticHold=null;
   await page.addInitScript(role=>{if(role)localStorage.setItem("mkapms_token","fixture-smart");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));},role);
   await page.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
   await page.route("**/api/trpc/**",async route=>{
    const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+   batches.push(names);
+   if(diagnosticHold && names.includes("engineRegistry.diagnose")){diagnosticHold.seen=true;await diagnosticHold.promise;}
    const result=names.map((proc,i)=>{
     const input=inputs[i]?.json??inputs.json??{};calls.push([proc,input,route.request().method()]);let json;
     if(proc==="auth.me")json=role?{id:21,role,name:"Direction fixture",email:"fixture@example.invalid",accountType:"professionnel",country:"FR"}:null;
@@ -26,6 +30,13 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
     else if(proc==="smartEngine.dashboard"&&!fail)json=dashboard;
     else if(proc==="smartEngine.enginesOverview")json=observed;
     else if(proc==="engineRegistry.inventaire")json=declared;
+    else if(proc==="engineRegistry.list"){if(registryFail)return {error:{json:{message:"Fixture registre indisponible",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:proc}}}};json=registryRows;}
+    else if(proc==="engineRegistry.overview")json={moteurs:[],parEtat:{},dependancesEnDefaut:[]};
+    else if(proc==="engineRegistry.dependencyGraph")json={nodes:[],cycles:[],missing:[]};
+    else if(proc==="engineRegistry.anomalies")json={anomalies:[],parSeverite:{}};
+    else if(proc==="centralEngines.supervision")json={registry:{totalEngines:99,activeEngines:91},anomalies:[],platformHealth:{overall:"fixture"},alerts:{total:0}};
+    else if(proc==="centralEngines.intelligence")json={pendingDecisions:0,recommendations:[]};
+    else if(proc==="engineRegistry.businessCapabilities") { if(role!=="super_admin") return {error:{json:{message:"Fixture PDG required",code:-32003,data:{code:"FORBIDDEN",httpStatus:403,path:proc}}}}; json=capabilityCards; }
     else if(proc==="engineRegistry.memorySummary")json=[];
     else if(proc==="smartEngine.alertLevelStats")json={critical:2,important:1,warning:1,info:0};
     else if(proc==="smartEngine.alerts")json=[];
@@ -42,10 +53,10 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    });
    await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
   });
-  return {ctx,page,calls,setFail:()=>fail=true,setAuditFail:()=>auditFail=true};
+  return {ctx,page,calls,batches,setFail:()=>fail=true,setAuditFail:()=>auditFail=true,setRegistryFail:value=>registryFail=value,holdRegistryDiagnostics:()=>{let resume;const promise=new Promise(resolve=>resume=resolve);const gate={seen:false,promise,release:()=>{diagnosticHold=null;resume();}}; diagnosticHold=gate;return gate;}};
  }
  try{
-  const {ctx,page,calls,setFail,setAuditFail}=await setup("super_admin");
+  const {ctx,page,calls,batches,setFail,setAuditFail,setRegistryFail,holdRegistryDiagnostics}=await setup("super_admin");
   const noOverflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"document horizontal overflow");
   await page.goto(base+"/superadmin/smart-engine",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).waitFor({timeout:60000});
@@ -82,10 +93,53 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.getByText("1 moteur(s) déclaré(s) mais non observé(s) — état non vérifié.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Non actifs 8",exact:true}).click();
   assert.equal(await page.getByText("En préparation",{exact:true}).count(),8);
+  const cards=page.getByText("Fiche de capacités · lecture seule",{exact:true});
+  await cards.first().waitFor(); assert.equal(await cards.count(),8);
+  assert(calls.some(([p,,method])=>p==="engineRegistry.businessCapabilities"&&method==="GET"));
+  await cards.nth(2).click();await page.getByText("Test historique fixture sans paiement réel",{exact:false}).waitFor();
+  await page.getByText("Preuve de mise en service métier :",{exact:false}).filter({visible:true}).waitFor();
+  await noOverflow();
   assert.equal(await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).count(),8);
   await page.getByLabel("Rechercher un moteur connecté").fill("investissement");
   assert.equal(await page.getByText("En préparation",{exact:true}).count(),1);
-  assert.equal(await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).getAttribute("href"),"/admin/moteurs?rechercher=investment");
+  assert.equal(await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).getAttribute("href"),"/admin/moteurs?moteur=investment");
+  await page.getByLabel("Rechercher un moteur connecté").fill("document_engine");
+  const diagnosticGate=holdRegistryDiagnostics();
+  try{
+   await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).click();
+   await page.waitForURL(/moteur=document_engine/);
+   await page.getByRole("heading",{name:"Document Engine",exact:true}).waitFor({timeout:15000});
+   assert.equal(await page.getByRole("heading",{name:"Document OS",exact:true}).count(),0);
+   await page.getByText("1 / 99 moteur(s)",{exact:true}).waitFor({timeout:15000});
+   await page.getByText(/100 déclarés\. 99 observés\./).waitFor({timeout:15000});
+   assert(diagnosticGate.seen,"noncritical diagnostic is intentionally still pending");
+   for(const name of ["engineRegistry.list","engineRegistry.inventaire","engineRegistry.stats"])assert(batches.some(batch=>batch.length===1&&batch[0]===name),name+" is independently transported");
+   await noOverflow();
+  }finally{diagnosticGate.release();}
+  setRegistryFail(true);
+  await page.goto(base+"/admin/moteurs?moteur=document_engine");
+  await page.getByText("Registre indisponible : aucun état courant confirmé.",{exact:false}).waitFor({timeout:15000});
+  await page.getByText(/Registre non vérifié\./).waitFor();
+  setRegistryFail(false);
+  await page.getByRole("alert").filter({hasText:"Registre indisponible"}).getByRole("button",{name:"Réessayer",exact:true}).click();
+  await page.getByText("1 / 99 moteur(s)",{exact:true}).waitFor();
+  await page.goto(base+"/admin/moteurs?moteur=document");
+  await page.getByRole("heading",{name:"Document OS",exact:true}).waitFor();
+  assert.equal(await page.getByRole("heading",{name:"Document Engine",exact:true}).count(),0);
+  await page.getByText("1 / 99 moteur(s)",{exact:true}).waitFor();
+  await page.getByRole("textbox",{name:"Recherche directe par nom ou identifiant"}).fill("documen");
+  await page.getByRole("textbox",{name:"Recherche directe par nom ou identifiant"}).fill("document");
+  await page.getByRole("heading",{name:"Document Engine",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Document OS",exact:true}).waitFor();
+  await page.getByText("2 / 99 moteur(s)",{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("moteur"),null);
+  await page.goto(base+"/admin/moteurs?rechercher=document");
+  await page.getByText("2 / 99 moteur(s)",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Réinitialiser",exact:true}).click();
+  await page.getByText("99 / 99 moteur(s)",{exact:true}).waitFor();
+  await page.goto(base+"/superadmin/smart-engine?tab=moteurs");
+  await page.getByRole("button",{name:"Non actifs 8",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Non actifs 8",exact:true}).click();
   await page.getByLabel("Rechercher un moteur connecté").fill("absent");
   await page.getByText("Aucun moteur observé ne correspond à ce filtre.").waitFor();
   await noOverflow();
@@ -131,10 +185,15 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    assert.equal(await admin.page.locator(".smart-control-header-links").getByRole("link",{name:/AL-HUDHUD/}).count(),0);
    await n.getByRole("button",{name:"Alertes",exact:true}).click();
    assert(await admin.page.getByRole("button",{name:"Analyser maintenant"}).isDisabled());
+   await n.getByRole("button",{name:"Moteurs connectés",exact:true}).click();
+   await admin.page.getByRole("button",{name:"Non actifs 8",exact:true}).waitFor();
+   await admin.page.getByRole("button",{name:"Non actifs 8",exact:true}).click();
+   assert.equal(await admin.page.getByText("Fiche de capacités · lecture seule",{exact:true}).count(),0);
+   assert(!admin.calls.some(([p])=>p==="engineRegistry.businessCapabilities"));
    await admin.ctx.close();
    const guest=await setup(null);await guest.page.goto(base+"/superadmin/smart-engine");await guest.page.getByRole("heading",{name:"Espace professionnel"}).waitFor();
    assert(!guest.calls.some(([p])=>p.startsWith("smartAudit.")||p==="smartEngine.dashboard"));
-   await guest.page.goto(base+"/admin/moteurs?rechercher=investment"); await guest.page.waitForURL(url=>url.pathname==="/");
+   await guest.page.goto(base+"/admin/moteurs?moteur=investment"); await guest.page.waitForURL(url=>url.pathname==="/");
    assert(!guest.calls.some(([p])=>p.startsWith("engineRegistry.")));
    await guest.ctx.close();
   }

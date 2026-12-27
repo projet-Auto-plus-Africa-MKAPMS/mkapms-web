@@ -170,6 +170,7 @@ export async function reconcileEngineStatesFromEvidence(options?: {
     refuses: [],
   };
 
+  const { autoActivationHoldReason } = await import("./business-capabilities.js");
   const { latestActivationAudit, runActivationAudit } = await import(
     "../activation-audit/service.js"
   );
@@ -186,6 +187,13 @@ export async function reconcileEngineStatesFromEvidence(options?: {
       const engine = await getEngine(item.domain);
       if (!engine) continue;
       if (engine.state !== "disabled" && engine.state !== "staging") continue;
+
+      // Même un audit antérieur "opérationnel" ne prouve pas une première mise en service métier.
+      const hold = autoActivationHoldReason(item.domain, engine.state);
+      if (hold) {
+        report.refuses.push({ moteur: item.domain, etat: engine.state, manque: hold });
+        continue;
+      }
 
       if (item.etat !== "operationnelle") {
         report.refuses.push({

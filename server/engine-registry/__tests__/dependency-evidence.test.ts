@@ -4,6 +4,7 @@ import { resolveDependencies } from '../service.js';
 import { evaluate } from '../readiness.js';
 import { ENGINE_CATALOG } from '../catalog.js';
 import { MOTEURS } from '../../data/moteurs.js';
+import { BUSINESS_CAPABILITIES, autoActivationHoldReason, capabilityProjection } from '../business-capabilities.js';
 import { buildItem } from '../../activation-audit/service.js';
 import type { Inventory } from '../../activation-audit/inventory.js';
 import { engineRegistry } from '../schema.js';
@@ -45,3 +46,43 @@ const verdict = buildItem(payment, partial);
 assert.equal(verdict.connecte, false, 'one router cannot prove the whole payment motor');
 assert.ok(verdict.manquant.some(x=>x.includes('wallet')));
 console.log(`PASS: dependencies of ${MOTEURS.length} motors, partial providers, staging evidence, incomplete router and table coverage.`);
+
+const eight = ['document_engine','logistics_engine','order_engine','parts_engine','payout_engine','supplier_engine','vehicle_engine','investment'];
+assert.deepEqual(BUSINESS_CAPABILITIES.map(c=>c.engine).sort(), eight.sort());
+for (const card of BUSINESS_CAPABILITIES) {
+  // Une fixture générique (procédures + ligne + test vert) est insuffisante,
+  // même lorsque tous les autres critères historiques sont réunis.
+  const motor = {...engine,name:card.engine,state:'staging'};
+  const mock: Inventory = {...inv,engines:[motor],routers:card.namespaces.map(namespace=>({namespace,queries:1,mutations:1})),usage:new Map([[card.engine,{engine:card.engine,rows:100,tablesPresentes:1,tablesAbsentes:[]}]]),tests:new Map([[card.engine.replace(/_/g,''),{domain:card.engine,scenarios:1,passed:1,total:1,allSuccess:true,lastAt:new Date().toISOString()}]])};
+  const opinion = buildItem(motor,mock);
+  assert.notEqual(opinion.etat,'operationnelle',card.engine);
+  assert.equal(opinion.active,false,card.engine);
+  assert.ok(opinion.manquant.some(m=>m.includes('Validation métier spécifique requise')),card.engine);
+  assert.ok(autoActivationHoldReason(card.engine,'staging'));
+  assert.ok(autoActivationHoldReason(card.engine,'disabled'));
+  assert.equal(autoActivationHoldReason(card.engine,'active'),null);
+}
+assert.equal(autoActivationHoldReason('media_authenticity','staging'),null);
+const projection=capabilityProjection([{namespace:'documentEngine',queries:1,mutations:0}]);
+assert.equal(projection.length,8);
+assert.ok(projection.every(c=>c.productionProof==='non_verifiee'));
+assert.equal(projection.find(c=>c.engine==='document_engine')?.surfaces[0].mounted,true);
+assert.equal(projection.find(c=>c.engine==='supplier_engine')?.surfaces.every(s=>!s.mounted),true);
+assert.equal(projection.filter(c=>c.ci).length,2);
+console.log('PASS: eight business gates, unchanged other active engines, separate historical CI and production proof.');
+
+// Exercise the real tRPC middleware and router surfaces (no HTTP or DB call).
+const { engineRegistryRouter } = await import('../router.js');
+const caller = (role: string | null) => engineRegistryRouter.createCaller({
+  req: { ip: 'fixture-ip' } as never, res: {} as never,
+  user: role ? { uid: 77, role, email: 'fixture@example.invalid' } : null,
+});
+for (const role of [null, 'user', 'pro', 'employee', 'admin']) {
+  await assert.rejects(() => caller(role).businessCapabilities(), (error: unknown) =>
+    (error as { code?: string }).code === 'FORBIDDEN');
+}
+const actualCards = await caller('super_admin').businessCapabilities();
+assert.deepEqual(actualCards.map(card => card.engine).sort(), [...eight].sort());
+assert.ok(actualCards.every(card => card.productionProof === 'non_verifiee' && card.automaticPromotion === 'validation_metier_requise'));
+assert.ok(actualCards.every(card => card.surfaces.every(surface => surface.mounted)));
+console.log('PASS: real tRPC PDG-only capabilities and mounted router surfaces (no production access).');

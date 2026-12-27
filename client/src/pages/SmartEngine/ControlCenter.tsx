@@ -2073,6 +2073,8 @@ function EngineMemory({ engineKey }: { engineKey: string }) {
 }
 
 function MoteursTab() {
+  const isPdg = useAuth().user?.role === "super_admin";
+  const capabilities = trpc.engineRegistry.businessCapabilities.useQuery(undefined, { enabled: isPdg });
   const engines = trpc.smartEngine.enginesOverview.useQuery();
   const memorySummary = trpc.engineRegistry.memorySummary.useQuery();
   const [openMemory, setOpenMemory] = useState<string | null>(null);
@@ -2129,10 +2131,11 @@ function MoteursTab() {
         {inventaire.isSuccess && !inventaire.isError ? `${inventaire.data.total} moteurs déclarés dans l’inventaire. ` : "Inventaire non vérifié. "}
         État et santé sont distincts : une santé OK ne confirme pas une mise en service métier.
       </p>
+      {isPdg && capabilities.isError && <p role="alert" className="text-xs text-amber-800">Fiches de capacités indisponibles. <button onClick={() => capabilities.refetch()} className="font-bold underline">Réessayer les fiches</button></p>}
       {engines.isError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Le registre n’a pas répondu. Les états ne sont pas vérifiés. <button onClick={() => engines.refetch()} className="font-bold underline">Réessayer</button></p>}
       {nonObserves.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
         <p className="font-bold">{nonObserves.length} moteur(s) déclaré(s) mais non observé(s) — état non vérifié.</p>
-        <ul>{nonObserves.filter(m => correspond(m.label + " " + m.moteur)).map(m => <li key={m.moteur}><Link className="underline" to={`/admin/moteurs?rechercher=${encodeURIComponent(m.moteur)}`}>{m.label} · {m.moteur}</Link></li>)}</ul>
+        <ul>{nonObserves.filter(m => correspond(m.label + " " + m.moteur)).map(m => <li key={m.moteur}><Link className="underline" to={`/admin/moteurs?moteur=${encodeURIComponent(m.moteur)}`}>{m.label} · {m.moteur}</Link></li>)}</ul>
       </div>}
       {disponibles && (
         <div className="flex flex-wrap gap-2">
@@ -2245,6 +2248,19 @@ function MoteursTab() {
                   </div>
                 </div>
                 {e.description && <p className="mt-1 text-[11px] text-[#6B7280]">{e.description}</p>}
+                {isPdg && capabilities.data?.filter(card => card.engine === e.key).map(card => (
+                  <details key={card.engine} className="mt-3 min-w-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-slate-800">
+                    <summary className="min-h-11 cursor-pointer break-words py-2 font-bold text-amber-900">Fiche de capacités · lecture seule</summary>
+                    <div className="mt-2 space-y-2 break-words">
+                      <p><b>Périmètre du code :</b> {card.scope}</p>
+                      <p><b>Connexions tRPC observées :</b> {card.surfaces.map(surface => surface.namespace + (surface.mounted ? " (monté)" : " (non observé)")).join(", ")}</p>
+                      {card.ci ? <p><b>Sous-capacité testée en CI historique :</b> {card.ci.scope} <span>Exécution {card.ci.run}, commit {card.ci.commit.slice(0,7)}.</span></p> : <p><b>Tests présents dans le dépôt :</b> exécution de ce périmètre non attestée par cette fiche.</p>}
+                      <p><b>Preuve de mise en service métier :</b> non vérifiée par cette fiche.</p>
+                      <p><b>Prérequis :</b> {card.prerequisite}</p>
+                      <p>La supervision et les tests ne déclenchent pas une activation automatique de ce moteur. La décision métier reste réservée au PDG.</p>
+                    </div>
+                  </details>
+                ))}
                 {e.dependencies?.length > 0 && (
                   <p className="mt-1 text-[10px] text-[#9CA3AF]">
                     Connecté à : {e.dependencies.join(", ")}
@@ -2271,7 +2287,7 @@ function MoteursTab() {
                   </Link>
                 )}
 
-                <Link to={`/admin/moteurs?rechercher=${encodeURIComponent(e.key)}`} className="mt-2 block text-[11px] font-semibold text-blue-700 underline">Fiche dans le registre →</Link>
+                <Link to={`/admin/moteurs?moteur=${encodeURIComponent(e.key)}`} className="mt-2 block text-[11px] font-semibold text-blue-700 underline">Fiche dans le registre →</Link>
                 {/* Mémoire du moteur (point 40) */}
                 <button
                   type="button"
