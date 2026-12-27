@@ -33,24 +33,20 @@ PROFILES = {
     "tablet7": (1080, 1920, 315),
     "tablet10": (1440, 2560, 294),
 }
-VERSION = 10709
-# The exact 10709 MAIN manifest exposes HTTPS App Links and TrustedPublicAppLink
+VERSION = 10710
+# The exact 10710 MAIN manifest exposes HTTPS App Links and TrustedPublicAppLink
 # allows these paths. Dedicated variants must never be redirected this way.
-MAIN_PUBLIC_PATHS = ("/", "/acheter", "/louer", "/pieces", "/devis")
+MAIN_PUBLIC_PATHS = ("/", "/acheter", "/louer", "/pieces")
 PLAY_APK_SHA = {
-    "com.mkapms.app": "024ede327d588b7fb72f1aaf4c87e132763f8efc6cafd74323fba0e97c193e1c",
-    "com.mkapms.pro": "e365ca215324f985ce00e03531727ee47834e8a885934e07ec5834b33bc18169",
-    "com.mkapms.intelligence": "2a2763f6fdac611724340a48c5efd5e4aeb9e83c81bc744a1c049a052d136f5e",
-    "com.mkapms.command": "2397ba3bd8bd14a865ecc0ad201964f0f7eb7455c2877a1bdda4a3b9b8276ea1",
-    "com.mkapms.investor": "16a43caf93a5b9c5fae650558fa7dd62e2c8f54152d80cc664e8f939bfd5a2e0",
+    "com.mkapms.app": "577a154dcdb1441d3b9500d71bb417df5b655f08dc3030a3515b98d1e2789e7d",
 }
-# Exact verified signed Android App Bundle artifacts from run 51935917733.
+# Exact verified signed Android App Bundle artifacts from run 52079082992.
 AAB_SHA = {
-    "com.mkapms.app": "db1da4e74db211b53c406e1b83f190a9141dbe4157b658d8bb9feebf7e2c63d9",
-    "com.mkapms.command": "5bf2aed3ba9b83aa654878933ce709a0f6cba115053da6c18d7614a638083472",
-    "com.mkapms.intelligence": "8eb8b7521117bce32b25eb11214581675f26f7eb0ad5d0ba5bc69a716f065af0",
-    "com.mkapms.investor": "3c473d13b8f68542d1688910fbc2d63d4a448024e2e70825d2c8f29b11871860",
-    "com.mkapms.pro": "61dc19f5314bc330ab3795d5b8666e1830e2495de81b501c217dd4238b4db420",
+    "com.mkapms.app": "dc6154754fbc7381d3c131f96b350c79c35d7f758160b9a95717497b237ba718",
+    "com.mkapms.pro": "5b0f8585ba44518e1f21aef9691d65df09c1db413739f08fb6c1140eca67b11a",
+    "com.mkapms.intelligence": "4d6edc0fece4bae53426cd6b7769ce79f0b2297c42a3c6c73f5c7eab980eda08",
+    "com.mkapms.investor": "6f5de27e65768701104798ff6e41f0ff9385f1439dab279eb5f59e9986da347a",
+    "com.mkapms.command": "0645d0db5ac7ee165e048a052acefcd1f474c95cbe4061bf4e3bdde2a793e1bd"
 }
 
 def norm(text):
@@ -71,7 +67,7 @@ def verify_apk_badging(badging, package):
     Build Tools 36.0.0 (AAPT2 2.20) emits minSdkVersion, while AAPT2 2.19
     emits sdkVersion. Reject absent, inconsistent or unexpected values.
     """
-    if not re.search(rf"(?m)^package: name='{re.escape(package)}' versionCode='{VERSION}' versionName='1\.7\.9'(?:\s|$)", badging):
+    if not re.search(rf"(?m)^package: name='{re.escape(package)}' versionCode='{VERSION}' versionName='1\.7\.10'(?:\s|$)", badging):
         raise RuntimeError("APK identity/version mismatch")
     minimum = re.findall(r"(?m)^\s*(?:minSdkVersion|sdkVersion)\s*:\s*'([^']+)'[ \t]*$", badging)
     target = re.findall(r"(?m)^\s*targetSdkVersion\s*:\s*'([^']+)'[ \t]*$", badging)
@@ -147,6 +143,7 @@ class Device:
         self.metadata = {}
         self.pkg = None
         self.shots = []
+        self.route = None
         self.failure = []
         self.log = []
     def adb(self, *args, timeout=30, binary=False):
@@ -189,6 +186,7 @@ class Device:
         err = None
         for _ in range(retries):
             try:
+                self.shell("rm", "-f", "/sdcard/mka-capture.xml", timeout=5)
                 self.shell("uiautomator", "dump", "--compressed", "/sdcard/mka-capture.xml", timeout=18)
                 data = self.adb("exec-out", "cat", "/sdcard/mka-capture.xml", timeout=8, binary=True)
                 root = ET.fromstring(data)
@@ -272,6 +270,7 @@ class Device:
         time.sleep(2)
         if not self.foreground():
             raise RuntimeError("App Link left the expected native package")
+        self.route = path
     def reopen_pro_entry(self):
         # Fresh process only, not a cleared profile; no account or private data.
         if self.pkg != APPS["pro"]:
@@ -283,9 +282,9 @@ class Device:
     def install(self, variant, apk):
         self.pkg = APPS[variant]
         apk_sha = sha(apk.read_bytes())
-        if self.source == "official-10709-play-signed" and apk_sha != PLAY_APK_SHA[self.pkg]:
+        if self.source == "official-10710-play-signed" and apk_sha != PLAY_APK_SHA.get(self.pkg):
             raise RuntimeError("Not the exact verified Google Play-signed APK")
-        if self.source == "verified-10709-aab-qa-resigned":
+        if self.source == "verified-10710-aab-qa-resigned":
             if self.aabs is None or sha((self.aabs/f"{self.pkg}.aab").read_bytes()) != AAB_SHA[self.pkg]:
                 raise RuntimeError("Exact source AAB verification failed")
         badging = cmd(self.aapt2, "dump", "badging", str(apk), timeout=30)
@@ -306,7 +305,9 @@ class Device:
         self.metadata["source_aab_sha256"] = AAB_SHA[self.pkg]
         self.metadata["package_id"] = self.pkg
         self.metadata["version_code"] = VERSION
-        self.metadata["version_name"] = "1.7.9"
+        self.metadata["version_name"] = "1.7.10"
+        self.metadata["web_origin"] = "https://www.mkapms.fr"
+        self.route = {"grandpublic":"/","pro":"/espace-pro","intelligence":"/intelligence","investor":"/investissement","command":"/admin"}[variant]
     def shot(self, directory, slug, markers, candidate=True, visual_qa=False):
         if len(self.shots) >= 8:
             raise RuntimeError("Play maximum eight screenshots")
@@ -342,6 +343,8 @@ class Device:
             "sha256": digest, "raw_native_png_sha256": sha(raw),
             "listing_candidate": bool(candidate and marker is not None),
             "capture": "adb exec-out screencap -p",
+            "expected_route": self.route,
+            "captured_at_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
         }
         if manual_reason:
             data["manual_visual_review_required"] = True
@@ -361,8 +364,6 @@ class Device:
         def menu_page(label, slug, markers, candidate=True):
             self.open_menu(label)
             shot(slug, markers, candidate)
-        garage_text = ["Réseau de réparation", "Réparation & Entretien", "Garages certifiés",
-                       "Devis réparation", "Comparez les garages", "Identifiez votre véhicule"]
         if variant == "grandpublic":
             # Use official Android App Links instead of depending on the
             # animated home page ever becoming idle. First a static page
@@ -374,44 +375,33 @@ class Device:
             self.attempt("pieces", lambda: link_page("/pieces", "pieces", ["Catalogue de pièces"]))
             self.attempt("achat", lambda: link_page("/acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
             self.attempt("location", lambda: link_page("/louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
-            self.attempt("garage", lambda: link_page("/devis", "garage", garage_text))
             self.attempt("accueil", lambda: link_page("/", "accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule", "Recherche intelligente", "Véhicules à vendre"]))
         elif variant == "pro":
-            self.attempt("espace-pro-prive", lambda: shot("espace-pro-prive", ["Connectez-vous pour accéder à votre espace professionnel"], False))
-            def pro_page(label, slug, markers):
-                # Reset only the process between destinations. A video on one
-                # public page must not block menu navigation to every next page.
-                self.reopen_pro_entry()
-                self.open_menu(label)
+            self.route="/b2b"
+            self.attempt("portail-pro", lambda: shot("portail-pro", ["Quel est votre métier", "Portail professionnel"], visual_qa=True))
+            def pro_page(label, slug, markers, route):
+                self.shell("am", "force-stop", self.pkg)
+                self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+                self.wait_markers(["Quel est votre métier", "Portail professionnel"])
+                self.tap(label, scroll=True)
+                self.route=route
                 shot(slug, markers, visual_qa=True)
-            self.attempt("services", lambda: pro_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial", "L’automobile, dans toutes ses dimensions"]))
-            self.attempt("livraison", lambda: pro_page("Livraison", "livraison", ["Livraison et transport de véhicules", "Transport de véhicules", "Transport & Livraison", "Livraison de véhicule"]))
-            self.attempt("demarches", lambda: pro_page("Démarches administratives", "demarches", ["Démarches administratives", "Vos démarches", "Les démarches automobiles"]))
-            self.attempt("pieces", lambda: pro_page("Pièces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("partenaires", lambda: pro_page("Partenaires", "partenaires", ["Rejoindre le réseau", "Votre activité"], "/b2b?metier=partenaires"))
+            self.attempt("transport", lambda: pro_page("Transport & Livraison", "transport", ["Proposez vos trajets", "Transport & livraison"], "/b2b?metier=transport"))
         elif variant == "intelligence":
-            self.attempt("espace-prive", lambda: shot("espace-prive", ["AL-HUDHUD·M garde vos conversations", "Connexion requise"], False))
-            def public():
-                self.tap("Ouvrir l'assistant public, sans connexion")
-                shot("assistant-public", ["Assistant MKA.P-MS", "Votre projet automobile, à chaque étape"])
-            self.attempt("assistant-public", public)
-            def discussion():
-                self.tap("Ouvrir la discussion")
-                shot("discussion-vierge", ["Écrivez votre question ici", "Votre question"])
-            self.attempt("discussion-vierge", discussion)
+            self.attempt("conversation-directe", lambda: shot("conversation-directe", ["Comment puis-je vous aider", "Écrivez votre question ici", "Votre question"]))
             def pro_info():
-                # Return by actual close control; no message is ever sent.
-                self.tap("Réduire la discussion")
-                self.tap("Explorer Travail & activité professionnelle", "Travail & activité professionnelle", "Activité pro")
-                shot("activite-pro", ["Offres IA professionnelles", "Structurez et développez votre activité"])
+                self.tap("Travail & activité professionnelle", "Travail & activité professionnelle · abonnement")
+                shot("activite-pro", ["Offres IA professionnelles", "Connectez-vous pour vérifier votre abonnement IA professionnel"])
             self.attempt("activite-pro", pro_info)
-            if len(self.shots)<2:
-                self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            def offres():
+                self.tap("Offres IA professionnelles", "Offres et abonnements IA", scroll=True)
+                self.route="/ia/abonnements?audience=professionnel"
+                shot("offres-ia", ["Abonnements par profil", "Choisir cette formule"])
+            self.attempt("offres-ia", offres)
         elif variant == "investor":
-            self.attempt("espace-prive", lambda: shot("espace-prive", ["Connectez-vous pour accéder à votre espace Investisseur"], False))
-            def explore():
-                self.tap("Découvrir comment le devenir")
-                shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"])
-            self.attempt("portail-investisseur", explore)
+            self.route="/investisseurs/espace-investisseurs"
+            self.attempt("portail-investisseur", lambda: shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"], visual_qa=True))
             def scroll_to(slug, marker):
                 # Move past the previous screenshot, and require the section
                 # marker in the upper 65% so content is actually showcased.
@@ -431,8 +421,8 @@ class Device:
             self.attempt("univers-investisseur", lambda: scroll_to("univers-investisseur", "Explorez les univers d’activité"))
             self.attempt("parcours-investisseur", lambda: scroll_to("parcours-investisseur", "De la candidature au dossier contractuel"))
         elif variant == "command":
-            self.attempt("acces-reserve", lambda: shot("acces-reserve", ["Accès réservé au back-office"], False))
-            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            self.attempt("acces-reserve", lambda: shot("acces-reserve", ["Espace sécurisé réservé aux comptes autorisés", "MKA.P-MS COMMAND"], False))
+            self.attempt("connexion", lambda: (self.tap("Connexion"), setattr(self,"route","/connexion"), shot("connexion", ["Accédez à votre espace MKA.P-MS"], False)))
             # No real staff/demo credentials and no fabricated dashboards. These
             # two screens are QA proof only; listing-specific evidence remains blocked.
         else:
@@ -483,11 +473,11 @@ def main():
     parser.add_argument("--aapt2", required=True)
     parser.add_argument("--aabs", type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--source", required=True, choices=("verified-10709-aab-qa-resigned", "official-10709-play-signed"))
-    parser.add_argument("--variants", nargs="+", choices=APPS, default=list(APPS),
-                        help="Optional isolated QA subset; no change to default all-app run")
+    parser.add_argument("--source", required=True, choices=("verified-10710-aab-qa-resigned", "official-10710-play-signed"))
+    parser.add_argument("--variants", nargs=1, choices=APPS, required=True,
+                        help="Exactly one app per isolated capture run")
     args=parser.parse_args()
-    if args.source=="verified-10709-aab-qa-resigned" and args.aabs is None:
+    if args.source=="verified-10710-aab-qa-resigned" and args.aabs is None:
         parser.error("--aabs is required to verify the exact original bundle source")
     args.out.mkdir(parents=True, exist_ok=True)
     return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all(list(dict.fromkeys(args.variants))) else 1
