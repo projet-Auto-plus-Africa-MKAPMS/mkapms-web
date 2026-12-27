@@ -381,8 +381,12 @@ export const annoncesRouter = router({
       // Smart Engine — enregistrer la recherche (fire-and-forget)
       logSearch({
         query: input.q,
-        filters: { type: input.type, categorie: input.categorie, categories: input.categories ?? input.categoriesLocation, categorieAnnonce: input.categorieAnnonce, famille: input.famille },
-        pays: input.pays,
+        filters: { type: input.type, categorie: input.categorie, categories: input.categories, categoriesLocation: input.type === "location" ? input.categoriesLocation : undefined, categorieAnnonce: input.categorieAnnonce, famille: input.famille },
+        // Un échec sous texte libre, prix, marque, ville, etc. n'est pas
+        // une preuve de manque de cette catégorie à l'échelle du pays.
+        additionalCriteria: Boolean(input.pays && !/^[A-Z]{2}$/.test(input.pays)) || Object.entries(input).some(([key, value]) => value !== undefined &&
+          !["type", "q", "categorie", "categories", "categoriesLocation", "pays", "limit", "offset"].includes(key)),
+        pays: input.pays && /^[A-Z]{2}$/.test(input.pays) ? input.pays : undefined,
         resultCount: count,
       }, ctx.req, "annonces_list").catch(() => {});
 

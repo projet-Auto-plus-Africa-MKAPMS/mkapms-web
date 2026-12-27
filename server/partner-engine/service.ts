@@ -18,8 +18,8 @@ import { requireOpenCountry } from "../country-os/index.js";
 import { isKnownCountryCode } from "./world-countries.js";
 import { newsletterSubscribers, partners, seoPages } from "../schema.js";
 import {consentedAudience} from "../services/marketing-consent-policy.js";
-import { smartSearchLogs } from "../smart-engine/schema.js";
-import { canonicalMarketSearchSignal, canonicalSearchMarket } from "../smart-engine/services/search-taxonomy.js";
+import { smartSearchMetrics } from "../smart-engine/schema.js";
+import { observedMarketSearchScope, canonicalSearchMarket } from "../smart-engine/services/search-taxonomy.js";
 import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
 import { ingest } from "../visibility-os/index.js";
 import {
@@ -485,8 +485,8 @@ export async function detectOpportunities(periodDays = 30): Promise<DetectResult
 
   const [{ total }] = await db
     .select({ total: count() })
-    .from(smartSearchLogs)
-    .where(and(canonicalMarketSearchSignal(), gte(smartSearchLogs.createdAt, since)));
+    .from(smartSearchMetrics)
+    .where(and(observedMarketSearchScope(), gte(smartSearchMetrics.createdAt, since), or(eq(smartSearchMetrics.intent,"vente"), eq(smartSearchMetrics.intent,"location"))));
 
   if (Number(total) === 0) {
     return {
@@ -506,18 +506,20 @@ export async function detectOpportunities(periodDays = 30): Promise<DetectResult
 
   for (const svc of PARTNER_SERVICES) {
     const intent = svc.code === "vente_vehicule" ? "vente" : svc.code === "location" ? "location" : null;
-    const keywordFilter = or(...svc.keywords.map((k) => ilike(smartSearchLogs.query, `%${k}%`)),
-      intent ? sql<boolean>`${smartSearchLogs.filters}->>'type' = ${intent}` : undefined);
+    // Le catalogue véhicules atteste seulement l'intention vente/location,
+    // pas la demande d'autres métiers. Une recherche compte une fois, même
+    // quand plusieurs catégories sont sélectionnées.
+    if (!intent) continue;
+    const keywordFilter = eq(smartSearchMetrics.intent, intent);
     const zones = await db
       .select({
-        ville: smartSearchLogs.ville,
-        pays: smartSearchLogs.pays,
+        pays: smartSearchMetrics.pays,
         searches: count(),
-        withoutResults: sql<number>`sum(case when ${smartSearchLogs.hasResults} = false then 1 else 0 end)`,
+        withoutResults: sql<number>`sum(case when ${smartSearchMetrics.hasResults} = false then 1 else 0 end)`,
       })
-      .from(smartSearchLogs)
-      .where(and(canonicalMarketSearchSignal(), gte(smartSearchLogs.createdAt, since), keywordFilter))
-      .groupBy(smartSearchLogs.ville, smartSearchLogs.pays)
+      .from(smartSearchMetrics)
+      .where(and(observedMarketSearchScope(), gte(smartSearchMetrics.createdAt, since), keywordFilter))
+      .groupBy(smartSearchMetrics.pays)
       .having(sql`count(*) >= 3`);
 
     for (const z of zones) {

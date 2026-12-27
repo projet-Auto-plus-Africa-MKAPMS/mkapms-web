@@ -62,6 +62,8 @@ aujourd'hui que le premier contributeur et le total des observations : supprimer
 par auteur seul ou anonymiser seulement l'auteur n'efface pas un texte personnel
 et peut détruire une connaissance partagée. Aucune migration historique automatique.
 
+La migration additive crée `smart_search_metrics` sans importer les anciens `smart_search_logs` : aucun ancien JSON ne peut prouver une provenance serveur. Les nouvelles lignes sont structurées sans champ libre, ni identifiant personnel. Une catégorie isolée (sans texte ni filtre supplémentaire) peut étayer un échec ; une recherche combinée reste un résultat global, jamais un échec de la catégorie seule. Le référencement et la veille séparent vente/location ; les opportunités comptent chaque recherche de vente/location observée une seule fois même avec plusieurs catégories. Les données historiques restent en place, hors automatisation.
+
 La provenance serveur `annonces_list` distingue les vrais résultats calculés des
 déclarations client. Seule la première nourrit les propositions automatisées
 de recherche, référencement, veille et opportunités. Le comptage client reste

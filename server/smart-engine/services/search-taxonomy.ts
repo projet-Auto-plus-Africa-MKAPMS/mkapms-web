@@ -3,13 +3,13 @@
  * ne quitte cette frontière vers l'analyse durable ou la mémoire commune.
  * Les identifiants sont ceux effectivement acceptés par le catalogue annonces.
  */
-import { and, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ACHAT_CATEGORIES, type AchatCategory } from "@shared/achat-catalogue.js";
 import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { publicAudiencePath, searchAudienceChoice } from "@shared/analytics-consent.js";
-import { smartKbEntries, smartSearchLogs } from "../schema.js";
+import { smartKbEntries, smartSearchMetrics } from "../schema.js";
 
-export const SEARCH_METRIC_SCHEMA = "taxonomie_anonyme_v2";
+export const SEARCH_METRIC_SCHEMA = "taxonomie_anonyme_v3";
 export type SearchMetricOrigin = "annonces_list" | "client_declared";
 const countries = WORLD_COUNTRIES.map(c => c.code);
 const types = ["vente", "location"] as const;
@@ -29,28 +29,39 @@ function canonicalChoice<T extends string>(value: unknown, values: readonly T[])
   return values.find(v => v === value) ?? null;
 }
 
-export function projectSearchTaxonomy(input: { query?: string; filters?: Record<string, unknown> | null; pays?: string }, origin: SearchMetricOrigin) {
+/** Les contraintes exactes du routeur sont fournies par le serveur, jamais
+ * par le JSON déclaratif. Un q même égal à « suv » cherche dans les textes,
+ * pas dans la catégorie : il reste donc du texte libre non conservé. */
+export function projectSearchTaxonomy(input: { query?: string; filters?: Record<string, unknown> | null; pays?: string; additionalCriteria?: boolean }, origin: SearchMetricOrigin) {
   const filters = input.filters ?? {};
-  const rawCategories = Array.isArray(filters.categories) ? filters.categories.slice(0, ACHAT_CATEGORIES.length) : [];
-  const queryCategory = canonicalSearchCategory(input.query);
-  const categories = [...new Set([queryCategory, canonicalSearchCategory(filters.categorie),
-    ...rawCategories.map(canonicalSearchCategory)].filter((value): value is AchatCategory => value !== null))];
-  const type = canonicalChoice(filters.type, types);
-  const categorieAnnonce = canonicalChoice(filters.categorieAnnonce, sellerTypes);
-  const famille = canonicalChoice(filters.famille, families);
+  const selections: AchatCategory[][] = [];
+  const single = canonicalSearchCategory(filters.categorie);
+  if (single) selections.push([single]);
+  for (const raw of [filters.categories, filters.categoriesLocation]) {
+    if (Array.isArray(raw)) selections.push(raw.slice(0, ACHAT_CATEGORIES.length).map(canonicalSearchCategory).filter((v): v is AchatCategory => v !== null));
+  }
+  // Les clauses SQL de catégorie se combinent par intersection, pas union.
+  const categories = [...new Set(selections[0] ?? [])].filter(category => selections.every(set => set.includes(category)));
+  const intent = canonicalChoice(filters.type, types);
+  const sellerType = canonicalChoice(filters.categorieAnnonce, sellerTypes);
+  const family = canonicalChoice(filters.famille, families);
+  const freeText = typeof input.query === "string" && input.query.length > 0;
+  const market = canonicalSearchMarket(input.pays);
+  const additionalCriteria = Boolean(input.additionalCriteria || sellerType || family || (input.pays && !market));
   return {
-    query: queryCategory ?? (categories.length === 1 ? categories[0] : null),
-    filters: {
-      schema: SEARCH_METRIC_SCHEMA,
-      origin,
-      categories,
-      ...(type ? { type } : {}),
-      ...(categorieAnnonce ? { categorieAnnonce } : {}),
-      ...(famille ? { famille } : {}),
-      ...(typeof input.query === "string" && input.query.trim() && !queryCategory ? { texteLibreNonConserve: true } : {}),
-    },
-    pays: canonicalSearchMarket(input.pays),
+    query: !freeText && !additionalCriteria && categories.length === 1 ? categories[0] : null,
+    categories, intent, sellerType, family, freeText, additionalCriteria, origin,
+    pays: market,
   };
+}
+
+/** Le format historique de l'interface reste disponible, reconstruit uniquement
+ * depuis les colonnes contrôlées de la nouvelle table, jamais d'un JSON brut. */
+export function metricFilters(metric: Pick<typeof smartSearchMetrics.$inferSelect, "origin" | "categories" | "intent" | "sellerType" | "family" | "freeText" | "additionalCriteria">) {
+  return { schema: SEARCH_METRIC_SCHEMA, origin: metric.origin, categories: metric.categories,
+    ...(metric.intent ? { type: metric.intent } : {}), ...(metric.sellerType ? { categorieAnnonce: metric.sellerType } : {}),
+    ...(metric.family ? { famille: metric.family } : {}), ...(metric.freeText ? { texteLibreNonConserve: true } : {}),
+    ...(metric.additionalCriteria ? { autresCriteresNonConserves: true } : {}) };
 }
 
 type SearchRequest = { headers?: { cookie?: string; referer?: string; host?: string } } | undefined;
@@ -69,23 +80,20 @@ export function canMeasureSearch(req: SearchRequest): boolean {
   } catch { return false; }
 }
 
-/** Provenance vérifiable de la nouvelle mesure, sans réécrire les anciennes lignes.
- * Les consommateurs automatisés n'utilisent aucune ligne historique non attestée. */
-export function anonymousSearchScope() {
-  return and(sql<boolean>`${smartSearchLogs.filters}->>'schema' = ${SEARCH_METRIC_SCHEMA}`,
-    sql<boolean>`${smartSearchLogs.filters}->>'origin' IN ('annonces_list', 'client_declared')`,
-    isNull(smartSearchLogs.userId), isNull(smartSearchLogs.sessionId), isNull(smartSearchLogs.ville),
-    or(isNull(smartSearchLogs.query), inArray(smartSearchLogs.query, [...ACHAT_CATEGORIES])),
-    or(isNull(smartSearchLogs.pays), inArray(smartSearchLogs.pays, countries)));
-}
+/** La provenance dépend de la table créée à la bascule, jamais d'un
+ * marqueur historique manipulable par l'ancienne procédure publique. */
 export function serverObservedSearchScope() {
-  return and(anonymousSearchScope(), sql<boolean>`${smartSearchLogs.filters}->>'origin' = 'annonces_list'`);
+  return eq(smartSearchMetrics.origin, "annonces_list");
 }
 export function canonicalSearchSignal() {
-  return and(serverObservedSearchScope(), inArray(smartSearchLogs.query, [...ACHAT_CATEGORIES]));
+  return and(serverObservedSearchScope(), inArray(smartSearchMetrics.query, [...ACHAT_CATEGORIES]),
+    eq(smartSearchMetrics.freeText, false), eq(smartSearchMetrics.additionalCriteria, false));
+}
+export function observedMarketSearchScope() {
+  return and(serverObservedSearchScope(), inArray(smartSearchMetrics.pays, countries));
 }
 export function canonicalMarketSearchSignal() {
-  return and(canonicalSearchSignal(), inArray(smartSearchLogs.pays, countries));
+  return and(canonicalSearchSignal(), inArray(smartSearchMetrics.pays, countries));
 }
 /** Les connaissances manuelles et les autres sources demeurent disponibles.
  * Une ancienne entrée issue d'une recherche libre n'est pas réinjectée en proposition.
@@ -94,5 +102,5 @@ export function nonSearchKnowledge() {
   return inArray(smartKbEntries.firstSource, ["manuel", "systeme", "annonce", "depot"]);
 }
 export function safeKnowledgeForSearchProposal() {
-  return or(nonSearchKnowledge(), inArray(smartKbEntries.value, [...ACHAT_CATEGORIES]));
+  return nonSearchKnowledge(); // les anciennes observations de recherche ne prouvent pas leur provenance
 }

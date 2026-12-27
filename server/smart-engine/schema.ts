@@ -70,6 +70,24 @@ export const smartSearchLogs = pgTable("smart_search_logs", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Nouvelle lignée exclusivement écrite par les procédures de mesure serveur.
+// Aucun import des logs historiques, dont les filtres étaient déclaratifs.
+export const smartSearchMetrics = pgTable("smart_search_metrics", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  origin: varchar("origin", { length: 24 }).notNull(),
+  query: varchar("query", { length: 64 }), // catégorie isolée réellement filtrée
+  categories: varchar("categories", { length: 64 }).array().notNull(),
+  intent: varchar("intent", { length: 12 }),
+  sellerType: varchar("seller_type", { length: 24 }),
+  family: varchar("family", { length: 12 }),
+  freeText: boolean("free_text").notNull(),
+  additionalCriteria: boolean("additional_criteria").notNull(),
+  pays: varchar("pays", { length: 2 }),
+  resultCount: integer("result_count").notNull(),
+  hasResults: boolean("has_results").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // ── 2. Mémoire utilisateur ─────────────────────────────────────────────
 export const smartUserMemory = pgTable("smart_user_memory", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

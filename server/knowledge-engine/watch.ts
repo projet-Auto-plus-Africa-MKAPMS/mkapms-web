@@ -20,7 +20,7 @@
 import { and, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { annonces } from "../schema.js";
-import { smartSearchLogs } from "../smart-engine/schema.js";
+import { smartSearchMetrics } from "../smart-engine/schema.js";
 import { canonicalMarketSearchSignal } from "../smart-engine/services/search-taxonomy.js";
 import { countryCountries } from "../country-os/index.js";
 import { akeNodes, akeSources, akeWatchRuns } from "./schema.js";
@@ -206,43 +206,44 @@ async function watchConsumerTrends(
   const debutPrecedent = new Date(now - 60 * 24 * 3600 * 1000);
 
   const recentes = await db
-    .select({ query: smartSearchLogs.query, n: sql<number>`count(*)::int`, sansResultat: sql<number>`count(*) filter (where ${smartSearchLogs.hasResults} = false)::int` })
-    .from(smartSearchLogs)
+    .select({ query: smartSearchMetrics.query, intent: smartSearchMetrics.intent, n: sql<number>`count(*)::int`, sansResultat: sql<number>`count(*) filter (where ${smartSearchMetrics.hasResults} = false)::int` })
+    .from(smartSearchMetrics)
     .where(
       and(
         canonicalMarketSearchSignal(),
-        eq(smartSearchLogs.pays, countryCode),
-        gte(smartSearchLogs.createdAt, debutRecent),
+        eq(smartSearchMetrics.pays, countryCode),
+        gte(smartSearchMetrics.createdAt, debutRecent),
       ),
     )
-    .groupBy(smartSearchLogs.query)
+    .groupBy(smartSearchMetrics.query, smartSearchMetrics.intent)
     .limit(200);
 
   const precedentes = await db
-    .select({ query: smartSearchLogs.query, n: sql<number>`count(*)::int` })
-    .from(smartSearchLogs)
+    .select({ query: smartSearchMetrics.query, intent: smartSearchMetrics.intent, n: sql<number>`count(*)::int` })
+    .from(smartSearchMetrics)
     .where(
       and(
         canonicalMarketSearchSignal(),
-        eq(smartSearchLogs.pays, countryCode),
-        gte(smartSearchLogs.createdAt, debutPrecedent),
-        lt(smartSearchLogs.createdAt, debutRecent),
+        eq(smartSearchMetrics.pays, countryCode),
+        gte(smartSearchMetrics.createdAt, debutPrecedent),
+        lt(smartSearchMetrics.createdAt, debutRecent),
       ),
     )
-    .groupBy(smartSearchLogs.query)
+    .groupBy(smartSearchMetrics.query, smartSearchMetrics.intent)
     .limit(500);
 
-  const avant = new Map(precedentes.map((r) => [r.query ?? "", r.n]));
+  const avant = new Map(precedentes.map((r) => [`${r.query ?? ""}|${r.intent ?? ""}`, r.n]));
   let constats = 0;
 
   for (const r of recentes) {
     const q = (r.query ?? "").trim();
     if (q.length < 3 || r.n < SEUIL_TENDANCE) continue;
-    const ancien = avant.get(q) ?? 0;
+    const ancien = avant.get(`${q}|${r.intent ?? ""}`) ?? 0;
+    const mode = r.intent === "vente" ? "vente" : r.intent === "location" ? "location" : "intention non précisée";
 
     if (r.sansResultat >= SEUIL_TENDANCE) {
       await recordDiscovery({
-        title: `« ${q} » recherché sans résultat`,
+        title: `« ${q} » recherché sans résultat (${mode})`,
         domain: "mobilite",
         detail: `${r.sansResultat} recherche(s) sans aucun résultat sur les 30 derniers jours dans ce pays.`,
         interest:
@@ -250,7 +251,7 @@ async function watchConsumerTrends(
         countryCode,
         sourceCode: "mkapms_interne",
         classification: "important",
-        evidence: { requete: q, recherches: r.n, sansResultat: r.sansResultat },
+        evidence: { requete: q, intent: r.intent, recherches: r.n, sansResultat: r.sansResultat },
       });
       constats += 1;
       continue;
@@ -258,14 +259,14 @@ async function watchConsumerTrends(
 
     if (ancien >= SEUIL_TENDANCE && r.n >= ancien * 2) {
       await recordDiscovery({
-        title: `Demande en hausse : « ${q} »`,
+        title: `Demande en hausse : « ${q} » (${mode})`,
         domain: "mobilite",
         detail: `${ancien} recherche(s) sur la période précédente, ${r.n} sur les 30 derniers jours dans ce pays.`,
         interest: "Hausse constatée sur des recherches réelles : opportunité à examiner pour ce pays.",
         countryCode,
         sourceCode: "mkapms_interne",
         classification: "opportunite",
-        evidence: { requete: q, avant: ancien, apres: r.n },
+        evidence: { requete: q, intent: r.intent, avant: ancien, apres: r.n },
       });
       constats += 1;
     }

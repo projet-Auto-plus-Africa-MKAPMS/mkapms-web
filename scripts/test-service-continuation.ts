@@ -18,6 +18,12 @@ test("départ natif préservé, onglet dédié autorisé seulement au même pér
  assert.equal(resolveSessionDestination("/investissement","/investissement?onglet=ledger","/compte"),"/investissement?onglet=ledger");
  assert.equal(resolveSessionDestination("/espace-pro","/investissement?onglet=ledger","/compte"),"/espace-pro");
  assert.equal(resolveSessionDestination(null,"//bad.invalid","/compte"),"/compte");
+ assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel","/compte"),"/intelligences?domaine=professionnel");
+ assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel&next=https://evil.invalid","/compte"),"/intelligence");
+ assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=direction","/compte"),"/intelligence");
+ assert.equal(resolveSessionDestination("/intelligence","/ia/abonnements?audience=professionnel","/compte"),"/ia/abonnements?audience=professionnel");
+ assert.equal(resolveSessionDestination("/intelligence","/ia/abonnements?audience=not-valid","/compte"),"/intelligence");
+ assert.equal(resolveSessionDestination("/admin","/intelligences?domaine=professionnel","/compte"),"/admin");
  assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=devis","/compte"),"/atelier-pro?onglet=devis");
  assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=bad","/compte"),"/espace-pro");
  assert.equal(resolveSessionDestination("/espace-pro","/admin","/compte"),"/espace-pro");

@@ -38,13 +38,15 @@ export function takeGoogleResume(storage = session(), now = Date.now()) {
 }
 // Exact destination still validated by resumeService; no new allowed URL,
 // no cross-app/private administration redirect, and no role is granted here.
+const NATIVE_IA_PRO_CONVERSATION = "/intelligences?domaine=professionnel";
 const NATIVE_PRO_RESUME = new Set(["/atelier-pro", "/vente/resume-vendeur", "/pro/demarrer", "/espace-transporteur", "/comptables"]);
 /** Dedicated native apps default to their own start; resume a validated action within PRO. */
 export function resolveSessionDestination(nativeStart: string | null, next: string | null | undefined, fallback: string) {
   const target = resumeService(next ?? null);
   if (nativeStart) {
     const path = target?.split("?")[0];
-    if (target && (path === nativeStart || (nativeStart === "/espace-pro" && path && NATIVE_PRO_RESUME.has(path)))) return target;
+    if (target && (path === nativeStart || (nativeStart === "/espace-pro" && path && NATIVE_PRO_RESUME.has(path)) ||
+      (nativeStart === "/intelligence" && (target === NATIVE_IA_PRO_CONVERSATION || path === "/ia/abonnements")))) return target;
     return nativeStart;
   }
   return target ?? fallback;

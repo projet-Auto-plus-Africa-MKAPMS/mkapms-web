@@ -1331,6 +1331,13 @@
       "when": 1797918000000,
       "tag": "0191_guest_parts_checkout",
       "breakpoints": true
+    },
+    {
+      "idx": 192,
+      "version": "7",
+      "when": 1797919000000,
+      "tag": "0192_trusted_search_metrics",
+      "breakpoints": true
     }
   ]
 }
