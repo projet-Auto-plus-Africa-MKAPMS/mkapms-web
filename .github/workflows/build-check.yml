@@ -66,6 +66,9 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-carrosserie-prestations-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
+          node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-guest-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-regional-preferences-browser.mjs
           node scripts/test-assistant-public-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
@@ -147,6 +150,7 @@ jobs:
           node --import tsx --test client/src/lib/iaDirectory.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-directory-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-ia-subscription-responsive-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
           node --import tsx --test shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
           node --import tsx --test client/src/lib/iaMetiers.test.ts
@@ -225,6 +229,15 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_badges_mine'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine node --import tsx server/routers/__tests__/badges-mine.test.ts
+      - name: Candidatures investisseurs — autorisations et projection sur base jetable
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_investor_candidatures'
+          TEST_INVESTOR_CANDIDATURE_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_investor_candidatures node --import tsx --test server/investment/__tests__/candidatures-access.integration.test.ts
+      - name: Achat invité pièces — stock, paiement simulé et appropriation sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE mkapms_guest_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mkapms_guest_fixture npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mkapms_guest_fixture node --import tsx --test server/parts-engine/guest-checkout.integration.test.ts
       - name: Checkout — garde signature et types réellement acceptés
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_checkout_guard'

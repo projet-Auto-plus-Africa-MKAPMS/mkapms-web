@@ -1,0 +1,19 @@
+import {useState} from "react";
+import {Link} from "react-router-dom";
+import {trpc} from "../../lib/trpc";
+import {useAuth} from "../../lib/auth";
+import {useScopedRead} from "../../lib/useScopedRead";
+import {isDirection} from "@shared/roles";
+import {ClipboardCheck,ArrowRight} from "lucide-react";
+const STATUTS=[["recue","Reçue"],["en_examen","En cours d’étude"],["acceptee","Retenue pour la suite"],["refusee","Non retenue"]] as const;
+type Status=typeof STATUTS[number][0];
+export default function InvestorApplicationsRegistry(){
+ const {user}=useAuth(),client=trpc.useUtils().client;
+ const [status,setStatus]=useState<Status|"">(""),[text,setText]=useState("");
+ const q=useScopedRead(isDirection(user?.role),"investment-candidatures-direction:"+status,signal=>client.investment.candidaturesDirection.query(status?{status}:undefined,{signal}));
+ const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const list=(q.data??[]).filter(d=>normalize([d.reference,d.companyName,d.countryCode,d.city??""].join(" ")).includes(normalize(text)));
+ return <section aria-label="Registre des candidatures investisseurs" className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 md:p-5"><h2 className="flex items-center gap-2 text-base font-bold"><ClipboardCheck size={21} className="text-sky-800"/> Candidatures investisseurs</h2><p className="mt-1 text-sm leading-relaxed text-slate-600">Lecture des 300 dernières candidatures du moteur Partenaires. Une candidature retenue ne signifie ni contrat signé ni paiement ni droit économique actif.</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><label className="min-w-0 text-xs font-bold">Rechercher un dossier<input value={text} onChange={e=>setText(e.target.value)} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-slate-300 px-3 text-base font-normal" placeholder="Référence, nom, pays…"/></label><label className="min-w-0 text-xs font-bold">Statut de candidature<select value={status} onChange={e=>setStatus(STATUTS.find(([s])=>s===e.target.value)?.[0]??"")} className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 text-base font-normal"><option value="">Tous les statuts</option>{STATUTS.map(([s,l])=><option key={s} value={s}>{l}</option>)}</select></label></div>
+ {q.isLoading?<p role="status" className="mt-3 text-sm text-slate-600">Chargement…</p>:q.isError?<p role="alert" className="mt-3 text-sm text-red-700">Registre indisponible. <button type="button" onClick={q.refetch} className="underline">Réessayer</button></p>:list.length?<ul className="mt-3 grid gap-2 md:grid-cols-2">{list.map(d=><li key={d.reference} className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="break-all text-xs font-bold">{d.reference}</p><p className="rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-sky-900">{STATUTS.find(([s])=>s===d.status)?.[1]??"Statut non reconnu"}</p></div><p className="mt-1 break-words text-sm font-bold">{d.companyName}</p><p className="mt-1 text-xs text-slate-600">{d.city?d.city+" · ":""}{d.countryCode} · {new Date(d.createdAt).toLocaleDateString("fr-FR")}</p>{d.reviewedAt&&<p className="mt-1 text-xs text-slate-600">Examen : {new Date(d.reviewedAt).toLocaleDateString("fr-FR")}</p>}</li>)}</ul>:<p className="mt-3 text-sm text-slate-600">{q.data?.length?"Aucun dossier correspondant aux filtres.":"Aucune candidature investisseur enregistrée pour ce filtre."}</p>}
+ <Link to="/superadmin/partenaires?tab=candidatures&profession=investisseur" className="mt-4 inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg bg-[#123857] px-3 text-xs font-bold text-white">Consulter les dossiers dans le moteur Partenaires <ArrowRight size={15} className="shrink-0"/></Link></section>;
+}

@@ -102,10 +102,10 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 499;
+export const MANQUES_TOTAL = 505;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 7,
-  "dependance_non_declaree": 101,
+  "dependance_non_declaree": 107,
   "dependance_sans_preuve": 53,
   "sans_logique_serveur": 9,
   "sans_ecran": 8,
@@ -5544,8 +5544,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 55,
-        "mots": 183
+        "textes": 60,
+        "mots": 197
       },
       {
         "fichier": "client/src/pages/comptabilite/Paiements.tsx",
@@ -5653,8 +5653,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 391,
-    "mots": 1534,
+    "textes": 396,
+    "mots": 1548,
     "battement": "sonde",
     "manques": [
       {
@@ -7056,6 +7056,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "objectifs_plateforme",
       "parts_catalog",
       "parts_compatibility",
+      "parts_guest_orders",
       "parts_invoices",
       "parts_order_items",
       "parts_order_tracking",
@@ -12021,6 +12022,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "investment/assistant.ts importe intelligences/routeur.ts"
       ],
       "partner_engine": [
+        "investment/router.ts importe partner-engine/schema.ts",
         "client/src/pages/investissement/DevenirInvestisseur.tsx appelle trpc.partnerEngine",
         "client/src/pages/investisseurs/EspaceInvestisseurs.tsx appelle trpc.partnerEngine"
       ]
@@ -12049,8 +12051,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 69,
-        "mots": 456
+        "textes": 70,
+        "mots": 488
       },
       {
         "fichier": "client/src/pages/investissement/index.tsx",
@@ -12060,19 +12062,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 13,
-        "mots": 39
+        "textes": 18,
+        "mots": 73
       },
       {
         "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
         "routes": [
           "/investisseurs/espace-investisseurs"
         ],
-        "cliquables": 3,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 302
+        "textes": 60,
+        "mots": 341
       },
       {
         "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
@@ -12098,6 +12100,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [
       "activer",
       "attacherProfilDemo",
+      "candidaturesDirection",
       "confirmerVersement",
       "creerBrouillon",
       "creerPayoutPourPeriode",
@@ -12110,6 +12113,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "marquerEchecVersement",
       "mesInvestissements",
       "mesVersements",
+      "mineCandidatures",
       "monLedger",
       "monStatutKyc",
       "ouvrirLitigeVersement",
@@ -12131,10 +12135,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "acces": [
       "admin",
-      "connecte"
+      "connecte",
+      "direction"
     ],
-    "textes": 147,
-    "mots": 904,
+    "textes": 162,
+    "mots": 1009,
     "battement": "pont_os",
     "manques": [
       {
@@ -14929,6 +14934,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "messaging",
       "monitoring",
       "partner_engine",
+      "parts_engine",
       "pieces",
       "pro_account",
       "proximity_engine",
@@ -15731,11 +15737,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/partenaires"
         ],
-        "cliquables": 6,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 9,
-        "mots": 38
+        "textes": 15,
+        "mots": 62
       },
       {
         "fichier": "client/src/pages/Rejoindre.tsx",
@@ -15927,8 +15933,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 142,
-    "mots": 720,
+    "textes": 148,
+    "mots": 744,
     "battement": "sonde",
     "manques": [
       {
@@ -16100,7 +16106,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "partsEngine"
     ],
-    "fichiersServeur": 4,
+    "fichiersServeur": 8,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -16113,6 +16119,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country",
       "event_bus",
       "identity",
+      "notification",
+      "payment",
+      "payment_orchestrator",
       "politique_pays",
       "supplier_engine"
     ],
@@ -16121,18 +16130,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country",
       "event_bus",
       "identity",
+      "notification",
+      "payment",
+      "payment_orchestrator",
       "pieces",
       "politique_pays",
       "supplier_engine"
     ],
-    "integrationsTechniques": [
-      "identity"
-    ],
+    "integrationsTechniques": [],
     "preuvesDependances": {
       "core": [
-        "parts-engine/index.ts importe trpc.ts",
-        "parts-engine/service.ts importe db.ts",
-        "parts-engine/service.ts importe schema.ts"
+        "parts-engine/guest-checkout.integration.test.ts charge db.ts",
+        "parts-engine/guest-checkout.integration.test.ts charge schema.ts",
+        "parts-engine/guest-checkout.ts importe db.ts"
       ],
       "country": [
         "parts-engine/service.ts importe country-os/index.ts",
@@ -16143,7 +16153,21 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parts-engine/service.ts publie des événements"
       ],
       "identity": [
+        "parts-engine/guest-checkout.integration.test.ts charge identity-os/schema.ts",
+        "parts-engine/guest-checkout.ts importe identity-os/schema.ts",
         "parts-engine/service.ts importe identity-os/contract.ts"
+      ],
+      "notification": [
+        "parts-engine/guest-checkout.ts importe services/transactional-mail.ts",
+        "parts-engine/guest-checkout.ts importe services/email.ts"
+      ],
+      "payment": [
+        "parts-engine/guest-checkout.integration.test.ts importe payment-engine/checkout.ts",
+        "parts-engine/guest-checkout.integration.test.ts déclenche un paiement",
+        "parts-engine/guest-checkout.ts importe payment-engine/checkout.ts"
+      ],
+      "payment_orchestrator": [
+        "parts-engine/guest-checkout.ts importe payment-orchestrator/service.ts"
       ],
       "politique_pays": [
         "parts-engine/service.ts importe country-policy/service.ts"
@@ -16153,7 +16177,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parts-engine/service.ts importe supplier-engine/service.ts"
       ]
     },
-    "dependants": [],
+    "dependants": [
+      "payment",
+      "pieces"
+    ],
     "evenementsPublies": [
       "part.compatibility.checked",
       "part.imported",
@@ -16238,7 +16265,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "manques": [
       {
         "genre": "dependance_non_declaree",
-        "detail": "identity — parts-engine/service.ts importe identity-os/contract.ts"
+        "detail": "identity — parts-engine/guest-checkout.integration.test.ts charge identity-os/schema.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "notification — parts-engine/guest-checkout.ts importe services/transactional-mail.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "payment — parts-engine/guest-checkout.integration.test.ts importe payment-engine/checkout.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "payment_orchestrator — parts-engine/guest-checkout.ts importe payment-orchestrator/service.ts"
       },
       {
         "genre": "dependance_non_declaree",
@@ -16313,6 +16352,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison",
       "livraison_vehicule",
       "order_engine",
+      "parts_engine",
       "payment_orchestrator",
       "permission",
       "smart",
@@ -16328,6 +16368,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison",
       "livraison_vehicule",
       "order_engine",
+      "parts_engine",
       "payment_orchestrator",
       "permission",
       "smart",
@@ -16373,6 +16414,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "modules/payment-review-context.ts importe order-engine/schema.ts",
         "stripeWebhook.ts importe order-engine/service.ts"
       ],
+      "parts_engine": [
+        "stripeWebhook.ts importe parts-engine/guest-checkout.ts"
+      ],
       "payment_orchestrator": [
         "payment-engine/chain-audit.ts importe payment-orchestrator/service.ts",
         "payment-engine/checkout.ts importe payment-orchestrator/service.ts",
@@ -16411,6 +16455,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison",
       "location",
       "order_engine",
+      "parts_engine",
       "payment_orchestrator",
       "payout_engine",
       "pieces",
@@ -16783,6 +16828,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "order_engine — modules/payment-review-context.ts importe order-engine/schema.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "parts_engine — stripeWebhook.ts importe parts-engine/guest-checkout.ts"
       }
     ]
   },
@@ -16831,6 +16880,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "parts_engine",
       "payment",
       "payout_engine",
       "pieces"
@@ -17251,10 +17301,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "identity",
       "notification",
+      "parts_engine",
       "payment",
       "payment_orchestrator",
       "product_engine",
-      "redirection"
+      "redirection",
+      "smart"
     ],
     "dependances": [
       "avis_reputation",
@@ -17262,11 +17314,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "identity",
       "notification",
+      "parts_engine",
       "payment",
       "payment_orchestrator",
       "product_engine",
       "proximity_engine",
-      "redirection"
+      "redirection",
+      "smart"
     ],
     "integrationsTechniques": [
       "identity"
@@ -17291,6 +17345,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/pieces.ts importe notification-os/triggers.ts",
         "routers/pieces.ts déclenche notifyEvent"
       ],
+      "parts_engine": [
+        "routers/pieces.ts importe parts-engine/guest-checkout.ts",
+        "routers/pieces.ts importe parts-engine/guest-quote.ts"
+      ],
       "payment": [
         "routers/pieces.ts importe payment-engine/checkout.ts"
       ],
@@ -17302,6 +17360,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "redirection": [
         "client/src/pages/PiecesProduit.tsx embarque lib/redirect.tsx (trpc.redirectionEngine)"
+      ],
+      "smart": [
+        "routers/pieces.ts importe smart-engine/services/rate-limiter.ts"
       ]
     },
     "dependants": [
@@ -17634,6 +17695,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "addPartToDevis",
       "adminStats",
       "catalog",
+      "claimGuestByReference",
+      "claimGuestOrder",
       "compatibilities",
       "confirmOrder",
       "createInvoice",
@@ -17642,6 +17705,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "createSite",
       "dashboard",
       "estimateLivraison",
+      "guestAvailability",
+      "guestCheckout",
+      "guestQuote",
       "invoices",
       "myOrders",
       "myServiceTracking",
@@ -17651,6 +17717,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "part",
       "payOrder",
       "removeCompatibility",
+      "resendGuestLink",
       "shop",
       "shopOrders",
       "shops",
@@ -17728,7 +17795,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "dependance_non_declaree",
+        "detail": "parts_engine — routers/pieces.ts importe parts-engine/guest-checkout.ts"
+      },
+      {
+        "genre": "dependance_non_declaree",
         "detail": "redirection — client/src/pages/PiecesProduit.tsx embarque lib/redirect.tsx (trpc.redirectionEngine)"
+      },
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "smart — routers/pieces.ts importe smart-engine/services/rate-limiter.ts"
       },
       {
         "genre": "dependance_sans_preuve",
@@ -22605,6 +22680,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "monitoring",
       "partner_engine",
       "payment",
+      "pieces",
       "product_engine",
       "rd_lab",
       "redirection",

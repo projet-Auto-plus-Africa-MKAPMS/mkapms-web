@@ -11,7 +11,8 @@
  */
 import { Link, useSearchParams } from "react-router-dom";
 import { LayoutDashboard, Wallet, FileText, Banknote, Sparkles, ShieldCheck } from "lucide-react";
-import { useAuth } from "../../lib/auth";
+import { getToken,useAuth } from "../../lib/auth";
+import { Candidatures } from "./modules/Candidatures";
 import { Dashboard } from "./modules/Dashboard";
 import { MesInvestissements } from "./modules/MesInvestissements";
 import { Ledger } from "./modules/Ledger";
@@ -31,13 +32,14 @@ const ONGLETS: { cle: Onglet; label: string; icon: typeof LayoutDashboard }[] = 
 ];
 
 export default function EspaceInvestissement() {
-  const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
+  const { user,token,isSessionLoading } = useAuth();
+  const [params] = useSearchParams();
   const onglet: Onglet = ONGLETS.find(o => o.cle === params.get("onglet"))?.cle ?? "dashboard";
 
-  if (!user) {
+  if(isSessionLoading)return <p role="status" className="container-page py-10 text-center text-sm">Vérification de la session…</p>;
+  if (!user||!token||token!==getToken()) {
     return (
-      <div className="container-page py-16 text-center text-slate-500">
+      <div className="container-page py-8 text-slate-700"><div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-center md:p-8"><ShieldCheck size={40} className="mx-auto text-sky-900"/><h1 className="mt-3 text-2xl font-black text-[#102334]">MKA.P-MS Investisseur</h1>
         <p>Connectez-vous pour accéder à votre espace Investisseur MKA.P-MS.</p>
         <Link to={`/connexion?next=${encodeURIComponent(`/investissement?onglet=${onglet}`)}`} className="mt-4 inline-flex rounded-lg bg-[#123857] px-4 py-3 text-sm font-bold text-white">Connexion</Link>
         <p className="mt-3">
@@ -45,20 +47,25 @@ export default function EspaceInvestissement() {
           <Link to="/investisseurs/espace-investisseurs" className="font-bold text-[#D4AF37] underline">
             Découvrir comment le devenir
           </Link>
-        </p>
+        </p><p className="mt-3 text-sm leading-relaxed">Suivez vos candidatures liées au compte, vos dossiers contractuels, vérifications et mouvements réellement enregistrés. Aucun placement ni rendement garanti.</p></div>
       </div>
     );
   }
+  return <InvestorSession key={user.id+":"+token}/>;
+}
+function InvestorSession(){
+  const [params,setParams]=useSearchParams();
+  const onglet:Onglet=ONGLETS.find(o=>o.cle===params.get("onglet"))?.cle??"dashboard";
 
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-20">
+    <div className="min-h-screen min-w-0 bg-[#F5F3EF] pb-20">
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white">MKA.P-MS Investisseur</h1>
         <p className="mt-1 text-sm text-white/70">Droit économique temporaire — univers, pays, durée, contrat.</p>
         <Link to="/investisseurs/espace-investisseurs#univers-investisseurs" className="mt-3 inline-flex rounded-lg border border-white/30 px-3 py-2 text-sm font-bold text-white">Explorer les univers</Link>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto border-b border-[#E5E7EB] bg-white px-2 py-2">
+      <div role="group" aria-label="Services investisseur" className="flex max-w-full gap-1 overflow-x-auto border-b border-[#E5E7EB] bg-white px-2 py-2">
         {ONGLETS.map((o) => {
           const Icon = o.icon;
           const actif = onglet === o.cle;
@@ -77,8 +84,8 @@ export default function EspaceInvestissement() {
         })}
       </div>
 
-      <div className="px-4 py-4">
-        {onglet === "dashboard" && <Dashboard />}
+      <div className="mx-auto max-w-6xl min-w-0 space-y-4 px-3 py-4 md:px-6">
+        {onglet === "dashboard" && <><Candidatures/><Dashboard/></>}
         {onglet === "investissements" && <MesInvestissements />}
         {onglet === "ledger" && <Ledger />}
         {onglet === "versements" && <Versements />}

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import SelecteurPays from "../../components/SelecteurPays";
+import InvestorJourneyGuide from "../investisseurs/InvestorJourneyGuide";
 
 const PRINCIPES = [
   { icon: Globe2, texte: "Droit économique temporaire sur un univers d'activité, dans un pays et pour une durée définis au contrat." },
@@ -75,7 +76,7 @@ const PROFILS_INVESTISSEUR = [
 
 const HORIZONS_MOIS = [12, 24, 36, 60];
 
-const INPUT = "min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-sky-700 focus:outline-none focus:ring-1 focus:ring-sky-700";
+const INPUT = "min-w-0 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-900 focus:border-sky-700 focus:outline-none focus:ring-1 focus:ring-sky-700";
 const PANEL = "min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm md:p-5";
 const LABEL = "mb-1 block text-sm font-medium text-slate-800";
 function StepTitle({number,title,desc}: {number:string;title:string;desc:string}) {
@@ -100,6 +101,8 @@ export default function DevenirInvestisseur() {
   const [universesInteret, setUniversesInteret] = useState<string[]>([]);
   const [searchParams] = useSearchParams();
   const preselection = useRef(false);
+  const paysPreselection=useRef(false);
+  useEffect(()=>{if(paysPreselection.current||!countries.data)return;paysPreselection.current=true;const pays=searchParams.get("pays");if(pays&&countries.data.some(c=>c.code===pays))setCountryCode(pays);},[countries.data,searchParams]);
   useEffect(() => {
     if (preselection.current || !universes.data) return;
     preselection.current = true;
@@ -126,8 +129,10 @@ export default function DevenirInvestisseur() {
     setUniversesInteret((cur) => (cur.includes(u) ? cur.filter((x) => x !== u) : [...cur, u]));
 
   const canSubmit =
-    companyName.trim().length >= 2 &&
-    countryCode !== "" &&
+    companyName.trim().length >= 2 && companyName.trim().length <= 180 &&
+    !!countries.data?.some(c=>c.code===countryCode) &&
+    (!contactEmail.trim()||/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) &&
+    (!montantEnvisage||Number.isSafeInteger(Number(montantEnvisage))) &&
     hasCompany !== null &&
     !apply.isPending;
 
@@ -143,7 +148,7 @@ export default function DevenirInvestisseur() {
           <h1 className="mt-4 text-2xl font-bold">Candidature enregistrée</h1>
           <p role="status" className="mt-3 break-words rounded-xl bg-[#e6edf2] p-3 text-sm font-bold">Référence {apply.data.reference}</p>
           <p className="mt-3 text-sm leading-relaxed text-slate-700">{apply.data.suite}</p>
-          <p className="mt-3 text-xs leading-relaxed text-slate-600">La candidature ne constitue ni une validation du projet ni une demande de paiement.</p>
+          <p className="mt-3 text-xs leading-relaxed text-slate-600">La candidature ne constitue ni une validation du projet ni une demande de paiement. Conservez votre référence. Seules les candidatures envoyées avec un compte connecté sont associées à cet espace ; si vous avez candidaté sans compte, contactez l’assistance avec cette référence.</p>
           <Link to="/investissement" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white">Espace investisseur <ArrowRight size={16}/></Link>
         </section>
       </div>
@@ -161,15 +166,15 @@ export default function DevenirInvestisseur() {
         <section className="rounded-xl border border-[#d6bc75] bg-[#fffcf2] p-3"><p className="flex items-start gap-2 text-sm leading-relaxed text-slate-800"><ShieldCheck size={19} className="mt-0.5 shrink-0 text-[#9b7418]"/><span>La candidature concerne un droit économique temporaire, défini au contrat. Elle ne cède aucune part de MKA.P-MS et ne garantit aucun rendement.</span></p><details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-sky-900">Comprendre le cadre avant de candidater</summary><ul className="mt-2 space-y-2">{PRINCIPES.map(({icon:Icon,texte})=><li key={texte} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"><Icon size={15} className="mt-0.5 shrink-0 text-[#9b7418]"/>{texte}</li>)}</ul><p className="mt-2 text-xs leading-relaxed text-slate-700">La qualification juridique, comptable et fiscale du modèle doit être validée avant commercialisation.</p></details></section>
         <p className="text-xs text-slate-600">Les champs signalés * sont nécessaires à l’enregistrement de la candidature.</p>
         <section className={PANEL}>
-          <StepTitle number="01" title="Votre identité et vos coordonnées" desc="Les informations de contact permettent de reprendre votre dossier."/>
+          <StepTitle number="01" title="Votre identité et vos coordonnées" desc="Les informations de contact permettent de reprendre votre dossier. Indiquez de préférence une adresse e-mail ou un téléphone joignable."/>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Nom ou raison sociale *</span><input value={companyName} onChange={(e)=>setCompanyName(e.target.value)} className={INPUT} placeholder="Votre nom ou votre société"/></label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Nom ou raison sociale *</span><input value={companyName} onChange={(e)=>setCompanyName(e.target.value)} maxLength={180} className={INPUT} placeholder="Votre nom ou votre société"/></label>
             <div className="min-w-0" role="group" aria-label="Pays"><p className={LABEL}>Pays *</p><SelecteurPays options={countries.data??[]} value={countryCode} onChange={setCountryCode} placeholder="Rechercher un pays…"/><p className="mt-1 text-xs leading-relaxed text-slate-600">Candidatures internationales, même dans un pays non encore ouvert à l’activité.</p>{countries.isError&&<p role="alert" className="mt-1 text-xs text-red-700">Liste indisponible. <button type="button" className="font-bold underline" onClick={()=>void countries.refetch()}>Réessayer</button></p>}</div>
             <label className="min-w-0"><span className={LABEL}>Ville (optionnel)</span><input value={ville} onChange={(e)=>setVille(e.target.value)} className={INPUT} placeholder="Votre ville"/></label>
             <label className="min-w-0"><span className={LABEL}>Nom du contact (optionnel)</span><input value={contactName} onChange={(e)=>setContactName(e.target.value)} className={INPUT} placeholder="Nom du contact"/></label>
-            <label className="min-w-0"><span className={LABEL}>Adresse e-mail (optionnel)</span><input value={contactEmail} onChange={(e)=>setContactEmail(e.target.value)} className={INPUT} placeholder="Votre e-mail" type="email"/></label>
-            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Téléphone (optionnel)</span><input value={contactPhone} onChange={(e)=>setContactPhone(e.target.value)} className={INPUT} placeholder="Indicatif international + numéro" type="tel"/></label>
-            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Précisions utiles (optionnel)</span><textarea value={message} onChange={(e)=>setMessage(e.target.value)} className={INPUT} rows={3} placeholder="Contexte et questions éventuelles"/></label>
+            <label className="min-w-0"><span className={LABEL}>Adresse e-mail (optionnel)</span><input value={contactEmail} onChange={(e)=>setContactEmail(e.target.value)} maxLength={255} className={INPUT} placeholder="Votre e-mail" type="email"/>{contactEmail.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())&&<span role="alert" className="mt-1 block text-xs text-red-700">Adresse e-mail invalide.</span>}</label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Téléphone (optionnel)</span><input value={contactPhone} onChange={(e)=>setContactPhone(e.target.value)} maxLength={32} className={INPUT} placeholder="Indicatif international + numéro" type="tel"/></label>
+            <label className="min-w-0 md:col-span-2"><span className={LABEL}>Précisions utiles (optionnel)</span><textarea value={message} onChange={(e)=>setMessage(e.target.value)} className={INPUT} rows={3} maxLength={2000} placeholder="Contexte et questions éventuelles"/></label>
           </div>
         </section>
         <section className={PANEL}>
@@ -234,9 +239,10 @@ export default function DevenirInvestisseur() {
           }
           className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
           >{apply.isPending ? "Envoi…" : "Envoyer ma candidature"}<ArrowRight size={16}/></button>
-          {!canSubmit&&!apply.isPending&&<p className="mt-2 text-xs text-slate-600">Renseignez le nom, le pays et votre situation de société pour activer l’envoi.</p>}
+          {!canSubmit&&!apply.isPending&&<p className="mt-2 text-xs text-slate-600">Renseignez le nom, le pays disponible dans la liste et votre situation de société. Vérifiez l’adresse e-mail et le montant si renseignés.</p>}
           <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-600"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#9b7418]"/>Aucun paiement ni contrat n’est déclenché par cette candidature. Le dossier est examiné avant toute activation.</p>
         </section>
+        <InvestorJourneyGuide candidature/>
       </div>
     </div>
   );

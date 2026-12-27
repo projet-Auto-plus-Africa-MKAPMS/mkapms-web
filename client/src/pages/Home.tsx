@@ -1,3 +1,4 @@
+import {useNavigationTranslation} from "../lib/interfaceLanguage";
 import { useState, useEffect } from "react";
 import "./HomeMarketplace.css";
 import { Link, useNavigate } from "react-router-dom";
@@ -360,6 +361,7 @@ const HOME_MENUS: MegaMenu[] = [
 
 function HomeHeaderDesktop() {
   const { user } = useAuth();
+  const t=useNavigationTranslation();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const active = HOME_MENUS.find((m) => m.key === openKey) ?? null;
 
@@ -395,19 +397,19 @@ function HomeHeaderDesktop() {
               <MessageSquare size={17} />
             </SmartLink>
             <SmartLink redirKey="bouton_portefeuille" fallback="/compte" allowTarget={(target,external)=>["/compte","/compte?tab=wallet","/wallet"].some(path=>isExactAccountEntry(path,target,external))} aria-label="Portefeuille" className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
-              <Wallet size={16} /> <span className="hidden xl:inline">Portefeuille</span>
+              <Wallet size={16} /> <span className="hidden xl:inline">{t("Portefeuille")}</span>
             </SmartLink>
             {user && (
               <SmartLink redirKey="bouton_compte" fallback="/compte" allowTarget={(target,external)=>isExactAccountEntry("/compte",target,external)} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-2 text-[13px] font-semibold text-slate-700 hover:border-[#D4AF37] hover:text-[#111]">
-                <User size={16} /> Mon compte
+                <User size={16} /> {t("Mon compte")}
               </SmartLink>
             )}
             <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} className="whitespace-nowrap rounded-lg bg-[#D4AF37] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-[#c9a430]">
-              + Déposer une annonce
+              + {t("Déposer une annonce")}
             </SmartLink>
             {!user && (
               <SmartLink redirKey="bouton_connexion" fallback="/connexion" allowTarget={(target,external)=>isExactAccountEntry("/connexion",target,external)} className="whitespace-nowrap rounded-lg bg-[#111] px-3 py-2.5 text-[13px] font-bold text-white shadow-sm hover:bg-black">
-                Connexion
+                {t("Connexion")}
               </SmartLink>
             )}
           </div>
@@ -423,7 +425,7 @@ function HomeHeaderDesktop() {
                   openKey === m.key ? "bg-[#F5F3EF] text-[#111]" : "text-slate-700 hover:text-[#111]"
                 }`}
               >
-                {m.label}
+                {t(m.label)}
                 <ChevronDown size={15} className={`transition ${openKey === m.key ? "rotate-180 text-[#D4AF37]" : "text-slate-400"}`} />
               </Link>
             </div>
@@ -445,7 +447,7 @@ function HomeHeaderDesktop() {
                     {col.links.map((l) => (
                       <li key={l.to + l.label}>
                         <Link to={l.to} className="block py-1 text-[15px] text-slate-600 transition hover:text-[#111] hover:underline">
-                          {l.label}
+                          {t(l.label)}
                         </Link>
                       </li>
                     ))}

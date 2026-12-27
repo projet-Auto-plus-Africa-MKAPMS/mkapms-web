@@ -11,12 +11,13 @@
  * dérivé de ctx.user.uid.
  */
 import { z } from "zod";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../db.js";
-import { adminProcedure, protectedProcedure, router } from "../trpc.js";
+import { adminProcedure, directionProcedure, protectedProcedure, router } from "../trpc.js";
 import { getCountry } from "../country-os/index.js";
 import { logAction, clientMeta } from "../audit.js";
 import { users } from "../schema.js";
+import { partnerApplications } from "../partner-engine/schema.js";
 import {
   INVESTABLE_UNIVERSES,
   investments,
@@ -97,6 +98,25 @@ export const investmentRouter = router({
       return inv;
     }),
 
+  /** Candidature liée au compte au moment de l'envoi. Pas de recherche par
+   * référence ou e-mail : un dossier anonyme ne peut pas être revendiqué ici. */
+  mineCandidatures: protectedProcedure.query(({ctx})=>
+    db.select({reference:partnerApplications.reference,countryCode:partnerApplications.countryCode,
+      status:partnerApplications.status,createdAt:partnerApplications.createdAt,reviewedAt:partnerApplications.reviewedAt})
+      .from(partnerApplications)
+      .where(and(eq(partnerApplications.userId,ctx.user.uid),eq(partnerApplications.profession,"investisseur")))
+      .orderBy(desc(partnerApplications.createdAt)).limit(100)),
+  /** Registre de lecture Direction/comptabilité, séparé du cycle des contrats.
+   * Aucun montant, coordonnées, note interne ou document privé dans cette projection. */
+  candidaturesDirection: directionProcedure
+    .input(z.object({status:z.enum(["recue","en_examen","acceptee","refusee"]).optional()}).optional())
+    .query(({input})=>db.select({reference:partnerApplications.reference,companyName:partnerApplications.companyName,
+      countryCode:partnerApplications.countryCode,city:partnerApplications.city,status:partnerApplications.status,
+      createdAt:partnerApplications.createdAt,reviewedAt:partnerApplications.reviewedAt})
+      .from(partnerApplications)
+      .where(and(eq(partnerApplications.profession,"investisseur"),input?.status?eq(partnerApplications.status,input.status):undefined))
+      .orderBy(desc(partnerApplications.createdAt)).limit(300)),
+
   /** Tableau de bord : uniquement les investissements de l'appelant, jamais un investorId fourni par le client. */
   mesInvestissements: protectedProcedure.query(async ({ ctx }) => {
     const inv = await investisseurDeUtilisateur(ctx.user.uid);
@@ -135,7 +155,7 @@ export const investmentRouter = router({
       return res;
     }),
 
-  historiquePayout: adminProcedure
+  historiquePayout: directionProcedure
     .input(z.object({ payoutId: z.number().int().positive() }))
     .query(({ input }) => historiquePayout(input.payoutId)),
 
@@ -176,14 +196,14 @@ export const investmentRouter = router({
     .input(z.object({ payoutId: z.number().int().positive(), motif: z.string().min(1).max(255) }))
     .mutation(({ ctx, input }) => ouvrirLitige(input.payoutId, input.motif, ctx.user.uid)),
 
-  universUnivestissables: adminProcedure.query(() => INVESTABLE_UNIVERSES),
+  universUnivestissables: directionProcedure.query(() => INVESTABLE_UNIVERSES),
 
   /**
    * Vue d'ensemble PDG/comptabilité : la plateforme n'exposait aucune liste
    * (le tableau de bord investisseur n'affiche que ses propres données). Lit
    * les vraies tables investors/investments/users — aucun chiffre inventé.
    */
-  investisseurs: adminProcedure.query(async () => {
+  investisseurs: directionProcedure.query(async () => {
     const lignes = await db.select().from(investors).orderBy(desc(investors.createdAt));
     if (!lignes.length) return [];
     const userIds = [...new Set(lignes.map((i) => i.userId))];
@@ -192,7 +212,7 @@ export const investmentRouter = router({
     return lignes.map((i) => ({ ...i, utilisateur: compteParId.get(i.userId) ?? null }));
   }),
 
-  investissements: adminProcedure
+  investissements: directionProcedure
     .input(z.object({ investorId: z.number().int().positive().optional() }).optional())
     .query(({ input }) =>
       db.select().from(investments)
@@ -200,14 +220,14 @@ export const investmentRouter = router({
         .orderBy(desc(investments.createdAt)),
     ),
 
-  versementsDe: adminProcedure
+  versementsDe: directionProcedure
     .input(z.object({ investmentId: z.number().int().positive() }))
     .query(({ input }) =>
       db.select().from(investorPayouts).where(eq(investorPayouts.investmentId, input.investmentId)).orderBy(desc(investorPayouts.periodeDebut)),
     ),
 
   /** Vérifie l'exclusivité avant de créer/approuver un contrat — jamais deviné. */
-  verifierConflit: adminProcedure
+  verifierConflit: directionProcedure
     .input(z.object({ countryCode: z.string().length(2), universeId: z.string(), startAt: z.coerce.date(), endAt: z.coerce.date().nullable(), excludeInvestmentId: z.number().int().positive().optional() }))
     .query(({ input }) => verifierConflit(input)),
 
@@ -277,7 +297,7 @@ export const investmentRouter = router({
     .input(z.object({ investmentId: z.number().int().positive() }))
     .mutation(({ input }) => expirerSiEcheance(input.investmentId)),
 
-  historiqueStatuts: adminProcedure
+  historiqueStatuts: directionProcedure
     .input(z.object({ investmentId: z.number().int().positive() }))
     .query(({ input }) =>
       db.select().from(investmentStatusHistory).where(eq(investmentStatusHistory.investmentId, input.investmentId)).orderBy(investmentStatusHistory.changedAt),

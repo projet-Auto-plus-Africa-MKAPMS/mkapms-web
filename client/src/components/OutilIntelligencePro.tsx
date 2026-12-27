@@ -1,3 +1,4 @@
+import {selectedInterfaceLanguage} from "../lib/interfaceLanguage";
 /**
  * Outil « professionnel » adossé à MKA.P-MS AI (domaine "professionnel" du
  * moteur public, server/intelligences/index.ts → assistant / domaines.ts).
@@ -47,7 +48,7 @@ export default function OutilIntelligencePro({ titre, Icone, description, placeh
     if (q.length < 2 || assistant.isPending) return;
     setFil((f) => [...f, { role: "moi", texte: q, ok: true, motif: "" }]);
     setQuestion("");
-    assistant.mutate({ question: q, domaine: "professionnel", sessionId, langue: "fr" });
+    assistant.mutate({ question: q, domaine: "professionnel", sessionId, langue: selectedInterfaceLanguage() });
   }
 
   return (

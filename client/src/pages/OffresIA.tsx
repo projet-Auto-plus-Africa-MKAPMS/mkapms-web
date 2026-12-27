@@ -85,22 +85,23 @@ function TierCard({
   const estActif = codesActifs.has(actuel.code);
 
   return (
-    <div className="flex flex-col rounded-xl bg-white border border-[#E5E7EB] p-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-bold text-[#111]">{actuel.meta?.tier ?? actuel.name}</h3>
+    <div data-testid="ia-tier-card" className="flex min-w-0 flex-col rounded-xl bg-white border border-[#E5E7EB] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="min-w-0 break-words text-sm font-bold text-[#111]">{actuel.meta?.tier ?? actuel.name}</h3>
         {actuel.meta?.seatBased && (
           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">Prix / siège</span>
         )}
       </div>
 
       {durees.length > 1 && (
-        <div className="mt-2 flex gap-1.5">
+        <div role="group" aria-label="Période de facturation" className={`mt-3 grid gap-1.5 ${durees.length===2?"grid-cols-2":"grid-cols-3"}`}>
           {durees.map((d) => (
             <button
               key={d}
               type="button"
               onClick={() => setDuree(d)}
-              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+              aria-pressed={duree === d}
+              className={`min-h-11 min-w-0 rounded-lg px-1 py-2 text-xs leading-tight break-words font-bold transition ${
                 duree === d ? "bg-[#111] text-white" : "bg-[#F5F3EF] text-[#6B7280] hover:bg-[#EDE9E1]"
               }`}
             >
@@ -110,8 +111,8 @@ function TierCard({
         </div>
       )}
 
-      <div className="mt-3 flex items-baseline gap-1">
-        <span className="text-xl font-black text-[#111]">{format(actuel.price)}</span>
+      <div className="mt-3 flex flex-wrap items-baseline gap-1">
+        <span className="min-w-0 break-words text-xl font-black text-[#111]">{format(actuel.price)}</span>
         <span className="text-[11px] text-[#9CA3AF]">/ {DUREE_LABELS[actuel.meta?.periodiciteLabel ?? ""] ?? actuel.meta?.periodiciteLabel}</span>
       </div>
       <p className="mt-1 text-[11px] text-[#6B7280]">
@@ -123,7 +124,7 @@ function TierCard({
         {(actuel.meta?.features ?? []).map((f, i) => (
           <li key={i} className="flex gap-1.5 text-[11px] text-[#374151]">
             <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" />
-            <span>{f}</span>
+            <span className="min-w-0 break-words">{f}</span>
           </li>
         ))}
       </ul>
@@ -133,7 +134,7 @@ function TierCard({
         data-testid={"ia-choose-"+actuel.code}
         onClick={() => onChoisir(actuel.code)}
         disabled={checking || estActif || codePending !== null}
-        className={`mt-4 rounded-lg py-2 text-xs font-bold transition disabled:opacity-70 ${
+        className={`mt-4 min-h-11 rounded-lg px-2 py-2 text-xs font-bold transition disabled:opacity-70 ${
           estActif ? "bg-green-50 text-green-700" : "bg-[#111] text-white hover:bg-[#222]"
         }`}
       >
@@ -312,7 +313,7 @@ export default function OffresIA() {
               Pour essayer AL-HOUDOUD·M avant de choisir un abonnement : courte durée, prix symbolique ou gratuit, jamais reconduit automatiquement.
             </p>
 
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2">
               {decouverte && (
                 <div className="rounded-xl bg-white border border-[#D4AF37]/40 p-4">
                   <h3 className="text-sm font-bold text-[#111]">{decouverte.name}</h3>
@@ -322,7 +323,7 @@ export default function OffresIA() {
                   <ul className="mt-2 space-y-1.5">
                     {(decouverte.meta?.features ?? []).map((f, i) => (
                       <li key={i} className="flex gap-1.5 text-[11px] text-[#374151]">
-                        <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" /> <span>{f}</span>
+                        <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" /> <span className="min-w-0 break-words">{f}</span>
                       </li>
                     ))}
                   </ul>
@@ -346,7 +347,7 @@ export default function OffresIA() {
                   <ul className="mt-2 space-y-1.5">
                     {(essaiProduit.meta?.features ?? []).map((f, i) => (
                       <li key={i} className="flex gap-1.5 text-[11px] text-[#374151]">
-                        <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" /> <span>{f}</span>
+                        <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" /> <span className="min-w-0 break-words">{f}</span>
                       </li>
                     ))}
                   </ul>
@@ -375,8 +376,8 @@ export default function OffresIA() {
       {!chargement && !erreur && aDesAbonnements && (
         <section className="mt-8 px-4">
           <h2 className="text-center text-xs font-black uppercase tracking-[.18em] text-[#B18B08]">Abonnements par profil</h2>
-          <div className="mt-3 overflow-x-auto pb-1">
-            <div className="flex min-w-max justify-center gap-2">
+          <div className="mt-3 pb-1">
+            <div role="group" aria-label="Profils d’abonnement" className="flex flex-wrap justify-center gap-2">
               {AUDIENCE_ORDER.map((a) => (
                 <button
                   key={a}
@@ -386,7 +387,7 @@ export default function OffresIA() {
                     setTab(a);
                   }}
                   aria-pressed={tab === a}
-                  className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  className={`min-h-11 max-w-full rounded-xl px-3 py-2 text-xs font-bold transition ${
                     tab === a ? "bg-[#111] text-white" : "border border-[#E5E7EB] bg-white text-[#6B7280] hover:bg-[#F0EEE8]"
                   }`}
                 >
@@ -396,9 +397,9 @@ export default function OffresIA() {
             </div>
           </div>
 
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mx-auto mt-5 grid max-w-7xl min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[...(parAudience.get(tab)?.entries() ?? [])].map(([tier, prods]) => (
-              <TierCard key={tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
+              <TierCard key={tab+":"+tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
             ))}
           </div>
 
@@ -409,9 +410,9 @@ export default function OffresIA() {
       )}
 
       {!chargement && !erreur && !vide && (
-        <div className="mx-4 mt-10 flex items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
+        <div className="mx-4 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
           <div className="flex items-center gap-2 text-xs text-[#6B7280]">
-            <Wallet size={16} className="text-[#D4AF37]" />
+            <Wallet size={16} className="shrink-0 text-[#D4AF37]" />
             <span>Besoin de recharger votre solde sans reprendre un abonnement ? Des packs de crédits sont disponibles dans votre portefeuille.</span>
           </div>
           <Link to="/utilisateurs/portefeuille-ia" className="flex shrink-0 items-center gap-1 text-xs font-bold text-[#D4AF37]">

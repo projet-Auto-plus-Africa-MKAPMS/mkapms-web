@@ -12,6 +12,8 @@ import { Logo } from "./Logo";
 import { useAuth } from "../lib/auth";
 import { useCurrency } from "../lib/currency";
 import { CurrencySelect, NotificationsBell } from "./Layout";
+import RegionalLocaleButton from "./RegionalLocaleButton";
+import { useNavigationTranslation } from "../lib/interfaceLanguage";
 
 const B2B_NAV = [
   { to: "/b2b#metiers", label: "Tous les métiers", icon: Building2 },
@@ -24,6 +26,7 @@ const B2B_NAV = [
 
 export default function HeaderPro() {
   const location = useLocation();
+  const t=useNavigationTranslation();
   const { user, logout } = useAuth();
   const { country } = useCurrency();
 
@@ -45,13 +48,13 @@ export default function HeaderPro() {
             {user ? (
               <div className="flex items-center gap-2">
                 <Link to="/compte" className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">
-                  {user.name?.split(" ")[0] || "Compte"}
+                  {user.name?.split(" ")[0] || t("Compte")}
                 </Link>
-                <button onClick={logout} className="text-xs text-white/50 hover:text-white">Quitter</button>
+                <button onClick={logout} className="text-xs text-white/50 hover:text-white">{t("Quitter")}</button>
               </div>
             ) : (
               <Link to="/connexion" className="rounded-lg bg-[#D4AF37] px-3 py-1.5 text-xs font-bold text-[#111] hover:bg-[#C9A227]">
-                Connexion
+                {t("Connexion")}
               </Link>
             )}
             <Link
@@ -59,14 +62,15 @@ export default function HeaderPro() {
               className="hidden items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 lg:flex"
             >
               <ArrowLeftRight size={13} />
-              Plateforme principale
+              {t("Plateforme principale")}
             </Link>
           </div>
         </div>
       </div>
 
       {/* Ligne 2 : navigation B2B */}
-      <nav className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 scrollbar-hide" aria-label="Navigation B2B">
+      <nav className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 scrollbar-hide" aria-label={t("Navigation B2B")}>
+        <RegionalLocaleButton className="text-white/80"/>
         {B2B_NAV.map((item) => (
           <Link
             key={item.to}
@@ -78,7 +82,7 @@ export default function HeaderPro() {
             }
           >
             <item.icon size={13} />
-            {item.label}
+            {t(item.label)}
           </Link>
         ))}
         <Link
@@ -86,7 +90,7 @@ export default function HeaderPro() {
           className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10 lg:hidden"
         >
           <ArrowLeftRight size={13} />
-          Plateforme principale
+          {t("Plateforme principale")}
         </Link>
       </nav>
     </header>

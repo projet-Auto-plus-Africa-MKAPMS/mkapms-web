@@ -3,8 +3,10 @@ import { useState, useRef, useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { useDomain } from "../lib/domain";
 import type { DomainKey } from "../lib/domain";
-import { ChevronDown, Building2, ArrowUpRight, Check, X } from "lucide-react";
+import { ChevronDown, Building2, ArrowUpRight, Check, X, Globe } from "lucide-react";
 import "./DomainSelector.css";
+import { useNavigationTranslation,useInterfaceLanguage } from "../lib/interfaceLanguage";
+import { useCurrency } from "../lib/currency";
 
 interface DomainOption {
   key: DomainKey;
@@ -71,6 +73,7 @@ function buildDomainUrl(targetHost: string, currentPath: string, token: string |
 
 export default function DomainSelector() {
   const { key: currentKey } = useDomain();
+  const t=useNavigationTranslation(); const language=useInterfaceLanguage(); const {country}=useCurrency();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0, width: 0, maxHeight: 0 });
   const button = useRef<HTMLButtonElement>(null);
@@ -131,7 +134,7 @@ export default function DomainSelector() {
         title="Changer de portail"
       >
         <PortalIcon portal={current.key} />
-        <span className="hidden md:inline text-xs font-semibold">{current.label}</span>
+        <span className="hidden md:inline text-xs font-semibold">{t(current.label)}</span>
         <ChevronDown size={12} aria-hidden="true" className={`hidden md:inline transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && createPortal(
@@ -139,7 +142,7 @@ export default function DomainSelector() {
           <div className="flex items-start gap-3 p-3.5 bg-gradient-to-br from-slate-50 to-[#f6f1e4] border-b border-slate-100">
             <div className="portal-selector__heading-icon"><RotatingEarth /></div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold text-slate-900">Nos portails</p>
+              <p className="text-sm font-bold text-slate-900">{t("Nos portails")}</p>
               <p className="text-xs leading-relaxed text-slate-600">Choisissez votre espace MKA.P-MS</p>
             </div>
             <button type="button" aria-label="Fermer les portails" onClick={() => { setOpen(false); button.current?.focus(); }} className="rounded-lg p-2 text-slate-600 hover:bg-white"><X size={16} /></button>
@@ -151,7 +154,7 @@ export default function DomainSelector() {
                 className={`flex w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition hover:border-[#c5a349] hover:bg-[#fcfaf4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#95721b] ${active ? "border-[#d8c283] bg-[#fbf8ee]" : "border-slate-100 bg-white"}`}>
                 <span className="portal-selector__icon"><PortalIcon portal={option.key} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center flex-wrap gap-1.5 text-sm font-bold text-slate-900">{option.label}{active && <span className="rounded-full bg-[#efe6c9] px-2 py-0.5 text-[10px] font-semibold text-[#6e5211]">Actuel</span>}</span>
+                  <span className="flex items-center flex-wrap gap-1.5 text-sm font-bold text-slate-900">{t(option.label)}{active && <span className="rounded-full bg-[#efe6c9] px-2 py-0.5 text-[10px] font-semibold text-[#6e5211]">Actuel</span>}</span>
                   <span className="block text-xs leading-snug text-slate-600">{option.sublabel}</span>
                   <span className="block mt-1 text-[10px] font-medium text-slate-500">{option.host}</span>
                 </span>
@@ -159,6 +162,7 @@ export default function DomainSelector() {
               </button>;
             })}
           </div>
+          <button type="button" className="m-2.5 flex w-[calc(100%-20px)] min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold text-slate-800" onClick={()=>{setOpen(false);button.current?.focus();window.dispatchEvent(new Event("mkapms:regional-preferences"));}}><Globe size={18}/><span className="flex-1 text-left">{t("Pays et langue")}</span><span className="text-xs text-slate-600">{country??"—"} · {language.toUpperCase()}</span></button>
           <p className="border-t border-slate-100 bg-slate-50 px-3 py-2.5 text-center text-xs text-slate-600">Un seul compte pour les trois portails.</p>
         </div>,
         document.body

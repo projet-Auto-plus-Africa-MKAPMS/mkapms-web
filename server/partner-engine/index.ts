@@ -7,6 +7,7 @@
  * l'administration ou à la direction, car ce sont des engagements.
  */
 import { z } from "zod";
+import { isDirection } from "@shared/roles.js";
 import { adminProcedure, directionProcedure, publicProcedure, router } from "../trpc.js";
 import { INVESTABLE_UNIVERSES } from "../investment/schema.js";
 import { WORLD_COUNTRIES } from "./world-countries.js";
@@ -92,8 +93,8 @@ export const partnerEngineRouter = router({
     .mutation(({ ctx, input }) => applyAsPartner({ ...input, userId: ctx.user?.uid ?? null })),
 
   applications: adminProcedure
-    .input(z.object({ status: z.string().max(16).optional() }).optional())
-    .query(({ input }) => listApplications(input?.status)),
+    .input(z.object({ status: z.string().max(16).optional(),profession:z.literal("investisseur").optional() }).optional())
+    .query(({ input,ctx }) => listApplications(input?.status,isDirection(ctx.user.role),input?.profession)),
 
   review: directionProcedure
     .input(

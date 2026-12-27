@@ -798,6 +798,24 @@ export const partsOrders = pgTable("parts_orders", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/** Guest checkout uses a non-login technical buyer until a verified email owner claims it. */
+export const partsGuestOrders = pgTable("parts_guest_orders", {
+  orderId: integer("order_id").primaryKey(),
+  technicalBuyerId: integer("technical_buyer_id").notNull(),
+  paymentId: bigint("payment_id", { mode: "number" }).notNull(),
+  attemptHash: varchar("attempt_hash", {length:64}).notNull().unique(),
+  requestHash: varchar("request_hash", {length:64}).notNull(),
+  contactEmail: varchar("contact_email", {length:254}),
+  allocations: jsonb("allocations").$type<{stockId:number;quantity:number}[]>().notNull(),
+  state: varchar("state",{length:24}).notNull().default("pending"),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+  claimHash: varchar("claim_hash",{length:64}),
+  claimExpiresAt: timestamp("claim_expires_at",{withTimezone:true}),
+  claimedUserId: integer("claimed_user_id"),
+  emailState: varchar("email_state",{length:16}).notNull().default("not_sent"),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+});
+
 export const partsOrderItems = pgTable("parts_order_items", {
   id: serial("id").primaryKey(),
   orderId: integer("order_id").notNull(),

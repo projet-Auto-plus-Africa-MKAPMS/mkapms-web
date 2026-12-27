@@ -1,3 +1,4 @@
+import RegionalLocaleButton from "../../components/RegionalLocaleButton";
 /**
  * AL-HUDHUD·M — espace IA de la plateforme principale.
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
@@ -312,7 +313,7 @@ export default function MKAPMSIntelligence() {
         <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>
       </div>
     </header>
-    {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>setMenuOpen(false)}><aside onClick={e=>e.stopPropagation()}><button type="button" className="alhud-menu-close" onClick={()=>setMenuOpen(false)}><X/> Fermer</button>{renderNav(true)}</aside></div> : null}
+    {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>setMenuOpen(false)}><aside onClick={e=>e.stopPropagation()}><button type="button" className="alhud-menu-close" onClick={()=>setMenuOpen(false)}><X/> Fermer</button><div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>{renderNav(true)}</aside></div> : null}
     <main className="alhud-approved-main">
       {module === "accueil" ? <Dashboard onOpen={choose} boutique={boutique} niveauComplet={estDirection}/> : null}
       <div hidden={module === "accueil"} className="alhud-conversation-slot">

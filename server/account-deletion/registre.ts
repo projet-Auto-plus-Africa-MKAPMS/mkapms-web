@@ -97,6 +97,8 @@ const SESSIONS_IA = de("user_id");
 const ANNONCES: Lignes = ({ id }) => sql`(owner_id = ${id} OR on_behalf_of_user_id = ${id}) AND ownership = 'client'`;
 
 export const REGLES_PERSONNE: readonly Regle[] = [
+  // Guest claim/contact proof is no longer needed once the verified account is deleted.
+  vider("parts_guest_orders", de("claimed_user_id"), { contact_email:null, claim_hash:null, claim_expires_at:null, claimed_user_id:null }),
   // Connexion, sécurité
   supprimer("identity_login_attempts", ({ email }) => sql`lower(email) = lower(${email})`),
   // Liens liés à l’utilisateur canonique, même si une identité a depuis été déplacée.

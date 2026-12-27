@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect,useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronLeft, CreditCard, Package, CheckCircle2, AlertTriangle } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useAuth,getToken } from "../lib/auth";
+import {useScopedRead} from "../lib/useScopedRead";
 import MoyensPaiement from "../components/MoyensPaiement";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -27,20 +28,25 @@ export default function PiecesCommande() {
   const orderId = Number(id);
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { user } = useAuth();
+  const { user,token } = useAuth();
   const [erreur, setErreur] = useState<string | null>(null);
 
-  const detail = trpc.pieces.order.useQuery({ orderId }, { enabled: Number.isFinite(orderId) && !!user });
+  const utils=trpc.useUtils();
+  const detail=useScopedRead(Number.isFinite(orderId)&&!!user,"piece-order:"+orderId,signal=>utils.client.pieces.order.query({orderId},{signal}));
+  useEffect(()=>setErreur(null),[token,orderId]);
   const payOrder = trpc.pieces.payOrder.useMutation();
 
   const payer = async () => {
     setErreur(null);
+    const expected=getToken();
+    if(!expected||!detail.authorized)return;
     try {
       const res = await payOrder.mutateAsync({ orderId });
+      if(expected!==getToken())return;
       if (res.url.startsWith("http")) window.location.href = res.url;
       else navigate(res.url);
     } catch (e) {
-      setErreur(e instanceof Error ? e.message : "Paiement indisponible pour le moment.");
+      if(expected===getToken())setErreur(e instanceof Error ? e.message : "Paiement indisponible pour le moment.");
     }
   };
 

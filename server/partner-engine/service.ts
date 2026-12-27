@@ -12,7 +12,7 @@
  * (page SEO, contenus social/LinkedIn, campagne) restent en brouillon : rien
  * n'est publié ni envoyé sans décision humaine.
  */
-import { and, count, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { requireOpenCountry } from "../country-os/index.js";
 import { isKnownCountryCode } from "./world-countries.js";
@@ -165,11 +165,11 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
   };
 }
 
-export async function listApplications(status?: string) {
+export async function listApplications(status?: string, includeInvestors=true, profession?:"investisseur") {
   const rows = await db
     .select()
     .from(partnerApplications)
-    .where(status ? eq(partnerApplications.status, status) : undefined)
+    .where(and(status ? eq(partnerApplications.status, status) : undefined, includeInvestors?undefined:ne(partnerApplications.profession,"investisseur"),profession?eq(partnerApplications.profession,profession):undefined))
     .orderBy(desc(partnerApplications.createdAt))
     .limit(300);
   return rows;

@@ -12,7 +12,8 @@ import {
   Heart, Barcode, Wrench, CircleHelp, ShieldCheck,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { useAuth,getToken } from "../lib/auth";
+import {useScopedRead} from "../lib/useScopedRead";
 import { useCurrency } from "../lib/currency";
 import { PARTS_CATEGORIES, evaluerCompatibilite } from "@shared/partsCategories";
 import { useReportNavigation } from "../lib/redirect";
@@ -132,14 +133,66 @@ function PiecesMain() {
   );
 
   // My orders
-  const myOrders = trpc.pieces.myOrders.useQuery(undefined, { enabled: !!user && tab === "commandes" });
-
-  // Service tracking
-  const myTracking = trpc.pieces.myServiceTracking.useQuery({}, { enabled: !!user && tab === "suivi" });
+  const utils=trpc.useUtils();
+  const myOrders=useScopedRead(!!user&&tab==="commandes","pieces-orders",signal=>utils.client.pieces.myOrders.query(undefined,{signal}));
+  // Service tracking, never reuse another account's result.
+  const myTracking=useScopedRead(!!user&&tab==="suivi","pieces-tracking",signal=>utils.client.pieces.myServiceTracking.query({}, {signal}));
 
   const createOrder = trpc.pieces.createOrder.useMutation();
   const payOrder = trpc.pieces.payOrder.useMutation();
   const [erreurPaiement, setErreurPaiement] = useState<string | null>(null);
+  const guestAvailability=trpc.pieces.guestAvailability.useQuery(undefined,{enabled:!user&&showCart&&!isSessionLoading,staleTime:0});
+  const guestQuote=trpc.pieces.guestQuote.useQuery({shopId:cart[0]?.shopId??0,items:cart.map(c=>({catalogId:c.catalogId,quantite:c.quantite}))},{enabled:guestAvailability.data?.available===true&&!user&&showCart&&cart.length>0&&modeRetrait==="retrait",staleTime:0,retry:false});
+  const guestMutation=trpc.pieces.guestCheckout.useMutation();
+  const claimMutation=trpc.pieces.claimGuestOrder.useMutation();
+  const resendMutation=trpc.pieces.resendGuestLink.useMutation();
+  const claimReferenceMutation=trpc.pieces.claimGuestByReference.useMutation();
+  async function claimFromReference(){const expected=getToken();if(!expected)return;try{const r=await claimReferenceMutation.mutateAsync({reference:recoveryRef});if(expected===getToken())navigate("/pieces/commande/"+r.orderId)}catch{}}
+
+
+  const [recoveryEmail,setRecoveryEmail]=useState("");
+  const recoveryRef=searchParams.get("reference")??"";
+  const [guestEmail,setGuestEmail]=useState("");
+  const [claimToken,setClaimToken]=useState("");
+  const [acceptGuest,setAcceptGuest]=useState(false);
+  const guestAttempt=useRef<{fingerprint:string,key:string}|null>(null);
+  const invite=searchParams.get("invite");
+  useEffect(()=>{
+    if(invite!=="suivi")return;
+    const token=new URLSearchParams(window.location.hash.slice(1)).get("commande");
+    if(token&&/^[A-Za-z0-9_-]{43}$/.test(token)){
+      try{sessionStorage.setItem("mkapms_guest_claim",token)}catch{}
+      window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
+      setClaimToken(token);
+    }else{try{setClaimToken(sessionStorage.getItem("mkapms_guest_claim")??"")}catch{}}
+  },[invite]);
+  useEffect(()=>setAcceptGuest(false),[guestQuote.data?.totalCents,guestEmail,modeRetrait]);
+  useEffect(()=>{if(user){setGuestEmail("");setRecoveryEmail("");guestAttempt.current=null;try{sessionStorage.removeItem("mkapms_guest_attempt")}catch{}}},[user?.id]);
+  async function orderGuest(){
+    if(getToken())return;
+    if(!guestQuote.data||!guestAvailability.data?.available||!guestEmail.trim()||!acceptGuest||modeRetrait!=="retrait")return;
+    const payload={shopId:cart[0].shopId,items:cart.map(c=>({catalogId:c.catalogId,quantite:c.quantite})),email:guestEmail.trim(),acceptedCents:guestQuote.data.totalCents};
+    const hashed=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(payload)));
+    const fingerprint=Array.from(new Uint8Array(hashed)).map(v=>v.toString(16).padStart(2,"0")).join("");
+    if(!guestAttempt.current){try{const cached=JSON.parse(sessionStorage.getItem("mkapms_guest_attempt")??"null");if(cached&&cached.fingerprint===fingerprint)guestAttempt.current=cached}catch{}}
+    if(guestAttempt.current?.fingerprint!==fingerprint){
+      const key=crypto.randomUUID().replace(/-/g,"")+crypto.randomUUID().replace(/-/g,"");
+      guestAttempt.current={fingerprint,key};try{sessionStorage.setItem("mkapms_guest_attempt",JSON.stringify(guestAttempt.current))}catch{}
+    }
+    setErreurPaiement(null);
+    try{const payment=await guestMutation.mutateAsync({...payload,attempt:guestAttempt.current.key});
+      if(getToken())return;
+      if(!payment.url.startsWith("https://checkout.stripe.com/"))throw new Error("Portail de paiement non vérifié.");
+      window.location.assign(payment.url);
+    }catch(e){setErreurPaiement(e instanceof Error?e.message:"Le paiement n’a pas pu être ouvert.");}
+  }
+  async function claimOrder(){
+    if(!claimToken||!user||!user.emailVerified)return;
+    const expected=getToken();
+    try{const r=await claimMutation.mutateAsync({token:claimToken});if(expected!==getToken())return;try{sessionStorage.removeItem("mkapms_guest_claim")}catch{}setClaimToken("");navigate("/pieces/commande/"+r.orderId);}
+    catch{/* error rendered below */}
+  }
+
 
   /**
    * Ouvre l'écran de paiement réel d'une commande.
@@ -210,6 +263,7 @@ function PiecesMain() {
    */
   const handleOrder = async () => {
     if (cart.length === 0) return;
+    if (!user&&guestAvailability.data?.available&&modeRetrait==="retrait") { await orderGuest();return; }
     if (!user) {
       signaler("piece_connexion_requise", "/connexion?next=%2Fpieces%3Fpanier%3D1");
       navigate("/connexion?next=%2Fpieces%3Fpanier%3D1");
@@ -282,6 +336,12 @@ function PiecesMain() {
         ))}
       </div>
 
+      {invite==="retour"&&<section className="my-4 rounded-xl border border-slate-200 bg-white p-4" role="status"><h3 className="font-bold">Retour du portail de paiement</h3><p className="text-sm text-slate-600">La confirmation est traitée par le prestataire. Si le paiement est confirmé, vous recevez un lien de suivi par e-mail. Gardez votre panier en attendant ; ne payez pas deux fois.</p>{/^MKA-PG-[A-F0-9]{18}$/.test(recoveryRef)&&<div className="mt-3"><strong>Référence : {recoveryRef}</strong><div className="my-2">{user?<><button className="btn-gold" disabled={!user.emailVerified||claimReferenceMutation.isPending} onClick={claimFromReference}>Suivre avec mon compte vérifié</button>{claimReferenceMutation.isError&&<p role="alert" className="text-sm text-danger">{claimReferenceMutation.error.message}</p>}</>:<><button className="btn-outline" onClick={()=>navigate("/connexion?next="+encodeURIComponent("/pieces?invite=retour&reference="+recoveryRef))}>Me connecter pour suivre</button><button className="btn-outline" onClick={()=>navigate("/connexion?tab=register&next="+encodeURIComponent("/pieces?invite=retour&reference="+recoveryRef))}>Créer mon compte</button></>}</div><p className="text-sm">E-mail non reçu ? Vérifiez vos indésirables. En cas d’échec de l’envoi, vous pouvez demander une reprise.</p><label htmlFor="guest-recovery" className="block text-sm">Votre adresse e-mail</label><input id="guest-recovery" type="email" value={recoveryEmail} onChange={e=>setRecoveryEmail(e.target.value)} className="w-full rounded-lg border p-2"/><button className="btn-outline mt-2" disabled={!recoveryEmail.includes("@")||resendMutation.isPending} onClick={()=>resendMutation.mutate({email:recoveryEmail,reference:recoveryRef})}>Demander le renvoi du lien</button>{resendMutation.isSuccess&&<p role="status" className="text-sm">Si une reprise est possible, le lien sera envoyé à l’adresse de la commande.</p>}{resendMutation.isError&&<p className="text-sm text-danger">Réessayez plus tard ou contactez l’assistance.</p>}</div>}</section>}
+      {invite==="suivi"&&<section className="my-4 rounded-xl border border-slate-200 bg-white p-4">
+        <h3 className="font-bold">Suivre votre commande invitée</h3>
+        {!claimToken?<p className="text-sm">Ouvrez le lien reçu par e-mail.</p>:!user?<div className="mt-2 space-y-2"><p className="text-sm">Connectez-vous ou créez un compte puis vérifiez votre adresse e-mail.</p><button className="btn-gold" onClick={()=>navigate("/connexion?next=%2Fpieces%3Finvite%3Dsuivi")}>Connexion</button><button className="btn-outline" onClick={()=>navigate("/connexion?tab=register&next=%2Fpieces%3Finvite%3Dsuivi")}>Créer un compte</button></div>:<div className="mt-2"><p className="text-sm">{user.emailVerified?"Rattachez la commande à votre compte vérifié.":"Vérifiez votre adresse e-mail depuis votre compte puis revenez ici."}</p><button className="btn-gold mt-2" disabled={!user.emailVerified||claimMutation.isPending} onClick={claimOrder}>Rattacher ma commande</button>{!user.emailVerified&&<button className="btn-outline mt-2" onClick={()=>navigate("/compte")}>Mon compte</button>}</div>}
+        {claimMutation.isError&&<p role="alert" className="text-sm text-danger">{claimMutation.error.message}</p>}
+      </section>}
       {/* Cart overlay */}
       {showCart && (
         <div className="mt-4 rounded-xl border border-gold/30 bg-gold-soft/30 p-5">
@@ -387,24 +447,33 @@ function PiecesMain() {
                 )}
               </div>
 
+              {!user&&guestAvailability.data?.available&&<section className="mt-4 rounded-lg border border-slate-200 bg-white p-4">
+                <h4 className="font-bold">Commander sans compte</h4>
+                {modeRetrait==="retrait"?<>
+                  <label className="mt-2 block text-sm" htmlFor="guest-email">E-mail pour la confirmation et le suivi</label><input id="guest-email" type="email" autoComplete="email" value={guestEmail} onChange={e=>setGuestEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 p-2"/>
+                  {guestQuote.isFetching?<p className="text-sm">Vérification du stock et du tarif TTC…</p>:guestQuote.isError?<p role="alert" className="text-sm text-danger">{guestQuote.error.message}</p>:guestQuote.data&&<><p className="mt-2 text-sm">Retrait : {guestQuote.data.shop.pickupAddress}</p><p className="mt-2 font-bold">Total TTC : {(guestQuote.data.totalCents/100).toFixed(2)} EUR</p><label className="mt-2 flex gap-2 text-sm"><input type="checkbox" checked={acceptGuest} onChange={e=>setAcceptGuest(e.target.checked)}/> Je confirme ce total et ce lieu de retrait.</label></>}
+                  <p className="mt-2 text-xs text-slate-600">Carte via le portail sécurisé ; les moyens compatibles avec votre appareil sont affichés par le prestataire. Après confirmation, un lien vous permet de rattacher votre commande à un compte vérifié.</p>
+                </>:<p className="text-sm">Le retrait en magasin peut être commandé sans compte. Pour une livraison, utilisez un compte : aucun tarif invité définitif n’est encore proposé.</p>}
+                <div className="mt-2 flex flex-wrap gap-2"><button className="btn-outline" onClick={()=>navigate("/connexion?tab=register&next=%2Fpieces%3Fpanier%3D1")}>Créer un compte</button><button className="btn-outline" onClick={()=>navigate("/connexion?next=%2Fpieces%3Fpanier%3D1")}>Se connecter</button></div>
+              </section>}
               {/* Total + order */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-                <div>
+                {!(guestAvailability.data?.available&&!user&&modeRetrait==="retrait")&&<div>
                   <p className="text-sm text-slate-500">Pièces HT : {cartTotal.toLocaleString("fr-FR")} €</p>
                   {livraisonPrix > 0 && <p className="text-sm text-slate-500">Livraison : {livraisonPrix.toFixed(2)} €</p>}
                   <p className="text-lg font-bold text-noir">Total : {(cartTotal + livraisonPrix).toLocaleString("fr-FR")} €</p>
-                </div>
+                </div>}
                 <button
                   onClick={handleOrder}
-                  disabled={createOrder.isPending || payOrder.isPending || (modeRetrait === "livraison" && !selectedLivraison) || alertesPanier.length > 0}
+                  disabled={createOrder.isPending || payOrder.isPending || guestMutation.isPending || isSessionLoading || (!user&&guestAvailability.data?.available&&modeRetrait==="retrait"&&(!guestQuote.data||guestQuote.isFetching||guestQuote.isError||!acceptGuest||!guestEmail.includes("@"))) || (modeRetrait === "livraison" && !selectedLivraison) || alertesPanier.length > 0}
                   title={alertesPanier.length > 0 ? "Résolvez les alertes de stock/prix ci-dessus avant de commander" : undefined}
                   className="btn-acheter disabled:opacity-50"
                 >
-                  {createOrder.isPending || payOrder.isPending
+                  {createOrder.isPending || payOrder.isPending || guestMutation.isPending
                     ? "Ouverture du paiement…"
                     : alertesPanier.length > 0
                       ? "Résoudre les alertes pour continuer"
-                      : "Commander et payer"}
+                      : !user&&guestAvailability.data?.available&&modeRetrait==="retrait"?"Payer sans compte":!user?"Continuer avec un compte":"Commander et payer"}
                 </button>
               </div>
               {erreurPaiement && (

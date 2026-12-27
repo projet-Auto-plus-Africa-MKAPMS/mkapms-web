@@ -1,6 +1,6 @@
 import {and,desc,eq} from "drizzle-orm";
 import {db} from "../db.js";
-import {annonces,auditLogs,bookings,devisGarageRequests,payments,partsOrders,rentalApplications,subscriptions} from "../schema.js";
+import {annonces,auditLogs,bookings,devisGarageRequests,payments,partsOrders,partsGuestOrders,rentalApplications,subscriptions} from "../schema.js";
 import {orderItems} from "../order-engine/schema.js";
 import {cgDossiers} from "./cartegrise.js";
 import {deliveryMissions} from "./livraison.js";
@@ -50,7 +50,14 @@ export async function paymentReviewContext(p:Payment){
  });
  const partsId=kind==="pieces_order"?positiveId(m.order_id):null;
  if(partsId)await add("Commande pièces",async()=>{
-  const [r]=await db.select({id:partsOrders.id,status:partsOrders.status,reference:partsOrders.reference}).from(partsOrders).where(and(eq(partsOrders.id,partsId),eq(partsOrders.buyerId,p.userId))).limit(1);
+  const [guest]=await db.select({state:partsGuestOrders.state,emailState:partsGuestOrders.emailState,expiresAt:partsGuestOrders.expiresAt}).from(partsGuestOrders).where(and(eq(partsGuestOrders.orderId,partsId),eq(partsGuestOrders.paymentId,p.id),eq(partsGuestOrders.technicalBuyerId,p.userId))).limit(1);
+  if(guest?.state==="pending"&&!p.stripeSessionId&&guest.expiresAt.getTime()<Date.now())warnings.push("Commande invitée : ouverture non résolue, rapprochement nécessaire avant libération du stock ou nouvelle tentative.");
+  if(guest?.state==="paid"&&guest.emailState==="failed")warnings.push("Commande invitée payée : lien de suivi non remis, assistance nécessaire.");
+  if(guest?.state==="paid"&&guest.emailState==="sending")warnings.push("Commande invitée payée : remise de l’email incertaine, vérifier avant tout renvoi.");
+  let [r]=await db.select({id:partsOrders.id,status:partsOrders.status,reference:partsOrders.reference}).from(partsOrders).where(and(eq(partsOrders.id,partsId),eq(partsOrders.buyerId,p.userId))).limit(1);
+  if(!r){
+    [r]=await db.select({id:partsOrders.id,status:partsOrders.status,reference:partsOrders.reference}).from(partsOrders).innerJoin(partsGuestOrders,eq(partsGuestOrders.orderId,partsOrders.id)).where(and(eq(partsOrders.id,partsId),eq(partsGuestOrders.paymentId,p.id),eq(partsGuestOrders.technicalBuyerId,p.userId))).limit(1);
+  }
   return r?{kind:"parts",id:r.id,label:"Commande pièces",status:r.status,reference:r.reference??"#"+r.id,route:"/superadmin/admin-pieces",routeLabel:"Registre des pièces"}:undefined;
  });
  const dossierId=kind==="carte_grise_service"?positiveId(m.dossierId):null;
