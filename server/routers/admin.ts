@@ -317,13 +317,21 @@ export const adminRouter = router({
   }),
 
   validateGarage: adminProcedure
-    .input(z.object({ id: z.number(), action: z.enum(["valide", "refuse", "suspendu"]) }))
+    .input(z.object({ id: z.number().int().positive(), action: z.enum(["valide", "refuse", "suspendu"]) }))
     .mutation(async ({ ctx, input }) => {
-      await db
-        .update(garagesPublics)
-        .set({ status: input.action, updatedAt: new Date() })
-        .where(eq(garagesPublics.id, input.id));
+      const changed=await db.transaction(async tx=>{
+        const [before]=await tx.select().from(garagesPublics).where(eq(garagesPublics.id,input.id)).for("update");
+        if(!before)throw new TRPCError({code:"NOT_FOUND",message:"Garage introuvable."});
+        if(before.status===input.action)return null;
+        const [updated]=await tx.update(garagesPublics).set({status:input.action,updatedAt:new Date()}).where(eq(garagesPublics.id,input.id)).returning();
+        return updated;
+      });
       await logAction(ctx.user.uid, `garage.${input.action}`, "garage", input.id);
+      if(changed&&input.action==="valide"){
+        // L'ingestion elle-même revérifie le statut sous verrou : aucun brouillon
+        // historique ou garage suspendu ne peut provoquer une auto-publication.
+        await ingestVisibility({sourceType:"garage",sourceId:String(changed.id),title:changed.name,body:(changed.description||`Garage ${changed.name}${changed.city?` à ${changed.city}`:""}`).slice(0,2000),country:changed.country?.slice(0,2).toUpperCase()??null,link:`/garages/${changed.slug}`,keywords:[changed.name,changed.city].filter((x):x is string=>!!x)}).catch(()=>{});
+      }
       return { ok: true };
     }),
 

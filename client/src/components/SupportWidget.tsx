@@ -86,7 +86,7 @@ export default function SupportWidget() {
                   {myTickets.data.map((t) => (
                     <div key={t.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-slate-800">{t.sujet}</p>
+                        <Link to={`/aide/dossier/${t.id}`} onClick={()=>setOpen(false)} className="min-w-0 break-words text-sm font-semibold text-slate-800 underline">{t.sujet}</Link>
                         <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
                           {STATUS_LABELS[t.status] ?? t.status}
                         </span>

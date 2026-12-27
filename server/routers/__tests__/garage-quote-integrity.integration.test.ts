@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import {eq} from "drizzle-orm";
+const url=new URL(process.env.DATABASE_URL||"http://invalid");
+assert.ok(["localhost","127.0.0.1"].includes(url.hostname)&&url.pathname==="/garage_quote_fixture"&&!url.search&&!url.hash,"isolated local PG only");
+const originalFetch=globalThis.fetch;globalThis.fetch=async()=>{throw new Error("external network forbidden in fixture");};
+const {db,pool}=await import("../../db.js");const {garagesPublics,devisGarageRequests,devisItems,payments,partsCatalog,partsShops,notifications}=await import("../../schema.js");
+const {countryCountries}=await import("../../country-os/index.js");const {estimerReparationGarage}=await import("../../estimate-gateway/gateway.js");const {devisRouter,payerOffreGarage}=await import("../devis.js");
+const {piecesRouter}=await import("../pieces.js");const {adminRouter}=await import("../admin.js");const {ingest,validatePublication}=await import("../../visibility-os/index.js");const {visibilityContent,visibilityPublications}=await import("../../visibility-os/schema.js");const {garagesRouter}=await import("../garages.js");
+const actor=(uid:number,role:string)=>({req:{ip:"fixture"} as never,res:{} as never,user:{uid,role,email:`fixture-${uid}@example.invalid`}});
+const customer=devisRouter.createCaller(actor(31001,"user")), garageOwner=devisRouter.createCaller(actor(31002,"garage")), other=devisRouter.createCaller(actor(31003,"garage")), employee=devisRouter.createCaller(actor(31004,"employee")), pdg=devisRouter.createCaller(actor(31005,"super_admin"));
+const pub=garagesRouter.createCaller({req:{} as never,res:{} as never,user:null});
+const input={contactNom:"Fixture",contactEmail:"fixture@example.invalid",typeIntervention:"Diagnostic et révision"};
+try{
+ // The complete deployment migration, including journal entry 0196, must already have been applied.
+ assert.equal((await pool.query("SELECT to_regclass('public.garage_service_tariffs') IS NOT NULL AS ready")).rows[0].ready,true);
+ assert.equal((await pool.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_name='devis_garage_requests' AND column_name IN ('garage_id','offer_snapshot','offer_version','accepted_at','requested_services')")).rows[0].n,5);
+ await db.insert(countryCountries).values({code:"FR",nameFr:"France fixture",defaultCurrency:"EUR",tvaRate:"20",active:true}).onConflictDoUpdate({target:countryCountries.code,set:{defaultCurrency:"EUR",tvaRate:"20",active:true}});
+ const [g]=await db.insert(garagesPublics).values({ownerId:31002,name:"Atelier fixture",slug:"atelier-fixture",city:"Fixture",country:"FR",status:"valide"}).returning();
+ const [pending]=await db.insert(garagesPublics).values({ownerId:31002,name:"Atelier non validé",slug:"atelier-pending",country:"FR",status:"en_attente"}).returning();
+ await assert.rejects(pub.get({id:pending.id}));assert.equal((await pub.get({id:g.id})).id,g.id);
+ const ownerGarage=garagesRouter.createCaller(actor(31002,"garage"));const registered=await ownerGarage.register({name:"Candidature fixture",country:"FR"});assert.equal(registered.status,"en_attente");assert.equal((await db.select().from(visibilityContent).where(eq(visibilityContent.sourceId,String(registered.id)))).length,0);
+ await assert.rejects(ingest({sourceType:"garage",sourceId:String(pending.id),title:"Pending fixture",body:"Fixture"}),/validé/);
+ const [oldDraft]=await db.insert(visibilityContent).values({sourceType:"garage",sourceId:String(pending.id),title:"Ancien brouillon",body:"Fixture"}).returning();const [publication]=await db.insert(visibilityPublications).values({contentId:oldDraft.id,channelKey:"fixture",status:"prepared"}).returning();
+ await assert.rejects(validatePublication(publication.id,31005),/non validé/);assert.equal((await db.select().from(visibilityPublications).where(eq(visibilityPublications.id,publication.id)))[0].status,"prepared");
+ const admin=adminRouter.createCaller(actor(31005,"super_admin"));await admin.validateGarage({id:registered.id,action:"valide"});assert.equal((await pub.get({id:registered.id})).status,"valide");assert.equal((await db.select().from(visibilityContent).where(eq(visibilityContent.sourceId,String(registered.id)))).length,1);await admin.validateGarage({id:registered.id,action:"valide"});assert.equal((await db.select().from(visibilityContent).where(eq(visibilityContent.sourceId,String(registered.id)))).length,1);
+ await admin.validateGarage({id:pending.id,action:"valide"});assert.equal((await validatePublication(publication.id,31005))?.status,"published");await admin.validateGarage({id:pending.id,action:"suspendu"});await assert.rejects(validatePublication(publication.id,31005),/non validé/);await assert.rejects(pub.get({id:pending.id}));
+
+ await assert.rejects(customer.create({...input,pays:"GN",garageId:g.id}),/pays/);
+ await assert.rejects(customer.create({...input,pays:"FR",garageId:pending.id}),/indisponible/);
+ const publicQuote=devisRouter.createCaller({req:{} as never,res:{} as never,user:null});
+ const rate={garageId:g.id,serviceKey:"revision::Révision complète",mode:"horaire" as const,amountHt:60,minutes:90,scopeNote:"Véhicules fixture compatibles; pièces exclues",sourceNote:"Barème garage fixture"};
+ for(const c of [other,employee,pdg])await assert.rejects(c.enregistrerTarif(rate));
+ await assert.rejects(garageOwner.enregistrerTarif({...rate,garageId:pending.id}));
+ await assert.rejects(garageOwner.enregistrerTarif({...rate,minutes:undefined}),/temps du barème/);
+ await assert.rejects(garageOwner.enregistrerTarif({...rate,serviceKey:"unknown"}),/prestation/);
+ await garageOwner.enregistrerTarif(rate);
+ const key2="freinage::Disques + plaquettes avant";
+ let estimate=await publicQuote.estimerTarifs({garageIds:[g.id,pending.id],keys:[rate.serviceKey,key2],country:"FR"});assert.equal(estimate.length,1);assert.equal(estimate[0].totalTtc,null);assert.deepEqual(estimate[0].missing,[key2]);assert.equal(estimate[0].lines[0].totalHt,90);assert.equal(estimate[0].lines[0].source,rate.sourceNote);
+ await garageOwner.enregistrerTarif({...rate,serviceKey:key2,mode:"forfait",amountHt:110,minutes:undefined});
+ estimate=await publicQuote.estimerTarifs({garageIds:[g.id],keys:[rate.serviceKey,key2],country:"FR"});assert.equal(estimate[0].totalHt,200);assert.equal(estimate[0].totalTtc,240);assert.equal(estimate[0].currency,"EUR");
+ assert.deepEqual(await publicQuote.estimerTarifs({garageIds:[g.id],keys:[rate.serviceKey],country:"GN"}),[]);
+ const reviewer=devisRouter.createCaller({...actor(31002,"garage"),user:{...actor(31002,"garage").user,reviewScope:"pro"}});await assert.rejects(reviewer.garageDemandes(),/démonstration isolé/);await assert.rejects(reviewer.enregistrerTarif(rate),/démonstration isolé/);await assert.rejects(reviewer.estimerTarifs({garageIds:[g.id],keys:[rate.serviceKey],country:"FR"}),/démonstration isolé/);
+ const direct=await customer.create({...input,pays:"FR",garageId:g.id});assert.equal(direct.garageId,g.id);assert.equal(direct.pays,"FR");assert.equal(direct.ville,"Fixture");const notif=(await db.select().from(notifications).where(eq(notifications.userId,31002))).filter(n=>n.url==="/atelier-pro?onglet=devis");assert.equal(notif.length,1);assert.match(notif[0].title,new RegExp(`DEV-${direct.id}`));
+ const legacy=await customer.create({...input,pays:"FR"});assert.equal(legacy.garageId,null);
+ assert.equal((await garageOwner.garageDemandes()).some(d=>d.id===direct.id),true);assert.equal((await garageOwner.garageDemandes()).some(d=>d.id===legacy.id),false);assert.equal((await other.garageDemandes()).some(d=>d.id===direct.id),false);
+ for(const c of [other,employee,pdg]){await assert.rejects(c.garageDetail({devisId:direct.id}));await assert.rejects(c.emettreOffre({devisId:direct.id,expectedVersion:0,lignes:[{designation:"Fixture",quantite:1,prixUnitaireHt:1,type:"forfait"}]}));}
+ await assert.rejects(customer.updateStatus({devisId:direct.id,status:"offres_recues"}),/uniquement/);await assert.rejects(customer.updateStatus({devisId:direct.id,status:"accepte"}),/offre authentifiée/);
+ const [shop]=await db.insert(partsShops).values({ownerId:31002,nom:"Pièces fixture",countryCode:"FR",active:true}).returning();
+ const [part]=await db.insert(partsCatalog).values({shopId:shop.id,nom:"Filtre fixture",referenceInterne:"FIX-FILTRE",prixHt:"20",currency:"EUR",active:true}).returning();
+ const ownerPieces=piecesRouter.createCaller(actor(31002,"garage"));
+ for(const ctx of [actor(31003,"garage"),actor(31004,"employee"),actor(31005,"super_admin")])await assert.rejects(piecesRouter.createCaller(ctx).addPartToDevis({devisId:direct.id,catalogId:part.id}));
+ await assert.rejects(ownerPieces.addPartToDevis({devisId:legacy.id,catalogId:part.id}),/attribué/);
+ await ownerPieces.addPartToDevis({devisId:direct.id,catalogId:part.id});
+ const offer=await garageOwner.emettreOffre({devisId:direct.id,expectedVersion:0,lignes:[{designation:"Main d’œuvre fixture",quantite:2,prixUnitaireHt:50,type:"main_oeuvre"}]});
+ const gateway=await estimerReparationGarage({devisId:direct.id,userId:31001},"fixture-quote-trace");assert.equal(gateway.status,"ok");assert.equal(gateway.amount,144);assert.equal(gateway.isBinding,false);await assert.rejects(estimerReparationGarage({devisId:direct.id,userId:31003},"fixture-cross"));
+ assert.equal(offer.offerVersion,1);assert.equal(offer.status,"offres_recues");assert.equal(offer.offerSnapshot?.totalHt,120);assert.equal(offer.offerSnapshot?.totalTtc,144);
+ await assert.rejects(ownerPieces.addPartToDevis({devisId:direct.id,catalogId:part.id}),/figée/);await assert.rejects(garageOwner.emettreOffre({devisId:direct.id,expectedVersion:1,lignes:[]}),/déjà/);
+ await assert.rejects(customer.updateStatus({devisId:direct.id,status:"accepte",expectedVersion:0}),/offre authentifiée/);
+ // Simulate post-issue price/fiscality mutations outside the API; display and payment must read the snapshot.
+ await db.update(countryCountries).set({tvaRate:"5"}).where(eq(countryCountries.code,"FR"));
+ await db.update(devisItems).set({prixUnitaireHt:"999"}).where(eq(devisItems.devisId,direct.id));
+ const detail=await customer.detail({devisId:direct.id});assert.equal(detail.montant.totalTtc,144);assert.equal(detail.lignes[0].prixUnitaireHt,"20.00");
+ await customer.updateStatus({devisId:direct.id,status:"accepte",expectedVersion:1,montantTTC:1});assert.equal((await db.select().from(notifications).where(eq(notifications.userId,31002))).filter(n=>n.url==="/atelier-pro?onglet=devis").length,2);
+ let attempts=0;
+ const fake:Parameters<typeof payerOffreGarage>[2]=async request=>{attempts++;assert.equal(request.amount,144);assert.equal(request.currency,"EUR");assert.equal(request.countryCode,"FR");const [p]=await db.insert(payments).values({userId:31001,type:"vehicle_boost",amount:"144",currency:"EUR",status:"pending",metadata:{payment_kind:"garage_prestation",devisId:direct.id}}).returning();return {url:"https://example.invalid/fixture",configured:true,paymentId:p.id};};
+ const results=await Promise.allSettled([payerOffreGarage(direct.id,31001,fake),payerOffreGarage(direct.id,31001,fake)]);assert.equal(attempts,1);assert.equal(results.filter(x=>x.status==="fulfilled").length,1);assert.equal(results.filter(x=>x.status==="rejected").length,1);
+ await assert.rejects(customer.updateStatus({devisId:direct.id,status:"annule"}),/paiement/);
+ const [old]=await db.insert(devisGarageRequests).values({userId:31001,contactNom:"Ancien fixture",contactEmail:"fixture@example.invalid",typeIntervention:"Garage ancien",pays:"FR",status:"accepte"}).returning();
+ await db.insert(devisItems).values({devisId:old.id,designation:"Historique",quantite:"1",prixUnitaireHt:"40"});assert.equal((await customer.detail({devisId:old.id})).montant.offreVerifiee,false);
+ await assert.rejects(payerOffreGarage(old.id,31001,fake),/offre émise/);assert.equal(attempts,1);await customer.updateStatus({devisId:old.id,status:"annule"});assert.equal((await customer.detail({devisId:old.id})).devis.status,"annule");
+ await customer.updateStatus({devisId:legacy.id,status:"annule"});assert.equal((await customer.detail({devisId:legacy.id})).devis.status,"annule");
+ console.log("PASS: real PG migration + validated garage visibility + direct country association + 3-role isolation + strict transitions + real deterministic hourly/fixed rates + missing returns null + snapshot frozen + 2 concurrent fixture payments => one exact amount + legacy read/cancel, no external charge");
+} finally {globalThis.fetch=originalFetch;await pool.end();}

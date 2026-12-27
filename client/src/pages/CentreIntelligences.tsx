@@ -2584,6 +2584,7 @@ export default function CentreIntelligences() {
                       {t.dejaConnu ? "défaut déjà connu" : "aucune alerte interne avant"}
                     </p>
                   </button>
+                  <Link to={`/admin/support/${t.ticketId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-sky-800 underline">Ouvrir dossier support →</Link>
                 </li>
               ))}
             </ul>

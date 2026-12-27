@@ -11,6 +11,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db.js";
 import { supportTickets } from "../schema.js";
+import {appendTicketEvent} from "../support-dossiers.js";
 import { logAction } from "../audit.js";
 import { adminProcedure, publicProcedure, router } from "../trpc.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
@@ -37,13 +38,9 @@ export async function queue(limit = 100) {
 }
 
 export async function setPriority(id: number, priority: SupportPriority, actorId: number) {
-  const [row] = await db
-    .update(supportTickets)
-    .set({ priority, updatedAt: new Date() })
-    .where(eq(supportTickets.id, id))
-    .returning();
-  await logAction(actorId, "support.priority", "support_ticket", id, { priority });
-  return row;
+  const result=await appendTicketEvent({id,actorId,admin:true,kind:"priority",priority});
+  if(result.changed)await logAction(actorId,"support.priority","support_ticket",id,{priority});
+  return result.ticket;
 }
 
 export async function stats() {

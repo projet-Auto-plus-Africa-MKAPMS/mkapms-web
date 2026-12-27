@@ -67,6 +67,7 @@ const Garages = lazy(() => import("./pages/Garages"));
 const GaragePlus = lazy(() => import("./pages/GaragePlus"));
 const Abonnements = lazy(() => import("./pages/Abonnements"));
 const OffresIA = lazy(() => import("./pages/OffresIA"));
+const SupportDossier = lazy(() => import("./pages/SupportDossier"));
 const Aide = lazy(() => import("./pages/Aide"));
 const Services = lazy(() => import("./pages/Services"));
 const Confidentialite = lazy(() => import("./pages/Confidentialite"));
@@ -256,6 +257,7 @@ const MemoireTechnique = lazy(() => import("./pages/MemoireTechnique"));
 const CompletionCenter = lazy(() => import("./pages/CompletionCenter"));
 const AvisUnivers = lazy(() => import("./pages/AvisUnivers"));
 const MiniPlateformes = lazy(() => import("./pages/MiniPlateformes"));
+const DossierReseau = lazy(() => import("./pages/partenaires/DossierReseau"));
 const PartenairesPilotage = lazy(() => import("./pages/PartenairesPilotage"));
 // MOS Control Center — pages génériques pour Identity/Country/Language/Permission
 const MosEngineControlCenter = lazy(() => import("./pages/MosControlCenter/EngineControlCenter"));
@@ -1075,6 +1077,8 @@ export default function App() {
             <Route path="/carte-grise" element={<U name="Carte Grise"><CarteGrise /></U>} />
             <Route path="/abonnements" element={<U name="Abonnements"><Abonnements /></U>} />
             <Route path="/aide" element={<Aide />} />
+            <Route path="/aide/dossier/:ticketId" element={<U name="Dossier assistance"><SupportDossier /></U>} />
+            <Route path="/admin/support/:ticketId" element={<P module="back_office" name="Dossier support"><SupportDossier /></P>} />
             <Route path="/verifier-document" element={<VerifierDocument />} />
             <Route path="/verifier-document/:reference" element={<VerifierDocument />} />
             <Route path="/services" element={<U name="Services"><Services /></U>} />
@@ -1347,6 +1351,8 @@ export default function App() {
             <Route path="/investissement/devenir-investisseur" element={<U name="Investissement"><DevenirInvestisseur /></U>} />
             <Route path="/avis/:univers" element={<U name="Avis & notes"><AvisUnivers /></U>} />
             <Route path="/superadmin/mini-plateformes" element={<P module="back_office" name="Univers en mini-plateformes"><MiniPlateformes /></P>} />
+            <Route path="/superadmin/partenaires/reseau/:partnerId" element={<P module="back_office" name="Dossier du partenaire"><DossierReseau /></P>} />
+            <Route path="/superadmin/partenaires/opportunites/:opportunityId" element={<P module="back_office" name="Dossier opportunité"><DossierReseau /></P>} />
             <Route path="/superadmin/partenaires" element={<P module="back_office" name="Réseau partenaires"><PartenairesPilotage /></P>} />
             {/* MOS Control Center — routes dédiées PDG + Direction */}
             <Route path="/superadmin/identity-os" element={<P module="back_office" name="Identity OS"><MosEngineControlCenter engineKey="identity" /></P>} />

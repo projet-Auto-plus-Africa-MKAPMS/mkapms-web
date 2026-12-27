@@ -82,26 +82,20 @@ export interface GoogleProfile {
   picture?: string;
 }
 
-export async function verifyGoogleIdToken(
-  idToken: string,
-): Promise<GoogleProfile | null> {
+/** Defense in depth after Google's cryptographic verification. Never infer identity from email. */
+export function verifiedGoogleProfile(payload: unknown, audience: string): GoogleProfile | null {
+  if (!payload || typeof payload !== "object" || !audience) return null;
+  const p = payload as Record<string, unknown>;
+  if (p.iss !== "accounts.google.com" && p.iss !== "https://accounts.google.com") return null;
+  if (p.aud !== audience || p.email_verified !== true || typeof p.sub !== "string" || !p.sub || p.sub.length > 255 || /\s/.test(p.sub)) return null;
+  if (typeof p.email !== "string" || p.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) return null;
+  return {googleId:p.sub,email:p.email.toLowerCase(),name:typeof p.name==='string'&&p.name?p.name.slice(0,160):p.email.split('@')[0].slice(0,160),...(typeof p.picture==='string'?{picture:p.picture}:{})};
+}
+
+export async function verifyGoogleIdToken(idToken: string): Promise<GoogleProfile | null> {
   if (!env.GOOGLE_CLIENT_ID) return null;
   try {
-    const ticket = await googleClient.verifyIdToken({
-      idToken,
-      audience: env.GOOGLE_CLIENT_ID,
-    });
-    const p = ticket.getPayload();
-    if (!p || !p.email) return null;
-    // Un compte existant est rattaché par son adresse : on n'accepte qu'une adresse que Google dit vérifiée.
-    if (p.email_verified !== true) return null;
-    return {
-      googleId: p.sub,
-      email: p.email,
-      name: p.name || p.email.split("@")[0],
-      picture: p.picture,
-    };
-  } catch {
-    return null;
-  }
+    const ticket = await googleClient.verifyIdToken({ idToken, audience: env.GOOGLE_CLIENT_ID });
+    return verifiedGoogleProfile(ticket.getPayload(), env.GOOGLE_CLIENT_ID);
+  } catch { return null; }
 }

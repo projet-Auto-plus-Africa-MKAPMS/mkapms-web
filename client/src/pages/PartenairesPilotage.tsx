@@ -15,6 +15,8 @@ import { useScopedRead } from "../lib/useScopedRead";
 import { isDirection,isAdmin } from "@shared/roles";
 import { Handshake, Loader2, MapPin, TrendingUp, Users } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import DossierPartenaire from "./partenaires/DossierPartenaire";
+import {partnerDetailUrl} from "@shared/partner-application-fields";
 import { partnerJourney } from "@shared/partner-journeys";
 
 type Tab = "candidatures" | "reseau" | "opportunites";
@@ -30,16 +32,15 @@ export default function PartenairesPilotage() {
   const tab:Tab=params.get("tab")==="candidatures"?"candidatures":params.get("tab")==="reseau"?"reseau":"opportunites";
   const rawRef=params.get("reference")??"";
   const reference=/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/.test(rawRef)&&rawRef.length<=24?rawRef:undefined;
+  const detail=!!reference&&tab==="candidatures"&&params.get("detail")==="1";
   const [decision,setDecision]=useState<{id:number;decision:"acceptee"|"refusee"|"en_examen"}|null>(null);
   const filtreInvestisseur=params.get("profession")==="investisseur"&&isDirection(user?.role);
   const utils = trpc.useUtils();
 
   const health = trpc.partnerEngine.health.useQuery();
-  const applications=useScopedRead(isAdmin(user?.role)&&tab==="candidatures", "partner-applications:"+String(filtreInvestisseur)+":"+String(reference),signal=>utils.client.partnerEngine.applications.query({...(filtreInvestisseur?{profession:"investisseur" as const}:{}),reference},{signal}));
-  const network = trpc.partnerEngine.network.useQuery(undefined, { enabled: tab === "reseau" });
-  const opportunities = trpc.partnerEngine.opportunities.useQuery(undefined, {
-    enabled: tab === "opportunites",
-  });
+  const applications=useScopedRead(isAdmin(user?.role)&&tab==="candidatures"&&!detail, "partner-applications:"+String(filtreInvestisseur)+":"+String(reference),signal=>utils.client.partnerEngine.applications.query({...(filtreInvestisseur?{profession:"investisseur" as const}:{}),reference},{signal}));
+  const network=useScopedRead(isAdmin(user?.role)&&tab==="reseau","partner-network-list",signal=>utils.client.partnerEngine.network.query(undefined,{signal}));
+  const opportunities=useScopedRead(isAdmin(user?.role)&&tab==="opportunites","partner-opportunities-list",signal=>utils.client.partnerEngine.opportunities.query(undefined,{signal}));
 
   const review = trpc.partnerEngine.review.useMutation({
     onSuccess: () => {
@@ -48,12 +49,13 @@ export default function PartenairesPilotage() {
     },
   });
   const detect = trpc.partnerEngine.detect.useMutation({
-    onSuccess: () => void utils.partnerEngine.opportunities.invalidate(),
+    onSuccess: () => {opportunities.refetch();void utils.partnerEngine.opportunities.invalidate();},
   });
   const prepare = trpc.partnerEngine.prepareActions.useMutation({
-    onSuccess: () => void utils.partnerEngine.opportunities.invalidate(),
+    onSuccess: () => {opportunities.refetch();void utils.partnerEngine.opportunities.invalidate();},
   });
 
+  if(detail&&reference)return <DossierPartenaire key={reference+":"+String(user?.id)} reference={reference} admin/>;
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
       <div className="flex items-center gap-3 mb-2">
@@ -115,6 +117,7 @@ export default function PartenairesPilotage() {
             )}
           </div>
 
+          {opportunities.isError&&<p role="alert" className="text-red-700">Opportunités indisponibles. <button type="button" className="underline" onClick={opportunities.refetch}>Réessayer</button></p>}
           {opportunities.isLoading && (
             <div className="flex items-center gap-2 text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" /> Chargement…
@@ -132,7 +135,7 @@ export default function PartenairesPilotage() {
               <div key={o.id} className="bg-white border border-gray-200 rounded-xl p-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-bold">
-                    {o.serviceLabel} — {o.city ?? o.countryCode}
+                    <Link className="break-words underline-offset-4 hover:underline" to={`/superadmin/partenaires/opportunites/${o.id}`}>{o.serviceLabel} — {o.city ?? o.countryCode}</Link>
                   </h3>
                   <span
                     className={`rounded px-2 py-0.5 text-xs font-bold ${
@@ -142,7 +145,7 @@ export default function PartenairesPilotage() {
                     {o.priority}
                   </span>
                 </div>
-                <p className="mt-1 text-sm text-gray-700">{o.constat}</p>
+                <p className="mt-1 text-sm text-gray-700">{o.constat}</p><Link className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-sky-800 underline" to={`/superadmin/partenaires/opportunites/${o.id}`}>Ouvrir le dossier →</Link>
 
                 <div className="mt-3 flex items-center gap-2">
                   <button
@@ -198,9 +201,10 @@ export default function PartenairesPilotage() {
           {(applications.data ?? []).map((a) => (
             <div key={a.id} className="bg-white border border-gray-200 rounded-xl p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold">{a.companyName}</h3>
+                <h3 className="font-bold"><Link className="underline underline-offset-2" to={partnerDetailUrl(a.reference)}>{a.companyName}</Link></h3>
                 <span className="text-xs font-semibold text-gray-600">{a.status}</span>
               </div>
+              <Link className="inline-flex min-h-11 items-center font-semibold text-sm text-sky-900 underline" to={partnerDetailUrl(a.reference)}>Ouvrir le dossier complet →</Link>
               <p className="text-sm text-gray-700">
                 {partnerJourney(a.profession)?.label ?? a.profession} — {a.city ? `${a.city} (${a.countryCode})` : a.countryCode}
                 {a.zoneRadiusKm ? ` — rayon ${a.zoneRadiusKm} km` : ""}
@@ -268,6 +272,7 @@ export default function PartenairesPilotage() {
       {/* ── Réseau et performance réelle (point 36) ── */}
       {tab === "reseau" && (
         <div className="grid gap-3">
+          {network.isError&&<p role="alert" className="text-red-700">Réseau indisponible. <button type="button" className="underline" onClick={network.refetch}>Réessayer</button></p>}
           {network.isLoading && (
             <div className="flex items-center gap-2 text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" /> Chargement…
@@ -277,7 +282,7 @@ export default function PartenairesPilotage() {
           {(network.data ?? []).map((p) => (
             <div key={p.partnerId} className="bg-white border border-gray-200 rounded-xl p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold">{p.name}</h3>
+                <h3 className="font-bold min-w-0 break-words"><Link className="underline-offset-4 hover:underline" to={`/superadmin/partenaires/reseau/${p.partnerId}`}>{p.name}</Link></h3>
                 <span className={`text-xs font-semibold ${p.active ? "text-green-700" : "text-gray-500"}`}>
                   {p.active ? "actif" : "inactif"}
                 </span>
@@ -297,6 +302,7 @@ export default function PartenairesPilotage() {
                     }`
                   : "aucun contrat enregistré"}
               </p>
+              <Link className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-sky-800 underline" to={`/superadmin/partenaires/reseau/${p.partnerId}`}>Ouvrir le dossier →</Link>
               <p className="text-sm text-gray-700 mt-1">
                 {p.performance.leads} lead(s) — {p.performance.concluded} conclu(s) — {p.performance.lost} perdu(s) —{" "}
                 {p.performance.knownRevenue !== null

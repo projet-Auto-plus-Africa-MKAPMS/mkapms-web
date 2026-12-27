@@ -5,6 +5,7 @@ import {trpc} from "../../lib/trpc";
 import {getToken,useAuth} from "../../lib/auth";
 import {useOwnerResource} from "../../lib/useOwnerResource";
 import OwnerPage from "../../components/OwnerPage";
+import GoogleOwnerLink from "../../components/GoogleOwnerLink";
 
 export default function SecuriteUtilisateur(){return <OwnerPage><SecurityContent/></OwnerPage>;}
 function SecurityContent(){
@@ -20,7 +21,7 @@ function SecurityContent(){
  const sessions=useOwnerResource(signal=>client.identity.sessions.list.query(undefined,{signal}));
  const audit=useOwnerResource(signal=>client.identity.audit.recent.query({limit:15},{signal}));
  const revoke=trpc.identity.sessions.revoke.useMutation({onSuccess:()=>{if(token===getToken())sessions.refetch();}});
- useEffect(()=>{const section=params.get("section");if(section&&["password","mfa","sessions"].includes(section)){const timer=setTimeout(()=>document.getElementById(section)?.scrollIntoView({block:"start"}),100);return()=>clearTimeout(timer);}},[params]);
+ useEffect(()=>{const section=params.get("section");if(section&&["password","mfa","sessions","google-link"].includes(section)){const timer=setTimeout(()=>document.getElementById(section)?.scrollIntoView({block:"start"}),100);return()=>clearTimeout(timer);}},[params]);
  return <div className="min-h-screen bg-[#F5F3EF] pb-24">
   <header className="bg-[#111] p-5 text-white"><Link to="/parametres" className="flex items-center gap-1 text-sm text-white/70"><ChevronLeft size={15}/> Paramètres</Link><h1 className="mt-2 flex items-center gap-2 text-xl font-black"><Shield size={20} className="text-[#D4AF37]"/> Sécurité et connexion</h1><p className="mt-1 text-sm text-white/70">Mot de passe, authentification et activité enregistrée.</p></header>
   <main className="mx-auto max-w-3xl space-y-4 p-4">
@@ -35,6 +36,7 @@ function SecurityContent(){
     {changePassword.error&&<p role="alert" className="text-sm text-red-700">{changePassword.error.message==="wrong_current"?"Mot de passe actuel incorrect.":changePassword.error.message==="no_password_set"?"Ce compte ne possède pas de mot de passe local.":changePassword.error.message==="password_too_long"?"Le nouveau mot de passe est trop long.": "Modification non confirmée. Réessayez ou contactez l’assistance."}</p>}
     <Link to="/aide?topic=securite#contact" className="block text-xs font-semibold text-sky-800 underline">Besoin d’aide pour retrouver l’accès ?</Link>
    </form>
+   <GoogleOwnerLink onChanged={audit.refetch}/>
    <section id="mfa" className="scroll-mt-24 space-y-3 rounded-xl border border-slate-200 bg-white p-4">
     <h2 className="flex gap-2 font-bold"><Smartphone size={19} className="shrink-0"/> Registre de sécurité Identity — ne protège pas encore toute connexion MAIN</h2>
     <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Les codes sont vérifiés par le moteur Identity lorsqu’il gère la connexion. La connexion principale historique peut encore fonctionner sans ce contrôle. Configurer ce registre ne sécurise donc pas toutes vos connexions.</p>

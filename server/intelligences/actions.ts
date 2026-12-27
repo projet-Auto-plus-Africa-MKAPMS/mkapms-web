@@ -376,6 +376,9 @@ async function changerFournisseur(
         detail: `Fournisseur « ${fournisseur} » absent de la Fabrique : aucun appel ne peut lui être adressé.`,
       };
     }
+    if (!constate.capaciteFabrique || cible.capability !== constate.capaciteFabrique || cible.wireStatus !== "CONNECTED_AND_TESTED") {
+      return {code:"changer_fournisseur",resultat:"refuse",detail:"Ce fournisseur n'est pas câblé pour la capacité exacte demandée."};
+    }
     if (cible.status !== "actif" && cible.status !== "configure") {
       return {
         code: "changer_fournisseur",

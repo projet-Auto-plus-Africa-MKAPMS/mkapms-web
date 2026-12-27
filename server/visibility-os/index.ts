@@ -20,6 +20,8 @@
 import { z } from "zod";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db.js";
+import { garagesPublics } from "../schema.js";
+import { TRPCError } from "@trpc/server";
 import { publicProcedure, adminProcedure, pdgProcedure, router } from "../trpc.js";
 import {
   visibilityChannels,
@@ -118,6 +120,17 @@ export interface IngestResult {
  * Fire-and-forget côté appelant — ne doit jamais casser le flux métier.
  */
 export async function ingest(input: IngestInput): Promise<IngestResult> {
+  if(input.sourceType!=="garage")return ingestInterne(input);
+  return db.transaction(async tx=>{
+    const id=Number(input.sourceId);if(!Number.isSafeInteger(id)||id<=0)throw new TRPCError({code:"BAD_REQUEST",message:"Garage source introuvable."});
+    const [g]=await tx.select({id:garagesPublics.id}).from(garagesPublics).where(and(eq(garagesPublics.id,id),eq(garagesPublics.status,"valide"))).for("update");
+    if(!g)throw new TRPCError({code:"FORBIDDEN",message:"Seul un garage validé peut alimenter les campagnes."});
+    const [existing]=await tx.select({id:visibilityContent.id}).from(visibilityContent).where(and(eq(visibilityContent.sourceType,"garage"),eq(visibilityContent.sourceId,String(id)))).limit(1);
+    if(existing)return {contentId:existing.id,variants:0,publicationsPrepared:0,autoPublished:0};
+    return ingestInterne(input);
+  });
+}
+async function ingestInterne(input: IngestInput): Promise<IngestResult> {
   await ensureChannelsSeeded();
 
   const [content] = await db
@@ -211,19 +224,20 @@ export async function ingest(input: IngestInput): Promise<IngestResult> {
 
 /** Valide (et marque publiée) une publication préparée. */
 export async function validatePublication(id: number, userId?: number) {
-  const [pub] = await db
-    .update(visibilityPublications)
-    .set({ status: "published", publishedAt: new Date(), validatedBy: userId ?? null, detail: "Validé et publié (organique)." })
-    .where(eq(visibilityPublications.id, id))
-    .returning();
-  if (pub?.variantId) {
-    await db
-      .update(visibilityVariants)
-      .set({ status: "published" })
-      .where(eq(visibilityVariants.id, pub.variantId));
-  }
-  logActivity({ action: "visibility.published", userId, targetType: "page", data: { publicationId: id, channel: pub?.channelKey }, result: "success" }).catch(() => {});
-  return pub ?? null;
+  const pub=await db.transaction(async tx=>{
+    const [previous]=await tx.select({id:visibilityPublications.id,content:visibilityContent}).from(visibilityPublications).innerJoin(visibilityContent,eq(visibilityContent.id,visibilityPublications.contentId)).where(eq(visibilityPublications.id,id)).limit(1);
+    if(!previous)return null;
+    if(previous.content.sourceType==="garage"){
+      const gid=Number(previous.content.sourceId);if(!Number.isSafeInteger(gid)||gid<=0)throw new TRPCError({code:"FORBIDDEN",message:"Garage source non vérifiable."});
+      const [g]=await tx.select({id:garagesPublics.id}).from(garagesPublics).where(and(eq(garagesPublics.id,gid),eq(garagesPublics.status,"valide"))).for("update");
+      if(!g)throw new TRPCError({code:"FORBIDDEN",message:"Publication bloquée : garage non validé."});
+    }
+    const [updated]=await tx.update(visibilityPublications).set({status:"published",publishedAt:new Date(),validatedBy:userId??null,detail:"Validé et publié (organique)."}).where(eq(visibilityPublications.id,id)).returning();
+    if(updated?.variantId)await tx.update(visibilityVariants).set({status:"published"}).where(eq(visibilityVariants.id,updated.variantId));
+    return updated??null;
+  });
+  if(pub)logActivity({action:"visibility.published",userId,targetType:"page",data:{publicationId:id,channel:pub.channelKey},result:"success"}).catch(()=>{});
+  return pub;
 }
 
 export interface VisibilityOverview {

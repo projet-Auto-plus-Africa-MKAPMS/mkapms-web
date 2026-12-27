@@ -21,9 +21,9 @@ import {
   partsOrderTracking,
   serviceTracking,
   deliveryPricing,
-  devisItems,
 } from "../schema.js";
 import { requestReviewAfterCompletion } from "../reputation-engine/service.js";
+import { ajouterPieceDevis, devisDuClient } from "./devis.js";
 import { emitSafe } from "../event-bus/service.js";
 
 // ===== BOUTIQUE PIÈCES AUTO PRO — Mini-ERP =====
@@ -514,6 +514,7 @@ export const piecesRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      if(input.devisId)await devisDuClient(input.devisId,ctx.user.uid);
       if (input.idempotencyKey) {
         const [existante] = await db
           .select()
@@ -990,26 +991,8 @@ export const piecesRouter = router({
 
   // ── LIAISON DEVIS+ (3 options) ──
   addPartToDevis: proProcedure
-    .input(z.object({
-      devisId: z.number(),
-      catalogId: z.number(),
-      quantite: z.number().min(1).default(1),
-      ordre: z.number().default(0),
-    }))
-    .mutation(async ({ input }) => {
-      const [part] = await db.select().from(partsCatalog).where(eq(partsCatalog.id, input.catalogId)).limit(1);
-      if (!part) throw new Error("Pièce introuvable");
-      const [item] = await db.insert(devisItems).values({
-        devisId: input.devisId,
-        designation: part.nom,
-        quantite: String(input.quantite),
-        prixUnitaireHt: part.prixHt,
-        ordre: input.ordre,
-        type: "piece",
-        catalogId: input.catalogId,
-      }).returning();
-      return item;
-    }),
+    .input(z.object({devisId:z.number().int().positive(),catalogId:z.number().int().positive(),quantite:z.number().min(1).max(10000).default(1),ordre:z.number().int().min(0).max(10000).default(0)}))
+    .mutation(({input,ctx})=>ajouterPieceDevis(ctx.user.uid,input)),
 
   // ── TABLEAU DE BORD BOUTIQUE ──
   dashboard: proProcedure

@@ -563,6 +563,8 @@ export const inShadow = pgTable("in_shadow", {
   capacite: varchar("capacite", { length: 32 }).notNull().unique(),
   /** Fournisseur ou moteur candidat observé (ex. `modele_local`). */
   candidat: varchar("candidat", { length: 48 }).notNull(),
+  candidateVersion: varchar("candidate_version", { length: 64 }),
+  candidateEpoch: varchar("candidate_epoch", { length: 36 }),
   /** Observation en parallèle active. */
   actif: boolean("actif").notNull().default(false),
   /** 0, 10, 25, 50 ou 100 — part du trafic réellement confiée au candidat. */
@@ -581,6 +583,8 @@ export const inShadowRuns = pgTable(
     tache: varchar("tache", { length: 64 }).notNull().default(""),
     fournisseur: varchar("fournisseur", { length: 48 }),
     candidat: varchar("candidat", { length: 48 }).notNull(),
+    candidateVersion: varchar("candidate_version", { length: 64 }),
+    candidateEpoch: varchar("candidate_epoch", { length: 36 }),
     okFournisseur: boolean("ok_fournisseur").notNull().default(false),
     okCandidat: boolean("ok_candidat").notNull().default(false),
     dureeFournisseurMs: integer("duree_fournisseur_ms").notNull().default(0),
@@ -594,6 +598,7 @@ export const inShadowRuns = pgTable(
   },
   (t) => ({
     parCapacite: index("in_shadow_runs_capacite_idx").on(t.capacite, t.createdAt),
+    parVersion: index("in_shadow_runs_release_idx").on(t.capacite,t.candidat,t.candidateVersion,t.candidateEpoch,t.createdAt),
   }),
 );
 

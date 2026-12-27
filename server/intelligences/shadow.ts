@@ -12,7 +12,10 @@
  * reste tenable. Sans ces preuves, la montée est refusée avec le motif. Le
  * fournisseur externe ne se détache donc pas sur une intuition.
  */
-import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { candidateVersion } from "./shadow-version.js";
+import { PROVIDER_CATALOG } from "../ai-fabric/service.js";
+import { and, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { CAPACITES, spec, type CodeCapacite } from "./capacites.js";
 import { inActions, inShadow, inShadowRuns } from "./schema.js";
@@ -33,6 +36,7 @@ const EXIGENCE: Record<Palier, { comparaisons: number; accord: number; echecMax:
 
 export interface Preuves {
   comparaisons: number;
+  favorables:number;
   accordMoyen: number | null;
   echecCandidat: number | null;
   candidatMeilleur: number;
@@ -66,22 +70,30 @@ function suivant(part: Palier): Palier | null {
   return i >= 0 && i < PALIERS.length - 1 ? PALIERS[i + 1] : null;
 }
 
-async function preuves(capacite: string): Promise<Preuves> {
-  const [ligne] = await db
+type EvidenceScope = {candidat:string;candidateVersion:string|null;candidateEpoch:string|null};
+const emptyProof = ():Preuves=>({comparaisons:0,favorables:0,accordMoyen:null,echecCandidat:null,candidatMeilleur:0,candidatFaible:0,equivalent:0});
+export async function preuves(capacite: string, scope?: EvidenceScope | null, executor:Pick<typeof db,"select">=db): Promise<Preuves> {
+  if(!scope?.candidateVersion||!scope.candidateEpoch||candidateVersion(scope.candidat)!==scope.candidateVersion)return emptyProof();
+
+  const [ligne] = await executor
     .select({
+      favorables:sql<number>`coalesce(sum(case when ${inShadowRuns.okCandidat} and ${inShadowRuns.okFournisseur} and ${inShadowRuns.similarite} >= 60 then 1 else 0 end),0)::int`,
       comparaisons: sql<number>`count(*)::int`,
       accord: sql<number | null>`avg(${inShadowRuns.similarite})`,
-      echecs: sql<number>`sum(case when ${inShadowRuns.okCandidat} then 0 else 1 end)::int`,
+      echecs: sql<number>`sum(case when ${inShadowRuns.okCandidat} and ${inShadowRuns.okFournisseur} and ${inShadowRuns.similarite} is not null then 0 else 1 end)::int`,
       meilleur: sql<number>`sum(case when ${inShadowRuns.verdict} = 'candidat_meilleur' then 1 else 0 end)::int`,
       faible: sql<number>`sum(case when ${inShadowRuns.verdict} = 'candidat_faible' then 1 else 0 end)::int`,
       equivalent: sql<number>`sum(case when ${inShadowRuns.verdict} = 'equivalent' then 1 else 0 end)::int`,
     })
     .from(inShadowRuns)
-    .where(eq(inShadowRuns.capacite, capacite));
+    .where(and(eq(inShadowRuns.capacite,capacite),eq(inShadowRuns.candidat,scope.candidat),
+      eq(inShadowRuns.candidateVersion,scope.candidateVersion),eq(inShadowRuns.candidateEpoch,scope.candidateEpoch),
+      gte(inShadowRuns.createdAt,new Date(Date.now()-30*86400*1000))));
 
   const total = ligne?.comparaisons ?? 0;
   return {
     comparaisons: total,
+    favorables: Number(ligne?.favorables??0),
     accordMoyen: ligne?.accord === null || ligne?.accord === undefined ? null : Math.round(Number(ligne.accord)),
     echecCandidat: total === 0 ? null : Math.round(((ligne?.echecs ?? 0) / total) * 100),
     candidatMeilleur: ligne?.meilleur ?? 0,
@@ -129,8 +141,10 @@ export async function etat(): Promise<EtatShadow[]> {
 
   for (const c of CAPACITES) {
     const config = lignes.find((l) => l.capacite === c.code);
-    const p = await preuves(c.code);
-    const part = palierValide(config?.part ?? 0) ?? 0;
+    const p = await preuves(c.code,config);
+    const declared = palierValide(config?.part ?? 0) ?? 0;
+    const validRelease=!!config?.candidateEpoch&&!!config.candidateVersion&&candidateVersion(config.candidat)===config.candidateVersion;
+    const part = validRelease&&config?.actif&&(declared===0||evaluerMontee(declared,p).possible)?declared:0;
     const cible = suivant(part);
     const montee = cible === null ? { possible: false, motif: "Palier maximal atteint." } : evaluerMontee(cible, p);
 
@@ -145,13 +159,13 @@ export async function etat(): Promise<EtatShadow[]> {
       motif: config?.motif ?? "",
       preuves: p,
       palierSuivant: cible,
-      montePossible: montee.possible,
+      montePossible: validRelease&&montee.possible,
       verdict:
         config === undefined
           ? "Aucune observation en parallèle configurée : le fournisseur reste seul en charge."
           : !config.actif
             ? "Observation en parallèle arrêtée : aucune comparaison nouvelle n'est produite."
-            : montee.motif,
+            : !validRelease ? "Version candidate non attestée : trafic à 0 %, anciennes preuves conservées sans autoriser une bascule." : montee.motif+" Observation parallèlement uniquement avec consentement explicite ou corpus synthétique.",
     });
   }
 
@@ -174,92 +188,52 @@ export async function regler(input: {
   const connue = CAPACITES.find((c) => c.code === input.capacite);
   if (!connue) return { ok: false, detail: `Capacité inconnue « ${input.capacite} ».` };
 
-  const [existant] = await db
-    .select()
-    .from(inShadow)
-    .where(eq(inShadow.capacite, input.capacite))
-    .limit(1);
-
-  const candidat = (input.candidat ?? existant?.candidat ?? "modele_local").trim();
-  if (!candidat) {
-    return { ok: false, detail: "Aucun moteur candidat nommé : rien à observer." };
-  }
-
-  const partActuelle = palierValide(existant?.part ?? 0) ?? 0;
-  let part = partActuelle;
-
-  if (input.part !== undefined && input.part !== partActuelle) {
-    const cible = palierValide(input.part);
-    if (cible === null) {
-      return {
-        ok: false,
-        detail: `Part ${input.part} % refusée : les paliers autorisés sont ${PALIERS.join(", ")} %.`,
-      };
-    }
-    if (cible > partActuelle) {
-      const p = await preuves(input.capacite);
-      const montee = evaluerMontee(cible, p);
-      if (!montee.possible) {
-        await db.insert(inActions).values({
-          commande: "shadow",
-          argument: input.capacite,
-          resultat: "refuse",
-          detail: montee.motif,
-          actorId: input.actorId ?? null,
-        });
-        return { ok: false, detail: montee.motif };
+  return db.transaction(async tx=>{
+    const [existant]=await tx.select().from(inShadow).where(eq(inShadow.capacite,input.capacite)).limit(1).for("update");
+    const candidat=(input.candidat??existant?.candidat??"modele_local").trim();
+    const catalogue=PROVIDER_CATALOG.find(p=>p.code===candidat);
+    if(!candidat||(!catalogue||catalogue.capability!==connue.capaciteFabrique||catalogue.wireStatus!=="CONNECTED_AND_TESTED")&&input.actif!==false)
+      return {ok:false,detail:"Candidat non câblé pour cette capacité."};
+    const version=candidateVersion(candidat);
+    const change=!existant||existant.candidat!==candidat||!version||existant.candidateVersion!==version||!existant.candidateEpoch;
+    const epoch=change?randomUUID():existant!.candidateEpoch!;
+    const partActuelle=palierValide(existant?.part??0)??0;
+    const actif=input.actif??existant?.actif??true;
+    let part=change||!actif?0:partActuelle;
+    if(input.part!==undefined){
+      const cible=palierValide(input.part);
+      if(cible===null)return {ok:false,detail:"Palier invalide."};
+      if(!change&&!actif&&cible>0)return {ok:false,detail:"Observation arrêtée : aucune part de trafic ne peut être confiée au candidat."};
+      if(!change&&actif){
+        if(cible>part){
+          const p=await preuves(input.capacite,{candidat,candidateVersion:version,candidateEpoch:epoch},tx);
+          const montee=evaluerMontee(cible,p);
+          if(!montee.possible){
+            await tx.insert(inActions).values({commande:"shadow",argument:input.capacite,resultat:"refuse",detail:montee.motif,actorId:input.actorId??null});
+            return {ok:false,detail:montee.motif};
+          }
+        }
+        part=cible;
       }
     }
-    part = cible;
-  }
-
-  const actif = input.actif ?? existant?.actif ?? true;
-
-  if (existant) {
-    await db
-      .update(inShadow)
-      .set({
-        candidat,
-        actif,
-        part,
-        motif: input.motif,
-        actorId: input.actorId ?? null,
-        updatedAt: new Date(),
-      })
-      .where(eq(inShadow.id, existant.id));
-  } else {
-    await db.insert(inShadow).values({
-      capacite: input.capacite,
-      candidat,
-      actif,
-      part,
-      motif: input.motif,
-      actorId: input.actorId ?? null,
-    });
-  }
-
-  await db.insert(inActions).values({
-    commande: "shadow",
-    argument: input.capacite,
-    resultat: "execute",
-    detail: `Candidat ${candidat}, observation ${actif ? "active" : "arrêtée"}, part ${partActuelle} % → ${part} %. Motif : ${
-      input.motif || "non renseigné"
-    }.`,
-    actorId: input.actorId ?? null,
+    const values={candidat,actif,part,candidateVersion:version,candidateEpoch:epoch,motif:input.motif,actorId:input.actorId??null,updatedAt:new Date()};
+    if(existant)await tx.update(inShadow).set(values).where(eq(inShadow.id,existant.id));
+    else {
+      const inserted=await tx.insert(inShadow).values({capacite:input.capacite,...values}).onConflictDoNothing().returning({id:inShadow.id});
+      if(!inserted.length)return {ok:false,detail:"Configuration modifiée simultanément ; réessayez."};
+    }
+    const detail=change?"Nouvelle version ou candidat non attesté : part réinitialisée à 0 %, nouvelles preuves requises.":`Part configurée : ${partActuelle} % → ${part} %.`;
+    await tx.insert(inActions).values({commande:"shadow",argument:input.capacite,resultat:"execute",detail,actorId:input.actorId??null});
+    return {ok:true,detail};
   });
-
-  return {
-    ok: true,
-    detail: `Capacité « ${connue.libelle} » : candidat ${candidat}, part ${part} %, observation ${
-      actif ? "active" : "arrêtée"
-    }.`,
-  };
 }
 
 export interface Configuration {
   candidat: string;
   actif: boolean;
   part: Palier;
+  candidateVersion:string|null;
+  candidateEpoch:string|null;
 }
 
 /** Configuration réelle d'une capacité, ou null si rien n'est observé. */
@@ -270,11 +244,25 @@ export async function configuration(capacite: string): Promise<Configuration | n
     .where(eq(inShadow.capacite, capacite))
     .limit(1);
   if (!ligne) return null;
-  return {
-    candidat: ligne.candidat,
-    actif: ligne.actif,
-    part: palierValide(ligne.part) ?? 0,
-  };
+  const bound=!!ligne.candidateEpoch&&!!ligne.candidateVersion&&candidateVersion(ligne.candidat)===ligne.candidateVersion;
+  // An observed release mismatch invalidates the historical permission, not
+  // merely the current response. Reverting an environment value later cannot
+  // silently resurrect an old nonzero share.
+  if(!bound&&(ligne.part>0||ligne.candidateVersion!==null)){
+    await db.transaction(async tx=>{
+      const changed=await tx.update(inShadow).set({part:0,actif:false,candidateVersion:null,candidateEpoch:null,updatedAt:new Date()})
+        .where(and(eq(inShadow.id,ligne.id),eq(inShadow.candidat,ligne.candidat),
+          ligne.candidateVersion===null?isNull(inShadow.candidateVersion):eq(inShadow.candidateVersion,ligne.candidateVersion),
+          ligne.candidateEpoch===null?isNull(inShadow.candidateEpoch):eq(inShadow.candidateEpoch,ligne.candidateEpoch)))
+        .returning({id:inShadow.id});
+      if(changed.length)await tx.insert(inActions).values({commande:"shadow",argument:capacite,resultat:"execute",detail:`Version non attestée : part ${ligne.part}% réinitialisée à 0%, observation arrêtée. Anciennes comparaisons conservées.`});
+    });
+  }
+  const actif=ligne.actif&&bound;
+  const declared=palierValide(ligne.part)??0;
+  const p=declared>0&&actif?await preuves(capacite,ligne):emptyProof();
+  return {candidat:ligne.candidat,actif,part:actif&&(declared===0||evaluerMontee(declared,p).possible)?declared:0,
+    candidateVersion:bound?ligne.candidateVersion:null,candidateEpoch:bound?ligne.candidateEpoch:null};
 }
 
 /**
@@ -283,7 +271,7 @@ export async function configuration(capacite: string): Promise<Configuration | n
  * place.
  */
 export function candidatSert(config: Configuration | null): boolean {
-  if (!config || config.part <= 0) return false;
+  if (!config?.actif || !config.candidateVersion || !config.candidateEpoch || config.part <= 0) return false;
   return Math.random() * 100 < config.part;
 }
 
@@ -326,6 +314,8 @@ export async function enregistrer(input: {
   tache: string;
   fournisseur: string | null;
   candidat: string;
+  candidateVersion:string;
+  candidateEpoch:string;
   texteFournisseur: string;
   texteCandidat: string;
   okFournisseur: boolean;
@@ -368,6 +358,8 @@ export async function enregistrer(input: {
     tache: comparaison.tache.slice(0, 64),
     fournisseur: comparaison.fournisseur,
     candidat: comparaison.candidat.slice(0, 48),
+    candidateVersion:input.candidateVersion,
+    candidateEpoch:input.candidateEpoch,
     okFournisseur: comparaison.okFournisseur,
     okCandidat: comparaison.okCandidat,
     dureeFournisseurMs: Math.max(0, Math.round(comparaison.dureeFournisseurMs)),
@@ -409,7 +401,7 @@ export async function detachementPossible(capacite: string): Promise<{
       motif: `Palier configuré de « ${c.libelle} » : ${config.part} % pour ${config.candidat}. Le trafic réellement servi n’est pas attesté.`,
     };
   }
-  const p = await preuves(capacite);
+  const p = await preuves(capacite,config);
   const montee = evaluerMontee(100, p);
   if (!montee.possible) return { possible: false, motif: montee.motif };
   const trafic = preuveTraficClient([config]);

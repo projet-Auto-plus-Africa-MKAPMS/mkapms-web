@@ -1274,14 +1274,14 @@ function AdminSession() {
             <div key={t.id} className="card p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 break-words">
-                  <span className="font-semibold text-slate-800">{t.sujet}</span>
+                  <Link className="font-semibold text-slate-800 underline-offset-4 hover:underline" to={`/admin/support/${t.id}`}>{t.sujet}</Link>
                   <span className="block break-all text-xs text-slate-500">{t.contactNom} · {t.contactEmail}</span>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${t.status === "ouvert" ? "bg-amber-100 text-amber-700" : t.status === "resolu" ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-600"}`}>
                   {translated(TICKET_STATUS_LABELS,t.status)}
                 </span>
               </div>
-              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{t.message}</p>
+              <Link to={`/admin/support/${t.id}`} className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-sky-800 underline">Ouvrir le dossier complet →</Link><p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">{t.message}</p>
               {t.response && (
                 <div className="mt-2 rounded-lg border-l-2 border-gold bg-gold-soft p-2">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-gold-dark">Réponse envoyée</p>

@@ -11,7 +11,7 @@ const fixture={
   b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/auth\.js|\.\.\/services\/(?:campaign-engine|newsletter-consent|marketing-consent-policy)\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
   b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
     if(a.path.endsWith("schema.js"))return {contents:'export const banners={id:"id",titre:"titre",active:"active",emplacement:"emplacement",ordre:"ordre",createdAt:"createdAt"}; export const qrCodes={},referralCodes={},newsletterSubscribers={},pubRequests={};'};
-    if(a.path.endsWith("auth.js"))return {contents:'export const sessionActive=async()=>null;'};
+    if(a.path.endsWith("auth.js"))return {contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
     if(a.path.endsWith("campaign-engine.js"))return {contents:'export const prepareCampaign=async()=>{}, createCampaign=async()=>{}, listCampaigns=async()=>{}, confirmSend=async()=>{}, refreshAudience=async()=>{}, resumeCampaign=async()=>{};'};
     if(a.path.endsWith("newsletter-consent.js"))return {contents:'export const requestNewsletter=async()=>{}, confirmNewsletter=async()=>{}, unsubscribeByToken=async()=>{};'};
     if(a.path.endsWith("marketing-consent-policy.js"))return {contents:'export const AUDIENCE_ROLES=["particulier","pro","fabricant","partenaire"];'};

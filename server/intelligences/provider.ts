@@ -15,7 +15,9 @@
  *  - chaque appel réussi est comptabilisé (jetons consommés) pour que le coût
  *    reste visible avant la facture.
  */
+import { localShadowIdentity, versionMatchesResponse, permitsObservation } from "./shadow-version.js";
 import { db } from "../db.js";
+import { configuration as shadowConfiguration } from "./shadow.js";
 import { afCostEntries } from "../ai-fabric/schema.js";
 import { chooseProvider, markProviderUsed, providerStates, type Confidentiality } from "../ai-fabric/service.js";
 import { enregistrer as enregistrerAppel } from "./evaluation.js";
@@ -138,6 +140,11 @@ export interface AppelInput {
   exclure?: string[];
   /** `principal`, `repli` ou `candidat` — pour la mesure du point 148. */
   rang?: Rang;
+  /** Server-side candidate release identity; checked against the actual response. */
+  candidateVersion?: string;
+  candidateEpoch?:string;
+  shadowObservation?:"synthetic"|"consent_verified";
+  candidateServing?:boolean;
   /** Capacité MKA.P-MS demandée (`code`, `image`, `voix`…), pour la mesure. */
   capaciteMka?: string;
 }
@@ -305,7 +312,12 @@ async function resoudre(
   const cle = brut.trim();
 
   if (providerCode === "modele_local") {
-    return { url: `${cle.replace(/\/$/, "")}/v1/chat/completions`, cle: "", modele: spec.modeleParDefaut };
+    const token=process.env.LOCAL_LLM_ACCESS_TOKEN?.trim();
+    if(token){
+      try{const endpoint=new URL(cle);if(endpoint.protocol!=="https:"||endpoint.username||endpoint.password||endpoint.search||endpoint.hash)return {erreur:"Le service local authentifié exige un endpoint HTTPS valide."};}
+      catch{return {erreur:"Endpoint local invalide."};}
+    }
+    return { url: `${cle.replace(/\/$/, "")}/v1/chat/completions`, cle: process.env.LOCAL_LLM_ACCESS_TOKEN?.trim()??"", modele: process.env.LOCAL_LLM_MODEL?.trim()||spec.modeleParDefaut };
   }
 
   const modele = await modeleDisponible(providerCode, spec, cle, fetchImpl, preference);
@@ -348,7 +360,7 @@ async function modeleDisponible(
 
   const base = spec.url.replace(/\/chat\/completions$/, "/models");
   try {
-    const reponse = await fetchImpl(base, { headers: { Authorization: `Bearer ${cle}` } });
+    const reponse = await fetchImpl(base, { redirect:"error", headers: { Authorization: `Bearer ${cle}` } });
     if (reponse.ok) {
       const corps = (await reponse.json()) as { data?: { id?: string }[] };
       const ids = (corps.data ?? []).map((m) => m.id ?? "").filter(Boolean);
@@ -437,7 +449,7 @@ async function mesurer(
       dureeMs: tentative.dureeMs,
       jetonsEntree,
       jetonsSortie,
-      motif: input.isolation === "SHOP" ? (tentative.ok ? "" : "SHOP_PROVIDER_UNAVAILABLE") : tentative.motif,
+      motif: input.isolation === "SHOP" ? (tentative.ok ? "" : "SHOP_PROVIDER_UNAVAILABLE") : tentative.rang==="candidat" ? (tentative.ok?"":"CANDIDATE_UNAVAILABLE") : tentative.motif,
     });
   } catch {
     // La mesure ne doit jamais faire échouer l'appel qu'elle observe.
@@ -473,23 +485,22 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
   let providerLabel = providerCode;
   let replis: string[] = [];
 
-  if (!providerCode) {
+  // The registry decides every attempt, including explicit providers and retries.
+  // Never rely on an earlier decision after a pause/revocation or provider switch.
+  try {
     const decision = await chooseProvider({
-      capability: input.capacite,
-      taskType: input.tache,
-      engine: input.moteur,
-      countryCode: input.countryCode ?? null,
-      confidentiality: input.confidentialite ?? "interne",
+      capability: input.capacite, taskType:input.tache, engine:input.moteur,
+      countryCode:input.countryCode??null, confidentiality:input.confidentialite??"interne",
+      providerCode:input.fournisseurImpose, excludeProviderCodes:input.exclure,
     });
-
-    if (decision.verdict !== "route" || !decision.providerCode) {
-      return { ...vide, motif: decision.reason, dureeMs: Date.now() - debut };
-    }
-    providerCode = decision.providerCode;
-    providerLabel = decision.providerLabel ?? decision.providerCode;
-    replis = decision.candidates.filter(
-      (c) => c !== decision.providerCode && !(input.exclure ?? []).includes(c),
-    );
+    if(decision.verdict!=="route"||!decision.providerCode) return {...vide,fournisseur:providerCode,motif:decision.reason,dureeMs:Date.now()-debut};
+    providerCode=decision.providerCode;
+    providerLabel=decision.providerLabel??providerCode;
+    // An explicitly imposed provider is not silently overridden. Normal
+    // calls reselect against fresh policy after a failure, excluding attempts.
+    if(!input.fournisseurImpose) replis=decision.candidates.filter(c=>c!==providerCode);
+  } catch {
+    return {...vide,fournisseur:providerCode,motif:"Politique fournisseur indisponible : aucun appel effectué.",dureeMs:Date.now()-debut};
   }
 
   /**
@@ -539,7 +550,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     const secours = await appeler(
       {
         ...input,
-        fournisseurImpose: suivant,
+        fournisseurImpose: undefined,
         exclure: [...(input.exclure ?? []), providerCode ?? ""],
         rang: "repli",
       },
@@ -548,13 +559,28 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     return {
       ...secours,
       motif: secours.ok
-        ? `Repli sur ${suivant} après échec de ${providerLabel} : ${motifEchec}`
-        : `${motifEchec} Repli ${suivant} également indisponible : ${secours.motif}`,
+        ? `Repli sur ${secours.fournisseur ?? suivant} après échec de ${providerLabel} : ${motifEchec}`
+        : `${motifEchec} Repli ${secours.fournisseur ?? suivant} également indisponible : ${secours.motif}`,
       motifPublic: secours.ok ? "" : MOTIF_PUBLIC_INDISPONIBLE,
       tentatives: [tentative, ...secours.tentatives],
     };
   };
 
+  if(rang==="candidat"){
+    const deny=()=>({...vide,fournisseur:providerCode,motif:"Version, autorisation ou consentement du candidat non attesté : aucun appel effectué.",dureeMs:Date.now()-debut});
+    if(providerCode!=="modele_local"||!input.candidateVersion||!input.candidateEpoch||!input.capaciteMka||
+      localShadowIdentity()?.version!==input.candidateVersion||
+      !permitsObservation(input.shadowObservation,input.confidentialite??"interne")||input.capacite!=="ia_texte"||
+      input.images?.length||input.historique?.length||input.outils?.length||input.sortieStructuree||input.media||input.audio)return deny();
+    try{
+      const scope=await shadowConfiguration(input.capaciteMka);
+      if(!scope?.actif||scope.candidat!==providerCode||scope.candidateVersion!==input.candidateVersion||
+        scope.candidateEpoch!==input.candidateEpoch||(input.candidateServing&&scope.part<=0))return deny();
+    }catch{return deny();}
+  }
+  if(providerCode==="modele_local"&&(!!input.fournisseurImpose||rang==="repli")&&(input.confidentialite==="personnelle"||input.confidentialite==="confidentielle")&&!localShadowIdentity()){
+    return {...vide,fournisseur:providerCode,motif:"Service local versionné et authentifié non attesté pour les données sensibles.",dureeMs:Date.now()-debut};
+  }
   const resolu = await resoudre(providerCode, fetchImpl, input.modelePrefere);
   if ("erreur" in resolu) {
     return replier(
@@ -635,6 +661,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
   const envoyer = (corps: Record<string, unknown>) =>
     fetchImpl(resolu.url, {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         ...(resolu.cle ? { Authorization: `Bearer ${resolu.cle}` } : {}),
@@ -735,6 +762,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     }
 
     const corps = JSON.parse(brut) as {
+      model?: string;
       choices?: {
         finish_reason?: string | null;
         message?: {
@@ -748,6 +776,9 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
         completion_tokens_details?: { reasoning_tokens?: number };
       };
     };
+    if(rang==="candidat"&&!versionMatchesResponse(input.candidateVersion!,corps.model,reponse.headers.get("x-mkapms-model-digest"))){
+      return replier("Identité du modèle candidat non confirmée par le service.",Date.now()-debut,resolu.modele);
+    }
     const choix = corps.choices?.[0];
     const message = choix?.message;
     const texte = message?.content ?? "";

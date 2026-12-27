@@ -7,7 +7,7 @@ import { useCurrency } from "../lib/currency";
 import { WORLD_COUNTRIES } from "@shared/countries";
 
 const OUTILS = [
-  { icon: FileText, t: "Devis", d: "Émission par l’atelier : module à connecter.", photo: "/b2b-pro/tableau.webp", tab: "devis" },
+  { icon: FileText, t: "Devis", d: "Émission des offres chiffrées et suivi de décision client.", photo: "/b2b-pro/tableau.webp", tab: "devis" },
   { icon: Wrench, t: "Interventions", d: "Suivi des interventions enregistrées.", photo: "/b2b-pro/atelier.webp", tab: "suivi" },
   { icon: Calendar, t: "Agenda", d: "Rendez-vous et planning de l’atelier.", photo: "/b2b-pro/garage.webp", tab: "planning" },
   { icon: Package, t: "Stock pièces", d: "Inventaire, mouvements et alertes.", photo: "/b2b-pro/pieces.webp", tab: "stock" },

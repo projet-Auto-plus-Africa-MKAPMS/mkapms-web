@@ -45,7 +45,7 @@ export default function ValidationClient() {
 
   function decider(status: "accepte" | "refuse") {
     if (devisId == null) return;
-    if (status === "accepte" && !montant?.chiffrable) {
+    if (status === "accepte" && (!montant?.chiffrable || !montant.offreVerifiee)) {
       setMessage(
         `Ce devis n'est pas encore chiffré (${montant?.manque ?? "aucune ligne du garage"}) : accepter un montant inconnu vous engagerait à l'aveugle.`,
       );
@@ -54,6 +54,7 @@ export default function ValidationClient() {
     changer.mutate({
       devisId,
       status,
+      expectedVersion:devis?.offerVersion,
       detail:
         status === "accepte"
           ? "Devis accepté par le client depuis l'écran de validation."
@@ -146,7 +147,7 @@ export default function ValidationClient() {
                 </span>
               </div>
               <p className="mt-2 text-[10px] text-[#6B7280]">
-                Total calculé par le serveur à partir des lignes du garage et de la TVA du pays du devis.
+                {montant.offreVerifiee?`Offre v${devis?.offerVersion} · montant figé par le garage et fiscalité du pays à l’émission.`:"Montant historique non attesté. Consultez le garage pour recevoir une offre vérifiable."}
               </p>
             </>
           )}
@@ -163,6 +164,7 @@ export default function ValidationClient() {
         <BoutonMoteur
           code="garage_devis_accepter"
           className="rounded-xl bg-green-600 py-3 text-sm font-bold text-white text-center active:scale-[0.98]"
+          desactive={devis?.status!=="offres_recues"||!montant?.offreVerifiee?"Attente d’une offre vérifiable":undefined}
           onExecuter={() => decider("accepte")}
         >
           <Check size={14} className="inline" /> Accepter
@@ -177,6 +179,7 @@ export default function ValidationClient() {
         <BoutonMoteur
           code="garage_devis_refuser"
           className="rounded-xl bg-red-500 py-3 text-sm font-bold text-white text-center active:scale-[0.98]"
+          desactive={devis?.status!=="offres_recues"?"Aucune offre à refuser":undefined}
           onExecuter={() => decider("refuse")}
         >
           <X size={14} className="inline" /> Refuser

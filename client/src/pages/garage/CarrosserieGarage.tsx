@@ -406,6 +406,7 @@ export default function CarrosserieGarage() {
       description: `${Object.entries(selectedPrestations).flatMap(([id, labels]) => { const label = TRAVAUX_CARROSSERIE.find((t) => t.id === id)?.label; return labels.map((item) => `${label} : ${item}`); }).join(" · ")}${descriptionLibre ? ` — ${descriptionLibre}` : ""} — Assurance : ${priseEnChargeAssurance} — Véhicule de courtoisie : ${vehiculeCourtoisie === "oui" ? "oui" : "non"} — Délai : ${urgence}${selectedCarrossier ? ` — Atelier souhaité : ${selectedCarrossier.name}` : ""}${selectedDate && selectedCreneau ? ` — Créneau souhaité : ${selectedDate} à ${selectedCreneau} (à confirmer)` : ""}`,
       ville: positionSearch || undefined,
       pays: destinationCountry,
+      garageId:selectedCarrossier?.id,
       photos: [...photosAvant, ...photosApres],
       devisType: "pieces_main_oeuvre",
     });

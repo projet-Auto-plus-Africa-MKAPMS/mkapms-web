@@ -15,17 +15,18 @@ for(const [name,engine,width] of widths){
   const page=await browser.newPage({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),calls=[],errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
-  await page.route("**/*",async route=>{
+  const routeFixture=async route=>{
    const u=new URL(route.request().url());if(u.origin!==origin)return route.abort();
    if(!u.pathname.startsWith("/api/trpc/")){try{return await route.fulfill({response:await route.fetch({url:base+u.pathname+u.search})});}catch{return route.abort().catch(()=>{});}}
    const names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
    const result=names.map((p,i)=>{
     const arg=inputs[i]?.json??inputs.json??{};calls.push({p,arg,method:route.request().method()});
-    const json=p==="auth.me"?null:p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="annonces.list"?{items:[],total:0}:[];
+    const json=p==="auth.me"?null:p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="annonces.list"?{items:[],total:0}:p==="partnerEngine.investorUniverses"?["garage","atelier"]:p==="partnerEngine.worldCountries"?[{code:"FR",nameFr:"France"},{code:"GN",nameFr:"Guinée"}]:p==="abonnements.listPlans"?[{code:"pro_start",label:"Pro Start",audience:"pro",category:"pro_vente",priceEur:49,recurring:true,features:["20 annonces actives","Badge PRO"]}]:[];
     return {result:{data:{json}}};
    });
    await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
-  });
+  };
+  await page.route("**/*",routeFixture);
   async function centered(path,label,title,description,photo,cta){
    await page.goto(origin+path,{waitUntil:"domcontentloaded"});
    const hero=page.locator(".bpHero.bpHeroCentered");await hero.waitFor({timeout:30000});
@@ -55,7 +56,28 @@ for(const [name,engine,width] of widths){
   await page.goto(origin+"/b2b?metier=atelier");await page.getByRole("heading",{name:"Une journée à l’atelier",exact:true}).waitFor();
   assert.equal(await page.locator(".bpHero.bpHeroCentered").count(),0);
   assert.equal(await page.locator(".bpHero small").evaluate(e=>getComputedStyle(e,"::after").content),"none");
-  assert(!calls.some(c=>c.method==="POST"&&/^(partenaires|reservations|payments|intelligences\.assistant)/.test(c.p)));assert.deepEqual(errors,[]);
+  // Menus lead to the page top, not an interior anchor; retain the deliberate CTA anchor from centered().
+  const nav=page.getByRole("navigation",{name:"Navigation B2B"});
+  await nav.getByRole("link",{name:"Tous les métiers",exact:true}).click();
+  await page.waitForURL(origin+"/b2b");await page.getByRole("heading",{name:"Quel est votre métier ?",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);
+  assert.equal(await nav.getByRole("link",{name:"Tous les métiers",exact:true}).getAttribute("aria-current"),"page");
+  await page.locator(".bpHero").getByRole("link",{name:/Choisir mon métier/}).click();await page.waitForFunction(()=>location.hash==="#metiers"&&scrollY>0);
+  assert.equal(await nav.getByRole("link",{name:"Tous les métiers",exact:true}).getAttribute("aria-current"),"page");
+  await nav.getByRole("link",{name:"Tous les métiers",exact:true}).click();await page.waitForURL(origin+"/b2b");await page.waitForFunction(()=>window.scrollY<3);
+  await nav.getByRole("link",{name:"Partenaires",exact:true}).click();await page.waitForURL(origin+"/b2b?metier=partenaires");await page.getByRole("heading",{name:"Rejoindre le réseau",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);assert.equal(await nav.getByRole("link",{name:"Partenaires",exact:true}).getAttribute("aria-current"),"page");
+  await page.goto(origin+"/b2b?utm_source=fixture&metier=partenaires");await page.getByRole("heading",{name:"Rejoindre le réseau",exact:true}).waitFor();assert.equal(await nav.getByRole("link",{name:"Partenaires",exact:true}).getAttribute("aria-current"),"page");
+  await nav.getByRole("link",{name:"Transport & Livraison",exact:true}).click();await page.waitForURL(origin+"/b2b?metier=transport");await page.getByRole("heading",{name:"Proposez vos trajets",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);
+  await nav.getByRole("link",{name:"Investisseurs",exact:true}).click();await page.waitForURL(origin+"/investisseurs/espace-investisseurs");await page.getByRole("heading",{name:"Développons ensemble les marchés de demain.",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);await page.locator("#univers-investisseurs").waitFor();
+  await page.getByRole("link",{name:"Présenter mon projet",exact:true}).click();await page.waitForURL(origin+"/investissement/devenir-investisseur");await page.getByRole("heading",{name:"Devenir investisseur",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);
+  assert(await page.getByRole("link",{name:"Préparer ma candidature"}).isVisible());await page.getByRole("link",{name:"Préparer ma candidature"}).click();await page.waitForFunction(()=>location.hash==="#candidature-investisseur"&&scrollY>0);await page.getByRole("heading",{name:"Votre identité et vos coordonnées",exact:true}).waitFor();
+  await page.goto(origin+"/b2b");await nav.getByRole("link",{name:"Abonnements",exact:true}).click();await page.waitForURL(origin+"/abonnements?categorie=pro_vente");await page.getByRole("heading",{name:"Offres et abonnements",exact:true}).waitFor();await page.waitForFunction(()=>window.scrollY<3);await page.getByTestId("plan-card-pro_start").waitFor();assert.equal(await page.getByRole("button",{name:"Vente professionnelle",exact:true}).getAttribute("aria-pressed"),"true");
+  assert(await page.getByTestId("subscribe-btn-pro_start").isEnabled());
+  if(name==="chromium-mobile"){
+   const native=await browser.newPage({viewport:{width,height:844},locale:"fr-FR",userAgent:"Mozilla/5.0 (Linux; Android 14) MKAPMSApp/1.7.11 (pro)",reducedMotion:"reduce"});await native.route("**/*",routeFixture);await native.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
+   await native.goto(origin+"/espace-pro");await native.waitForURL(origin+"/b2b");await native.getByRole("heading",{name:"Quel est votre métier ?",exact:true}).waitFor();await native.getByRole("navigation",{name:"Navigation B2B"}).getByRole("link",{name:"Abonnements",exact:true}).click();await native.getByTestId("plan-card-pro_start").waitFor();
+   assert(await native.getByTestId("subscribe-btn-pro_start").isDisabled());assert.match(await native.getByTestId("subscribe-btn-pro_start").innerText(),/Achat numérique non disponible/);await native.close();
+  }
+  assert(!calls.some(c=>c.method==="POST"&&/^(partenaires|reservations|payments|intelligences\.assistant|partnerEngine\.candidater|abonnements\.createCheckout)/.test(c.p)));assert.deepEqual(errors,[]);
   console.log(name,"PASS only two centered heroes, exact photos/copy, equal gold lines, CTA anchor, untouched Atelier");
  }finally{await browser.close();}
 }

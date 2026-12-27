@@ -164,6 +164,10 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("outreach_contacts", ({ email }) => sql`lower(email) = lower(${email})`),
   supprimer("app_feedback", de("user_id")),
   supprimer("suggestions", de("user_id")),
+  // Dossier du titulaire : les événements disparaissent avec le parent (FK cascade).
+  // Les réponses professionnelles dans les autres dossiers gardent leur historique,
+  // sans référence au compte auteur supprimé.
+  vider("support_ticket_events", de("actor_id"), { actor_id: null }),
   supprimer("support_tickets", demandes),
   supprimer("change_requests", de("user_id")),
 
@@ -260,6 +264,7 @@ export const REGLES_ACTIVITE: readonly Regle[] = [
   supprimer("insurance_quote_requests", demandes),
   supprimer("financement_requests", de("client_id")),
   supprimer("accountant_requests", de("user_id")),
+  vider("partner_application_entries", de("actor_id"), { actor_id: null }),
   supprimer("partner_applications", demandes),
   vider("partner_leads", de("user_id"), { user_id: null, city: null, detail: null }),
   vider("pub_requests", demandes, {

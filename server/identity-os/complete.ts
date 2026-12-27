@@ -71,34 +71,31 @@ export async function requestEmailVerification(
 }
 
 export async function confirmEmailVerification(token: string) {
-  const tokenHash = hashToken(token);
-  const [row] = await db
-    .select()
-    .from(identityEmailVerifications)
-    .where(
-      and(
-        eq(identityEmailVerifications.tokenHash, tokenHash),
-        isNull(identityEmailVerifications.verifiedAt),
-        gt(identityEmailVerifications.expiresAt, new Date()),
-      ),
-    )
-    .limit(1);
-  if (!row) return { ok: false, reason: "invalid_or_expired" as const };
-  await db
-    .update(identityEmailVerifications)
-    .set({ verifiedAt: new Date() })
-    .where(eq(identityEmailVerifications.id, row.id));
-  await db
-    .update(identities)
-    .set({ emailVerified: true, updatedAt: new Date() })
-    .where(eq(identities.id, row.identityId));
-  // Synchronise également la table users legacy pour conserver la compat.
-  const [ident] = await db.select().from(identities).where(eq(identities.id, row.identityId)).limit(1);
-  if (ident?.legacyUserId) {
-    await db.update(users).set({ emailVerified: true }).where(eq(users.id, ident.legacyUserId));
-  }
-  await audit({ identityId: row.identityId, action: "identity.email_verified", metadata: { email: row.email } });
-  return { ok: true as const };
+  const tokenHash=hashToken(token);
+  const invalid={ok:false,reason:"invalid_or_expired" as const} as const;
+  const applied=await db.transaction(async(tx)=>{
+    const now=new Date();
+    const rows=await tx.select().from(identityEmailVerifications).where(and(eq(identityEmailVerifications.tokenHash,tokenHash),isNull(identityEmailVerifications.verifiedAt),gt(identityEmailVerifications.expiresAt,now))).limit(2);
+    if(rows.length!==1)return null;
+    const row=rows[0];
+    const [snapshot]=await tx.select({legacyUserId:identities.legacyUserId}).from(identities).where(eq(identities.id,row.identityId)).limit(1);
+    if(!snapshot)return null;
+    // Same lock order as credential/session service, canonical user then identity.
+    if(snapshot.legacyUserId!==null){
+      const [owner]=await tx.select({email:users.email,status:users.status}).from(users).where(eq(users.id,snapshot.legacyUserId)).for("update");
+      if(!owner||owner.status!=="active"||owner.email.toLowerCase()!==row.email.toLowerCase())return null;
+    }
+    const [ident]=await tx.select().from(identities).where(eq(identities.id,row.identityId)).for("update");
+    if(!ident||ident.status!=="active"||ident.legacyUserId!==snapshot.legacyUserId||ident.email?.toLowerCase()!==row.email.toLowerCase())return null;
+    const [claimed]=await tx.update(identityEmailVerifications).set({verifiedAt:new Date()}).where(and(eq(identityEmailVerifications.id,row.id),eq(identityEmailVerifications.tokenHash,tokenHash),eq(identityEmailVerifications.email,row.email),isNull(identityEmailVerifications.verifiedAt),gt(identityEmailVerifications.expiresAt,new Date()))).returning({id:identityEmailVerifications.id});
+    if(!claimed)return null;
+    await tx.update(identities).set({emailVerified:true,updatedAt:new Date()}).where(eq(identities.id,row.identityId));
+    if(ident.legacyUserId!==null)await tx.update(users).set({emailVerified:true}).where(eq(users.id,ident.legacyUserId));
+    return {identityId:ident.id};
+  });
+  if(!applied)return invalid;
+  await audit({identityId:applied.identityId,action:"identity.email_verified"});
+  return {ok:true as const};
 }
 
 // ────────────────────────────────────────────────────────────────────────
@@ -199,30 +196,22 @@ export async function mfaEnable(identityId: number, code: string) {
 }
 
 export async function mfaVerify(identityId: number, code: string): Promise<boolean> {
-  const [row] = await db
-    .select()
-    .from(identityMfaSecrets)
-    .where(and(eq(identityMfaSecrets.identityId, identityId)))
-    .limit(1);
-  if (!row?.activatedAt) return false;
-  if (verifyTotp(row.secretBase32, code)) {
-    await db.update(identityMfaSecrets).set({ lastUsedAt: new Date() }).where(eq(identityMfaSecrets.id, row.id));
-    return true;
-  }
-  // Fallback : backup code (usage unique — retiré de la liste).
-  const hashed = hashToken(code.toUpperCase().replace(/\s+/g, ""));
-  const codes = row.backupCodes as string[];
-  const idx = codes.indexOf(hashed);
-  if (idx >= 0) {
-    const remaining = [...codes.slice(0, idx), ...codes.slice(idx + 1)];
-    await db
-      .update(identityMfaSecrets)
-      .set({ backupCodes: remaining as any, lastUsedAt: new Date() })
-      .where(eq(identityMfaSecrets.id, row.id));
-    await audit({ identityId, action: "identity.mfa.backup_used" });
-    return true;
-  }
-  return false;
+  const result=await db.transaction(async(tx)=>{
+    const [row]=await tx.select().from(identityMfaSecrets).where(eq(identityMfaSecrets.identityId,identityId)).for("update");
+    if(!row?.activatedAt)return {ok:false,backup:false};
+    if(verifyTotp(row.secretBase32,code)){
+      await tx.update(identityMfaSecrets).set({lastUsedAt:new Date()}).where(eq(identityMfaSecrets.id,row.id));
+      return {ok:true,backup:false};
+    }
+    const hashed=hashToken(code.toUpperCase().replace(/\s+/g,""));
+    const idx=row.backupCodes.indexOf(hashed);
+    if(idx<0)return {ok:false,backup:false};
+    // The row lock serializes all usages, including owner-link reauth. A recovery code cannot be redeemed twice.
+    await tx.update(identityMfaSecrets).set({backupCodes:row.backupCodes.filter((_,i)=>i!==idx),lastUsedAt:new Date()}).where(eq(identityMfaSecrets.id,row.id));
+    return {ok:true,backup:true};
+  });
+  if(result.backup)await audit({identityId,action:"identity.mfa.backup_used"});
+  return result.ok;
 }
 
 export async function mfaDisable(identityId: number, currentPassword: string) {

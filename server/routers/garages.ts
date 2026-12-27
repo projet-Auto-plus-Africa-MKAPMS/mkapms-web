@@ -6,7 +6,6 @@ import { router, publicProcedure, protectedProcedure, proProcedure, directionPro
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { annonces, auditLogs, garagesPublics, rdvGarage, serviceTracking, users } from "../schema.js";
-import { ingest as ingestVisibility } from "../visibility-os/index.js";
 import { requestReviewAfterCompletion } from "../reputation-engine/service.js";
 import { alertesStock, tracerReportRdv } from "../atelier-engine/service.js";
 import { scheduleTask } from "../scheduler-os/index.js";
@@ -118,7 +117,7 @@ export const garagesRouter = router({
       const [g] = await db
         .select()
         .from(garagesPublics)
-        .where(eq(garagesPublics.id, input.id))
+        .where(and(eq(garagesPublics.id, input.id),eq(garagesPublics.status,"valide")))
         .limit(1);
       if (!g) throw new TRPCError({ code: "NOT_FOUND" });
       return g;
@@ -181,22 +180,8 @@ export const garagesRouter = router({
         })
         .returning();
 
-      // Injection automatique dans le Moteur de Visibilité (fire-and-forget).
-      ingestVisibility({
-        sourceType: "garage",
-        sourceId: String(created.id),
-        title: created.name,
-        body: (
-          created.description ||
-          `Garage ${created.name}${created.city ? ` à ${created.city}` : ""}${input.services.length ? ` — ${input.services.join(", ")}` : ""}`
-        ).slice(0, 2000),
-        country: (created.country || "FR").slice(0, 2).toUpperCase(),
-        link: `/garages/${created.slug}`,
-        keywords: [created.name, created.city, ...input.services].filter(
-          (x): x is string => typeof x === "string" && x.length > 0,
-        ),
-      }).catch(() => {});
-
+      // Une candidature en attente n'est jamais injectée dans les campagnes publiques.
+      // La publication d'une fiche de garage reste conditionnée à la décision admin.
       return created;
     }),
 

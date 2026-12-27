@@ -14,15 +14,25 @@ import { useCurrency } from "../lib/currency";
 import { CurrencySelect, NotificationsBell } from "./Layout";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import { useNavigationTranslation } from "../lib/interfaceLanguage";
+import {getB2BMetier} from "@shared/seo-canonical";
 
 const B2B_NAV = [
-  { to: "/b2b#metiers", label: "Tous les métiers", icon: Building2 },
-  { to: "/investissement/devenir-investisseur", label: "Investisseurs", icon: Star },
+  { to: "/b2b", label: "Tous les métiers", icon: Building2 },
+  { to: "/investisseurs/espace-investisseurs", label: "Investisseurs", icon: Star },
   { to: "/b2b?metier=partenaires", label: "Partenaires", icon: Handshake },
   { to: "/b2b?metier=transport", label: "Transport & Livraison", icon: Truck },
-  { to: "/b2b#offres", label: "Abonnements", icon: Star },
+  { to: "/abonnements?categorie=pro_vente", label: "Abonnements", icon: Star },
   { to: "/aide", label: "Aide", icon: HelpCircle },
 ];
+
+/** Active state follows the displayed métier and meaningful route params;
+ * tracking params and explicit in-page anchors never unselect the current menu. */
+function isActiveProNav(to:string,location:{pathname:string;search:string}):boolean {
+ const [pathname,query=""]=to.split("?");
+ const target=new URLSearchParams(query),current=new URLSearchParams(location.search);
+ if(pathname==="/b2b")return (location.pathname==="/"||location.pathname==="/b2b")&&getB2BMetier(current.get("metier"))===getB2BMetier(target.get("metier"));
+ return location.pathname===pathname&&[...target.entries()].every(([key,value])=>current.get(key)===value);
+}
 
 export default function HeaderPro() {
   const location = useLocation();
@@ -75,9 +85,10 @@ export default function HeaderPro() {
           <Link
             key={item.to}
             to={item.to}
+            aria-current={isActiveProNav(item.to,location)?"page":undefined}
             className={
               `flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                location.pathname+location.search+location.hash === item.to ? "bg-[#D4AF37] text-[#111]" : "text-white/70 hover:bg-white/10 hover:text-white"
+                isActiveProNav(item.to,location) ? "bg-[#D4AF37] text-[#111]" : "text-white/70 hover:bg-white/10 hover:text-white"
               }`
             }
           >
