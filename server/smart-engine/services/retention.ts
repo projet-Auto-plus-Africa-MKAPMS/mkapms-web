@@ -21,7 +21,7 @@
  */
 import { db } from "../../db.js";
 import {
-  smartSearchLogs,
+  smartSearchLogs, smartSearchMetrics,
   smartActivityLog,
   smartPhotoFingerprints,
 } from "../schema.js";
@@ -68,6 +68,8 @@ export async function runRetention(policy: Partial<RetentionPolicy> = {}): Promi
     .where(lt(smartSearchLogs.createdAt, daysAgo(p.searchLogsDays)))
     .returning({ id: smartSearchLogs.id });
 
+  const slNew = await db.delete(smartSearchMetrics).where(lt(smartSearchMetrics.createdAt, daysAgo(p.searchLogsDays))).returning({ id: smartSearchMetrics.id });
+
   const al = await db
     .delete(smartActivityLog)
     .where(lt(smartActivityLog.createdAt, daysAgo(p.activityLogDays)))
@@ -79,7 +81,7 @@ export async function runRetention(policy: Partial<RetentionPolicy> = {}): Promi
     .returning({ id: smartPhotoFingerprints.id });
 
   return {
-    searchLogs: sl.length,
+    searchLogs: sl.length + slNew.length,
     activityLog: al.length,
     photoFingerprints: pf.length,
     ranAt: new Date().toISOString(),
@@ -91,10 +93,11 @@ export async function runRetention(policy: Partial<RetentionPolicy> = {}): Promi
  * Read-only, aucun effet de bord.
  */
 export async function retentionCounters() {
-  const [[search], [activity], [photos]] = await Promise.all([
+  const [[search], [searchNew], [activity], [photos]] = await Promise.all([
     db.select({ n: count() }).from(smartSearchLogs),
+    db.select({ n: count() }).from(smartSearchMetrics),
     db.select({ n: count() }).from(smartActivityLog),
     db.select({ n: count() }).from(smartPhotoFingerprints),
   ]);
-  return { searchLogs: search.n, activityLog: activity.n, photoFingerprints: photos.n };
+  return { searchLogs: search.n + searchNew.n, activityLog: activity.n, photoFingerprints: photos.n };
 }

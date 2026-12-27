@@ -11,7 +11,7 @@
  * il ne fait qu'analyser et suggérer. Additif, isolé, jamais bloquant.
  */
 import { db } from "../../db.js";
-import { smartOptimizations, smartSearchLogs, smartKbEntries } from "../schema.js";
+import { smartOptimizations, smartSearchMetrics, smartKbEntries } from "../schema.js";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { actionTypeForOptimization, createActionTask, validateActionTask } from "./action-tasks.js";
 import { serverObservedSearchScope, canonicalSearchSignal, safeKnowledgeForSearchProposal, nonSearchKnowledge } from "./search-taxonomy.js";
@@ -105,25 +105,27 @@ export async function generateOptimizations() {
   // 1. Recherches sans résultat les plus fréquentes → mots-clés / filtres manquants
   const failed = await db
     .select({
-      query: smartSearchLogs.query,
+      query: smartSearchMetrics.query,
+      intent: smartSearchMetrics.intent,
       n: sql<number>`count(*)::int`,
     })
-    .from(smartSearchLogs)
-    .where(and(canonicalSearchSignal(), eq(smartSearchLogs.hasResults, false), gte(smartSearchLogs.createdAt, since)))
-    .groupBy(smartSearchLogs.query)
+    .from(smartSearchMetrics)
+    .where(and(canonicalSearchSignal(), eq(smartSearchMetrics.hasResults, false), gte(smartSearchMetrics.createdAt, since)))
+    .groupBy(smartSearchMetrics.query, smartSearchMetrics.intent)
     .orderBy(sql`count(*) DESC`)
     .limit(10);
 
   for (const f of failed) {
     const q = (f.query ?? "").trim();
     if (q.length < 2 || f.n < 2) continue;
+    const mode = f.intent === "vente" ? "vente" : f.intent === "location" ? "location" : "intention non précisée";
     await propose({
       category: "mots_cles",
-      title: `Recherche sans résultat récurrente : « ${q} »`,
-      detail: `Les utilisateurs ont cherché « ${q} » ${f.n} fois sans aucun résultat sur les 30 derniers jours.`,
+      title: `Recherche sans résultat récurrente : « ${q} » (${mode})`,
+      detail: `La catégorie isolée « ${q} » (${mode}) a été recherchée ${f.n} fois sans aucun résultat sur les 30 derniers jours.`,
       recommendation: `Ajouter des synonymes/mots-clés pour « ${q} », ou créer une redirection/annonce correspondante afin de ne plus renvoyer une page vide.`,
       impact: f.n >= 5 ? "eleve" : "moyen",
-      evidence: { query: q, occurrences: f.n, periode: "30j" },
+      evidence: { query: q, intent: f.intent, occurrences: f.n, periode: "30j" },
     });
   }
 
@@ -131,10 +133,10 @@ export async function generateOptimizations() {
   const [failStats] = await db
     .select({
       total: sql<number>`count(*)::int`,
-      sansResultat: sql<number>`count(*) filter (where ${smartSearchLogs.hasResults} = false)::int`,
+      sansResultat: sql<number>`count(*) filter (where ${smartSearchMetrics.hasResults} = false)::int`,
     })
-    .from(smartSearchLogs)
-    .where(and(serverObservedSearchScope(), gte(smartSearchLogs.createdAt, since)));
+    .from(smartSearchMetrics)
+    .where(and(serverObservedSearchScope(), gte(smartSearchMetrics.createdAt, since)));
 
   if (failStats && failStats.total >= 20) {
     const ratio = failStats.sansResultat / failStats.total;

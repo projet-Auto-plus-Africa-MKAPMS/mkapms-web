@@ -2356,6 +2356,7 @@ function RecherchesTab() {
       {top && top.length > 0 && (
         <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
           <h3 className="mb-2 text-sm font-bold text-[#111]">Catégories les plus recherchées (mesure consentie)</h3>
+          <p className="text-[10px] text-[#6B7280]">Critère isolé, sans texte libre ni autre filtre.</p>
           {top.map((s: any, i: number) => (
             <div key={i} className="flex items-center justify-between border-b border-[#F3F4F6] py-1.5 last:border-0">
               <span className="text-xs text-[#374151]">{s.query}</span>
@@ -2373,7 +2374,7 @@ function RecherchesTab() {
           <h3 className="mb-2 text-sm font-bold text-red-700">Recherches sans résultat</h3>
           {failed.slice(0, 10).map((s: any) => (
             <div key={s.id} className="border-b border-red-100 py-1.5 last:border-0">
-              <p className="text-xs text-red-800">{s.query?.trim() ? s.query : (Array.isArray(s.filters?.categories) && s.filters.categories.length ? s.filters.categories.join(", ") : "Recherche libre ou non catégorisée (texte non conservé)")}</p>
+              <p className="text-xs text-red-800">{s.query?.trim() ? s.query : (Array.isArray(s.filters?.categories) && s.filters.categories.length ? `Recherche à plusieurs critères — catégories sélectionnées : ${s.filters.categories.join(", ")}` : "Recherche libre ou non catégorisée (texte non conservé)")}</p>
               <p className="text-[10px] text-red-500">{s.pays && `${s.pays} — `}{new Date(s.createdAt).toLocaleDateString("fr-FR")}</p>
             </div>
           ))}

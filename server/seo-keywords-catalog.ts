@@ -17,7 +17,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "./db.js";
 import { seoKeywords } from "./schema.js";
 import { countryCountries } from "./country-os/index.js";
-import { smartSearchLogs } from "./smart-engine/schema.js";
+import { smartSearchMetrics } from "./smart-engine/schema.js";
 import { canonicalMarketSearchSignal, canonicalSearchCategory } from "./smart-engine/services/search-taxonomy.js";
 
 export interface KeywordGroup {
@@ -457,13 +457,14 @@ export async function learnKeywordsFromSearches(
 
   const rows = await db
     .select({
-      query: smartSearchLogs.query,
-      pays: smartSearchLogs.pays,
+      query: smartSearchMetrics.query,
+      pays: smartSearchMetrics.pays,
+      intent: smartSearchMetrics.intent,
       occurrences: sql<number>`count(*)::int`,
     })
-    .from(smartSearchLogs)
-    .where(and(gte(smartSearchLogs.createdAt, since), canonicalMarketSearchSignal()))
-    .groupBy(smartSearchLogs.query, smartSearchLogs.pays);
+    .from(smartSearchMetrics)
+    .where(and(gte(smartSearchMetrics.createdAt, since), canonicalMarketSearchSignal()))
+    .groupBy(smartSearchMetrics.query, smartSearchMetrics.pays, smartSearchMetrics.intent);
 
   let learned = 0;
   let reinforced = 0;
@@ -477,7 +478,7 @@ export async function learnKeywordsFromSearches(
       skipped++;
       continue;
     }
-    const univers = inferUnivers(query);
+    const univers = row.intent === "vente" || row.intent === "location" ? row.intent : "recherche";
     const res = await db
       .insert(seoKeywords)
       .values({

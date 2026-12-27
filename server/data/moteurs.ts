@@ -22841,8 +22841,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 82,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 355,
-        "mots": 1821
+        "textes": 356,
+        "mots": 1829
       }
     ],
     "ecransHotes": [
@@ -23006,6 +23006,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart_quality_audits",
       "smart_recommendations",
       "smart_search_logs",
+      "smart_search_metrics",
       "smart_staging",
       "smart_suspect_accounts",
       "smart_teachings",
@@ -23018,8 +23019,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 430,
-    "mots": 2145,
+    "textes": 431,
+    "mots": 2153,
     "battement": "contrat",
     "manques": [
       {
