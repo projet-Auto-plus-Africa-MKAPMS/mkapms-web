@@ -103,6 +103,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-auth-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-platform-map-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-mobile-home-header-scroll-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_WIDTHS=390 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
           node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts

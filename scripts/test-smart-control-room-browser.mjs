@@ -4,6 +4,10 @@ const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright")
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5208";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const dashboard={alerts:{openAlerts:4,criticalAlerts:2,totalAlerts:19},health:{ok:7,broken:0,slow:1,total:8},searches:{total:22,withoutResults:5},activity:{total:13,needsValidation:3},pulse:{pageVisits:31,uniqueUsers:10,searches:11,annonceViews:6,deposits:1,modifications:0},activeUsers:2};
+// Synthetic registry fixture. Counts mirror the reported scenario, not production data.
+const names=["document_engine","logistics_engine","order_engine","parts_engine","payout_engine","supplier_engine","vehicle_engine","investment"];
+const observed=[...Array.from({length:91},(_,i)=>({key:"fixture_"+i,name:"Moteur test "+i,state:"active"})),...names.map(key=>({key,name:key==="investment"?"Investissement":key,state:"staging"}))].map(e=>({...e,status:e.state==="active"?"actif":"prévu",health:"ok",version:"1",description:"Description fixture",dependencies:[],metrics:[]}));
+const declared={total:100,moteurs:[...observed.map(e=>({moteur:e.key,label:e.name})),{moteur:"declared_only",label:"Moteur déclaré seulement"}]};
 const rapport={autonomie:"proposition",autonomieMotif:"Fixture preuves disponibles",total:2,parEtat:{active:1,partielle:1},generationCode:{detail:"Fixture code non vérifié"},capacites:[{code:"obs",ordre:1,label:"Observation technique",etat:"active",etatLabel:"Attestée",lignes:9,attendu:"Traces de contrôle",motif:"Preuve fixture",manquant:[],autonomie:"observation"},{code:"pro",ordre:2,label:"Proposition",etat:"partielle",etatLabel:"Partielle",lignes:0,attendu:"Traces de proposition",motif:"Incomplet",manquant:["Validation requise"],autonomie:"proposition"}]};
 for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
@@ -20,6 +24,9 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
     else if(proc==="resilience.acces")json={open:true};
     else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
     else if(proc==="smartEngine.dashboard"&&!fail)json=dashboard;
+    else if(proc==="smartEngine.enginesOverview")json=observed;
+    else if(proc==="engineRegistry.inventaire")json=declared;
+    else if(proc==="engineRegistry.memorySummary")json=[];
     else if(proc==="smartEngine.alertLevelStats")json={critical:2,important:1,warning:1,info:0};
     else if(proc==="smartEngine.alerts")json=[];
     else if(proc==="smartEngine.activityLog")json=[{id:1,action:"Fixture en attente",result:"success",createdAt:"2026-12-25T00:00:00Z",proposedDecision:"Fixture proposition",humanValidation:null}];
@@ -67,7 +74,25 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await nav.getByRole("button",{name:"Vue d'ensemble",exact:true}).click();
   await metrics.getByRole("button",{name:"Critiques ouvertes 2",exact:true}).waitFor();
   await page.getByLabel("Rechercher un module").fill("moteurs connectes");assert.equal(await nav.getByRole("button").count(),1);
-  await page.getByLabel("Rechercher un module").fill("");await noOverflow();
+  await nav.getByRole("button",{name:"Moteurs connectés",exact:true}).click();
+  await page.getByRole("button",{name:"Moteurs observés 99",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Actifs 91",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Non actifs 8",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Dégradés / HS 0",exact:true}).waitFor();
+  await page.getByText("1 moteur(s) déclaré(s) mais non observé(s) — état non vérifié.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Non actifs 8",exact:true}).click();
+  assert.equal(await page.getByText("En préparation",{exact:true}).count(),8);
+  assert.equal(await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).count(),8);
+  await page.getByLabel("Rechercher un moteur connecté").fill("investissement");
+  assert.equal(await page.getByText("En préparation",{exact:true}).count(),1);
+  assert.equal(await page.getByRole("link",{name:"Fiche dans le registre →",exact:true}).getAttribute("href"),"/admin/moteurs?rechercher=investment");
+  await page.getByLabel("Rechercher un moteur connecté").fill("absent");
+  await page.getByText("Aucun moteur observé ne correspond à ce filtre.").waitFor();
+  await noOverflow();
+  await page.getByLabel("Rechercher un module").fill("");
+  await nav.getByRole("button",{name:"Vue d'ensemble",exact:true}).click();
+  await metrics.getByRole("button",{name:"Critiques ouvertes 2",exact:true}).waitFor();
+  await noOverflow();
   await metrics.getByRole("button",{name:"Critiques ouvertes 2",exact:true}).click();
   await page.getByText("Aucune alerte ouverte dans ce périmètre").waitFor();
   assert(calls.some(([p,a])=>p==="smartEngine.alerts"&&a.severity==="critical"));
@@ -109,6 +134,8 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    await admin.ctx.close();
    const guest=await setup(null);await guest.page.goto(base+"/superadmin/smart-engine");await guest.page.getByRole("heading",{name:"Espace professionnel"}).waitFor();
    assert(!guest.calls.some(([p])=>p.startsWith("smartAudit.")||p==="smartEngine.dashboard"));
+   await guest.page.goto(base+"/admin/moteurs?rechercher=investment"); await guest.page.waitForURL(url=>url.pathname==="/");
+   assert(!guest.calls.some(([p])=>p.startsWith("engineRegistry.")));
    await guest.ctx.close();
   }
   console.log(name,"PASS écrans, navigation, filtres directs, erreurs, capacités, confirmation et rôles");
