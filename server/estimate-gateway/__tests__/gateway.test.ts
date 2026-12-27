@@ -7,7 +7,7 @@
  * corrigée (le serveur recalcule toujours, ne fait jamais confiance au
  * montant transmis par le client).
  *
- * Lancement : `npx tsx server/estimate-gateway/__tests__/gateway.test.ts`
+ * Lancement : base locale jetable test_estimate_gateway, puis `node --import tsx --test server/estimate-gateway/__tests__/gateway.test.ts`
  */
 import assert from "node:assert/strict";
 import { db } from "../../db.js";
@@ -31,6 +31,22 @@ import {
 } from "../gateway.js";
 import { OUTILS, trouver } from "../../intelligences/outils/registre.js";
 import { eq } from "drizzle-orm";
+
+// Cette suite insère des estimations, devis et missions de test : elle ne doit
+// jamais s'exécuter sur une base partagée, même si les variables sont mal réglées.
+const fixture = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/invalid");
+assert(["localhost", "127.0.0.1"].includes(fixture.hostname) &&
+  fixture.pathname === "/test_estimate_gateway" && !fixture.search && !fixture.hash,
+  "Estimate Gateway : base PostgreSQL locale jetable test_estimate_gateway obligatoire.");
+
+// Exécuter le vrai moteur de change avec sa branche de repli documentée, sans
+// dépendre du réseau ni contacter un fournisseur réel pendant les tests.
+const externalRequests: string[] = [];
+globalThis.fetch = async (input) => {
+  const url = input instanceof Request ? input.url : String(input);
+  externalRequests.push(url);
+  return new Response(null, {status: 503});
+};
 
 let ok = 0;
 let total = 0;
@@ -163,6 +179,7 @@ async function main() {
   verif("8. conversion : status ok", conversion.status === "ok");
   verif("8. conversion : montant positif, devise cible correcte", (conversion.amount ?? 0) > 0 && conversion.currency === "USD");
   verif("8. conversion : quality jamais UNAVAILABLE", conversion.quality !== "UNAVAILABLE");
+  verif("8. panne fournisseur simulée : repli explicitement non live", conversion.quality === "REFERENCE_RANGE" && conversion.isLiveQuote === false);
 
   const conversionInconnue = await estimerConversionDevise({ montant: 10, de: "EUR", vers: "ZZZ" }, "t17");
   verif("8. devise inconnue : unavailable, jamais un taux inventé", conversionInconnue.status === "unavailable" && conversionInconnue.amount === null);
@@ -185,6 +202,7 @@ async function main() {
   await db.delete(deliveryMissions).where(eq(deliveryMissions.id, missionSansDistance.id));
   await db.delete(deliveryMissions).where(eq(deliveryMissions.id, missionAvecDistance.id));
 
+  assert.deepEqual(externalRequests, ["https://open.er-api.com/v6/latest/EUR"], "Seule la requête de change simulée est attendue ; aucune sortie réseau réelle.");
   console.log(`\n${ok}/${total} vérifications réussies.`);
   if (ok !== total) process.exit(1);
 }
