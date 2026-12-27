@@ -110,11 +110,11 @@ async function main(){
    if(u.startsWith("https://api.openai.com/")&&u.endsWith("/models"))return Response.json({data:[{id:"gpt-4o-mini"}]});
    if(u==="https://api.openai.com/v1/chat/completions"){
      modelRequests++;const body=JSON.parse(String(init?.body));
-     assert(!body.tools?.length,"Aucun outil de Direction pour le développeur personnel");
      const prompt=JSON.stringify(body.messages);
-     if(prompt.includes("assistant généraliste de MKA.P-MS"))publicRequests++;
-     else assert(prompt.includes("TRAVAIL personnel"));
-     assert(!prompt.includes("OTHER_PRIVATE_FIXTURE"));assert(!prompt.includes("DIRECTION_OWN_FIXTURE"));
+     if(prompt.includes("assistant généraliste de MKA.P-MS")){publicRequests++;assert(!body.tools?.length);assert.equal(body.max_completion_tokens,900);}
+     else if(prompt.includes("TRAVAIL personnel")){assert(!body.tools?.length,"Aucun outil de Direction pour le développeur personnel");assert.equal(body.max_completion_tokens,4000,"budget initial personnel limité");}
+     else {assert(prompt.includes("système intelligent privé de la plateforme"));assert.equal(body.max_completion_tokens,16_000,"budget initial Travail réservé PDG");}
+     assert(!prompt.includes("OTHER_PRIVATE_FIXTURE"));if(!prompt.includes("système intelligent privé de la plateforme"))assert(!prompt.includes("DIRECTION_OWN_FIXTURE"));
      return Response.json({choices:[{message:{content:"Revue et plan de tests synthétiques"},finish_reason:"stop"}],usage:{prompt_tokens:5,completion_tokens:3}});
    }
    throw new Error("Un appel externe imprévu est bloqué dans cette fixture.");
@@ -125,6 +125,7 @@ async function main(){
    assert.equal(production.fournisseur,null);assert.equal(production.modele,null);assert.deepEqual(production.appelsOutils,[]);
    for(let i=0;i<30;i++){const [w]=await db.select().from(iaCreditWallets).where(eq(iaCreditWallets.userId,a.id));if(Number(w.balanceUnites)<300)break;await new Promise(r=>setTimeout(r,50));}
    assert(Number((await db.select().from(iaCreditWallets).where(eq(iaCreditWallets.userId,a.id)))[0].balanceUnites)<300,"Le portefeuille existant débite la réponse simulée.");
+   const pdgWork=await direction.demander({question:"Préparer un plan de test fictif",mode:"travail",sessionId:ownDirection.id});assert.equal(pdgWork.ok,true);assert.equal(modelRequests,2,"le Travail PDG est exécuté une seule fois dans la fixture");
    // Public generalist must never read shadow configuration or forward to a forced candidate, even with live-like flags in this disposable DB.
    const guestKey="4ddce60b-fdd1-4fdb-b7de-ef8d4a9d704c";const publicTurn={question:"Explique les fractions avec un exemple",domaine:"generaliste",portee:"standalone" as const,guestKey};
    const beforeRuns=await db.select().from(inShadowRuns);
@@ -132,7 +133,7 @@ async function main(){
    instrument.query=function(...args:any[]){const q=typeof args[0]==="string"?args[0]:String(args[0]?.text??"");if(/from\s+"in_shadow"/i.test(q))shadowConfigReads++;return originalQuery.apply(pool,args);};
    try{for(const part of [0,100]){
     await db.insert(inShadow).values({capacite:"raisonnement",candidat:"fixture-candidat",actif:true,part}).onConflictDoUpdate({target:inShadow.capacite,set:{actif:true,part,candidat:"fixture-candidat"}});
-    const n=modelRequests;
+    const n:number=modelRequests;
     const p=await guest.assistant(publicTurn);
     assert.equal(p.ok,true);assert.equal(modelRequests,n+1);assert.equal(p.fournisseur,null);assert.equal(p.modele,null);assert.deepEqual(p.appelsOutils,[]);
     await new Promise(r=>setTimeout(r,60));assert.equal(modelRequests,n+1);assert.equal((await db.select().from(inShadowRuns)).length,beforeRuns.length);
@@ -140,7 +141,7 @@ async function main(){
    }finally{instrument.query=originalQuery;}
    assert.equal(publicRequests,2);assert.equal(shadowConfigReads,0,"Le généraliste ne consulte même pas la configuration shadow.");
    await db.insert(inCapaciteEtat).values({capacite:"raisonnement",actif:true,fournisseurImpose:"fixture-force"}).onConflictDoUpdate({target:inCapaciteEtat.capacite,set:{fournisseurImpose:"fixture-force",actif:true}});
-   const n=modelRequests;const blocked=await guest.assistant(publicTurn);assert.equal(blocked.ok,false);assert.equal(modelRequests,n);assert(!JSON.stringify(blocked).includes("fixture-force"));
+   const n:number=modelRequests;const blocked=await guest.assistant(publicTurn);assert.equal(blocked.ok,false);assert.equal(modelRequests,n);assert(!JSON.stringify(blocked).includes("fixture-force"));
    const forced=await appeler({capacite:"ia_texte",moteur:"intelligences",tache:"raisonnement",capaciteMka:"raisonnement",systeme:"Fixture",message:"Fixture",executionOrdinaireSeulement:true,fournisseurImpose:"fixture-force"});assert.equal(forced.ok,false);assert.equal(forced.fournisseur,null);assert.equal(modelRequests,n);
    await db.delete(inShadow).where(eq(inShadow.capacite,"raisonnement"));await db.update(inCapaciteEtat).set({fournisseurImpose:null}).where(eq(inCapaciteEtat.capacite,"raisonnement"));
    console.log("PASS public standalone: shadow actif 0/100 ignoré sans même lire la configuration, une seule requête ordinaire simulée par échange, fournisseur imposé refusé avant réseau.");
