@@ -1,3 +1,5 @@
+import {digitalCommerceReadOnly} from "../lib/nativeDigitalCommerce";
+import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE,NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -70,6 +72,7 @@ function TierCard({
   codePending,
   format,
   checking,
+  readonly,
 }: {
   produits: TierProduct[];
   codesActifs: Set<string>;
@@ -77,6 +80,7 @@ function TierCard({
   codePending: string | null;
   format: (eur: number) => string;
   checking:boolean;
+  readonly:boolean;
 }) {
   const durees = DUREE_ORDER.filter((d) => produits.some((p) => p.meta?.periodiciteLabel === d));
   const [duree, setDuree] = useState<string>(durees[0] ?? produits[0]?.meta?.periodiciteLabel ?? "mensuel");
@@ -133,18 +137,19 @@ function TierCard({
         type="button"
         data-testid={"ia-choose-"+actuel.code}
         onClick={() => onChoisir(actuel.code)}
-        disabled={checking || estActif || codePending !== null}
+        disabled={readonly || checking || estActif || codePending !== null}
         className={`mt-4 min-h-11 rounded-lg px-2 py-2 text-xs font-bold transition disabled:opacity-70 ${
           estActif ? "bg-green-50 text-green-700" : "bg-[#111] text-white hover:bg-[#222]"
         }`}
       >
-        {checking?"Vérification de la période…":estActif ? "Abonnement actif" : codePending === actuel.code ? "Redirection…" : "Choisir cette formule"}
+        {checking?"Vérification de la période…":estActif ? "Abonnement actif" : readonly ? NATIVE_DIGITAL_PURCHASE_UNAVAILABLE : codePending === actuel.code ? "Redirection…" : "Choisir cette formule"}
       </button>
     </div>
   );
 }
 
 export default function OffresIA() {
+  const readonly=digitalCommerceReadOnly();
   const { user,token,isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -220,6 +225,7 @@ export default function OffresIA() {
   const essai = trpc.iaCommerce.startFreeTrial.useMutation();
 
   function lancerCheckout(code: string) {
+    if(readonly)return;
     setCheckoutErr(null);
     if(isSessionLoading)return;
     if (!user) {
@@ -266,13 +272,14 @@ export default function OffresIA() {
         <p className="mt-1 text-sm text-white/60">L'IA centrale de MKA.P-MS — testez-la, puis choisissez l'abonnement adapté à votre usage.</p>
       </div>
 
-      {params.get("success") === "1" && (
+      {readonly&&<p role="status" className="mx-4 mt-4 rounded-xl border bg-white p-3 text-sm">{NATIVE_DIGITAL_CONSUMPTION_ONLY}</p>}
+      {!readonly&&params.get("success") === "1" && (
         <div className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800">
           <p className="flex items-center gap-2 font-bold"><CheckCircle2 size={14} /> Retour du prestataire de paiement</p>
           <p className="mt-1">La confirmation définitive arrive automatiquement dès que l'encaissement est confirmé.</p>
         </div>
       )}
-      {params.get("canceled") === "1" && (
+      {!readonly&&params.get("canceled") === "1" && (
         <div className="mx-4 mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
           <p className="flex items-center gap-2 font-bold"><AlertTriangle size={14} /> Paiement annulé</p>
           <p className="mt-1">Rien n'a été débité, vous pouvez réessayer quand vous voulez.</p>
@@ -330,10 +337,10 @@ export default function OffresIA() {
                   <button
                     type="button"
                     onClick={() => lancerCheckout(decouverte.code)}
-                    disabled={checkout.isPending}
+                    disabled={readonly||checkout.isPending}
                     className="mt-3 w-full rounded-lg bg-[#D4AF37] py-2 text-xs font-bold text-white transition hover:bg-[#c29f2f] disabled:opacity-70"
                   >
-                    {checkout.isPending && pendingCode === decouverte.code ? "Redirection…" : `Découvrir pour ${format(decouverte.price)}`}
+                    {readonly?NATIVE_DIGITAL_PURCHASE_UNAVAILABLE:checkout.isPending && pendingCode === decouverte.code ? "Redirection…" : `Découvrir pour ${format(decouverte.price)}`}
                   </button>
                 </div>
               )}
@@ -399,7 +406,7 @@ export default function OffresIA() {
 
           <div className="mx-auto mt-5 grid max-w-7xl min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[...(parAudience.get(tab)?.entries() ?? [])].map(([tier, prods]) => (
-              <TierCard key={tab+":"+tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
+              <TierCard readonly={readonly} key={tab+":"+tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
             ))}
           </div>
 
@@ -413,7 +420,7 @@ export default function OffresIA() {
         <div className="mx-4 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
           <div className="flex items-center gap-2 text-xs text-[#6B7280]">
             <Wallet size={16} className="shrink-0 text-[#D4AF37]" />
-            <span>Besoin de recharger votre solde sans reprendre un abonnement ? Des packs de crédits sont disponibles dans votre portefeuille.</span>
+            <span>{readonly?"Consultez vos unités existantes et leur historique.":"Besoin de recharger votre solde sans reprendre un abonnement ? Des packs de crédits sont disponibles dans votre portefeuille."}</span>
           </div>
           <Link to="/utilisateurs/portefeuille-ia" className="flex shrink-0 items-center gap-1 text-xs font-bold text-[#D4AF37]">
             Portefeuille <ChevronRight size={14} />

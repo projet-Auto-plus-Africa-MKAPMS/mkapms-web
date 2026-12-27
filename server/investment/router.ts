@@ -17,6 +17,7 @@ import { adminProcedure, directionProcedure, protectedProcedure, router } from "
 import { getCountry } from "../country-os/index.js";
 import { logAction, clientMeta } from "../audit.js";
 import { users } from "../schema.js";
+import { reviewMarker } from "@shared/review-scope.js";
 import { partnerApplications } from "../partner-engine/schema.js";
 import {
   INVESTABLE_UNIVERSES,
@@ -52,8 +53,9 @@ export const investmentRouter = router({
   attacherProfilDemo: adminProcedure
     .input(z.object({ email: z.string().trim().toLowerCase().email() }))
     .mutation(async ({ ctx, input }) => {
-      const [compte] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.email, input.email)).limit(1);
+      const [compte] = await db.select({ id: users.id, email: users.email, name: users.name, reviewScope:users.reviewScope, isReviewDemoAccount:users.isReviewDemoAccount }).from(users).where(eq(users.email, input.email)).limit(1);
       if (!compte) throw new Error(`Aucun compte MKA.P-MS avec l'adresse ${input.email}.`);
+      if(reviewMarker(compte))throw new Error("Ce compte de revue est isolé ; aucun profil ou contrat réel ne doit lui être attaché.");
 
       let inv = await investisseurDeUtilisateur(compte.id);
       let profilCree = false;

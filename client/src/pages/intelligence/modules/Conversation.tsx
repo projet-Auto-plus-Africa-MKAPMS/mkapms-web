@@ -201,12 +201,14 @@ function causeVocale(erreur: unknown): CauseVocale {
   return { type: "autre", texte: "La session vocale n’a pas pu démarrer." };
 }
 
-export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction, dicteeServeur = false, brouillonMetier = null, onBrouillonMetierLu }: {
+export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, onHistoryAction, dicteeServeur = false, travailAutorise=false, coffreAutorise=false, brouillonMetier = null, onBrouillonMetierLu }: {
   brouillonMetier?: BrouillonMetier | null;
   onBrouillonMetierLu?: () => void;
   navigation?: ReactNode; active?: boolean; mode?: "chat" | "travail"; onActivate?: () => void; onChooseModule?: (key: string) => void; children?: ReactNode; searchQuery?: string;
   /** Compte autorisé à la transcription serveur (PDG) : la dictée enregistre tout le message puis l'écrit en une fois. */
   dicteeServeur?: boolean;
+  travailAutorise?: boolean;
+  coffreAutorise?: boolean;
   /** Emplacement du menu principal où la liste des conversations est rendue (mobile et ordinateur). */
   historySlot?: HTMLElement | null;
   /** Appelé après une action sur la liste rendue dans le menu principal (le menu se referme). */
@@ -232,7 +234,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     }
   });
   const [intensiteMenuOuvert, setIntensiteMenuOuvert] = useState(false);
-  const modeles = trpc.intelligences.modelesDisponibles.useQuery();
+  const modeles = trpc.intelligences.modelesDisponibles.useQuery(undefined,{enabled:dicteeServeur});
   const [modeleChoisi, setModeleChoisi] = useState<string>(() => {
     try {
       return localStorage.getItem(CLE_MODELE_STOCKAGE) || MODELE_AUTO;
@@ -379,7 +381,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const productionImage = trpc.intelligences.mediaProduire.useMutation();
   const imageProduite = trpc.intelligences.mediaLire.useQuery(
     { id: productionImageId ?? "" },
-    { enabled: !!productionImageId, refetchInterval: (q) => q.state.data?.statut === "PROCESSING" ? 2500 : false },
+    { enabled: dicteeServeur && !!productionImageId, refetchInterval: (q) => q.state.data?.statut === "PROCESSING" ? 2500 : false },
   );
 
   useEffect(() => {
@@ -535,7 +537,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   });
   const progression = trpc.intelligences.progressionMission.useQuery(
     { suiviId: suiviMission ?? "" },
-    { enabled: !!suiviMission && (mission.isPending || demander.isPending), refetchInterval: 700, refetchOnWindowFocus: false },
+    { enabled: dicteeServeur && !!suiviMission && (mission.isPending || demander.isPending), refetchInterval: 700, refetchOnWindowFocus: false },
   );
 
   const creerSessionVocale = trpc.intelligences.creerSessionVocale.useMutation();
@@ -985,7 +987,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   function envoyer(texte?: string, action: "composer" | "regenerate" = "composer", vocal = false) {
     const q = (texte ?? question).trim();
     if (q.length < 2 || busy || historyUnavailable || !active || !mounted.current) return;
-    if (action === "composer" && !vocal && estDemandeImage(q)) {
+    if (dicteeServeur && action === "composer" && !vocal && estDemandeImage(q)) {
       void genererImageDansLeFil(q, niveauImageDepuisTexte(q));
       return;
     }
@@ -1006,7 +1008,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     const images = pieces.filter((p): p is Extract<PieceConversation, { type: "image" }> => p.type === "image").map((p) => p.donnees);
     const fichierIds = pieces.filter((p): p is Extract<PieceConversation, { type: "fichier" }> => p.type === "fichier").map((p) => p.fichierId);
     if (consumesDraft) setPieces([]);
-    if (mode === "travail") {
+    if (mode === "travail" && dicteeServeur) {
       missionVocaleRef.current = vocal;
       missionDraftKeyRef.current = key;
       const suiviId = `m${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -1024,8 +1026,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       sendLock.current = true;
       sent.current = { key, text: q, consumesDraft, vocal };
       const suiviId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-      setSuiviMission(suiviId);
-      demander.mutate({ suiviId, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: modeleChoisi, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
+      if(dicteeServeur)setSuiviMission(suiviId);
+      demander.mutate({ suiviId:dicteeServeur?suiviId:undefined, mode, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: dicteeServeur?modeleChoisi:undefined, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
     }
   }
 
@@ -1346,7 +1348,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           {fil.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
               <Sparkles className="h-6 w-6" />
-              <p className="text-sm">{mode === "travail" ? "Agent développeur — décris le travail, ajoute tes captures ou tes documents." : "Écris ta demande — même moteur que le Centre Intelligence direction."}</p>
+              <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : (dicteeServeur?"Écris ta demande — même moteur que le Centre Intelligence direction.":"Écrivez votre demande, ajoutez vos documents ou vos photos.")}</p>
             </div>
           ) : (
             fil.map((b) => (
@@ -1491,15 +1493,19 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   <button type="button" role="menuitem" onClick={() => fichiersInput.current?.click()} disabled={deposerFichier.isPending}><FileText />Fichiers</button>
                   <button type="button" role="menuitem" onClick={telechargerConversation} disabled={!fil.length}><Download />Télécharger la conversation</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("documents")}><Library />Bibliothèque</button>
+                  {dicteeServeur ? <>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("images")}><ImageIcon />Créer une image</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("code")}><Code2 />Dépôts & code</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("projets")}><FolderKanban />Projets</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("outils")}><Wrench />Outils</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("agents")}><Bot />Agents</button>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("automatisations")}><Workflow />Planifié</button>
+                  </> : travailAutorise ? <><button type="button" role="menuitem" onClick={()=>ouvrirModule("developpeur")}><Code2 />Code & développement</button><button type="button" role="menuitem" onClick={()=>ouvrirModule("parametres")}><Plug />Connecteurs personnels</button></> : null}
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("memoire")}><Brain />Mémoire</button>
+                  {dicteeServeur ? <>
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("integrations")}><Plug />Plugins</button>
-                  <button type="button" role="menuitem" onClick={() => ouvrirModule("coffre")}><KeyRound />Coffre secret</button>
+                  </> : null}
+                  {coffreAutorise ? <button type="button" role="menuitem" onClick={() => ouvrirModule("coffre")}><KeyRound />Coffre secret</button> : null}
                 </div>
               </> : null}
             </div>}
@@ -1519,7 +1525,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               // (hauteurs minimales dans workspace.css, hauteur du texte via l'effet ci-dessus).
               rows={1}
               maxLength={LONGUEUR_MAX_MESSAGE}
-              placeholder={mode === "travail" ? "Donner un ordre à l’Agent développeur" : "Demander à AL-HUDHUD·M"}
+              placeholder={mode === "travail" ? (dicteeServeur?"Donner un ordre à l’Agent développeur":"Décrivez le travail de code à préparer") : "Demander à AL-HUDHUD·M"}
               className="alhud-composer-input flex-1 rounded-xl border-0 p-2 text-sm outline-none"
             />
             {ecoute || transcriptionEnCours ? (
@@ -1555,7 +1561,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     <RotateCcw className="h-4 w-4" />
                   </button>
                 )}
-                <div className="alhud-composer-droite">
+                {mode!=="travail"||dicteeServeur ? <div className="alhud-composer-droite">
                   <button
                     type="button"
                     className="alhud-composer-action"
@@ -1607,8 +1613,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                       </div>
                     </>
                   ) : null}
-                </div>
-                <div>
+                </div> : null}
+                {dicteeServeur ? <div>
                   <button
                     type="button"
                     className="alhud-composer-action"
@@ -1660,7 +1666,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                       </div>
                     </>
                   ) : null}
-                </div>
+                </div> : null}
                 <button
                   type="button"
                   className="alhud-composer-action"
@@ -1674,12 +1680,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 >
                   <Mic className="h-5 w-5" />
                 </button>
-                <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button>
+                {dicteeServeur ? <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button> : null}
                 <button
                   type="button"
                   onClick={() => envoyer()}
                   disabled={busy || historyUnavailable || productionImage.isPending || question.trim().length < 2}
-                  aria-label={mode === "travail" ? "Envoyer l’ordre à l’Agent développeur" : "Envoyer le message"}
+                  aria-label={mode === "travail" ? (dicteeServeur?"Envoyer l’ordre à l’Agent développeur":"Envoyer le travail à préparer") : "Envoyer le message"}
                   className="alhud-composer-send grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"
                 >
                   <ArrowUp className="h-4 w-4" />
@@ -1687,7 +1693,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </>
             )}
           </div>
-          {dernierModeleUtilise ? (
+          {dicteeServeur && dernierModeleUtilise ? (
             <p className="text-[10px] font-bold text-black/45">
               Modèle utilisé : {libelleModele(dernierModeleUtilise.id, modeles.data ?? [])}
               {modeleReponseDiffere(dernierModeleUtilise.choix, dernierModeleUtilise.id) ? (

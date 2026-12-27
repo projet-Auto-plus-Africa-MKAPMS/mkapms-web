@@ -185,6 +185,19 @@ async function main() {
     verif("5. outil inconnu : motif nomme l'inconnu", res.appelsOutils[0].motif.includes("inconnu"));
   }
 
+  // Un nom connu et autorisé par le rôle ne suffit jamais : le modèle ne peut
+  // pas réintroduire un outil retiré du mode courant (chat/travail personnel).
+  {
+    const routeur=routeurScripte([
+      {appelsOutils:[{id:"not_proposed",nom:"test.calcul_simple",arguments:JSON.stringify({a:2,b:2,operation:"addition"})}]},
+      {texte:"Réponse sans exécution."},
+    ]);
+    const res=await executerAvecOutils({moteur:"test",role:"super_admin",systeme:"test",message:"test",outilsProposes:[]},routeur,AUTORISE_TOUT,JOURNAL_MUET);
+    verif("outil connu non proposé : refus avant exécution",res.appelsOutils[0]?.verdictPolitique==="refuse"&&res.appelsOutils[0]?.statutExecution===null);
+    verif("outil connu non proposé : motif explicite",res.appelsOutils[0]?.motif.includes("non proposé"));
+    verif("outil connu non proposé : réponse sans action possible",res.ok&&res.texteFinal==="Réponse sans exécution.");
+  }
+
   // ── 6. Outil en erreur ──────────────────────────────────────────────
   {
     const outil = trouver("test.calcul_simple")!;

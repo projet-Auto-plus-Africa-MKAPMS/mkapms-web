@@ -7,9 +7,10 @@ import {comptaRapprochements} from "../accounting-internal/schema.js";
 import {comptaEcritures} from "../modules/comptabilite.js";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { POSITIONS_ATTRIBUABLES, isPositionExterne, isDirection } from "@shared/roles.js";
-import { randomBytes } from "node:crypto";
 import { db } from "../db.js";
 import { hashPassword } from "../auth.js";
+import { provisionReviewer, revokeReviewer } from "../identity-os/review-sandbox.js";
+import { reviewMarker } from "@shared/review-scope.js";
 import { logAction } from "../audit.js";
 import {getStripe} from "../lib/stripe.js";
 import {inspectStoredPayment,PAYMENT_REVIEW_OUTCOMES} from "../modules/payment-admin-review.js";
@@ -59,7 +60,7 @@ function assertPeutModererCible(actorRole: string, target: { role: string; accou
 // Back-office (§10)
 export const adminRouter = router({
   stats: adminProcedure.query(async ({ctx}) => {
-    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(ne(users.status, "deleted"));
+    const [u] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(and(ne(users.status,"deleted"),sql`${users.reviewScope} IS NULL`,eq(users.isReviewDemoAccount,false)));
     const [a] = await db.select({ c: sql<number>`count(*)::int` }).from(annonces);
     const [g] = await db.select({ c: sql<number>`count(*)::int` }).from(garagesPublics);
     const [s] = await db.select({ c: sql<number>`count(*)::int` }).from(subscriptions);
@@ -86,7 +87,7 @@ export const adminRouter = router({
     };
     const countUsersSince = async (from: Date, type: string) => {
       const [r] = await db.select({ c: dsql<number>`count(*)::int` })
-        .from(users).where(dsql`${users.createdAt} >= ${from} and ${users.accountType} = ${type}`);
+        .from(users).where(dsql`${users.createdAt} >= ${from} and ${users.accountType} = ${type} and ${users.reviewScope} is null and ${users.isReviewDemoAccount} = false`);
       return num(r?.c);
     };
 
@@ -607,43 +608,21 @@ export const adminRouter = router({
   creerCompteDemoCommand: pdgProcedure
     .input(z.object({ libelle: z.string().trim().min(2).max(120).default("Revue Google Play — COMMAND") }))
     .mutation(async ({ ctx, input }) => {
-      const suffixe = randomBytes(4).toString("hex");
-      const email = `revue-command-${suffixe}@mkapms.local`;
-      const motDePasse = randomBytes(12).toString("base64url");
-      const [u] = await db
-        .insert(users)
-        .values({
-          email,
-          name: input.libelle,
-          passwordHash: await hashPassword(motDePasse),
-          role: "user",
-          accountType: "particulier",
-          isReviewDemoAccount: true,
-          emailVerified: true,
-        })
-        .returning({ id: users.id, email: users.email, createdAt: users.createdAt });
-      await logAction(ctx.user.uid, "command_demo.create", "user", u.id, { email: u.email });
-      return { ...u, motDePasse };
+      return provisionReviewer(ctx.user.uid,"command",input.libelle);
     }),
 
   /** Révoque un compte de démonstration COMMAND (jamais un compte réel) — remet isReviewDemoAccount à false et suspend le compte. */
   revoquerCompteDemoCommand: pdgProcedure
     .input(z.object({ userId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      const [cible] = await db.select({ id: users.id, isReviewDemoAccount: users.isReviewDemoAccount }).from(users).where(eq(users.id, input.userId)).limit(1);
-      if (!cible || !cible.isReviewDemoAccount) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Ce compte n'est pas un compte de démonstration COMMAND." });
-      }
-      await db.update(users).set({ isReviewDemoAccount: false, status: "suspended" }).where(eq(users.id, input.userId));
-      await logAction(ctx.user.uid, "command_demo.revoke", "user", input.userId);
-      return { ok: true };
+      return revokeReviewer(ctx.user.uid,input.userId,true);
     }),
 
   /** Liste les comptes de démonstration COMMAND actifs (jamais le mot de passe, jamais rejoué après création). */
   comptesDemoCommand: directionProcedure.query(() =>
     db.select({ id: users.id, email: users.email, name: users.name, createdAt: users.createdAt })
       .from(users)
-      .where(eq(users.isReviewDemoAccount, true))
+      .where(and(eq(users.isReviewDemoAccount, true),eq(users.status,"active")))
       .orderBy(desc(users.createdAt)),
   ),
 
@@ -714,8 +693,9 @@ export const adminRouter = router({
   reactivateUser: adminProcedure
     .input(z.object({ userId: z.number() }))
     .mutation(async ({ ctx, input }) => {
-      const [target] = await db.select({ role: users.role, accountType: users.accountType, status: users.status }).from(users).where(eq(users.id, input.userId)).limit(1);
+      const [target] = await db.select({ role: users.role, accountType: users.accountType, status: users.status, email:users.email, reviewScope:users.reviewScope, isReviewDemoAccount:users.isReviewDemoAccount }).from(users).where(eq(users.id, input.userId)).limit(1);
       if (!target) throw new TRPCError({ code: "NOT_FOUND", message: "Compte introuvable" });
+      if(reviewMarker(target))throw new TRPCError({code:"FORBIDDEN",message:"Un compte de revue révoqué ne peut pas être réactivé ; créez une nouvelle démonstration."});
       assertPeutModererCible(ctx.user.role, target);
       if (target.status !== "suspended") throw new TRPCError({ code: "CONFLICT", message: "Ce compte n'est pas suspendu" });
 

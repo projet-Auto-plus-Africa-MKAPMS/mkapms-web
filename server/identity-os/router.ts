@@ -1,3 +1,4 @@
+import { reviewMarker } from "@shared/review-scope.js";
 /**
  * Identity OS — tRPC router (Sprint 3 — Complétude fonctionnelle)
  *
@@ -269,6 +270,7 @@ export const identityRouter = router({
         await audit({ action: "identity.login_failed", reason: "bad_password", metadata: { legacyUserId: u.id }, ipAddress: meta.ipAddress, userAgent: meta.userAgent });
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
       }
+      if(reviewMarker(u))throw new TRPCError({code:"UNAUTHORIZED",message:"Utilisez la connexion de démonstration dédiée."});
       const identity = await resolveIdentityForUser(u.id, {
         type: mapLegacyRoleToType(u.role),
         email: u.email,
@@ -398,6 +400,7 @@ export const identityRouter = router({
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Google non vérifié" });
       }
       let [u] = await db.select().from(users).where(eq(users.email, profile.email.toLowerCase())).limit(1);
+      if(reviewMarker(u))throw new TRPCError({code:"UNAUTHORIZED",message:"Utilisez la connexion de démonstration dédiée."});
       if (!u) {
         [u] = await db
           .insert(users)

@@ -76,7 +76,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   {
     moteur: "identity",
     dossiers: ["identity-os", "auth.ts", "auth-google.ts", "routers/auth.ts", "routers/kyc.ts", "modules/kyc-decision.ts", "account-deletion", "user-preferences"],
-    routeurs: ["auth", "identity", "kyc", "suppressionCompte", "preferencesUtilisateur"],
+    routeurs: ["auth", "identity", "kyc", "suppressionCompte", "preferencesUtilisateur", "review"],
     routes: ["/superadmin/identity-os", "/connexion", "/inscription", "/reset-password", "/verify-email", "/suppression-compte", "/utilisateurs/*", "/compte", "/compte/*", "/parametres", "/parametres/*", "/mon-espace", "/superadmin/admin-utilisateurs", "/superadmin/admin-securite", "/admin/demandes-suppression", "/confidentialite"],
   },
   {
@@ -347,7 +347,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   // ── Paiement & finance ─────────────────────────────────────────────────
   {
     moteur: "payment",
-    dossiers: ["payment-engine", "modules/payment-admin-review.ts", "modules/payment-review-context.ts", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/annonce-assistance-rejeu.test.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/stripe-subscription-period.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
+    dossiers: ["payment-engine", "modules/payment-admin-review.ts", "modules/payment-review-context.ts", "ia-commerce", "modules/annonce-assistance-ia.ts", "modules/annonce-assistance-rejeu.ts", "modules/annonce-assistance-rejeu.test.ts", "modules/boost-active.ts", "modules/boost-settlement.ts", "modules/boost-settlement-db.ts", "stripeWebhook.ts", "lib/stripe.ts", "lib/stripe-subscription-period.ts", "lib/native-digital-commerce.ts", "lib/subscription-cancellation.ts", "lib/payment-errors.ts", "modules/wallet.ts", "modules/wallet-ledger.ts", "routers/wallet.ts", "modules/installments.ts", "routers/installments.ts", "routers/abonnements.ts", "routers/badges.ts"],
     routeurs: ["paymentEngine", "iaCommerce", "wallet", "installments", "abonnements", "badges"],
     routes: ["/wallet", "/abonnements", "/abonnements-definitifs", "/paiement/*", "/paiement-vehicule/:id", "/superadmin/admin-paiements", "/superadmin/admin-abonnements", "/superadmin/admin-commissions", "/superadmin/tarifs-ia", "/badges-definitifs", "/superadmin/admin-badges"],
   },

@@ -1,3 +1,6 @@
+import NativeSubscriptionCancellation from "../../components/NativeSubscriptionCancellation";
+import {digitalCommerceReadOnly} from "../../lib/nativeDigitalCommerce";
+import {NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { Link } from "react-router-dom";
 import { ChevronLeft, CreditCard, Sparkles } from "lucide-react";
 import { trpc } from "../../lib/trpc";
@@ -10,6 +13,7 @@ import {subscriptionAccountDetails} from "@shared/subscription-account-navigatio
    jamais un second système d'abonnement inventé pour cet écran. */
 
 export default function AbonnementsUtilisateur() {
+  const readonly=digitalCommerceReadOnly();
   const { user,token,isSessionLoading } = useAuth();
   const mesAbonnements = usePrivateSubscriptions();
   const openPortal = trpc.abonnements.openPortal.useMutation({
@@ -39,7 +43,8 @@ export default function AbonnementsUtilisateur() {
       {mesAbonnements.isError&&<p role="alert" className="mx-4 mt-4 text-sm text-red-700">Impossible de charger vos abonnements.</p>}
       {mesAbonnements.isLoading && <p className="px-4 mt-6 text-sm text-[#6B7280] text-center">Chargement…</p>}
 
-      {actifs.length > 0 && (
+      {readonly&&<p className="mx-4 mt-4 rounded-xl bg-white p-3 text-sm">{NATIVE_DIGITAL_CONSUMPTION_ONLY}</p>}
+      {!readonly&&actifs.length > 0 && (
         <div className="mx-4 mt-4">
           <button
             onClick={() => {const credential=token;openPortal.mutate({}, {onSuccess:r=>{if(credential===getToken()&&r.url)window.location.href=r.url;}});}}
@@ -62,6 +67,7 @@ export default function AbonnementsUtilisateur() {
             {s.amount && <p className="text-xs text-[#6B7280] mt-1">{Number(s.amount).toLocaleString("fr-FR")} {s.currency}</p>}
             {detail.href&&<Link className="block mt-2 text-xs underline text-sky-800" to={detail.href}>Consulter les caractéristiques de l’offre</Link>}
             {detail.end!==null && <p className="text-xs text-slate-600 mt-1">{detail.endLabel} : {new Date(detail.end).toLocaleDateString("fr-FR")}</p>}
+            {readonly&&s.stripeSubscriptionId&&["active","past_due"].includes(s.status)&&<NativeSubscriptionCancellation key={String(user?.id)+":"+s.id} id={s.id}/>}
           </div>
         );})}
       </div>

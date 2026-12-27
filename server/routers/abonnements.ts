@@ -1,3 +1,5 @@
+import {scheduleOwnedSubscriptionCancellation} from "../lib/subscription-cancellation.js";
+import {assertDigitalWebPurchase} from "../lib/native-digital-commerce.js";
 import { boostCheckoutRecord, boostCheckoutMetadata } from "@shared/boost-checkout.js";
 import { z } from "zod";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
@@ -28,6 +30,7 @@ export const abonnementsRouter = router({
   createCheckout: protectedProcedure
     .input(z.object({ planCode: z.string(), annonceId: z.number().optional() }))
     .mutation(async ({ ctx, input }) => {
+      assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const plan = getPlan(input.planCode);
       if (!plan) throw new TRPCError({ code: "BAD_REQUEST", message: "Plan inconnu" });
       if (plan.priceEur == null) {
@@ -139,6 +142,7 @@ export const abonnementsRouter = router({
   openPortal: protectedProcedure
     .input(z.object({ returnUrl: z.string().optional() }).optional())
     .mutation(async ({ ctx, input }) => {
+      assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const stripe = getStripe();
       if (!stripe) {
         throw new TRPCError({
@@ -168,6 +172,21 @@ export const abonnementsRouter = router({
         return_url: returnUrl,
       });
       return { url: session.url };
+    }),
+
+  // Self-service cancellation with no new purchase, no Stripe portal navigation and no local activation/status mutation.
+  cancelRenewal: protectedProcedure
+    .input(z.object({subscriptionId:z.number().int().positive(),confirmEndOfPeriod:z.literal(true)}))
+    .mutation(async ({ctx,input})=>{
+      const [own]=await db.select({id:subscriptions.id,remoteId:subscriptions.stripeSubscriptionId}).from(subscriptions).where(and(eq(subscriptions.id,input.subscriptionId),eq(subscriptions.userId,ctx.user.uid))).limit(1);
+      if(!own?.remoteId)throw new TRPCError({code:"NOT_FOUND",message:"Abonnement récurrent de votre compte non confirmé."});
+      const matching=await db.select({id:subscriptions.id}).from(subscriptions).where(eq(subscriptions.stripeSubscriptionId,own.remoteId)).limit(2);
+      if(matching.length!==1)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Abonnement à rapprocher avec le support."});
+      const [u]=await db.select({customerId:users.stripeCustomerId}).from(users).where(eq(users.id,ctx.user.uid)).limit(1);
+      const stripe=getStripe();
+      if(!stripe||!u?.customerId)throw new TRPCError({code:"PRECONDITION_FAILED",message:"Prestataire indisponible. Demandez la résiliation au support."});
+      try{return await scheduleOwnedSubscriptionCancellation({retrieve:id=>stripe.subscriptions.retrieve(id),schedule:id=>stripe.subscriptions.update(id,{cancel_at_period_end:true,proration_behavior:"none"})},own.remoteId,u.customerId);}
+      catch(error){if(error instanceof TRPCError)throw error;throw new TRPCError({code:"PRECONDITION_FAILED",message:"Le prestataire n’a pas confirmé le renouvellement. Vérifiez le statut ou demandez l’aide du support."});}
     }),
 
   // ─── Back-office (superadmin/AdminAbonnements.tsx) ─────────────────────

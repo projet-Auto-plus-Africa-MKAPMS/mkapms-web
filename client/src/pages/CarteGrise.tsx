@@ -1,3 +1,5 @@
+import {digitalCommerceReadOnly} from "../lib/nativeDigitalCommerce";
+import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE} from "@shared/native-digital-commerce";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -249,6 +251,7 @@ function featuresListe(features: unknown): string[] {
 }
 
 function EspaceAgence() {
+  const readonly=digitalCommerceReadOnly();
   const { data: agence, isLoading } = trpc.carteGrise.monAgence.useQuery();
   const { data: abonnements } = trpc.carteGrise.abonnements.useQuery();
   const { data: packs } = trpc.carteGrise.packs.useQuery();
@@ -297,10 +300,10 @@ function EspaceAgence() {
                 </ul>
                 <button
                   onClick={() => souscrire.mutate({ abonnementId: a.id })}
-                  disabled={souscrire.isPending}
+                  disabled={readonly||souscrire.isPending}
                   className="w-full rounded-lg bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  {souscrire.isPending ? "Redirection…" : `Souscrire — ${a.prixTTC} € TTC`}
+                  {readonly?NATIVE_DIGITAL_PURCHASE_UNAVAILABLE:souscrire.isPending ? "Redirection…" : `Souscrire — ${a.prixTTC} € TTC`}
                 </button>
               </div>
             ))}
@@ -326,10 +329,10 @@ function EspaceAgence() {
                 <div className="mb-3 text-sm text-[#6B7280]">{p.nbDossiers} dossiers</div>
                 <button
                   onClick={() => acheterPack.mutate({ packId: p.id })}
-                  disabled={acheterPack.isPending}
+                  disabled={readonly||acheterPack.isPending}
                   className="w-full rounded-lg bg-[#111] px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
                 >
-                  {acheterPack.isPending ? "Redirection…" : `Acheter — ${p.prixTTC} € TTC`}
+                  {readonly?NATIVE_DIGITAL_PURCHASE_UNAVAILABLE:acheterPack.isPending ? "Redirection…" : `Acheter — ${p.prixTTC} € TTC`}
                 </button>
               </div>
             ))}

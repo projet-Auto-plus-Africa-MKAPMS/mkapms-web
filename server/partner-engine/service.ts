@@ -138,7 +138,7 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
         userId: input.userId,
         event: "partenaire_candidature",
         vars: { reference: app.reference, metier: input.profession },
-        url: "/pro/devenir-partenaire",
+        url: input.profession === "investisseur" ? "/investissement" : `/partenaires/mes-candidatures?reference=${encodeURIComponent(app.reference)}`,
       });
     } catch { /* notification best-effort */ }
   }
@@ -153,7 +153,7 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
         societe: input.companyName,
         zone: input.city ? `${input.city} (${input.countryCode})` : input.countryCode,
       },
-      "/superadmin/partenaires",
+      `/superadmin/partenaires?tab=candidatures&reference=${encodeURIComponent(app.reference)}`,
     );
   } catch { /* notification best-effort */ }
 
@@ -166,14 +166,26 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
   };
 }
 
-export async function listApplications(status?: string, includeInvestors=true, profession?:"investisseur") {
+export async function listApplications(status?: string, includeInvestors=true, profession?:"investisseur", reference?: string) {
   const rows = await db
     .select()
     .from(partnerApplications)
-    .where(and(status ? eq(partnerApplications.status, status) : undefined, includeInvestors?undefined:ne(partnerApplications.profession,"investisseur"),profession?eq(partnerApplications.profession,profession):undefined))
+    .where(and(status ? eq(partnerApplications.status, status) : undefined, includeInvestors?undefined:ne(partnerApplications.profession,"investisseur"),profession?eq(partnerApplications.profession,profession):undefined,reference?eq(partnerApplications.reference,reference):undefined))
     .orderBy(desc(partnerApplications.createdAt))
     .limit(300);
   return rows;
+}
+
+/** Le suivi est limité au compte qui a effectivement déposé le dossier. */
+export async function listMyApplications(userId: number, ref?: string) {
+  return db.select({
+    reference: partnerApplications.reference, companyName: partnerApplications.companyName,
+    profession: partnerApplications.profession, countryCode: partnerApplications.countryCode,
+    city: partnerApplications.city, status: partnerApplications.status,
+    createdAt: partnerApplications.createdAt, reviewedAt: partnerApplications.reviewedAt,
+  }).from(partnerApplications).where(and(eq(partnerApplications.userId,userId),
+    ne(partnerApplications.profession,"investisseur"), ref?eq(partnerApplications.reference,ref):undefined))
+    .orderBy(desc(partnerApplications.createdAt)).limit(300);
 }
 
 export interface ReviewInput {
@@ -184,24 +196,27 @@ export interface ReviewInput {
 }
 
 /**
- * Décision humaine sur une candidature. L'acceptation crée le partenaire dans
- * la table historique `partners` et sa couverture de zone : c'est ce qui le rend
- * comptable dans les opportunités du point 37.
+ * Décision humaine atomique. Un dossier accepté prépare le partenaire historique
+ * sans l'activer : l'équipe conserve son action distincte d'activation.
  */
 export async function reviewApplication(input: ReviewInput) {
-  const [app] = await db
+  const {app, partnerId, changed} = await db.transaction(async tx => {
+  const [app] = await tx
     .select()
     .from(partnerApplications)
     .where(eq(partnerApplications.id, input.id))
-    .limit(1);
+    .limit(1).for("update");
   if (!app) throw new Error("Candidature introuvable.");
 
+  if (app.status === input.decision) return {app, partnerId: app.partnerId, changed: false};
+  if (app.status === "acceptee" || app.status === "refusee") throw new Error("Cette candidature a déjà fait l’objet d’une décision définitive.");
   let partnerId = app.partnerId;
   if (input.decision === "acceptee" && partnerId === null) {
-    const [p] = await db
+    const [p] = await tx
       .insert(partners)
       .values({
-        name: app.companyName,
+        name: app.companyName.slice(0,160),
+        active: false,
         type: (PROFESSION_TO_PARTNER_TYPE[app.profession] ?? "autre") as never,
         country: app.countryCode,
         contactEmail: app.contactEmail,
@@ -212,7 +227,7 @@ export async function reviewApplication(input: ReviewInput) {
     partnerId = p.id;
 
     for (const service of app.services) {
-      await db.insert(partnerCoverage).values({
+      await tx.insert(partnerCoverage).values({
         partnerId: p.id,
         service,
         countryCode: app.countryCode,
@@ -223,7 +238,7 @@ export async function reviewApplication(input: ReviewInput) {
     }
   }
 
-  await db
+  await tx
     .update(partnerApplications)
     .set({
       status: input.decision,
@@ -235,16 +250,19 @@ export async function reviewApplication(input: ReviewInput) {
     })
     .where(eq(partnerApplications.id, input.id));
 
-  if (app.userId && input.decision !== "en_examen") {
+    return {app, partnerId, changed:true};
+  });
+
+  if (app.userId && changed) {
     try {
       await notifyEvent({
         userId: app.userId,
         event: "partenaire_decision",
         vars: {
-          decision: input.decision === "acceptee" ? "acceptée" : "refusée",
-          note: input.note ?? "",
+          decision: input.decision === "acceptee" ? "acceptée" : input.decision === "refusee" ? "refusée" : "en examen",
+          note: input.note ?? (input.decision === "acceptee" ? "Votre dossier est accepté. Le partenariat reste soumis aux étapes de mise en service." : "Consultez le suivi de votre candidature."),
         },
-        url: "/pro/devenir-partenaire",
+        url: app.profession === "investisseur" ? "/investissement" : `/partenaires/mes-candidatures?reference=${encodeURIComponent(app.reference)}`,
       });
     } catch { /* notification best-effort */ }
   }
@@ -851,7 +869,8 @@ export async function partnerEngineHealth(): Promise<PartnerEngineHealth> {
   const [cov] = await db
     .select({ n: count() })
     .from(partnerCoverage)
-    .where(eq(partnerCoverage.status, "active"));
+    .innerJoin(partners,eq(partnerCoverage.partnerId,partners.id))
+    .where(and(eq(partnerCoverage.status, "active"),eq(partners.active,true)));
   const [ctr] = await db
     .select({ n: count() })
     .from(partnerContracts)

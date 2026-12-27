@@ -63,6 +63,8 @@ const AUTORISES = new Set([
   // (via globalThis.fetch, monkey-patché puis restauré), jamais un appel
   // réseau réel.
   join("server", "intelligences", "__tests__", "verifier-acces.test.ts"),
+  // Fixture PostgreSQL du portail développeur : clé factice, toute requête fournisseur interceptée sans réseau.
+  join("server", "intelligences", "__tests__", "developer-access.integration.test.ts"),
   // Conversation vocale : texte de transcription borné et erreur nommant le champ refusé. Pose une clé factice
   // pour exercer creerAppelVocalTempsReel ; fetch toujours injecté, jamais un appel réseau réel.
   join("server", "intelligences", "__tests__", "dictee-vocabulaire.test.ts"),

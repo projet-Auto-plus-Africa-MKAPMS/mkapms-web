@@ -24,6 +24,7 @@ import {
 import { appRouter } from "./router.js";
 import { createContext } from "./trpc.js";
 import { sessionActive } from "./auth.js";
+import { reviewerRestBoundary } from "./identity-os/review-rest.js";
 import { googleApplicationRouter } from "./auth-google.js";
 import {developerConsentCallback} from "./connectors/developer-consent/index.js";
 import { handleStripeWebhook } from "./stripeWebhook.js";
@@ -61,6 +62,7 @@ app.use(domainMiddleware);
 app.use(cookieParser());
 // Endpoints machine : ne pas les présenter comme des pages de découverte Google.
 app.use("/api", (_req,res,next)=>{res.set("X-Robots-Tag","noindex");next();});
+app.use("/api", reviewerRestBoundary);
 
 // RFC 8058 : seul un POST portant le jeton du destinataire désabonne.
 app.post("/api/marketing/unsubscribe/:token", express.urlencoded({extended:false,limit:"1kb"}), async(req,res)=>{

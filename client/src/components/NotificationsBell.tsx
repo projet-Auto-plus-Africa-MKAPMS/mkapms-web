@@ -1,3 +1,4 @@
+import { partnerNotificationDestination } from "../lib/partnerNotificationDestination";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -99,7 +100,7 @@ function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserI
           {list.isError&&<div role="alert" className="m-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">Impossible de vérifier vos notifications. <button type="button" onClick={()=>void list.refetch()} className="font-bold underline">Réessayer</button></div>}
           {(markRead.isError||markAll.isError)&&<p role="alert" className="m-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">La mise à jour n’a pas abouti. Réessayez.</p>}
           {list.isSuccess&&lignes.length===0&&<div className="px-4 py-6 text-center"><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[#e7f1f8] text-[#17456b]"><Bell size={23}/></span><h3 className="mt-2 text-sm font-bold text-[#173c5b]">Aucune notification</h3><p className="mt-1 text-xs leading-relaxed text-slate-600">Les actualités de vos annonces, services et échanges apparaîtront ici.</p></div>}
-          {lignes.map(n=><button type="button" key={n.id} disabled={pending} onClick={()=>void ouvrirNotification(n.id,n.url,n.read)} className={`flex w-full min-w-0 items-start gap-2 border-b border-[#e6edf2] px-3 py-3 text-left hover:bg-[#eef4f8] disabled:opacity-70 ${n.read?"bg-white":"bg-[#f1f7fc]"}`}>
+          {lignes.map(n=><button type="button" key={n.id} disabled={pending} onClick={()=>void ouvrirNotification(n.id,partnerNotificationDestination(n),n.read)} className={`flex w-full min-w-0 items-start gap-2 border-b border-[#e6edf2] px-3 py-3 text-left hover:bg-[#eef4f8] disabled:opacity-70 ${n.read?"bg-white":"bg-[#f1f7fc]"}`}>
             <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${n.read?"border border-slate-300 bg-white":"bg-[#1f6495]"}`} aria-hidden="true"/>
             <span className="min-w-0 flex-1"><span className="block break-words text-sm font-bold text-[#173c5b]">{n.title}</span>{n.body&&<span className="mt-1 block whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">{n.body}</span>}<span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500"><span className={n.read?"":"font-bold text-[#17456b]"}>{n.read?"Lue":"Non lue"}</span><time>{new Date(n.createdAt).toLocaleString("fr-FR")}</time></span></span>
             {n.url&&<ChevronRight size={16} className="mt-1 shrink-0 text-slate-400"/>}

@@ -76,6 +76,8 @@ export interface AppelInput {
   /** Consigne de transcription (vocabulaire attendu), pour `media: "transcription"` seulement. */
   promptTranscription?: string;
   isolation?: "SHOP";
+  /** Requête publique strictement ordinaire : jamais fournisseur forcé ni repli forcé. */
+  executionOrdinaireSeulement?: true;
   /** Capacité Fabrique Intelligence : "ia_texte" ou "ia_vision". */
   capacite: "ia_texte" | "ia_vision";
   /** Type de tâche, pour la traçabilité et le coût. */
@@ -462,6 +464,10 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     appelsOutils: [],
   };
 
+  if (input.executionOrdinaireSeulement && (input.fournisseurImpose || (input.rang && input.rang !== "principal"))) {
+    return { ...vide, motif: "Exécution publique limitée au routage ordinaire.", dureeMs: Date.now() - debut };
+  }
+
   const rang: Rang = input.rang ?? "principal";
   let providerCode = input.fournisseurImpose ?? null;
   let providerLabel = providerCode;
@@ -518,7 +524,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     };
     await mesurer(input, tentative, 0, 0);
 
-    const suivant = input.isolation === "SHOP" ? undefined : replis[0];
+    const suivant = input.isolation === "SHOP" || input.executionOrdinaireSeulement ? undefined : replis[0];
     if (!suivant) {
       return {
         ...vide,

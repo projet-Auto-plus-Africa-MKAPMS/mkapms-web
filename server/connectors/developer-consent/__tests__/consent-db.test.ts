@@ -9,7 +9,9 @@ import {sessionActive,signToken} from "../../../auth.js";
 import {router,pdgProcedure} from "../../../trpc.js";
 import {executerSuppression} from "../../../account-deletion/service.js";
 import {appliquerConservation} from "../../../account-deletion/conservation.js";
-import {subscriptions,users,auditLogs} from "../../../schema.js";
+import {subscriptions,users,auditLogs,payments} from "../../../schema.js";
+import {paymentProducts} from "../../../payment-engine/schema.js";
+import {iaCreditLedger,iaCreditWallets} from "../../../ia-commerce/schema.js";
 import {developerConsentRouter,developerConsentCallback,planTier} from "../index.js";
 import {developerConsentAttempts as attempts,developerGithubConnections as connections} from "../schema.js";
 const ids=[901820,901821,901822];
@@ -17,12 +19,14 @@ const local=globalThis.fetch;
 let server:ReturnType<express.Express["listen"]>|undefined;
 let cookie="",providerCalls=0,revocations=0,identityCalls=0,repositoryCalls=0,failRevocation=false;
 let pauseExchange:Promise<void>|null=null,exchangeEntered:(()=>void)|null=null;
+let pauseSnapshot:Promise<void>|null=null,snapshotEntered:(()=>void)|null=null;
 let pauseInstallations:Promise<void>|null=null,installationsEntered:(()=>void)|null=null;
 const origin="https://www.mkapms.site";
 function caller(uid:number,bearer:string,requestOrigin=origin,role="user"){
  return developerConsentRouter.createCaller({user:{uid,role,email:"fixture@example.invalid"},req:{headers:{authorization:"Bearer "+bearer,origin:requestOrigin}} as never,res:{cookie:(n:string,v:string)=>{cookie=n+"="+v},clearCookie:()=>{}} as never});
 }
 async function clean(){
+ await db.delete(iaCreditLedger).where(inArray(iaCreditLedger.userId,ids));await db.delete(iaCreditWallets).where(inArray(iaCreditWallets.userId,ids));await db.delete(payments).where(inArray(payments.userId,ids));
  await db.delete(attempts).where(inArray(attempts.ownerId,ids));await db.delete(connections).where(inArray(connections.ownerId,ids));
  await db.delete(subscriptions).where(inArray(subscriptions.userId,ids));await db.delete(auditLogs).where(inArray(auditLogs.actorId,ids));await db.delete(users).where(inArray(users.id,ids));
 }
@@ -41,6 +45,7 @@ async function main(){
   if(u==="https://api.github.com/user"){identityCalls++;return Response.json({id:42,login:"fixture-dev"});}
   if(u.includes("/user/installations?")){installationsEntered?.();if(pauseInstallations)await pauseInstallations;return Response.json({total_count:1,installations:[{id:52,app_id:123,repository_selection:"selected",permissions:{metadata:"read",actions:"read"},suspended_at:null}]});}
   if(u.includes("/user/installations/52/repositories?")){repositoryCalls++;return Response.json({total_count:1,repositories:[{full_name:"fixture/main",permissions:{pull:true}}]});}
+  if(u.endsWith("/repos/fixture/main")){snapshotEntered?.();if(pauseSnapshot)await pauseSnapshot;return Response.json({full_name:"fixture/main",permissions:{pull:true},default_branch:"main",secret:"fixture-secret"});}
   if(u.includes("/repos/fixture/main/actions/runs?"))return Response.json({workflow_runs:[]});
   if(u==="https://api.github.com/applications/Iv1.fixture/token"&&init?.method==="DELETE"){revocations++;return new Response(null,{status:failRevocation?503:204});}
   throw Error("Unexpected provider call (blocked).");
@@ -52,7 +57,16 @@ async function main(){
  assert.equal(planTier(["ia_dev_solo_mensuel"],"user"),"solo");
  assert.equal(planTier(["ia_dev_fake_mensuel"],"user"),null);
  await assert.rejects(()=>caller(ids[0],"session-a","https://evil.example").beginGithub());await assert.rejects(()=>noPlan.beginGithub());await assert.rejects(()=>caller(ids[2],"stale-pdg-jwt",origin,"super_admin").beginGithub());
+ await assert.rejects(()=>a.beginGithub());await assert.rejects(()=>b.beginGithub());
  assert.equal(providerCalls,0);
+ for(const [i,plan] of ["ia_dev_pro_mensuel","ia_dev_solo_mensuel"].entries()){
+  await db.insert(paymentProducts).values({code:plan,name:"Dev fixture",univers:"ia",paymentCase:"ia_abonnement",price:"39",metadata:{kind:"abonnement",audience:"developpeur"}}).onConflictDoNothing();
+  const [payment]=await db.insert(payments).values({userId:ids[i],type:"pro_subscription",amount:"39",currency:"EUR",status:"paid",stripeSessionId:"cs_test_connect_fixture_"+i,stripePaymentIntentId:"pi_test_connect_fixture_"+i}).returning();
+  await db.insert(iaCreditLedger).values({userId:ids[i],type:"abonnement",unites:"300",soldeApres:"300",paymentId:payment.id,note:`Période ${plan}`});
+  await db.insert(iaCreditWallets).values({userId:ids[i],balanceUnites:"300"});
+ }
+ await db.insert(subscriptions).values({userId:ids[1],planCode:"ia_dev_studio_mensuel",category:"ia_abonnement",status:"active",currentPeriodEnd:new Date(Date.now()+3600000),amount:"129"});
+ assert.equal((await a.status()).tier,"pro");assert.equal((await b.status()).tier,"solo","Un plan Studio non payé ne doit pas élargir le droit Solo.");
  const start=await a.beginGithub(),state=new URL(start.url).searchParams.get("state");assert(state);
  const callback=(c:string,s:string)=>local(base+"?state="+encodeURIComponent(s)+"&code=fixture-code",{headers:{Cookie:c},redirect:"manual"});
  assert.equal((await callback("bad=bad",state)).status,400);
@@ -68,9 +82,19 @@ async function main(){
  assert(!JSON.stringify(stored).includes("ghu_fixture"));assert(!JSON.stringify(await a.status()).includes("ghu_fixture"));
  assert.deepEqual(await a.repositories(),["fixture/main"]);await assert.rejects(()=>a.selectRepository({repository:"fixture/denied"}));
  await a.selectRepository({repository:"fixture/main"});assert.deepEqual((await a.workflowRuns()).runs,[]);
+ await db.update(iaCreditWallets).set({balanceUnites:"0"}).where(eq(iaCreditWallets.userId,ids[0]));
+ const creditBefore=providerCalls;await assert.rejects(()=>a.repositorySnapshot({repository:"fixture/main"}));assert.equal(providerCalls,creditBefore);
+ await db.update(iaCreditWallets).set({balanceUnites:"300"}).where(eq(iaCreditWallets.userId,ids[0]));
+ const snap=await a.repositorySnapshot({repository:"fixture/main"});assert.equal(snap.repository,"fixture/main");assert.equal(snap.branches,null);assert.equal(snap.pullRequests,null);assert(!JSON.stringify(snap).includes("fixture-secret"));
+ const noGrantBefore=providerCalls;await assert.rejects(()=>a.repositorySnapshot({repository:"fixture/other"}));await assert.rejects(()=>b.repositorySnapshot({repository:"fixture/main"}));await assert.rejects(()=>noPlan.repositorySnapshot({repository:"fixture/main"}));assert.equal(providerCalls,noGrantBefore);
+ let releaseSnapshot!:()=>void;pauseSnapshot=new Promise<void>(r=>{releaseSnapshot=r});const snapshotStarted=new Promise<void>(r=>{snapshotEntered=r});
+ const pendingSnapshot=a.repositorySnapshot({repository:"fixture/main"}),rejectedSnapshot=assert.rejects(()=>pendingSnapshot);
+ await snapshotStarted;await db.update(connections).set({selectedRepository:null}).where(eq(connections.ownerId,ids[0]));
+ releaseSnapshot();await rejectedSnapshot;pauseSnapshot=null;snapshotEntered=null;
+ await a.selectRepository({repository:"fixture/main"});
  await assert.rejects(()=>b.repositories());
  await db.update(subscriptions).set({currentPeriodEnd:new Date(Date.now()-1000)}).where(eq(subscriptions.userId,ids[0]));
- const expiredPlanBefore=providerCalls;await assert.rejects(()=>a.repositories());assert.equal(providerCalls,expiredPlanBefore);
+ const expiredPlanBefore=providerCalls;await assert.rejects(()=>a.repositories());await assert.rejects(()=>a.repositorySnapshot({repository:"fixture/main"}));assert.equal(providerCalls,expiredPlanBefore);
  await db.update(subscriptions).set({currentPeriodEnd:new Date(Date.now()+3600000)}).where(eq(subscriptions.userId,ids[0]));
  await db.update(connections).set({expiresAt:new Date(Date.now()-1000)}).where(eq(connections.ownerId,ids[0]));
  const before=providerCalls;await assert.rejects(()=>a.repositories());assert.equal(providerCalls,before);

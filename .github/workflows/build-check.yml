@@ -71,12 +71,14 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-guest-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WIDTHS=390 QA_VARIANTS=grandpublic,pro,intelligence,investor,command node scripts/test-parts-guest-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-regional-preferences-browser.mjs
           node scripts/test-assistant-public-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
           node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts
+          node --import tsx --test server/intelligences/outils/__tests__/boucle.test.ts
           node scripts/test-univers-chunk-recovery-browser.mjs
           node --import tsx server/__tests__/frontend-static.test.ts
           node scripts/test-historique-browser.mjs
@@ -109,6 +111,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_WIDTHS=390 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-startup-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-developer-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
           node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts
@@ -132,6 +135,9 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-reprise-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-partner-candidatures-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-review-sandbox-browser.mjs
+          node scripts/test-check-migrations-trigger.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-seller-shortcuts-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-alert-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
@@ -158,6 +164,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-directory-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-subscription-period-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-ia-subscription-responsive-browser.mjs
+          node --import tsx --test shared/__tests__/native-digital-commerce.test.ts server/routers/__tests__/native-digital-commerce-guard.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-native-digital-commerce-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
           node --import tsx --test shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
           node --import tsx --test client/src/lib/iaMetiers.test.ts
@@ -215,6 +223,19 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE mka_search_privacy_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/migrate.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/smart-engine/__tests__/search-privacy.integration.test.ts
+      - name: Annulation de renouvellement native — propriété réelle sur base vide isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE native_cancellation_fixture'
+          NATIVE_CANCELLATION_TEST_DB=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/native_cancellation_fixture node --import tsx server/routers/__tests__/native-cancellation-owner.integration.ts
+      - name: Revue Google Play — quatre périmètres isolés sur base jetable
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_review_sandbox'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_review_sandbox node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_review_sandbox node --import tsx server/identity-os/__tests__/review-sandbox.integration.test.ts
+      - name: Partenaires — candidatures et notification propriétaire sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_partner_candidatures'
+          TEST_PARTNER_CANDIDATURE_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_partner_candidatures node --import tsx --test server/partner-engine/__tests__/candidatures-workflow.integration.test.ts
       - name: Reprise — estimation locale et dossier propriétaire sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_reprise_workflow'
@@ -278,6 +299,16 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_developer_consent'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_developer_consent npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_developer_consent node --import tsx server/connectors/developer-consent/__tests__/consent-db.test.ts
+      - name: Catalogue IA public — projection commerciale sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_ia_catalog_privacy'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_catalog_privacy node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_catalog_privacy node --import tsx server/ia-commerce/__tests__/public-catalog.integration.test.ts
+      - name: Espace développeur IA — preuve de paiement et isolation inter-comptes
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_ia_dev_access'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access node --import tsx server/intelligences/__tests__/developer-access.integration.test.ts
       - name: Contrat événements prospection — minimisation et relance (fixture jetable)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_outreach_events'

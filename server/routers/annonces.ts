@@ -20,6 +20,7 @@ import { isBoostActive, legacyBoostPlan } from "@shared/boost.js";
 import { boostActiveSql } from "../modules/boost-active.js";
 // Smart Engine — hooks (fire-and-forget, jamais bloquants)
 import { logSearch } from "../smart-engine/services/search-analytics.js";
+import { qualifyListingSearch, hasAdditionalListingCriteria } from "../smart-engine/services/search-taxonomy.js";
 import { recordView } from "../smart-engine/services/user-memory.js";
 import { learnFromInput } from "../smart-engine/services/learning.js";
 import { checkDuplicates } from "../smart-engine/services/duplicate-detection.js";
@@ -379,14 +380,15 @@ export const annoncesRouter = router({
         if (!photoMap.has(p.annonceId!)) photoMap.set(p.annonceId!, p.url);
       }
       // Smart Engine — enregistrer la recherche (fire-and-forget)
-      logSearch({
+      const observed = qualifyListingSearch(ctx.req, input);
+      if (observed.qualified) logSearch({
         query: input.q,
         filters: { type: input.type, categorie: input.categorie, categories: input.categories, categoriesLocation: input.type === "location" ? input.categoriesLocation : undefined, categorieAnnonce: input.categorieAnnonce, famille: input.famille },
         // Un échec sous texte libre, prix, marque, ville, etc. n'est pas
         // une preuve de manque de cette catégorie à l'échelle du pays.
-        additionalCriteria: Boolean(input.pays && !/^[A-Z]{2}$/.test(input.pays)) || Object.entries(input).some(([key, value]) => value !== undefined &&
-          !["type", "q", "categorie", "categories", "categoriesLocation", "pays", "limit", "offset"].includes(key)),
-        pays: input.pays && /^[A-Z]{2}$/.test(input.pays) ? input.pays : undefined,
+        additionalCriteria: hasAdditionalListingCriteria(input) || Boolean(input.pays && !observed.market),
+        qualifiedListing: observed.qualified,
+        pays: observed.market ?? undefined,
         resultCount: count,
       }, ctx.req, "annonces_list").catch(() => {});
 

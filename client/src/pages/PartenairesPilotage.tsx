@@ -27,12 +27,15 @@ const PRIORITY_STYLE: Record<string, string> = {
 
 export default function PartenairesPilotage() {
   const [params,setParams]=useSearchParams();const {user}=useAuth();
-  const [tab, setTab] = useState<Tab>(params.get("tab")==="candidatures"?"candidatures":"opportunites");
+  const tab:Tab=params.get("tab")==="candidatures"?"candidatures":params.get("tab")==="reseau"?"reseau":"opportunites";
+  const rawRef=params.get("reference")??"";
+  const reference=/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/.test(rawRef)&&rawRef.length<=24?rawRef:undefined;
+  const [decision,setDecision]=useState<{id:number;decision:"acceptee"|"refusee"|"en_examen"}|null>(null);
   const filtreInvestisseur=params.get("profession")==="investisseur"&&isDirection(user?.role);
   const utils = trpc.useUtils();
 
   const health = trpc.partnerEngine.health.useQuery();
-  const applications=useScopedRead(isAdmin(user?.role)&&tab==="candidatures", "partner-applications:"+String(filtreInvestisseur),signal=>utils.client.partnerEngine.applications.query(filtreInvestisseur?{profession:"investisseur"}:undefined,{signal}));
+  const applications=useScopedRead(isAdmin(user?.role)&&tab==="candidatures", "partner-applications:"+String(filtreInvestisseur)+":"+String(reference),signal=>utils.client.partnerEngine.applications.query({...(filtreInvestisseur?{profession:"investisseur" as const}:{}),reference},{signal}));
   const network = trpc.partnerEngine.network.useQuery(undefined, { enabled: tab === "reseau" });
   const opportunities = trpc.partnerEngine.opportunities.useQuery(undefined, {
     enabled: tab === "opportunites",
@@ -40,7 +43,7 @@ export default function PartenairesPilotage() {
 
   const review = trpc.partnerEngine.review.useMutation({
     onSuccess: () => {
-      applications.refetch();void utils.partnerEngine.applications.invalidate();
+      setDecision(null);applications.refetch();void utils.partnerEngine.applications.invalidate();
       void utils.partnerEngine.health.invalidate();
     },
   });
@@ -82,7 +85,7 @@ export default function PartenairesPilotage() {
         ] as const).map(([key, label, Icon]) => (
           <button
             key={key}
-            onClick={() => setTab(key)}
+            onClick={() => {setDecision(null);setParams({tab:key});}}
             className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${
               tab === key ? "bg-[#0B1B33] text-white" : "bg-white border border-gray-200"
             }`}
@@ -184,6 +187,8 @@ export default function PartenairesPilotage() {
       {/* ── Candidatures (point 36) ── */}
       {tab === "candidatures" && (
         <div className="grid min-w-0 gap-3">{filtreInvestisseur&&<div className="min-w-0 rounded-xl border border-sky-200 bg-sky-50 p-3"><p className="font-bold text-sky-900">Candidatures investisseurs</p><p className="mt-1 text-sm text-slate-600">L’examen d’une candidature ne constitue pas un contrat ni une activation de droits économiques.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-lg border px-3 text-xs font-bold" onClick={()=>setParams({tab:"candidatures"})}>Toutes les candidatures</button><Link to="/comptabilite/investissement" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-sky-900 px-3 text-xs font-bold text-white">Registre investissement</Link></div></div>}{applications.isError&&<p role="alert" className="text-sm text-red-700">Candidatures indisponibles. <button type="button" onClick={applications.refetch} className="underline">Réessayer</button></p>}
+          {reference&&<div className="rounded-xl border border-sky-200 bg-sky-50 p-3 break-words"><p className="font-bold">Dossier {reference}</p><button className="underline min-h-11" type="button" onClick={()=>setParams({tab:"candidatures"})}>Toutes les candidatures</button></div>}
+          {review.isError&&<p role="alert" className="text-sm text-red-700">{review.error.message}</p>}
           {applications.isLoading && (
             <div className="flex items-center gap-2 text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" /> Chargement…
@@ -222,26 +227,32 @@ export default function PartenairesPilotage() {
                 </div>
               )}
               <p className="break-all text-xs text-gray-500 mt-1.5">
-                {a.reference} — {a.contactName ? a.contactName + " — " : ""}{a.contactEmail ?? "email non fourni"} — {a.contactPhone ?? "téléphone non fourni"}
+                {a.reference} — {new Date(a.createdAt).toLocaleString("fr-FR")} — {a.contactName ? a.contactName + " — " : ""}{a.contactEmail ?? "email non fourni"} — {a.contactPhone ?? "téléphone non fourni"}
               </p>
+              {a.status==="acceptee"&&<p className="mt-2 text-sm text-green-800">Dossier accepté. La mise en service commerciale reste distincte.</p>}
+              {decision?.id===a.id&&isDirection(user?.role)&&<div className="rounded-lg border border-amber-300 p-3 mt-3 bg-amber-50">
+                <p className="font-semibold">Confirmer : {decision.decision==="acceptee"?"accepter le dossier":decision.decision==="refusee"?"refuser le dossier":"mettre en examen"} ?</p>
+                <p className="text-sm">Cette décision est enregistrée. L’acceptation ne déclenche pas la mise en service commerciale.</p>
+                <div className="flex flex-wrap gap-2 mt-2"><button type="button" disabled={review.isPending} onClick={()=>review.mutate(decision)} className="rounded-lg bg-[#0B1B33] text-white px-3 py-2">Confirmer la décision</button><button type="button" disabled={review.isPending} onClick={()=>setDecision(null)} className="rounded-lg border px-3 py-2">Retour</button></div>
+              </div>}
               {isDirection(user?.role)&&a.status !== "acceptee" && a.status !== "refusee" && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
-                    onClick={() => review.mutate({ id: a.id, decision: "acceptee" })}
+                    onClick={() => setDecision({ id: a.id, decision: "acceptee" })}
                     disabled={review.isPending}
                     className="rounded-lg bg-green-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
                   >
                     Accepter
                   </button>
                   <button
-                    onClick={() => review.mutate({ id: a.id, decision: "refusee" })}
+                    onClick={() => setDecision({ id: a.id, decision: "refusee" })}
                     disabled={review.isPending}
                     className="rounded-lg border border-red-300 px-3 py-1.5 text-sm font-semibold text-red-700 disabled:opacity-50"
                   >
                     Refuser
                   </button>
                   <button
-                    onClick={() => review.mutate({ id: a.id, decision: "en_examen" })}
+                    onClick={() => setDecision({ id: a.id, decision: "en_examen" })}
                     disabled={review.isPending}
                     className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-700 disabled:opacity-50"
                   >

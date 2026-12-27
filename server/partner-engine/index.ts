@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 import { isDirection } from "@shared/roles.js";
-import { adminProcedure, directionProcedure, publicProcedure, router } from "../trpc.js";
+import { adminProcedure, directionProcedure, publicProcedure, protectedProcedure, router } from "../trpc.js";
 import { INVESTABLE_UNIVERSES } from "../investment/schema.js";
 import { WORLD_COUNTRIES } from "./world-countries.js";
 import {
@@ -16,6 +16,7 @@ import {
   createContract,
   detectOpportunities,
   listApplications,
+  listMyApplications,
   listOpportunities,
   partnerEngineHealth,
   partnerNetwork,
@@ -93,8 +94,12 @@ export const partnerEngineRouter = router({
     .mutation(({ ctx, input }) => applyAsPartner({ ...input, userId: ctx.user?.uid ?? null })),
 
   applications: adminProcedure
-    .input(z.object({ status: z.string().max(16).optional(),profession:z.literal("investisseur").optional() }).optional())
-    .query(({ input,ctx }) => listApplications(input?.status,isDirection(ctx.user.role),input?.profession)),
+    .input(z.object({ status: z.string().max(16).optional(),profession:z.literal("investisseur").optional(),reference:z.string().regex(/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/).max(24).optional() }).optional())
+    .query(({ input,ctx }) => listApplications(input?.status,isDirection(ctx.user.role),input?.profession,input?.reference)),
+
+  mineApplications: protectedProcedure
+    .input(z.object({reference:z.string().regex(/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/).max(24).optional()}).optional())
+    .query(({ctx,input})=>listMyApplications(ctx.user.uid,input?.reference)),
 
   review: directionProcedure
     .input(

@@ -156,7 +156,9 @@ export async function traiter(fichierId: number): Promise<FichierResume> {
 }
 
 export async function mesFichiers(ownerId: number, projetId?: number | null): Promise<FichierResume[]> {
-  const conds = projetId ? [eq(inFichiers.projetId, projetId)] : [eq(inFichiers.ownerId, ownerId)];
+  // Le projet ne constitue jamais une permission pour un autre compte.
+  if(projetId!=null && !await ouvrirProjet(projetId,ownerId))return [];
+  const conds = projetId != null ? [eq(inFichiers.projetId, projetId),eq(inFichiers.ownerId,ownerId)] : [eq(inFichiers.ownerId, ownerId)];
   const lignes = await db.select().from(inFichiers).where(and(...conds)).orderBy(desc(inFichiers.createdAt)).limit(200);
   return lignes.map(versResume);
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { CURRENCIES, currencyForCountry, formatPrice } from "@shared/currency";
 import { useAuth } from "./auth";
+import { reviewMarker } from "@shared/review-scope";
 import { trpc } from "./trpc";
 
 const CURRENCY_KEY = "mkapms_currency";
@@ -59,6 +60,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
 
   // Taux récupérés dynamiquement (router currency.rates), pivot EUR, cache serveur 1 h.
   const ratesQuery = trpc.currency.rates.useQuery(undefined, {
+    enabled: !reviewMarker(user),
     staleTime: 60 * 60 * 1000,
     refetchOnWindowFocus: false,
   });

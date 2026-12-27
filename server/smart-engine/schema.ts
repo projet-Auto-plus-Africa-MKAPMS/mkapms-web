@@ -75,6 +75,7 @@ export const smartSearchLogs = pgTable("smart_search_logs", {
 export const smartSearchMetrics = pgTable("smart_search_metrics", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   origin: varchar("origin", { length: 24 }).notNull(),
+  qualifiedSearch: boolean("qualified_search").default(false).notNull(), // preuve serveur depuis 0193
   query: varchar("query", { length: 64 }), // catégorie isolée réellement filtrée
   categories: varchar("categories", { length: 64 }).array().notNull(),
   intent: varchar("intent", { length: 12 }),

@@ -1,3 +1,4 @@
+import {assertDigitalWebPurchase} from "../lib/native-digital-commerce.js";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -452,6 +453,7 @@ export const carteGriseRouter = router({
       abonnementId: z.number().int().positive(),
     }))
     .mutation(async ({ ctx, input }) => {
+      assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const [abo] = await db
         .select()
         .from(cgAbonnements)
@@ -483,6 +485,7 @@ export const carteGriseRouter = router({
       packId: z.number().int().positive(),
     }))
     .mutation(async ({ ctx, input }) => {
+      assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const [pack] = await db
         .select()
         .from(cgPacks)

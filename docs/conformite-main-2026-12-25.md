@@ -82,3 +82,5 @@ le choix distinct, les observations publiques, les quatre consommateurs,
 la conservation des lignes anciennes et le fonctionnement des données manuelles.
 Le test navigateur existant `scripts/test-consentement-browser.mjs` vérifie
 aussi l'indépendance des deux choix sur la page Confidentialité.
+
+Depuis 0193, seule une recherche filtrée sur une page de résultat dédiée est qualifiée : le serveur vérifie la concordance d'un critère réellement exécuté avec l'URL publique, sans conserver celle-ci. Le chargement de la vitrine, les paramètres automatiques, la pagination et un marqueur seulement déclaré ne constituent pas une demande. Le marché n'est attribué que lorsqu'il a été demandé explicitement dans l'URL. Les lignes v3 antérieures restent intactes et sont comptabilisées à part, jamais transformées rétroactivement en observations qualifiées. Ce sont des requêtes filtrées mesurées, pas des personnes uniques ni une preuve de clic humain.

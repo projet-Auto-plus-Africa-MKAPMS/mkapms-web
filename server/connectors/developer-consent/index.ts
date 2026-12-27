@@ -5,11 +5,12 @@ import {z} from "zod";
 import {protectedProcedure,router,type Context} from "../../trpc.js";
 import {db} from "../../db.js";
 import {subscriptions,users} from "../../schema.js";
+import {accesDeveloppeur} from "../../intelligences/acces-developpeur.js";
 import {IA_PRODUCT_CATALOG} from "../../ia-commerce/catalog.js";
 import {chiffrer,dechiffrer,cleMaitre} from "../../intelligences/coffre.js";
 import {logAction} from "../../audit.js";
 import {developerConsentAttempts as attempts,developerGithubConnections as connections} from "./schema.js";
-import {githubConfig,authorizationUrl,randomState,sha256,exchangeGithub,githubIdentity,repositories,workflowRuns,revokeGithub,validRepository,guardedProviderFetch,verifyAppRegistration} from "./github.js";
+import {githubConfig,authorizationUrl,randomState,sha256,exchangeGithub,githubIdentity,repositories,workflowRuns,repositorySnapshot,revokeGithub,validRepository,guardedProviderFetch,verifyAppRegistration} from "./github.js";
 
 const COOKIE="__Host-mkapms-gh-link";
 const cookieOptions={httpOnly:true,secure:true,sameSite:"lax" as const,path:"/"};
@@ -39,11 +40,16 @@ async function entitlement(ownerId:number,_role:string):Promise<Tier>{
  const role=account.role;
  if(role==="super_admin")return "direction";
  const rows=await db.select({code:subscriptions.planCode}).from(subscriptions).where(and(eq(subscriptions.userId,ownerId),eq(subscriptions.category,"ia_abonnement"),eq(subscriptions.status,"active"),gt(subscriptions.currentPeriodEnd,new Date())));
- return planTier(rows.map(r=>r.code),role);
+ // Do not promote a paid Solo owner because an unrelated unpaid Studio row exists.
+ const verified:string[]=[];
+ for(const code of new Set(rows.map(r=>r.code))){
+  if(planTier([code],role)&&(await accesDeveloppeur(ownerId,code)).disponible)verified.push(code);
+ }
+ return planTier(verified,role);
 }
 async function requirePlan(ownerId:number,role:string){
  const tier=await entitlement(ownerId,role);
- if(!tier)throw new TRPCError({code:"FORBIDDEN",message:"Un forfait développeur IA actif est requis pour relier ce dépôt."});
+ if(!tier)throw new TRPCError({code:"FORBIDDEN",message:"Un forfait développeur IA payé, actif et disposant de crédits est requis pour relier ce dépôt."});
  return tier;
 }
 function configuration(){
@@ -56,10 +62,10 @@ async function stillPending(who:{ownerId:number;sessionHash:string;role:string},
  const [r]=await db.select({owner:attempts.ownerId}).from(attempts).where(and(eq(attempts.ownerId,who.ownerId),eq(attempts.sessionHash,who.sessionHash),eq(attempts.stateHash,stateHash),eq(attempts.claimed,true),gt(attempts.expiresAt,new Date()))).limit(1);
  return !!r;
 }
-async function stillConnected(who:{ownerId:number;role:string},grantId:string,ci=false){
+async function stillConnected(who:{ownerId:number;role:string},grantId:string,ci=false,selectedRepository?:string){
  const tier=await entitlement(who.ownerId,who.role);
  if(!tier||(ci&&tier==="solo"))return false;
- const [r]=await db.select({owner:connections.ownerId}).from(connections).where(and(eq(connections.ownerId,who.ownerId),eq(connections.grantId,grantId),gt(connections.expiresAt,new Date()))).limit(1);
+ const [r]=await db.select({owner:connections.ownerId}).from(connections).where(and(eq(connections.ownerId,who.ownerId),eq(connections.grantId,grantId),gt(connections.expiresAt,new Date()),selectedRepository===undefined?undefined:eq(connections.selectedRepository,selectedRepository))).limit(1);
  return !!r;
 }
 const providerAudit=(ownerId:number,action:string,extra:Record<string,unknown>={})=>logAction(ownerId,"developer_consent."+action,"developer_connector",null,{provider:"github",...extra});
@@ -147,9 +153,23 @@ export const developerConsentRouter=router({
   const [r]=await db.select().from(connections).where(eq(connections.ownerId,who.ownerId)).limit(1);
   if(!r||r.expiresAt<=new Date()||!r.selectedRepository)throw generic();
   try{
-   const runs=await workflowRuns(config,dechiffrer(key,who.ownerId,r.token),r.selectedRepository,guardedProviderFetch(()=>stillConnected(who,r.grantId,true)));
+   const runs=await workflowRuns(config,dechiffrer(key,who.ownerId,r.token),r.selectedRepository,guardedProviderFetch(()=>stillConnected(who,r.grantId,true,r.selectedRepository!)));
+   if(!await stillConnected(who,r.grantId,true,r.selectedRepository))throw generic();
    await providerAudit(who.ownerId,"runs_read");
    return {repository:r.selectedRepository,runs};
+  }catch{throw generic();}
+ }),
+ repositorySnapshot:protectedProcedure.input(z.object({repository:z.string().refine(validRepository)})).query(async ({ctx,input})=>{
+  const who=session(ctx);await requirePlan(who.ownerId,who.role);
+  const {config,key}=configuration();
+  const [r]=await db.select().from(connections).where(eq(connections.ownerId,who.ownerId)).limit(1);
+  if(!r||r.expiresAt<=new Date()||r.selectedRepository!==input.repository)throw generic();
+  try{
+   const selected=input.repository;
+   const snapshot=await repositorySnapshot(config,dechiffrer(key,who.ownerId,r.token),selected,guardedProviderFetch(()=>stillConnected(who,r.grantId,false,selected)));
+   if(!await stillConnected(who,r.grantId,false,selected))throw generic();
+   await providerAudit(who.ownerId,"repository_snapshot_read");
+   return snapshot;
   }catch{throw generic();}
  }),
  disconnectGithub:protectedProcedure.mutation(async ({ctx})=>{

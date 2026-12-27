@@ -20,15 +20,16 @@ export interface SearchLogInput {
   budgetMax?: number;
   resultCount: number;
   additionalCriteria?: boolean; // fourni uniquement par le serveur annonces
+  qualifiedListing?: boolean; // jamais exposé par le routeur déclaratif
   clickedAnnonceId?: number;
 }
 
 export async function logSearch(input: SearchLogInput, req?: Parameters<typeof canMeasureSearch>[0], origin: SearchMetricOrigin = "client_declared") {
-  if (!canMeasureSearch(req) || !Number.isSafeInteger(input.resultCount) || input.resultCount < 0 || input.resultCount > 2147483647) return null;
+  if ((origin === "annonces_list" && input.qualifiedListing !== true) || !canMeasureSearch(req) || !Number.isSafeInteger(input.resultCount) || input.resultCount < 0 || input.resultCount > 2147483647) return null;
 
   const projected = projectSearchTaxonomy(input, origin);
   const [row] = await db.insert(smartSearchMetrics).values({ ...projected,
-    resultCount: input.resultCount, hasResults: input.resultCount > 0,
+    resultCount: input.resultCount, hasResults: input.resultCount > 0, qualifiedSearch: origin === "annonces_list" && input.qualifiedListing === true,
   }).returning();
   if (origin === "annonces_list") await learnFromSearch({ categories: projected.categories }).catch(() => {});
   return { ...row, filters: metricFilters(row) };
@@ -71,5 +72,7 @@ export async function getSearchStats(days = 30) {
     .where(and(eq(smartSearchMetrics.origin, "client_declared"), gte(smartSearchMetrics.createdAt, since)));
   const [historical] = await db.select({ historicalTotal: sql<number>`count(*)::int`, historicalUniqueUsers: sql<number>`count(distinct ${smartSearchLogs.userId})::int` }).from(smartSearchLogs)
     .where(gte(smartSearchLogs.createdAt, since));
-  return { ...stats, ...declared, ...historical };
+  const [unqualified] = await db.select({ n: sql<number>`count(*)::int` }).from(smartSearchMetrics)
+    .where(and(eq(smartSearchMetrics.origin,"annonces_list"),eq(smartSearchMetrics.qualifiedSearch,false),gte(smartSearchMetrics.createdAt,since)));
+  return { ...stats, ...declared, ...historical, historicalTotal: historical.historicalTotal + unqualified.n };
 }

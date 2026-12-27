@@ -1,3 +1,5 @@
+import { tracesCompteVisibles } from "./service.js";
+import { accesDeveloppeur } from "./acces-developpeur.js";
 import { accesPublicProfessionnel } from "./acces-public-pro.js";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy.js";
 /**
@@ -285,6 +287,14 @@ function empreinte(valeur: string | undefined): string {
     .slice(0, 32);
 }
 
+/** Le portail autonome exige une possession aléatoire pour les visiteurs, pas une IP partagée. */
+function empreintePublic(userId:number|null|undefined, ip:string|undefined, portee?:"plateforme"|"standalone", guestKey?:string):string {
+  if(portee!=="standalone")return empreinte(userId?`u${userId}`:ip);
+  if(userId)return empreinte(`standalone:u${userId}`);
+  if(!guestKey)throw new TRPCError({code:"FORBIDDEN",message:"Session de discussion non disponible."});
+  return empreinte(`standalone:guest:${guestKey}`);
+}
+
 /**
  * Traduit la vérification testable de service.ts (`verifierProprieteConversation`)
  * en refus HTTP tRPC. La règle elle-même vit dans le service, pas ici.
@@ -411,10 +421,11 @@ export const intelligencesRouter = router({
    * Domaines d'assistance réellement ouverts au public. La liste sert à
    * l'écran : un domaine fermé n'y figure pas, il n'est pas proposé puis refusé.
    */
-  domainesPublics: publicProcedure.query(async () => {
+  domainesPublics: publicProcedure.input(z.object({portee:z.enum(["plateforme","standalone"])}).optional()).query(async ({input}) => {
+    const portee=input?.portee??"plateforme";
     const tous = await domaines();
     return tous
-      .filter((d) => d.actif && d.cotes.includes("public") && domainePublicAutorise(d.code))
+      .filter((d) => d.actif && d.cotes.includes(portee==="standalone"?"standalone":"public") && domainePublicAutorise(d.code,portee))
       .map((d) => ({ code: d.code, libelle: d.libelle, effet: d.effet, limite: d.limite, abonnementRequis:domainePublicPayant(d.code) }));
   }),
 
@@ -426,6 +437,8 @@ export const intelligencesRouter = router({
       z.object({
         question: z.string().min(2).max(4000),
         domaine: z.string().max(48).optional(),
+        portee: z.enum(["plateforme","standalone"]).optional(),
+        guestKey: z.string().uuid().optional(),
         sessionId: z.number().int().positive().nullable().optional(),
         langue: z.string().max(8).optional(),
         countryCode: z.string().max(8).nullable().optional(),
@@ -442,10 +455,11 @@ export const intelligencesRouter = router({
         question: input.question,
         cote: "public",
         domaine: input.domaine ?? null,
+        portee: input.portee,
         sessionId: input.sessionId ?? null,
         userId: ctx.user?.uid ?? null,
         role: ctx.user?.role ?? null,
-        visiteur: empreinte(ctx.user?.uid ? `u${ctx.user.uid}` : ctx.req.ip),
+        visiteur: empreintePublic(ctx.user?.uid,ctx.req.ip,input.portee,input.guestKey),
         langue: input.langue,
         countryCode: input.countryCode ?? null,
         images: input.images,
@@ -476,14 +490,14 @@ export const intelligencesRouter = router({
       return { ...lecture, resultats: await compterVehicules(lecture.criteres) };
     }),
 
-  signalerReponse: publicProcedure.input(responseReportInput).mutation(({input,ctx})=>signalerReponseIa(input,{userId:ctx.user?.uid??null,email:ctx.user?.email??null,visitor:empreinte(ctx.user?.uid?`u${ctx.user.uid}`:ctx.req.ip)})),
+  signalerReponse: publicProcedure.input(responseReportInput).mutation(({input,ctx})=>signalerReponseIa(input,{userId:ctx.user?.uid??null,email:ctx.user?.email??null,visitor:empreintePublic(ctx.user?.uid,ctx.req.ip,input.portee,input.guestKey)})),
   lireSignalementReponse: directionProcedure.input(z.object({ticketId:z.number().int().positive()})).mutation(({input,ctx})=>lireSignalementIa(input.ticketId,ctx.user.uid)),
 
   /** Historique d'une conversation publique (par identifiant de session). */
   filPublic: publicProcedure
-    .input(z.object({ sessionId: z.number().int().positive() }))
+    .input(z.object({ sessionId: z.number().int().positive(),portee:z.enum(["plateforme","standalone"]).optional(),guestKey:z.string().uuid().optional() }))
     .query(async ({ input, ctx }) => {
-      const visiteur = empreinte(ctx.user?.uid ? `u${ctx.user.uid}` : ctx.req.ip);
+      const visiteur = empreintePublic(ctx.user?.uid,ctx.req.ip,input.portee,input.guestKey);
       const acces = await verifierProprieteConversationPublique(input.sessionId, visiteur);
       if (!acces.ok) {
         throw new TRPCError({
@@ -711,10 +725,12 @@ export const intelligencesRouter = router({
    * par l'appelant). Question libre, contexte interne réel seulement pour
    * le rôle direction.
    */
+  accesTravail: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()})).query(async ({ctx,input})=>{if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN", message:"Session différente."});return {...await accesDeveloppeur(ctx.user.uid),coffreAutorise:ctx.user.role==="super_admin"||ctx.user.coffreAcces===true};}),
   demander: protectedProcedure
     .input(
       z.object({
         question: z.string().min(2).max(8000),
+        mode: z.enum(["chat","travail"]).optional(),
         langue: z.string().max(8).optional(),
         domaine: z.string().max(48).optional(),
         sessionId: z.number().int().positive().nullable().optional(),
@@ -734,7 +750,7 @@ export const intelligencesRouter = router({
     .mutation(async ({ input, ctx }) => {
       const userId = ctx.user?.uid ?? 0;
       if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
-      const suiviId = input.suiviId;
+      const suiviId = ctx.user.role === "super_admin" ? input.suiviId : undefined;
       if (suiviId) ouvrirSuivi(suiviId, userId);
       try {
       return await demander({
@@ -749,7 +765,8 @@ export const intelligencesRouter = router({
         images: input.images,
         fichierIds: input.fichierIds,
         effort: input.effort,
-        modele: input.modele,
+        modele: ctx.user.role === "super_admin" ? input.modele : undefined,
+        mode: input.mode,
         onOutil: suiviId ? (a) => publierEtape(suiviId, etapeOutil(a)) : undefined,
       });
       } finally {
@@ -786,7 +803,9 @@ export const intelligencesRouter = router({
       return lignes.map((m) => ({
         ...m,
         motif: m.motifPublic,
-        contexte: (m.contexte ?? []).filter((l) => l.startsWith("Outil appelé :")),
+        fournisseur: null,
+        modele: null,
+        contexte: tracesCompteVisibles(m.contexte ?? []),
       }));
     }),
 
@@ -1404,16 +1423,19 @@ export const intelligencesRouter = router({
         countryCode: z.string().max(8).nullable().optional(),
       }),
     )
-    .query(({ input, ctx }) =>
-      resoudreContexte({
+    .query(async ({ input, ctx }) => {
+      if(input.sessionId) await exigerProprieteConversation(input.sessionId,ctx.user.uid,ctx.user.role);
+      const contexte=await resoudreContexte({
         userId: ctx.user?.uid ?? null,
         role: ctx.user?.role ?? null,
         application: input.application ?? null,
         route: input.route ?? null,
         sessionId: input.sessionId ?? null,
         countryCode: input.countryCode ?? null,
-      }),
-    ),
+      });
+      if(ctx.user.role==="super_admin")return contexte;
+      return {...contexte,univers:{resolu:null,motif:"Contexte personnel."},projetActif:null,memoireProjetActif:[],moteursDisponibles:[],outilsDisponibles:[]};
+    }),
 
   // ------------------------------------------------------- Gouvernance (règles permanentes, clôture LOT IA02B)
   //

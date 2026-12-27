@@ -45,7 +45,11 @@ for (const entree of journal.entries) {
   if (!existsSync(chemin)) continue;
   const sql = readFileSync(chemin, "utf8")
     .replace(/--[^\n]*/g, "")
-    .replace(/DO \$\$[\s\S]*?\$\$;?/gi, "");
+    .replace(/DO \$\$[\s\S]*?\$\$;?/gi, "")
+    // CREATE TRIGGER ... BEFORE UPDATE [OF colonnes] ON table is DDL, not
+    // UPDATE on a table literally named "of" or "on". Preserve the target
+    // table as a checked reference, without skipping any actual DML.
+    .replace(/(CREATE(?:\s+OR\s+REPLACE)?\s+TRIGGER\s+"?[a-z_0-9]+"?\s+(?:BEFORE|AFTER|INSTEAD\s+OF)\s+UPDATE(?:\s+OF\s+[a-z_0-9",\s]+?)?\s+ON)\s+("?[a-z_0-9]+"?)/gi, "ALTER TABLE $2");
   const nouvelles = [...sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+"?([a-z_0-9]+)"?/gi)].map((m) => m[1].toLowerCase());
   const references = [
     ...sql.matchAll(

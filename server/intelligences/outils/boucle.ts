@@ -71,6 +71,8 @@ export interface EntreeBoucle {
   outilsProposes: string[];
   /** Voir DemandeCapacite.conversationOuverte (routeur.ts). */
   conversationOuverte?: boolean;
+  /** Contrôle serveur propagé pour le généraliste public, jamais un argument de modèle. */
+  executionOrdinaireSeulement?: true;
   confidentialite?: Confidentiality;
   countryCode?: string | null;
   maxTokens?: number;
@@ -112,6 +114,7 @@ export async function executerAvecOutils(
   const actifs = new Set(
     listerActifs({ inclureTests: input.moteur === "test" }).map((o) => o.toolId),
   );
+  const proposes = new Set(input.outilsProposes.filter(id=>actifs.has(id)));
   const outils = input.outilsProposes
     .filter((id) => actifs.has(id))
     .map((id) => trouver(id))
@@ -139,6 +142,7 @@ export async function executerAvecOutils(
       moteur: input.moteur,
       role: input.role,
       conversationOuverte: input.conversationOuverte,
+      executionOrdinaireSeulement: input.executionOrdinaireSeulement,
       systeme: input.systeme,
       message: input.message,
       images: input.images,
@@ -214,18 +218,19 @@ export async function executerAvecOutils(
       // jamais le vrai toolId directement.
       const outil = trouverParNomFournisseur(appel.nom);
 
-      if (!outil) {
-        const motif = `Outil inconnu : « ${appel.nom} ».`;
-        trace.push({ toolId: appel.nom, verdictPolitique: "refuse", statutExecution: null, motif, dureeMs: Date.now() - debut });
-        signaler(trace.length - 1, { toolId: appel.nom, verdictPolitique: "refuse", statutExecution: null, motif });
+      if (!outil || !proposes.has(outil.toolId)) {
+        const motif = outil ? "Outil non proposé dans cette conversation." : `Outil inconnu : « ${appel.nom} ».`;
+        const toolId=outil?.toolId??appel.nom;
+        trace.push({ toolId, verdictPolitique: "refuse", statutExecution: null, motif, dureeMs: Date.now() - debut });
+        signaler(trace.length - 1, { toolId, verdictPolitique: "refuse", statutExecution: null, motif });
         await journaliserImpl({
-          toolId: appel.nom,
+          toolId,
           moteur: input.moteur,
           role: input.role,
           verdictPolitique: "refuse",
           statutExecution: null,
           motif,
-          arguments: appel.arguments,
+          arguments: outil ? "{}" : appel.arguments,
           resultat: null,
           dureeMs: Date.now() - debut,
           auditCategory: null,

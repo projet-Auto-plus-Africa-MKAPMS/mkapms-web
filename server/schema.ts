@@ -21,6 +21,7 @@ import {
   uuid,
   varchar,
   uniqueIndex,
+  check,
 } from "drizzle-orm/pg-core";
 
 // ===== ENUMS =====
@@ -1323,7 +1324,9 @@ export const users = pgTable("users", {
    * requête admin.* exécutée pour ce compte.
    */
   isReviewDemoAccount: boolean("is_review_demo_account").notNull().default(false),
-});
+  /** Immutable dedicated review scope; null means ordinary account (legacy COMMAND flag still isolated). */
+  reviewScope: varchar("review_scope", { length: 16 }),
+}, t=>({ reviewScopeLeastPrivilege:check("review_scope_least_privilege",sql`${t.reviewScope} IS NULL OR (${t.reviewScope} IN ('pro','intelligence','investor','command') AND ${t.role} = 'user' AND ${t.accountType} = 'particulier' AND ${t.coffreAcces} = false AND (NOT ${t.isReviewDemoAccount} OR ${t.reviewScope} = 'command'))`) }));
 
 export const vehicleAvailabilitySubscriptions = pgTable("vehicle_availability_subscriptions", {
   id: bigserial("id", { mode: "number" }).primaryKey(),

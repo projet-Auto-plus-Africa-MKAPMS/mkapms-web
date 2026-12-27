@@ -6,7 +6,7 @@ import { pool } from "../db.js";
 import { z } from "zod";
 import { AI_REPORT_REASONS, AI_REPORT_LABELS } from "@shared/ai-response-report.js";
 
-export const responseReportInput=z.object({sessionId:z.number().int().positive().max(2147483647),responseId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),reportRef:z.string().uuid().optional(),reason:z.enum(AI_REPORT_REASONS)}).strict().refine(v=>v.responseId!==undefined||v.reportRef!==undefined,"Réponse à signaler manquante.");
+export const responseReportInput=z.object({sessionId:z.number().int().positive().max(2147483647),responseId:z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),reportRef:z.string().uuid().optional(),portee:z.enum(["plateforme","standalone"]).optional(),guestKey:z.string().uuid().optional(),reason:z.enum(AI_REPORT_REASONS)}).strict().refine(v=>v.responseId!==undefined||v.reportRef!==undefined,"Réponse à signaler manquante.");
 export type ResponseReportInput=z.infer<typeof responseReportInput>;
 type Actor={userId:number|null;email:string|null;visitor:string};
 export interface ReportQuery { query<T extends Record<string,unknown>>(sql:string,params?:unknown[]):Promise<{rows:T[]}> }

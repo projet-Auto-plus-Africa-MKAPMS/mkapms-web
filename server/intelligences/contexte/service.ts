@@ -163,13 +163,15 @@ export async function resoudreContexte(entree: EntreeContexte): Promise<Contexte
   ).filter((m) => canAccessModule(utilisateur.role ?? undefined, m));
 
   let projetActif: Projet | null = null;
+  let sessionAutorisee: number | null = null;
   if (entree.sessionId) {
     const [session] = await db
-      .select({ projetActifId: inSessions.projetActifId })
+      .select({ projetActifId: inSessions.projetActifId, userId:inSessions.userId })
       .from(inSessions)
       .where(eq(inSessions.id, entree.sessionId))
       .limit(1);
-    if (session?.projetActifId && utilisateur.id) {
+    if(session && utilisateur.id && (session.userId===utilisateur.id || (utilisateur.role==="super_admin" && session.userId===null))) sessionAutorisee=entree.sessionId;
+    if (sessionAutorisee && session?.projetActifId && utilisateur.id) {
       projetActif = await ouvrirProjetChantier(session.projetActifId, utilisateur.id);
     }
   }
@@ -183,7 +185,7 @@ export async function resoudreContexte(entree: EntreeContexte): Promise<Contexte
 
   const memoireUtilisateur = utilisateur.id ? await memoireUtilisateurInjectable(utilisateur.id) : [];
   const memoireProjetActif = projetActif && utilisateur.id ? await memoireProjetInjectable(projetActif.id, utilisateur.id) : [];
-  const conversationResume = resumeInjectable(entree.sessionId ? await resumeActif(entree.sessionId) : null);
+  const conversationResume = resumeInjectable(sessionAutorisee ? await resumeActif(sessionAutorisee) : null);
 
   return {
     utilisateur,
@@ -193,7 +195,7 @@ export async function resoudreContexte(entree: EntreeContexte): Promise<Contexte
     univers,
     permissionsModules,
     projetActif,
-    historiquePertinent: await historiquePertinent(entree.sessionId),
+    historiquePertinent: await historiquePertinent(sessionAutorisee),
     moteursDisponibles,
     outilsDisponibles,
     memoireUtilisateur,

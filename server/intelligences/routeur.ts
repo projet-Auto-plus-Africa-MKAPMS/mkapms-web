@@ -61,6 +61,8 @@ export interface DemandeCapacite {
   promptTranscription?: string;
   /** Server-only service boundary; never accepted from public capability inputs. */
   isolation?: "SHOP";
+  /** Frontière serveur du généraliste public : pas de candidat, comparaison ou fournisseur imposé. */
+  executionOrdinaireSeulement?: true;
   capacite: CodeCapacite;
   /** Moteur MKA appelant : tracé, et refusé s'il ne se nomme pas. */
   moteur: string;
@@ -230,6 +232,10 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
     );
   }
 
+  if (demande.executionOrdinaireSeulement && etat?.fournisseurImpose) {
+    return refus(demande, "Exécution publique limitée au routage ordinaire.", s.repliInterne, MOTIF_PUBLIC_INDISPONIBLE);
+  }
+
   const constate = (await registre()).find((c) => c.code === demande.capacite);
   if (!constate || constate.etat !== "disponible") {
     return refus(
@@ -249,11 +255,12 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
   }
 
   const media = demande.capacite === "image" || demande.capacite === "voix" || demande.capacite === "transcription" ? demande.capacite : undefined;
-  const shadow = media || demande.isolation === "SHOP" ? null : await configuration(demande.capacite);
+  const shadow = media || demande.isolation === "SHOP" || demande.executionOrdinaireSeulement ? null : await configuration(demande.capacite);
   const parCandidat = candidatSert(shadow);
 
   const commun = {
     isolation: demande.isolation,
+    executionOrdinaireSeulement: demande.executionOrdinaireSeulement,
     media,
     audio: demande.audio,
     promptTranscription: demande.promptTranscription,
