@@ -7,7 +7,7 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
 const source=readFileSync(new URL("../client/src/pages/Admin.tsx",import.meta.url),"utf8");
 const mapping=[...source.slice(source.indexOf("const SECTION_TABS"),source.indexOf("const RECENT_SECTION_IDS")).matchAll(/'([^']+)': '(backoffice|superadmin|direction)'/g)].map(([,id,tab])=>({id,tab}));
-assert.equal(mapping.length,70);assert.equal(new Set(mapping.map(x=>x.id)).size,70);
+assert.equal(mapping.length,73);assert.equal(new Set(mapping.map(x=>x.id)).size,73);
 const stats={users:999,annonces:8,garages:3,subscriptions:2,payments:777,devis:5};
 const finance={caJour:1234.56,caSemaine:2000,caMois:3000,caAnnee:4000,commissionsMois:20,remboursementsMois:6,abonnementsActifs:2,nouveauxComptes:4,nouveauxParticuliers:3,nouveauxPros:1,vehiculesVendus:2,reservations:4,paiementsEnAttente:1,paiementsEchoues:0,litigesOuverts:0,kycEnAttente:1,annoncesEnAttente:1};
 const kpis={vente:{vendus:2,total:8,tauxConversion:25,panierMoyen:1200},garage:{devisCrees:5,devisAcceptes:1,tauxAcceptation:20},location:{reservations:3},pieces:{commandes:0,boutiques:0,produits:0},livraison:{missions:2},afrique:{importations:0,paysActifs:[]}};
@@ -37,6 +37,7 @@ async function setup(viewport,role){
    else if(p==="admin.dashboard")json=finance;
    else if(p==="admin.annoncesAll")json={items:[],total:0};
    else if(p==="admin.kpis")json=kpis;
+   else if(p==="admin.kpiRegister")json={total:0,rows:[]};
    else if(p==="platform.status")json={maintenance:false};
    else if(p==="platform.monitoring")json={criticalOpen:0,events:[]};
    else if(p==="investor.overview")json={annonces:8,utilisateurs:12,revenuTotal:0,valorisationIndicative:0,croissance:[]};

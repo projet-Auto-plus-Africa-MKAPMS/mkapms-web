@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {chromium} from "playwright";
+const {chromium}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5280";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
@@ -22,6 +22,7 @@ try{
    else if(n==="currency.rates")json={rates:{EUR:1},live:false};
    else if(n==="admin.paymentsStats")json={byCurrency:[{currency:"EUR",paidAmount:"77",pendingAmount:"0",paidCreatedToday:"77",paidCreatedMonth:"77"},{currency:"GNF",paidAmount:"0",pendingAmount:"1000",paidCreatedToday:"0",paidCreatedMonth:"0"}],statusCounts:{total:4,pending:1,paid:1,failed:1,cancelled:1,refunded:0},asOf:"2026-12-25T02:04:00Z"};
    else if(n==="admin.paymentsList")json=rows.filter(p=>(!input?.status||input.status===p.status)&&(!input?.currency||input.currency===p.currency)&&(!input?.search||p.clientName.toLowerCase().includes(input.search.toLowerCase())||("PAY-"+p.id).toLowerCase()===input.search.toLowerCase()));
+   else if(n==="admin.paymentsFilterCount")json=rows.filter(p=>(!input?.status||input.status===p.status)&&(!input?.currency||input.currency===p.currency)&&(!input?.search||p.clientName.toLowerCase().includes(input.search.toLowerCase())||("PAY-"+p.id).toLowerCase()===input.search.toLowerCase() )).length;
    else if(n==="admin.paymentDetail"){const payment=rows.find(p=>p.id===input.paymentId);json={payment,reconciliationAvailable:true,linkedEcritureExists:payment.id===44,reconciliation:payment.id===44?{id:7,paymentId:44,status:"rapproche",amount:"77",currency:"EUR",ecritureId:88,createdAt:"2026-12-25T02:04:00Z",detail:"Fixture contrôle"}:null};}
    else if(n==="paymentEngine.audit")json={totals:{transactions:4},countryRulesCount:null,checkoutKinds:["garage_prestation"],methods:["card"],gaps:["Registre pays indisponible"],cases:[{key:"garage",label:"Garage",observed:2,checkoutDeclared:true}],webhooks:[{event:"checkout.session.completed",label:"Paiement réussi",handled:true}],generatedAt:"2026-12-25T02:04:00Z"};
    else if(n==="paymentEngine.chainAudit")json={links:[{step:"confirmation",label:"Statuts locaux de paiement",state:"partiel",evidence:"Ni statut ni référence seuls ne prouvent un encaissement bancaire."}],incidents:[],generatedAt:"2026-12-25T02:04:00Z"};
@@ -65,6 +66,6 @@ try{
  assert(!calls.some(c=>c.n==="admin.relancerPaiement"||c.n==="paymentEngine.seedProducts"));
  role="employee";const before=calls.length;await page.goto(base+"/superadmin/admin-paiements");
  await page.getByText(/Accès Direction requis|Accès refusé/).first().waitFor({timeout:30000});
- assert(!calls.slice(before).some(c=>c.n==="admin.paymentsList"||c.n==="admin.paymentDetail"||c.n==="admin.paymentsStats"||c.n==="paymentEngine.audit"||c.n==="paymentEngine.productsAll"));
+ assert(!calls.slice(before).some(c=>c.n==="admin.paymentsList"||c.n==="admin.paymentsFilterCount"||c.n==="admin.paymentDetail"||c.n==="admin.paymentsStats"||c.n==="paymentEngine.audit"||c.n==="paymentEngine.productsAll"));
  console.log("PASS actual 320px AdminPaiements: statuses pending/cancelled, reference search, exact reconciliation, audit/registry, preserved confirmations without mutations, unauthorized role no data.");
 }finally{await browser.close();}

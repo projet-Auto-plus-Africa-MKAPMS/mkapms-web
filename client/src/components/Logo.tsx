@@ -32,12 +32,12 @@ const WORDMARK_SRC = "/brand/wordmark.png";
 /** Slogan officiel « PROTÉGER · RELIER · SERVIR LE MONDE ENTIER » (image charte). */
 const SLOGAN_SRC = "/brand/slogan.png";
 /**
- * Liseré de lisibilité appliqué aux images de marque sur fond clair. Il ne
- * change aucune couleur : il ajoute un contour bleu nuit très fin autour des
- * glyphes clairs, sinon illisibles sur blanc.
+ * Liseré de lisibilité à rayon de flou zéro. Les reflets officiels restent
+ * visibles sur fond clair sans le halo doux des anciennes ombres cumulées.
+ * Les PNG maîtres, proportions et dimensions d'affichage restent intacts.
  */
 const WORDMARK_EDGE =
-  "drop-shadow(0 0 0.6px rgba(10, 40, 90, 0.85)) drop-shadow(0 0 1.2px rgba(10, 40, 90, 0.45))";
+  "drop-shadow(0 0.35px 0 rgba(10, 40, 90, 0.65))";
 export interface LogoProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "alt"> {
   variant?: LogoVariant;
   /** Hauteur du blason en pixels (le ratio est conservé). */
@@ -78,11 +78,8 @@ export function Logo({
             display: "block",
             overflow: "visible",
             marginTop: -10,
-            // Le « S » et le « P » bleus, ainsi que la ligne lumineuse, sont
-            // rendus avec des reflets quasi blancs : sur les fonds clairs
-            // (header, factures) ils disparaissaient. Ce liseré détache les
-            // glyphes sans altérer une seule couleur de la charte, et reste
-            // sans effet visible sur les fonds sombres.
+            // Trait fin non flouté : maintien du contraste des reflets clairs
+            // sans lisser la typographie officielle ni redimensionner son dessin.
             filter: WORDMARK_EDGE,
           }}
           className="select-none"

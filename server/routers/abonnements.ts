@@ -194,7 +194,7 @@ export const abonnementsRouter = router({
   // toucher le vrai abonnement Stripe — la gestion (annulation, changement
   // de plan) reste au client via openPortal, jamais imitée côté admin.
   adminList: directionProcedure
-    .input(z.object({ status: z.enum(["pending", "active", "cancelled", "past_due", "expired"]).optional() }).default({}))
+    .input(z.object({status:z.enum(["pending","active","cancelled","past_due","expired"]).optional(),limit:z.number().int().min(1).max(200).default(200),offset:z.number().int().min(0).max(1000000).default(0)}).default({}))
     .query(async ({ input }) => {
       const conds = input.status ? [eq(subscriptions.status, input.status)] : [];
       return db
@@ -218,10 +218,11 @@ export const abonnementsRouter = router({
         .from(subscriptions)
         .leftJoin(users, eq(users.id, subscriptions.userId))
         .where(conds.length ? and(...conds) : undefined)
-        .orderBy(desc(subscriptions.createdAt))
-        .limit(200);
+        .orderBy(desc(subscriptions.createdAt),desc(subscriptions.id))
+        .limit(input.limit).offset(input.offset);
     }),
 
+  adminCount:directionProcedure.input(z.object({status:z.enum(["pending","active","cancelled","past_due","expired"]).optional()}).default({})).query(async({input})=>{const [r]=await db.select({n:sql<number>`count(*)::int`}).from(subscriptions).where(input.status?eq(subscriptions.status,input.status):undefined);return r?.n??0;}),
   adminStats: directionProcedure.query(async () => {
     const debutMois = new Date();
     debutMois.setDate(1);

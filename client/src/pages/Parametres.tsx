@@ -1,3 +1,4 @@
+import {accountLogoutDestination,dedicatedAuthVariant} from "../lib/appVariant";
 import {useOwnerResource} from "../lib/useOwnerResource";
 import { RegionalPreferences } from "../components/RegionalPreferences";
 import { useEffect, useState } from "react";
@@ -968,7 +969,7 @@ function ParametresContent() {
             sublabel="Fermer la session sur cet appareil"
             iconBg="bg-slate-100"
             iconColor="text-slate-500"
-            onClick={() => { logout(); navigate("/"); }}
+            onClick={() => { logout(); navigate(accountLogoutDestination(),dedicatedAuthVariant()?{replace:true}:undefined); }}
           />
         </SettingsCard>
 

@@ -1,3 +1,4 @@
+import NativeAppLogout from "../../../components/NativeAppLogout";
 import {DeveloperConsent} from "./DeveloperConsent";
 import { FonctionsControle } from "./FonctionsControle";
 import { DeploiementApprobateurs } from "./DeploiementApprobateurs";
@@ -97,6 +98,7 @@ export function Parametres({ onChooseModule, niveauComplet = true }: { onChooseM
           )}</div>
         </div>)}
       </section>
+      <NativeAppLogout variant="intelligence" className="text-slate-800"/>
       <DeveloperConsent />
       {niveauComplet ? (<>
       <div id="alhud-voice-settings" className="scroll-mt-4"><VoiceSettingsPanel title="Voix AL-HUDHUD·M" /></div>

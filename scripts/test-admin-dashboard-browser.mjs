@@ -21,6 +21,7 @@ async function setup(viewport,role){
    else if(p==="resilience.acces")json={open:true};
    else if(p==="admin.stats")json=role==="employee"?{...stats,subscriptions:null,payments:null}:stats;
    else if(p==="admin.dashboard")json=finance;
+   else if(p==="admin.kpiRegister")json={total:1,rows:[{id:19,label:"Dossier fixture",status:"ouvert",country:"FR",date:"2026-12-27T09:00:00Z"}]};
    else if(p==="admin.annoncesAll")json={items:[],total:0};
    else if(p==="admin.kpis")json=kpis;
    else if(p==="platform.status")json={maintenance:false};
@@ -41,7 +42,7 @@ try{
   await page.getByRole("heading",{name:"Back-office",exact:true}).waitFor({timeout:30000});
   await page.locator(".admin-metric").first().getByText("12",{exact:true}).waitFor();
   assert.equal(await page.locator(".admin-metric-grid").first().locator(".admin-metric").count(),6);
-  assert.equal(await page.locator(".admin-metric").filter({hasText:"Annonces"}).first().getAttribute("href"),"/admin#gestion-annonces");
+  assert.equal(await page.locator(".admin-metric").filter({hasText:"Annonces"}).first().getAttribute("href"),"/admin?annonces=toutes#gestion-annonces");
   await page.locator(".admin-metric").filter({hasText:"Annonces"}).first().click();await page.waitForURL(/#gestion-annonces/);
   await page.locator("#gestion-annonces").waitFor();await overflow(page);
   await page.getByRole("button",{name:"Super Admin",exact:true}).click();
@@ -55,7 +56,8 @@ try{
   await page.locator(".admin-metric-grid-finance .admin-metric").filter({hasText:"Paiements EUR du jour"}).getByText(/1\s?234,56/).waitFor();
   await overflow(page);
   await page.locator(".admin-metric").filter({hasText:"Demandes de devis"}).first().click();
-  await page.waitForURL(/#admin-devis-kpi/);assert(await page.locator("#admin-devis-kpi").count());
+  await page.waitForURL(/#admin-registre-devis/);await page.locator("#admin-registre-devis").getByText("Dossier fixture · #19").waitFor();
+  await page.goto(base+"/admin#admin-devis-kpi");await page.locator("#admin-devis-kpi").waitFor();
   await page.goto(base+"/superadmin",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Super Admin",exact:true}).waitFor();
   assert.equal(await page.locator(".admin-metric-grid .admin-metric").count(),6);

@@ -91,6 +91,11 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-premium-services-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-kpi-drilldown-browser.mjs
+          node --import tsx --test scripts/test-native-auth-variants.ts
+          node scripts/test-native-ia-dictation-lifecycle.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-auth-variants-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-ia-guest-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-section-menu-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-touch-width-browser.mjs
@@ -280,6 +285,11 @@ jobs:
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_badges_mine node --import tsx server/routers/__tests__/badges-mine.test.ts
       - name: Candidatures investisseurs — autorisations et projection sur base jetable
         run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_admin_kpi_drilldown'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_kpi_drilldown npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_kpi_drilldown node --import tsx server/routers/__tests__/admin-kpi-drilldown.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE native_owner_memory_fixture'
+          NATIVE_OWNER_MEMORY_TEST_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/native_owner_memory_fixture node --import tsx --test server/intelligences/__tests__/native-polish-owner-memory.integration.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_investor_candidatures'
           TEST_INVESTOR_CANDIDATURE_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_investor_candidatures node --import tsx --test server/investment/__tests__/candidatures-access.integration.test.ts
       - name: Achat invité pièces — stock, paiement simulé et appropriation sur base isolée

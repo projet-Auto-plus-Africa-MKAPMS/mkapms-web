@@ -182,7 +182,7 @@ export const disputesRouter = router({
 
   // --- Back-office ---
   listAll: adminProcedure
-    .input(z.object({ status: z.string().optional() }).optional())
+    .input(z.object({ status: z.string().optional(),openOnly:z.boolean().optional() }).optional())
     .query(async ({ input }) => {
       const rows = await db
         .select({
@@ -201,6 +201,7 @@ export const disputesRouter = router({
         })
         .from(disputes)
         .leftJoin(users, eq(users.id, disputes.openedBy))
+        .where(input?.openOnly?sql`${disputes.status} IN ('ouvert','en_analyse')`:undefined)
         .orderBy(desc(disputes.createdAt));
       if (input?.status) return rows.filter((r) => r.status === input.status);
       return rows;

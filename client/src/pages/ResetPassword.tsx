@@ -5,6 +5,8 @@ import { Logo } from "../components/Logo";
 import { trpc } from "../lib/trpc";
 import { getToken, useAuth } from "../lib/auth";
 import "./connexion.css";
+import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
+import {dedicatedAuthVariant} from "../lib/appVariant";
 
 function recoveryToken() {
   const url = new URL(window.location.href);
@@ -50,9 +52,10 @@ export default function ResetPassword(){
       } else setError("La modification n'a pas été confirmée. Réessayez ou demandez un nouveau lien.");
     }finally{pending.current=false;if(mounted.current)setBusy(false);}
   }
-  return <div className="mka-auth-page">
+  const variant=dedicatedAuthVariant();
+  return <div className="mka-auth-page" data-native-auth={variant??undefined}>
     <div className="mka-auth-container">
-      <header className="mka-auth-brand"><Logo variant={user&&sessionToken?"closed":"open"} size={32} withWordmark/><h1>Réinitialiser mon mot de passe</h1><p>Sécurité de votre compte MKA.P-MS.</p></header>
+      {variant?<DedicatedAuthBrand member={!!user&&!!sessionToken} title="Réinitialiser mon mot de passe"/>:<header className="mka-auth-brand"><Logo variant={user&&sessionToken?"closed":"open"} size={32} withWordmark/><h1>Réinitialiser mon mot de passe</h1><p>Sécurité de votre compte MKA.P-MS.</p></header>}
       <section className="mka-auth-card" aria-label="Récupération du compte">
         {status==="form"?<form className="space-y-4" onSubmit={e=>{e.preventDefault();void submit();}}>
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-700"><LockKeyhole size={18}/> Choisissez un nouveau mot de passe unique.</p>

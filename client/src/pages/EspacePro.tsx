@@ -1,3 +1,4 @@
+import NativeAppLogout from "../components/NativeAppLogout";
 import NativeSessionStatus from "../components/NativeSessionStatus";
 import { useState } from "react";
 import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
@@ -55,6 +56,7 @@ function ChoixActivite({ onSelect }: { onSelect: (a: Activity) => void }) {
   return (
     <div className="mx-auto max-w-4xl px-6 py-16">
       <h1 className="mb-2 text-center text-3xl font-extrabold text-[#111]">Espace Professionnel</h1>
+      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/>
       <p className="mb-10 text-center text-[#6B7280]">Choisissez votre activité pour accéder aux outils adaptés à votre métier.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ACTIVITIES.map((a) => (
@@ -379,6 +381,7 @@ export default function EspacePro() {
         </button>
       </div>
 
+      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/>
       {/* Tabs */}
       <div className="mb-6 flex gap-1 rounded-lg bg-[#F3F4F6] p-1">
         {(["dashboard", "documents"] as const).map((t) => (

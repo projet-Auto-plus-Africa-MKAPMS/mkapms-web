@@ -1,3 +1,4 @@
+import NativeAppLogout from "../../components/NativeAppLogout";
 /**
  * MKA.P-MS Investisseur — application dédiée (5e variante mobile,
  * com.mkapms.investor, chemin /investissement).
@@ -68,7 +69,7 @@ function InvestorSession(){
       <div className="bg-[#111] px-4 pt-6 pb-5">
         <h1 className="text-xl font-black text-white">MKA.P-MS Investisseur</h1>
         <p className="mt-1 text-sm text-white/70">Droit économique temporaire — univers, pays, durée, contrat.</p>
-        <Link to="/investisseurs/espace-investisseurs#univers-investisseurs" className="mt-3 inline-flex rounded-lg border border-white/30 px-3 py-2 text-sm font-bold text-white">Explorer les univers</Link>
+        <NativeAppLogout variant="investor" className="mr-2 mt-3 border-white/30 text-white"/><Link to="/investisseurs/espace-investisseurs#univers-investisseurs" className="mt-3 inline-flex rounded-lg border border-white/30 px-3 py-2 text-sm font-bold text-white">Explorer les univers</Link>
       </div>
 
       <div role="group" aria-label="Services investisseur" className="flex max-w-full gap-1 overflow-x-auto border-b border-[#E5E7EB] bg-white px-2 py-2">
