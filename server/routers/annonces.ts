@@ -215,7 +215,7 @@ export const annoncesRouter = router({
         offset: z.number().min(0).default(0),
       }),
     )
-    .query(async ({ input }) => {
+    .query(async ({ input, ctx }) => {
       const conds = [eq(annonces.status, "publiee")];
       if (input.type) conds.push(eq(annonces.type, input.type));
       if (input.categorie) conds.push(eq(annonces.categorie, input.categorie));
@@ -381,10 +381,10 @@ export const annoncesRouter = router({
       // Smart Engine — enregistrer la recherche (fire-and-forget)
       logSearch({
         query: input.q,
-        filters: { type: input.type, categorie: input.categorie, categorieAnnonce: input.categorieAnnonce, ville: input.ville },
-        ville: input.ville,
+        filters: { type: input.type, categorie: input.categorie, categories: input.categories ?? input.categoriesLocation, categorieAnnonce: input.categorieAnnonce, famille: input.famille },
+        pays: input.pays,
         resultCount: count,
-      }).catch(() => {});
+      }, ctx.req, "annonces_list").catch(() => {});
 
       return {
         total: count,

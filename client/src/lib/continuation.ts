@@ -36,10 +36,17 @@ export function takeGoogleResume(storage = session(), now = Date.now()) {
   if (!current(saved, now, GOOGLE_TTL) || typeof saved?.target !== "string") return undefined;
   return resumeService(saved.target);
 }
-/** Dedicated native applications keep their start route, allowing a safe subsection of that route. */
+// Exact destination still validated by resumeService; no new allowed URL,
+// no cross-app/private administration redirect, and no role is granted here.
+const NATIVE_PRO_RESUME = new Set(["/atelier-pro", "/vente/resume-vendeur", "/pro/demarrer", "/espace-transporteur", "/comptables"]);
+/** Dedicated native apps default to their own start; resume a validated action within PRO. */
 export function resolveSessionDestination(nativeStart: string | null, next: string | null | undefined, fallback: string) {
   const target = resumeService(next ?? null);
-  if (nativeStart) return target && target.split("?")[0] === nativeStart ? target : nativeStart;
+  if (nativeStart) {
+    const path = target?.split("?")[0];
+    if (target && (path === nativeStart || (nativeStart === "/espace-pro" && path && NATIVE_PRO_RESUME.has(path)))) return target;
+    return nativeStart;
+  }
   return target ?? fallback;
 }
 export const OPTIONS_PARTICULIER = [2,3,4,5,10];

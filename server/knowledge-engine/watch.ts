@@ -21,6 +21,7 @@ import { and, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { annonces } from "../schema.js";
 import { smartSearchLogs } from "../smart-engine/schema.js";
+import { canonicalMarketSearchSignal } from "../smart-engine/services/search-taxonomy.js";
 import { countryCountries } from "../country-os/index.js";
 import { akeNodes, akeSources, akeWatchRuns } from "./schema.js";
 import { recordDiscovery } from "./discoveries.js";
@@ -209,7 +210,7 @@ async function watchConsumerTrends(
     .from(smartSearchLogs)
     .where(
       and(
-        isNotNull(smartSearchLogs.query),
+        canonicalMarketSearchSignal(),
         eq(smartSearchLogs.pays, countryCode),
         gte(smartSearchLogs.createdAt, debutRecent),
       ),
@@ -222,7 +223,7 @@ async function watchConsumerTrends(
     .from(smartSearchLogs)
     .where(
       and(
-        isNotNull(smartSearchLogs.query),
+        canonicalMarketSearchSignal(),
         eq(smartSearchLogs.pays, countryCode),
         gte(smartSearchLogs.createdAt, debutPrecedent),
         lt(smartSearchLogs.createdAt, debutRecent),

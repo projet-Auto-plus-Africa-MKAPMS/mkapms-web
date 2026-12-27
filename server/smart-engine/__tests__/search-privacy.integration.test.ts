@@ -1,0 +1,151 @@
+/**
+ * Isolated DB only. Create the empty schema in PostgreSQL at loopback
+ * named mka_search_privacy_fixture (see QA runbook), then run via tsx.
+ * Every inserted value is synthetic, never from a real search/account.
+ */
+import assert from "node:assert/strict";
+import { db, pool } from "../../db.js";
+import { annonces, users, seoKeywords } from "../../schema.js";
+import { smartSearchLogs, smartKbEntries, smartOptimizations } from "../schema.js";
+import { countryCountries } from "../../country-os/index.js";
+import { akeSources, akeDiscoveries } from "../../knowledge-engine/schema.js";
+import { partnerOpportunities } from "../../partner-engine/schema.js";
+import { annoncesRouter } from "../../routers/annonces.js";
+import { smartEngineRouter } from "../router.js";
+import { runWatchCycle } from "../../knowledge-engine/watch.js";
+import { learnKeywordsFromSearches } from "../../seo-keywords-catalog.js";
+import { generateOptimizations } from "../services/auto-optimization.js";
+import { detectOpportunities } from "../../partner-engine/service.js";
+import { observe } from "../services/knowledge-base.js";
+import { getSearchStats, getTopSearches, getSearchesWithoutResults } from "../services/search-analytics.js";
+import { eq, sql } from "drizzle-orm";
+import { canMeasureSearch, projectSearchTaxonomy } from "../services/search-taxonomy.js";
+
+assert.match(process.env.DATABASE_URL ?? "", /@127\.0\.0\.1:\d+\/mka_search_privacy_fixture$/, "Disposable loopback fixture only");
+const RAW = "fixture-secret@example.invalid";
+const HOST = "www.mkapms.fr";
+const V1 = "mkapms_audience_v1=yes";
+const YES = "mkapms_search_metrics_v2=yes";
+const NO = "mkapms_search_metrics_v2=no";
+const req = (cookie?: string, pathname = "/acheter") => ({ headers: { cookie, host: HOST, referer: `https://${HOST}${pathname}` } });
+const ctx = (cookie?: string, pathname = "/acheter", user: any = null) => ({ req: req(cookie, pathname), res: {}, user } as any);
+const measure = async () => (await db.select({ n: sql<number>`count(*)::int` }).from(smartSearchLogs))[0].n;
+const waitCount = async (target: number) => {
+  for (let i=0;i<80;i++) {
+    if (await measure() === target) return;
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }
+  assert.equal(await measure(),target,"fire-and-forget search logs eventually recorded");
+};
+const sleep=()=>new Promise(resolve=>setTimeout(resolve,200));
+const errorCode=(code:string)=>(err:unknown)=>(err as {code?:string}).code===code;
+
+try {
+  assert.equal(await measure(),0,"Empty disposable database");
+  assert.equal(canMeasureSearch(req(V1)),false);
+  assert.equal(canMeasureSearch(req(NO)),false);
+  assert.equal(canMeasureSearch(req(YES,"/admin")),false);
+  assert.equal(canMeasureSearch({headers:{cookie:YES,host:HOST,referer:"https://other.invalid/acheter"}}),false);
+  assert.equal(canMeasureSearch({headers:{cookie:YES,host:HOST}}),false);
+  assert.equal(canMeasureSearch(req(`${YES};${NO}`)),false);
+  assert.equal(canMeasureSearch(req(YES,"/acheter?fixture=secret")),true);
+  const projected = projectSearchTaxonomy({query:RAW, filters:{categorie:"suv", categories:[RAW,"berline"], marque:RAW, modele:RAW}, pays:"ZZ"}, "annonces_list");
+  assert.equal(projected.query,null);
+  assert.deepEqual(projected.filters.categories,["suv","berline"]);
+  assert.equal(projected.pays,null);
+  assert.ok(!JSON.stringify(projected).includes(RAW));
+
+  const [owner]=await db.insert(users).values({email:"listing-fixture@example.invalid",name:"Listing Fixture",role:"user",accountType:"particulier"}).returning();
+  const [listing]=await db.insert(annonces).values({ownerId:owner.id,type:"vente",status:"publiee",titre:"Peugeot Fixture Alpha",marque:"Peugeot",modele:"Fixture Alpha",categorie:"berline",pays:"GN",prix:"1234.00"}).returning();
+  // The migration chain may already seed these canonical countries. Keep those rows unchanged.
+  await db.insert(countryCountries).values([{code:"GN",nameFr:"Guinée",defaultCurrency:"GNF"},{code:"FR",nameFr:"France",defaultCurrency:"EUR"}]).onConflictDoNothing();
+  await db.insert(akeSources).values({code:"mkapms_interne",label:"Fixture",kind:"mkapms",authorization:"propriete_mkapms",status:"actif"}).onConflictDoNothing();
+
+  // Actual listing query, genuine result, same ranking regardless of consent.
+  const input={q:"Peugeot",type:"vente" as const,categorie:"berline" as const,pays:"GN"};
+  const no=await annoncesRouter.createCaller(ctx()).list(input);
+  const old=await annoncesRouter.createCaller(ctx(V1)).list(input);
+  const refused=await annoncesRouter.createCaller(ctx(NO)).list(input);
+  const privateRoute=await annoncesRouter.createCaller(ctx(YES,"/admin")).list(input);
+  assert.deepEqual(no.items.map(x=>x.id),[listing.id]);
+  for(const res of [old,refused,privateRoute]) assert.deepEqual(res,no);
+  await sleep();assert.equal(await measure(),0);
+  const allowed=await annoncesRouter.createCaller(ctx(YES)).list(input);
+  assert.deepEqual(allowed,no);
+  await waitCount(1);
+
+  const fake={query:RAW,filters:{categorie:"suv",marque:RAW,foo:RAW},ville:RAW,pays:"FR",budgetMin:12345,clickedAnnonceId:999,resultCount:123};
+  for(const c of [undefined,V1,NO]) assert.deepEqual(await smartEngineRouter.createCaller(ctx(c)).logSearch(fake),{skipped:true});
+  assert.deepEqual(await smartEngineRouter.createCaller(ctx(YES,"/compte")).logSearch(fake),{skipped:true});
+  const declared=await smartEngineRouter.createCaller(ctx(YES)).logSearch(fake);
+  assert.equal("skipped" in declared,false);
+  await waitCount(2);
+  assert.equal((await getSearchStats()).total,1);
+  assert.equal((await getSearchStats()).declaredTotal,1);
+  assert.equal((await db.select().from(smartKbEntries).where(eq(smartKbEntries.value,"suv"))).length,0,"client-declared search is not an authoritative observation");
+
+  const observation={domain:"vehicule" as const,type:"categorie",value:"coupe"};
+  await assert.rejects(()=>smartEngineRouter.createCaller(ctx(NO)).kbObserve(observation),errorCode("FORBIDDEN"));
+  await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES,"/admin")).kbObserve(observation),errorCode("FORBIDDEN"));
+  await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES)).kbObserve({...observation,source:"manuel"}),errorCode("BAD_REQUEST"));
+  await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES)).kbObserve({...observation,value:RAW}),errorCode("BAD_REQUEST"));
+  await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES)).kbObserve({...observation,attributes:{raw:RAW}}),errorCode("BAD_REQUEST"));
+  const observed=await smartEngineRouter.createCaller(ctx(YES)).kbObserve(observation);
+  assert.equal(observed?.createdBy,null);
+  assert.equal(observed?.firstSource,"recherche_taxonomie_public_v2");
+
+  // Six real computed zero-result category searches in an explicit market.
+  for(let i=0;i<6;i++) {
+    const res=await annoncesRouter.createCaller(ctx(YES)).list({q:RAW,type:"vente",categorie:"suv",ville:RAW,pays:"GN"});
+    assert.equal(res.total,0);
+    await waitCount(3+i);
+  }
+  // Missing/invalid market never becomes France, even with repeated real searches.
+  for(let i=0;i<5;i++){
+    const res=await annoncesRouter.createCaller(ctx(YES)).list({type:"vente",categorie:"suv",pays:"ZZ"});
+    assert.equal(res.total,0);
+    await waitCount(9+i);
+  }
+  await sleep();
+  const cleanLogs=await db.select().from(smartSearchLogs);
+  assert.equal(cleanLogs.length,13);
+  assert.ok(!JSON.stringify(cleanLogs).includes(RAW));
+  assert.ok(cleanLogs.every(r=>r.userId===null&&r.sessionId===null&&r.ville===null&&r.budgetMin===null&&r.clickedAnnonceId===null));
+  assert.equal(cleanLogs.filter(r=>r.pays===null).length,5);
+  assert.ok(cleanLogs.every(r=>r.pays!=="FR"||(r.filters as any)?.origin==="client_declared"));
+  const cleanKnowledge=await db.select().from(smartKbEntries);
+  assert.ok(!JSON.stringify(cleanKnowledge).includes(RAW));
+  assert.ok(cleanKnowledge.every(r=>r.createdBy===null));
+
+  // Legacy, synthetic raw PII: preserve storage exactly, but never repromote.
+  const oldRows=await db.insert(smartSearchLogs).values(Array.from({length:6},()=>({query:RAW+" garage",ville:RAW,pays:"GN",userId:owner.id,resultCount:0,hasResults:false}))).returning();
+  const oldKb=await db.insert(smartKbEntries).values([{domain:"mot_cle",type:"terme",value:RAW,signature:"legacy-raw-keyword",observations:10,firstSource:"recherche",createdBy:owner.id},{domain:"vehicule",type:"marque",value:RAW,signature:"legacy-raw-brand",observations:10,firstSource:"recherche",createdBy:owner.id}]).returning();
+  // Legitimate curated data remains available and can generate a normal proposal.
+  for(const brand of ["Fixture Curated Brand A","Fixture Curated Brand B"]) for(let i=0;i<3;i++) await observe({domain:"vehicule",type:"marque",value:brand,source:"manuel"});
+  for(const word of ["Fixture Curated Term A","Fixture Curated Term B","Fixture Curated Term C"]) for(let i=0;i<5;i++) await observe({domain:"mot_cle",type:"terme",value:word,source:"manuel"});
+  const watch=await runWatchCycle({countryCode:"GN"});
+  assert.equal(watch.erreurs.length,0);
+  assert.ok(watch.resultats.find(x=>x.topic==="tendances_conso")?.constats);
+  await learnKeywordsFromSearches({days:30,minOccurrences:2});
+  await generateOptimizations();
+  await detectOpportunities();
+  const discoveries=await db.select().from(akeDiscoveries);
+  const seo=await db.select().from(seoKeywords);
+  const proposals=await db.select().from(smartOptimizations);
+  const opportunities=await db.select().from(partnerOpportunities);
+  for(const rows of [discoveries,seo,proposals,opportunities]) assert.ok(!JSON.stringify(rows).includes(RAW));
+  assert.ok(discoveries.some(r=>r.evidence?.requete==="suv"&&r.countryCode==="GN"));
+  assert.ok(seo.some(r=>r.keyword==="suv"&&r.country==="GN"));
+  assert.ok(proposals.some(r=>r.category==="mots_cles"&&r.evidence?.query==="suv"));
+  assert.ok(proposals.some(r=>r.category==="classement_annonces"&&JSON.stringify(r).includes("Fixture Curated Brand A")));
+  assert.ok(proposals.some(r=>r.category==="suggestions"&&JSON.stringify(r).includes("Fixture Curated Term A")));
+  assert.ok(opportunities.some(r=>r.service==="vente_vehicule"&&r.countryCode==="GN"&&r.city===null));
+  assert.ok(!opportunities.some(r=>r.countryCode==="FR"));
+  const stats=await getSearchStats();
+  assert.equal(stats.total,12);assert.equal(stats.declaredTotal,1);assert.equal(stats.historicalTotal,6);assert.equal(stats.uniqueUsers,null);
+  assert.ok(!JSON.stringify(await getTopSearches()).includes(RAW));
+  assert.ok(!JSON.stringify(await getSearchesWithoutResults()).includes(RAW));
+  for (const oldRow of oldRows) assert.deepEqual((await db.select().from(smartSearchLogs).where(eq(smartSearchLogs.id,oldRow.id)))[0],oldRow);
+  for (const oldRow of oldKb) assert.deepEqual((await db.select().from(smartKbEntries).where(eq(smartKbEntries.id,oldRow.id)))[0],oldRow);
+  console.log("PASS actual search routes, distinct consent, public observation, data minimization, four downstream consumers, curated knowledge and historical preservation");
+}finally{await pool.end()}

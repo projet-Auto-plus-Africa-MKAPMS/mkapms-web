@@ -1,3 +1,4 @@
+import NativeSessionStatus from "./NativeSessionStatus";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { usePublicProAccess } from "../lib/publicAssistantAccess";
@@ -141,7 +142,14 @@ export default function AssistantFlottant() {
   // Aucune réponse, brouillon ou image du compte précédent ne reste montée.
   return <ConversationPublique key={identite} connecte={!!user && !!token} />;
 }
-function ConversationPublique({ connecte }: { connecte: boolean }) {
+/** Même moteur et mêmes limites, sans mini-portail superposé dans l'APK IA. */
+export function NativeAssistantConversation() {
+  const { user, token, isSessionLoading } = useAuth();
+  if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
+  const identite = user && token ? `compte-${user.id}` : "visiteur";
+  return <ConversationPublique key={identite} connecte={!!user && !!token} pleinEcran />;
+}
+function ConversationPublique({ connecte, pleinEcran = false }: { connecte: boolean; pleinEcran?: boolean }) {
   const { token } = useAuth();
   const { pathname, search } = useLocation();
   const { country } = useCurrency();
@@ -149,7 +157,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const surAccueil = pathname === "/";
   // Sur l'accueil, la croix rend l'accès à la recherche. Les autres pages
   // conservent leur bulle, notamment lors d'une navigation depuis l'accueil.
-  const etat = etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
+  const etat = pleinEcran ? "ouvert" : etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
   const [position, setPosition] = useState<Position>(positionInitiale);
   const positionRef = useRef(position);
   const [glisse, setGlisse] = useState(false);
@@ -181,7 +189,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
   const code = choisi?.code ?? domaine;
   const fil = fils[code] ?? FIL_VIDE;
   const domainesDisponibles = domaines.isLoading || domaines.isError || ouverts.length > 0;
-  const flottantVisible = domainesDisponibles && etat !== "masque" && etat !== "masqueAccueil";
+  const flottantVisible = !pleinEcran && domainesDisponibles && etat !== "masque" && etat !== "masqueAccueil";
   // Publication avant le rendu visuel : jamais deux accès d'ouverture affichés ensemble.
   useLayoutEffect(() => {
     publierVisibiliteFlottantIntelligences(flottantVisible);
@@ -243,6 +251,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     if (focus) setFocusDemande(true);
   }
   function reduire() {
+    if (pleinEcran) return;
     dicteeRef.current?.stop();
     entree.current?.blur();
     setEtat(surAccueil ? "masqueAccueil" : "reduit");
@@ -356,7 +365,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       if (envoyer(ordre.question,cible,false)) ordre.accepter();
     } else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); ordre.accepter(); }
   // Les références de l'état courant sont nécessaires à chaque ordre.
-  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible,surAccueil]));
+  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible,surAccueil,pleinEcran]));
   async function choisirPhotos(files: FileList | null) {
     const nouvelles = Array.from(files ?? []);
     if (!nouvelles.length || bloque || !choisi || proBloque) return;
@@ -395,7 +404,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     setDictee(true);
   }
 
-  if (!flottantVisible) return null;
+  if (!pleinEcran && !flottantVisible) return null;
 
   // Le viewport visuel (et non une hauteur CSS fixe) suit le clavier iOS/Android,
   // les changements d'orientation et le défilement du viewport lorsque Safari
@@ -418,17 +427,18 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     </aside>;
   }
 
-  return <section ref={panneau} role="dialog" aria-modal="false" aria-labelledby="titre-mini-assistant" data-testid="assistant-public-panel" data-assistant-flottant=""
-    onKeyDown={e=>{if(e.key==="Escape"){e.stopPropagation();reduire();}}}
-    className="fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"
-    style={{left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
+  return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
+    onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
+    className={pleinEcran ? "fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46]" : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
+    style={pleinEcran ? {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
     <header className="flex min-w-0 shrink-0 items-center gap-2 bg-[#163d61] px-3 py-2 text-white">
       <Sparkles size={20} className="shrink-0 text-[#ecca76]"/>
       <div className="min-w-0 flex-1"><h2 id="titre-mini-assistant" className="truncate text-sm font-bold">AL-HUDHUD·M</h2><p className="text-[10px] text-blue-100">Discussion · espace public</p></div>
       {fil.messages.length>0&&<button type="button" aria-label="Nouveau fil" title="Nouveau fil" disabled={bloque} onClick={nouvelleConversation} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10 disabled:opacity-40"><Plus size={19}/></button>}
+      {pleinEcran ? <Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="inline-flex min-h-9 shrink-0 items-center rounded-lg border border-white/40 px-2 text-xs font-bold">{connecte?"Mon espace":"Connexion"}</Link> : <>
       <button type="button" aria-label={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} title={cote==="gauche"?"Déplacer à droite":"Déplacer à gauche"} onClick={basculerCote} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><ArrowLeftRight size={18}/></button>
       {(position.x!==POSITION_DEFAUT.x||position.y!==POSITION_DEFAUT.y)&&<button type="button" aria-label="Réinitialiser la position de la bulle" title="Réinitialiser la position" onClick={()=>memoriserPosition(POSITION_DEFAUT)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><RotateCcw size={17}/></button>}
-      <button type="button" aria-label={surAccueil?"Fermer la discussion":"Réduire la discussion"} title={surAccueil?"Revenir à la recherche":"Réduire en bulle"} onClick={reduire} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><X size={20}/></button>
+      <button type="button" aria-label={surAccueil?"Fermer la discussion":"Réduire la discussion"} title={surAccueil?"Revenir à la recherche":"Réduire en bulle"} onClick={reduire} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/10"><X size={20}/></button></>}
     </header>
 
     <div className="shrink-0 border-b border-[#e5edf3] px-3 py-1.5">
@@ -439,6 +449,8 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
 
     <div ref={boite} aria-live="polite" aria-label="Conversation" className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-[#f3f7fa] px-3 py-3">
       <EtatServiceIntelligence compact/>
+      {pleinEcran && fil.messages.length===0 && !proBloque && <div className="mx-auto max-w-xl rounded-2xl border border-[#d6e0e8] bg-white p-4 text-center"><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte ? "Posez votre question automobile." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to="/ia/abonnements" className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">Offres et abonnements IA</Link></div>}
+      {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh}/> : choisi && fil.messages.length===0 ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
       {fil.messages.map((b,i)=><article key={i} className={`min-w-0 max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}>
         <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?"text-blue-100":"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
@@ -458,8 +470,8 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
           <div className="flex min-w-0 items-center gap-1.5">
             <label title="Joindre des photos" className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#d6e0e8] px-2 py-2 text-xs font-semibold ${bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS?"opacity-45":"cursor-pointer hover:bg-[#eff5fa]"}`}><ImagePlus size={17}/><span className="sr-only">Photos</span><input aria-label="Joindre des photos" type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={bloque||!choisi||proBloque||photos.length>=MAX_PHOTOS} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/></label>
             <button type="button" onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"} className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-2 text-xs font-semibold disabled:opacity-45 ${dictee?"border-red-300 bg-red-50 text-red-700":"border-[#d6e0e8]"}`}>{dictee?<MicOff size={17}/>:<Mic size={17}/>}</button>
-            {pathname!=="/intelligences"&&<Link to="/intelligences" className="inline-flex shrink-0 items-center px-1 text-[10px] font-bold text-[#17456b] underline" aria-label="Ouvrir l’assistant en plein écran">Portail complet</Link>}
-            {pathname==="/intelligences"&&connecte&&<Link to="/intelligence" className="inline-flex shrink-0 px-1 text-[10px] font-bold text-[#17456b] underline">Mon espace</Link>}
+            {!pleinEcran&&pathname!=="/intelligences"&&<Link to="/intelligences" className="inline-flex shrink-0 items-center px-1 text-[10px] font-bold text-[#17456b] underline" aria-label="Ouvrir l’assistant en plein écran">Portail complet</Link>}
+            {!pleinEcran&&pathname==="/intelligences"&&connecte&&<Link to="/intelligence" className="inline-flex shrink-0 px-1 text-[10px] font-bold text-[#17456b] underline">Mon espace</Link>}
           </div>
           <button type="submit" disabled={!peutEnvoyer} className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#163d61] px-2.5 py-2 text-xs font-bold text-white disabled:opacity-45"><Send size={16}/> Envoyer</button>
         </div>

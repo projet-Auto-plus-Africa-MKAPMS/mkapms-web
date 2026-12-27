@@ -71,6 +71,19 @@ def pkgVersion = new groovy.json.JsonSlurper().parseText(pkgFile.getText("UTF-8"
 def pkgParts = pkgVersion.tokenize(".").collect { it.toInteger() }
 def pkgVersionCode = pkgParts[0] * 10000 + pkgParts[1] * 100 + pkgParts[2]
 
+// Toutes les applications sont générées depuis le même blason ouvert d'origine.
+// Répertoire isolé du build : aucune modification des ressources historiques
+// src/main, des logos de comptes connectés, ni des fichiers de signature.
+def nativeBrandRes = layout.buildDirectory.dir("generated/mkapmsNativeRes")
+def nativeBrandScript = rootProject.file("../scripts/build-native-flavor-icons.mjs")
+def nativeBrandEmblem = rootProject.file("../client/public/brand/logo-open.png")
+def nativeBrandTask = tasks.register("generateMkapmsNativeAssets", Exec) {
+    inputs.files(nativeBrandScript, nativeBrandEmblem, variantsFile, rootProject.file("../package-lock.json"))
+    outputs.dir(nativeBrandRes)
+    workingDir rootProject.file("..")
+    commandLine "node", nativeBrandScript.absolutePath, "--out", nativeBrandRes.get().asFile.absolutePath
+}
+
 android {
     namespace "com.mkapms.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -125,6 +138,15 @@ android {
             }
         }
     }
+    // La ressource de chaque flavor prend priorité sur src/main, qui reste
+    // intact. La génération n'est pas dépendante d'un sync Capacitor préalable.
+    sourceSets {
+        variants.each { key, v ->
+            "$key" {
+                res.srcDir(new File(nativeBrandRes.get().asFile, key))
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
@@ -136,6 +158,16 @@ android {
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+// Le générateur doit terminer avant toute consommation des ressources de
+// variante (assemblage APK debug, bundle, ou compilation ressources seule).
+tasks.configureEach {
+    if (name == "preBuild" || (name.startsWith("merge") && name.endsWith("Resources"))
+        || (name.startsWith("package") && name.endsWith("Resources"))
+        || (name.startsWith("map") && name.endsWith("SourceSetPaths"))) {
+        dependsOn(nativeBrandTask)
     }
 }
 

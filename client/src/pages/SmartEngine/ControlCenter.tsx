@@ -2340,13 +2340,14 @@ function RecherchesTab() {
         </div>
       </div>
       <p className="text-[11px] text-[#6B7280]">
-        Chiffres sur la période sélectionnée — {SEARCH_PERIODS.find((p) => p.key === days)?.label.toLowerCase()}.
+        Mesure des recherches réellement exécutées et consenties, sans identifiant de compte — {SEARCH_PERIODS.find((p) => p.key === days)?.label.toLowerCase()}.
       </p>
+      {stats && <p className="text-[11px] text-[#6B7280]">Les déclarations client ({stats.declaredTotal}) ne sont pas incluses dans les résultats observés ni dans les propositions automatiques. Utilisateurs uniques : non mesurés ; historique avant ce dispositif : {stats.historicalUniqueUsers} identifiants distincts.</p>}
 
       {stats && (
         <div className="grid grid-cols-2 gap-2">
-          <StatCard label="Total recherches" value={stats.total} color="blue" icon={Search} />
-          <StatCard label="Utilisateurs uniques" value={stats.uniqueUsers} color="purple" icon={Users} />
+          <StatCard label="Recherches consenties" value={stats.total} color="blue" icon={Search} />
+          <StatCard label="Recherches historiques (hors nouvelle mesure)" value={stats.historicalTotal} color="purple" icon={Users} />
           <StatCard label="Avec résultats" value={stats.withResults} color="green" icon={CheckCircle2} />
           <StatCard label="Sans résultat" value={stats.withoutResults} color="red" icon={XCircle} />
         </div>
@@ -2354,7 +2355,7 @@ function RecherchesTab() {
 
       {top && top.length > 0 && (
         <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
-          <h3 className="mb-2 text-sm font-bold text-[#111]">Top recherches</h3>
+          <h3 className="mb-2 text-sm font-bold text-[#111]">Catégories les plus recherchées (mesure consentie)</h3>
           {top.map((s: any, i: number) => (
             <div key={i} className="flex items-center justify-between border-b border-[#F3F4F6] py-1.5 last:border-0">
               <span className="text-xs text-[#374151]">{s.query}</span>
@@ -2372,8 +2373,8 @@ function RecherchesTab() {
           <h3 className="mb-2 text-sm font-bold text-red-700">Recherches sans résultat</h3>
           {failed.slice(0, 10).map((s: any) => (
             <div key={s.id} className="border-b border-red-100 py-1.5 last:border-0">
-              <p className="text-xs text-red-800">{s.query?.trim() ? s.query : formatFilters(s.filters)}</p>
-              <p className="text-[10px] text-red-500">{s.ville && `${s.ville} — `}{new Date(s.createdAt).toLocaleDateString("fr-FR")}</p>
+              <p className="text-xs text-red-800">{s.query?.trim() ? s.query : (Array.isArray(s.filters?.categories) && s.filters.categories.length ? s.filters.categories.join(", ") : "Recherche libre ou non catégorisée (texte non conservé)")}</p>
+              <p className="text-[10px] text-red-500">{s.pays && `${s.pays} — `}{new Date(s.createdAt).toLocaleDateString("fr-FR")}</p>
             </div>
           ))}
         </div>

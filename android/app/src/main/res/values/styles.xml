@@ -23,8 +23,8 @@
          windowSplashScreen*, les versions antérieures android:background). -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
-        <item name="windowSplashScreenBackground">@color/mkapmsInk</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenBackground">@color/mkapmsNativeLaunchBackground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/mka_native_splash_icon</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

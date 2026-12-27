@@ -3,7 +3,7 @@ export const NOINDEX_META = '<meta name="robots" content="noindex" />';
 
 export const PUBLIC_STATIC_PATHS = new Set([
   "/", "/acheter", "/acheter/particulier", "/acheter/professionnel", "/acheter/mkapms-officiel",
-  "/acheter/estimation", "/acheter/encheres", "/louer", "/louer/particulier", "/louer/pro",
+  "/acheter/estimation", "/acheter/encheres", "/acheter/moto", "/acheter/reprise", "/louer", "/louer/particulier", "/louer/pro",
   "/louer/utilitaires", "/louer/camions", "/louer/minibus", "/louer/mkapms", "/louer/vtc-taxi",
   "/vendre", "/depot-annonce", "/garages", "/garage", "/garage/demande-devis",
   "/garage/controle-technique", "/garage/carrosserie-garage", "/garage/depannage-garage",
@@ -13,7 +13,7 @@ export const PUBLIC_STATIC_PATHS = new Set([
   "/demarches/immatriculation-provisoire", "/demarches/importation-vehicule",
   "/demarches/plaques-immatriculation", "/demarches/succession-vehicule", "/demarches/w-w-garage",
   "/aide", "/confidentialite", "/suppression-compte", "/confiance", "/mission",
-  "/rejoindre", "/abonnements", "/univers", "/b2b", "/partenaires", "/partenaires/inscription-partenaire",
+  "/rejoindre", "/abonnements", "/univers", "/recherche-universelle", "/b2b", "/partenaires", "/partenaires/inscription-partenaire",
   "/missions-professionnelles", "/pro/demarrer", "/import-africa", "/garage-plus", "/comptables", "/finance", "/intelligences",
   "/ia/abonnements", "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global", "/investissement/devenir-investisseur", "/marketing",
   "/marketing/publicites-pro", "/marketing/espaces-publicitaires", "/demande-publicite",
@@ -29,6 +29,10 @@ export function isPublicListingReference(reference: string | null | undefined) {
 export type IndexKind = "static" | "listing" | "garage" | "review" | "collection" | "programmatic" | "part" | "excluded";
 export function indexKind(rawPath: string, domain: string, query = ""): IndexKind {
   const path = rawPath.replace(/\/+$/, "") || "/";
+  // Ces trois pages sont des portes d’entrée éditoriales, pas des résultats/query ni des dossiers.
+  // Seuls les paramètres de présentation et d’attribution connus peuvent canonicaliser la porte d’entrée.
+  if (["/acheter/moto", "/recherche-universelle", "/acheter/reprise"].includes(path)
+    && [...new URLSearchParams(query).keys()].some(key => !/^(?:pays|lang|v|utm_(?:source|medium|campaign|id|term|content))$/i.test(key))) return "excluded";
   // Exclude personal/transaction state even on a normally public landing.
   if ([...new URLSearchParams(query).keys()].some(key => /^(token|jeton|key|password|code|reference|email|vin|plaque|mon-cabinet|dossier|panier|checkout|session|reset|auth)$/i.test(key))) return "excluded";
   if ([...new URLSearchParams(query).keys()].some(key => /^(resultats|q|recherche|ville|zone|codePostal|distance|latitude|longitude|lat|lng|depot|boost|premium|tri|page)$/i.test(key))) return "excluded";

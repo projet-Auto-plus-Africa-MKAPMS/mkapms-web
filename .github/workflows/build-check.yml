@@ -108,6 +108,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_WIDTHS=390 node scripts/test-mobile-home-header-scroll-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-startup-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
           node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts
@@ -208,6 +209,11 @@ jobs:
       # avis clients illisibles (corrigés par la migration 0180).
       - name: La base issue des migrations accepte ce que le code écrit
         run: npm run check:schema-base
+      - name: Recherches — consentement distinct et confidentialité PostgreSQL isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE mka_search_privacy_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/smart-engine/__tests__/search-privacy.integration.test.ts
       - name: Boost — paiement et visibilité atomiques sur base PostgreSQL isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_boost_settlement'

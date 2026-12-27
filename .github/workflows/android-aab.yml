@@ -56,6 +56,9 @@ jobs:
       - name: Dépendances npm
         run: npm ci
 
+      - name: Vérifier les cinq identités visuelles natives
+        run: node scripts/test-native-flavor-icons.mjs
+
       - name: Vérifier les 5 applicationId (jamais les anciennes entrées Play Console)
         run: npm run check:android-appids
 
@@ -132,6 +135,9 @@ jobs:
       - name: Supprimer les trousseaux restaurés
         if: always()
         run: rm -f "$RUNNER_TEMP/mkapms-release.keystore" "$RUNNER_TEMP/mkapms-release-command.keystore"
+
+      - name: Vérifier les ressources réellement incluses dans les bundles
+        run: node scripts/check-native-flavor-bundles.mjs ${{ inputs.variant }}
 
       - name: Publier les .aab en artefact
         uses: actions/upload-artifact@v4

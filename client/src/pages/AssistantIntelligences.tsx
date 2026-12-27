@@ -1,3 +1,5 @@
+import { isDedicatedVariant } from "../lib/appVariant";
+import { NativeAssistantConversation } from "../components/AssistantFlottant";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { usePublicProAccess } from "../lib/publicAssistantAccess";
 import PublicProAccess from "../components/PublicProAccess";
@@ -31,6 +33,7 @@ const DOMAINES = {
 
 export default function AssistantIntelligences() {
   const { user, token, isSessionLoading } = useAuth();
+  if (isDedicatedVariant("intelligence")) return <NativeAssistantConversation />;
   const identity = token && token===getToken() && user ? user.id : "visiteur";
   // Un changement de compte ne reprend pas une saisie locale privée.
   return <PortailPublic key={identity} connecte={!!user && !!token} disponible={!isSessionLoading && token===getToken() && (!token || !!user)}/>;

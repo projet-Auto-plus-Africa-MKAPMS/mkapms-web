@@ -112,7 +112,7 @@ export async function buildDailyReport() {
   if (noResultSearches.length > 0) {
     const samples = noResultSearches
       .map((s) => s.query)
-      .filter((q): q is string => Boolean(q))
+      .filter((q): q is NonNullable<typeof q> => Boolean(q))
       .slice(0, 8);
     anomalies.push({
       domain: "Recherche",

@@ -1,0 +1,102 @@
+package com.mkapms.app;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import java.io.File;
+import java.io.FileOutputStream;
+import static org.junit.Assert.*;
+
+/** Real installed debug APK resources. No network, accounts or signing key. */
+@RunWith(AndroidJUnit4.class)
+public class NativeBrandResourceTest {
+    private static Context app() {
+        return InstrumentationRegistry.getInstrumentation().getTargetContext();
+    }
+    private static int id(Context context, String name, String kind) {
+        int value = context.getResources().getIdentifier(name, kind, context.getPackageName());
+        assertTrue(kind + "/" + name + " missing", value != 0);
+        return value;
+    }
+    private static Drawable drawable(Context context, String name, String kind) {
+        return context.getDrawable(id(context, name, kind));
+    }
+    private static void expectDp(Context context, Drawable d, int dp) {
+        float density = context.getResources().getDisplayMetrics().density;
+        assertNotNull(d);
+        assertTrue("Wrong bitmap width for " + dp + "dp", Math.abs(d.getIntrinsicWidth() - Math.round(dp * density)) <= 2);
+        assertTrue("Wrong bitmap height for " + dp + "dp", Math.abs(d.getIntrinsicHeight() - Math.round(dp * density)) <= 2);
+    }
+    private static int expectedBackground(String pkg) {
+        switch (pkg) {
+            case "com.mkapms.app": return 0xFF0B0B0F;
+            case "com.mkapms.pro": return 0xFF143653;
+            case "com.mkapms.intelligence": return 0xFF302449;
+            case "com.mkapms.investor": return 0xFF143B32;
+            case "com.mkapms.command": return 0xFF492730;
+            default: throw new AssertionError("Unexpected package");
+        }
+    }
+    private static void render(Context context, Drawable d, int w, int h, String name) throws Exception {
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, w, h);
+        d.draw(new Canvas(bitmap));
+        File file = new File(context.getFilesDir(), name);
+        try (FileOutputStream stream = new FileOutputStream(file)) {
+            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream));
+        }
+        bitmap.recycle();
+        assertTrue(file.length() > 0);
+    }
+    @Test public void actualInstalledLauncherAndSplashResources() throws Exception {
+        Context context = app();
+        String pkg = InstrumentationRegistry.getArguments().getString("expectedPackage");
+        assertNotNull(pkg);
+        assertEquals(pkg, context.getPackageName());
+        assertEquals(expectedBackground(pkg), context.getColor(id(context, "mkapmsNativeLaunchBackground", "color")));
+        Drawable launcher = context.getPackageManager().getApplicationIcon(pkg);
+        Drawable round = drawable(context, "ic_launcher_round", "mipmap");
+        Drawable foreground = drawable(context, "ic_launcher_foreground", "mipmap");
+        Drawable monochrome = drawable(context, "ic_launcher_monochrome", "mipmap");
+        Drawable splash = drawable(context, "mka_native_splash_icon", "drawable");
+        expectDp(context, foreground, 108);
+        expectDp(context, monochrome, 108);
+        expectDp(context, splash, 288);
+        if (Build.VERSION.SDK_INT >= 26) {
+            assertTrue(launcher instanceof AdaptiveIconDrawable);
+            assertTrue(round instanceof AdaptiveIconDrawable);
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            assertNotNull(((AdaptiveIconDrawable)launcher).getMonochrome());
+            assertNotNull(((AdaptiveIconDrawable)round).getMonochrome());
+        }
+        render(context, launcher, 192, 192, "native-brand-launcher.png");
+        render(context, round, 192, 192, "native-brand-round.png");
+        render(context, monochrome, 432, 432, "native-brand-monochrome.png");
+        render(context, splash, 1152, 1152, "native-brand-splash-mark.png");
+        for (int orientation : new int[]{Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE}) {
+            for (int night : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
+                Configuration config = new Configuration(context.getResources().getConfiguration());
+                config.orientation = orientation;
+                config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
+                Context oriented = context.createConfigurationContext(config);
+                Drawable image = drawable(oriented, "splash", "drawable");
+                int w = image.getIntrinsicWidth(), h = image.getIntrinsicHeight();
+                assertTrue(w > 0 && h > 0);
+                assertTrue("Wrong splash aspect", orientation == Configuration.ORIENTATION_PORTRAIT ? h > w : w > h);
+                String suffix = (orientation == Configuration.ORIENTATION_PORTRAIT ? "portrait" : "landscape") + (night == Configuration.UI_MODE_NIGHT_YES ? "-night" : "-day");
+                // Render with intrinsic aspect; never stretch the logo.
+                render(context, image, w, h, "native-brand-splash-" + suffix + ".png");
+            }
+        }
+        System.out.println("PASS launcher, round, themed layer, Android 12 splash and four portrait/landscape resources from installed package " + pkg);
+    }
+}

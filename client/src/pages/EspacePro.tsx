@@ -1,7 +1,9 @@
+import NativeSessionStatus from "../components/NativeSessionStatus";
 import { useState } from "react";
-import { useNavigate, useSearchParams, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken, useAuth } from "../lib/auth";
+import { isDedicatedVariant } from "../lib/appVariant";
 import FileUpload from "../components/FileUpload";
 import DocumentFileActions from "../components/DocumentFileActions";
 import { latestDocumentsByType } from "@shared/document-files";
@@ -316,18 +318,23 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function EspacePro() {
-  const { user } = useAuth();
+  const { user, token, isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user });
   const createProfile = trpc.pro.createProfile.useMutation({ onSuccess: () => profile.refetch() });
   const [params] = useSearchParams();
   const [tab, setTab] = useState<"dashboard" | "documents">(params.get("tab") === "documents" ? "documents" : "dashboard");
 
+  if (isDedicatedVariant("pro")) {
+    if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
+    if (!user && !token && !params.has("tab")) return <Navigate to="/b2b" replace />;
+  }
   if (!user) {
     return (
       <div className="mx-auto max-w-lg px-6 py-20 text-center">
         <h1 className="mb-4 text-2xl font-bold text-[#111]">Espace Professionnel</h1>
         <p className="text-[#6B7280]">Connectez-vous pour accéder à votre espace professionnel.</p>
+        {isDedicatedVariant("pro") && <Link to="/connexion?next=%2Fespace-pro" className="btn-primary mt-4 inline-flex">Connexion</Link>}
       </div>
     );
   }

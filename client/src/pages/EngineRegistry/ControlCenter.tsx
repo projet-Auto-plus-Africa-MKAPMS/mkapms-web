@@ -285,11 +285,15 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
   }, [params, exactEngine]);
   const editSearch = (value: string) => {
     setSearch(value);
-    if (exactEngine) {
-      const next = new URLSearchParams(params);
-      next.delete("moteur");
-      if (value) next.set("rechercher", value); else next.delete("rechercher");
-      setParams(next, { replace: true });
+    // Keep the entire free search shareable after leaving an exact link,
+    // including subsequent keystrokes, reload and browser navigation.
+    if (params.has("moteur") || (params.get("rechercher") ?? "") !== value) {
+      setParams(previous => {
+        const next = new URLSearchParams(previous);
+        next.delete("moteur");
+        if (value) next.set("rechercher", value); else next.delete("rechercher");
+        return next;
+      }, { replace: true });
     }
   };
 
