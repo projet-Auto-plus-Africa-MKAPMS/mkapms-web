@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { excludedHtml, excludedPageHtml, indexKind, NOINDEX_META, validProgrammaticPage, isPublicListingReference } from "./seo-index-policy.js";
 
 test("internal and unknown routes are excluded without changing access", () => {
-  for (const p of ["/reset-password","/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/acheter/moto"]) {
+  for (const p of ["/reset-password","/espace-pro","/investissement","/admin","/superadmin/admin-pieces","/wallet","/wallet/pro","/labs","/labs/data-cloud-auto","/notifications","/vente/dossier-vehicule/17","/location/mes-candidatures","/verifier-document/FACTURE","/ville/paris","/region/ile-de-france","/pays/fr/paris","/fr/paris","/service/garage/paris","/blog/news","/anything","/compte","/messagerie","/louer/historique"]) {
     assert.equal(indexKind(p,"site"), "excluded", p);
   }
   assert.equal(indexKind("/acheter/particulier","pro"), "excluded");
@@ -11,7 +11,7 @@ test("internal and unknown routes are excluded without changing access", () => {
   assert.equal(indexKind("/suppression-compte","site","jeton=x"), "excluded");
 });
 test("public services and data-backed pages remain eligible", () => {
-  for (const p of ["/","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/investissement/devenir-investisseur","/garage-plus","/univers","/aide"]) assert.equal(indexKind(p,"site"),"static",p);
+  for (const p of ["/","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/investissement/devenir-investisseur","/garage-plus","/univers","/aide","/acheter/moto","/acheter/reprise","/recherche-universelle"]) assert.equal(indexKind(p,"site"),"static",p);
   assert.equal(indexKind("/demarches","site","pays=GN&v=123"),"static");
   assert.equal(indexKind("/acheter/particulier/vehicule/33","site"),"listing");
   assert.equal(indexKind("/pieces/produit/25","site"),"part");
@@ -54,4 +54,19 @@ test("legacy IA directory receives truthful nonindexable metadata, without touch
   assert.doesNotMatch(output, /50 000|ancienne page|Auto Plus Africa/);
   assert.match(output, /<div id="root"><\/div>/);
   assert.equal(excludedPageHtml(template, "/compte"), excludedHtml(template));
+});
+
+test("public discovery landings only: query/filter/transaction state stays unindexed", () => {
+  for (const domain of ["site","fr","pro"]) {
+    for (const path of ["/acheter/moto","/recherche-universelle","/acheter/reprise"]) {
+      assert.equal(indexKind(path,domain), "static");
+      assert.equal(indexKind(path+"/",domain,"pays=GN&lang=fr&v=807&utm_source=google"),"static");
+      for (const params of ["q=garage","resultats=1","marque=Yamaha","type=moto","budget=1000","ville=Paris","page=2","filtre=1","step=2","reference=x","token=x","email=x","plaque=123","mode=pro"]) {
+        assert.equal(indexKind(path,domain,params),"excluded",path+"?"+params);
+      }
+    }
+    for (const path of ["/wallet","/compte","/messagerie","/louer/historique","/recherche"]) assert.equal(indexKind(path,domain),"excluded");
+    // A data-backed old listing is considered by the existing listing engine, not by the static allowlist.
+    assert.equal(indexKind("/louer/mkapms/vehicule/8002",domain),"listing");
+  }
 });

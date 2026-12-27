@@ -100,8 +100,18 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
   "/acheter/moto": {
     title: "Acheter une moto ou un scooter",
     description:
-      "Motos et scooters d'occasion et neufs : toutes cylindrées, toutes marques. Trouvez votre deux-roues au meilleur prix sur MKA.P-MS.",
+      "Explorez les catégories de motos et scooters neufs ou d’occasion, recherchez selon vos critères et vérifiez les annonces effectivement disponibles.",
     keywords: "acheter moto, scooter occasion, deux-roues, moto neuve",
+  },
+  "/acheter/reprise": {
+    title: "Estimer et demander la reprise de son véhicule",
+    description: "Découvrez les étapes d’une reprise, obtenez une estimation indicative et préparez une demande. L’offre et la vente restent soumises à confirmation.",
+    keywords: "reprise voiture, estimation reprise véhicule, offre de reprise automobile",
+  },
+  "/recherche-universelle": {
+    title: "Rechercher un véhicule, un garage, des pièces ou un service",
+    description: "Explorez les services automobiles MKA.P-MS pour particuliers et professionnels. Utilisez le guide et les accès directs adaptés à votre recherche.",
+    keywords: "recherche automobile, véhicule, garage, pièces détachées, services automobiles",
   },
   "/acheter/estimation": {
     title: "Estimer le prix de vente de sa voiture",

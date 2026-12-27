@@ -14,6 +14,7 @@ import { db } from "../../db.js";
 import { smartOptimizations, smartSearchLogs, smartKbEntries } from "../schema.js";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { actionTypeForOptimization, createActionTask, validateActionTask } from "./action-tasks.js";
+import { serverObservedSearchScope, canonicalSearchSignal, safeKnowledgeForSearchProposal, nonSearchKnowledge } from "./search-taxonomy.js";
 
 export const OPTIMIZATION_CATEGORIES = [
   "vitesse_recherche",
@@ -108,7 +109,7 @@ export async function generateOptimizations() {
       n: sql<number>`count(*)::int`,
     })
     .from(smartSearchLogs)
-    .where(and(eq(smartSearchLogs.hasResults, false), gte(smartSearchLogs.createdAt, since)))
+    .where(and(canonicalSearchSignal(), eq(smartSearchLogs.hasResults, false), gte(smartSearchLogs.createdAt, since)))
     .groupBy(smartSearchLogs.query)
     .orderBy(sql`count(*) DESC`)
     .limit(10);
@@ -133,7 +134,7 @@ export async function generateOptimizations() {
       sansResultat: sql<number>`count(*) filter (where ${smartSearchLogs.hasResults} = false)::int`,
     })
     .from(smartSearchLogs)
-    .where(gte(smartSearchLogs.createdAt, since));
+    .where(and(serverObservedSearchScope(), gte(smartSearchLogs.createdAt, since)));
 
   if (failStats && failStats.total >= 20) {
     const ratio = failStats.sansResultat / failStats.total;
@@ -153,7 +154,7 @@ export async function generateOptimizations() {
   const topKeywords = await db
     .select({ value: smartKbEntries.value, obs: smartKbEntries.observations })
     .from(smartKbEntries)
-    .where(and(eq(smartKbEntries.domain, "mot_cle"), gte(smartKbEntries.observations, 5)))
+    .where(and(safeKnowledgeForSearchProposal(), eq(smartKbEntries.domain, "mot_cle"), gte(smartKbEntries.observations, 5)))
     .orderBy(desc(smartKbEntries.observations))
     .limit(8);
 
@@ -173,7 +174,7 @@ export async function generateOptimizations() {
   const topMarques = await db
     .select({ value: smartKbEntries.value, obs: smartKbEntries.observations })
     .from(smartKbEntries)
-    .where(and(eq(smartKbEntries.domain, "vehicule"), eq(smartKbEntries.type, "marque"), gte(smartKbEntries.observations, 3)))
+    .where(and(nonSearchKnowledge(), eq(smartKbEntries.domain, "vehicule"), eq(smartKbEntries.type, "marque"), gte(smartKbEntries.observations, 3)))
     .orderBy(desc(smartKbEntries.observations))
     .limit(6);
 

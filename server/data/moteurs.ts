@@ -10677,7 +10677,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1211
+        "mots": 1276
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -11142,7 +11142,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 564,
-    "mots": 3569,
+    "mots": 3634,
     "battement": "pont_os",
     "manques": [
       {
@@ -11594,8 +11594,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 29,
-        "mots": 179
+        "textes": 30,
+        "mots": 205
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11606,8 +11606,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 25,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 66,
-        "mots": 201
+        "textes": 67,
+        "mots": 207
       }
     ],
     "ecransHotes": [
@@ -11900,8 +11900,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 95,
-    "mots": 380,
+    "textes": 97,
+    "mots": 412,
     "battement": "sonde",
     "manques": [
       {
@@ -15695,7 +15695,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/partenaires/PartenairesGenerale.tsx appelle trpc.proPortal"
       ],
       "smart": [
-        "partner-engine/service.ts importe smart-engine/schema.ts"
+        "partner-engine/service.ts importe smart-engine/schema.ts",
+        "partner-engine/service.ts importe smart-engine/services/search-taxonomy.ts"
       ],
       "visibility": [
         "partner-engine/service.ts importe visibility-os/index.ts",
@@ -18374,11 +18375,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 6,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 203
+        "textes": 44,
+        "mots": 208
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18643,8 +18644,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 222,
-    "mots": 1145,
+    "textes": 224,
+    "mots": 1150,
     "battement": "sonde",
     "manques": [
       {
@@ -22535,7 +22536,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "smartEngine"
     ],
-    "fichiersServeur": 36,
+    "fichiersServeur": 37,
     "dependancesDeclarees": [
       "avis_reputation",
       "boutons",
@@ -22840,8 +22841,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 82,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 354,
-        "mots": 1780
+        "textes": 355,
+        "mots": 1821
       }
     ],
     "ecransHotes": [
@@ -23017,8 +23018,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 429,
-    "mots": 2104,
+    "textes": 430,
+    "mots": 2145,
     "battement": "contrat",
     "manques": [
       {

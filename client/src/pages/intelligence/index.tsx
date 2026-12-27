@@ -1,3 +1,6 @@
+import NativeSessionStatus from "../../components/NativeSessionStatus";
+import { isDedicatedVariant } from "../../lib/appVariant";
+import { NativeAssistantConversation } from "../../components/AssistantFlottant";
 import RegionalLocaleButton from "../../components/RegionalLocaleButton";
 /**
  * AL-HUDHUD·M — espace IA de la plateforme principale.
@@ -193,6 +196,12 @@ export default function MKAPMSIntelligence() {
   const acces = trpc.intelligences.indicateursAccueil.useQuery(undefined, { enabled: estDirection, refetchOnWindowFocus: false, staleTime: 60_000 });
   const boutique: BoutiqueAcces = { url: acces.data?.boutique ?? null, chargement: acces.isLoading };
 
+  // L'APK IA déjà installé charge cette URL. Le visiteur ouvre le moteur
+  // public existant sans compte ; un compte vérifié conserve son vrai espace.
+  if (location.pathname === "/intelligence" && isDedicatedVariant("intelligence")) {
+    if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
+    if (!user || !token) return <NativeAssistantConversation />;
+  }
   if (!user) {
     return <div className="mx-auto max-w-xl p-6 text-center">
       <ShieldCheck className="mx-auto h-8 w-8 text-black/30" />

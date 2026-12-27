@@ -9,8 +9,9 @@
  * compte sans investissement voit un dashboard vide et honnête, jamais un
  * chiffre inventé.
  */
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { LayoutDashboard, Wallet, FileText, Banknote, Sparkles, ShieldCheck } from "lucide-react";
+import { isDedicatedVariant } from "../../lib/appVariant";
 import { getToken,useAuth } from "../../lib/auth";
 import { Candidatures } from "./modules/Candidatures";
 import { Dashboard } from "./modules/Dashboard";
@@ -38,6 +39,11 @@ export default function EspaceInvestissement() {
 
   if(isSessionLoading)return <p role="status" className="container-page py-10 text-center text-sm">Vérification de la session…</p>;
   if (!user||!token||token!==getToken()) {
+    // L'écran de découverte reste public. Un lien explicite vers un onglet
+    // personnel continue d'exiger la connexion, même dans l'APK Investor.
+    if (!params.has("onglet") && isDedicatedVariant("investor") && !token && !user) {
+      return <Navigate to="/investisseurs/espace-investisseurs" replace />;
+    }
     return (
       <div className="container-page py-8 text-slate-700"><div className="mx-auto max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 text-center md:p-8"><ShieldCheck size={40} className="mx-auto text-sky-900"/><h1 className="mt-3 text-2xl font-black text-[#102334]">MKA.P-MS Investisseur</h1>
         <p>Connectez-vous pour accéder à votre espace Investisseur MKA.P-MS.</p>

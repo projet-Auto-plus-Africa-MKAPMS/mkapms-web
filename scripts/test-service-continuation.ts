@@ -18,6 +18,10 @@ test("départ natif préservé, onglet dédié autorisé seulement au même pér
  assert.equal(resolveSessionDestination("/investissement","/investissement?onglet=ledger","/compte"),"/investissement?onglet=ledger");
  assert.equal(resolveSessionDestination("/espace-pro","/investissement?onglet=ledger","/compte"),"/espace-pro");
  assert.equal(resolveSessionDestination(null,"//bad.invalid","/compte"),"/compte");
+ assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=devis","/compte"),"/atelier-pro?onglet=devis");
+ assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=bad","/compte"),"/espace-pro");
+ assert.equal(resolveSessionDestination("/espace-pro","/admin","/compte"),"/espace-pro");
+ assert.equal(resolveSessionDestination("/espace-pro","https://site.invalid/atelier-pro","/compte"),"/espace-pro");
 });
 test("simulation temporaire et validation selon le profil, aucune action de paiement",()=>{
  const s=memory();saveInstallmentDraft("12500.25",10,s,1000);assert.deepEqual(readInstallmentDraft(s,1001),{amount:"12500.25",selection:10});assert.deepEqual(readInstallmentDraft(s,1001),{amount:"12500.25",selection:10});assert.equal(allowedInstallments(10,true),2);assert.equal(allowedInstallments(10,false),10);assert.equal(allowedInstallments(3.5,false),2);

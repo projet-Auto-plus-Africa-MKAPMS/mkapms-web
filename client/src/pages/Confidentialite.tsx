@@ -236,7 +236,7 @@ export default function Confidentialite() {
             <p>
               Avec votre accord : pages publiques ouvertes (sans identifiant de dossier ou de compte dans le chemin), durée de la visite, type d’appareil et catégorie de provenance, rattachées à votre compte quand vous êtes connecté. Les recherches, erreurs, adresses IP et navigateurs peuvent être traités pour exécuter le service et assurer la sécurité.
             </p>
-            <p>La mesure est faite sur nos serveurs : aucun outil d’analyse extérieur. Retirez votre accord à tout moment ci-dessous.</p>
+            <p>La mesure est faite sur nos serveurs : aucun outil d’analyse extérieur. Un choix distinct permet de compter les recherches par catégorie du catalogue, marché choisi et résultat, sans conserver leur texte libre, leur ville ni identifiant de compte dans les nouvelles statistiques. La mémoire commune apprend uniquement les catégories contrôlées du catalogue. Retirez l’un ou l’autre accord à tout moment ci-dessous ; la recherche reste disponible. Les données historiques antérieures suivent les durées applicables sans être réinjectées dans de nouvelles propositions de recherche.</p>
             <AudienceConsent inline />
           </Donnee>
 

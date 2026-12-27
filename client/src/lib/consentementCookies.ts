@@ -1,4 +1,4 @@
-import { ANALYTICS_COOKIE, CHOICE_MAX_AGE, audienceChoice } from "@shared/analytics-consent";
+import { ANALYTICS_COOKIE, SEARCH_ANALYTICS_COOKIE, CHOICE_MAX_AGE, audienceChoice, searchAudienceChoice } from "@shared/analytics-consent";
 /**
  * Consentement cookies du visiteur.
  *
@@ -40,6 +40,17 @@ export function ecrireConsentement(valeurs: ConsentementCookies): void {
     window.localStorage.setItem(CLE, JSON.stringify(valeurs));
   } catch {
     // Navigation privée ou stockage refusé : le choix ne peut pas être mémorisé.
+  }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(COOKIE_CONSENT_EVENT));
+}
+
+/** Indépendant de la mesure pages/visites et des préférences distantes du compte. */
+export function choixMesureRecherche(): boolean | null {
+  return typeof document === "undefined" ? null : searchAudienceChoice(document.cookie);
+}
+export function ecrireConsentementRecherche(accord: boolean): void {
+  if (typeof document !== "undefined") {
+    document.cookie = SEARCH_ANALYTICS_COOKIE + "=" + (accord ? "yes" : "no") + "; Max-Age=" + CHOICE_MAX_AGE + "; Path=/; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
   }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(COOKIE_CONSENT_EVENT));
 }

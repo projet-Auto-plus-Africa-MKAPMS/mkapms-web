@@ -14,13 +14,15 @@ import {
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
+import { isDedicatedVariant } from "../lib/appVariant";
 import DomainSelector from "./DomainSelector";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
 import { DynamicPWAIcon } from "./DynamicPWAIcon";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../lib/auth";
+import { getToken, useAuth } from "../lib/auth";
+import { isAdmin } from "@shared/roles";
 import { NotificationsBell } from "./NotificationsBell";
 import GlobalAccountMenu from "./GlobalAccountMenu";
 import { isPublicMenuTarget, isExactAccountEntry } from "../lib/publicMenu";
@@ -251,7 +253,10 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { pathname, search } = useLocation();
   const { key: domainKey } = useDomain();
   const isHome = pathname === "/";
-  const pleinEcran = ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
+  const { user, token, isSessionLoading } = useAuth();
+  const entreeCommand = isDedicatedVariant("command") && (pathname === "/connexion" || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
+  const discussionNative = isDedicatedVariant("intelligence") && ["/intelligence", "/intelligences"].includes(pathname);
+  const pleinEcran = entreeCommand || discussionNative || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
   const shellRef = useRef<HTMLDivElement>(null);
   // Reversible mobile experiment. Other routes, desktop, PRO and reduced motion retain the classic header.
   const searchHeader = isHome && !pleinEcran && new URLSearchParams(search).get("header") !== "classic";
@@ -283,7 +288,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     </div>
     )}
     {/* Une seule instance, hors du chrome variable : même conversation sur les pages publiques. */}
-    <AssistantFlottant />
+    {!discussionNative && !entreeCommand && <AssistantFlottant />}
     </>
   );
 }

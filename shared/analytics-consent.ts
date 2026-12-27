@@ -1,12 +1,20 @@
 /** Consentement de mesure, renouvelé lors d’une information substantiellement modifiée. */
 export const ANALYTICS_COOKIE = "mkapms_audience_v1";
+/** Choix séparé : l’accord pages/visites v1 ne vaut pas accord pour les statistiques de recherche. */
+export const SEARCH_ANALYTICS_COOKIE = "mkapms_search_metrics_v2";
 export const CHOICE_MAX_AGE = 60 * 60 * 24 * 180;
-export function audienceChoice(cookies: string | undefined): boolean | null {
-  const values = (cookies ?? "").split(";").map(v => v.trim()).filter(v => v.startsWith(ANALYTICS_COOKIE + "="));
+function explicitChoice(cookies: string | undefined, cookie: string): boolean | null {
+  const values = (cookies ?? "").split(";").map(v => v.trim()).filter(v => v.startsWith(cookie + "="));
   if (values.length !== 1) return null;
-  if (values[0] === ANALYTICS_COOKIE + "=yes") return true;
-  if (values[0] === ANALYTICS_COOKIE + "=no") return false;
+  if (values[0] === cookie + "=yes") return true;
+  if (values[0] === cookie + "=no") return false;
   return null;
+}
+export function audienceChoice(cookies: string | undefined): boolean | null {
+  return explicitChoice(cookies, ANALYTICS_COOKIE);
+}
+export function searchAudienceChoice(cookies: string | undefined): boolean | null {
+  return explicitChoice(cookies, SEARCH_ANALYTICS_COOKIE);
 }
 
 /** Périmètre facultatif : vitrines publiques uniquement, aucun identifiant

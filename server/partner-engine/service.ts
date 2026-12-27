@@ -19,6 +19,7 @@ import { isKnownCountryCode } from "./world-countries.js";
 import { newsletterSubscribers, partners, seoPages } from "../schema.js";
 import {consentedAudience} from "../services/marketing-consent-policy.js";
 import { smartSearchLogs } from "../smart-engine/schema.js";
+import { canonicalMarketSearchSignal, canonicalSearchMarket } from "../smart-engine/services/search-taxonomy.js";
 import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
 import { ingest } from "../visibility-os/index.js";
 import {
@@ -485,7 +486,7 @@ export async function detectOpportunities(periodDays = 30): Promise<DetectResult
   const [{ total }] = await db
     .select({ total: count() })
     .from(smartSearchLogs)
-    .where(gte(smartSearchLogs.createdAt, since));
+    .where(and(canonicalMarketSearchSignal(), gte(smartSearchLogs.createdAt, since)));
 
   if (Number(total) === 0) {
     return {
@@ -504,7 +505,9 @@ export async function detectOpportunities(periodDays = 30): Promise<DetectResult
   let opportunities = 0;
 
   for (const svc of PARTNER_SERVICES) {
-    const keywordFilter = or(...svc.keywords.map((k) => ilike(smartSearchLogs.query, `%${k}%`)));
+    const intent = svc.code === "vente_vehicule" ? "vente" : svc.code === "location" ? "location" : null;
+    const keywordFilter = or(...svc.keywords.map((k) => ilike(smartSearchLogs.query, `%${k}%`)),
+      intent ? sql<boolean>`${smartSearchLogs.filters}->>'type' = ${intent}` : undefined);
     const zones = await db
       .select({
         ville: smartSearchLogs.ville,
@@ -513,13 +516,14 @@ export async function detectOpportunities(periodDays = 30): Promise<DetectResult
         withoutResults: sql<number>`sum(case when ${smartSearchLogs.hasResults} = false then 1 else 0 end)`,
       })
       .from(smartSearchLogs)
-      .where(and(gte(smartSearchLogs.createdAt, since), keywordFilter))
+      .where(and(canonicalMarketSearchSignal(), gte(smartSearchLogs.createdAt, since), keywordFilter))
       .groupBy(smartSearchLogs.ville, smartSearchLogs.pays)
       .having(sql`count(*) >= 3`);
 
     for (const z of zones) {
-      const city = z.ville?.trim() || null;
-      const countryCode = (z.pays?.trim() || "FR").slice(0, 4).toUpperCase();
+      const city = null; // Les statistiques anonymes ne stockent aucune ville.
+      const countryCode = canonicalSearchMarket(z.pays);
+      if (!countryCode) continue; // Aucun marché supposé par défaut.
       const demand = Number(z.searches);
       const withoutResults = Number(z.withoutResults ?? 0);
 

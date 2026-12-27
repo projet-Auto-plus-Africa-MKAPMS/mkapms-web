@@ -16,6 +16,8 @@
  * Ces actions nécessitent validation humaine.
  */
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { canMeasureSearch, canonicalSearchCategory } from "./services/search-taxonomy.js";
 import { audienceChoice, publicAudiencePath } from "@shared/analytics-consent.js";
 import { router, publicProcedure, protectedProcedure, adminProcedure, pdgProcedure, directionProcedure } from "../trpc.js";
 
@@ -88,7 +90,7 @@ export const smartEngineRouter = router({
       clickedAnnonceId: z.number().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      return logSearch({ ...input, userId: ctx.user?.uid });
+      return (await logSearch(input, ctx.req)) ?? { skipped: true };
     }),
 
   searchStats: directionProcedure
@@ -548,8 +550,8 @@ export const smartEngineRouter = router({
   }),
 
   // ── 17. Base de connaissances officielle (Parties 6 & 7) ───────────
-  // Apprentissage automatique : n'importe quel module peut « observer »
-  // une donnée. Best-effort, jamais bloquant.
+  // Observation publique : catégorie canonique et choix recherche explicite.
+  // Les modules serveur continuent d’utiliser observe() directement.
   kbObserve: publicProcedure
     .input(z.object({
       domain: z.enum(KB_DOMAINS),
@@ -560,7 +562,13 @@ export const smartEngineRouter = router({
       source: z.string().max(48).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      return observe({ ...input, userId: ctx.user?.uid });
+      if (!canMeasureSearch(ctx.req)) throw new TRPCError({ code: "FORBIDDEN", message: "Statistiques de recherche non autorisées pour cette page." });
+      const value = canonicalSearchCategory(input.value);
+      if (!value || input.domain !== "vehicule" || input.type !== "categorie" || input.parentKey !== undefined || input.attributes !== undefined ||
+          (input.source !== undefined && input.source !== "recherche")) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Seule une catégorie du catalogue est acceptée pour cette observation publique." });
+      }
+      return observe({ domain: "vehicule", type: "categorie", value, source: "recherche_taxonomie_public_v2" });
     }),
 
   kbList: directionProcedure

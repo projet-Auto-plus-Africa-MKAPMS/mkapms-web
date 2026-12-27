@@ -18,6 +18,7 @@ import { db } from "./db.js";
 import { seoKeywords } from "./schema.js";
 import { countryCountries } from "./country-os/index.js";
 import { smartSearchLogs } from "./smart-engine/schema.js";
+import { canonicalMarketSearchSignal, canonicalSearchCategory } from "./smart-engine/services/search-taxonomy.js";
 
 export interface KeywordGroup {
   univers: string;
@@ -461,7 +462,7 @@ export async function learnKeywordsFromSearches(
       occurrences: sql<number>`count(*)::int`,
     })
     .from(smartSearchLogs)
-    .where(and(gte(smartSearchLogs.createdAt, since), sql`${smartSearchLogs.query} IS NOT NULL AND length(trim(${smartSearchLogs.query})) >= 3`))
+    .where(and(gte(smartSearchLogs.createdAt, since), canonicalMarketSearchSignal()))
     .groupBy(smartSearchLogs.query, smartSearchLogs.pays);
 
   let learned = 0;
@@ -469,7 +470,7 @@ export async function learnKeywordsFromSearches(
   let skipped = 0;
 
   for (const row of rows) {
-    const query = (row.query ?? "").trim();
+    const query = canonicalSearchCategory(row.query);
     const occ = Number(row.occurrences);
     const country = normalizeCountry(row.pays, nameToCode);
     if (!query || occ < minOccurrences || !country) {

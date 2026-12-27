@@ -35,3 +35,48 @@ par l'application native doivent être vérifiées selon activité et pays.
 L’assistance, la confidentialité et la page de suppression de compte restent accessibles en mode maintenance, sans contourner les permissions serveur.
 
 Le choix initial est intégré au flux sous l’entête (ne se superpose pas à l’invitation d’installation PWA).
+
+## Mesure de recherche distincte
+
+Le comptage existant des pages/visites v1 demeure inchangé. La mesure des recherches
+est facultative et indépendante, refusée par défaut, activée seulement par la
+préférence explicite dédiée dans Confidentialité. Le refus et le retrait n'altèrent
+pas les résultats, le classement ni l'accès. Les deux routes serveur de recherche
+contrôlent le cookie dédié et l'origine/le périmètre public de la page.
+
+Les nouveaux événements de recherche ne contiennent ni texte libre, ni ville,
+ni coordonnées, ni budget, ni identifiant de compte/session, ni clic individuel.
+Ils retiennent seulement les catégories du catalogue acceptées, le marché choisi
+si identifiable par code ISO, les filtres à valeurs contrôlées et le nombre de
+résultats. Les recherches libres non catégorisées restent comptées sans leur texte.
+La mémoire commune n'apprend que les catégories canoniques, sans attribution.
+Les nouveaux événements portent une provenance distincte ; les consommateurs
+automatiques ne réinjectent pas les anciennes requêtes libres. Les anciennes
+lignes et connaissances ne sont ni modifiées ni effacées par cette évolution.
+Le rapport distingue la mesure consentie et le nombre de recherches historiques.
+
+Avant une migration historique, inventorier uniquement sur données synthétiques
+les lignées des agrégats, fixer leur durée et leurs droits d'effacement, et faire
+valider une stratégie de revue des termes anciens. Les agrégats ne mémorisent
+aujourd'hui que le premier contributeur et le total des observations : supprimer
+par auteur seul ou anonymiser seulement l'auteur n'efface pas un texte personnel
+et peut détruire une connaissance partagée. Aucune migration historique automatique.
+
+La provenance serveur `annonces_list` distingue les vrais résultats calculés des
+déclarations client. Seule la première nourrit les propositions automatisées
+de recherche, référencement, veille et opportunités. Le comptage client reste
+distinct et n'est jamais présenté comme résultat vérifié. L'observation publique
+est limitée à une catégorie canonique avec consentement dédié, sans attributs
+arbitraires ni provenance manuelle fournie par le client.
+
+### Recette isolée
+
+Sur une base PostgreSQL **jetable** locale, nommée `mka_search_privacy_fixture`,
+appliquer les migrations du dépôt avec `node --import tsx server/migrate.ts`.
+Puis exécuter `node --import tsx server/smart-engine/__tests__/search-privacy.integration.test.ts`
+avec `DATABASE_URL` locale. Le test exige une base vide sur 127.0.0.1 et n'utilise
+que des comptes/recherches synthétiques. Il vérifie la recherche réelle,
+le choix distinct, les observations publiques, les quatre consommateurs,
+la conservation des lignes anciennes et le fonctionnement des données manuelles.
+Le test navigateur existant `scripts/test-consentement-browser.mjs` vérifie
+aussi l'indépendance des deux choix sur la page Confidentialité.

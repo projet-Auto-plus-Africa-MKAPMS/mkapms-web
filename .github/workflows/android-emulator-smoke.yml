@@ -41,6 +41,7 @@ jobs:
           npm run check:android-appids
           npm run check:android-permissions
           node scripts/test-android-public-links.mjs
+          node scripts/test-native-flavor-icons.mjs
       - name: Vérifier SDK et installer composants Android officiels
         run: |
           set -euo pipefail
@@ -140,6 +141,22 @@ jobs:
           # adb peut sortir 0 même si JUnit échoue.
           grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
           ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
+      - name: Vérifier et rendre les ressources du vrai APK debug installé (sans compte)
+        run: |
+          set -euo pipefail
+          timeout 90 adb shell am instrument -w -r \
+            -e class com.mkapms.app.NativeBrandResourceTest \
+            -e expectedPackage "$EXPECTED_PACKAGE" \
+            "$EXPECTED_PACKAGE.test/androidx.test.runner.AndroidJUnitRunner" \
+            | tee "$RUNNER_TEMP/native-smoke/native-brand-instrumentation.txt"
+          grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/native-smoke/native-brand-instrumentation.txt"
+          ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' "$RUNNER_TEMP/native-smoke/native-brand-instrumentation.txt"
+          for image in launcher round monochrome splash-mark splash-portrait-day splash-portrait-night splash-landscape-day splash-landscape-night; do
+            adb exec-out run-as "$EXPECTED_PACKAGE" cat "files/native-brand-$image.png" > "$RUNNER_TEMP/native-smoke/native-brand-$image.png"
+            test -s "$RUNNER_TEMP/native-smoke/native-brand-$image.png"
+            file "$RUNNER_TEMP/native-smoke/native-brand-$image.png" | grep -q 'PNG image data'
+          done
+
       - name: Journaux natifs et arrêt de l'émulateur
         if: always()
         run: |

@@ -1,0 +1,70 @@
+#!/usr/bin/env node
+/** No sign-in, APK signing or publication. Generate all five flavor
+ * resources in a disposable directory and assert their dimensions and masks.
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
+const temp=await mkdtemp(join(tmpdir(),"mka-native-brand-"));
+const hash=b=>createHash("sha256").update(b).digest("hex");
+const source=join(root,"client/public/brand/logo-open.png");
+const before=hash(await readFile(source));
+const expected={grandpublic:"com.mkapms.app",pro:"com.mkapms.pro",intelligence:"com.mkapms.intelligence",investor:"com.mkapms.investor",command:"com.mkapms.command"};
+const scales={ldpi:.75,mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4};
+const sizes=[[240,320],[320,480],[480,800],[720,1280],[960,1600],[1280,1920]];
+const dim=async(path,w,h)=>{const a=await sharp(path).metadata();assert.deepEqual([a.width,a.height],[w,h],path);};
+try{
+ const variants=JSON.parse(await readFile(join(root,"mobile/variants.json"),"utf8"));
+ assert.deepEqual(Object.fromEntries(Object.entries(variants).map(([k,v])=>[k,v.appId])),expected);
+ execFileSync(process.execPath,[join(root,"scripts/build-native-flavor-icons.mjs"),"--out",temp],{stdio:"inherit"});
+ assert.deepEqual((await readdir(temp)).sort(),Object.keys(expected).sort());
+ for(const key of Object.keys(expected)){
+  const res=join(temp,key);
+  const c=await readFile(join(res,"values/native_brand.xml"),"utf8");assert.match(c,/<color name="mkapmsNativeLaunchBackground">#[0-9A-F]{6}<\/color>/);
+  for(const name of ["ic_launcher","ic_launcher_round"]){
+   const a=await readFile(join(res,"mipmap-anydpi-v26",name+".xml"),"utf8"),b=await readFile(join(res,"mipmap-anydpi-v33",name+".xml"),"utf8");
+   assert.match(a,/@mipmap\/ic_launcher_foreground/);assert.match(a,/@mipmap\/ic_launcher_background/);assert.doesNotMatch(a,/<inset|monochrome/);assert.match(b,/<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
+  }
+  for(const [d,s] of Object.entries(scales)){
+   const mip=join(res,"mipmap-"+d),size=Math.round(108*s),legacy=Math.round(48*s);
+   for(const name of ["ic_launcher_foreground","ic_launcher_background","ic_launcher_monochrome"])await dim(join(mip,name+".png"),size,size);
+   for(const name of ["ic_launcher","ic_launcher_round"])await dim(join(mip,name+".png"),legacy,legacy);
+   await dim(join(res,"drawable-"+d,"mka_native_splash_icon.png"),Math.round(288*s),Math.round(288*s));
+   const [w,h]=sizes[Object.keys(scales).indexOf(d)];
+   for(const night of ["","-night"]){
+    await dim(join(res,`drawable-port${night}-${d}`,"splash.png"),w,h);
+    await dim(join(res,`drawable-land${night}-${d}`,"splash.png"),h,w);
+   }
+   const bg=await sharp(join(mip,"ic_launcher_background.png")).ensureAlpha().raw().toBuffer();
+   for(let i=3;i<bg.length;i+=4)assert.equal(bg[i],255,"adaptive background opaque");
+   const round=await sharp(join(mip,"ic_launcher_round.png")).ensureAlpha().raw().toBuffer();
+   assert.equal(round[3],0,"round mask transparent at corner");
+  }
+  await dim(join(res,"drawable/splash.png"),320,480);
+  await dim(join(res,"drawable-night/splash.png"),320,240);
+ }
+ // Every role is visibly distinct in all normal, round, foreground, monochrome
+ // and launch resources, even when color has been removed.
+ for(const d of Object.keys(scales)){
+  for(const name of ["ic_launcher","ic_launcher_round","ic_launcher_foreground","ic_launcher_background","ic_launcher_monochrome"]){
+   const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,k,"mipmap-"+d,name+".png")).then(hash)));
+   assert.equal(new Set(values).size,5,d+"/"+name);
+  }
+  for(const suffix of [`drawable-${d}/mka_native_splash_icon.png`,`drawable-port-${d}/splash.png`,`drawable-land-${d}/splash.png`]){
+   const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,k,suffix)).then(hash)));
+   assert.equal(new Set(values).size,5,suffix);
+  }
+ }
+ assert.equal(hash(await readFile(source)),before,"authentic open emblem untouched");
+ const grad=await readFile(join(root,"android/app/build.gradle"),"utf8"),styles=await readFile(join(root,"android/app/src/main/res/values/styles.xml"),"utf8");
+ assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);
+ assert.match(styles,/windowSplashScreenAnimatedIcon">@drawable\/mka_native_splash_icon/);
+ assert.match(styles,/windowSplashScreenBackground">@color\/mkapmsNativeLaunchBackground/);
+ console.log("PASS 5 distinct native flavors, 6 densities, safe adaptive/monochrome and splash masks, existing IDs/source intact.");
+}finally{await rm(temp,{recursive:true,force:true});}

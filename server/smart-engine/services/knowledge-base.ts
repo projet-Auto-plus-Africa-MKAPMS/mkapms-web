@@ -15,6 +15,7 @@ import { smartKbEntries } from "../schema.js";
 import { and, desc, eq, sql } from "drizzle-orm";
 // Renfort P8 — seuil de confirmation dynamique par domaine (fallback = KB_CONFIRM_THRESHOLD).
 import { getConfirmThreshold } from "./domain-thresholds.js";
+import { canonicalSearchCategory } from "./search-taxonomy.js";
 
 export const KB_DOMAINS = [
   "vehicule",
@@ -167,41 +168,12 @@ export async function validateKB(id: number, approved: boolean) {
 
 // ── Extracteurs d'apprentissage automatique ────────────────────────────────
 
-const STOPWORDS = new Set([
-  "le","la","les","un","une","des","de","du","et","ou","a","au","aux","en","pour",
-  "avec","sur","dans","par","occasion","voiture","auto","vehicule","pas","cher",
-]);
-
-/**
- * À partir d'une recherche, apprend les mots-clés et les filtres véhicule
- * (marque/modèle/catégorie). Best-effort, jamais bloquant.
- */
-export async function learnFromSearch(params: {
-  query?: string | null;
-  filters?: Record<string, unknown> | null;
-  ville?: string | null;
-  userId?: number;
-}) {
-  const obs: ObserveInput[] = [];
-  const q = (params.query ?? "").trim();
-  if (q.length >= 2) {
-    obs.push({ domain: "recherche", type: "requete", value: q, source: "recherche", userId: params.userId });
-    for (const word of q.split(/[\s,]+/)) {
-      const w = word.trim();
-      if (w.length >= 3 && !STOPWORDS.has(normalize(w))) {
-        obs.push({ domain: "mot_cle", type: "terme", value: w, source: "recherche", userId: params.userId });
-      }
-    }
-  }
-  const f = params.filters ?? {};
-  const marque = typeof f.marque === "string" ? f.marque : undefined;
-  const modele = typeof f.modele === "string" ? f.modele : undefined;
-  const categorie = typeof f.categorie === "string" ? f.categorie : undefined;
-  if (marque) obs.push({ domain: "vehicule", type: "marque", value: marque, source: "recherche", userId: params.userId });
-  if (marque && modele)
-    obs.push({ domain: "vehicule", type: "modele", value: modele, parentKey: marque, source: "recherche", userId: params.userId });
-  if (categorie) obs.push({ domain: "vehicule", type: "categorie", value: categorie, source: "recherche", userId: params.userId });
-  if (params.ville) obs.push({ domain: "utilisateur", type: "zone", value: params.ville, source: "recherche", userId: params.userId });
-
-  await observeMany(obs);
+/** Apprentissage de recherche borné aux catégories canoniques. Aucun
+ * texte libre, ville, identifiant utilisateur, ni filtre arbitraire. */
+export async function learnFromSearch(params: { categories: readonly unknown[] }) {
+  const categories = [...new Set(params.categories.map(canonicalSearchCategory)
+    .filter((category): category is NonNullable<typeof category> => category !== null))];
+  await observeMany(categories.map(value => ({
+    domain: "vehicule", type: "categorie", value, source: "recherche_taxonomie_v2",
+  })));
 }
