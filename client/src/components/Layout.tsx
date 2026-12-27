@@ -30,6 +30,7 @@ import { CURRENCIES } from "@shared/currency";
 import { SmartLink, useResolvedTarget } from "../lib/redirect";
 import { useDomain } from "../lib/domain";
 import { useNavigationTranslation } from "../lib/interfaceLanguage";
+import { observeHomeSearchHeader } from "../lib/homeSearchHeader";
 
 export { NotificationsBell } from "./NotificationsBell";
 
@@ -247,10 +248,17 @@ function BackButton() {
 const ECRANS_PLEIN_ECRAN = ["/admin/intelligences", "/intelligence", "/b2b"];
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { key: domainKey } = useDomain();
   const isHome = pathname === "/";
   const pleinEcran = ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
+  const shellRef = useRef<HTMLDivElement>(null);
+  // Reversible mobile experiment. Other routes, desktop, PRO and reduced motion retain the classic header.
+  const searchHeader = isHome && !pleinEcran && new URLSearchParams(search).get("header") !== "classic";
+  useEffect(() => {
+    if (!searchHeader || !shellRef.current) return;
+    return observeHomeSearchHeader(shellRef.current);
+  }, [searchHeader]);
 
   return (
     <>
@@ -260,7 +268,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         {children}
       </div>
     ) : (
-    <div className="mka-shared-layout flex min-h-screen flex-col">
+    <div ref={shellRef} data-mobile-home-header={searchHeader ? "" : undefined} className="mka-shared-layout flex min-h-screen flex-col">
       {/* Bascule dynamique de l'icône PWA / favicon selon état d'authentification */}
       <DynamicPWAIcon />
       <Header />

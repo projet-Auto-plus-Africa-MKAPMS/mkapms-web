@@ -14,7 +14,7 @@ import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { CheckCircle2, ChevronLeft, ClipboardList, RefreshCw, XCircle } from "lucide-react";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken, useAuth } from "../lib/auth";
 
 type Etat = "operationnelle" | "partielle" | "non_connectee" | "hors_service" | "non_configuree";
 
@@ -72,8 +72,14 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
 }
 
 export default function AuditActivation() {
-  const { user } = useAuth();
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
+  const {user,token,isSessionLoading}=useAuth();
+  if (isSessionLoading || token !== getToken()) return <div className="p-5 text-sm" role="status">Vérification de la session…</div>;
+  if (!user || !token || !["super_admin","admin"].includes(user.role)) return <Navigate to="/" replace />;
+  return <AuditRoom key={`${user.id}:${user.role}`}/>;
+}
+
+function AuditRoom() {
+  const isDirection=true;
   const [filtre, setFiltre] = useState<Etat | "tous">("tous");
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,7 +115,7 @@ export default function AuditActivation() {
     return [...liste].sort((a, b) => rang(b.etat) - rang(a.etat) || a.label.localeCompare(b.label));
   }, [rapport, filtre]);
 
-  if (!user || !isDirection) return <Navigate to="/" replace />;
+
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">

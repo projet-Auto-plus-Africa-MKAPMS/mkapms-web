@@ -934,6 +934,7 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 3B — BARRE DE RECHERCHE UNIVERSELLE
               ═══════════════════════════════════════════════════════════════ */}
+          <span aria-hidden="true" data-home-search-anchor className="mka-home-search-anchor" />
           <section className="mka-home-search-sticky px-4 py-2.5" data-testid="home-intelligent-search">
             <div className="max-w-2xl lg:max-w-none mx-auto">
               <div className="mka-home-search-panel rounded-2xl px-3 py-1.5">

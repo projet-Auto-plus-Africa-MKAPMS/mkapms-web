@@ -47,6 +47,7 @@ export default function SupportWidget() {
     <>
       <button
         aria-label="Contacter la plateforme"
+        aria-expanded={open}
         onClick={() => setOpen(true)}
         className="relative grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-brand"
       >

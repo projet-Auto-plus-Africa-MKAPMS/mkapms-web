@@ -280,3 +280,22 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
   .mka-home-search-icon { width:36px; height:36px; }
   .mka-home-vehicle-search :is(input,select) { min-width:0; max-width:100%; }
 }
+
+/* Mobile only: the fixed header and the sticky search share the same moving
+   edge. No transform (which would alter fixed-position popover containing
+   blocks), animation, removal of controls, or change to the original spacer. */
+.mka-home-search-anchor { display:block; height:0; pointer-events:none; }
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .mka-shared-layout[data-mobile-home-header] {
+    --mka-home-visible-header-height: var(--mka-home-search-top, var(--mka-mobile-header-height));
+  }
+  /* Keyboard users can reach offscreen controls; keep all portal menus anchored while open. */
+  .mka-shared-layout[data-mobile-home-header][data-home-header-pointer-lock],
+  .mka-shared-layout[data-mobile-home-header]:has(> .mka-shared-header :focus-visible, > .mka-shared-header [aria-expanded="true"]) {
+    --mka-home-visible-header-height: var(--mka-home-measured-header-height, var(--mka-mobile-header-height));
+  }
+  .mka-shared-layout[data-mobile-home-header] > .mka-shared-header {
+    top: calc(var(--mka-home-visible-header-height) - var(--mka-home-measured-header-height, var(--mka-mobile-header-height)));
+  }
+  .mka-shared-layout[data-mobile-home-header] .mka-home-search-sticky { top: var(--mka-home-visible-header-height); }
+}

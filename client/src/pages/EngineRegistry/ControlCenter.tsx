@@ -18,9 +18,9 @@
  * uniquement le registre central et les contrats déjà enregistrés.
  */
 import { useMemo, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { trpc } from "../../lib/trpc";
-import { useAuth } from "../../lib/auth";
+import { getToken, useAuth } from "../../lib/auth";
 import { DiagnosticPanel } from "./DiagnosticPanel";
 import {
   Cpu,
@@ -40,7 +40,7 @@ import {
 } from "lucide-react";
 
 /** Filtre rapide piloté par les cases cliquables du bandeau de synthèse. */
-type QuickFilter = "all" | "active" | "degraded";
+type QuickFilter = "all" | "active" | "inactive" | "degraded";
 
 type EngineState = "active" | "read_only" | "maintenance" | "disabled" | "staging";
 
@@ -184,9 +184,16 @@ type EngineRow = {
 };
 
 export default function EngineRegistryControlCenter() {
-  const { user } = useAuth();
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
-  const isPdg = user?.role === "super_admin";
+  const {user,token,isSessionLoading}=useAuth();
+  if (isSessionLoading || token !== getToken()) return <div className="p-5 text-sm" role="status">Vérification de la session…</div>;
+  if (!user || !token || !["super_admin","admin"].includes(user.role)) return <Navigate to="/" replace />;
+  return <RegistryRoom key={`${user.id}:${user.role}`} isPdg={user.role === "super_admin"} />;
+}
+
+function RegistryRoom({isPdg}:{isPdg:boolean}) {
+  const isDirection=true;
+  const [params]=useSearchParams();
+  const inventaire = trpc.engineRegistry.inventaire.useQuery();
 
   const list = trpc.engineRegistry.list.useQuery(undefined, {
     enabled: isDirection,
@@ -266,7 +273,7 @@ export default function EngineRegistryControlCenter() {
   const [opFilter, setOpFilter] = useState<OperationalState | "all">("all");
   const [quick, setQuick] = useState<QuickFilter>("all");
   const [stateFilter, setStateFilter] = useState<EngineState | "all">("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => params.get("rechercher") ?? "");
 
   const engines = (list.data ?? []) as EngineRow[];
   const readiness = useMemo(
@@ -290,10 +297,12 @@ export default function EngineRegistryControlCenter() {
   const matchesFilters = (e: EngineRow) => {
     if (opFilter !== "all" && readiness.get(e.name)?.operational !== opFilter) return false;
     if (quick === "active" && e.state !== "active") return false;
+    if (quick === "inactive" && e.state === "active") return false;
     if (quick === "degraded" && !(e.health === "degraded" || e.health === "down")) return false;
     if (stateFilter !== "all" && e.state !== stateFilter) return false;
-    const q = search.trim().toLowerCase();
-    if (q && !(`${e.label} ${e.name} ${e.description ?? ""}`.toLowerCase().includes(q)))
+    const normalize = (v:string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const q = normalize(search.trim());
+    if (q && !(normalize(`${e.label} ${e.name} ${e.description ?? ""}`).includes(q)))
       return false;
     return true;
   };
@@ -307,10 +316,9 @@ export default function EngineRegistryControlCenter() {
     setSearch("");
   };
 
-  // PDG + Directeur uniquement
-  if (!user || !isDirection) {
-    return <Navigate to="/" replace />;
-  }
+
+  const disponible = list.isSuccess && !list.isError;
+  const nonObserves = disponible ? (inventaire.data?.moteurs ?? []).filter(m => !engines.some(e => e.name === m.moteur)) : [];
   const sortInFamily = (a: EngineRow, b: EngineRow) => {
     const pa = PRIORITY[a.name] ?? 999;
     const pb = PRIORITY[b.name] ?? 999;
@@ -346,6 +354,24 @@ export default function EngineRegistryControlCenter() {
       </div>
 
       <div className="mx-auto max-w-5xl px-4 py-5">
+        <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-3 space-y-3">
+          <h2 className="font-bold text-slate-900">Accès direct à tous les moteurs</h2>
+          <label className="flex items-center gap-2 rounded-lg border border-slate-300 p-2">
+            <Search size={16} className="shrink-0 text-slate-500"/>
+            <input aria-label="Recherche directe par nom ou identifiant" className="min-w-0 w-full outline-none text-sm" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Nom ou identifiant du moteur…" />
+          </label>
+          <div className="flex flex-wrap gap-2 items-center">
+            <button type="button" aria-pressed={quick==="inactive"} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900" onClick={()=>{resetFilters();setQuick("inactive");}}>Non actifs{disponible ? ` (${engines.length-activeCount})` : ""}</button>
+            <a href="#liste-registre" className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-800">Voir les résultats ↓</a>
+            <Link to="/admin/audit-activation" className="text-xs font-bold text-blue-700 underline">Preuves d’activation</Link>
+          </div>
+          <p className="text-xs text-slate-600">{inventaire.isSuccess ? `${inventaire.data.total} déclarés. ` : "Inventaire non vérifié. "}{disponible ? `${engines.length} observés. ` : "Registre non vérifié. "}L’état métier se vérifie sur preuve, pas uniquement sur la santé du moteur.</p>
+          {nonObserves.length > 0 && <div className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900">
+            <strong>{nonObserves.length} déclarés mais non observés — état non vérifié.</strong>
+            <ul>{nonObserves.filter(m => (m.label+" "+m.moteur).toLowerCase().includes(search.trim().toLowerCase())).map(m => <li key={m.moteur}>{m.label} · {m.moteur}</li>)}</ul>
+          </div>}
+          {list.isError && <p role="alert" className="text-xs text-amber-800">Registre indisponible : aucun état courant confirmé. <button className="font-bold underline" onClick={()=>list.refetch()}>Réessayer</button></p>}
+        </div>
         {/* Phase 55 — Deux moteurs centraux (chefs d'orchestre) */}
         <div className="mb-6 grid gap-3 md:grid-cols-2">
           {/* Moteur 2 — Supervision & Opérations (PDG + Directeur) */}
@@ -438,7 +464,7 @@ export default function EngineRegistryControlCenter() {
           <div className="flex flex-wrap gap-3">
             <StatCard
               label="Moteurs"
-              value={stats.data?.totalEngines ?? engines.length}
+              value={disponible ? engines.length : "—"}
               selected={quick === "all" && stateFilter === "all"}
               onClick={() => {
                 setQuick("all");
@@ -447,7 +473,7 @@ export default function EngineRegistryControlCenter() {
             />
             <StatCard
               label="Actifs"
-              value={stats.data?.activeEngines ?? activeCount}
+              value={disponible ? activeCount : "—"}
               selected={quick === "active"}
               onClick={() => {
                 setStateFilter("all");
@@ -456,7 +482,7 @@ export default function EngineRegistryControlCenter() {
             />
             <StatCard
               label="Dégradés / HS"
-              value={degradedCount}
+              value={disponible ? degradedCount : "—"}
               tone="warn"
               selected={quick === "degraded"}
               onClick={() => {
@@ -501,7 +527,7 @@ export default function EngineRegistryControlCenter() {
           </div>
           {overview.isLoading ? (
             <p className="text-xs text-slate-400">Analyse du registre…</p>
-          ) : (
+          ) : overview.isError ? <p role="alert" className="text-xs text-amber-800">Analyse indisponible. <button className="underline" onClick={()=>overview.refetch()}>Réessayer</button></p> : (
             <>
               <div className="flex flex-wrap gap-2">
                 {OP_ORDER.map((s) => (
@@ -540,14 +566,14 @@ export default function EngineRegistryControlCenter() {
         </div>
 
         {/* Options : recherche + filtre par état */}
-        <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div id="liste-registre" className="mb-5 flex flex-wrap items-center gap-2 scroll-mt-24">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               value={search}
               onChange={(ev) => setSearch(ev.target.value)}
               placeholder="Rechercher un moteur…"
-              className="w-56 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-700 outline-none focus:border-slate-400"
+              className="w-56 max-w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-700 outline-none focus:border-slate-400"
             />
           </div>
           {(["all", ...STATE_ORDER] as (EngineState | "all")[]).map((s) => (
@@ -575,7 +601,7 @@ export default function EngineRegistryControlCenter() {
             </button>
           )}
           <span className="text-xs text-slate-400">
-            {filtered.length} / {engines.length} moteur{engines.length > 1 ? "s" : ""}
+            {disponible ? `${filtered.length} / ${engines.length} moteur(s)` : "État non vérifié"}
           </span>
         </div>
 
@@ -583,13 +609,13 @@ export default function EngineRegistryControlCenter() {
           <p className="py-10 text-center text-sm text-slate-400">Chargement des moteurs…</p>
         )}
 
-        {!list.isLoading && engines.length === 0 && (
+        {disponible && engines.length === 0 && (
           <p className="py-10 text-center text-sm text-slate-400">
             Aucun moteur enregistré pour le moment.
           </p>
         )}
 
-        {!list.isLoading && engines.length > 0 && filtered.length === 0 && (
+        {disponible && engines.length > 0 && filtered.length === 0 && (
           <p className="py-10 text-center text-sm text-slate-400">
             Aucun moteur ne correspond à ce filtre.{" "}
             <button onClick={resetFilters} className="font-semibold text-slate-600 underline">
@@ -598,7 +624,7 @@ export default function EngineRegistryControlCenter() {
           </p>
         )}
 
-        {families.map((fam) => {
+        {disponible && families.map((fam) => {
           const rows = filtered.filter((e) => e.category === fam.key).sort(sortInFamily);
           if (rows.length === 0) return null;
           return (
@@ -1158,7 +1184,7 @@ function MiniStat({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | string;
   tone?: "warn";
 }) {
   return (

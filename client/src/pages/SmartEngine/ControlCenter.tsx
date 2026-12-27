@@ -2078,24 +2078,36 @@ function MoteursTab() {
   const [openMemory, setOpenMemory] = useState<string | null>(null);
   // Filtre piloté par les compteurs, et mise au point sur un moteur précis
   // quand on appuie sur son nom dans la liste « à surveiller ».
-  const [filtre, setFiltre] = useState<"tous" | "actifs" | "degrades">("tous");
+  const [filtre, setFiltre] = useState<"tous" | "actifs" | "inactifs" | "degrades">("tous");
+  const [recherche, setRecherche] = useState("");
+  const inventaire = trpc.engineRegistry.inventaire.useQuery();
   const [focus, setFocus] = useState<string | null>(null);
   const all = engines.data ?? [];
   const total = all.length;
-  const actifs = all.filter((e: any) => e.status === "actif").length;
+  const actifs = all.filter((e: any) => e.state === "active").length;
+  const nonActifs = all.filter((e: any) => e.state !== "active");
+  const disponibles = engines.isSuccess && !engines.isError;
+  const nonObserves = disponibles ? (inventaire.data?.moteurs ?? []).filter(m => !all.some(e => e.key === m.moteur)) : [];
+  const normaliser = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const correspond = (texte: string) => normaliser(texte).includes(normaliser(recherche.trim()));
+  const etat: Record<string,string> = {active:"Actif", read_only:"Lecture seule", maintenance:"Maintenance", staging:"En préparation", disabled:"Désactivé"};
   const degradedList = all.filter(
     (e: any) => e.health === "degraded" || e.health === "down",
   );
-  const list = focus
+  const selection = focus
     ? all.filter((e: any) => e.key === focus)
     : filtre === "actifs"
-      ? all.filter((e: any) => e.status === "actif")
+      ? all.filter((e: any) => e.state === "active")
       : filtre === "degrades"
         ? degradedList
-        : all;
-  const select = (f: "tous" | "actifs" | "degrades") => {
+        : filtre === "inactifs"
+          ? nonActifs
+          : all;
+  const list = selection.filter(e => correspond(`${e.name} ${e.key} ${e.description}`));
+  const select = (f: "tous" | "actifs" | "inactifs" | "degrades") => {
     setFocus(null);
     setFiltre(f);
+    setRecherche("");
   };
 
   return (
@@ -2106,7 +2118,23 @@ function MoteursTab() {
         central). Chaque moteur installé y apparaît automatiquement, avec son état et sa santé.
       </p>
 
-      {!engines.isLoading && (
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2">
+          <Search size={16} className="shrink-0 text-slate-500" />
+          <input aria-label="Rechercher un moteur connecté" className="min-w-0 w-full bg-transparent text-sm outline-none" placeholder="Rechercher un moteur…" value={recherche} onChange={e => { setFocus(null); setRecherche(e.target.value); }} />
+        </label>
+        <Link to="/admin/moteurs" className="text-sm font-bold text-blue-700 underline">Ouvrir le registre complet →</Link>
+      </div>
+      <p className="text-xs text-slate-600">
+        {inventaire.isSuccess && !inventaire.isError ? `${inventaire.data.total} moteurs déclarés dans l’inventaire. ` : "Inventaire non vérifié. "}
+        État et santé sont distincts : une santé OK ne confirme pas une mise en service métier.
+      </p>
+      {engines.isError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Le registre n’a pas répondu. Les états ne sont pas vérifiés. <button onClick={() => engines.refetch()} className="font-bold underline">Réessayer</button></p>}
+      {nonObserves.length > 0 && <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+        <p className="font-bold">{nonObserves.length} moteur(s) déclaré(s) mais non observé(s) — état non vérifié.</p>
+        <ul>{nonObserves.filter(m => correspond(m.label + " " + m.moteur)).map(m => <li key={m.moteur}><Link className="underline" to={`/admin/moteurs?rechercher=${encodeURIComponent(m.moteur)}`}>{m.label} · {m.moteur}</Link></li>)}</ul>
+      </div>}
+      {disponibles && (
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => select("tous")}
@@ -2121,6 +2149,9 @@ function MoteursTab() {
           >
             <span className="text-[10px] text-green-700">Actifs </span>
             <span className="text-sm font-black text-green-800">{actifs}</span>
+          </button>
+          <button type="button" aria-pressed={filtre === "inactifs" && !focus} onClick={() => select("inactifs")} className={`rounded-lg border px-3 py-1.5 ${filtre === "inactifs" && !focus ? "border-amber-500 bg-amber-100" : "border-amber-200 bg-white"}`}>
+            <span className="text-[10px] text-amber-800">Non actifs </span><span className="text-sm font-black text-amber-900">{nonActifs.length}</span>
           </button>
           <button
             onClick={() => select("degrades")}
@@ -2138,7 +2169,14 @@ function MoteursTab() {
         </div>
       )}
 
-      {!engines.isLoading && degradedList.length > 0 && (
+      {disponibles && nonActifs.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-bold">{nonActifs.length} moteur(s) non actifs — accès direct</p>
+          <div className="mt-2 flex flex-wrap gap-2">{nonActifs.map(e => <button key={e.key} type="button" onClick={() => {setRecherche(""); setFocus(e.key);}} className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-left break-words max-w-full">{e.name}</button>)}</div>
+          <Link to="/admin/audit-activation" className="mt-2 block font-bold underline">Vérifier les preuves d’activation →</Link>
+        </div>
+      )}
+      {disponibles && degradedList.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
           <button
             onClick={() => select("degrades")}
@@ -2150,7 +2188,7 @@ function MoteursTab() {
             {degradedList.map((e: any) => (
               <button
                 key={e.key}
-                onClick={() => setFocus(e.key)}
+                onClick={() => {setRecherche(""); setFocus(e.key);}}
                 className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold transition ${
                   focus === e.key
                     ? "border-amber-500 bg-amber-200 text-amber-900"
@@ -2164,7 +2202,7 @@ function MoteursTab() {
         </div>
       )}
 
-      {(focus || filtre !== "tous") && (
+      {disponibles && (focus || filtre !== "tous" || recherche.trim()) && (
         <button
           onClick={() => select("tous")}
           className="text-[11px] font-semibold text-[#D4AF37]"
@@ -2175,14 +2213,15 @@ function MoteursTab() {
 
       {engines.isLoading ? (
         <Loading />
-      ) : (
+      ) : disponibles ? (
         <div className="space-y-2">
+          {list.length === 0 && <p className="text-sm text-slate-500">Aucun moteur observé ne correspond à ce filtre.</p>}
           {list.map((e: any) => {
             const h = HEALTH_UI[e.health] ?? HEALTH_UI.unknown;
             return (
               <div key={e.key} className="rounded-xl border border-[#E5E7EB] bg-white p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 break-words">
                     <Cpu size={16} className="text-[#D4AF37]" />
                     <span className="text-sm font-bold text-[#111]">{e.name}</span>
                     <span className="font-mono text-[10px] text-[#9CA3AF]">
@@ -2196,12 +2235,12 @@ function MoteursTab() {
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                        e.status === "actif"
+                        e.state === "active"
                           ? "bg-green-100 text-green-700"
                           : "bg-gray-100 text-gray-500"
                       }`}
                     >
-                      {e.status === "actif" ? "Actif" : "Prévu"}
+                      {etat[e.state] ?? "État non vérifié"}
                     </span>
                   </div>
                 </div>
@@ -2232,6 +2271,7 @@ function MoteursTab() {
                   </Link>
                 )}
 
+                <Link to={`/admin/moteurs?rechercher=${encodeURIComponent(e.key)}`} className="mt-2 block text-[11px] font-semibold text-blue-700 underline">Fiche dans le registre →</Link>
                 {/* Mémoire du moteur (point 40) */}
                 <button
                   type="button"
@@ -2247,7 +2287,7 @@ function MoteursTab() {
             );
           })}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
