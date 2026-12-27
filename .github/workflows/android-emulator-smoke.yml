@@ -3,6 +3,10 @@ name: Android — smoke APK debug sur émulateur
 # Manuel, sans signature de publication ni Play Console. Un échec du runner
 # (SDK, accélération KVM, démarrage) est un vrai échec, pas un test simulé.
 on:
+  # Déclenchement QA éphémère, à ne pas fusionner dans main.
+  push:
+    branches:
+      - qa/android-native-10710-20261227
   workflow_dispatch:
 
 permissions:

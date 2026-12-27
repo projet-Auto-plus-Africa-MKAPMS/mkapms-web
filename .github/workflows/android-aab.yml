@@ -34,6 +34,10 @@ name: Android — App Bundles (5 applications)
 # variante si le besoin se présente un jour.
 
 on:
+  # Déclenchement QA éphémère, à ne pas fusionner dans main.
+  push:
+    branches:
+      - qa/android-native-10710-20261227
   workflow_dispatch:
     inputs:
       variant:
