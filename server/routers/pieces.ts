@@ -1,3 +1,6 @@
+import { guestCheckout,guestEnabled,getGuestQuote,claimGuestOrder,updateGuestOrderStatus,resendGuestLink,claimGuestByReference } from "../parts-engine/guest-checkout.js";
+import { guestQuoteInput,guestOrderInput } from "../parts-engine/guest-quote.js";
+import { tryRate } from "../smart-engine/services/rate-limiter.js";
 import { isAdmin } from "@shared/roles.js";
 import { z } from "zod";
 import { and, desc, eq, ilike, sql, gte, lte, or, isNull, inArray } from "drizzle-orm";
@@ -34,6 +37,25 @@ async function assertAccesCommandePieces(user: { uid: number; role: string }, or
 }
 
 export const piecesRouter = router({
+  guestAvailability: publicProcedure.query(()=>({available:guestEnabled()})),
+  guestQuote: publicProcedure.input(guestQuoteInput).query(({input})=>getGuestQuote(input)),
+  guestCheckout: publicProcedure.input(guestOrderInput).mutation(({input,ctx})=>{
+    if(ctx.user)throw new TRPCError({code:"BAD_REQUEST",message:"Utilisez le paiement de votre compte connecté."});
+    if(!tryRate("pieces-guest:"+String(ctx.req.ip??"unknown"),{max:8,windowMs:60000}))throw new TRPCError({code:"TOO_MANY_REQUESTS"});
+    return guestCheckout(input);
+  }),
+  resendGuestLink: publicProcedure.input(z.object({email:z.string().trim().email().max(254).transform(v=>v.toLowerCase()),reference:z.string().regex(/^MKA-PG-[A-F0-9]{18}$/)})).mutation(({input,ctx})=>{
+    if(!tryRate("pieces-guest-resend:"+String(ctx.req.ip??"unknown"),{max:3,windowMs:3600000}))throw new TRPCError({code:"TOO_MANY_REQUESTS"});
+    return resendGuestLink(input.email,input.reference);
+  }),
+  claimGuestByReference: protectedProcedure.input(z.object({reference:z.string().regex(/^MKA-PG-[A-F0-9]{18}$/)})).mutation(({input,ctx})=>{
+    if(!tryRate("pieces-claim:"+ctx.user.uid,{max:8,windowMs:60000}))throw new TRPCError({code:"TOO_MANY_REQUESTS"});
+    return claimGuestByReference(ctx.user.uid,input.reference);
+  }),
+  claimGuestOrder: protectedProcedure.input(z.object({token:z.string().regex(/^[A-Za-z0-9_-]{43}$/)})).mutation(({input,ctx})=>{
+    if(!tryRate("pieces-claim:"+ctx.user.uid,{max:8,windowMs:60000}))throw new TRPCError({code:"TOO_MANY_REQUESTS"});
+    return claimGuestOrder(ctx.user.uid,input.token);
+  }),
   // ── BOUTIQUES ──
   shops: publicProcedure
     .input(
@@ -641,7 +663,9 @@ export const piecesRouter = router({
 
   confirmOrder: proProcedure
     .input(z.object({ orderId: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input,ctx }) => {
+      const guestOrder=await updateGuestOrderStatus(ctx.user,input.orderId,"confirme");
+      if(guestOrder)return guestOrder;
       const [order] = await db.update(partsOrders)
         .set({ status: "confirme", updatedAt: new Date() })
         .where(eq(partsOrders.id, input.orderId)).returning();
@@ -660,7 +684,9 @@ export const piecesRouter = router({
       numeroColis: z.string().optional(),
       trackingUrl: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ input,ctx }) => {
+      const guestOrder=await updateGuestOrderStatus(ctx.user,input.orderId,input.status);
+      if(guestOrder)return guestOrder;
       const statusLabels: Record<string, string> = {
         panier: "En panier",
         confirme: "Confirmée",

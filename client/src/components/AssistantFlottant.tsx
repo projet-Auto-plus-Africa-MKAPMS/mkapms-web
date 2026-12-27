@@ -1,3 +1,4 @@
+import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { usePublicProAccess } from "../lib/publicAssistantAccess";
 import PublicProAccess from "./PublicProAccess";
@@ -318,7 +319,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
     setErreurPhoto("");
     setNote("");
     setEtat("ouvert");
-    assistant.mutate({ question: q, domaine: cible, sessionId: filCible.sessionId, langue: "fr",
+    assistant.mutate({ question: q, domaine: cible, sessionId: filCible.sessionId, langue: selectedInterfaceLanguage(),
       countryCode: country && country.length <= 8 ? country : null,
       ...(images.length ? { images: images.map((photo) => photo.donnees) } : {}),
     });
@@ -384,7 +385,7 @@ function ConversationPublique({ connecte }: { connecte: boolean }) {
       return;
     }
     const prefixe = question.trim();
-    const session = startDictation("fr-FR", {
+    const session = startDictation(preferredRecognitionLocale(), {
       onText: (texte) => setQuestion([prefixe, texte].filter(Boolean).join(" ").slice(0, MAX_QUESTION)),
       onError: (message) => setErreurMicro(message),
       onEnd: () => { setDictee(false); dicteeRef.current = null; },

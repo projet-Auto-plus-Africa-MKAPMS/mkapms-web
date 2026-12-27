@@ -31,3 +31,5 @@ test("public navigation does not accept private redirect targets",()=>{
  assert(isExactAccountEntry("/compte","/compte",false));assert(!isExactAccountEntry("/compte","/admin",false));
  assert(accountHubLinks({role:"employee"}).some(l=>l.to==="/admin"&&l.label==="Back-office"));
 });
+
+test("investissement personnel n’ouvre pas la comptabilité Direction",()=>{for(const role of ["user","pro","garage","employee","society","admin","super_admin","supplier","carrier"]){assert(canSeeHubService(role,"/investissement"));assert(accountHubLinks({role}).some(l=>l.to==="/investissement"));}assert(!canSeeHubService(null,"/investissement"));assert(!canSeeHubService("employee","/comptabilite"));});

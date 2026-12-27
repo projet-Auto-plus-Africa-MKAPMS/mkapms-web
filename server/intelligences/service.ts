@@ -1,3 +1,4 @@
+import {assistantLanguageInstruction} from "@shared/interface-language.js";
 /**
  * MKA.P-MS AI — service.
  *
@@ -867,7 +868,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     const boucle = await executerAvecOutils({
       moteur: "intelligences",
       role: input.role ?? null,
-      systeme: `${estDirection ? CONSIGNE_DIRECTION : CONSIGNE_COMPTE}\n${input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT}`,
+      systeme: `${estDirection ? CONSIGNE_DIRECTION : CONSIGNE_COMPTE}\n${input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT}\n${assistantLanguageInstruction(input.langue)}`,
       message,
       images: input.images,
       reasoningEffortPrefere: input.effort,
@@ -922,7 +923,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     const boucle = await executerAvecOutils({
       moteur: "intelligences",
       role: input.role ?? null,
-      systeme: [CONSIGNE_PUBLIC, consigneDomaine, lecture ? `Registre du visiteur (lu par le moteur) :\n${lecture.consigneTon}` : ""]
+      systeme: [CONSIGNE_PUBLIC, consigneDomaine, assistantLanguageInstruction(input.langue), lecture ? `Registre du visiteur (lu par le moteur) :\n${lecture.consigneTon}` : ""]
         .filter((c) => c.length > 0)
         .join("\n\n"),
       message,

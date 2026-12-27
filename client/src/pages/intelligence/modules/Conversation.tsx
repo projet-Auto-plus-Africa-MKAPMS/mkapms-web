@@ -1,3 +1,4 @@
+import {selectedInterfaceLanguage} from "../../../lib/interfaceLanguage";
 /**
  * MKA.P-MS AI — module Conversation (LOT IA02B).
  *
@@ -1024,7 +1025,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       sent.current = { key, text: q, consumesDraft, vocal };
       const suiviId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       setSuiviMission(suiviId);
-      demander.mutate({ suiviId, question: q, sessionId, effort: intensite, modele: modeleChoisi, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
+      demander.mutate({ suiviId, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: modeleChoisi, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
     }
   }
 

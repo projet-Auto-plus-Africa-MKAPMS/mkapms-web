@@ -1,3 +1,5 @@
+import {selectedInterfaceLanguage} from "../lib/interfaceLanguage";
+import RegionalLocaleButton from "../components/RegionalLocaleButton";
 import { WorkspaceRail, WorkspaceMenuButton, AssistantBrand } from "./intelligence/WorkspaceRail";
 import {ProductionMedia} from "./intelligence/modules/ProductionMedia";
 import {TranscriptionAudio} from "./intelligence/modules/TranscriptionAudio";
@@ -705,7 +707,7 @@ export default function CentreIntelligences() {
     setQuestion("");
     const images = pieces;
     setPieces([]);
-    demander.mutate({ question: texteEnvoye, sessionId, images: images.length ? images : undefined, effort: intensite, modele: modeleChoisi });
+    demander.mutate({ question: texteEnvoye, sessionId, langue:selectedInterfaceLanguage(), images: images.length ? images : undefined, effort: intensite, modele: modeleChoisi });
   }
 
   /** Copie honnête : le texte réellement reçu, rien de plus. */
@@ -863,7 +865,8 @@ export default function CentreIntelligences() {
           </div>
         </div>
 
-        <nav className="mt-4 flex items-center gap-2" aria-label="Conversation et préférences">
+        <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label="Conversation et préférences">
+          <RegionalLocaleButton className="text-slate-700"/>
           <WorkspaceMenuButton open={menuOuvert} onClick={() => setMenuOuvert(value => !value)} />
           <span className="text-xs font-bold text-black/60">{ONGLETS.find(item => item.cle === onglet)?.label}</span>
           {ttsSupporte ? (

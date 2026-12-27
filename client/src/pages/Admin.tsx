@@ -1848,6 +1848,7 @@ export default function Admin() {
           <section className="mt-10" id="admin-mode-investisseurs" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-mode-investisseurs")}>
             <h2 className="text-lg font-bold text-slate-800">Mode Investisseurs <span className="text-xs font-normal text-gold-dark">(lecture seule)</span></h2>
             <p className="text-xs text-slate-500">Croissance, revenus, valorisation indicative — pour partenaires financiers.</p>
+            {direction&&<Link to="/comptabilite/investissement" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-sky-800 bg-white px-3 py-2 text-xs font-bold text-sky-900">Registre des candidatures et contrats économiques <FileText size={16}/></Link>}
             {investor.data && (
               <div className="mt-3">
                 <div className="grid gap-3 md:grid-cols-4">

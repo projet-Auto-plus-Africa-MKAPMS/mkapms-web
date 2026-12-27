@@ -31,7 +31,8 @@ const LIENS:HubLink[]=[
 ];
 export function canSeeHubService(role:string|null|undefined,path:string){
   const base=path.split(/[?#]/)[0];
-  if(base==="/comptabilite"||base==="/compta-dirigeant"||base==="/investissement")return canAccessModule(role,"comptabilite");
+  if(base==="/investissement")return !!role; // page privée du titulaire du compte (les données sont filtrées côté serveur).
+  if(base==="/comptabilite"||base==="/compta-dirigeant")return canAccessModule(role,"comptabilite");
   if(base==="/admin/intelligences"||base==="/superadmin")return canAccessModule(role,"super_admin");
   if(base==="/vehicule-sur-commande")return true;
   if(base==="/vehicule-sur-commande/mes-commandes")return canAccessModule(role,"reservations");
@@ -51,6 +52,7 @@ export function accountHubLinks(identity:AccountIdentity):HubLink[]{
     liens.push({label:route.label,to:route.homePath,description:route.fallback?"Espace métier associé":"Votre espace métier",section:isAdmin(role)?"pilotage":"metier"});
   }
   if(role==="super_admin")liens.push({label:"Super Admin",to:"/superadmin",description:"Direction de la plateforme",section:"pilotage",module:"super_admin"});
+  liens.push({label:"Mon espace investisseur",to:"/investissement",description:"Mes candidatures, contrats et mouvements personnels",section:"metier"});
   if(identity.staffPosition==="investisseur"&&role==="user")liens.push({label:"Espace investisseur",to:"/investisseurs/espace-investisseurs",description:"Suivi de vos droits et démarches",section:"metier"});
   // Services publics auparavant présentés sur la carte PDG restent accessibles.
   for(const l of LIENS){if(l.module&&!canAccessModule(role,l.module))continue;if(l.section==="services"&&role!=="super_admin")continue;liens.push(l);}

@@ -55,7 +55,7 @@ const regles = [...REGLES_PERSONNE, ...REGLES_ACTIVITE];
 const personnes = (table: string) =>
   tables.get(table)!.filter((c) => /^int[48]/.test(c.type) && DESIGNE_UNE_PERSONNE.test(c.nom)).map((c) => c.nom);
 /** Colonne qui retrouve la ligne d'essai : « id », ou le compte lui-même quand la table n'a pas de numéro propre. */
-const clef = (table: string) => (tables.get(table)!.some((c) => c.nom === "id") ? "id" : personnes(table)[0]);
+const clef = (table: string) => table === "parts_guest_orders" ? "order_id" : (tables.get(table)!.some((c) => c.nom === "id") ? "id" : personnes(table)[0]);
 
 const lire = async (table: string, qui: Role) =>
   (await pool.query(`SELECT to_jsonb(t) AS ligne FROM "${table}" t WHERE "${clef(table)}"::text = $1`, [cle(table, qui)])).rows[0]?.ligne ??
@@ -88,6 +88,9 @@ const PRECISIONS: Record<string, Record<string, unknown>> = {
   delivery_handover_codes: {phase:"pickup",attempts:0,digest:"SYNTHETIC-DIGEST",consumed_by:null,expires_at:new Date(Date.now()+3600000)},
   subscriptions: { status: "active" },
   professional_work_orders: { completed_at: new Date() },
+  // Le rattachement doit être terminé ; injecter néanmoins des marqueurs de
+  // contact et une échéance résiduelle pour éprouver leur effacement.
+  parts_guest_orders: { state: "claimed", claim_expires_at: new Date(Date.now() + 3600000), email_state: "sent" },
   audit_logs: { entity_type: "user" },
   in_media_productions: { mime: "image/png", operation: "image", statut: "READY" },
   hr_weekly_tasks: { day: 1, start_minute: 0, end_minute: 60 },
@@ -236,6 +239,23 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
     assert.ok(ratees.length < restantes.length, `lignes d'essai impossibles : ${JSON.stringify(ratees.slice(0, 8))}`);
     restantes = ratees;
   }
+  // Les acteurs historiques du paiement invité sont distincts des comptes
+  // ayant revendiqué les commandes : la suppression vise le propriétaire
+  // revendiqué et doit conserver les références techniques du journal.
+  for (const qui of ["anonyme", "voisin"] as const) {
+    await remplir("users", qui, { role: "user", status: "suspended", password_hash: null });
+  }
+  await pool.query("UPDATE parts_guest_orders SET technical_buyer_id = $2 WHERE order_id = $1", [NUMERO.titulaire, NUMERO.anonyme]);
+  await pool.query("UPDATE parts_guest_orders SET technical_buyer_id = $2 WHERE order_id = $1", [NUMERO.temoin, NUMERO.voisin]);
+  const inviteAvant = await lire("parts_guest_orders", "titulaire");
+  assert.ok(inviteAvant, "commande invitée revendiquée présente avant suppression");
+  assert.equal(inviteAvant.state, "claimed");
+  assert.equal(Number(inviteAvant.claimed_user_id), NUMERO.titulaire);
+  assert.equal(Number(inviteAvant.technical_buyer_id), NUMERO.anonyme);
+  assert.equal(inviteAvant.contact_email, adresse("titulaire"));
+  assert.equal(inviteAvant.claim_hash, marque("titulaire"));
+  assert.ok(inviteAvant.claim_expires_at, "échéance résiduelle à effacer");
+
   // Demandes envoyées sans être connecté : seule l'adresse les rattache à quelqu'un.
   const sansConnexion = [...tables]
     .filter(([, colonnes]) => ["user_id", "contact_email"].every((nom) => colonnes.some((c) => c.nom === nom)))
@@ -287,6 +307,12 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   assert.equal(Number((await lire("email_campaign_recipients","temoin")).subscriber_id),NUMERO.temoin,"autre consentement inchangé");
   assert.equal(await lire("developer_consent_attempts","titulaire"),null,"demande OAuth effacée");
   assert.equal(await lire("developer_github_connections","titulaire"),null,"jeton OAuth effacé");
+  const inviteApres = await lire("parts_guest_orders", "titulaire");
+  assert.ok(inviteApres, "preuve de la commande invitée conservée");
+  assert.deepEqual(inviteApres, {
+    ...inviteAvant, contact_email: null, claim_hash: null,
+    claim_expires_at: null, claimed_user_id: null,
+  }, "aucun lien personnel ni secret de revendication ; références de commande, paiement et acteur technique conservées");
 
   // L'adresse du titulaire ne doit plus exister nulle part, sauf la signature d'un contrat (preuve).
   const avecAdresse: string[] = [];

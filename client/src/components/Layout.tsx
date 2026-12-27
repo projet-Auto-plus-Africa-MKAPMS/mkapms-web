@@ -29,6 +29,7 @@ import { useCurrency } from "../lib/currency";
 import { CURRENCIES } from "@shared/currency";
 import { SmartLink, useResolvedTarget } from "../lib/redirect";
 import { useDomain } from "../lib/domain";
+import { useNavigationTranslation } from "../lib/interfaceLanguage";
 
 export { NotificationsBell } from "./NotificationsBell";
 
@@ -47,6 +48,7 @@ const NAV = [
 
 // Élément de menu résolu par le Moteur de Redirection (garde l'état actif).
 function NavItem({ to, label, redirKey }: { to: string; label: string; redirKey: string }) {
+  const t=useNavigationTranslation();
   const resolved = useResolvedTarget(redirKey, to);
   const target = isPublicMenuTarget(resolved.target) ? resolved.target : to;
   return (
@@ -58,13 +60,14 @@ function NavItem({ to, label, redirKey }: { to: string; label: string; redirKey:
         }`
       }
     >
-      {label}
+      {t(label)}
     </NavLink>
   );
 }
 
 function Header() {
   const { user, logout } = useAuth();
+  const t=useNavigationTranslation();
   const canSeeSurCommande = canAccessModule(user?.role, "back_office");
   const navVisible = NAV.filter((item) => item.redirKey !== "nav_sur_commande" || canSeeSurCommande);
   const { pathname } = useLocation();
@@ -98,7 +101,7 @@ function Header() {
           <NotificationsBell />
           <GlobalAccountMenu navigation={NAV} />
           <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} className="btn-gold">
-            Déposer une annonce
+            {t("Déposer une annonce")}
           </SmartLink>
           {user ? (
             <div className="flex items-center gap-2">
@@ -115,12 +118,12 @@ function Header() {
                 <span className="block min-w-0 truncate">{user.name?.split(" ")[0] || "Compte"}</span>
               </SmartLink>
               <button onClick={logout} className="text-sm text-slate-500 hover:text-slate-800">
-                Quitter
+                {t("Quitter")}
               </button>
             </div>
           ) : (
             <SmartLink redirKey="bouton_connexion" fallback="/connexion" allowTarget={(target,external)=>isExactAccountEntry("/connexion",target,external)} className="btn-primary">
-              Connexion
+              {t("Connexion")}
             </SmartLink>
           )}
         </div>
@@ -166,6 +169,7 @@ function Footer() {
 
 function BottomNav() {
   const loc = useLocation();
+  const t=useNavigationTranslation();
   const navRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const nav=navRef.current, shell=nav?.closest<HTMLElement>(".mka-shared-layout");
@@ -189,7 +193,7 @@ function BottomNav() {
     { to: "/compte", label: "Compte", icon: User },
   ];
   return (
-    <nav ref={navRef} aria-label="Navigation principale" className="mka-shared-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden">
+    <nav ref={navRef} aria-label={t("Navigation principale")} className="mka-shared-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden">
       {items.map((it) => {
         const Icon = it.icon;
         const active = loc.pathname === it.to;
@@ -203,7 +207,7 @@ function BottomNav() {
             }`}
           >
             <Icon size={22} strokeWidth={2.5} className={active ? "text-brand" : "text-slate-800"} />
-            <span className="mka-shared-nav-label">{it.label}</span>
+            <span className="mka-shared-nav-label">{t(it.label)}</span>
           </Link>
         );
       })}
@@ -213,6 +217,7 @@ function BottomNav() {
 
 function BackButton() {
   const location = useLocation();
+  const t=useNavigationTranslation();
   const navigate = useNavigate();
   if (location.pathname === "/") return null;
   return (
@@ -222,7 +227,7 @@ function BackButton() {
         onClick={() => navigate(-1)}
         className="flex items-center gap-1 text-sm font-medium text-[#6B7280] hover:text-[#111] transition"
       >
-        <span className="text-lg leading-none">←</span> Retour
+        <span className="text-lg leading-none">←</span> {t("Retour")}
       </button>
     </div>
   );

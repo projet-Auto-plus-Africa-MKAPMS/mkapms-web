@@ -1,3 +1,4 @@
+import { settleGuestSession } from "./parts-engine/guest-checkout.js";
 import { settleBoostInDatabase } from "./modules/boost-settlement-db.js";
 import type { BoostSettlement } from "./modules/boost-settlement.js";
 import type { Request, Response } from "express";
@@ -242,6 +243,10 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     switch (event.type) {
       case "checkout.session.async_payment_succeeded": {
         const session=event.data.object as Stripe.Checkout.Session;
+        if(session.metadata?.guest_parts==="1"){
+          if(!await settleGuestSession(session,"paid"))return res.status(400).send("Commande invitée : confirmation à rapprocher.");
+          break;
+        }
         if(session.mode!=="subscription")break;
         const result=await settleRecurringCheckout(stripe,session);
         if(result.invalid)return res.status(400).send("Abonnement : paiement non rattaché ou non confirmé.");
@@ -253,6 +258,11 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const paymentId = m.payment_id ? Number(m.payment_id) : null;
         const userId = m.user_id ? Number(m.user_id) : null;
         const planCode = m.plan_code;
+        if(m.guest_parts==="1"){
+          if(session.payment_status!=="paid")break;
+          if(!await settleGuestSession(session,"paid"))return res.status(400).send("Commande invitée : confirmation à rapprocher.");
+          break;
+        }
         if(session.mode==="subscription"){
           // Async payment remains pending until its signed success event.
           if(session.payment_status!=="paid")break;
@@ -590,6 +600,11 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         break;
       }
       case "checkout.session.expired": {
+        const guestSession=event.data.object as Stripe.Checkout.Session;
+        if(guestSession.metadata?.guest_parts==="1"){
+          if(!await settleGuestSession(guestSession,"expired"))return res.status(400).send("Commande invitée : expiration à rapprocher.");
+          break;
+        }
         // Paiement abandonné/expiré → on repasse le payment en 'cancelled'
         // (jamais 'paid' sans confirmation signée) + journal Smart Engine.
         const session = event.data.object as Stripe.Checkout.Session;
@@ -618,6 +633,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         // 'pending' : on le passe en 'failed' et on informe le client.
         const pi = event.data.object as Stripe.PaymentIntent;
         const m = pi.metadata || {};
+        // Un refus de carte invité ne clôt pas une session Stripe encore ouverte.
+        if(m.guest_parts==="1")break;
         const paymentId = m.payment_id ? Number(m.payment_id) : null;
         const userId = m.user_id ? Number(m.user_id) : null;
         let updatedUserId: number | null = userId;

@@ -9,6 +9,10 @@
  * avec sa raison (par exemple : aucune base email consentie sur ce pays).
  */
 import { useState } from "react";
+import { useSearchParams,Link } from "react-router-dom";
+import { useAuth } from "../lib/auth";
+import { useScopedRead } from "../lib/useScopedRead";
+import { isDirection,isAdmin } from "@shared/roles";
 import { Handshake, Loader2, MapPin, TrendingUp, Users } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { partnerJourney } from "@shared/partner-journeys";
@@ -22,13 +26,13 @@ const PRIORITY_STYLE: Record<string, string> = {
 };
 
 export default function PartenairesPilotage() {
-  const [tab, setTab] = useState<Tab>("opportunites");
+  const [params,setParams]=useSearchParams();const {user}=useAuth();
+  const [tab, setTab] = useState<Tab>(params.get("tab")==="candidatures"?"candidatures":"opportunites");
+  const filtreInvestisseur=params.get("profession")==="investisseur"&&isDirection(user?.role);
   const utils = trpc.useUtils();
 
   const health = trpc.partnerEngine.health.useQuery();
-  const applications = trpc.partnerEngine.applications.useQuery(undefined, {
-    enabled: tab === "candidatures",
-  });
+  const applications=useScopedRead(isAdmin(user?.role)&&tab==="candidatures", "partner-applications:"+String(filtreInvestisseur),signal=>utils.client.partnerEngine.applications.query(filtreInvestisseur?{profession:"investisseur"}:undefined,{signal}));
   const network = trpc.partnerEngine.network.useQuery(undefined, { enabled: tab === "reseau" });
   const opportunities = trpc.partnerEngine.opportunities.useQuery(undefined, {
     enabled: tab === "opportunites",
@@ -36,7 +40,7 @@ export default function PartenairesPilotage() {
 
   const review = trpc.partnerEngine.review.useMutation({
     onSuccess: () => {
-      void utils.partnerEngine.applications.invalidate();
+      applications.refetch();void utils.partnerEngine.applications.invalidate();
       void utils.partnerEngine.health.invalidate();
     },
   });
@@ -70,7 +74,7 @@ export default function PartenairesPilotage() {
         </div>
       )}
 
-      <div className="flex gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4">
         {([
           ["opportunites", "Opportunités", TrendingUp],
           ["candidatures", "Candidatures", Users],
@@ -179,7 +183,7 @@ export default function PartenairesPilotage() {
 
       {/* ── Candidatures (point 36) ── */}
       {tab === "candidatures" && (
-        <div className="grid gap-3">
+        <div className="grid min-w-0 gap-3">{filtreInvestisseur&&<div className="min-w-0 rounded-xl border border-sky-200 bg-sky-50 p-3"><p className="font-bold text-sky-900">Candidatures investisseurs</p><p className="mt-1 text-sm text-slate-600">L’examen d’une candidature ne constitue pas un contrat ni une activation de droits économiques.</p><div className="mt-2 flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-lg border px-3 text-xs font-bold" onClick={()=>setParams({tab:"candidatures"})}>Toutes les candidatures</button><Link to="/comptabilite/investissement" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-sky-900 px-3 text-xs font-bold text-white">Registre investissement</Link></div></div>}{applications.isError&&<p role="alert" className="text-sm text-red-700">Candidatures indisponibles. <button type="button" onClick={applications.refetch} className="underline">Réessayer</button></p>}
           {applications.isLoading && (
             <div className="flex items-center gap-2 text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" /> Chargement…
@@ -200,7 +204,7 @@ export default function PartenairesPilotage() {
                 Services : {a.services.length > 0 ? a.services.join(", ") : "non précisés"}
               </p>
               {a.message && (
-                <p className="text-sm text-gray-800 mt-1.5 whitespace-pre-wrap rounded-lg bg-gray-50 border border-gray-200 px-2.5 py-2">
+                <p className="break-words text-sm text-gray-800 mt-1.5 whitespace-pre-wrap rounded-lg bg-gray-50 border border-gray-200 px-2.5 py-2">
                   « {a.message} »
                 </p>
               )}
@@ -210,18 +214,18 @@ export default function PartenairesPilotage() {
                     const valeur = Array.isArray(v) ? v.join(", ") : String(v);
                     if (!valeur) return null;
                     return (
-                      <span key={k} className="text-[11px] rounded-full bg-[#D4AF37]/10 text-[#92730F] px-2 py-0.5">
+                      <span key={k} className="min-w-0 break-all text-[11px] rounded-full bg-[#D4AF37]/10 text-[#92730F] px-2 py-0.5">
                         {partnerJourney(a.profession)?.questions.find(([key])=>key===k)?.[1] ?? (k==="activitesDeclarees"?"Prestations déclarées":k==="parcours"?"Parcours":k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()))} : {valeur}
                       </span>
                     );
                   })}
                 </div>
               )}
-              <p className="text-xs text-gray-500 mt-1.5">
+              <p className="break-all text-xs text-gray-500 mt-1.5">
                 {a.reference} — {a.contactName ? a.contactName + " — " : ""}{a.contactEmail ?? "email non fourni"} — {a.contactPhone ?? "téléphone non fourni"}
               </p>
-              {a.status !== "acceptee" && a.status !== "refusee" && (
-                <div className="mt-3 flex gap-2">
+              {isDirection(user?.role)&&a.status !== "acceptee" && a.status !== "refusee" && (
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     onClick={() => review.mutate({ id: a.id, decision: "acceptee" })}
                     disabled={review.isPending}

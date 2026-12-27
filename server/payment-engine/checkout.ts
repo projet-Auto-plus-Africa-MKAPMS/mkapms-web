@@ -80,6 +80,8 @@ export interface CheckoutInput {
   countryCode?: string | null;
   /** Prestataire souhaité par l'utilisateur, respecté s'il est utilisable. */
   preferredProvider?: string | null;
+  /** Réservation de paiement déjà persistée par le parcours invité pièces. Interne uniquement. */
+  guestParts?: {paymentId:number;email:string;expiresAt:number};
 }
 
 export interface CheckoutResult {
@@ -149,6 +151,7 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
     currency,
     service: input.kind,
     preferred: input.preferredProvider ?? null,
+    ...(input.guestParts?{method:"card"}:{}),
     userId: input.userId,
   });
   if (!decision.providerCode) {
@@ -164,7 +167,9 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
   // vraie nature reste dans metadata.payment_kind pour le webhook.
   const paymentTypeSql = paymentTypeForKind(input.kind,input.paymentTypeSql);
 
-  const [pay] = await db
+  const guest=input.guestParts;
+  if(guest && (input.kind!=="pieces_order"||currency!=="EUR"||!input.metadata?.order_id))throw new Error("Contexte de paiement invité invalide.");
+  const [pay] = guest ? await db.select().from(payments).where(eq(payments.id,guest.paymentId)).limit(1) : await db
     .insert(payments)
     .values({
       userId: input.userId,
@@ -178,6 +183,13 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
     })
     .returning();
 
+  if(guest && (!pay||pay.userId!==input.userId||pay.status!=="pending"||pay.currency!==currency||Number(pay.amount)!==amount||
+      Number((pay.metadata as Record<string,unknown>)?.order_id)!==Number(input.metadata?.order_id)))throw new Error("Réservation de paiement invité invalide.");
+  if(guest && pay.stripeSessionId){
+    const previous=await stripe.checkout.sessions.retrieve(pay.stripeSessionId);
+    if(previous.status!=="open"||previous.payment_status!=="unpaid"||!previous.url||previous.metadata?.payment_id!==String(pay.id)||previous.amount_total!==Math.round(amount*100)||previous.currency!=="eur")throw new Error("Ce paiement n’est plus ouvert.");
+    return {url:previous.url,configured:true,paymentId:pay.id,provider:decision.providerCode};
+  }
   // 4. Création de la session Stripe Checkout
   const stringifiedMeta: Record<string, string> = {
     user_id: String(input.userId),
@@ -194,6 +206,7 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
   try {
     session = await stripe.checkout.sessions.create({
       mode: "payment",
+      ...(guest?{customer_email:guest.email,expires_at:guest.expiresAt}:{}),
       // Paiement par carte uniquement : Visa, Mastercard, CB, Amex, etc.
       // Évite que Stripe affiche des moyens externes (Klarna, Bancontact, Amazon Pay...).
       payment_method_types: ["card"],
@@ -214,9 +227,9 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
       ],
       success_url: `${env.PUBLIC_URL}${input.successPath}`,
       cancel_url: `${env.PUBLIC_URL}${input.cancelPath}`,
-    });
+    },guest?{idempotencyKey:`mkapms-pieces-invite-${pay.id}`}:undefined);
   } catch (err) {
-    await db.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
+    if(!guest) await db.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
     throw await providerTrpcError(err, {
       provider: decision.providerCode,
       operation: `checkout:${input.kind}`,
@@ -229,6 +242,7 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
     .set({ stripeSessionId: session.id })
     .where(eq(payments.id, pay.id));
 
+  if(guest&&!session.url)throw new Error("Session de paiement non ouverte.");
   return {
     url: session.url as string,
     configured: true,

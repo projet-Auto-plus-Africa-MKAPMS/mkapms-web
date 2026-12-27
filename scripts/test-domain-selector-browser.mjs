@@ -14,6 +14,7 @@ const hosts = ["www.mkapms.site","www.mkapms.fr","www.mkapms.pro"];
 try {
   for (const width of [320,390,768,1440]) {
     const page = await browser.newPage({viewport:{width,height:844},locale:"fr-FR"});
+    await page.route("**/*",route=>route.abort()); // Only the intercepted fixture origins below are allowed.
     await page.route(/https:\/\/www\.mkapms\.(site|fr|pro)\//,async route=>{
       const u=new URL(route.request().url());
       if(u.pathname==="/fixture.js") return route.fulfill({contentType:"application/javascript",body:js});
@@ -43,11 +44,43 @@ try {
       assert(bounds.x>=0&&bounds.x+bounds.width<=width+1&&bounds.y>=0&&bounds.y+bounds.height<=845,"popup overflows viewport "+JSON.stringify(bounds));
       assert.equal(await menu.locator("button[aria-current='page']").count(),1);
       assert.equal(await menu.locator("button[aria-current='page']").evaluate(el=>el===document.activeElement),true);
-      assert.equal(await menu.locator("button").count(),4);
+      // Keep every original portal and close control, plus the explicit
+      // regional preferences entry. The current portal remains the only
+      // aria-current control and receives the initial focus.
+      assert.equal(await menu.locator("button").count(),5);
+      const close = menu.getByRole("button",{name:"Fermer les portails",exact:true});
+      assert.equal(await close.count(),1);
+      assert.equal(await close.isVisible(),true);
+      for(const domain of hosts){
+        const control=menu.getByRole("button",{name:new RegExp(domain.replaceAll(".","\\."))});
+        assert.equal(await control.count(),1);
+        assert.equal(await control.isVisible(),true);
+        assert.equal(await control.getAttribute("aria-current"),domain===host?"page":null);
+      }
+      const regional=menu.getByRole("button",{name:/^Pays et langue(?:\s|$)/});
+      assert.equal(await regional.count(),1);
+      assert.equal(await regional.isVisible(),true);
+      assert.equal(await regional.getAttribute("aria-current"),null);
       await page.keyboard.press("Escape"); await menu.waitFor({state:"detached"});
       assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
-      await opener.click(); await menu.getByRole("button",{name:"Fermer les portails"}).click();
+      await opener.click(); await close.click();
       await menu.waitFor({state:"detached"});
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
+      // The independent regional-settings dialog consumes this event in the
+      // application. This fixture mounts only the portal selector, so observe
+      // its actual event and ensure clicking it changes no portal or location.
+      await page.evaluate(()=>{
+        window.__mkapmsRegionalEvents=0;
+        window.addEventListener("mkapms:regional-preferences",()=>{window.__mkapmsRegionalEvents++;});
+      });
+      const urlBeforeRegional=page.url();
+      await opener.click();
+      await regional.click();
+      await menu.waitFor({state:"detached"});
+      assert.equal(await page.evaluate(()=>window.__mkapmsRegionalEvents),1);
+      assert.equal(page.url(),urlBeforeRegional);
+      assert.equal(await opener.getAttribute("aria-expanded"),"false");
+      assert.equal(await opener.evaluate(el=>el===document.activeElement),true);
       await opener.click();
       const target = host.endsWith(".site")?"www.mkapms.pro":host.endsWith(".pro")?"www.mkapms.fr":"www.mkapms.site";
       await menu.getByRole("button",{name:new RegExp(target.replaceAll(".","\\."))}).click();

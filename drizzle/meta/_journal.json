@@ -1324,6 +1324,13 @@
       "when": 1797917000000,
       "tag": "0190_password_recovery_session_generation",
       "breakpoints": true
+    },
+    {
+      "idx": 191,
+      "version": "7",
+      "when": 1797918000000,
+      "tag": "0191_guest_parts_checkout",
+      "breakpoints": true
     }
   ]
 }

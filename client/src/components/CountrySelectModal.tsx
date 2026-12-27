@@ -3,15 +3,17 @@
  *
  * S'affiche automatiquement sur mkapms.site si l'utilisateur n'a pas encore
  * choisi son pays. Le choix est persisté dans localStorage.
- * Adapte automatiquement toute l'expérience (langue, devise, contenu).
+ * Le pays et la langue restent indépendants.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Globe, Search, X, ChevronRight } from "lucide-react";
 import { useDomain } from "../lib/domain";
 import { useCurrency } from "../lib/currency";
 import { WORLD_COUNTRIES } from "@shared/countries";
 import { currencyForCountry } from "@shared/currency";
+import { INTERFACE_LANGUAGES, readInterfaceLanguage, setInterfaceLanguage, useInterfaceLanguage, useNavigationTranslation } from "../lib/interfaceLanguage";
+
 
 interface CountryConfig {
   code: string;
@@ -110,12 +112,6 @@ export function storeCountrySelection(sel: CountrySelection): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(sel));
 }
 
-function applyLanguage(langCode: string): void {
-  document.documentElement.lang = langCode;
-  document.documentElement.dir = langCode === "ar" ? "rtl" : "ltr";
-  document.cookie = `mkapms_lang=${encodeURIComponent(langCode)};path=/;max-age=${60 * 60 * 24 * 365};samesite=lax`;
-}
-
 /** Point d'entrée commun du choix explicite : le pied de page et la modale
  * conservent le même pays au prochain chargement, contrairement à un simple
  * changement de devise. */
@@ -124,11 +120,10 @@ export function selectCountryManually(code: string, setCountry: (code: string) =
   if (!country) return false;
   storeCountrySelection({
     countryCode: country.code, countryName: country.name, flag: country.flag,
-    lang: country.lang, langCode: country.langCode, currency: country.currency,
+    lang: INTERFACE_LANGUAGES.find(([code])=>code===readInterfaceLanguage())?.[1]??"Français", langCode: readInterfaceLanguage(), currency: country.currency,
     region: country.region, source: "manual",
   });
   setCountry(country.code);
-  applyLanguage(country.langCode);
   return true;
 }
 
@@ -148,6 +143,20 @@ export default function CountrySelectModal({ onClose }: Props) {
   const { isSite } = useDomain();
   const { setCountry, selectedCountry } = useCurrency();
   const [visible, setVisible] = useState(false);
+  const [explicit, setExplicit] = useState(false);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [saveError,setSaveError]=useState(false);
+  useEffect(()=>{const el=dialog.current;if(explicit&&el&&!el.open)el.showModal();return()=>{if(el?.open)el.close();};},[explicit]);
+  const language=useInterfaceLanguage();
+  const t=useNavigationTranslation();
+  const {country: effectiveCountry}=useCurrency();
+  const [draftCountry,setDraftCountry]=useState("");
+  const [draftLanguage,setDraftLanguage]=useState(language);
+  useEffect(()=>{
+    function open(){setVisible(false);setDraftCountry(effectiveCountry&&COUNTRIES.some(c=>c.code===effectiveCountry)?effectiveCountry:"");setDraftLanguage(readInterfaceLanguage());setSaveError(false);setExplicit(true);}
+    window.addEventListener("mkapms:regional-preferences",open);
+    return()=>window.removeEventListener("mkapms:regional-preferences",open);
+  },[effectiveCountry]);
   const [search, setSearch] = useState("");
   const [activeRegion, setActiveRegion] = useState<string | null>(null);
 
@@ -157,12 +166,10 @@ export default function CountrySelectModal({ onClose }: Props) {
     const stored = getStoredCountrySelection();
     // Un pays choisi ailleurs dans l'application prime sur la détection.
     if (selectedCountry !== null) {
-      if(stored?.source === "manual" && selectedCountry === stored.countryCode) applyLanguage(stored.langCode);
       return;
     }
     if (stored?.source === "manual") {
       setCountry(stored.countryCode);
-      applyLanguage(stored.langCode);
       return;
     }
 
@@ -184,7 +191,6 @@ export default function CountrySelectModal({ onClose }: Props) {
         };
         storeCountrySelection(selection);
         setCountry(detected.code, "automatic");
-        applyLanguage(detected.langCode);
       } else if (window.location.pathname !== "/") {
         setVisible(true);
       }
@@ -213,6 +219,17 @@ export default function CountrySelectModal({ onClose }: Props) {
     return matchSearch && matchRegion;
   });
 
+  if(explicit) return <dialog ref={dialog} onCancel={()=>setExplicit(false)} onClick={e=>{if(e.target===e.currentTarget)setExplicit(false);}} aria-label={t("Pays et langue")} className="fixed inset-0 m-auto w-[calc(100%_-_24px)] max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl bg-white text-slate-900 p-4 shadow-2xl backdrop:bg-black/50">
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-2 text-base font-bold"><Globe size={20}/>{t("Pays et langue")}</h2><button type="button" aria-label={t("Fermer")} onClick={()=>setExplicit(false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border"><X size={20}/></button></div>
+      <p className="text-sm text-slate-600">{language==="en"?"Preferences on this device only. Your delivery and account addresses stay unchanged.":"Préférences de cet appareil uniquement. Vos adresses de livraison et de compte restent inchangées."}</p>
+      <label className="grid gap-1 text-sm font-bold">{t("Pays de consultation")}<select className="min-w-0 w-full rounded-lg border p-3 text-base" value={draftCountry} onChange={e=>setDraftCountry(e.target.value)}><option value="">{t("Choisir un pays")}</option>{COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.flag} {c.name}</option>)}</select></label>
+      <label className="grid gap-1 text-sm font-bold">{t("Langue préférée")}<select className="w-full rounded-lg border p-3 text-base" value={draftLanguage} onChange={e=>{const value=INTERFACE_LANGUAGES.find(([code])=>code===e.target.value)?.[0];if(value)setDraftLanguage(value);}}>{INTERFACE_LANGUAGES.map(([code,name])=><option key={code} value={code}>{name}</option>)}</select></label>
+      <p className="text-xs leading-relaxed text-slate-600">{language==="en"?"Navigation is partially available in French and English. Other languages indicate the preferred AI response language; untranslated pages retain their original wording.":"Navigation partiellement disponible en français et anglais. Les autres langues orientent les réponses IA ; les pages non traduites conservent leur texte d’origine."}</p>
+      <button type="button" className="rounded-xl bg-[#102334] p-3 font-bold text-white" onClick={()=>{if(!setInterfaceLanguage(draftLanguage)){setSaveError(true);return;}if(draftCountry&&draftCountry!==effectiveCountry)selectCountryManually(draftCountry,setCountry);setExplicit(false);}}>{t("Enregistrer")}</button>
+      {saveError&&<p role="alert" className="text-sm text-red-700">{language==="en"?"Preferences could not be saved.":"Préférences non enregistrées."}</p>}
+    </div>
+  </dialog>;
   if (!isSite || !visible) return null;
 
   return (
@@ -234,12 +251,12 @@ export default function CountrySelectModal({ onClose }: Props) {
             </div>
             <div>
               <h2 className="text-base font-black uppercase">Bienvenue sur MKA.P-MS World</h2>
-              <p className="text-xs text-white/60 mt-0.5">Choisissez votre pays pour adapter l'expérience</p>
+              <p className="text-xs text-white/60 mt-0.5">Choisissez votre pays de consultation</p>
             </div>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center text-[10px]">
             {[
-              { icon: "🌍", label: "Langue adaptée" },
+              { icon: "🌍", label: "Pays de consultation" },
               { icon: "💱", label: "Devise locale" },
               { icon: "📋", label: "Réglementation locale" },
             ].map((item) => (
@@ -325,7 +342,7 @@ export default function CountrySelectModal({ onClose }: Props) {
         {/* Footer */}
         <div className="px-4 py-3 bg-[#F5F3EF] border-t border-slate-100 shrink-0">
           <p className="text-[10px] text-slate-400 text-center">
-            Votre choix est mémorisé · Vous pouvez le modifier à tout moment depuis le sélecteur de domaine
+            Votre choix est mémorisé · Pays et langue restent indépendants.
           </p>
         </div>
       </div>

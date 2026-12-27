@@ -13,6 +13,10 @@
  * une activation en un clic sans preuve.
  */
 import { useState } from "react";
+import { useAuth,getToken } from "../../lib/auth";
+import { isDirection } from "@shared/roles";
+import { useScopedRead } from "../../lib/useScopedRead";
+import InvestorApplicationsRegistry from "./InvestorApplicationsRegistry";
 import { trpc } from "../../lib/trpc";
 import { Landmark, Users, FileText, Wallet, RefreshCw, Plus, ShieldCheck, AlertTriangle } from "lucide-react";
 
@@ -41,26 +45,20 @@ const PAYOUT_STATUS_LABELS: Record<string, string> = {
   en_attente: "En attente", paye: "Payé", echoue: "Échoué", litige: "Litige", annule: "Annulé",
 };
 
-export default function InvestissementAdmin() {
-  const [view, setView] = useState<"investisseurs" | "investissements" | "nouveau">("investisseurs");
+export default function InvestissementAdmin(){const {user,token,isSessionLoading}=useAuth();if(isSessionLoading||token!==getToken())return <p role="status" className="container-page py-8">Vérification de la session…</p>;if(!user||!token||!isDirection(user.role))return <p className="container-page py-8" role="alert">Accès Direction / Comptabilité requis.</p>;return <InvestissementAdminSession key={user.id+":"+token}/>;}
+function InvestissementAdminSession(){
+  const client=trpc.useUtils().client;
+  const [view, setView] = useState<"candidatures"|"investisseurs" | "investissements" | "nouveau">("candidatures");
   const [investorIdFiltre, setInvestorIdFiltre] = useState<number | null>(null);
   const [selectedInvestmentId, setSelectedInvestmentId] = useState<number | null>(null);
   const [emailDemo, setEmailDemo] = useState("");
 
-  const investisseurs = trpc.investment.investisseurs.useQuery();
-  const investissements = trpc.investment.investissements.useQuery(
-    investorIdFiltre ? { investorId: investorIdFiltre } : undefined,
-  );
-  const univers = trpc.investment.universUnivestissables.useQuery();
+  const investisseurs=useScopedRead(true,"investment-admin-investors",signal=>client.investment.investisseurs.query(undefined,{signal}));
+  const investissements=useScopedRead(true,"investment-admin-contracts:"+String(investorIdFiltre),signal=>client.investment.investissements.query(investorIdFiltre?{investorId:investorIdFiltre}:undefined,{signal}));
+  const univers=useScopedRead(true,"investment-admin-universes",signal=>client.investment.universUnivestissables.query(undefined,{signal}));
 
-  const historique = trpc.investment.historiqueStatuts.useQuery(
-    { investmentId: selectedInvestmentId! },
-    { enabled: !!selectedInvestmentId },
-  );
-  const versements = trpc.investment.versementsDe.useQuery(
-    { investmentId: selectedInvestmentId! },
-    { enabled: !!selectedInvestmentId },
-  );
+  const historique=useScopedRead(!!selectedInvestmentId,"investment-history:"+selectedInvestmentId,signal=>client.investment.historiqueStatuts.query({investmentId:selectedInvestmentId!},{signal}));
+  const versements=useScopedRead(!!selectedInvestmentId,"investment-payouts:"+selectedInvestmentId,signal=>client.investment.versementsDe.query({investmentId:selectedInvestmentId!},{signal}));
 
   const transitionner = trpc.investment.transitionner.useMutation({
     onSuccess: () => { investissements.refetch(); historique.refetch(); },
@@ -79,15 +77,13 @@ export default function InvestissementAdmin() {
     pricingModel: "fixed_price" as "fixed_price" | "revenue_share" | "hybrid",
     fixedPrice: "", revenueShare: "", currency: "EUR", payoutSchedule: "mensuel" as "hebdomadaire" | "mensuel" | "autre",
   });
-  const conflit = trpc.investment.verifierConflit.useQuery(
-    {
+  const conflitInput={
       countryCode: form.countryCode,
       universeId: form.universeId,
       startAt: form.startAt ? new Date(form.startAt) : new Date(),
       endAt: form.endAt ? new Date(form.endAt) : null,
-    },
-    { enabled: !!form.universeId && !!form.countryCode },
-  );
+    };
+  const conflit=useScopedRead(view==="nouveau"&&!!form.universeId&&!!form.countryCode,JSON.stringify([form.countryCode,form.universeId,form.startAt,form.endAt]),signal=>client.investment.verifierConflit.query(conflitInput,{signal}));
   const creerBrouillon = trpc.investment.creerBrouillon.useMutation({
     onSuccess: () => { investissements.refetch(); setView("investissements"); },
   });
@@ -97,10 +93,10 @@ export default function InvestissementAdmin() {
   });
 
   const investissementSelectionne = (investissements.data ?? []).find((i) => i.id === selectedInvestmentId) ?? null;
-  const nbActifs = (investissements.data ?? []).filter((i) => i.status === "ACTIVE").length;
+  const nbActifs = (investissements.data ?? []).filter((i) => i.status === "ACTIVE"&&!i.isDemo).length;
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="min-w-0 space-y-4 p-3 md:p-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-black text-[#111] flex items-center gap-2">
@@ -126,7 +122,7 @@ export default function InvestissementAdmin() {
           className="mt-2 flex flex-wrap gap-2"
           onSubmit={(e) => { e.preventDefault(); if (emailDemo.trim()) attacherProfilDemo.mutate({ email: emailDemo.trim() }); }}
         >
-          <input className="input flex-1 min-w-[220px]" type="email" placeholder="Email du compte de revue" value={emailDemo} onChange={(e) => setEmailDemo(e.target.value)} required />
+          <input className="input flex-1 min-w-0 w-full" type="email" placeholder="Email du compte de revue" value={emailDemo} onChange={(e) => setEmailDemo(e.target.value)} required />
           <button className="btn-primary !text-sm" disabled={attacherProfilDemo.isPending}>
             {attacherProfilDemo.isPending ? "…" : "Attacher le profil démo"}
           </button>
@@ -144,20 +140,21 @@ export default function InvestissementAdmin() {
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1"><Users size={12} /> Investisseurs</p>
-          <p className="text-2xl font-black text-[#111] mt-1">{investisseurs.data?.length ?? "…"}</p>
+          <p className="text-2xl font-black text-[#111] mt-1">{investisseurs.isError?"Indisponible":investisseurs.data?.length??"…"}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-xs font-bold text-slate-500 flex items-center gap-1"><FileText size={12} /> Contrats actifs</p>
-          <p className="text-2xl font-black text-green-600 mt-1">{nbActifs}</p>
+          <p className="text-xs font-bold text-slate-500 flex items-center gap-1"><FileText size={12} /> Contrats actifs hors démo</p>
+          <p className="text-2xl font-black text-green-600 mt-1">{investissements.isError?"Indisponible":investissements.isLoading?"…":nbActifs}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-xs font-bold text-slate-500 flex items-center gap-1"><FileText size={12} /> Contrats au total</p>
-          <p className="text-2xl font-black text-[#111] mt-1">{investissements.data?.length ?? "…"}</p>
+          <p className="text-2xl font-black text-[#111] mt-1">{investissements.isError?"Indisponible":investissements.data?.length??"…"}</p>
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-slate-200">
+      <div className="flex max-w-full flex-wrap gap-2 border-b border-slate-200">
         {([
+          { key: "candidatures", label: "Candidatures" },
           { key: "investisseurs", label: "Investisseurs" },
           { key: "investissements", label: "Contrats" },
           { key: "nouveau", label: "+ Nouveau contrat" },
@@ -172,6 +169,7 @@ export default function InvestissementAdmin() {
         ))}
       </div>
 
+      {view === "candidatures"&&<InvestorApplicationsRegistry/>}
       {view === "investisseurs" && (
         <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto">
           <table className="w-full text-sm">
@@ -238,7 +236,7 @@ export default function InvestissementAdmin() {
 
           {investissementSelectionne && (
             <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <h2 className="font-black text-[#111]">Contrat #{investissementSelectionne.id} — {investissementSelectionne.universeId} / {investissementSelectionne.countryCode}</h2>
                 <span className={`rounded-full border px-2 py-0.5 text-[11px] font-bold ${STATUS_COLORS[investissementSelectionne.status]}`}>{investissementSelectionne.status}</span>
               </div>
