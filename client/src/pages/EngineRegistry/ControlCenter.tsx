@@ -1209,7 +1209,7 @@ function StatCard({
   onClick,
 }: {
   label: string;
-  value: number;
+  value: number | "—";
   tone?: "warn";
   selected?: boolean;
   onClick?: () => void;
