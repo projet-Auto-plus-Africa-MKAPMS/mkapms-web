@@ -1,239 +1,107 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ArrowRightLeft, Check, Car } from "lucide-react";
+import { ArrowRight, ArrowRightLeft, CalendarCheck, CarFront, Check, ChevronLeft, ClipboardCheck, FileCheck2, Globe2, Handshake, Info, LockKeyhole, ShieldCheck, Wallet } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
-import EstimationRepriseTrustSection from "../components/editorial/EstimationRepriseTrustSection";
+import { useCurrency } from "../lib/currency";
+import { WORLD_COUNTRIES, countryName } from "@shared/countries";
 
-/* ══════════════════════════════════════════════════════════════════════════
-   REPRISE VÉHICULE (/vendre/reprise) — moteur réel server/vo-engine :
-   estimate() renvoie une fourchette (jamais un prix ferme), requestReprise()
-   transmet la demande à l'équipe humaine, accepterOffre/negocierOffre
-   permettent au client de répondre à une offre déjà posée par un humain.
-   ══════════════════════════════════════════════════════════════════════════ */
+const ETAPES = ["Votre véhicule", "Estimation & demande", "Suivi"];
+const STATUT_LABEL: Record<string,string> = { envoyee:"Demande envoyée",en_etude:"En étude",offre_proposee:"Offre reçue",acceptee:"Accord de principe",refusee:"Refusée",annulee:"Annulée" };
+const ETATS = [{value:"excellent",label:"Excellent"},{value:"tres_bon",label:"Très bon"},{value:"bon",label:"Bon"},{value:"correct",label:"Correct"},{value:"a_renover",label:"À rénover"}] as const;
+const EMPTY = {marque:"",modele:"",version:"",annee:"",kilometrage:"",carburant:"",boite:"",plaque:"",etat:"" as ""|typeof ETATS[number]["value"]};
+type VehicleForm = typeof EMPTY;
+const INPUT="mt-1.5 block min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-base text-slate-900 focus:border-[#9b762c] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/30";
+const PRIMARY="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-3 text-sm font-bold text-[#13283b] transition hover:bg-[#e6c45f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#83651c] disabled:cursor-not-allowed disabled:opacity-50";
+const SECONDARY="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-[#163650] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#83651c] disabled:opacity-50";
+const DRAFT_KEY="mkapms_reprise_vehicle_draft_v1";
+// One-tab, short-lived, explicitly saved only at login. Never store plate, contact, message, result ID or credentials.
+function loadDraft(): { form:VehicleForm; country:string } | null {
+ try { const d=JSON.parse(sessionStorage.getItem(DRAFT_KEY)||"null"); if(!d||typeof d.at!=="number"||d.at>Date.now()||Date.now()-d.at>30*60*1000||!WORLD_COUNTRIES.some(c=>c.code===d.country)) return null;
+ const f={...EMPTY}; for(const key of ["marque","modele","version","annee","kilometrage","carburant","boite"] as const) if(typeof d.form?.[key]==="string") f[key]=d.form[key].slice(0,160);
+ if(ETATS.some(e=>e.value===d.form?.etat))f.etat=d.form.etat; return {form:f,country:d.country}; }catch{return null;}
+}
+function saveDraft(form:VehicleForm,country:string){ try {const {plaque,...safe}=form;sessionStorage.setItem(DRAFT_KEY,JSON.stringify({at:Date.now(),form:safe,country}));}catch{/* optional */} }
+function removeDraft(){try{sessionStorage.removeItem(DRAFT_KEY);}catch{/* optional */}}
+function numOk(value:string,min:number,max:number){return value===""||(/^\d+$/.test(value)&&Number(value)>=min&&Number(value)<=max);}
+const money=(n:number|string,code:string)=>`${Number(n).toLocaleString("fr-FR")} ${code}`;
+const FAQ=[
+ ["L’estimation est-elle le prix que je recevrai ?","Non. Elle indique une fourchette de marché ou un repère générique, selon la méthode affichée. Le prix réellement proposé dépend d’une étude du dossier et du contrôle du véhicule."],
+ ["Dois-je créer un compte pour connaître une estimation ?","Non. Vous pouvez commencer librement. Un compte est nécessaire uniquement pour transmettre une demande de reprise et retrouver son suivi."],
+ ["Dois-je acheter un autre véhicule ?","Non, la demande concerne la reprise de votre véhicule. Si vous souhaitez en acheter un autre, vous pouvez également parcourir nos annonces. Une éventuelle opération combinée doit être étudiée séparément ; aucune remise automatique n’est promise."],
+ ["Si j’accepte une offre, la vente est-elle conclue ?","L’acceptation enregistrée correspond à un accord de principe. Les conditions de cession, le contrôle, les documents et le règlement restent à confirmer par les parties avant la vente définitive."],
+ ["Puis-je négocier une offre ?","Oui, depuis votre suivi, vous pouvez envoyer une contre-proposition pour une nouvelle étude humaine. Une contre-proposition ne garantit pas une nouvelle offre."],
+ ["Pourquoi le prix final peut-il différer de l’estimation ?","L’état réel, les équipements, l’entretien, le kilométrage, les défauts, l’historique, les annonces comparables et les documents peuvent faire évoluer la proposition. Une estimation ne remplace pas un contrôle physique."],
+ ["Quels documents préparer ?","Les justificatifs de propriété, d’immatriculation et d’identité, ainsi que l’entretien et les informations sur les défauts ou sinistres connus. Les exigences précises dépendent du pays, du véhicule et de la situation administrative. Ne transmettez pas de document ou de coordonnées bancaires dans le champ Message."],
+ ["Comment organiser la remise du véhicule et le règlement ?","Le lieu, la date, les conditions de remise, un éventuel transport et les modalités de règlement sont à convenir avec l’équipe après étude et vérifications. Aucune collecte, aucun délai ni mode de paiement n’est garanti par la demande en ligne."],
+ ["Puis-je faire une demande depuis un autre pays ?","Vous pouvez renseigner le pays du véhicule. L’envoi dépend des pays ouverts par MKA.P-MS ; les règles locales, les documents, la disponibilité du service et les conditions de remise doivent ensuite être confirmés."],
+ ["Comment retrouver ma demande ?","Connectez-vous au compte utilisé pour l’envoyer. Votre historique affiche la référence et l’état réellement enregistré ; une offre proposée par l’équipe peut être acceptée ou négociée depuis cette page."],
+] as const;
+const JOURNEY=[
+ {icon:CarFront,title:"Décrivez votre véhicule",text:"Identifiez le véhicule, son année, son kilométrage et sa condition. Une plaque est facultative."},
+ {icon:ClipboardCheck,title:"Découvrez une fourchette",text:"La méthode et le niveau de confiance sont affichés. L’estimation est indicative, jamais une offre ferme."},
+ {icon:Handshake,title:"Recevez et étudiez une proposition",text:"L’équipe examine votre demande. Si une offre est proposée, vous pouvez la consulter, l’accepter ou la négocier."},
+ {icon:FileCheck2,title:"Contrôle et cession",text:"Avant une vente définitive, les parties confirment l’état, la propriété, les documents et les conditions de remise et de règlement."},
+];
 
-const ETAPES = ["Informations", "Estimation", "Demande envoyée"];
-
-const STATUT_LABEL: Record<string, string> = {
-  envoyee: "Demande envoyée",
-  en_etude: "En étude",
-  offre_proposee: "Offre reçue",
-  acceptee: "Offre acceptée",
-  refusee: "Refusée",
-  annulee: "Annulée",
-};
-
-export default function RepriseVehicule() {
-  const { user } = useAuth();
-  const [step, setStep] = useState(0);
-  const [form, setForm] = useState({
-    marque: "",
-    modele: "",
-    version: "",
-    annee: "",
-    kilometrage: "",
-    carburant: "",
-    boite: "",
-    plaque: "",
-  });
-  const [ville, setVille] = useState("");
-  const [telephone, setTelephone] = useState("");
-  const [message, setMessage] = useState("");
-  const [negociation, setNegociation] = useState<Record<number, string>>({});
-
-  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
-    setForm((f) => ({ ...f, [k]: e.target.value }));
-
-  const estimer = trpc.voEngine.estimate.useMutation();
-  const demander = trpc.voEngine.requestReprise.useMutation();
-  const mesDemandes = trpc.voEngine.myRepriseRequests.useQuery(undefined, { enabled: !!user });
-  const accepter = trpc.voEngine.accepterOffre.useMutation({ onSuccess: () => mesDemandes.refetch() });
-  const negocier = trpc.voEngine.negocierOffre.useMutation({ onSuccess: () => mesDemandes.refetch() });
-
-  const lancerEstimation = () => {
-    if (!form.marque || !form.modele) return;
-    estimer.mutate(
-      {
-        marque: form.marque,
-        modele: form.modele,
-        version: form.version || undefined,
-        annee: form.annee ? Number(form.annee) : undefined,
-        kilometrage: form.kilometrage ? Number(form.kilometrage) : undefined,
-        carburant: form.carburant || undefined,
-        boite: form.boite || undefined,
-        plaque: form.plaque || undefined,
-      },
-      { onSuccess: () => setStep(1) },
-    );
-  };
-
-  const envoyerDemande = () => {
-    if (!user) return;
-    demander.mutate(
-      {
-        estimationId: estimer.data?.id,
-        countryCode: "FR",
-        city: ville || undefined,
-        contactPhone: telephone || undefined,
-        message: message || undefined,
-      },
-      { onSuccess: () => { setStep(2); mesDemandes.refetch(); } },
-    );
-  };
-
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to="/acheter" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Retour Vente</Link>
-        <h1 className="text-xl font-black text-white flex items-center gap-2"><ArrowRightLeft size={20} className="text-[#D4AF37]" /> Reprise véhicule</h1>
-        <p className="mt-1 text-sm text-white/60">Déposez votre véhicule, recevez une proposition</p>
-      </div>
-      <div className="px-4 mt-4 flex gap-1">
-        {ETAPES.map((e, i) => (
-          <div key={i} className="flex-1">
-            <div className={`h-1 rounded-full ${i <= step ? "bg-[#D4AF37]" : "bg-[#E5E7EB]"}`} />
-            <p className={`text-[8px] mt-0.5 text-center ${i <= step ? "text-[#D4AF37] font-bold" : "text-[#9CA3AF]"}`}>{e}</p>
-          </div>
-        ))}
-      </div>
-
-      {!user && (
-        <div className="mx-4 mt-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-          <Link to="/connexion" className="font-bold underline">Connectez-vous</Link> pour envoyer une demande de reprise.
-        </div>
-      )}
-
-      {step === 0 && (
-        <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-          <h3 className="text-sm font-bold text-[#111]">Informations véhicule</h3>
-          {([
-            ["marque", "Marque", "Ex: Peugeot"],
-            ["modele", "Modèle", "Ex: 3008"],
-            ["version", "Version (optionnel)", "Ex: GT"],
-            ["annee", "Année", "Ex: 2022"],
-            ["kilometrage", "Kilométrage", "Ex: 45000"],
-            ["carburant", "Carburant", "Essence, Diesel, Hybride…"],
-            ["boite", "Boîte", "Manuelle, Automatique"],
-            ["plaque", "Immatriculation (optionnel)", "AB-123-CD"],
-          ] as const).map(([k, l, p]) => (
-            <div key={k}>
-              <label className="text-xs text-[#6B7280]">{l}</label>
-              <input
-                type="text"
-                placeholder={p}
-                value={form[k]}
-                onChange={set(k)}
-                className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm"
-              />
-            </div>
-          ))}
-          <button
-            onClick={lancerEstimation}
-            disabled={estimer.isPending || !form.marque || !form.modele}
-            className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50"
-          >
-            {estimer.isPending ? "Estimation…" : "Estimer mon véhicule"}
-          </button>
-          {estimer.error && <p className="text-xs text-red-600 text-center">{estimer.error.message}</p>}
-        </div>
-      )}
-
-      {step === 1 && estimer.data && (
-        <div className="mx-4 mt-4 space-y-3">
-          <div className="rounded-xl bg-white border border-[#D4AF37]/30 p-4 text-center">
-            <Car size={28} className="mx-auto text-[#D4AF37] mb-2" />
-            <p className="text-xs text-[#6B7280]">Fourchette d'estimation</p>
-            <p className="text-2xl font-black text-[#D4AF37] mt-1">
-              {estimer.data.low.toLocaleString("fr-FR")} – {estimer.data.high.toLocaleString("fr-FR")} {estimer.data.currency}
-            </p>
-            <p className="text-[10px] text-[#6B7280] mt-2">{estimer.data.disclaimer}</p>
-          </div>
-          <div className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
-            <h3 className="text-sm font-bold text-[#111]">Vos coordonnées pour la reprise</h3>
-            <div>
-              <label className="text-xs text-[#6B7280]">Ville</label>
-              <input type="text" value={ville} onChange={(e) => setVille(e.target.value)} className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm" />
-            </div>
-            <div>
-              <label className="text-xs text-[#6B7280]">Téléphone</label>
-              <input type="tel" value={telephone} onChange={(e) => setTelephone(e.target.value)} className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm" />
-            </div>
-            <div>
-              <label className="text-xs text-[#6B7280]">Message (optionnel)</label>
-              <textarea value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2.5 text-sm resize-none h-16" />
-            </div>
-            <button
-              onClick={envoyerDemande}
-              disabled={!user || demander.isPending}
-              className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50"
-            >
-              {demander.isPending ? "Envoi…" : "Envoyer ma demande de reprise"}
-            </button>
-            {demander.error && <p className="text-xs text-red-600 text-center">{demander.error.message}</p>}
-          </div>
-        </div>
-      )}
-
-      {step === 2 && (
-        <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 text-center space-y-2">
-          <Check size={28} className="mx-auto text-green-600" />
-          <h3 className="text-base font-bold text-[#111]">Demande envoyée</h3>
-          <p className="text-xs text-[#6B7280]">Une offre ferme vous sera proposée après étude humaine de votre dossier.</p>
-        </div>
-      )}
-
-      {/* Historique réel des demandes — jamais un montant inventé */}
-      {user && (mesDemandes.data ?? []).length > 0 && (
-        <div className="px-4 mt-6">
-          <h2 className="text-base font-bold text-[#111]">Mes demandes de reprise</h2>
-          <div className="mt-3 space-y-2">
-            {(mesDemandes.data ?? []).map((d) => (
-              <div key={d.id} className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#111]">{d.reference}</h3>
-                  <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold text-slate-600 bg-slate-100">
-                    {STATUT_LABEL[d.status] ?? d.status}
-                  </span>
-                </div>
-                {d.offerAmount && (
-                  <p className="text-lg font-black text-[#D4AF37]">{Number(d.offerAmount).toLocaleString("fr-FR")} €</p>
-                )}
-                {d.status === "offre_proposee" && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => accepter.mutate({ id: d.id })}
-                        disabled={accepter.isPending}
-                        className="rounded-xl bg-[#D4AF37] py-2.5 text-sm font-bold text-white active:scale-[0.98] disabled:opacity-50"
-                      >
-                        Accepter
-                      </button>
-                      <input
-                        type="text"
-                        placeholder="Votre contre-proposition…"
-                        value={negociation[d.id] ?? ""}
-                        onChange={(e) => setNegociation((n) => ({ ...n, [d.id]: e.target.value }))}
-                        className="col-span-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs"
-                      />
-                      <button
-                        onClick={() => {
-                          const msg = negociation[d.id]?.trim();
-                          if (msg) negocier.mutate({ id: d.id, message: msg });
-                        }}
-                        disabled={negocier.isPending || !negociation[d.id]?.trim()}
-                        className="col-span-2 rounded-xl border-2 border-[#E5E7EB] py-2.5 text-sm font-bold text-[#6B7280] disabled:opacity-50"
-                      >
-                        Négocier
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      <EstimationRepriseTrustSection />
+export default function RepriseVehicule(){
+ const {user,isSessionLoading}=useAuth(); const {country:preferredCountry}=useCurrency();
+ const [draft]=useState(loadDraft); const [form,setForm]=useState<VehicleForm>(draft?.form??{...EMPTY});
+ const [country,setCountry]=useState(draft?.country??(WORLD_COUNTRIES.some(c=>c.code===preferredCountry)?preferredCountry!:"FR"));
+ const [step,setStep]=useState(0); const [estimateOwner,setEstimateOwner]=useState<number|null>(null); const [ville,setVille]=useState(""); const [telephone,setTelephone]=useState(""); const [message,setMessage]=useState(""); const [negociation,setNegociation]=useState<Record<number,string>>({}); const [confirmId,setConfirmId]=useState<number|null>(null); const [actionFeedback,setActionFeedback]=useState(""); const heading=useRef<HTMLHeadingElement>(null); const sessionOwner=useRef(user?.id??null);
+ const estimer=trpc.voEngine.estimate.useMutation(); const demander=trpc.voEngine.requestReprise.useMutation();
+ const pays=trpc.country.list.useQuery({activeOnly:true},{staleTime:5*60*1000,retry:false}); const open=pays.data?.some(p=>p.code===country)===true;
+ const mesDemandes=trpc.voEngine.myRepriseRequests.useQuery(undefined,{enabled:!!user});
+ const accepter=trpc.voEngine.accepterOffre.useMutation({onSuccess:r=>{setConfirmId(null);setActionFeedback(r?.status==="acceptee"?"Accord de principe enregistré. La cession et le règlement restent à confirmer.":"Offre non modifiée. Consultez le statut actuel.");mesDemandes.refetch();}});
+ const negocier=trpc.voEngine.negocierOffre.useMutation({onSuccess:r=>{setActionFeedback(r?.status==="en_etude"?"Contre-proposition enregistrée pour étude.":"Offre non modifiée. Consultez le statut actuel.");mesDemandes.refetch();}});
+ useEffect(()=>{if(user&&draft)removeDraft();},[user,draft]);
+ useEffect(()=>{const id=user?.id??null;if(sessionOwner.current!==id){sessionOwner.current=id;estimer.reset();demander.reset();accepter.reset();negocier.reset();setStep(0);setEstimateOwner(null);setForm(f=>({...f,plaque:""}));setVille("");setTelephone("");setMessage("");setNegociation({});setConfirmId(null);setActionFeedback("");if(id!==null)mesDemandes.refetch();}},[user?.id]);
+ const demandes=(mesDemandes.data??[]).filter(d=>d.userId===user?.id);
+ const go=(next:number)=>{setStep(next);requestAnimationFrame(()=>{heading.current?.focus({preventScroll:true});heading.current?.scrollIntoView({block:"start"});});};
+ const update=(e:React.ChangeEvent<HTMLInputElement|HTMLSelectElement>)=>setForm(f=>({...f,[e.target.name]:e.target.value}));
+ const invalid=!numOk(form.annee,1900,2100)||!numOk(form.kilometrage,0,2_000_000);
+ const lancerEstimation=(e:FormEvent)=>{e.preventDefault();if(!form.marque.trim()||!form.modele.trim()||invalid||isSessionLoading)return;const owner=user?.id??null; estimer.mutate({marque:form.marque.trim(),modele:form.modele.trim(),version:form.version.trim()||undefined,annee:form.annee?Number(form.annee):undefined,kilometrage:form.kilometrage?Number(form.kilometrage):undefined,carburant:form.carburant.trim()||undefined,boite:form.boite.trim()||undefined,plaque:form.plaque.trim()||undefined,etat:form.etat||undefined,countryCode:country},{onSuccess:()=>{setEstimateOwner(owner);go(1);}});};
+ const envoyerDemande=(e:FormEvent)=>{e.preventDefault();if(!user||estimateOwner!==user.id||!estimer.data||!open)return;demander.mutate({estimationId:estimer.data.id,countryCode:country,city:ville.trim()||undefined,contactPhone:telephone.trim()||undefined,message:message.trim()||undefined},{onSuccess:()=>{go(2);mesDemandes.refetch();}});};
+ return <div className="min-w-0 bg-[#F5F3EF] text-[#122a3e]" data-testid="reprise-page">
+   <section className="relative isolate overflow-hidden bg-[#10263a] text-white" aria-labelledby="reprise-title">
+    <img src="/b2b-pro/vente.webp" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-center"/>
+    <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#0B1D31]/95 via-[#0B1D31]/85 to-[#10263a]/95 md:bg-gradient-to-r md:from-[#0B1D31]/95 md:via-[#0B1D31]/90 md:to-[#10263a]/45"/>
+    <div className="mx-auto max-w-6xl px-4 py-5 min-[640px]:px-7 md:py-8">
+     <Link to="/acheter" className="inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-white/90"><ChevronLeft size={17}/> Retour Vente</Link>
+     <div className="mx-auto max-w-3xl py-8 text-center min-[640px]:py-14 md:py-20">
+      <p className="flex items-center justify-center gap-2 text-[11px] font-black uppercase tracking-[.15em] text-[#F2D477] min-[640px]:text-xs"><span className="h-px w-8 bg-[#F2D477]"/>MKA.P-MS · Reprise automobile<span className="h-px w-8 bg-[#F2D477]"/></p>
+      <h1 id="reprise-title" className="mt-4 text-3xl font-black leading-tight tracking-tight min-[640px]:text-4xl md:text-5xl">Vendez votre véhicule en toute confiance.</h1>
+      <p className="mx-auto mt-4 max-w-[280px] text-sm leading-6 text-white/90 min-[640px]:max-w-xl min-[640px]:text-base min-[640px]:leading-7">Découvrez une estimation expliquée, puis demandez une proposition de reprise à MKA.P-MS. Vous conservez le choix à chaque étape.</p>
+      <div className="mx-auto mt-6 flex max-w-[290px] flex-col justify-center gap-3 min-[500px]:max-w-none min-[500px]:flex-row"><a href="#reprise-formulaire" className={PRIMARY}>Estimer mon véhicule <ArrowRight size={17}/></a><a href="#reprise-parcours" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/40 bg-white/10 px-4 py-3 text-sm font-bold text-white">Comprendre la reprise</a></div>
+      <div className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-3 text-xs font-semibold text-white/90"><span className="flex items-center gap-1.5"><ShieldCheck size={16} className="text-[#F2D477]"/> Estimation sans engagement</span><span className="flex items-center gap-1.5"><FileCheck2 size={16} className="text-[#F2D477]"/> Étude humaine</span><span className="flex items-center gap-1.5"><Globe2 size={16} className="text-[#F2D477]"/> Selon votre pays</span></div>
+     </div>
     </div>
-  );
+   </section>
+   <div className="mx-auto max-w-6xl space-y-9 px-4 py-7 min-[640px]:px-7 min-[640px]:space-y-12 min-[640px]:py-10">
+    <section className="grid gap-3 md:grid-cols-2" aria-label="Vos possibilités"><article className="rounded-2xl border border-[#D4AF37]/45 bg-white p-5"><ArrowRightLeft size={24} className="text-[#9b762c]"/><h2 className="mt-3 text-lg font-black">Demander une reprise à MKA.P-MS</h2><p className="mt-2 text-sm leading-6 text-slate-600">Décrivez votre véhicule et demandez une étude. Une proposition de rachat peut être établie selon le dossier, sans obligation d’acheter un autre véhicule.</p><a href="#reprise-formulaire" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#163650]">Commencer ma reprise <ArrowRight size={16}/></a></article><article className="rounded-2xl border border-slate-200 bg-white p-5"><CarFront size={24} className="text-[#17617c]"/><h2 className="mt-3 text-lg font-black">Vous souhaitez changer de véhicule ?</h2><p className="mt-2 text-sm leading-6 text-slate-600">Explorez les véhicules disponibles indépendamment de votre demande. Toute opération associant achat et reprise nécessite une étude et un accord spécifiques.</p><Link to="/acheter" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[#163650]">Découvrir les véhicules <ArrowRight size={16}/></Link></article></section>
+    <section id="reprise-formulaire" className="scroll-mt-32 rounded-[1.4rem] border border-[#d6dbe0] bg-white p-4 shadow-sm min-[640px]:p-7" aria-labelledby="reprise-form-title">
+      <h2 id="reprise-form-title" ref={heading} tabIndex={-1} className="scroll-mt-32 text-xl font-black outline-none min-[640px]:text-2xl">{step===0?"Commencer mon estimation":step===1?"Votre estimation et votre demande":"Votre demande a été envoyée"}</h2>
+      <ol className="mt-5 grid grid-cols-3 gap-1.5 min-[640px]:gap-3" aria-label="Étapes de la reprise">{ETAPES.map((label,i)=><li key={label} aria-current={step===i?"step":undefined} className={`min-w-0 rounded-lg border p-2 text-center text-[11px] font-bold leading-tight min-[640px]:p-3 min-[640px]:text-sm ${i===step?"border-[#D4AF37] bg-[#FAF5E5] text-[#122a3e]":i<step?"border-emerald-200 bg-emerald-50 text-emerald-800":"border-slate-200 text-slate-500"}`}><span className="mb-1 block text-base">{i<step?"✓":i+1}</span>{label}</li>)}</ol>
+      {step===0&&<form onSubmit={lancerEstimation} className="mt-5 space-y-5"><p className="text-sm leading-6 text-slate-600">Commencez sans compte. Seules la marque et le modèle sont obligatoires. Plus votre description est précise, plus l’étude pourra être pertinente.</p>{draft&&user&&<p className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Votre brouillon non confidentiel a été repris. Vérifiez-le puis relancez l’estimation ; la plaque n’a pas été conservée.</p>}
+      <div className="grid gap-4 min-[640px]:grid-cols-2">{([['marque','Marque','Peugeot',80,true],['modele','Modèle','3008',120,true],['version','Version (facultatif)','GT',160,false],['annee','Année (facultatif)','2022',4,false],['kilometrage','Kilométrage en km (facultatif)','45000',7,false],['carburant','Carburant (facultatif)','Essence, Diesel, Hybride…',32,false],['boite','Boîte (facultatif)','Manuelle, Automatique',32,false],['plaque','Immatriculation (facultatif)','AB-123-CD',24,false]] as const).map(([k,label,placeholder,max,required])=><label key={k} className="min-w-0 text-sm font-semibold text-slate-700">{label}{required&&<span className="text-[#9b762c]"> *</span>}<input type="text" name={k} className={INPUT} required={required} maxLength={max} inputMode={k==="annee"||k==="kilometrage"?"numeric":undefined} value={form[k]} onChange={update} placeholder={placeholder}/></label>)}
+      <label className="min-w-0 text-sm font-semibold text-slate-700">État général (facultatif)<select name="etat" className={INPUT} value={form.etat} onChange={update}><option value="">Non renseigné</option>{ETATS.map(e=><option key={e.value} value={e.value}>{e.label}</option>)}</select></label>
+      <label className="min-w-0 text-sm font-semibold text-slate-700">Pays du véhicule<select name="country" className={INPUT} value={country} onChange={e=>setCountry(e.target.value)}>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label></div>
+      {invalid&&<p role="alert" className="text-sm text-red-700">Vérifiez l’année (1900–2100) et le kilométrage (0–2 000 000 km), sans espace ni décimale.</p>}
+      <div className="rounded-xl bg-[#F5F7F9] p-3 text-xs leading-5 text-slate-600"><LockKeyhole size={15} className="mr-1 inline text-[#17617c]"/> L’immatriculation est facultative. N’inscrivez aucun document d’identité ou renseignement bancaire. <Link to="/confidentialite" className="font-bold underline">Confidentialité</Link>.</div>
+      <button type="submit" disabled={estimer.isPending||isSessionLoading||!form.marque.trim()||!form.modele.trim()||invalid} className={`${PRIMARY} w-full min-[640px]:w-auto`}>{estimer.isPending?"Estimation en cours…":"Estimer mon véhicule"}<ArrowRight size={17}/></button>{estimer.error&&<p role="alert" className="text-sm text-red-700">L’estimation n’a pas pu aboutir. Vérifiez les informations ou réessayez.</p>}</form>}
+      {step===1&&estimer.data&&<div className="mt-5 space-y-5"><div className="rounded-2xl bg-[#10263a] p-5 text-white min-[640px]:p-7"><p className="text-xs font-bold uppercase tracking-wider text-[#F2D477]">Fourchette d’estimation · {countryName(country)}</p><p className="mt-2 break-words text-2xl font-black text-[#F2D477] min-[640px]:text-3xl" data-testid="reprise-estimation">{money(estimer.data.low,estimer.data.currency)} – {money(estimer.data.high,estimer.data.currency)}</p><p className="mt-2 text-sm font-semibold">Confiance : {estimer.data.confidence} · {estimer.data.sampleSize} annonce(s) trouvée(s)</p><p className="mt-2 text-sm leading-6 text-white/90">{estimer.data.disclaimer}</p><p className="mt-2 text-xs text-white/80">{form.marque} {form.modele} {form.annee} · {form.kilometrage?`${form.kilometrage} km`:"Kilométrage non renseigné"}</p></div><button type="button" className={SECONDARY} onClick={()=>{estimer.reset();go(0);}}>Modifier les informations</button>
+      <form className="space-y-4" onSubmit={envoyerDemande}><h3 className="text-lg font-black">Vos coordonnées pour la reprise</h3><p className="text-sm leading-6 text-slate-600">Votre demande sera enregistrée pour étude humaine. Aucun rachat ni règlement n’est déclenché par son envoi.</p>{!user&&<div className="rounded-xl border border-[#D4AF37]/50 bg-[#FFF9E6] p-4 text-sm leading-6"><p>Votre estimation est accessible sans compte. Connectez-vous uniquement pour envoyer la demande et suivre votre dossier. Vous devrez relancer l’estimation depuis votre compte.</p><Link to="/connexion?next=%2Facheter%2Freprise" onClick={()=>saveDraft(form,country)} className={`${PRIMARY} mt-3`}>Connectez-vous pour continuer</Link></div>}
+      <div className="grid gap-4 min-[640px]:grid-cols-2"><label className="text-sm font-semibold">Ville (facultatif)<input type="text" value={ville} maxLength={120} onChange={e=>setVille(e.target.value)} className={INPUT}/></label><label className="text-sm font-semibold">Téléphone (facultatif)<input type="tel" value={telephone} maxLength={40} onChange={e=>setTelephone(e.target.value)} className={INPUT}/></label></div><label className="block text-sm font-semibold">Message (facultatif)<textarea value={message} maxLength={2000} onChange={e=>setMessage(e.target.value)} className={`${INPUT} min-h-24`} placeholder="Entretien, équipements, défauts connus, disponibilité pour un contrôle…"/></label><p className="text-xs leading-5 text-slate-600">Ne transmettez pas de pièce d’identité, de document bancaire ou de valeur confidentielle dans ce message.</p>
+      {pays.isLoading?<p role="status" className="text-sm">Vérification de la disponibilité du pays…</p>:pays.isError?<p role="alert" className="text-sm">Disponibilité non vérifiée. <button type="button" className="font-bold underline" onClick={()=>pays.refetch()}>Réessayer</button></p>:!open?<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">La demande de reprise n’est pas actuellement ouverte pour ce pays. Vous pouvez modifier le pays si le véhicule se trouve ailleurs, ou consulter le centre d’aide.</p>:null}
+      <button type="submit" className={`${PRIMARY} w-full min-[640px]:w-auto`} disabled={!user||estimateOwner!==user.id||!open||demander.isPending}>{demander.isPending?"Envoi…":"Envoyer ma demande de reprise"}<ArrowRight size={17}/></button>{demander.error&&<p role="alert" className="text-sm text-red-700">Votre demande n’a pas été confirmée. Réessayez ou consultez le centre d’aide.</p>}</form></div>}
+      {step===2&&user&&demander.data?.userId===user.id&&<div className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center"><Check size={30} className="mx-auto text-emerald-700"/><h3 className="mt-2 text-lg font-black">Référence {demander.data.reference}</h3><p className="mt-2 text-sm leading-6">Votre demande a été enregistrée. L’équipe l’étudiera ; une offre n’est pas garantie. Retrouvez son état dans votre suivi.</p><a href="#reprise-suivi" className={`${SECONDARY} mt-4`}>Suivre ma demande</a></div>}
+    </section>
+    {user&&<section id="reprise-suivi" className="scroll-mt-32 rounded-2xl border border-slate-200 bg-white p-4 min-[640px]:p-6"><h2 className="text-xl font-black">Mes demandes de reprise</h2>{mesDemandes.isLoading?<p role="status" className="mt-3 text-sm">Chargement…</p>:mesDemandes.isError?<p role="alert" className="mt-3 text-sm">Suivi indisponible. <button onClick={()=>mesDemandes.refetch()} className="font-bold underline">Réessayer</button></p>:!demandes.length?<p className="mt-3 text-sm text-slate-600">Aucune demande enregistrée pour votre compte.</p>:<div className="mt-4 space-y-3">{demandes.map(d=><article key={d.id} className="rounded-xl border border-slate-200 p-4"><div className="flex flex-wrap justify-between gap-2"><h3 className="break-all font-black">{d.reference}</h3><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{STATUT_LABEL[d.status]??d.status}</span></div><p className="mt-2 text-sm text-slate-600">{countryName(d.countryCode)}{d.city?` · ${d.city}`:""}</p>{d.offerAmount&&<p className="mt-3 text-lg font-black">Offre : {money(d.offerAmount,"EUR")}</p>}{d.status==="offre_proposee"&&d.offerAmount&&<div className="mt-3 space-y-3"><p className="text-sm leading-6 text-slate-600">L’acceptation est un accord de principe pour poursuivre ; elle ne conclut ni la cession ni le règlement.</p>{confirmId===d.id?<div className="flex flex-wrap gap-2"><button className={PRIMARY} disabled={accepter.isPending} onClick={()=>accepter.mutate({id:d.id,expectedAmount:Number(d.offerAmount)})}>Confirmer l’accord de principe</button><button className={SECONDARY} onClick={()=>setConfirmId(null)}>Annuler</button></div>:<button className={PRIMARY} onClick={()=>setConfirmId(d.id)}>Accepter</button>}<label className="block text-sm font-semibold">Votre contre-proposition<input value={negociation[d.id]??""} maxLength={2000} onChange={e=>setNegociation(n=>({...n,[d.id]:e.target.value}))} className={INPUT}/></label><button className={SECONDARY} disabled={negocier.isPending||!negociation[d.id]?.trim()} onClick={()=>negocier.mutate({id:d.id,message:negociation[d.id].trim()})}>Négocier</button></div>}</article>)}</div>}{actionFeedback&&<p role="status" className="mt-3 text-sm font-semibold">{actionFeedback}</p>}{(accepter.error||negocier.error)&&<p role="alert" className="mt-3 text-sm text-red-700">Action non confirmée. Actualisez le suivi avant de réessayer.</p>}</section>}
+    <section id="reprise-parcours" className="scroll-mt-32" aria-labelledby="reprise-parcours-title"><p className="text-center text-xs font-black uppercase tracking-widest text-[#9b762c]">Votre parcours, étape par étape</p><h2 id="reprise-parcours-title" className="mt-2 text-center text-2xl font-black">De l’estimation à la cession</h2><div className="mt-5 grid gap-3 min-[640px]:grid-cols-2 lg:grid-cols-4">{JOURNEY.map((s,i)=><article key={s.title} className="rounded-2xl border border-slate-200 bg-white p-4"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#10263a] text-[#F2D477]"><s.icon size={22}/></span><p className="mt-3 text-xs font-bold text-[#9b762c]">ÉTAPE {i+1}</p><h3 className="mt-1 font-black">{s.title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{s.text}</p></article>)}</div></section>
+    <section className="grid gap-5 rounded-2xl border border-slate-200 bg-white p-5 min-[640px]:p-7 md:grid-cols-2"><div><h2 className="text-xl font-black">Qu’est-ce qui détermine la valeur ?</h2><p className="mt-2 text-sm leading-6 text-slate-600">Le marché observé lorsqu’il existe des annonces pertinentes, puis le kilométrage, l’âge et l’état déclaré servent à la fourchette. À l’étude du dossier, les équipements, l’entretien, l’historique et l’état physique peuvent aussi compter.</p><Link to="/acheter/estimation" className="mt-4 inline-flex min-h-11 items-center gap-2 font-bold text-[#17617c]">Accéder au service Estimation <ArrowRight size={16}/></Link></div><div className="rounded-xl bg-[#F4F7FA] p-4"><h3 className="font-black">Ce que vous pouvez préparer</h3><ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">{["Justificatifs de propriété et d’immatriculation","Informations sur l’entretien et les réparations","Défauts connus, historique et équipements","Documents requis selon votre pays et votre situation"].map(t=><li key={t} className="flex items-start gap-2"><Check size={17} className="mt-1 shrink-0 text-[#17617c]"/>{t}</li>)}</ul><p className="mt-3 text-xs leading-5 text-slate-600">L’équipe confirme les documents et vérifications nécessaires au dossier ; aucun document n’est demandé dans le premier formulaire.</p></div></section>
+    <section className="rounded-2xl bg-[#10263a] p-5 text-white min-[640px]:p-7"><h2 className="text-xl font-black text-[#F2D477] min-[640px]:text-2xl">Une décision éclairée, jusqu’à la remise du véhicule</h2><div className="mt-5 grid gap-5 min-[640px]:grid-cols-3">{[{icon:ShieldCheck,title:"Propriété et contrôle",text:"Confirmer l’identité du vendeur, sa capacité à céder et l’état du véhicule selon le dossier."},{icon:CalendarCheck,title:"Remise à convenir",text:"Confirmer les modalités, le lieu et la date. Un éventuel transport dépend de la disponibilité et d’un accord."},{icon:Wallet,title:"Règlement à confirmer",text:"Vérifier ensemble les conditions et le mode de règlement avant remise définitive. Ne transmettez pas vos coordonnées bancaires dans le formulaire."}].map(s=><article key={s.title}><s.icon size={25} className="text-[#F2D477]"/><h3 className="mt-3 font-black">{s.title}</h3><p className="mt-2 text-sm leading-6 text-white/90">{s.text}</p></article>)}</div><p className="mt-5 flex items-start gap-2 border-t border-white/20 pt-4 text-xs leading-5 text-white/80"><Info size={16} className="mt-0.5 shrink-0 text-[#F2D477]"/> Aucun délai de règlement, de transport, ni prix ferme n’est garanti à ce stade. Une demande en ligne n’est ni une vente ni un paiement.</p></section>
+    <section aria-labelledby="reprise-faq"><h2 id="reprise-faq" className="text-center text-2xl font-black">Questions fréquentes</h2><div className="mx-auto mt-5 max-w-4xl divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white">{FAQ.map(([q,a])=><details key={q} className="group p-4 min-[640px]:px-5"><summary className="cursor-pointer text-sm font-bold leading-6 marker:text-[#9b762c]">{q}</summary><p className="mt-3 text-sm leading-6 text-slate-600">{a}</p></details>)}</div></section>
+    <section className="rounded-2xl border border-[#D4AF37]/40 bg-white p-5 text-center min-[640px]:p-7"><h2 className="text-xl font-black">Prêt à connaître la valeur de votre véhicule ?</h2><p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600">Commencez sans engagement. Pour une question sur votre dossier ou les modalités de reprise dans votre pays, consultez le centre d’aide.</p><div className="mt-5 flex flex-wrap justify-center gap-3"><a href="#reprise-formulaire" className={PRIMARY}>Revenir à mon estimation <ArrowRight size={17}/></a><Link to="/aide" className={SECONDARY}>Centre d’aide</Link><Link to="/confidentialite" className={SECONDARY}>Confidentialité</Link></div></section>
+   </div>
+ </div>;
 }

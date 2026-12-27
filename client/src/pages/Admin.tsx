@@ -11,6 +11,7 @@ import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, 
 import { DashboardHero, DashboardTabs, DashboardMetricsHeader, DashboardSectionNavigation, useAdminSectionItems, MetricTile, type AdminDashboardTab, type DashboardTone } from "../components/admin/AdminDashboardUI";
 import CommandDemo from "./CommandDemo";
 import HomeAdAdministration from "../components/HomeAdAdministration";
+import RepriseQueue from "../components/admin/RepriseQueue";
 import { HOME_AD_PLACEMENTS, matchesHomeAdPlacement, safeBannerUrl } from "@shared/home-ad-placements";
 
 /* Icône TikTok (absente de lucide-react) — même tracé que client/src/pages/Home.tsx::TikTokIcon. */
@@ -484,6 +485,7 @@ function AdminSession() {
           </div>
           <ChevronDown size={18} className="text-[#D4AF37] -rotate-90" />
         </Link>
+        <RepriseQueue />
       </section>
       )}
 

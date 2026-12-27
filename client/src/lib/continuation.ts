@@ -45,7 +45,7 @@ export function resolveSessionDestination(nativeStart: string | null, next: stri
   const target = resumeService(next ?? null);
   if (nativeStart) {
     const path = target?.split("?")[0];
-    if (target && (path === nativeStart || (nativeStart === "/espace-pro" && path && NATIVE_PRO_RESUME.has(path)) ||
+    if (target && (path === nativeStart || (nativeStart === "/" && target === "/acheter/reprise") || (nativeStart === "/espace-pro" && path && NATIVE_PRO_RESUME.has(path)) ||
       (nativeStart === "/intelligence" && (target === NATIVE_IA_PRO_CONVERSATION || path === "/ia/abonnements")))) return target;
     return nativeStart;
   }

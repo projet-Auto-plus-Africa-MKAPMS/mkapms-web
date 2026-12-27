@@ -131,6 +131,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-reprise-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-seller-shortcuts-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-alert-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-world-landing-browser.mjs
@@ -214,6 +215,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE mka_search_privacy_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/migrate.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/mka_search_privacy_fixture node --import tsx server/smart-engine/__tests__/search-privacy.integration.test.ts
+      - name: Reprise — estimation locale et dossier propriétaire sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_reprise_workflow'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_reprise_workflow node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_reprise_workflow node --import tsx server/vo-engine/__tests__/reprise.integration.test.ts
       - name: Boost — paiement et visibilité atomiques sur base PostgreSQL isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_boost_settlement'

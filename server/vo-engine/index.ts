@@ -104,8 +104,8 @@ export const voEngineRouter = router({
 
   /** Le client accepte l'offre : réservé au propriétaire de la demande. */
   accepterOffre: protectedProcedure
-    .input(z.object({ id: z.number().int().positive() }))
-    .mutation(({ ctx, input }) => accepterOffreReprise(input.id, ctx.user.uid)),
+    .input(z.object({ id: z.number().int().positive(), expectedAmount: z.number().positive().optional() }))
+    .mutation(({ ctx, input }) => accepterOffreReprise(input.id, ctx.user.uid, input.expectedAmount)),
 
   /** Le client négocie : réservé au propriétaire de la demande. */
   negocierOffre: protectedProcedure

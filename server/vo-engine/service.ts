@@ -9,7 +9,8 @@
  * un niveau de confiance qui tombe à « faible » quand il n'a rien pour se
  * comparer.
  */
-import { and, avg, count, desc, eq, gte, ilike, lte, sql, type SQL } from "drizzle-orm";
+import { and, avg, count, desc, eq, getTableColumns, gt, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import { db } from "../db.js";
 import { annonces } from "../schema.js";
 import { countryCurrency, requireOpenCountry } from "../country-os/index.js";
@@ -71,13 +72,17 @@ function baremeFallback(input: EstimateInput): number {
 
 export async function estimate(input: EstimateInput): Promise<EstimateResult> {
   const country = (input.countryCode ?? "FR").toUpperCase();
-  const currency = (await countryCurrency(country)) ?? "EUR";
+  const localCurrency = (await countryCurrency(country)) ?? "EUR";
 
   // 1) Marché local : annonces publiées du même modèle, année proche.
   const conds: SQL[] = [
     eq(annonces.status, "publiee"),
-    ilike(annonces.marque, input.marque),
-    ilike(annonces.modele, input.modele),
+    eq(annonces.type, "vente"),
+    eq(annonces.pays, country),
+    eq(annonces.devise, localCurrency),
+    gt(annonces.prix, "0"),
+    sql`lower(${annonces.marque}) = lower(${input.marque.trim()})`,
+    sql`lower(${annonces.modele}) = lower(${input.modele.trim()})`,
   ];
   if (input.annee) {
     conds.push(gte(annonces.annee, input.annee - 3));
@@ -122,10 +127,11 @@ export async function estimate(input: EstimateInput): Promise<EstimateResult> {
   const confidence: EstimateResult["confidence"] =
     method === "modele" ? "faible" : sampleSize >= 10 ? "bonne" : "moyenne";
 
+  const currency = method === "comparables" ? localCurrency : "EUR";
   const disclaimer =
     method === "comparables"
-      ? `Fourchette calculée sur ${sampleSize} annonce(s) comparable(s) réellement publiée(s). Ce n'est pas un prix de vente garanti.`
-      : "Aucune annonce comparable disponible : fourchette calculée sur un barème de décote. Estimation indicative uniquement.";
+      ? `Fourchette calculée sur ${sampleSize} annonce(s) de vente comparable(s) réellement publiée(s) dans le pays et la devise ${currency}. Ce sont des prix affichés, pas des ventes conclues ni un prix garanti.`
+      : `Nombre de comparables locaux insuffisant (${sampleSize}). Barème de décote générique exprimé en EUR, sans conversion ni cotation locale. Estimation indicative uniquement.`;
 
   const [row] = await db
     .insert(voEstimations)
@@ -142,6 +148,7 @@ export async function estimate(input: EstimateInput): Promise<EstimateResult> {
       boite: input.boite ?? null,
       etat: input.etat ?? null,
       countryCode: country,
+      currency,
       low: String(low),
       mid: String(mid),
       high: String(high),
@@ -172,6 +179,13 @@ export async function createRepriseRequest(input: {
   message?: string | null;
 }) {
   await requireOpenCountry(input.countryCode);
+  if (input.estimationId != null) {
+    const [estimation] = await db.select({ id: voEstimations.id }).from(voEstimations).where(and(
+      eq(voEstimations.id, input.estimationId), eq(voEstimations.userId, input.userId),
+      eq(voEstimations.countryCode, input.countryCode.toUpperCase()),
+    )).limit(1);
+    if (!estimation) throw new TRPCError({ code: "BAD_REQUEST", message: "Relancez votre estimation depuis votre compte et pour le pays du véhicule." });
+  }
   const reference = `VO-${Date.now().toString(36).toUpperCase()}`;
   const [row] = await db
     .insert(voRepriseRequests)
@@ -202,8 +216,15 @@ export async function listRepriseRequests(status?: string, limit = 100) {
   const conds: SQL[] = [];
   if (status) conds.push(eq(voRepriseRequests.status, status));
   return db
-    .select()
+    .select({ ...getTableColumns(voRepriseRequests), estimation: {
+      marque: voEstimations.marque, modele: voEstimations.modele, version: voEstimations.version,
+      annee: voEstimations.annee, kilometrage: voEstimations.kilometrage, etat: voEstimations.etat,
+      carburant: voEstimations.carburant, boite: voEstimations.boite, countryCode: voEstimations.countryCode,
+      low: voEstimations.low, high: voEstimations.high, currency: voEstimations.currency,
+      method: voEstimations.method, confidence: voEstimations.confidence,
+    } })
     .from(voRepriseRequests)
+    .leftJoin(voEstimations, and(eq(voEstimations.id, voRepriseRequests.estimationId), eq(voEstimations.userId, voRepriseRequests.userId)))
     .where(conds.length ? and(...conds) : undefined)
     .orderBy(desc(voRepriseRequests.createdAt))
     .limit(limit);
@@ -224,29 +245,34 @@ export async function offerReprise(input: {
       status: "offre_proposee",
       updatedAt: new Date(),
     })
-    .where(eq(voRepriseRequests.id, input.id))
+    .where(and(eq(voRepriseRequests.id, input.id), inArray(voRepriseRequests.status, ["envoyee", "en_etude", "offre_proposee"])))
     .returning();
   return row ?? null;
 }
 
 export async function updateRepriseStatus(id: number, status: string) {
+  // Offer and acceptance are explicit actions; an administrative status change cannot invent either.
+  if (status === "offre_proposee" || status === "acceptee") throw new TRPCError({ code: "BAD_REQUEST", message: "Utilisez l’action dédiée à l’offre ou son acceptation par le client." });
   const [row] = await db
     .update(voRepriseRequests)
     .set({ status, updatedAt: new Date() })
-    .where(eq(voRepriseRequests.id, id))
+    .where(and(eq(voRepriseRequests.id, id), inArray(voRepriseRequests.status, ["envoyee", "en_etude", "offre_proposee"])))
     .returning();
   return row ?? null;
 }
 
 /** Le client accepte l'offre ferme posée par un humain — jamais l'inverse. */
-export async function accepterOffreReprise(id: number, userId: number) {
+export async function accepterOffreReprise(id: number, userId: number, expectedAmount?: number) {
   const [existing] = await db.select().from(voRepriseRequests).where(eq(voRepriseRequests.id, id)).limit(1);
   if (!existing || existing.userId !== userId) return null;
   if (existing.status !== "offre_proposee") return existing;
+  if (!existing.offerAmount || !existing.offerBy || !existing.offerAt || Number(existing.offerAmount) <= 0 || (expectedAmount !== undefined && expectedAmount !== Number(existing.offerAmount))) {
+    throw new TRPCError({ code: "CONFLICT", message: "Cette offre a changé ou n’est pas confirmée. Actualisez votre suivi." });
+  }
   const [row] = await db
     .update(voRepriseRequests)
     .set({ status: "acceptee", updatedAt: new Date() })
-    .where(eq(voRepriseRequests.id, id))
+    .where(and(eq(voRepriseRequests.id, id), eq(voRepriseRequests.userId, userId), eq(voRepriseRequests.status, "offre_proposee"), eq(voRepriseRequests.offerAmount, existing.offerAmount), eq(voRepriseRequests.offerAt, existing.offerAt)))
     .returning();
   return row ?? null;
 }
@@ -260,7 +286,7 @@ export async function negocierOffreReprise(id: number, userId: number, message: 
   const [row] = await db
     .update(voRepriseRequests)
     .set({ status: "en_etude", message: historique.slice(0, 4000), updatedAt: new Date() })
-    .where(eq(voRepriseRequests.id, id))
+    .where(and(eq(voRepriseRequests.id, id), eq(voRepriseRequests.userId, userId), eq(voRepriseRequests.status, "offre_proposee")))
     .returning();
   return row ?? null;
 }
