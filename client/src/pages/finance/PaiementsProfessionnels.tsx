@@ -1,3 +1,5 @@
+import {digitalCommerceReadOnly} from "../../lib/nativeDigitalCommerce";
+
 import { Link } from "react-router-dom";
 import { ChevronLeft, Building2 } from "lucide-react";
 import { trpc } from "../../lib/trpc";
@@ -6,11 +8,12 @@ import {usePrivateSubscriptions} from "../../lib/privateSubscriptions";
 import {isProfessionalSubscription,subscriptionAccountDetails} from "@shared/subscription-account-navigation";
 
 export default function PaiementsProfessionnels() {
+ const readonly=digitalCommerceReadOnly();
   const { user,token,isSessionLoading } = useAuth();
   const mesAbonnements = usePrivateSubscriptions();
   const ouvrirPortail = trpc.abonnements.openPortal.useMutation();
   const abonnementsPro = (mesAbonnements.data ?? []).filter(isProfessionalSubscription);
-  const peutGerer=!!user&&!!token&&getToken()===token&&abonnementsPro.some(a=>subscriptionAccountDetails(a).portalEligible);
+  const peutGerer=!readonly&&!!user&&!!token&&getToken()===token&&abonnementsPro.some(a=>subscriptionAccountDetails(a).portalEligible);
   const ouvrir=()=>{const credential=token;if(!peutGerer)return;ouvrirPortail.mutate({}, {onSuccess:r=>{if(credential===getToken()&&r.url)window.location.href=r.url;}});};
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">

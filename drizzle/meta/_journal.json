@@ -1338,6 +1338,20 @@
       "when": 1797919000000,
       "tag": "0192_trusted_search_metrics",
       "breakpoints": true
+    },
+    {
+      "idx": 193,
+      "version": "7",
+      "when": 1797920000000,
+      "tag": "0193_qualified_listing_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 194,
+      "version": "7",
+      "when": 1797921000000,
+      "tag": "0194_isolated_review_accounts",
+      "breakpoints": true
     }
   ]
 }

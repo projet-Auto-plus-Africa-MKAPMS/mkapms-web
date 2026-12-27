@@ -1,3 +1,6 @@
+import {digitalRegistryCheckout} from "@shared/native-digital-commerce.js";
+import {publicRegistryProduct} from "../ia-commerce/public-catalog.js";
+import {assertDigitalWebPurchase} from "../lib/native-digital-commerce.js";
 /**
  * MKA.P-MS Payment Engine — Sub-router TRPC (connexion contrôlée).
  *
@@ -114,7 +117,7 @@ export const paymentEngineRouter = router({
   // ── Registre central des produits & tarifs (Phase 24) ─────────────────
   // Liste publique (prix affichés aux visiteurs) : uniquement les produits actifs.
   products: publicProcedure.query(async () => {
-    return listProducts(true);
+    return (await listProducts(true)).map(publicRegistryProduct);
   }),
 
   // Résolution serveur d'un prix depuis un code produit. Le prix ne vient
@@ -123,7 +126,7 @@ export const paymentEngineRouter = router({
     .input(z.object({ code: z.string().min(1).max(64), quantity: z.number().int().min(1).max(50).default(1) }))
     .query(async ({ input }) => {
       const product = await resolveProduct(input.code);
-      return { product, price: computePrice(product, input.quantity) };
+      return { product:publicRegistryProduct(product), price: computePrice(product, input.quantity) };
     }),
 
   /**
@@ -144,6 +147,7 @@ export const paymentEngineRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const product = await resolveProduct(input.code);
+      if(digitalRegistryCheckout(product.code,product.paymentCase))assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const kind = KIND_BY_PRODUCT_CODE[product.code] ?? KIND_BY_PAYMENT_CASE[product.paymentCase];
       if (!kind) {
         throw new TRPCError({

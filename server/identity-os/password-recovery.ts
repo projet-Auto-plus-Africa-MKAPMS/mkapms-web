@@ -1,3 +1,4 @@
+import { reviewMarker } from "@shared/review-scope.js";
 /** Récupération du mot de passe : le compte legacy est l'autorité canonique.
  * Les changements de mot de passe sérialisent leurs écritures sous le même verrou
  * utilisateur que la création d'identité et la révocation de génération JWT.
@@ -39,12 +40,12 @@ export async function requestPasswordReset(email:string,meta:Meta={},deliver:typ
   const neutral = {ok:true as const};
   const normalized = normaliseEmail(email);
   const matches = await db.select().from(users).where(sql`lower(${users.email}) = ${normalized}`).limit(2);
-  if (matches.length !== 1 || matches[0].status !== "active") return neutral;
+  if (matches.length !== 1 || matches[0].status !== "active" || reviewMarker(matches[0])) return neutral;
   const owner = matches[0];
   const token = generateOpaqueToken();
   const pending = await db.transaction(async(tx)=>{
     const [current] = await tx.select().from(users).where(eq(users.id,owner.id)).for("update");
-    if (!current || current.status !== "active" || normaliseEmail(current.email)!==normalized) return null;
+    if (!current || current.status !== "active" || reviewMarker(current) || normaliseEmail(current.email)!==normalized) return null;
     const sameEmail = await tx.select({id:users.id}).from(users).where(sql`lower(${users.email}) = ${normalized}`).limit(2);
     if (sameEmail.length!==1||sameEmail[0].id!==current.id) return null;
     // Pas de choix arbitraire parmi des identités historiques dupliquées.
@@ -85,7 +86,7 @@ export async function confirmPasswordReset(token:string,newPassword:string,meta:
   const passwordHash=await hashPassword(newPassword);
   const result=await db.transaction(async(tx)=>{
     const [owner]=await tx.select().from(users).where(eq(users.id,candidate.legacyUserId!)).for("update");
-    if (!owner || owner.status!=="active") return null;
+    if (!owner || owner.status!=="active" || reviewMarker(owner)) return null;
     const sameEmail=await tx.select({id:users.id}).from(users).where(sql`lower(${users.email}) = ${normaliseEmail(owner.email)}`).limit(2);
     if(sameEmail.length!==1||sameEmail[0].id!==owner.id)return null;
     const linked=await tx.select().from(identities).where(eq(identities.legacyUserId,owner.id)).orderBy(identities.id).limit(2).for("update");
@@ -116,11 +117,11 @@ export async function changePassword(legacyUserId:number,currentPassword:string,
   const reason=passwordReason(newPassword);if(reason)return {ok:false as const,reason};
   const [snapshot]=await db.select().from(users).where(eq(users.id,legacyUserId)).limit(1);
   if(!snapshot?.passwordHash)return {ok:false as const,reason:"no_password_set" as const};
-  if(snapshot.status!=="active"||(expectedVersion!==undefined&&snapshot.authSessionVersion!==expectedVersion)||!await comparePassword(currentPassword,snapshot.passwordHash))return {ok:false as const,reason:"wrong_current" as const};
+  if(snapshot.status!=="active"||reviewMarker(snapshot)||(expectedVersion!==undefined&&snapshot.authSessionVersion!==expectedVersion)||!await comparePassword(currentPassword,snapshot.passwordHash))return {ok:false as const,reason:"wrong_current" as const};
   const passwordHash=await hashPassword(newPassword);
   const result=await db.transaction(async(tx)=>{
     const [owner]=await tx.select().from(users).where(eq(users.id,legacyUserId)).for("update");
-    if(!owner||owner.status!=="active"||owner.passwordHash!==snapshot.passwordHash||owner.authSessionVersion!==snapshot.authSessionVersion)return {ok:false as const,reason:"wrong_current" as const};
+    if(!owner||owner.status!=="active"||reviewMarker(owner)||owner.passwordHash!==snapshot.passwordHash||owner.authSessionVersion!==snapshot.authSessionVersion)return {ok:false as const,reason:"wrong_current" as const};
     const rows=await tx.select().from(identities).where(eq(identities.legacyUserId,legacyUserId)).orderBy(identities.id).limit(2).for("update");
     if(rows.length>1||rows[0]&&rows[0].status!=="active")return {ok:false as const,reason:"identity_conflict" as const};
     let identity=rows[0];let created=false;

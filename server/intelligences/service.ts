@@ -1,3 +1,4 @@
+import { accesDeveloppeur } from "./acces-developpeur.js";
 import {assistantLanguageInstruction} from "@shared/interface-language.js";
 /**
  * MKA.P-MS AI — service.
@@ -23,7 +24,7 @@ import {
   CONSIGNE_DIRECTION,
   CONSIGNE_MODE_CHAT,
   CONSIGNE_MODE_TRAVAIL,
-  CONSIGNE_PUBLIC,
+  CONSIGNE_PUBLIC, CONSIGNE_PUBLIC_STANDALONE,
   NOM_MOTEUR,
   PLAFOND_JOUR,
   REGLES,
@@ -34,7 +35,7 @@ import { walletBalanceIfExists, debitWallet, coutCentsVersUnites } from "../ia-c
 import { UNITE_COUT_REEL_EUR } from "../ia-commerce/catalog.js";
 import { lireRegistre, reponseCourtoisie } from "./registre.js";
 import { TRPCError } from "@trpc/server";
-import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy.js";
+import { domainePublicAutorise,domainePublicPayant, type PorteeAssistantPublic } from "@shared/public-assistant-policy.js";
 import { accesPublicProfessionnel } from "./acces-public-pro.js";
 import { engineRegistry } from "../engine-registry/schema.js";
 import { smartAlerts } from "../smart-engine/schema.js";
@@ -61,6 +62,11 @@ import { lireFichier } from "./fichiers.js";
 const OUTILS_PUBLICS = listerParCategorie("vehicules")
   .filter((o) => o.enabled && o.implementationStatus === "IMPLEMENTED")
   .map((o) => o.toolId);
+
+/** Projection historique privée : aucune trace d'un outil de Direction ni son motif détaillé. */
+export function tracesCompteVisibles(lignes:readonly string[]):string[]{
+  return lignes.flatMap(l=>{const match=/^Outil appelé : ([^ ]+) — /.exec(l);return match&&OUTILS_PUBLICS.includes(match[1])?[`Outil appelé : ${match[1]}`]:[];});
+}
 
 function jourCourant(): string {
   return new Date().toISOString().slice(0, 10);
@@ -420,6 +426,7 @@ export interface DemandeInput {
   question: string;
   cote: Cote;
   domaine?: string | null;
+  portee?: PorteeAssistantPublic;
   sessionId?: number | null;
   userId?: number | null;
   /** Rôle réel de l'appelant — gouverne la boucle d'outils des deux côtés (permissions, autonomie). */
@@ -630,17 +637,20 @@ export async function enregistrerEchangeVocal(input: {
 export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   const question = input.question.trim();
   const domainePublic=input.domaine??DOMAINE_DEFAUT;
+  const standalone=input.cote==="public"&&input.portee==="standalone";
   if(input.cote==="public"){
     // Avant création/session, conservation ou appel de modèle : aucun droit
     // n'est déduit de l'interface ni d'un ancien identifiant de conversation.
-    if(!domainePublicAutorise(domainePublic))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas disponible dans l’assistant public."});
+    if(!domainePublicAutorise(domainePublic,input.portee))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas disponible dans l’assistant public."});
     if(domainePublicPayant(domainePublic)){
       const acces=await accesPublicProfessionnel(input.userId);
       if(!acces.disponible)throw new TRPCError({code:"FORBIDDEN",message:"Un abonnement IA professionnel actif et des crédits disponibles sont requis."});
     }
     const etat=await domaineOuvert(domainePublic);
-    if(!etat?.actif||!etat.spec.cotes.includes("public"))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas actuellement ouvert."});
+    if(!etat?.actif||!etat.spec.cotes.includes(standalone?"standalone":"public"))throw new TRPCError({code:"FORBIDDEN",message:"Ce domaine n’est pas actuellement ouvert."});
   }
+  const travailPersonnel=input.cote==="direction" && input.mode==="travail" && input.role!=="super_admin";
+  if(travailPersonnel && !(await accesDeveloppeur(input.userId)).disponible) throw new TRPCError({code:"FORBIDDEN",message:"Un abonnement développeur payé, actif et des crédits disponibles sont requis."});
   const sessionId = await session(input);
   const traceId = randomUUID();
 
@@ -689,7 +699,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     const code = input.domaine ?? DOMAINE_DEFAUT;
     const etat = await domaineOuvert(code);
     if (!etat) return echec(`Domaine d'assistance inconnu : ${code}.`);
-    if (!etat.spec.cotes.includes(input.cote === "public" ? "public" : "direction")) {
+    if (!etat.spec.cotes.includes(input.cote === "public" ? (standalone?"standalone":"public") : "direction")) {
       return echec(
         `Le domaine « ${etat.spec.libelle} » n'est pas servi du côté ${input.cote === "public" ? "public" : "direction"} : il est réservé à la direction.`,
       );
@@ -735,8 +745,8 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       reponse: courtoisie,
       motif: "",
       motifPublic: "",
-      fournisseur: "moteur",
-      modele: `registre:${lecture.intention}/${lecture.registre}`,
+      fournisseur: standalone?null:"moteur",
+      modele: standalone?null:`registre:${lecture.intention}/${lecture.registre}`,
       contexte: [],
       jetons: 0,
       dureeMs: 0,
@@ -792,13 +802,13 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     input.cote === "direction"
       ? [
           ...(estPdg ? await contexteDirection(question) : []),
-          ...(await contexteUtilisateur({
+          ...(!travailPersonnel ? await contexteUtilisateur({
             userId: input.userId,
             role: input.role,
             countryCode: input.countryCode,
             sessionId,
-          })),
-          ...(await contexteMemoire({ question, userId: input.userId, role: input.role, sessionId })),
+          }) : []),
+          ...(await contexteMemoire({ question, userId: input.userId, role: travailPersonnel ? "user" : input.role, sessionId })),
           ...fichiersJoints,
         ]
       : [];
@@ -864,15 +874,15 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     const estDirection = estPdg;
     const outilsProposes = estDirection
       ? listerActifsPourMode(input.mode ?? "chat").map((o) => o.toolId)
-      : OUTILS_PUBLICS;
+      : travailPersonnel ? [] : OUTILS_PUBLICS;
     const boucle = await executerAvecOutils({
       moteur: "intelligences",
       role: input.role ?? null,
-      systeme: `${estDirection ? CONSIGNE_DIRECTION : CONSIGNE_COMPTE}\n${input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT}\n${assistantLanguageInstruction(input.langue)}`,
+      systeme: `${estDirection ? CONSIGNE_DIRECTION : travailPersonnel ? `Tu es ${NOM_MOTEUR}, assistant personnel généraliste du titulaire de ce compte. Réponds dans sa langue. Ne consulte aucune donnée d’un autre compte, aucune mémoire d’entreprise, aucun registre ni code interne. Utilise uniquement le contexte personnel autorisé fourni ; ne révèle jamais de modèle, fournisseur ou secret. Donne des propositions claires, cite les limites et ne fabrique pas d’information.` : CONSIGNE_COMPTE}\n${estDirection ? (input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT) : travailPersonnel ? "TRAVAIL personnel : prépare, explique, analyse et rédige du code fourni ou demandé, revue et plans de tests. Tu n’as aucun accès aux dépôts, au code interne, aux outils de direction ni à des exécuteurs. N’affirme jamais avoir exécuté des tests, modifié un dépôt ou déployé. Aucun outil métier n’est disponible dans ce mode." : "CHAT personnel : aide et conseils, sans promettre des actions indisponibles."}\n${assistantLanguageInstruction(input.langue)}`,
       message,
       images: input.images,
-      reasoningEffortPrefere: input.effort,
-      modelePrefere: input.modele && input.modele !== "auto" ? input.modele : undefined,
+      reasoningEffortPrefere: travailPersonnel ? "medium" : input.effort,
+      modelePrefere: estDirection && input.modele && input.modele !== "auto" ? input.modele : undefined,
       outilsProposes,
       conversationOuverte: !estDirection && input.role != null,
       confidentialite: "interne",
@@ -885,12 +895,12 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       // production sur ce chemin précis, côté direction).
       // Autonomie de travail (décision du PDG du 2 octobre 2026) : assez de tours pour enchaîner lecture, action et contrôle
       // (la limite par défaut de 5 coupait un travail en plein milieu). Les outils HIGH/CRITICAL restent refusés par la politique.
-      maxIterations: 12,
+      maxIterations: travailPersonnel ? 1 : 12,
       // Mode travail : le rendu final d'un long travail (par exemple 27 produits identifiés) a besoin de place, et le
       // raisonnement interne compte dans ce budget — 4000 jetons ont été entièrement consommés par la réflexion à la dernière
       // étape (« 4000 jetons de raisonnement sur 4000 »). Le chat garde 4000 ; une relance automatique élargit encore le
       // budget si besoin (provider.ts, corpsRelanceBudget).
-      maxTokens: input.mode === "travail" ? 16_000 : 4000,
+      maxTokens: estDirection && input.mode === "travail" ? 16_000 : 4000,
       actorId: input.userId ?? null,
       traceId,
       onOutil: input.onOutil,
@@ -922,14 +932,15 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     // par défaut à "user"/"pro"/... — décision PDG explicite, jamais silencieuse).
     const boucle = await executerAvecOutils({
       moteur: "intelligences",
-      role: input.role ?? null,
-      systeme: [CONSIGNE_PUBLIC, consigneDomaine, assistantLanguageInstruction(input.langue), lecture ? `Registre du visiteur (lu par le moteur) :\n${lecture.consigneTon}` : ""]
+      role: standalone?null:input.role ?? null,
+      executionOrdinaireSeulement: standalone ? true : undefined,
+      systeme: [standalone?CONSIGNE_PUBLIC_STANDALONE:CONSIGNE_PUBLIC, consigneDomaine, assistantLanguageInstruction(input.langue), lecture ? `Registre du visiteur (lu par le moteur) :\n${lecture.consigneTon}` : ""]
         .filter((c) => c.length > 0)
         .join("\n\n"),
       message,
       images: input.images,
-      photoPiece: input.photoPiece,
-      outilsProposes: input.photoPiece ? [] : OUTILS_PUBLICS,
+      photoPiece: standalone?false:input.photoPiece,
+      outilsProposes: standalone||input.photoPiece ? [] : OUTILS_PUBLICS,
       conversationOuverte: true,
       // Côté public la question peut contenir des éléments personnels : le niveau
       // déclaré est plus strict, et la Fabrique Intelligence peut donc refuser un fournisseur.
@@ -1048,20 +1059,21 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   // dans une réponse réussie (une réponse API n'est pas seulement ce que
   // l'écran affiche : le JSON lui-même ne doit pas les porter).
   const cotePublic = input.cote === "public";
+  const masquer = cotePublic || !estPdg;
   return {
     sessionId,
     responseId: r.ok?reponseEnregistree?.id:undefined,
     ...(cotePublic&&!input.userId&&r.ok&&reponseEnregistree?{reportRef:traceId}:{}),
     ok: r.ok,
     reponse: r.texte,
-    motif: cotePublic ? r.motifPublic : r.motif,
+    motif: masquer ? r.motifPublic : r.motif,
     motifPublic: r.motifPublic,
-    fournisseur: cotePublic ? null : r.fournisseur,
-    modele: cotePublic ? null : r.modele,
-    contexte: contexteAvecOutils,
+    fournisseur: masquer ? null : r.fournisseur,
+    modele: masquer ? null : r.modele,
+    contexte: cotePublic || estPdg ? contexteAvecOutils : [],
     jetons: r.jetonsEntree + r.jetonsSortie,
     dureeMs: r.dureeMs,
-    appelsOutils: appelsOutilsTrace,
+    appelsOutils: cotePublic || estPdg ? appelsOutilsTrace : appelsOutilsTrace.filter(a=>OUTILS_PUBLICS.includes(a.toolId)).map(a=>({...a,motif:""})),
   };
 }
 

@@ -3,7 +3,7 @@ import { Flag, X } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { AI_REPORT_REASONS, AI_REPORT_LABELS, type AiReportReason } from "@shared/ai-response-report";
 
-export type AIResponseReference={sessionId:number;responseId?:number;reportRef?:string};
+export type AIResponseReference={sessionId:number;responseId?:number;reportRef?:string;portee?:"standalone";guestKey?:string};
 /** Only a persisted response reference is submitted, never chat text or attachments. */
 export default function AIResponseReport({reference}:{reference:AIResponseReference}){
  const [open,setOpen]=useState(false),[reason,setReason]=useState<AiReportReason|"">(""),[ticket,setTicket]=useState<number|null>(null);

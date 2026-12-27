@@ -1,3 +1,4 @@
+import {assertDigitalWebPurchase} from "../lib/native-digital-commerce.js";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, gt } from "drizzle-orm";
@@ -18,6 +19,7 @@ import {
   walletLedger,
   creditWallet,
 } from "./service.js";
+import {publicIaProduct} from "./public-catalog.js";
 import type { IaPlanMeta } from "./catalog.js";
 
 const upsertInput = z.object({
@@ -38,7 +40,7 @@ const upsertInput = z.object({
 
 export const iaCommerceRouter = router({
   // ── Pages commerciales publiques (offre découverte, abonnements, crédits) ──
-  catalog: publicProcedure.query(() => listIaCatalog(true)),
+  catalog: publicProcedure.query(async () => (await listIaCatalog(true)).map(publicIaProduct)),
 
   // ── Espace de pilotage PDG — modifie les prix sans toucher au code ──
   adminCatalog: pdgProcedure.query(() => listIaCatalog(false)),
@@ -120,6 +122,7 @@ export const iaCommerceRouter = router({
   checkoutAbonnement: protectedProcedure
     .input(z.object({ code: z.string() }))
     .mutation(async ({ ctx, input }) => {
+      assertDigitalWebPurchase(ctx.req?.headers?.["user-agent"]);
       const produit = await resolveProduct(input.code).catch(() => null);
       if (!produit || produit.univers !== "ia") throw new TRPCError({ code: "BAD_REQUEST", message: "Offre IA inconnue." });
       if (!produit.active) throw new TRPCError({ code: "FORBIDDEN", message: "Cette offre n'est pas encore activée par la Direction." });

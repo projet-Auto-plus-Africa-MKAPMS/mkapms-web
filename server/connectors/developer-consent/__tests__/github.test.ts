@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {githubConfig,authorizationUrl,randomState,sha256,exchangeGithub,githubIdentity,repositories,workflowRuns,revokeGithub,readOnlyInstallation,guardedProviderFetch,verifyAppRegistration} from "../github.js";
+import {githubConfig,authorizationUrl,randomState,sha256,exchangeGithub,githubIdentity,repositories,workflowRuns,repositorySnapshot,revokeGithub,readOnlyInstallation,guardedProviderFetch,verifyAppRegistration} from "../github.js";
 import {canObserve,canBind,matchExactDeployment} from "../../../intelligences/deploiement/verification.js";
 const vars={DEVELOPER_GITHUB_OAUTH_ENABLED:"true",DEVELOPER_GITHUB_APP_CLIENT_ID:"Iv1.fixture",DEVELOPER_GITHUB_APP_CLIENT_SECRET:"fixture-app-secret",DEVELOPER_GITHUB_APP_ID:"123",DEVELOPER_GITHUB_APP_SLUG:"mkapms-fixture",DEVELOPER_GITHUB_CALLBACK_URL:"https://www.mkapms.site/api/developer-consent/github/callback"};
 const c=githubConfig(vars)!;
@@ -79,4 +79,31 @@ test("revocation guard blocks next provider request and discards an in-flight re
  const exchange=guardedProviderFetch(async()=>active,async()=>{active=false;return Response.json({access_token:"ghu_fixture"})},false);
  assert.equal((await (await exchange("https://github.com/login/oauth/access_token")).json()).access_token,"ghu_fixture");
  await assert.rejects(()=>exchange("https://github.com/login/oauth/access_token"));
+});
+
+test("selected repository snapshot: bounded metadata, real permission intersection, no file/log/token/PR body or writes",async()=>{
+ const seen:string[]=[];
+ let appPerm:Record<string,string>={metadata:"read",actions:"read",contents:"read",pull_requests:"read"};
+ let installationPerm={...appPerm},selected=true,repoMismatch=false;
+ const fake:typeof fetch=async(input,init)=>{
+  const u=String(input);seen.push(u);assert.equal(init?.method??"GET","GET");assert(!u.includes("ghu_fixture"));
+  if(u.includes("/apps/"))return Response.json({id:123,slug:"mkapms-fixture",client_id:"Iv1.fixture",permissions:appPerm});
+  if(u.includes("/user/installations?"))return Response.json({total_count:1,installations:[{...fixture,permissions:installationPerm}]});
+  if(u.includes("/user/installations/52/repositories?"))return Response.json({total_count:1,repositories:[{full_name:"fixture/main",permissions:{pull:selected}}]});
+  if(u.endsWith("/repos/fixture/main"))return Response.json({full_name:repoMismatch?"fixture/other":"fixture/main",permissions:{pull:true},default_branch:"main",private:true,secret:"not-delivered"});
+  if(u.endsWith("branches?per_page=10"))return Response.json([{name:"feature/test",commit:{sha:"b".repeat(40)},protected:false}]);
+  if(u.endsWith("/branches/main"))return Response.json({name:"main",commit:{sha:"a".repeat(40)}});
+  if(u.endsWith("pulls?state=open&per_page=10"))return Response.json([{number:17,title:"Fixture",state:"open",draft:true,head:{sha:"c".repeat(40)},body:"PR-private-body",user:{login:"actor-private"},updated_at:"2026-12-27"}]);
+  throw Error("Unexpected provider call");
+ };
+ const r=await repositorySnapshot(c,"ghu_fixture","fixture/main",fake);
+ assert.equal(r.repository,"fixture/main");assert.equal(r.defaultCommit,"a".repeat(40));assert.equal(r.branches?.[0]?.name,"feature/test");assert.equal(r.pullRequests?.[0]?.number,17);
+ assert(!JSON.stringify(r).match(/not-delivered|PR-private-body|actor-private|ghu_fixture/));assert(!seen.some(u=>/\/contents\/|\/logs|\/git\//.test(u)));
+ installationPerm={metadata:"read",actions:"read"};seen.length=0;
+ const restricted=await repositorySnapshot(c,"ghu_fixture","fixture/main",fake);
+ assert.equal(restricted.branches,null);assert.equal(restricted.defaultCommit,null);assert.equal(restricted.pullRequests,null);assert(!seen.some(u=>/\/branches|\/pulls/.test(u)));
+ appPerm={metadata:"read",actions:"read"};installationPerm={...fixture.permissions,pull_requests:"read"};seen.length=0;
+ const restrictedApp=await repositorySnapshot(c,"ghu_fixture","fixture/main",fake);assert.equal(restrictedApp.branches,null);assert.equal(restrictedApp.pullRequests,null);
+ selected=false;seen.length=0;await assert.rejects(()=>repositorySnapshot(c,"ghu_fixture","fixture/main",fake));assert(!seen.some(u=>u.includes("/repos/")));
+ selected=true;repoMismatch=true;await assert.rejects(()=>repositorySnapshot(c,"ghu_fixture","fixture/main",fake));
 });

@@ -4,8 +4,9 @@ import { intelligencesRouter } from "../index.js";
 import { pool } from "../../db.js";
 import { domainesDuCote } from "../domaines.js";
 import { lireRegistre,reponseCourtoisie } from "../registre.js";
-import { offreIaProValide } from "@shared/public-assistant-policy.js";
+import { offreIaProValide,domainePublicAutorise } from "@shared/public-assistant-policy.js";
 
+const guestKey="4ddce60b-fdd1-4fdb-b7de-ef8d4a9d704c";
 const guest=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:null});
 test("removed domains and anonymous pro denied directly before any session/model",async()=>{
  for(const domaine of ["vie_quotidienne","sante","technique","religion","inconnu","professionnel"]){
@@ -83,4 +84,46 @@ test("paid status depends on active IA product, actual paid ledger and positive 
    preuve=true;balance="0";assert.deepEqual(await compte.accesPublicPro({sessionUserId:123}),{disponible:false,raison:"credits"});
    active=false;assert.deepEqual(await compte.accesPublicPro({sessionUserId:123}),{disponible:false,raison:"abonnement"});
  }finally{objet.query=original;}
+});
+
+test("explicit standalone scope accepts only general conversation; integrated domains unchanged",async()=>{
+ assert(domainePublicAutorise("generaliste","standalone"));
+ assert(!domainePublicAutorise("generaliste"));
+ for(const domaine of ["automobile","professionnel","vie_quotidienne","sante","religion","technique"]){
+  assert(!domainePublicAutorise(domaine,"standalone"));
+  await assert.rejects(guest.assistant({question:"Question synthétique",domaine,portee:"standalone",guestKey}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+ }
+ await assert.rejects(guest.assistant({question:"Question de test",domaine:"generaliste"}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+ const objet=pool as unknown as {query:(...args:unknown[])=>Promise<unknown>}; const original=objet.query;
+ let calls=0;
+ objet.query=async (...args:unknown[])=>{const sql=typeof args[0]==="string"?args[0]:String((args[0] as {text?:string})?.text);calls++; assert(sql.includes('from "in_domaines"'));return {rows:[[false]]};};
+ try{await assert.rejects(guest.assistant({question:"Traduis cette phrase",domaine:"generaliste",portee:"standalone",guestKey}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");assert.equal(calls,1);}finally{objet.query=original;}
+});
+
+test("standalone anonymous requires a random possession token, even before DB access",async()=>{
+ for(const input of [{question:"Question",domaine:"generaliste",portee:"standalone" as const}]) await assert.rejects(guest.assistant(input),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+ await assert.rejects(guest.filPublic({sessionId:42,portee:"standalone"}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+});
+
+import { createHash } from "node:crypto";
+test("same IP cannot read another standalone session; integrated scope cannot read it either",async()=>{
+ const visitor=createHash("sha256").update(`standalone:guest:${guestKey}`).digest("hex").slice(0,32);
+ const objet=pool as unknown as {query:(...args:unknown[])=>Promise<unknown>}; const original=objet.query;
+ let historyReads=0;
+ objet.query=async (...args:unknown[])=>{const sql=typeof args[0]==="string"?args[0]:String((args[0] as {text?:string})?.text);if(sql.includes('from "in_sessions"'))return {rows:[["public",visitor]]};if(sql.includes('from "in_messages"')){historyReads++;return {rows:[]};}throw new Error("Unexpected DB operation");};
+ try{
+  await assert.rejects(guest.filPublic({sessionId:42,portee:"standalone",guestKey:"d7b17919-8f1c-4a2d-baa2-6af6372b9331"}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+  await assert.rejects(guest.filPublic({sessionId:42}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+  assert.equal(historyReads,0);
+  assert.deepEqual(await guest.filPublic({sessionId:42,portee:"standalone",guestKey}),[]);
+  assert.equal(historyReads,1);
+ }finally{objet.query=original;}
+});
+test("standalone visitor can enter a genuine turn using its own session before model access",async()=>{
+ const objet=pool as unknown as {query:(...args:unknown[])=>Promise<unknown>}; const original=objet.query;
+ const fetched=globalThis.fetch; globalThis.fetch=async()=>{throw new Error("Network forbidden in fixture");};
+ let sessions=0,messagesCreated=0;
+ objet.query=async (...args:unknown[])=>{const sql=typeof args[0]==="string"?args[0]:String((args[0] as {text?:string})?.text);if(sql.includes('from "in_domaines"'))return {rows:[[true]]};if(sql.includes('insert into "in_sessions"')){sessions++;return {rows:[[42]]};}if(sql.includes('insert into "in_messages"')){messagesCreated++;return {rows:[[51]]};}if(sql.includes('update "in_sessions"'))return {rows:[]};throw new Error("Unexpected database operation");};
+ try{const r=await guest.assistant({question:"Bonjour",domaine:"generaliste",portee:"standalone",guestKey});assert(r.ok);assert.equal(r.sessionId,42);assert.equal(r.fournisseur,null);assert.equal(r.modele,null);assert.equal(sessions,1);assert.equal(messagesCreated,2);assert.equal(r.appelsOutils.length,0);}
+ finally{objet.query=original;globalThis.fetch=fetched;}
 });

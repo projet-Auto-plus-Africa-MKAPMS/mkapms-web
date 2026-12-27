@@ -37,10 +37,20 @@ export interface DomaineSpec {
    * Côtés où le domaine peut être servi. Un domaine absent de `public` n'est
    * jamais proposé ni répondu au visiteur, même ouvert par le PDG.
    */
-  cotes: readonly ("public" | "direction")[];
+  cotes: readonly ("public" | "direction" | "standalone")[];
 }
 
 export const DOMAINES: DomaineSpec[] = [
+  {
+    code: "generaliste",
+    libelle: "Discussion générale",
+    effet: "Poser librement une question, apprendre, écrire, expliquer, traduire, comparer et préparer du code.",
+    limite: "Information et préparation seulement : aucune action externe, aucun accès privé, aucune validation professionnelle.",
+    consigne: "Aide au quotidien et au travail intellectuel sans filtre métier. Distingue réponse, brouillon et exécution réelle. Pour une question sensible, reste dans l’information générale, encourage un professionnel qualifié, et ne fabrique pas de sources ni d’expertise.",
+    actifParDefaut: true,
+    sourceObligatoire: false,
+    cotes: ["standalone"],
+  },
   {
     code: "automobile",
     libelle: "Automobile & plateforme",

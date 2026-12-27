@@ -16,7 +16,7 @@ import { shopKnowledge } from "./shop-knowledge.js";
 import { interrogerPortier } from "../shop-link/portier.js";
 import { sessionActive } from "../auth.js";
 import { CAPACITES, registre, resume, type CodeCapacite } from "./capacites.js";
-import { router as routerCapacite } from "./routeur.js";
+import { router as routerCapacite,permissionsDuRole } from "./routeur.js";
 import { orchestrer } from "./orchestrateur.js";
 import { etat as etatAutonomie } from "./autonomie.js";
 import { normaliser, type Piece } from "./multimodal.js";
@@ -96,7 +96,18 @@ apiV1.get("/intelligences/contrat", (_req: Request, res: Response) => {
 apiV1.get("/intelligences/capacites", async (req: Request, res: Response) => {
   const { role: r } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
-  const [liste, r2] = await Promise.all([registre(), resume()]);
+  const pdg=r==="super_admin";
+  const registreComplet=await registre();
+  const droits=pdg?[]:await permissionsDuRole(r);
+  const liste=pdg?registreComplet:registreComplet.filter(c=>droits.includes(c.permission));
+  const motifPublic=(etat:string)=>etat==="disponible"?"Disponible selon les droits et quotas applicables.":"Capacité temporairement indisponible.";
+  const r2=pdg?await resume():{
+    total:liste.length,
+    disponibles:liste.filter(c=>c.etat==="disponible").length,
+    interneSeulement:liste.filter(c=>c.etat==="interne_seulement").length,
+    indisponibles:liste.filter(c=>c.etat==="indisponible").length,
+    manquantes:liste.filter(c=>c.etat!=="disponible").map(c=>({capacite:c.libelle,motif:motifPublic(c.etat)}))
+  };
   return res.json({
     ok: true,
     version: "v1",
@@ -106,10 +117,10 @@ apiV1.get("/intelligences/capacites", async (req: Request, res: Response) => {
       libelle: c.libelle,
       usage: c.usage,
       etat: c.etat,
-      motif: c.motif,
+      motif: pdg?c.motif:motifPublic(c.etat),
       permission: c.permission,
       confidentialiteMax: c.confidentialiteMax,
-      repli: c.fallback,
+      repli: pdg?c.fallback:null,
     })),
   });
 });
@@ -135,7 +146,7 @@ apiV1.post("/intelligences/executer", async (req: Request, res: Response) => {
   if (!body.capacite || !codes.includes(body.capacite)) {
     return res.status(400).json({
       ok: false,
-      motif: `Capacité inconnue. Capacités du registre : ${codes.join(", ")}.`,
+      motif: r==="super_admin"?`Capacité inconnue. Capacités du registre : ${codes.join(", ")}.`:"Capacité indisponible.",
     });
   }
   if (!body.message || body.message.trim().length < 2) {
@@ -168,10 +179,10 @@ apiV1.post("/intelligences/executer", async (req: Request, res: Response) => {
     ok: resultat.ok,
     capacite: resultat.capacite,
     texte: resultat.texte,
-    motif: resultat.motif,
-    repli: resultat.repli,
-    fournisseur: resultat.fournisseur,
-    modele: resultat.modele,
+    motif: r==="super_admin"?resultat.motif:resultat.ok?"":"Capacité indisponible ou non autorisée.",
+    repli: r==="super_admin"?resultat.repli:null,
+    fournisseur: r==="super_admin"?resultat.fournisseur:null,
+    modele: r==="super_admin"?resultat.modele:null,
     dureeMs: resultat.dureeMs,
   });
 });
@@ -257,10 +268,10 @@ for (const [verbe, capacite] of Object.entries(ALIAS)) {
       ok: resultat.ok,
       capacite: resultat.capacite,
       texte: resultat.texte,
-      motif: resultat.motif,
-      repli: resultat.repli,
-      fournisseur: resultat.fournisseur,
-      modele: resultat.modele,
+      motif: r==="super_admin"?resultat.motif:resultat.ok?"":"Capacité indisponible ou non autorisée.",
+      repli: r==="super_admin"?resultat.repli:null,
+      fournisseur: r==="super_admin"?resultat.fournisseur:null,
+      modele: r==="super_admin"?resultat.modele:null,
       dureeMs: resultat.dureeMs,
       piecesNonLues: lu.nonLues,
     });
@@ -275,6 +286,7 @@ apiV1.post("/agent/run", async (req: Request, res: Response) => {
   const { role: r, uid } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
 
+  if(r!=="super_admin")return res.status(403).json({ok:false,motif:"Accès non autorisé."});
   const body = req.body as {
     objectif?: string;
     pieces?: Piece[];
@@ -312,5 +324,6 @@ apiV1.post("/agent/run", async (req: Request, res: Response) => {
 apiV1.get("/intelligences/autonomie", async (req: Request, res: Response) => {
   const { role: r } = await role(req);
   if (!r) return res.status(401).json({ ok: false, motif: "Connexion requise." });
+  if(r!=="super_admin")return res.status(403).json({ok:false,motif:"Accès non autorisé."});
   return res.json({ ok: true, version: "v1", domaines: await etatAutonomie() });
 });

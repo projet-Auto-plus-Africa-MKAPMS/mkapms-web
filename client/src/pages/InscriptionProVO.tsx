@@ -1,3 +1,5 @@
+import {digitalCommerceReadOnly} from "../lib/nativeDigitalCommerce";
+import {NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, Upload, ShieldCheck, Building2, FileText, CreditCard, AlertTriangle, User, ChevronRight, Clock } from "lucide-react";
@@ -59,6 +61,7 @@ const VO_PLANS = [
 ];
 
 export default function InscriptionProVO() {
+  const readonly=digitalCommerceReadOnly();
   const { user } = useAuth();
   const { format: formatPrice } = useCurrency();
   const [step, setStep] = useState(0);
@@ -421,6 +424,7 @@ export default function InscriptionProVO() {
 
             {(() => {
               const plan = VO_PLANS.find((p) => p.code === selectedPlan);
+              if(readonly)return <p role="status" className="mt-6 text-sm">{NATIVE_DIGITAL_CONSUMPTION_ONLY}</p>;
               if (plan?.prix == null) {
                 return (
                   <p className="mt-6 text-sm text-[#6B7280]">
@@ -439,7 +443,7 @@ export default function InscriptionProVO() {
                 </button>
               );
             })()}
-            {!user && (
+            {!readonly&&!user && (
               <p className="mt-3 text-xs text-[#6B7280]">Connectez-vous pour finaliser le paiement.</p>
             )}
             <div className="mt-4">

@@ -2,6 +2,7 @@ import { router } from "./trpc.js";
 import {developerConsentRouter} from "./connectors/developer-consent/index.js";
 import { investmentRouter } from "./investment/router.js";
 import { authRouter } from "./routers/auth.js";
+import { reviewRouter } from "./identity-os/review-router.js";
 import { annoncesRouter } from "./routers/annonces.js";
 import { garagesRouter } from "./routers/garages.js";
 import { devisRouter } from "./routers/devis.js";
@@ -160,6 +161,7 @@ import { iaCommerceRouter } from "./ia-commerce/router.js";
 
 export const appRouter = router({
   auth: authRouter,
+  review: reviewRouter,
   developerConsent: developerConsentRouter,
   annonces: annoncesRouter,
   garages: garagesRouter,

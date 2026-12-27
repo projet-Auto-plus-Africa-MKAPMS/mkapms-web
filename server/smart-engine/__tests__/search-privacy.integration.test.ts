@@ -19,7 +19,7 @@ import { detectOpportunities } from "../../partner-engine/service.js";
 import { observe } from "../services/knowledge-base.js";
 import { getSearchStats, getTopSearches, getSearchesWithoutResults } from "../services/search-analytics.js";
 import { eq, sql } from "drizzle-orm";
-import { canMeasureSearch, projectSearchTaxonomy } from "../services/search-taxonomy.js";
+import { canMeasureSearch, projectSearchTaxonomy, qualifyListingSearch, hasAdditionalListingCriteria } from "../services/search-taxonomy.js";
 
 assert.match(process.env.DATABASE_URL ?? "", /@127\.0\.0\.1:\d+\/mka_search_privacy_fixture$/, "Disposable loopback fixture only");
 const RAW = "fixture-secret@example.invalid";
@@ -65,22 +65,41 @@ try {
 
   // Actual listing query, genuine result, same ranking regardless of consent.
   const input={q:"Peugeot",type:"vente" as const,categorie:"berline" as const,pays:"GN"};
-  const no=await annoncesRouter.createCaller(ctx()).list(input);
-  const old=await annoncesRouter.createCaller(ctx(V1)).list(input);
-  const refused=await annoncesRouter.createCaller(ctx(NO)).list(input);
+  const explicit="/acheter?q=Peugeot&categorie=berline&pays=GN";
+  const no=await annoncesRouter.createCaller(ctx(undefined,explicit)).list(input);
+  const old=await annoncesRouter.createCaller(ctx(V1,explicit)).list(input);
+  const refused=await annoncesRouter.createCaller(ctx(NO,explicit)).list(input);
   const privateRoute=await annoncesRouter.createCaller(ctx(YES,"/admin")).list(input);
   assert.deepEqual(no.items.map(x=>x.id),[listing.id]);
   for(const res of [old,refused,privateRoute]) assert.deepEqual(res,no);
   await sleep();assert.equal(await measure(),0);
-  const allowed=await annoncesRouter.createCaller(ctx(YES)).list(input);
+  // Same real Home queries as Home.tsx: automatic loads are not demand.
+  const homeInputs=[{pays:"GN",categorieAnnonce:"officielle" as const},{pays:"GN",boosted:true},{pays:"GN",selectionMka:true},{pays:"GN",type:"vente" as const,limit:32},{pays:"GN",type:"location" as const,limit:24},{pays:"GN",categorieAnnonce:"particulier" as const,type:"vente" as const},{pays:"GN",categorieAnnonce:"professionnelle" as const},{pays:"GN",famille:"moto" as const,limit:24}];
+  for(let n=0;n<3;n++) for(const request of homeInputs){const ordinary=await annoncesRouter.createCaller(ctx(NO,"/")).list(request);const consent=await annoncesRouter.createCaller(ctx(YES,"/")).list(request);assert.deepEqual(consent,ordinary);}
+  for(const [route,request] of [
+    ["/",input],["/acheter",input],["/acheter?resultats=1&pays=GN",{type:"vente",pays:"GN"}],
+    ["/louer/utilitaires",{type:"location",pays:"GN",categoriesLocation:["utilitaire","fourgon","camping-car"]}],
+    ["/acheter?categorie=berline&pays=FR",input],["/acheter?categorie=suv&pays=GN",input],
+    ["/acheter?q=Peugeot&categorie=berline&pays=GN",{...input,offset:24}],
+    ["/acheter?categorie=moto&pays=ZZ",{type:"vente",categorie:"moto",pays:"ZZ"}],
+  ] as const){await annoncesRouter.createCaller(ctx(YES,route)).list(request as any);}
+  await sleep();assert.equal(await measure(),0,"home, default browse, mismatched market/filter, pagination and marker alone do not measure demand");
+  assert.equal(qualifyListingSearch(req(YES,"/acheter?categorie=berline&pays=GN"),{type:"vente",categorie:"berline",pays:"GN"}).qualified,true);
+  assert.equal(hasAdditionalListingCriteria({villeExacte:true,comparablesExacts:true,equipements:[],carburants:[],avecPhotos:false,avecVideo:false,kmMax:0}),false);
+  assert.equal(hasAdditionalListingCriteria({boosted:false}),true);
+  assert.equal(hasAdditionalListingCriteria({prixMax:0}),true);
+  assert.equal(hasAdditionalListingCriteria({equipements:["GPS"]}),true);
+  assert.equal(hasAdditionalListingCriteria({ville:"Fixture"}),true);
+  const allowed=await annoncesRouter.createCaller(ctx(YES,explicit)).list(input);
   assert.deepEqual(allowed,no);
   await waitCount(1);
 
   const fake={query:RAW,filters:{categorie:"suv",marque:RAW,foo:RAW,schema:"taxonomie_anonyme_v2",origin:"annonces_list"},ville:RAW,pays:"FR",budgetMin:12345,clickedAnnonceId:999,resultCount:123};
   for(const c of [undefined,V1,NO]) assert.deepEqual(await smartEngineRouter.createCaller(ctx(c)).logSearch(fake),{skipped:true});
   assert.deepEqual(await smartEngineRouter.createCaller(ctx(YES,"/compte")).logSearch(fake),{skipped:true});
-  const declared=await smartEngineRouter.createCaller(ctx(YES)).logSearch(fake);
+  const declared=await smartEngineRouter.createCaller(ctx(YES)).logSearch({...fake,qualifiedListing:true} as any);
   assert.equal("skipped" in declared,false);
+  assert.equal("qualifiedSearch" in declared && declared.qualifiedSearch,false);
   await waitCount(2);
   assert.equal((await getSearchStats()).total,1);
   assert.equal((await getSearchStats()).declaredTotal,1);
@@ -100,14 +119,16 @@ try {
   // six narrower text/ville searches, six rental category searches, and
   // three multi-category rental requests (one event per request).
   let expected=2;
-  async function search(input: Parameters<ReturnType<typeof annoncesRouter.createCaller>["list"]>[0], n:number) {
-    for(let i=0;i<n;i++) { const res=await annoncesRouter.createCaller(ctx(YES)).list(input); assert.equal(res.total,0); await waitCount(++expected); }
+  async function search(input: Parameters<ReturnType<typeof annoncesRouter.createCaller>["list"]>[0], n:number, pathname="/acheter") {
+    const p=new URLSearchParams();for(const key of ["type","categorie","q","pays","ville","prixMax"] as const){const v=input[key];if(v!==undefined)p.set(key,String(v));}
+    for(let i=0;i<n;i++) { const res=await annoncesRouter.createCaller(ctx(YES,`${pathname}?${p}`)).list(input); assert.equal(res.total,0); await waitCount(++expected); }
   }
   await search({type:"vente",categorie:"suv",pays:"GN"},6);
   await search({q:RAW,type:"vente",categorie:"berline",ville:RAW,pays:"DE"},6);
-  await search({type:"location",categorie:"suv",pays:"GN"},5);
-  await search({type:"location",categoriesLocation:["utilitaire","fourgon"],pays:"FR"},3);
-  await search({type:"vente",categorie:"moto",pays:"ZZ"},5);
+  await search({type:"location",categorie:"suv",pays:"GN",villeExacte:true,equipements:[],carburants:[],comparablesExacts:true,avecPhotos:false},5,"/louer");
+  await search({type:"location",categoriesLocation:["utilitaire","fourgon","camping-car"],pays:"FR",villeExacte:true,equipements:[]},3,"/louer/utilitaires");
+  // Market from a preference absent from URL is not asserted as a selected market.
+  for(let i=0;i<5;i++){await annoncesRouter.createCaller(ctx(YES,"/acheter?categorie=moto")).list({type:"vente",categorie:"moto",pays:"GN"});await waitCount(++expected);}
   // A narrowing filter must not condemn the otherwise available category.
   await search({type:"vente",categorie:"berline",prixMax:1,pays:"GN"},2);
   const cleanLogs=await db.select().from(smartSearchMetrics);
@@ -115,10 +136,12 @@ try {
   assert.ok(!JSON.stringify(cleanLogs).includes(RAW));
   assert.ok(cleanLogs.every(r=>!["userId","sessionId","ville","budgetMin","clickedAnnonceId","filters"].some(k=>k in r)));
   assert.equal(cleanLogs.filter(r=>r.pays===null).length,5);
+  assert.ok(cleanLogs.filter(r=>r.pays===null).every(r=>r.query===null&&r.additionalCriteria));
+  assert.ok(cleanLogs.filter(r=>r.origin==="annonces_list").every(r=>r.qualifiedSearch));
   assert.equal(cleanLogs.filter(r=>r.query==="berline").length,0);
   assert.equal(cleanLogs.filter(r=>r.query==="suv"&&r.intent==="vente").length,6);
   assert.equal(cleanLogs.filter(r=>r.query==="suv"&&r.intent==="location").length,5);
-  assert.equal(cleanLogs.filter(r=>r.intent==="location"&&r.pays==="FR"&&r.categories.length===2&&r.query===null).length,3);
+  assert.equal(cleanLogs.filter(r=>r.intent==="location"&&r.pays==="FR"&&r.categories.length===3&&r.query===null).length,3);
   const cleanKnowledge=await db.select().from(smartKbEntries);
   assert.ok(!JSON.stringify(cleanKnowledge).includes(RAW));
   assert.ok(cleanKnowledge.every(r=>r.createdBy===null));
@@ -128,6 +151,10 @@ try {
   // Historical client could forge v2 schema/origin + null identity fields.
   // Even recent rows with exact old markers are not trusted or imported.
   const forged=await db.insert(smartSearchLogs).values(Array.from({length:10},()=>({query:"camion",filters:{schema:"taxonomie_anonyme_v2",origin:"annonces_list",categories:["camion"],type:"vente"},pays:"FR",resultCount:0,hasResults:false}))).returning();
+  // The trusted-table v3 lineage from before 0193 could include automatic
+  // Home queries, so even these server origin rows do not become evidence.
+  const unqualified=await db.insert(smartSearchMetrics).values(Array.from({length:10},()=>({origin:"annonces_list",query:"camion",categories:["camion"],intent:"vente",freeText:false,additionalCriteria:false,pays:"FR",resultCount:0,hasResults:false}))).returning();
+  assert.ok(unqualified.every(r=>!r.qualifiedSearch));
   const oldKb=await db.insert(smartKbEntries).values([{domain:"mot_cle",type:"terme",value:RAW,signature:"legacy-raw-keyword",observations:10,firstSource:"recherche",createdBy:owner.id},{domain:"vehicule",type:"marque",value:RAW,signature:"legacy-raw-brand",observations:10,firstSource:"recherche",createdBy:owner.id}]).returning();
   // Legitimate curated data remains available and can generate a normal proposal.
   for(const brand of ["Fixture Curated Brand A","Fixture Curated Brand B"]) for(let i=0;i<3;i++) await observe({domain:"vehicule",type:"marque",value:brand,source:"manuel"});
@@ -159,10 +186,11 @@ try {
   assert.ok(!proposals.some(r=>r.category==="mots_cles"&&["camion","berline"].includes(String(r.evidence?.query))));
   assert.ok(!discoveries.some(r=>["camion","berline"].includes(String(r.evidence?.requete))));
   const stats=await getSearchStats();
-  assert.equal(stats.total,expected-1);assert.equal(stats.declaredTotal,1);assert.equal(stats.historicalTotal,16);assert.equal(stats.uniqueUsers,null);
+  assert.equal(stats.total,expected-1);assert.equal(stats.declaredTotal,1);assert.equal(stats.historicalTotal,26);assert.equal(stats.uniqueUsers,null);
   assert.ok(!JSON.stringify(await getTopSearches()).includes(RAW));
   assert.ok(!JSON.stringify(await getSearchesWithoutResults()).includes(RAW));
   for (const oldRow of [...oldRows,...forged]) assert.deepEqual((await db.select().from(smartSearchLogs).where(eq(smartSearchLogs.id,oldRow.id)))[0],oldRow);
+  for (const oldRow of unqualified) assert.deepEqual((await db.select().from(smartSearchMetrics).where(eq(smartSearchMetrics.id,oldRow.id)))[0],oldRow);
   for (const oldRow of oldKb) assert.deepEqual((await db.select().from(smartKbEntries).where(eq(smartKbEntries.id,oldRow.id)))[0],oldRow);
-  console.log("PASS actual search routes, distinct consent, public observation, data minimization, four downstream consumers, curated knowledge and historical preservation");
+  console.log("PASS actual Home automatic loads, qualified search routes, neutral rental defaults, explicit market, distinct consent, four consumers and historical preservation");
 }finally{await pool.end()}

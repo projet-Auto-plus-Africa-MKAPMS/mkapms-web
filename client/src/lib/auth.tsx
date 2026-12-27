@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import type { ReviewMarker } from "@shared/review-scope";
 
 const TOKEN_KEY = "mkapms_token";
 
@@ -26,6 +27,7 @@ export interface SessionUser {
   emailVerified?: boolean | null;
   reference?: string | null;
   isReviewDemoAccount?: boolean | null;
+  reviewScope?: ReviewMarker;
 }
 
 interface AuthCtx {

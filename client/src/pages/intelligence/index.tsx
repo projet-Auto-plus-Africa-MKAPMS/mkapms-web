@@ -14,7 +14,7 @@ import {
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
   Mic, Plug, Search, Settings, ShieldCheck, Sparkles, Wrench, Brain as BrainIcon,
   Workflow, Database, ShoppingCart, Cloud, SlidersHorizontal, Library, Clock3,
-  Laptop, Grid2X2, ClipboardCheck, KeyRound, X, Lock, UserRound
+  Laptop, Grid2X2, ClipboardCheck, KeyRound, X, Lock, UserRound, Crown, Wallet
 } from "lucide-react";
 import { getToken, useAuth } from "../../lib/auth";
 import { retirerBrouillonMetier, effacerBrouillonMetier, type BrouillonMetier } from "../../lib/iaMetiersDraft";
@@ -26,7 +26,7 @@ import { VoixTempsReel } from "./modules/VoixTempsReel";
 import { Images } from "./modules/Images";
 import { FichiersDocuments } from "./modules/FichiersDocuments";
 import { Recherche } from "./modules/Recherche";
-import { Memoire } from "./modules/Memoire";
+import { Memoire, MemoireUtilisateur } from "./modules/Memoire";
 import { Projets } from "./modules/Projets";
 import { Agents } from "./modules/Agents";
 import { Outils } from "./modules/Outils";
@@ -193,6 +193,10 @@ export default function MKAPMSIntelligence() {
   // réellement ouvert (server/intelligences/index.ts, service.ts). Jamais un
   // module affiché que son compte ne peut pas réellement atteindre.
   const estDirection = niveau === "pdg";
+  const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:!!user&&!!token&&token===getToken()&&!estDirection,staleTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
+  const travailAutorise=estDirection||(!accesTravail.isError&&accesTravail.data?.disponible===true);
+  const modeTravail=workMode&&travailAutorise;
+  const coffreAutorise=estDirection||(!accesTravail.isError&&accesTravail.data?.coffreAutorise===true);
   const acces = trpc.intelligences.indicateursAccueil.useQuery(undefined, { enabled: estDirection, refetchOnWindowFocus: false, staleTime: 60_000 });
   const boutique: BoutiqueAcces = { url: acces.data?.boutique ?? null, chargement: acces.isLoading };
 
@@ -215,6 +219,7 @@ export default function MKAPMSIntelligence() {
   const actifDef = MODULES.find((m) => m.cle === module);
   const Actif = actifDef?.Composant ?? Conversation;
   const choose = (key: CleModule) => {
+    if(!estDirection && !["accueil","conversation","documents","recherche","parametres","memoire"].includes(key) && !(key==="developpeur"&&travailAutorise) && !(key==="coffre"&&coffreAutorise))return;
     if (key === "developpeur") { setWorkMode(true); setModule("conversation"); }
     else { if (key === "conversation") setWorkMode(false); setModule(key); }
     setMenuOpen(false);
@@ -228,6 +233,8 @@ export default function MKAPMSIntelligence() {
     ["À distance", Laptop, "developpeur"], ["Explorer", Grid2X2, "recherche"],
   ] as const : [
     ["Bibliothèque", Library, "documents"], ["Explorer", Grid2X2, "recherche"],
+    ["Mémoire", BrainIcon, "memoire"],
+    ...(travailAutorise ? [["Code & développement", Code2, "developpeur"] as const, ["Connecteurs personnels", Plug, "parametres"] as const] : []),
   ] as const;
   const workItems = estDirection ? [
     ["Accueil", Home, "accueil"], ["Suivi du chantier", BarChart3, "developpeur"],
@@ -267,6 +274,11 @@ export default function MKAPMSIntelligence() {
     </>) : null}
     <h3>Notre travail</h3>
     <nav>{workItems.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
+    {!estDirection ? <nav aria-label="Abonnements personnels">
+      <Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>
+      <Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>
+    </nav> : null}
+
     {!installPrompt.isStandalone ? (<>
       <h3>Application</h3>
       <nav>
@@ -311,10 +323,10 @@ export default function MKAPMSIntelligence() {
   return <div className="alhud-approved-shell">
     <header className="alhud-approved-header">
       <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
-      {estDirection ? (
+      {travailAutorise ? (
       <div className="alhud-platform-switch" aria-label="Mode de travail">
-        <button type="button" className={!workMode ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
-        <button type="button" className={workMode ? "active" : ""} onClick={()=>choose("developpeur")}>Travail</button>
+        <button type="button" className={!modeTravail ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
+        <button type="button" className={modeTravail ? "active" : ""} onClick={()=>choose("developpeur")}>Travail</button>
       </div>
       ) : null}
       <div className="alhud-header-actions">
@@ -327,25 +339,28 @@ export default function MKAPMSIntelligence() {
       {module === "accueil" ? <Dashboard onOpen={choose} boutique={boutique} niveauComplet={estDirection}/> : null}
       <div hidden={module === "accueil"} className="alhud-conversation-slot">
         <Conversation
-          key={`${String(user?.id ?? "anonymous")}-${workMode ? "travail" : "chat"}`}
+          key={`${String(user?.id ?? "anonymous")}-${modeTravail ? "travail" : "chat"}`}
           navigation={nav}
           active={module === "conversation"}
-          mode={workMode ? "travail" : "chat"}
+          mode={modeTravail ? "travail" : "chat"}
           onActivate={()=>setModule("conversation")}
           onChooseModule={(key)=>choose(key as CleModule)}
           searchQuery={moduleSearch}
           historySlot={menuOpen ? historySlot : null}
           onHistoryAction={()=>setMenuOpen(false)}
           dicteeServeur={estDirection}
+          travailAutorise={travailAutorise}
+          coffreAutorise={coffreAutorise}
           brouillonMetier={brouillonMetier?.ownerId===user?.id&&token===getToken()?brouillonMetier:null}
           onBrouillonMetierLu={()=>setBrouillonMetier(null)}
         >{module === "parametres"
           ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={estDirection} />
+           : module === "memoire" && !estDirection ? <MemoireUtilisateur />
           : module !== "conversation" && module !== "accueil" && module !== "developpeur"
             ? <Actif />
             : null}</Conversation>
       </div>
     </main>
-    <footer className="alhud-approved-footer">Niveau d'accès : {LABEL_NIVEAU[niveau]} · Plateforme principale</footer>
+    {estDirection ? <footer className="alhud-approved-footer">Niveau d'accès : {LABEL_NIVEAU[niveau]} · Plateforme principale</footer> : null}
   </div>;
 }

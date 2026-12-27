@@ -5,8 +5,8 @@ const base=process.env.QA_BASE_URL||"http://127.0.0.1:5254";
 assert.equal(new URL(base).hostname,"127.0.0.1");
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 try{
- for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
-  const context=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),page=await context.newPage(),calls=[],errors=[];
+ for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number))for(const variant of (process.env.QA_VARIANTS||"web").split(",")){
+  const context=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce",...(variant==="web"?{}:{userAgent:`Mozilla/5.0 (Linux; Android 15; wv) Chrome/131 Mobile Safari/537.36 MKAPMSApp/1.7.10 (${variant})`})}),page=await context.newPage(),calls=[],errors=[];
   let enabled=true;
   const item={id:12345,nom:"PIÈCE FIXTURE",referenceOem:"TEST-OE",condition:"neuf",prixHt:"10.01",currency:"EUR",shopId:1,stockDisponible:5,photoUrl:null};
   await page.addInitScript(()=>{localStorage.setItem("mkapms_install_dismissed",String(Date.now()));localStorage.setItem("mkapms_pieces_cart_v1",JSON.stringify([{catalogId:12345,nom:"PIÈCE FIXTURE",prixHt:10.01,currency:"EUR",quantite:2,shopId:1}]));});
@@ -64,7 +64,7 @@ try{
   await page.getByRole("button",{name:"Continuer avec un compte"}).waitFor();
   assert.equal(await page.getByRole("heading",{name:"Commander sans compte"}).count(),0);
   assert.deepEqual(errors,[]);
-  console.log(`PASS guest checkout browser ${width}px — TTC confirmation, no account, mocked hosted checkout only; flag off preserves account checkout.`);
+  console.log(`PASS guest checkout browser ${variant} ${width}px — TTC confirmation, no account, mocked hosted checkout only; flag off preserves account checkout.`);
   await context.close();
  }
 }finally{await browser.close();}

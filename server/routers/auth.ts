@@ -19,7 +19,13 @@ import { requestEmailVerification } from "../identity-os/complete.js";
 import { resolveIdentityForUser } from "../identity-os/index.js";
 import { compteDepuisGoogle, consommerTicketApplication, googleApplicationConfiguree, googleSiteParRedirection } from "../auth-google.js";
 
+import { reviewMarker } from "@shared/review-scope.js";
+
 function publicUser(u: typeof users.$inferSelect) {
+  const reviewScope = reviewMarker(u);
+  if(reviewScope) return {
+    id:u.id,email:u.email,name:u.name,firstName:null,lastName:null,phone:null,avatarUrl:null,logoUrl:null,role:"user",staffPosition:null,proCategory:null,reference:null,accountType:"particulier",companyName:null,companySiret:null,companySiren:null,hasVat:false,vatNumber:null,addressLine:null,postalCode:null,city:null,country:null,currency:null,emailVerified:u.emailVerified,twoFactorEnabled:false,isReviewDemoAccount:reviewScope==="command",reviewScope,
+  };
   // Utiliser try/catch sur les champs nouveaux pour éviter tout crash
   // si la migration n'a pas encore été appliquée en production.
   const safeGet = (key: string, fallback: unknown = null) => {
@@ -57,6 +63,7 @@ function publicUser(u: typeof users.$inferSelect) {
     // un droit d'accès, juste un aiguillage client vers un écran statique
     // (voir server/schema.ts::isReviewDemoAccount).
     isReviewDemoAccount: safeGet("isReviewDemoAccount", false),
+    reviewScope: null,
   };
 }
 
@@ -137,10 +144,11 @@ export const authRouter = router({
         await logAction(u.id, "auth.login_blocked_status", "user", u.id, { status: u.status }, clientMeta(ctx.req));
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
+      if(reviewMarker(u)==="blocked")throw new TRPCError({code:"FORBIDDEN",message:"Ce compte de démonstration a été révoqué."});
+      const token = signToken({ uid: u.id, role: reviewMarker(u) ? "user" : u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       await logAction(u.id, "auth.login", "user", u.id, undefined, clientMeta(ctx.req));
       // Smart Engine — hook connexion (fire-and-forget)
-      logActivity({ action: "user.login", userId: u.id, targetType: "user", targetId: u.id, data: { role: u.role }, result: "success" }).catch(() => {});
+      if (!reviewMarker(u)) logActivity({ action: "user.login", userId: u.id, targetType: "user", targetId: u.id, data: { role: u.role }, result: "success" }).catch(() => {});
       return { token, user: publicUser(u) };
     }),
 
@@ -167,10 +175,11 @@ export const authRouter = router({
       if (!ticket) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion Google expirée. Recommencez." });
       const [u] = await db.select().from(users).where(eq(users.id, ticket.uid)).limit(1);
       if (!u || u.authSessionVersion !== ticket.authSessionVersion) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion Google expirée. Recommencez." });
+      if(reviewMarker(u))throw new TRPCError({code:"UNAUTHORIZED",message:"Connexion de démonstration par identifiants uniquement."});
       if (u.status !== "active") {
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
+      const token = signToken({ uid: u.id, role: reviewMarker(u) ? "user" : u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       return { token, user: publicUser(u) };
     }),
 
@@ -188,7 +197,7 @@ export const authRouter = router({
       if (u.status !== "active") {
         throw new TRPCError({ code: "FORBIDDEN", message: u.status === "suspended" ? "Ce compte a été suspendu." : "Ce compte n'est plus actif." });
       }
-      const token = signToken({ uid: u.id, role: u.role, email: u.email, authSessionVersion: u.authSessionVersion });
+      const token = signToken({ uid: u.id, role: reviewMarker(u) ? "user" : u.role, email: u.email, authSessionVersion: u.authSessionVersion });
       return { token, user: publicUser(u) };
     }),
 

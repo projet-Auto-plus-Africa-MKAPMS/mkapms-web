@@ -17,6 +17,9 @@ import InstallPrompt from "./components/InstallPrompt";
 import CountrySelectModal from "./components/CountrySelectModal";
 import SmartRouter from "./components/SmartRouter";
 import SmartTracker from "./components/SmartTracker";
+import { useAuth } from "./lib/auth";
+import { reviewMarker } from "@shared/review-scope";
+import ReviewSandbox from "./pages/ReviewSandbox";
 
 /** Haut de la page à chaque changement d'écran, ou section visée par l'adresse (« /aide#cgv »). */
 function ScrollToTop() {
@@ -503,6 +506,7 @@ const AttributionDemandes = lazy(() => import("./pages/partenaires/AttributionDe
 const CartePartenaires = lazy(() => import("./pages/partenaires/CartePartenaires"));
 const EvaluationPartenaires = lazy(() => import("./pages/partenaires/EvaluationPartenaires"));
 const FichePartenaire = lazy(() => import("./pages/partenaires/FichePartenaire"));
+const MesCandidaturesPartenaire = lazy(() => import("./pages/partenaires/MesCandidatures"));
 const InscriptionPartenaire = lazy(() => import("./pages/partenaires/InscriptionPartenaire"));
 const NiveauxPartenaires = lazy(() => import("./pages/partenaires/NiveauxPartenaires"));
 const ObjectifPartenaires = lazy(() => import("./pages/partenaires/ObjectifPartenaires"));
@@ -871,6 +875,9 @@ function DomainHome() {
 }
 
 export default function App() {
+  const {user}=useAuth();
+  const reviewScope=reviewMarker(user);
+  if(reviewScope)return <><SessionLoader/><ReviewSandbox scope={reviewScope}/></>;
   return (
     <>
       <ScrollToTop />
@@ -1397,6 +1404,7 @@ export default function App() {
             <Route path="/partenaires/carte-partenaires" element={<U name="Partenaires"><CartePartenaires /></U>} />
             <Route path="/partenaires/evaluation-partenaires" element={<U name="Partenaires"><EvaluationPartenaires /></U>} />
             <Route path="/partenaires/fiche-partenaire" element={<U name="Partenaires"><FichePartenaire /></U>} />
+            <Route path="/partenaires/mes-candidatures" element={<U name="Suivi partenaires"><MesCandidaturesPartenaire /></U>} />
             <Route path="/partenaires/inscription-partenaire" element={<U name="Partenaires"><InscriptionPartenaire /></U>} />
             <Route path="/partenaires/niveaux-partenaires" element={<U name="Partenaires"><NiveauxPartenaires /></U>} />
             <Route path="/partenaires/objectif-partenaires" element={<U name="Partenaires"><ObjectifPartenaires /></U>} />

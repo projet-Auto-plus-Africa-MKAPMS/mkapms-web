@@ -12,6 +12,7 @@ import { DashboardHero, DashboardTabs, DashboardMetricsHeader, DashboardSectionN
 import CommandDemo from "./CommandDemo";
 import HomeAdAdministration from "../components/HomeAdAdministration";
 import RepriseQueue from "../components/admin/RepriseQueue";
+import ReviewProvisioning from "../components/admin/ReviewProvisioning";
 import { HOME_AD_PLACEMENTS, matchesHomeAdPlacement, safeBannerUrl } from "@shared/home-ad-placements";
 
 /* Icône TikTok (absente de lucide-react) — même tracé que client/src/pages/Home.tsx::TikTokIcon. */
@@ -318,6 +319,7 @@ function AdminSession() {
   const [staff, setStaff] = useState<{ email: string; name: string; password: string; role: "employee" | "admin"; staffPosition?: PositionAttribuable }>({ email: "", name: "", password: "", role: "employee" });
   const [libelleDemoCommand, setLibelleDemoCommand] = useState("Revue Google Play — COMMAND");
   const [identifiantsDemoCommand, setIdentifiantsDemoCommand] = useState<{ email: string; motDePasse: string } | null>(null);
+  useEffect(()=>setIdentifiantsDemoCommand(null),[token]);
   const comptesDemoCommand = trpc.admin.comptesDemoCommand.useQuery(undefined, { enabled: direction });
   const creerCompteDemoCommand = trpc.admin.creerCompteDemoCommand.useMutation({
     onSuccess: (r) => { setIdentifiantsDemoCommand({ email: r.email, motDePasse: r.motDePasse }); utils.admin.comptesDemoCommand.invalidate(); },
@@ -1414,6 +1416,7 @@ function AdminSession() {
                 ))}
                 {comptesDemoCommand.data?.length === 0 && <p className="text-sm text-slate-500">Aucun compte de démonstration actif.</p>}
               </div>
+              <ReviewProvisioning />
             </section>
           )}
 

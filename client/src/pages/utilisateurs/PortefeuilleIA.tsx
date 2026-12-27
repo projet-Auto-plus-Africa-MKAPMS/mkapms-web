@@ -1,3 +1,5 @@
+import {digitalCommerceReadOnly} from "../../lib/nativeDigitalCommerce";
+import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE,NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDownRight, ArrowUpRight, ChevronLeft, Loader2, Wallet, Zap } from "lucide-react";
@@ -30,6 +32,7 @@ function libelleType(type: string, unites: number) {
 }
 
 export default function PortefeuilleIA() {
+  const readonly=digitalCommerceReadOnly();
   const { format } = useCurrency();
   const wallet = trpc.iaCommerce.walletMine.useQuery();
   const catalog = trpc.iaCommerce.catalog.useQuery();
@@ -48,6 +51,7 @@ export default function PortefeuilleIA() {
   });
 
   function recharger(code: string) {
+    if(readonly)return;
     setCheckoutErr(null);
     setPendingCode(code);
     checkout.mutate({ code });
@@ -68,7 +72,7 @@ export default function PortefeuilleIA() {
       </div>
 
       <div className="mx-4 mt-4 rounded-xl border border-[#D4AF37]/40 bg-[#FFFDF5] p-3 text-[11px] text-[#7A5B00]">
-        Vos crédits n'expirent jamais et votre travail est conservé même à solde épuisé — seules les nouvelles actions IA sont mises en pause jusqu'à la recharge.
+        {readonly?NATIVE_DIGITAL_CONSUMPTION_ONLY:"Vos crédits n'expirent jamais et votre travail est conservé même à solde épuisé — seules les nouvelles actions IA sont mises en pause jusqu'à la recharge."}
       </div>
 
       <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-5 text-center">
@@ -114,10 +118,10 @@ export default function PortefeuilleIA() {
               <button
                 type="button"
                 onClick={() => recharger(p.code)}
-                disabled={checkout.isPending && pendingCode === p.code}
+                disabled={readonly||checkout.isPending && pendingCode === p.code}
                 className="mt-3 w-full rounded-lg bg-[#111] py-2 text-xs font-bold text-white transition hover:bg-[#222] disabled:opacity-70"
               >
-                {checkout.isPending && pendingCode === p.code ? "Redirection…" : "Recharger"}
+                {readonly?NATIVE_DIGITAL_PURCHASE_UNAVAILABLE:checkout.isPending && pendingCode === p.code ? "Redirection…" : "Recharger"}
               </button>
             </div>
           ))}

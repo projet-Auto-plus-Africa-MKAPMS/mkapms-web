@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "./db.js";
 import { env } from "./env.js";
 import { users } from "./schema.js";
+import { reviewMarker, type ReviewMarker } from "@shared/review-scope.js";
 
 export interface JwtPayload {
   uid: number;
@@ -20,9 +21,9 @@ export function signToken(payload: JwtPayload): string {
   return jwt.sign({ ...payload, t: "session", authSessionVersion: payload.authSessionVersion ?? 0 }, env.JWT_SECRET, { expiresIn: "30d", algorithm: "HS256" });
 }
 
-export function verifyToken(token: string): JwtPayload | null {
+function readSignedSession(token:string,ignoreExpiration=false):JwtPayload|null {
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"] });
+    const payload = jwt.verify(token, env.JWT_SECRET, { algorithms: ["HS256"], ignoreExpiration });
     // Les tickets Google et états OAuth sont signés, mais ne sont pas des
     // sessions. Seuls les JWT historiques complets ou purpose=session passent.
     if (!payload || typeof payload !== "object" ||
@@ -38,21 +39,27 @@ export function verifyToken(token: string): JwtPayload | null {
   }
 }
 
+export function verifyToken(token:string):JwtPayload|null{return readSignedSession(token);}
+
 /**
  * Compte derrière un jeton, relu en base à chaque requête : suspendu ou supprimé,
  * il perd l'accès aussitôt, même avec un jeton encore valable 30 jours.
  */
-export async function sessionActive(token: string | null | undefined): Promise<(JwtPayload & { coffreAcces: boolean }) | null> {
-  const payload = token ? verifyToken(token) : null;
-  if (!payload) return null;
-  const [compte] = await db
-    .select({ status: users.status, role:users.role,email:users.email,coffreAcces: users.coffreAcces,authSessionVersion: users.authSessionVersion })
-    .from(users)
-    .where(eq(users.id, payload.uid))
-    .limit(1);
-  if (compte?.status !== "active" || (payload.authSessionVersion ?? 0) !== compte.authSessionVersion) return null;
-  return { uid: payload.uid, role: compte.role, email: compte.email, coffreAcces: compte.coffreAcces, authSessionVersion: compte.authSessionVersion };
+export type ActiveSession = JwtPayload & { coffreAcces: boolean; reviewScope: ReviewMarker };
+/** Keep an explicit fail-closed classification for a revoked/rotated review
+ * JWT that is still cryptographically valid. It must not fall through to a
+ * public mutation as an anonymous visitor merely because its session ended. */
+export async function inspectSession(token: string | null | undefined): Promise<{user:ActiveSession|null;reviewBlocked:boolean}> {
+  const activePayload=token?verifyToken(token):null;
+  // Expired *signed* session can be identified for denial only, never accepted.
+  const payload=activePayload??(token?readSignedSession(token,true):null);
+  if(!payload)return {user:null,reviewBlocked:false};
+  const [compte] = await db.select({status:users.status,role:users.role,email:users.email,coffreAcces:users.coffreAcces,authSessionVersion:users.authSessionVersion,reviewScope:users.reviewScope,isReviewDemoAccount:users.isReviewDemoAccount}).from(users).where(eq(users.id,payload.uid)).limit(1);
+  const reviewScope=reviewMarker(compte);
+  if(reviewScope==="blocked"||!activePayload||compte?.status!=="active"||(payload.authSessionVersion??0)!==compte.authSessionVersion)return {user:null,reviewBlocked:!!reviewScope};
+  return {user:{uid:payload.uid,role:reviewScope?"user":compte.role,email:compte.email,coffreAcces:reviewScope?false:compte.coffreAcces,authSessionVersion:compte.authSessionVersion,reviewScope},reviewBlocked:false};
 }
+export async function sessionActive(token: string | null | undefined):Promise<ActiveSession|null>{return (await inspectSession(token)).user;}
 
 export async function hashPassword(plain: string): Promise<string> {
   return bcrypt.hash(plain, 10);

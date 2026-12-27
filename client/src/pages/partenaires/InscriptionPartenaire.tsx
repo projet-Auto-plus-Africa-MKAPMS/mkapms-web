@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Handshake, Check, Loader2, ClipboardList, MapPin } from "lucide-react";
+import { useAuth } from "../../lib/auth";
 import { trpc } from "../../lib/trpc";
 import { PARTNER_JOURNEYS, partnerJourney } from "@shared/partner-journeys";
 import PartnerPhotoCredits from "./PartnerPhotoCredits";
@@ -22,6 +23,7 @@ export default function InscriptionPartenaire() {
 }
 
 function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
+ const {user}=useAuth();
  const professions = trpc.proPortal.professions.useQuery(undefined);
  const countries = trpc.proPortal.countries.useQuery();
  const services = trpc.partnerEngine.services.useQuery();
@@ -64,7 +66,7 @@ function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
      contactPhone:contactPhone.trim()||undefined,message:message.trim()||undefined,details,
    });
  }
- if(apply.data) return <div className="min-h-screen bg-[#F5F3EF] pb-24"><div className="bg-[#07182c] px-4 py-8"><h1 className="text-xl font-black text-white flex items-center gap-2"><Handshake size={22} className="text-[#edc16c]"/> Candidature enregistrée</h1></div><div className="max-w-3xl mx-auto p-4"><div className={sectionClass}><div className="flex items-center gap-2 text-[#07182c] font-bold"><Check size={18} className="text-green-600"/> Référence {apply.data.reference}</div><p className="mt-2 text-sm text-slate-600">{apply.data.suite}</p><Link to="/partenaires" className="mt-4 inline-block rounded-lg bg-[#07182c] px-4 py-3 text-sm font-bold text-[#edc16c]">Retour aux partenaires</Link></div></div></div>;
+ if(apply.data) return <div className="min-h-screen bg-[#F5F3EF] pb-24"><div className="bg-[#07182c] px-4 py-8"><h1 className="text-xl font-black text-white flex items-center gap-2"><Handshake size={22} className="text-[#edc16c]"/> Candidature enregistrée</h1></div><div className="max-w-3xl mx-auto p-4"><div className={sectionClass}><div className="flex items-center gap-2 text-[#07182c] font-bold"><Check size={18} className="text-green-600"/> Référence {apply.data.reference}</div><p className="mt-2 text-sm text-slate-600">{apply.data.suite}</p>{user?<Link to={`/partenaires/mes-candidatures?reference=${encodeURIComponent(apply.data.reference)}`} className="mt-4 block text-sm font-bold underline">Suivre ma candidature</Link>:<p className="mt-4 text-sm">Conservez votre référence. Pour suivre un dossier déposé sans compte, <Link to="/aide" className="font-bold underline">contactez notre assistance</Link>.</p>}<Link to="/partenaires" className="mt-4 inline-block rounded-lg bg-[#07182c] px-4 py-3 text-sm font-bold text-[#edc16c]">Retour aux partenaires</Link></div></div></div>;
 
  return <div className="min-h-screen bg-[#F5F3EF] text-[#07182c] pb-24">
   <header className="bg-[#07182c] bg-cover bg-center text-white px-4 py-9 md:py-16" style={{backgroundImage:`linear-gradient(90deg,#07182cd9,#07182cbf,#07182cd9),url(${journey?.photo??"/b2b-pro/partenaires.webp"})`}}>

@@ -556,6 +556,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/partenaires/evaluation-partenaires",
   "/partenaires/fiche-partenaire",
   "/partenaires/inscription-partenaire",
+  "/partenaires/mes-candidatures",
   "/partenaires/niveaux-partenaires",
   "/partenaires/objectif-partenaires",
   "/partenaires/statistiques-partenaires",

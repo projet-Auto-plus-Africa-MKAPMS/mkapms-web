@@ -1,3 +1,4 @@
+import { partnerNotificationDestination } from "../lib/partnerNotificationDestination";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -151,7 +152,7 @@ function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre,
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
           {selectedNotif.body && <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{selectedNotif.body}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#eef4f8] p-3 text-xs"><time>{new Date(selectedNotif.createdAt).toLocaleString("fr-FR")}</time><span className="font-bold">{selectedNotif.read?"Lue":"Non lue"}</span></div>
-          {selectedNotif.url&&selectedNotif.url.startsWith("/")&&!selectedNotif.url.startsWith("//")&&<button type="button" onClick={()=>{navigate(selectedNotif.url!);setSelectedId(null);}} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#163d61] px-4 py-3 text-sm font-bold text-white"><Eye size={16}/> Voir le détail complet</button>}
+          {selectedNotif.url&&selectedNotif.url.startsWith("/")&&!selectedNotif.url.startsWith("//")&&<button type="button" onClick={()=>{navigate(partnerNotificationDestination(selectedNotif)!);setSelectedId(null);}} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#163d61] px-4 py-3 text-sm font-bold text-white"><Eye size={16}/> Voir le détail complet</button>}
           <div className="flex flex-wrap gap-2">{!selectedNotif.read&&<button type="button" disabled={markRead.isPending} onClick={()=>markRead.mutate({id:selectedNotif.id, sessionUserId: sessionUserId ?? undefined})} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold disabled:opacity-50"><Check size={16}/> Marquer comme lue</button>}<button type="button" onClick={()=>window.print()} className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-slate-300 p-2 text-sm font-semibold"><Printer size={16}/> Imprimer</button></div>
           {erreurAction&&<p role="alert" className="text-xs text-red-700">{erreurAction}</p>}
         </div>

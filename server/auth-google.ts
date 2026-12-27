@@ -1,3 +1,4 @@
+import { reviewMarker } from "@shared/review-scope.js";
 /**
  * Connexion Google — compte unique et parcours des applications Android.
  *
@@ -48,6 +49,7 @@ export function googleSiteParRedirection(req: Request): boolean {
 export async function compteDepuisGoogle(profile: GoogleProfile): Promise<Compte> {
   const email = profile.email.toLowerCase();
   let [u] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if(reviewMarker(u))throw new Error("Compte de démonstration : connexion par identifiants uniquement.");
   if (!u) {
     [u] = await db
       .insert(users)
