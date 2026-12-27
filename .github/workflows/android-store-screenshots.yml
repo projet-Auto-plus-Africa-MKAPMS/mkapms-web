@@ -1,10 +1,18 @@
 name: Captures Android authentiques (recette Google Play)
 
-# Déclenchement manuel. Aucun envoi vers Google Play, aucune clé de publication.
-# Le contenu natif vient de l'artefact signé 10709 déjà vérifié ; Bundletool
+# Déclenchement manuel ou sur la seule branche de recette isolée.
+# Aucun envoi vers Google Play, aucune clé de publication.
+# Le contenu natif vient de l'artefact signé 10711 déjà vérifié ; Bundletool
 # crée des APK de recette temporairement signés avec une clé jetable locale.
 on:
   workflow_dispatch:
+  push:
+    branches: [qa/android-store-screenshots-10711-20261227]
+    paths:
+      - '.github/workflows/android-store-screenshots.yml'
+      - 'scripts/capture-android-store-screens.py'
+      - 'scripts/test-android-store-screens.py'
+      - 'scripts/android-store-target.txt'
 
 permissions:
   contents: read
@@ -21,16 +29,16 @@ jobs:
         include:
           - device: phone
             width: 1080
-            height: 2160
+            height: 1920
             density: 420
           - device: tablet7
-            width: 1200
+            width: 1080
             height: 1920
-            density: 320
+            density: 315
           - device: tablet10
-            width: 1600
+            width: 1440
             height: 2560
-            density: 300
+            density: 294
     env:
       ANDROID_SERIAL: emulator-5554
       DEVICE: ${{ matrix.device }}
@@ -51,26 +59,37 @@ jobs:
           "$RUNNER_TEMP/store-audit/venv/bin/pip" install 'Pillow==11.3.0'
           "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/test-android-store-screens.py
 
-      - name: Télécharger les cinq AAB signés 10709 existants (lecture seule)
+      - name: Télécharger le bundle signé de l’application sélectionnée (lecture seule)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           audit="$RUNNER_TEMP/store-audit"
-          # Exact artefact du run 51935917733, preuve SHA archivée dans GitHub.
+          # Exact artefact du run 52089192795, preuve SHA archivée dans GitHub.
           # Un artefact expiré doit être signalé, pas remplacé silencieusement.
-          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/17907308547/zip" > "$audit/10709.zip"
-          echo "ee63ec8003a43054ef76245a769252b4e22678d665f0e27dfbcf7604695fff3c  $audit/10709.zip" | sha256sum --check
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/17967603140/zip" > "$audit/10711.zip"
+          echo "7fb1a84759b59cdcc639ced819603272922a32ab75bd9d95d9f42559d624f9a1  $audit/10711.zip" | sha256sum --check
           mkdir -p "$audit/aabs" "$audit/apks"
-          unzip -q "$audit/10709.zip" -d "$audit/aabs"
+          variant="$(cat scripts/android-store-target.txt)"
+          case "$variant" in
+            grandpublic) package=com.mkapms.app ;;
+            pro) package=com.mkapms.pro ;;
+            intelligence) package=com.mkapms.intelligence ;;
+            investor) package=com.mkapms.investor ;;
+            command) package=com.mkapms.command ;;
+            *) echo 'Invalid single-app target'; exit 1 ;;
+          esac
+          echo "CAPTURE_VARIANT=$variant" >> "$GITHUB_ENV"
+          echo "CAPTURE_PACKAGE=$package" >> "$GITHUB_ENV"
+          unzip -q "$audit/10711.zip" -d "$audit/aabs"
           (
             cd "$audit/aabs"
             sha256sum --check <<'HASHES'
-          db1da4e74db211b53c406e1b83f190a9141dbe4157b658d8bb9feebf7e2c63d9  com.mkapms.app.aab
-          5bf2aed3ba9b83aa654878933ce709a0f6cba115053da6c18d7614a638083472  com.mkapms.command.aab
-          8eb8b7521117bce32b25eb11214581675f26f7eb0ad5d0ba5bc69a716f065af0  com.mkapms.intelligence.aab
-          3c473d13b8f68542d1688910fbc2d63d4a448024e2e70825d2c8f29b11871860  com.mkapms.investor.aab
-          61dc19f5314bc330ab3795d5b8666e1830e2495de81b501c217dd4238b4db420  com.mkapms.pro.aab
+          712891126b574b3329cc42e3daf103821ff4e264c698239ff0432fa01ba5864d  com.mkapms.app.aab
+          f0a953d77410cda38d0e7723b11522851c91a0b73b5fecd030712e3f8e6455e1  com.mkapms.command.aab
+          6b0141d39dfc7dd059cbd585e9668295a88573738e80f463646ad92be8b4d3fb  com.mkapms.intelligence.aab
+          5744b2644ad916de79f279a93b96a2703c39baf449c9d82280bc5c85a78cbd54  com.mkapms.investor.aab
+          81d48fb8cd8ffb6a952f2195d0e0dd1fb38a15ae6f110c0905c1f8e96564820d  com.mkapms.pro.aab
           HASHES
           )
       - name: Préparer les APK universels de recette à partir des bundles exacts
@@ -84,7 +103,7 @@ jobs:
           keytool -genkeypair -alias recipe-only -keyalg RSA -keysize 2048 -validity 1 \
             -dname "CN=Disposable emulator screenshot QA" -keystore "$audit/recipe-only.jks" \
             -storepass fixtureaudit -keypass fixtureaudit -noprompt
-          for package in com.mkapms.app com.mkapms.pro com.mkapms.intelligence com.mkapms.investor com.mkapms.command; do
+          for package in "$CAPTURE_PACKAGE"; do
             java -jar "$audit/bundletool.jar" validate --bundle="$audit/aabs/$package.aab"
             java -jar "$audit/bundletool.jar" build-apks --bundle="$audit/aabs/$package.aab" \
               --output="$audit/$package.apks" --mode=universal --ks="$audit/recipe-only.jks" \
@@ -145,9 +164,10 @@ jobs:
       - name: Capturer les vraies vues de l’application via ADB (réseau public uniquement)
         run: |
           set -euo pipefail
+          # Un seul paquet sélectionné, trois tailles natives. Les anciennes captures restent inchangées.
           "$RUNNER_TEMP/store-audit/venv/bin/python" scripts/capture-android-store-screens.py \
             --serial "$ANDROID_SERIAL" --device "$DEVICE" --apks "$RUNNER_TEMP/store-audit/apks" \
-            --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10709-aab-qa-resigned
+            --aabs "$RUNNER_TEMP/store-audit/aabs" --aapt2 "$MKA_AAPT2" --out "$RUNNER_TEMP/store-captures" --source verified-10711-aab-qa-resigned --variants "$CAPTURE_VARIANT"
 
       - name: Arrêter l'émulateur
         if: always()
@@ -157,7 +177,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-native-screens-10709-${{ matrix.device }}
+          name: android-native-screens-10711-${{ env.CAPTURE_VARIANT }}-${{ matrix.device }}
           path: |
             ${{ runner.temp }}/store-captures/**/*.png
             ${{ runner.temp }}/store-captures/**/*.json
