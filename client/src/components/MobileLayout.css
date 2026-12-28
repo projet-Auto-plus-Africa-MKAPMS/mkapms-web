@@ -12,6 +12,22 @@
   min-width:0;
 }
 .mka-shared-header { padding-top:var(--mka-layout-safe-top); }
+/* Pendant le passage de relais à la recherche sticky, le header remonte
+   derrière la barre d'état. Masquer uniquement l'inset réel, sans déplacer
+   le document, rogner les menus ni doubler la marge native. */
+.mka-shared-status-bar { display:none; }
+@media (max-width:1023px) {
+  .mka-shared-status-bar {
+    display:block;
+    position:fixed;
+    top:0;
+    inset-inline:0;
+    height:var(--mka-layout-safe-top);
+    background:#fff;
+    z-index:41;
+    pointer-events:none;
+  }
+}
 .mka-shared-header-row { display:flex; height:72px; align-items:center; justify-content:space-between; gap:16px; }
 .mka-shared-header-logo { flex-shrink:0; }
 .mka-shared-header-actions { gap:6px; }

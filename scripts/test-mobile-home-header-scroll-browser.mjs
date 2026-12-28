@@ -6,8 +6,8 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const rows=[1,2,3,4].map(id=>({id,titre:"Fixture "+id,type:"vente",famille:"auto",prix:1200,categorieAnnonce:"particulier",pays:"GN",ville:"Conakry"}));
 const engines=[["chromium",chromium,process.env.CHROMIUM_PATH||undefined]];
 if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_PATH||undefined]);
-async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0}={}){
- const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024});
+async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false}={}){
+ const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024,...(native?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 (grandpublic)"}:{})});
  await ctx.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
  await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
@@ -42,36 +42,54 @@ const measure=p=>p.evaluate(()=>{
  const a=document.querySelector("[data-home-search-anchor]").getBoundingClientRect();
  const spacer=document.querySelector(".mka-shared-header-spacer").getBoundingClientRect();
  const buttons=[...document.querySelectorAll(".mka-shared-header-actions button")];
- return {headerTop:h.top,headerBottom:h.bottom,headerHeight:h.height,searchTop:s.top,anchor:a.top,documentY:a.top+scrollY,spacer:spacer.height,y:scrollY,docHeight:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth,buttons:buttons.length,nav:document.querySelectorAll(".mka-shared-bottom-nav a").length};
+ const band=document.querySelector(".mka-shared-status-bar"),br=band.getBoundingClientRect(),bs=getComputedStyle(band);
+ const controls=[document.querySelector(".mka-shared-header-logo"),...buttons].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+ return {band:{top:br.top,bottom:br.bottom,left:br.left,right:br.right,height:br.height,display:bs.display,position:bs.position,background:bs.backgroundColor,z:Number(bs.zIndex),pointerEvents:bs.pointerEvents,ariaHidden:band.getAttribute("aria-hidden")},headerZ:Number(getComputedStyle(document.querySelector(".mka-shared-header")).zIndex),searchZ:Number(getComputedStyle(document.querySelector(".mka-home-search-sticky")).zIndex),controlTops:controls.map(r=>r.top),headerTop:h.top,headerBottom:h.bottom,headerHeight:h.height,searchTop:s.top,anchor:a.top,documentY:a.top+scrollY,spacer:spacer.height,y:scrollY,docHeight:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth,buttons:buttons.length,nav:document.querySelectorAll(".mka-shared-bottom-nav a").length};
 });
 const near=(a,b,message)=>assert(Math.abs(a-b)<=2,message+" "+a+" vs "+b);
+function assertStatusBand(m,safe,label,fullyVisible=false){
+ const b=m.band;
+ assert.equal(b.ariaHidden,"true",label+" inert decoration");
+ if(m.width>=1024){assert.equal(b.display,"none",label+" desktop unchanged");near(b.height,0,label+" desktop band absent");return;}
+ assert.equal(b.position,"fixed",label+" fixed safe surface");assert.equal(b.pointerEvents,"none",label+" does not intercept clicks");
+ assert.equal(b.background,"rgb(255, 255, 255)",label+" opaque white safe surface");
+ assert(b.z>m.headerZ&&b.z>m.searchZ,label+" paints above header and sticky search");
+ near(b.top,0,label+" starts at viewport top");near(b.bottom,safe,label+" ends at safe-area boundary");near(b.height,safe,label+" no extra inset");
+ near(b.left,0,label+" left edge");near(b.right,m.width,label+" right edge");
+ if(fullyVisible){assert.equal(m.controlTops.length,5,label+" logo and all four controls");assert(m.controlTops.every(y=>y>=safe-1),label+" fully restored controls clear of status bar: "+JSON.stringify(m.controlTops));}
+}
 async function scroll(p,y){await p.evaluate(y=>window.scrollTo({top:y,behavior:"instant"}),y);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));}
 async function waitEdge(p){await p.waitForFunction(()=>Math.abs(document.querySelector(".mka-shared-header").getBoundingClientRect().bottom-document.querySelector(".mka-home-search-sticky").getBoundingClientRect().top)<=2);}
 for(const [kind,browserType,executablePath] of engines){
  const browser=await browserType.launch({headless:true,executablePath,...kind==="chromium"?{args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{}});
  try{
   for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
-   const safe=width===390?59:0;
+   const safe=width===390?59:width<1024?24:0;
    const {ctx,p,errors}=await setup(browser,width,{safe});
    const initial=await measure(p);
    if(width>=1024){
     assert(await p.locator(".mka-home-desktop-header").isVisible());
+    assertStatusBand(initial,0,"desktop initial");
     await scroll(p,initial.documentY+200);
     near((await measure(p)).searchTop,117,"desktop sticky unchanged");
+    assertStatusBand(await measure(p),0,"desktop scrolled");
     assert.equal(await p.locator(".mka-shared-layout").evaluate(e=>e.style.getPropertyValue("--mka-home-search-top")),"");
    }else{
     await p.waitForFunction(()=>document.querySelector(".mka-shared-layout").style.getPropertyValue("--mka-home-search-top")!=="");
     const start=await measure(p);
     near(start.headerTop,0,"initial header visible");
+    assertStatusBand(start,safe,"initial",true);
     near(start.spacer,start.headerHeight,"original spacer remains");
     assert.equal(start.buttons,4);assert.equal(start.nav,6);
     await scroll(p,start.documentY-start.headerHeight-12);
     near((await measure(p)).headerTop,0,"header visible before search meets it");
+    assertStatusBand(await measure(p),safe,"before hand-off",true);
     await scroll(p,start.documentY-(safe+(start.headerHeight-safe)/2));
     await waitEdge(p);const mid=await measure(p);
     assert(mid.headerTop<-10&&mid.headerBottom>safe+10,"partial hand-off "+JSON.stringify(mid));
     near(mid.searchTop,mid.anchor,"search follows normal anchor before pin");
     near(mid.spacer,start.spacer,"spacer never shrinks");
+    assertStatusBand(mid,safe,"partial descent");
     await scroll(p,start.documentY+220);await waitEdge(p);const deep=await measure(p);
     near(deep.searchTop,safe,"sticky search at safe top");
     near(deep.headerBottom,safe,"header moved out without overlap");
@@ -79,12 +97,28 @@ for(const [kind,browserType,executablePath] of engines){
     near(deep.spacer,start.spacer,"no scroll jump");
     assert(deep.scrollWidth<=deep.width+2,"horizontal overflow");
     assert.equal(deep.buttons,start.buttons);assert.equal(deep.nav,6);
+    assertStatusBand(deep,safe,"fully pinned");
+    // User report: scroll UP from service content through the partially restored header.
+    await scroll(p,start.documentY-(safe+(start.headerHeight-safe)/2));
+    await waitEdge(p);const rising=await measure(p);
+    assert(rising.headerTop<-10&&rising.headerBottom>safe+10,"partial ascent "+JSON.stringify(rising));
+    near(rising.searchTop,mid.searchTop,"same hand-off edge on ascent");
+    near(rising.spacer,start.spacer,"no scroll jump on ascent");
+    assertStatusBand(rising,safe,"partial ascent");
+    await scroll(p,0);
+    const restored=await measure(p);
+    near(restored.headerTop,0,"fully restored at top");
+    near(restored.spacer,start.spacer,"original spacer remains on restoration");
+    assertStatusBand(restored,safe,"fully restored on ascent",true);
+    await scroll(p,start.documentY+220);await waitEdge(p);
+    assertStatusBand(await measure(p),safe,"re-pinned after ascent");
     const zone=p.getByTestId("home-market-zone").getByRole("button",{name:/Zone d’annonces :/});
     await zone.click();await p.getByTestId("home-market-zone").getByRole("dialog").waitFor();await p.keyboard.press("Escape");
     // Keyboard focus must reveal the menu without removing any header controls.
     await p.keyboard.press("Tab");
     const menu=p.locator(".mka-shared-header-actions").getByRole("button",{name:"Menu",exact:true});
     await menu.focus();await p.waitForFunction(()=>Math.abs(document.querySelector(".mka-shared-header").getBoundingClientRect().top)<=2);
+    assertStatusBand(await measure(p),safe,"keyboard restoration",true);
     await menu.click();await p.getByTestId("global-account-menu").waitFor();
     await p.keyboard.press("Escape");await p.getByTestId("global-account-menu").waitFor({state:"detached"});
     await p.getByTestId("home-intelligent-search").getByRole("link",{name:/Recherche intelligente/}).click();
@@ -94,15 +128,35 @@ for(const [kind,browserType,executablePath] of engines){
     await p.locator(".mka-shared-bottom-nav").getByRole("link",{name:"Accueil"}).click();
     await p.getByTestId("home-intelligent-search").waitFor();await scroll(p,0);
     near((await measure(p)).headerTop,0,"header restored on return to home");
+    assertStatusBand(await measure(p),safe,"home after navigation",true);
    }
    assert.deepEqual(errors,[]);await ctx.close();
    console.log(kind+" "+width+"px PASS real Home/Layout hand-off, stable spacer, focus/menu, nav and route restoration");
   }
-  for(const options of [{reducedMotion:"reduce"},{classic:true}]){
+  for(const options of [{reducedMotion:"reduce"},{classic:true},{reducedMotion:"reduce",safe:59},{classic:true,safe:59}]){
    const {ctx,p,errors}=await setup(browser,390,options);const initial=await measure(p);await scroll(p,initial.documentY+200);
    const deep=await measure(p);near(deep.headerTop,0,"classic header visible");near(deep.searchTop,deep.headerHeight,"classic sticky restored");
+   assertStatusBand(deep,options.safe||0,"classic/reduced-motion",true);
    assert.equal(await p.locator(".mka-shared-layout").evaluate(e=>e.style.getPropertyValue("--mka-home-search-top")),"");
    assert.deepEqual(errors,[]);await ctx.close();console.log(kind+" classic/reduced-motion PASS",options);
+  }
+  // Existing no-inset mobile cases remain covered, including a real MAIN UA
+  // signature without simulating an Android bridge or claiming a physical device.
+  for(const [width,native] of [[320,false],[768,false],[390,true]]){
+   const {ctx,p,errors}=await setup(browser,width,{native,safe:0});
+   await p.waitForFunction(()=>document.querySelector(".mka-shared-layout").style.getPropertyValue("--mka-home-search-top")!=="");
+   const initial=await measure(p);
+   near(initial.headerHeight,73,"zero inset adds no header padding or native double padding");
+   assertStatusBand(initial,0,"zero inset initial",true);
+   await scroll(p,initial.documentY+220);await waitEdge(p);
+   const deep=await measure(p);
+   near(deep.searchTop,0,"zero inset sticky top unchanged");
+   assertStatusBand(deep,0,"zero inset pinned");
+   await scroll(p,0);
+   near((await measure(p)).headerTop,0,"zero inset header restored");
+   assertStatusBand(await measure(p),0,"zero inset restored",true);
+   assert.deepEqual(errors,[]);await ctx.close();
+   console.log(kind+" "+width+"px "+(native?"MAIN UA":"web")+" zero-inset PASS");
   }
  }finally{await browser.close();}
 }
