@@ -213,10 +213,15 @@ export default function Confidentialite() {
             </p>
             <p>N'y écrivez ni mot de passe, ni numéro de carte, ni information médicale.</p>
             <p>
-              Pour la dictée native, le navigateur convertit la voix en texte. Les autres parcours de transcription
+              Dans l’application IA Android, la dictée utilise le service de reconnaissance local de l’appareil
+              lorsqu’il est disponible, ou, après votre autorisation explicite, le fournisseur de dictée du système
+              qui peut traiter votre voix à distance. Le pont de dictée Android de MKA.P-MS n’enregistre pas le son :
+              il remet uniquement le texte à relire, qui n’est transmis à l’assistant que si vous choisissez de l’envoyer.
+              Les règles de traitement du fournisseur système s’appliquent à sa propre reconnaissance.
+              La dictée du navigateur peut également convertir la voix en texte. Les autres parcours de transcription
               de fichiers ou du microphone et la conversation vocale en temps réel, lorsqu’ils sont disponibles et
               demandés, peuvent aussi transmettre le flux audio au moteur autorisé pour transcription ou réponse.
-              La dictée mobile éphémère ne stocke pas l’audio dans la mémoire ni dans la base de conversations.
+              La dictée mobile ne stocke pas l’audio dans la mémoire ni dans la base de conversations de MKA.P-MS.
               L’accès au microphone reste lié à votre action et aux autorisations de l’appareil.
             </p>
           </Donnee>

@@ -102,9 +102,9 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 508;
+export const MANQUES_TOTAL = 507;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
-  "bouton_sans_action": 7,
+  "bouton_sans_action": 6,
   "dependance_non_declaree": 109,
   "dependance_sans_preuve": 54,
   "sans_logique_serveur": 9,
@@ -6494,8 +6494,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "identity": [
         "central-engines/router.ts exige une session Identity (procédure protégée)",
-        "routers/admin.ts importe modules/kyc-decision.ts",
-        "routers/admin.ts importe auth.ts"
+        "routers/admin.ts importe modules/kyc-dossier.ts",
+        "routers/admin.ts importe modules/kyc-decision.ts"
       ],
       "intelligences": [
         "client/src/pages/CentreIntelligences.tsx appelle trpc.intelligences",
@@ -6952,7 +6952,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "kpiRegister",
       "kpis",
       "kycDocuments",
+      "kycDossier",
+      "kycFile",
       "kycPending",
+      "kycRequestCorrection",
       "legal",
       "list",
       "listCountries",
@@ -7082,6 +7085,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "garages_publics",
       "invoices",
       "kyc_documents",
+      "kyc_dossier_entries",
       "kyc_profiles",
       "languages",
       "location_calendar",
@@ -8293,7 +8297,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-validation-docs",
         "fichier": "client/src/pages/superadmin/AdminValidationDocs.tsx",
-        "ligne": 155
+        "ligne": 112
       },
       {
         "code": "admin_kyc_valider",
@@ -8301,7 +8305,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-validation-docs",
         "fichier": "client/src/pages/superadmin/AdminValidationDocs.tsx",
-        "ligne": 148
+        "ligne": 105
       },
       {
         "code": "catalogue_technique_commander_piece",
@@ -8430,11 +8434,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-validation-docs"
         ],
-        "cliquables": 3,
+        "cliquables": 5,
         "parMoteur": 2,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 80
+        "textes": 10,
+        "mots": 50
       },
       {
         "fichier": "client/src/pages/superadmin/ValidationDocumentsComplete.tsx",
@@ -8490,8 +8494,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 371,
-    "mots": 1214,
+    "textes": 367,
+    "mots": 1184,
     "battement": "pont_os",
     "manques": [
       {
@@ -10482,6 +10486,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "routers/auth.ts",
       "routers/kyc.ts",
       "modules/kyc-decision.ts",
+      "modules/kyc-dossier.ts",
       "account-deletion",
       "user-preferences"
     ],
@@ -10493,7 +10498,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "preferencesUtilisateur",
       "review"
     ],
-    "fichiersServeur": 26,
+    "fichiersServeur": 27,
     "dependancesDeclarees": [
       "account_routing",
       "achat",
@@ -10735,7 +10740,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1276
+        "mots": 1354
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -10820,11 +10825,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/compte/validation"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
-        "sansAction": 1,
-        "textes": 14,
-        "mots": 80
+        "sansAction": 0,
+        "textes": 19,
+        "mots": 100
       },
       {
         "fichier": "client/src/pages/VerifyEmail.tsx",
@@ -11212,17 +11217,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 584,
-    "mots": 3664,
+    "textes": 589,
+    "mots": 3762,
     "battement": "pont_os",
     "manques": [
       {
         "genre": "ecran_sans_contenu",
         "detail": "client/src/pages/MonEspace.tsx (1 texte(s))"
-      },
-      {
-        "genre": "bouton_sans_action",
-        "detail": "« 0} onClick= > » client/src/pages/Validation.tsx:184"
       },
       {
         "genre": "ecran_sans_contenu",
@@ -26136,7 +26137,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-employes",
         "fichier": "client/src/pages/superadmin/AdminEmployes.tsx",
-        "ligne": 257
+        "ligne": 266
       },
       {
         "code": "admin_employes_enregistrer",
@@ -26144,7 +26145,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-employes",
         "fichier": "client/src/pages/superadmin/AdminEmployes.tsx",
-        "ligne": 157
+        "ligne": 166
       },
       {
         "code": "admin_employes_filtrer",
@@ -26152,7 +26153,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-employes",
         "fichier": "client/src/pages/superadmin/AdminEmployes.tsx",
-        "ligne": 57
+        "ligne": 64
       },
       {
         "code": "admin_employes_retirer_mission",
@@ -26160,7 +26161,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/superadmin/admin-employes",
         "fichier": "client/src/pages/superadmin/AdminEmployes.tsx",
-        "ligne": 280
+        "ligne": 289
       }
     ],
     "routes": [
@@ -26528,11 +26529,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/admin-employes"
         ],
-        "cliquables": 16,
+        "cliquables": 18,
         "parMoteur": 4,
         "sansAction": 0,
-        "textes": 46,
-        "mots": 92
+        "textes": 52,
+        "mots": 109
       },
       {
         "fichier": "client/src/pages/superadmin/AdminGeneral.tsx",
@@ -26561,11 +26562,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/centre-r-h"
         ],
-        "cliquables": 1,
+        "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 6,
-        "mots": 26
+        "textes": 45,
+        "mots": 168
       },
       {
         "fichier": "client/src/pages/superadmin/GestionEmployesMKAPMS.tsx",
@@ -26602,11 +26603,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "addKart",
       "addMovement",
       "addStaffTask",
+      "askLeaveCorrection",
       "award",
       "backups",
       "bookings",
       "campaigns",
       "cancelStaffTask",
+      "correctMyLeave",
       "create",
       "createCenter",
       "createEvaluation",
@@ -26624,6 +26627,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "events",
       "evidence",
       "full",
+      "leaveDetail",
       "leaves",
       "list",
       "listActive",
@@ -26643,6 +26647,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "mine",
       "monitoring",
       "movements",
+      "myLeaveDetail",
+      "myLeaves",
       "open",
       "overview",
       "publicMap",
@@ -26652,7 +26658,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "records",
       "registrations",
       "remove",
+      "requestMyLeave",
       "resolveEvent",
+      "saveStaffOperational",
       "saveStaffProfile",
       "setActive",
       "setCenterActive",
@@ -26664,6 +26672,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "setStationActive",
       "setStatus",
       "setSubsidiaryActive",
+      "staffDetail",
       "staffDirectory",
       "staffPlanning",
       "stats",
@@ -26706,8 +26715,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 286,
-    "mots": 1090,
+    "textes": 331,
+    "mots": 1249,
     "battement": "sonde",
     "manques": [
       {

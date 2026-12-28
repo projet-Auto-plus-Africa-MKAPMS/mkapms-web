@@ -48,7 +48,8 @@
     "appLinksHostAlt": "interne.invalid",
     "autorisations": [
       "android.permission.INTERNET",
-      "android.permission.ACCESS_NETWORK_STATE"
+      "android.permission.ACCESS_NETWORK_STATE",
+      "android.permission.RECORD_AUDIO"
     ],
     "description": "Application dédiée au produit MKA.P-MS AI (conversation, voix, images, documents, recherche, mémoire, projets, agents, outils, code, automatisations, intégrations) — distincte de l'assistant intégré (AssistantIntelligences.tsx) qui reste dans la plateforme principale. Même moteur Intelligence derrière les deux, aucun doublon. Comme pour « pro » et « command », aucun lien public n'est capté par cette application : seule l'application grand public ouvre https://www.mkapms.fr, pour qu'Android n'ait jamais à demander laquelle utiliser."
   },

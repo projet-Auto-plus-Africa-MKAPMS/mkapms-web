@@ -83,6 +83,7 @@ import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleRe
 import { REALTIME_VOICES, REALTIME_VOICE_GROUPS, VOICE_LANGUAGES, addDictationHistory, noiseReductionFor, recognitionLanguage, useVoicePreferences, type RealtimeVoiceName, type VoiceLanguage, type VoicePreferences } from "../../../lib/voicePreferences";
 import { modeleTranscriptionMemorise, startRealtimeVoice, type RealtimeVoiceControl, type RealtimeVoiceState } from "../../../lib/realtimeVoice";
 import { prefersRecordedDictation, speechRecognitionConstructor, startDictation } from "../../../lib/speech";
+import { nativeSpeechAvailable, startNativeSpeech } from "../../../lib/nativeSpeech";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
 
@@ -283,7 +284,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const missionVocaleRef = useRef(false);
   const missionDraftKeyRef = useRef("new");
   const [etatVocal, setEtatVocal] = useState("");
-  const dictation = useRef<{ stop: () => void | Promise<void> } | null>(null);
+  const dictation = useRef<{ stop: () => void | Promise<void>; cancel?: () => void } | null>(null);
   const realtimeVocal = useRef<RealtimeVoiceControl | null>(null);
   const vocalGeneration = useRef(0);
   const questionsVocales = useRef<string[]>([]);
@@ -313,12 +314,14 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       drafts.current.clear();
       sent.current = null;
       enregistrement.current?.annuler();
-      dictation.current?.stop();
+      dicteeGeneration.current++;
+      if(dictation.current?.cancel)dictation.current.cancel();else dictation.current?.stop();
       realtimeVocal.current?.close();
       if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
     };
   }, []);
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
+  useEffect(()=>()=>{const courante=dictation.current;if(!courante?.cancel)return;dicteeGeneration.current++;dictation.current=null;modeDictee.current=null;dicteeAnnulation.current?.abort();dicteeAnnulation.current=null;courante.cancel();setEcoute(false);},[sessionId,active,dicteeServeur,mode]);
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
     const changed = () => { setDesktop(media.matches); if (media.matches) setPanneauOuvert(false); };
@@ -575,6 +578,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
 
   async function arreterDictee() {
+    if(dictation.current?.cancel){await dictation.current.stop();return;}
     if (nativeNonDirection) {
       dicteeGeneration.current++;modeDictee.current=null;
       const courante=dictation.current;dictation.current=null;
@@ -719,7 +723,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     setEtatDictee("connexion");
 
     setEcoute(true);
-    if(nativeNonDirection){
+    const natif=nativeSpeechAvailable();
+    if(natif||nativeNonDirection){
       // Les endpoints vocaux temps réel sont réservés à la Direction côté
       // serveur. Ne jamais les appeler en repli depuis un compte ordinaire.
       // La WebView peut refuser le micro sans terminer la session.
@@ -730,15 +735,16 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         modeDictee.current=null;dicteeAnnulation.current=null;setEcoute(false);
         if(erreur){setNotice(`${erreur} Vous pouvez écrire et envoyer votre message.`);try{void precedente?.stop();}catch{/* déjà arrêtée */}}
       };
-      if(!speechRecognitionConstructor()){finir("La dictée n’est pas disponible sur cet appareil.");return;}
+      if(!natif&&!speechRecognitionConstructor()){finir("La dictée n’est pas disponible sur cet appareil.");return;}
       try{
-        const directe=startDictation(recognitionLanguage(voicePreferences),{
+        const demarrer=natif?startNativeSpeech:startDictation;
+        const directe:{stop:()=>void;cancel?:()=>void}|null=demarrer(recognitionLanguage(voicePreferences),{
           onText:texte=>{if(terminee||generation!==dicteeGeneration.current)return;const prochain=[base.trim(),texte.trim()].filter(Boolean).join(" ").slice(0,LONGUEUR_MAX_MESSAGE);questionRef.current=prochain;setQuestion(prochain);},
           onError:message=>finir(message),onEnd:()=>finir(),
         });
         if(!directe){finir("La dictée n’a pas pu démarrer.");return;}
-        if(terminee||generation!==dicteeGeneration.current){try{directe.stop();}catch{/* erreur synchrone */}return;}
-        dictation.current=directe;setEtatDictee("direct");setDiagVocal("dictée du navigateur");
+        if(terminee||generation!==dicteeGeneration.current){try{if(directe.cancel)directe.cancel();else directe.stop();}catch{/* erreur synchrone */}return;}
+        dictation.current=directe;setEtatDictee("direct");setDiagVocal(natif?"dictée Android":"dictée du navigateur");
       }catch{finir("La dictée n’a pas pu démarrer.");}
       return;
     }
@@ -884,16 +890,17 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     dicteeAnnulation.current = null;
     enregistrement.current?.annuler();
     enregistrement.current = null;
-    void dictation.current?.stop();
+    if(dictation.current?.cancel)dictation.current.cancel();else void dictation.current?.stop();
     dictation.current = null;
     setEcoute(false);
     setTranscriptionEnCours(false);
     // La dictée enregistrée n'écrit rien avant l'arrêt : le texte tapé pendant ce temps reste intact.
-    if (!enregistree) setQuestion(texteAvantDictee.current);
+    if (!enregistree){questionRef.current=texteAvantDictee.current;setQuestion(texteAvantDictee.current);}
   }
 
   /** Arrête la dictée et envoie immédiatement ce qui a été dicté, sans repasser par la relecture. */
   async function envoyerDicteeMaintenant() {
+    if(dictation.current?.cancel){await arreterDictee();return;} // texte à relire avant envoi
     if (modeDictee.current === "enregistree") { await terminerDicteeEnregistree(true); return; }
     await arreterDictee();
     envoyer(questionRef.current);
@@ -1012,7 +1019,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
   function clicMicro() {
     if (appuiLongDeclenche.current) { appuiLongDeclenche.current = false; return; }
-    void (dicteeServeur && dicteeEnregistreePossible() ? basculerDicteeEnregistree() : basculerDictee());
+    void (!nativeSpeechAvailable() && dicteeServeur && dicteeEnregistreePossible() ? basculerDicteeEnregistree() : basculerDictee());
   }
 
   function envoyer(texte?: string, action: "composer" | "regenerate" = "composer", vocal = false) {
@@ -1571,7 +1578,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 <button
                   type="button"
                   onClick={() => void envoyerDicteeMaintenant()}
-                  disabled={busy || historyUnavailable || transcriptionEnCours || etatDictee === "connexion" || (modeDictee.current !== "enregistree" && question.trim().length < 2)}
+                  disabled={busy || historyUnavailable || transcriptionEnCours || !!dictation.current?.cancel || etatDictee === "connexion" || (modeDictee.current !== "enregistree" && question.trim().length < 2)}
                   aria-label="Arrêter la dictée et envoyer"
                   title="Envoyer"
                   className="alhud-composer-send grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"

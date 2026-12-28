@@ -2,6 +2,8 @@ package com.mkapms.app;
 
 import android.Manifest;
 import android.webkit.GeolocationPermissions;
+import android.webkit.PermissionRequest;
+import java.util.Arrays;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import com.getcapacitor.Bridge;
@@ -36,6 +38,16 @@ public class PositionApproximativeChromeClient extends BridgeWebChromeClient {
         super(bridge);
         this.bridge = bridge;
         this.demande = bridge.registerForActivityResult(new ActivityResultContracts.RequestPermission(), this::repondre);
+    }
+
+    /** L'autorisation native du micro ne doit jamais être héritée par une
+     * page WebView, un prestataire de paiement ou une redirection. Seul le
+     * pont IA à confirmation native peut demander une dictée. */
+    @Override public void onPermissionRequest(PermissionRequest request) {
+        if ("com.mkapms.intelligence".equals(bridge.getContext().getPackageName()) && Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
+            request.deny();return;
+        }
+        super.onPermissionRequest(request);
     }
 
     @Override

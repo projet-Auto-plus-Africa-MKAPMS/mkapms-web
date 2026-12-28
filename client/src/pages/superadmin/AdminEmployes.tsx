@@ -1,5 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link,useSearchParams } from "react-router-dom";
+import {useAuth} from "../../lib/auth";
+import {isDirection} from "@shared/roles";
+import {useScopedRead} from "../../lib/useScopedRead";
+import DossierEmploye from "./DossierEmploye";
 import { ChevronLeft, Users, ChevronDown, Phone, Mail, Clock, Star, X, Calendar, Briefcase, Award, MapPin, FileText, CheckCircle } from "lucide-react";
 
 import { trpc } from "../../lib/trpc";
@@ -9,6 +13,7 @@ const heure=(minute:number)=>`${String(Math.floor(minute/60)).padStart(2,'0')}:$
 const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3));
 
 export default function AdminEmployes() {
+  const {user}=useAuth();const direction=isDirection(user?.role);const [params]=useSearchParams();const raw=params.get("employe")??"";const detailId=/^[1-9]\d{0,8}$/.test(raw)?Number(raw):null;
   const [expanded, setExpanded] = useState<number | null>(null);
   const [profilModal, setProfilModal] = useState<number | null>(null);
   const [planningModal, setPlanningModal] = useState<number | null>(null);
@@ -18,15 +23,15 @@ export default function AdminEmployes() {
   const [newTache, setNewTache] = useState({ debut: "08:00", fin: "12:00", tache: "" });
   const [selectedDay, setSelectedDay] = useState("Lun");
 
-  const directory=trpc.hr.staffDirectory.useQuery();
-  const schedule=trpc.hr.staffPlanning.useQuery({userId:planningModal??0},{enabled:planningModal!==null});
   const utils=trpc.useUtils();
+  const directory=useScopedRead(direction&&!detailId,"staff-directory",signal=>utils.client.hr.staffDirectory.query(undefined,{signal}));
+  const schedule=useScopedRead(direction&&planningModal!==null,"staff-planning:"+planningModal,signal=>utils.client.hr.staffPlanning.query({userId:planningModal!},{signal}));
   const [filter,setFilter]=useState("Total");
   const [requestId,setRequestId]=useState(()=>crypto.randomUUID());
-  const save=trpc.hr.saveStaffProfile.useMutation({onSuccess:async()=>{await utils.hr.staffDirectory.invalidate();setEditMode(false);}});
-  const add=trpc.hr.addStaffTask.useMutation({onSuccess:async()=>{await utils.hr.staffPlanning.invalidate();setNewTache({debut:"08:00",fin:"12:00",tache:""});setRequestId(crypto.randomUUID());}});
-  const cancel=trpc.hr.cancelStaffTask.useMutation({onSuccess:()=>utils.hr.staffPlanning.invalidate()});
-  const EMPLOYES=(directory.data??[]).map(e=>({id:e.id,nom:e.name,poste:e.poste??"",service:e.profile?.service??"",statut:e.onLeave?"conge":e.profile?.statut??(e.status==='active'?'actif':'absent'),email:e.email,tel:e.phone??"",anciennete:e.dateEmbauche?`${Math.max(0,Math.floor((Date.now()-new Date(e.dateEmbauche).getTime())/86400000))} jours`:"Non renseignée",performance:e.performance,dateEmbauche:e.dateEmbauche?new Date(e.dateEmbauche).toLocaleDateString():"Non renseignée",adresse:e.profile?.adresse??"",competences:e.profile?.competences??[],diplome:e.profile?.diplome??"Non renseigné",contrat:e.contractType??"Non renseigné"}));
+  const save=trpc.hr.saveStaffProfile.useMutation({onSuccess:async()=>{directory.refetch();await utils.hr.staffDirectory.invalidate();setEditMode(false);}});
+  const add=trpc.hr.addStaffTask.useMutation({onSuccess:async()=>{schedule.refetch();await utils.hr.staffPlanning.invalidate();setNewTache({debut:"08:00",fin:"12:00",tache:""});setRequestId(crypto.randomUUID());}});
+  const cancel=trpc.hr.cancelStaffTask.useMutation({onSuccess:()=>{schedule.refetch();void utils.hr.staffPlanning.invalidate();}});
+  const EMPLOYES=(directory.data??[]).map(e=>({id:e.id,nom:e.name,poste:e.poste??"",service:e.profile?.service??"",statut:e.onLeave?"conge":e.profile?.statut??"non renseigné",email:e.email,tel:e.phone??"",anciennete:e.dateEmbauche?`${Math.max(0,Math.floor((Date.now()-new Date(e.dateEmbauche).getTime())/86400000))} jours`:"Non renseignée",performance:e.performance,dateEmbauche:e.dateEmbauche?new Date(e.dateEmbauche).toLocaleDateString():"Non renseignée",adresse:e.profile?.adresse??"",competences:e.profile?.competences??[],diplome:e.profile?.diplome??"Non renseigné",contrat:e.contractType??"Non renseigné"}));
   const scores=EMPLOYES.filter(e=>e.performance!==null);
   const moyenne=scores.length?Math.round(scores.reduce((n,e)=>n+(e.performance??0),0)/scores.length):null;
   const filtered=EMPLOYES.filter(e=>filter==='Total'||filter==='Actifs'&&e.statut==='actif'||filter==='Conge'&&e.statut==='conge'||filter==='Perf. moy.'&&e.performance!==null);
@@ -37,6 +42,8 @@ export default function AdminEmployes() {
   const planEmp = planningModal ? EMPLOYES.find((e) => e.id === planningModal) : null;
 
 
+  if(detailId&&direction)return <DossierEmploye key={String(user?.id)+":"+detailId} userId={detailId}/>;
+  if(!direction)return <main className="p-4"><h1 className="font-bold">Accès Direction requis</h1><Link to="/superadmin/centre-r-h" className="underline">Mes demandes RH</Link></main>;
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5">
@@ -44,9 +51,9 @@ export default function AdminEmployes() {
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Users size={20} className="text-[#D4AF37]" /> Employes MKA.P-MS</h1>
       </div>
 
-      {(directory.error||schedule.error||save.error||add.error||cancel.error) && <p role="alert" className="fixed top-0 inset-x-0 z-[100] bg-red-100 p-3 text-red-800">{(directory.error||schedule.error||save.error||add.error||cancel.error)?.message}</p>}
+      {(directory.isError||schedule.isError||save.error||add.error||cancel.error) && <p role="alert" className="fixed top-0 inset-x-0 z-[100] bg-red-100 p-3 text-red-800">{(save.error||add.error||cancel.error)?.message??"Données indisponibles."}</p>}
       {directory.isLoading && <p role="status" className="p-4">Chargement des employés…</p>}
-      {!directory.isLoading&&!directory.error&&!EMPLOYES.length&&<p className="p-4">Aucun compte employé enregistré.</p>}
+      {!directory.isLoading&&!directory.isError&&!EMPLOYES.length&&<p className="p-4">Aucun compte employé enregistré.</p>}
       <div className="px-4 mt-4 grid grid-cols-4 gap-2">
         {[
           { l: "Total", v: String(EMPLOYES.length), c: "text-[#D4AF37]" },
@@ -66,7 +73,7 @@ export default function AdminEmployes() {
           const isExp = expanded === e.id;
           return (
             <div key={e.id} className="rounded-xl bg-white border border-[#E5E7EB] overflow-hidden">
-              <button onClick={() => setExpanded(isExp ? null : e.id)} className="w-full text-left p-3 flex items-center gap-3">
+              <Link to={"/superadmin/admin-employes?employe="+e.id} className="w-full text-left p-3 flex items-center gap-3">
                 <div className="h-9 w-9 rounded-full bg-[#D4AF37]/10 grid place-items-center shrink-0"><Users size={16} className="text-[#D4AF37]" /></div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-[#111]">{e.nom}</p>
@@ -76,7 +83,9 @@ export default function AdminEmployes() {
                   <span className={`rounded-full px-2 py-0.5 text-[8px] font-bold ${e.statut === "actif" ? "bg-green-50 text-green-700" : "bg-amber-50 text-amber-700"}`}>{e.statut}</span>
                   <ChevronDown size={12} className={`text-[#9CA3AF] transition ${isExp ? "rotate-180" : ""}`} />
                 </div>
-              </button>
+              </Link>
+              <button type="button" className="inline-flex min-h-11 items-center px-3 text-sm underline" aria-expanded={isExp} onClick={()=>setExpanded(isExp?null:e.id)}>{isExp?"Réduire l’aperçu":"Aperçu rapide"}</button>
+              <Link className="inline-flex min-h-11 items-center px-3 text-sm underline font-bold text-sky-900" to={"/superadmin/admin-employes?employe="+e.id}>Ouvrir la fiche complète →</Link>
               {isExp && (
                 <div className="px-3 pb-3 border-t border-[#E5E7EB] pt-2">
                   <div className="grid grid-cols-2 gap-2 text-[10px]">
@@ -148,13 +157,13 @@ export default function AdminEmployes() {
                     <div>
                       <label className="text-[10px] font-bold text-[#6B7280] uppercase">Statut</label>
                       <select className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F3EF] p-2.5 text-xs font-semibold" value={editedEmp?.statut} onChange={(e) => setEditedEmp({ ...editedEmp, statut: e.target.value })}>
-                        <option value="actif">Actif</option><option value="conge">Congé</option><option value="absent">Absent</option>
+                        <option value="non renseigné" disabled>Choisir explicitement</option><option value="actif">Actif</option><option value="conge">Congé</option><option value="absent">Absent</option>
                       </select>
                     </div>
                   </div>
                   <div className="flex gap-2 pt-2">
                     <button onClick={() => setEditMode(false)} className="flex-1 rounded-lg border border-[#E5E7EB] py-2.5 text-xs font-bold text-[#6B7280]">Annuler</button>
-                    <BoutonMoteur code="admin_employes_enregistrer" desactive={save.isPending?"Enregistrement en cours":undefined} onExecuter={async() => { if(editedEmp)await save.mutateAsync({id:editedEmp.id,nom:editedEmp.nom,email:editedEmp.email,tel:editedEmp.tel,poste:editedEmp.poste,service:editedEmp.service,adresse:editedEmp.adresse,statut:editedEmp.statut}); }} className="flex-1 rounded-lg bg-[#D4AF37] py-2.5 text-xs font-bold text-white">Enregistrer</BoutonMoteur>
+                    <BoutonMoteur code="admin_employes_enregistrer" desactive={save.isPending?"Enregistrement en cours":!["actif","conge","absent"].includes(editedEmp?.statut)?"Choisir un statut RH":undefined} onExecuter={async() => { if(editedEmp)await save.mutateAsync({id:editedEmp.id,nom:editedEmp.nom,email:editedEmp.email,tel:editedEmp.tel,poste:editedEmp.poste,service:editedEmp.service,adresse:editedEmp.adresse,statut:editedEmp.statut}); }} className="flex-1 rounded-lg bg-[#D4AF37] py-2.5 text-xs font-bold text-white">Enregistrer</BoutonMoteur>
                   </div>
                 </div>
               ) : (

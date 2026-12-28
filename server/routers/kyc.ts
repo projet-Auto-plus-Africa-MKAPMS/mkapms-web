@@ -9,7 +9,8 @@ import { desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { kycProfiles, kycDocuments } from "../schema.js";
+import {dossierEntries,keyForKycPiece,knownProfileType,latestKycRequest,missingKycDocuments,ownerKycRequest} from "../modules/kyc-dossier.js";
+import { kycProfiles, kycDocuments, kycDossierEntries, users, auditLogs } from "../schema.js";
 import { analyser, type RapportMedia } from "../media-authenticity/service.js";
 import { PROFILES, documentsObligatoires, type ProfileType } from "@shared/profiles.js";
 
@@ -116,12 +117,13 @@ export const kycRouter = router({
       .where(eq(kycProfiles.userId, ctx.user.uid))
       .orderBy(desc(kycProfiles.createdAt))
       .limit(1);
-    if (!profile) return { profile: null, documents: [] };
+    if (!profile) return { profile: null, documents: [], correctionRequest:null };
     const documents = await db
       .select()
       .from(kycDocuments)
       .where(eq(kycDocuments.profileId, profile.id));
-    return { profile, documents };
+    const {notes:_internal,validatedBy:_reviewer,...ownerProfile}=profile;
+    return { profile:ownerProfile, documents, correctionRequest:ownerKycRequest(await dossierEntries(db,profile.id),documents) };
   }),
 
   // Soumet (ou met à jour) les documents puis passe le dossier en validation.
@@ -146,114 +148,53 @@ export const kycRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      // Contrôle de recevabilité côté serveur, avant toute écriture.
-      if (input.profileType) {
-        const attendu = PROFILES[input.profileType];
-        const fournies = new Set(
-          input.documents.map((d) => `${d.docType}|${d.fileName ?? ""}`),
-        );
-        const fourniesParType = new Set(input.documents.map((d) => d.docType));
-        const manquantes = documentsObligatoires(attendu).filter(
-          (d) =>
-            !fournies.has(`${d.docType}|${d.label}`) &&
-            // Repli : une pièce d'un type unique reste reconnue même si
-            // l'écran n'a pas renvoyé le libellé exact.
-            !(
-              attendu.documents.filter((x) => x.docType === d.docType).length === 1 &&
-              fourniesParType.has(d.docType)
-            ),
-        );
-        if (manquantes.length) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: `Dossier incomplet — pièces manquantes : ${manquantes
-              .map((d) => d.label)
-              .join(", ")}.`,
-          });
-        }
-      }
-
-      // Récupère ou crée le dossier KYC de l'utilisateur.
-      let [profile] = await db
-        .select()
-        .from(kycProfiles)
-        .where(eq(kycProfiles.userId, ctx.user.uid))
-        .orderBy(desc(kycProfiles.createdAt))
-        .limit(1);
-
-      const now = new Date();
-      if (!profile) {
-        [profile] = await db
-          .insert(kycProfiles)
-          .values({ userId: ctx.user.uid, status: "en_validation", submittedAt: now })
-          .returning();
-      } else {
-        await db
-          .update(kycProfiles)
-          .set({ status: "en_validation", submittedAt: now, updatedAt: now })
-          .where(eq(kycProfiles.id, profile.id));
-      }
-
-      // Remplace la pièce de même type ET de même libellé, puis insère la
-      // nouvelle. Supprimer par type seul effaçait les autres pièces « autre »
-      // du même envoi (assurance, bail, INSEE…).
-      const existants = await db
-        .select({
-          id: kycDocuments.id,
-          docType: kycDocuments.docType,
-          fileName: kycDocuments.fileName,
-        })
-        .from(kycDocuments)
-        .where(eq(kycDocuments.profileId, profile.id));
-
-      const controles: ControleDocument[] = [];
-
-      for (const doc of input.documents) {
-        const doublons = existants.filter(
-          (e) => e.docType === doc.docType && (e.fileName ?? "") === (doc.fileName ?? ""),
-        );
-        for (const d of doublons) {
-          await db.delete(kycDocuments).where(eq(kycDocuments.id, d.id));
-        }
-        const [enregistre] = await db
-          .insert(kycDocuments)
-          .values({
-            profileId: profile.id,
-            docType: doc.docType,
-            fileUrl: doc.fileUrl,
-            fileName: doc.fileName ?? null,
-            mimeType: doc.mimeType ?? null,
-            sizeBytes: doc.sizeBytes ?? null,
-          })
-          .returning({ id: kycDocuments.id });
-
-        controles.push(
-          await controler(doc.docType, doc.fileName, doc.fileUrl, doc.mimeType, {
-            documentId: enregistre.id,
-            userId: ctx.user.uid,
-          }),
-        );
-      }
-
-      // Le constat est écrit dans le dossier : la personne qui valide voit ce
-      // que la machine a réellement pu vérifier, et ce qu'elle n'a pas pu.
-      const aExaminer = controles.filter((c) => c.aExaminer);
-      await db
-        .update(kycProfiles)
-        .set({ notes: resumeControles(controles), updatedAt: new Date() })
-        .where(eq(kycProfiles.id, profile.id));
-
-      const total = await db
-        .select({ id: kycDocuments.id })
-        .from(kycDocuments)
-        .where(eq(kycDocuments.profileId, profile.id));
-
-      return {
-        status: "en_validation" as const,
-        profileId: profile.id,
-        documentsEnregistres: total.length,
-        controles,
-        piecesAExaminer: aExaminer.length,
-      };
+      // Existing KYC clients use inline data from /api/upload. Historical
+      // HTTPS or same-origin references remain accepted for compatibility;
+      // never accept executable/opaque schemes.
+      if(input.documents.some(d=>!(/^data:[^;,]+;base64,[A-Za-z0-9+/]+=*$/.test(d.fileUrl)||/^https:\/\//i.test(d.fileUrl)||/^\/(?!\/)/.test(d.fileUrl))))throw new TRPCError({code:"BAD_REQUEST",message:"Référence de fichier invalide."});
+      if(new Set(input.documents.map(keyForKycPiece)).size!==input.documents.length)throw new TRPCError({code:"BAD_REQUEST",message:"Une pièce ne peut être envoyée plusieurs fois."});
+      const staged=await db.transaction(async tx=>{
+       await tx.select({id:users.id}).from(users).where(eq(users.id,ctx.user.uid)).for("update");
+       let [profile]=await tx.select().from(kycProfiles).where(eq(kycProfiles.userId,ctx.user.uid)).orderBy(desc(kycProfiles.createdAt)).limit(1).for("update");
+       const existants=profile?await tx.select().from(kycDocuments).where(eq(kycDocuments.profileId,profile.id)):[];
+       const rows=profile?await dossierEntries(tx,profile.id):[];
+       const request=latestKycRequest(rows);
+       const newKeys=new Set(input.documents.map(keyForKycPiece));
+       const providedEarlier=rows.find(e=>e.kind==="submission"&&e.requestId===request?.id)?.metadata?.providedKeys;
+       const requestedKeys=Array.isArray(request?.metadata?.requestedKeys)?request.metadata.requestedKeys:[];
+       if(request&&requestedKeys.some(key=>!newKeys.has(String(key))&&!(Array.isArray(providedEarlier)&&providedEarlier.includes(key))))throw new TRPCError({code:"BAD_REQUEST",message:"Remplacez les justificatifs signalés dans la demande de compléments."});
+       // Check the effective dossier, not just this upload (the owner UI already
+       // supports retaining correct registered pieces). Expired pieces never count.
+       const effectiveType=input.profileType??knownProfileType(profile?.profileType);
+       const merged=[...existants.filter(p=>!newKeys.has(keyForKycPiece(p))),...input.documents];
+       const manquantes=missingKycDocuments(effectiveType,merged);
+       if(manquantes?.length)throw new TRPCError({code:"BAD_REQUEST",message:"Dossier incomplet — pièces manquantes : "+manquantes.map(d=>d.label).join(", ")});
+       if(!profile){[profile]=await tx.insert(kycProfiles).values({userId:ctx.user.uid,status:"en_cours",profileType:effectiveType??null}).returning();}
+       else await tx.update(kycProfiles).set({status:"en_cours",profileType:effectiveType??null,updatedAt:new Date()}).where(eq(kycProfiles.id,profile.id));
+       const newlyStored=[];
+       for(const doc of input.documents){
+        for(const old of existants.filter(p=>keyForKycPiece(p)===keyForKycPiece(doc)))await tx.delete(kycDocuments).where(eq(kycDocuments.id,old.id));
+        const [saved]=await tx.insert(kycDocuments).values({profileId:profile.id,docType:doc.docType,fileUrl:doc.fileUrl,fileName:doc.fileName??null,mimeType:doc.mimeType??null,sizeBytes:doc.sizeBytes??null}).returning({id:kycDocuments.id});
+        newlyStored.push({id:saved.id,doc});
+       }
+       const [submission]=await tx.insert(kycDossierEntries).values({profileId:profile.id,actorId:ctx.user.uid,kind:"submission",message:"Pièces déposées pour contrôle",requestId:request?.id??null,metadata:{documentIds:newlyStored.map(d=>d.id),providedKeys:[...new Set([...(Array.isArray(providedEarlier)?providedEarlier:[]),...newKeys])],previousControls:profile.notes??null,profileType:effectiveType??null}}).returning({id:kycDossierEntries.id});
+       await tx.insert(auditLogs).values({actorId:ctx.user.uid,action:"kyc.submission",entityType:"kyc_profile",entityId:profile.id,metadata:{submissionId:submission.id,pieceCount:newlyStored.length}});
+       return {profileId:profile.id,submissionId:submission.id,requestId:request?.id??null,newlyStored};
+      });
+      // Existing authenticity engine remains the only analysis engine. Do not
+      // hold database locks throughout vision/OCR; the dossier is not yet
+      // eligible for human approval until this exact submission completes.
+      const controles:ControleDocument[]=[];
+      for(const {id,doc} of staged.newlyStored)controles.push(await controler(doc.docType,doc.fileName,doc.fileUrl,doc.mimeType,{documentId:id,userId:ctx.user.uid}));
+      return db.transaction(async tx=>{
+       const [profile]=await tx.select().from(kycProfiles).where(eq(kycProfiles.id,staged.profileId)).for("update");
+       const entries=await dossierEntries(tx,staged.profileId);
+       if(!profile||profile.userId!==ctx.user.uid||profile.status!=="en_cours"||entries.find(e=>e.kind==="submission")?.id!==staged.submissionId)throw new TRPCError({code:"CONFLICT",message:"Un dépôt plus récent est en cours de traitement."});
+       const total=await tx.select({id:kycDocuments.id}).from(kycDocuments).where(eq(kycDocuments.profileId,profile.id));
+       if(staged.newlyStored.some(d=>!total.some(p=>p.id===d.id)))throw new TRPCError({code:"CONFLICT",message:"Les pièces ont changé pendant le contrôle."});
+       await tx.update(kycProfiles).set({status:"en_validation",submittedAt:new Date(),updatedAt:new Date(),rejectionReason:null,validatedAt:null,validatedBy:null,notes:resumeControles(controles)}).where(eq(kycProfiles.id,profile.id));
+       await tx.insert(kycDossierEntries).values({profileId:profile.id,actorId:ctx.user.uid,kind:"completed",message:staged.requestId?"Compléments reçus — examen humain à reprendre":"Dossier transmis pour examen humain",requestId:staged.requestId,metadata:{submissionId:staged.submissionId,controles}});
+       return {status:"en_validation" as const,profileId:profile.id,documentsEnregistres:total.length,controles,piecesAExaminer:controles.filter(c=>c.aExaminer).length};
+      });
     }),
 });

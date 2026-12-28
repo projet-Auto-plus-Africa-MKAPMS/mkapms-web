@@ -550,6 +550,7 @@ export const kycDocuments = pgTable("kyc_documents", {
 export const kycProfiles = pgTable("kyc_profiles", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull(),
+  profileType: varchar("profile_type", { length: 48 }),
   status: kycStatusEnum("status").notNull().default("non_demarre"),
   submittedAt: timestamp("submitted_at"),
   validatedAt: timestamp("validated_at"),
@@ -558,6 +559,18 @@ export const kycProfiles = pgTable("kyc_profiles", {
   notes: text("notes"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** Historique des compléments KYC. Ne contient jamais le document brut. */
+export const kycDossierEntries = pgTable("kyc_dossier_entries", {
+ id:serial("id").primaryKey(),
+ profileId:integer("profile_id").notNull(),
+ actorId:integer("actor_id"),
+ kind:varchar("kind",{length:24}).notNull(),
+ message:text("message").notNull(),
+ requestId:integer("request_id"),
+ metadata:jsonb("metadata").$type<Record<string,unknown>>(),
+ createdAt:timestamp("created_at").notNull().defaultNow(),
 });
 
 export const locationCalendar = pgTable("location_calendar", {
