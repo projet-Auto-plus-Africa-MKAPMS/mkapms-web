@@ -1,4 +1,5 @@
-import {accountLogoutDestination,dedicatedAuthVariant} from "../lib/appVariant";
+import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath} from "../lib/appVariant";
+import {resumeService} from "@shared/serviceNavigation";
 import {subscriptionAccountDetails} from "@shared/subscription-account-navigation";
 import {PersonalWalletPanel} from "./Wallet";
 import { usePrivateSubscriptions } from "../lib/privateSubscriptions";
@@ -151,8 +152,10 @@ const TAB_TO_GROUP: Record<string, string> = GROUP_DEFS.reduce((acc, g) => {
 export default function Compte() {
   const {user,token,isSessionLoading}=useAuth();
   const utils=trpc.useUtils();
+  const location=useLocation();
+  const next=dedicatedAuthVariant()?(resumeService(location.pathname+location.search)??"/compte"):"/compte";
   if(isSessionLoading||token!==getToken())return <div className="container-page py-16 text-center text-slate-500" role="status">Chargement de votre espace…</div>;
-  if(!user||!token)return <div className="container-page py-16 text-center"><p className="text-slate-500">Connectez-vous pour accéder à votre compte.</p><Link to="/connexion?next=%2Fcompte" className="btn-primary mt-4 inline-flex">Se connecter</Link></div>;
+  if(!user||!token)return <div className="container-page py-16 text-center"><p className="text-slate-500">Connectez-vous pour accéder à votre compte.</p><Link to={"/connexion?next="+encodeURIComponent(next)} className="btn-primary mt-4 inline-flex">Se connecter</Link></div>;
   return <CompteSession key={user.id} client={utils.client}/>;
 }
 /** Toutes les requêtes privées du hub et de ses sous-écrans ont un cache dédié
@@ -233,7 +236,7 @@ function CompteContent() {
     navigate({pathname:"/compte",search:`?tab=${encodeURIComponent(t)}`});
     window.scrollTo(0,0);
   }
-  function goBack() {setActiveGroup(null);navigate("/compte");window.scrollTo(0,0);}
+  function goBack() {setActiveGroup(null);navigate(dedicatedAppReturnPath()??"/compte");window.scrollTo(0,0);}
 
   // Demandes d'avis ouvertes après une prestation réellement terminée (point 48)
   const demandesAvis = trpc.reputationEngine.mesDemandes.useQuery(undefined, { enabled: !!user });

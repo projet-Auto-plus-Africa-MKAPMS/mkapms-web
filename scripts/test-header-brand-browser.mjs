@@ -14,7 +14,7 @@ for(const [engine,browserType,executablePath] of engines){
   for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
    async function session(member=false){
     const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce",deviceScaleFactor:2}),page=await ctx.newPage();
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
     let release,loggedOut=false;const maliciousKeys=new Set();
     const pending=member?new Promise(r=>release=r):Promise.resolve();

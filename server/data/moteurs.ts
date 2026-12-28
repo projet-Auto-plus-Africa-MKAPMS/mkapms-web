@@ -11136,8 +11136,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 18,
-        "mots": 60
+        "textes": 22,
+        "mots": 72
       },
       {
         "fichier": "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx",
@@ -11290,8 +11290,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 589,
-    "mots": 3762,
+    "textes": 593,
+    "mots": 3774,
     "battement": "pont_os",
     "manques": [
       {
@@ -11752,7 +11752,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 80,
-        "mots": 349
+        "mots": 353
       }
     ],
     "ecransHotes": [
@@ -12053,7 +12053,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 110,
-    "mots": 554,
+    "mots": 558,
     "battement": "sonde",
     "manques": [
       {
@@ -12214,8 +12214,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 18,
-        "mots": 73
+        "textes": 19,
+        "mots": 75
       },
       {
         "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
@@ -12290,8 +12290,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 175,
-    "mots": 1094,
+    "textes": 176,
+    "mots": 1096,
     "battement": "pont_os",
     "manques": [
       {
@@ -15158,7 +15158,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/alertes-urgentes"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15172,7 +15172,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/annonces-importantes"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15256,7 +15256,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/historique-notifications"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15270,7 +15270,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-demarches"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15284,7 +15284,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-depannage"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15298,7 +15298,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-garage"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15312,7 +15312,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15326,7 +15326,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-location"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15340,7 +15340,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-messages"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15354,7 +15354,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-paiements"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15368,7 +15368,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/notifications-vente"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -15410,7 +15410,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/notifications/rappels-automatiques"
         ],
-        "cliquables": 13,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 50,
@@ -18617,8 +18617,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 49,
-        "mots": 219
+        "textes": 51,
+        "mots": 225
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18872,8 +18872,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 225,
-    "mots": 1154,
+    "textes": 227,
+    "mots": 1160,
     "battement": "sonde",
     "manques": [
       {

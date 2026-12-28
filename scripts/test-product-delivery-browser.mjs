@@ -26,7 +26,7 @@ for(const [engine,browserType] of [["chromium",chromium],...(process.env.QA_WEBK
  for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
  const context=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",...(width<800&&process.env.QA_NATIVE==="1"?{userAgent:"Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 (grandpublic)"}:{})});
  const page=await context.newPage();const calls=[];let account=null;
- await page.addInitScript(()=>{localStorage.setItem("mkapms_public_welcome_seen_v1","1");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
+ await page.addInitScript(()=>{sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
  await page.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
  await page.route("**/api/trpc/**",async route=>{
   const u=new URL(route.request().url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");

@@ -14,7 +14,7 @@ const hosts = ["www.mkapms.site","www.mkapms.fr","www.mkapms.pro"];
 try {
   for (const width of [320,390,768,1440]) {
     const page = await browser.newPage({viewport:{width,height:844},locale:"fr-FR"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     await page.route("**/*",route=>route.abort()); // Only the intercepted fixture origins below are allowed.
     await page.route(/https:\/\/www\.mkapms\.(site|fr|pro)\//,async route=>{
       const u=new URL(route.request().url());

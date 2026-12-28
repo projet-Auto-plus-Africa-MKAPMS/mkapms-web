@@ -6,6 +6,7 @@ import { ArrowRight, Briefcase, Globe, Plus, ChevronRight, Calendar, FileText, C
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { useAuth } from "../lib/auth";
+import { isDedicatedVariant } from "../lib/appVariant";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
 import { useDomain } from "../lib/domain";
@@ -51,10 +52,17 @@ function Listings(){
 }
 function Directory(){
  const {user}=useAuth();
+ const native=isDedicatedVariant("pro");
+ const [metierSearch,setMetierSearch]=useState("");
+ const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+ const synonyms={vente:"vendeur concessionnaire voiture automobile",atelier:"garage mecanicien garagiste entretien",transport:"transporteur logistique livraison",pieces:"fournisseur grossiste accessoire",import:"import export douane",partenaires:"partenaire entreprise réseau"};
+ const visibleEntries=native?entries.filter(([id,name,sub])=>normalize([id,name,sub,synonyms[id]].join(" ")).includes(normalize(metierSearch))):entries;
  return <>
  <Hero centered id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>
  <section className="bpWrap" id="metiers"><small>Accès métiers</small><h2>Que souhaitez-vous faire ?</h2><p>Explorez chaque service avant de vous inscrire.</p>
- <div className="bpGrid">{entries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ {native&&<label className="mka-native-metier-search">Rechercher un métier<input type="search" value={metierSearch} onChange={event=>setMetierSearch(event.target.value)} placeholder="Garage, vente, transport…"/></label>}
+ <div className="bpGrid">{visibleEntries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ {native&&!visibleEntries.length&&<p role="status">Aucun métier correspondant. Modifiez la recherche.</p>}
  <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
  </section>
  <div className="bpTint"><section className="bpWrap"><small>Outils professionnels</small><h2>Les services B2B</h2><div className="bpGrid">
@@ -133,6 +141,6 @@ export default function HomePro(){
  const id=getB2BMetier(params.get("metier"));
  const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
- return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/><HeaderPro/>
+ return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/>{!isDedicatedVariant("pro")&&<HeaderPro/>}
  <main className="bp">{title&&<Jump kind="bpBack" to="/b2b">← Tous les métiers</Jump>}<Page/>{id==="atelier"?<PublicPartnerInvitation profile="service-automobile"/>:id==="vente"?<PublicPartnerInvitation profile="vendeur-vehicules"/>:null}</main><FooterPro/></div>
 }

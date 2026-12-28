@@ -8,7 +8,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
   const page=await browser.newPage({viewport,locale:"fr-FR"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
   await page.addInitScript(()=>{if(!localStorage.getItem("mkapms_token"))localStorage.setItem("mkapms_token","fixture-1");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
   const rows=Array.from({length:15},(_,i)=>({id:i+1,type:"message",title:"Notification test "+(i+1),body:i===0?"TexteLong".repeat(90):"Texte de suivi synthétique. ".repeat(5),url:i===1?"/aide":null,read:i%2===0,createdAt:"2026-12-25T10:00:00Z"}));
   let fail=false;const actions=[];

@@ -10,7 +10,7 @@ try{
   for(const [width,destination] of [[320,"/rewards"],[390,"/historique"],[1440,"/finance"]]){
     if(process.env.QA_WIDTH&&width!==Number(process.env.QA_WIDTH))continue;
     const page=await browser.newPage({viewport:{width,height:844},reducedMotion:"reduce"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     try {
       await page.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
       await page.route("**/api/trpc/**",async route=>{

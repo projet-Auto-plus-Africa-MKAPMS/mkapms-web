@@ -11,7 +11,7 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  try{browser=await engine.launch({headless:true,...launch});}catch(e){throw new Error(name+' navigateur indisponible : '+String(e).split('\n')[0]);}
  try{
  const page=await browser.newPage(settings);let engineUnavailable=false;
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
  page.on('pageerror',e=>console.log(name,'PAGE ERROR',e.stack));
  await page.route('**/api/trpc/**',async route=>{
  const u=new URL(route.request().url());const names=u.pathname.split('/api/trpc/')[1].split(',');

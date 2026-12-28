@@ -7,6 +7,7 @@ import { trpc } from "../../../lib/trpc";
 import { httpLink } from "@trpc/client";
 import superjson from "superjson";
 import { digitalCommerceReadOnly } from "../../../lib/nativeDigitalCommerce";
+import { isDedicatedVariant } from "../../../lib/appVariant";
 import { VoiceSettingsPanel } from "../../../components/VoiceSettingsPanel";
 import { DeveloperConsent } from "./DeveloperConsent";
 
@@ -124,7 +125,7 @@ export function PersonalSettings({ onChooseModule, travailAutorise = false, init
     </div>}
     {section==="help" && <div className="alhud-personal-group">
       {row("Centre d’aide", CircleHelp, route("/aide"))}
-      {row("Envoyer un retour", CircleHelp, route("/messagerie"))}
+      {row("Envoyer un retour", CircleHelp, route(isDedicatedVariant("intelligence")?"/aide#contact":"/messagerie"))}
       {row("À propos", Settings, route("/aide#mentions"))}
     </div>}
   </section>;

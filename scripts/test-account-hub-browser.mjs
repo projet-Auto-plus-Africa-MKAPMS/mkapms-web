@@ -20,7 +20,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
  try{
   const page=await browser.newPage({viewport,locale:"fr-FR"});
   // This account-navigation fixture models a returning visitor. First-visit welcome has its own browser suite.
-  await page.addInitScript(()=>{localStorage.setItem("mkapms_install_dismissed",String(Date.now()));localStorage.setItem("mkapms_public_welcome_seen_v1","1");});
+  await page.addInitScript(()=>{localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");});
   const users=roles.map((r,i)=>({avatarUrl:i===0?"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E":null,id:i+1,name:"Compte test "+(i+1),email:"compte"+(i+1)+"@example.test",accountType:["pro","garage"].includes(r.role)?"professionnel":"particulier",country:"FR",emailVerified:true,...r}));
   const calls=[];
   await page.route("**/api/trpc/**",async route=>{
@@ -131,7 +131,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
   await hub.getByRole("button",{name:"Modifier mon profil"}).click();
   await hub.getByRole("button",{name:"Déconnexion",exact:true}).click();
   await page.waitForURL(base+"/");
-  assert.equal(await page.evaluate(()=>localStorage.getItem("mkapms_public_welcome_seen_v1")),"1","returning preference survives logout");
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("mkapms_public_welcome_seen_session_v2")),"1","returning preference survives logout");
   assert.equal(await page.getByTestId("public-welcome-portal").count(),0,"returning visitor is not intercepted by the welcome");
   if(viewport.width<1024){await page.getByRole("button",{name:"Menu",exact:true}).click();await menu.getByRole("link",{name:"Connexion",exact:true}).click();}
   else await page.getByRole("link",{name:"Connexion",exact:true}).first().click();

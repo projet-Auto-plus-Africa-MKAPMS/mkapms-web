@@ -203,6 +203,10 @@ resume.add("/wallet");
 resume.add("/compte?tab=wallet");
 resume.add("/finance/paiements-professionnels");
 resume.add("/compte?tab=abonnements");
+// Exact account/settings paths shared by dedicated apps. No arbitrary search, user ID, or external URL.
+export const DEDICATED_ACCOUNT_RESUMES=["/compte","/compte?tab=profil","/compte?tab=profil&section=infos","/compte?tab=abonnements","/notifications","/parametres","/utilisateurs/securite-utilisateur","/utilisateurs/securite-utilisateur?section=password","/utilisateurs/securite-utilisateur?section=mfa","/utilisateurs/securite-utilisateur?section=sessions"] as const;
+export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia"] as const;
+for(const target of [...DEDICATED_ACCOUNT_RESUMES,...DEDICATED_IA_RESUMES]) resume.add(target);
 // Closed IA destinations; audience values are the existing public catalogue tabs.
 for(const target of ["/intelligence","/intelligences","/intelligences?domaine=professionnel","/ia/abonnements"]) resume.add(target);
 for(const audience of ["particulier","professionnel","developpeur","automobile","marchand","equipe","specialise"]) resume.add(`/ia/abonnements?audience=${audience}`);

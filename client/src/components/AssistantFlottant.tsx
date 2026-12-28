@@ -19,6 +19,8 @@ import {
 import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
 import { nativeSpeechAvailable, startNativeSpeech } from "../lib/nativeSpeech";
+import { NativeVoiceOptions } from "./NativeVoiceOptions";
+import type { VoiceLanguage } from "../lib/voicePreferences";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
 import { getToken, useAuth } from "../lib/auth";
 import { useDomain } from "../lib/domain";
@@ -199,6 +201,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   const [domaine, setDomaine] = useState(() => standalone ? "generaliste" : pleinEcran && domaineExplicite === "professionnel" ? "professionnel" : "automobile");
   const [dictee, setDictee] = useState(false);
   const [erreurMicro, setErreurMicro] = useState("");
+  const [langueDictee,setLangueDictee]=useState<VoiceLanguage>("auto");
+  const texteAvantDictee=useRef("");
   const [photos, setPhotos] = useState<Photo[]>([]);
   const photoLimitReached=photos.length>=MAX_PHOTOS;
   const [lecturePhotos, setLecturePhotos] = useState(false);
@@ -419,6 +423,12 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     }
   }
 
+  function annulerDicteeInvitee() {
+    if(!dictee)return;generationDicteeNative.current++;const precedente=dicteeRef.current;dicteeRef.current=null;
+    if(precedente?.cancel)precedente.cancel();else try{precedente?.stop();}catch{}
+    setDictee(false);setQuestion(texteAvantDictee.current);setComposerMenu(null);
+  }
+
   function basculerDictee() {
     if (pleinEcran) {
       // Une WebView Android peut émettre not-allowed sans onend, ou appeler
@@ -439,6 +449,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
         setErreurMicro("La dictée n’est pas disponible sur cet appareil. Vous pouvez écrire et envoyer votre question.");return;
       }
       const generation=++generationDicteeNative.current, prefixe=question.trim();
+      texteAvantDictee.current=question;
       let terminee=false;
       const terminer=(erreur?:string)=>{
         if(terminee||generationDicteeNative.current!==generation)return;
@@ -448,7 +459,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       setComposerMenu(null);setDictee(true);
       try{
         const demarrer=natif?startNativeSpeech:startDictation;
-        const session:{stop:()=>void;cancel?:()=>void}|null=demarrer(preferredRecognitionLocale(),{
+        const session:{stop:()=>void;cancel?:()=>void}|null=demarrer(langueDictee==="auto"?preferredRecognitionLocale():langueDictee,{
           onText:texte=>{if(!terminee&&generationDicteeNative.current===generation)setQuestion([prefixe,texte].filter(Boolean).join(" ").slice(0,MAX_QUESTION));},
           onError:message=>terminer(message),onEnd:()=>terminer(),
         });
@@ -574,6 +585,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
           <input ref={cameraNative} hidden type="file" accept="image/*" capture="environment" disabled={bloque||!choisi||proBloque||photoLimitReached} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
           <input ref={photosNatives} hidden type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={bloque||!choisi||proBloque||photoLimitReached} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
           <button type="button" className={`alhud-composer-action alhud-compact-mic ${dictee?"ring-2 ring-red-400":""}`} onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"}>{dictee?<MicOff size={20}/>:<Mic size={20}/>}</button>
+          <button type="button" className="alhud-composer-action alhud-compact-gauge" aria-label="Régler l'intensité de réflexion" title="Intensité de réflexion" aria-haspopup="dialog" aria-expanded={composerMenu==="reflexion"} onClick={()=>basculerMenu("reflexion")}><Gauge size={20}/></button>
+          <button type="button" className="alhud-composer-action alhud-compact-voice" aria-label="Voix et réglages de dictée" title="Voix et réglages de dictée" aria-haspopup="dialog" aria-expanded={composerMenu==="vocal"} onClick={()=>basculerMenu("vocal")}><AudioLines size={22}/></button>
           <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className="alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"><ArrowUp size={18}/><span className="sr-only">Envoyer</span></button>
           {composerMenu&&<>
             <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu de saisie" onClick={()=>setComposerMenu(null)}/>
@@ -588,7 +601,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("vocal")} aria-label="Conversation vocale directe : disponibilité"><AudioLines/>Voix directe · disponibilité</button>
             </div>:<div data-menu-ecran className="alhud-composer-popover rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="dialog" aria-label={composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}>
               <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}</h3><button type="button" className="rounded-full p-1" aria-label="Fermer ce réglage" onClick={()=>setComposerMenu(null)}><X size={18}/></button></div>
-              <p className="mt-2 text-xs leading-relaxed text-slate-600">{composerMenu==="reflexion"?"Cette discussion utilise un réglage automatique. Les réglages de réflexion de votre espace personnel dépendent de vos droits.":composerMenu==="modele"?"Dans cette discussion, le modèle est choisi automatiquement. Les outils de travail dépendent de votre compte et de ses droits. Les agents et modèles internes de la Direction ne sont pas accessibles ici.":"La conversation vocale directe n’est pas disponible dans cette discussion. Le microphone de dictée reste utilisable sur les appareils compatibles."}</p>
+              {composerMenu==="vocal"?<NativeVoiceOptions language={langueDictee} onLanguage={setLangueDictee} onDictate={basculerDictee} listening={dictee} blocked={!choisi||proBloque||assistant.isPending||lecturePhotos} onCancel={annulerDicteeInvitee}/>:<p className="mt-2 text-xs leading-relaxed text-slate-600">{composerMenu==="reflexion"?"Cette discussion utilise un réglage automatique. Les réglages de réflexion de votre espace personnel dépendent de vos droits.":"Dans cette discussion, le modèle est choisi automatiquement. Les outils de travail dépendent de votre compte et de ses droits. Les agents et modèles internes de la Direction ne sont pas accessibles ici."}</p>}
               {composerMenu!=="vocal"&&<Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="mt-3 inline-flex rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white">{connecte?"Mon espace IA":"Se connecter"}</Link>}
             </div>}
           </>}
