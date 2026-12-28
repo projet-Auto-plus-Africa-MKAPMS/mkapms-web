@@ -300,6 +300,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Monitoring Engine",
     category: "transversal",
     dependencies: ["core","smart","notification","event_bus","identity","scheduler","visibility"],
+    optionalReadDependencies: ["document","order_engine","payment_orchestrator"],
     description: "Surveillance santé/performances consolidée (Monitoring OS).",
     state: "active",
   },
@@ -726,6 +727,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Audit & activation du Système Intelligent",
     category: "transversal",
     dependencies: ["core", "smart", "ai_fabric"],
+    optionalReadDependencies: ["monitoring"],
     description:
       "Mesure ce que le Système Intelligent sait réellement faire (16 capacités, du simple fait d'observer jusqu'au retour arrière) sur preuve d'usage, et exécute le cycle complet sur les données réelles au lieu de le décrire.",
     state: "active",

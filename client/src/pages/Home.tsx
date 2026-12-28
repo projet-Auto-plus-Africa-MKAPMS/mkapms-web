@@ -681,7 +681,7 @@ export default function Home() {
     gpsRequest.current++;setLocating(false);setGpsMessage("");
     setZoneManuelle({pays:paysSaisi,ville:paysSaisi?villeSaisie.trim():"",codePostal:paysSaisi?postalSaisi.trim():""});
     // Le choix mondial concerne cette recherche, sans imposer de changement de devise.
-    if(paysSaisi&&paysSaisi!==zone.pays)setCountry(paysSaisi);
+    if(paysSaisi&&paysSaisi!==choisiPays)setCountry(paysSaisi);
     fermerZone();
   }
   function elargirZone() {
@@ -1291,14 +1291,14 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 8 — PUBLICITÉ PREMIUM #1
               ═══════════════════════════════════════════════════════════════ */}
-          <HomeAdScreen placementKey="ad_accueil_haut" />
+          <HomeAdScreen destination={zone.pays && zone.pays===choisiPays ? choisiPays : undefined} placementKey="ad_accueil_haut" />
 
           <HomeListingRail {...railProps} title="Véhicules à louer" listings={locationsLocales.slice(0,pageSize)} type="location" testId="home-listings-rental" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 11B — PUBLICITÉ SERVICES
               ═══════════════════════════════════════════════════════════════ */}
-          <HomeAdScreen placementKey="ad_accueil_milieu" />
+          <HomeAdScreen destination={zone.pays && zone.pays===choisiPays ? choisiPays : undefined} placementKey="ad_accueil_milieu" />
 
           <HomeListingRail {...railProps} title="Motos et deux-roues" listings={motosLocales.slice(0,pageSize)} type="vente" family="moto" testId="home-listings-moto" />
 
@@ -1339,7 +1339,7 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 13 — PUBLICITÉ PREMIUM #2
               ═══════════════════════════════════════════════════════════════ */}
-          <HomeAdScreen placementKey="ad_accueil_bas" />
+          <HomeAdScreen destination={zone.pays && zone.pays===choisiPays ? choisiPays : undefined} placementKey="ad_accueil_bas" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 14 — BLOC PROFESSIONNELS

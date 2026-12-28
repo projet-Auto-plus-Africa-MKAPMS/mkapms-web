@@ -93,6 +93,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-listing-length-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-kpi-drilldown-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-advisory-monitoring-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-hr-kyc-dossier-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-legacy-dossiers-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-admin-legacy-dossiers-browser.mjs
@@ -251,6 +252,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_product_delivery'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_product_delivery node --import tsx server/migrate.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_product_delivery node --import tsx server/logistics-engine/__tests__/product-delivery.integration.test.ts
+      - name: Supervision consultative — agrégats, confidentialité et doublons PostgreSQL
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_advisory_monitoring'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/monitoring-os/advisory.integration.test.ts
       - name: Estimate Gateway — moteur réel sur base PostgreSQL jetable, taux externes simulés
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_estimate_gateway'

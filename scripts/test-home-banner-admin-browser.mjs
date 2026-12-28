@@ -15,8 +15,8 @@ const fixture={name:"home-banner-admin-fixture",setup(b){
  let rows=[], version=0; const subscribers=new Set(); window.fixtureActions=[];
  function refresh(){version++; subscribers.forEach(fn=>fn());}
  function useList(){React.useSyncExternalStore(fn=>{subscribers.add(fn);return()=>subscribers.delete(fn)},()=>version);return {data:rows,isLoading:false,isError:false}}
- function mutation(kind,opts){const [success,setSuccess]=React.useState(false);return {isPending:false,isSuccess:success,isError:false,mutate(input){window.fixtureActions.push({kind,input}); if(kind==="create") rows=[...rows,{...input,id:1,active:false}];else rows=rows.map(r=>r.id===input.id?{...r,active:input.active}:r);setSuccess(true);opts?.onSuccess?.();refresh();}}}
- export const trpc={useUtils:()=>({marketing:{homeBannerList:{invalidate:refresh},banners:{invalidate:refresh}}}),marketing:{homeBannerList:{useQuery:useList},createHomeBanner:{useMutation:o=>mutation("create",o)},setHomeBannerActive:{useMutation:o=>mutation("state",o)}}};
+ function mutation(kind,opts){const [success,setSuccess]=React.useState(false);return {isPending:false,isSuccess:success,isError:false,mutate(input){window.fixtureActions.push({kind,input}); if(kind==="create") rows=[...rows,{...input,id:1,active:false}];else rows=rows.map(r=>r.id===input.id?{...r,...(kind==="classify"?{countryTargets:input.countryTargets}:{active:input.active})}:r);setSuccess(true);opts?.onSuccess?.();refresh();}}}
+ export const trpc={useUtils:()=>({marketing:{homeBannerList:{invalidate:refresh},banners:{invalidate:refresh}, homeBannerActiveList:{invalidate:refresh}}}),marketing:{homeBannerList:{useQuery:useList},createHomeBanner:{useMutation:o=>mutation("create",o)},setHomeBannerActive:{useMutation:o=>mutation("state",o)},setHomeBannerTerritories:{useMutation:o=>mutation("classify",o)}}};
  `,loader:"js",resolveDir:root}));
 }};
 const buildResult=await build({stdin:{contents:'import React from "react";import {createRoot} from "react-dom/client";import HomeAdAdministration from "./client/src/components/HomeAdAdministration";createRoot(document.getElementById("root")).render(<HomeAdAdministration/>);',resolveDir:root,loader:"tsx"},bundle:true,jsx:"automatic",platform:"browser",write:false,plugins:[fixture]});
@@ -34,6 +34,7 @@ try{
    return route.fulfill({contentType:"text/html",body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script src="/fixture.js"></script>'});
   });
   await page.goto("https://qa.mkapms.site/");
+  await page.getByLabel("Diffusion géographique").selectOption("world");
   await page.getByLabel("Titre",{exact:true}).fill("Visuel fictif");
   await page.getByLabel("URL du visuel").fill("/videos/home/home_acheter.jpg");
   await page.getByLabel("Destination du clic").fill("javascript:alert(1)");
@@ -56,6 +57,14 @@ try{
   await page.getByRole("button",{name:"Confirmer"}).click();
   await page.getByText("Hors diffusion",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.fixtureActions.length),3);
+  await page.getByRole("button",{name:"Définir les destinations"}).click();
+  await page.getByLabel("Diffusion géographique").last().selectOption("countries");
+  await page.getByLabel("Rechercher un pays").fill("FR");
+  await page.getByRole("checkbox",{name:/\(FR\)/}).check();
+  await page.getByRole("button",{name:"Enregistrer le ciblage"}).click();
+  await page.getByText("Ciblage enregistré. État de diffusion inchangé.").waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixtureActions[3].input),{id:1,expectedActive:false,expectedTargets:[],countryTargets:["FR"]});
+  assert(await page.getByText("Hors diffusion",{exact:true}).isVisible());
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"page overflow "+width);
   console.log(width,"preview, draft only, cancel, explicit enable/disable, layout PASS");
   await page.close();

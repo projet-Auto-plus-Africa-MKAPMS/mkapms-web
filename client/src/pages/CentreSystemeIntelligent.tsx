@@ -6,6 +6,7 @@
  * enregistrements réels. Ce qui manque est nommé, jamais arrondi.
  */
 import { useState } from "react";
+import { AdvisoryMonitoringPanel } from "../components/AdvisoryMonitoringPanel";
 import { Link, Navigate } from "react-router-dom";
 import {
   Activity,
@@ -111,6 +112,7 @@ function AuditWorkspace() {
         <div className="smart-control-header-links"><Link to="/superadmin/smart-engine"><Brain size={17}/> Centre de contrôle <ChevronLeft size={16} className="rotate-180"/></Link></div>
       </header>
       <div className="mx-auto max-w-5xl px-3 py-4">
+        <AdvisoryMonitoringPanel/>
         <div className="smart-audit-actions">
           <div className="min-w-0"><h2 className="font-bold text-base">Vérification du système</h2><p className="text-xs text-slate-600 mt-1">Relancer un audit ou exécuter un cycle sur les données réelles.</p></div>
           <button type="button" onClick={()=>auditer.mutate()} disabled={enCours}><RefreshCw size={17} className={auditer.isPending?"animate-spin":""}/> Auditer les capacités</button>

@@ -1,0 +1,42 @@
+/** Local migrated PostgreSQL fixture only. No provider, external notification or live data. */
+import assert from "node:assert/strict";
+import {db,pool} from "../db.js";
+import {sql} from "drizzle-orm";
+import {advisoryOverview,runAdvisoryMonitoring} from "./advisory.js";
+import {monitoringOsRouter} from "./index.js";
+import {notificationsRouter} from "../routers/notifications.js";
+const connection=new URL(process.env.DATABASE_URL??"");
+assert(["127.0.0.1","localhost"].includes(connection.hostname)&&connection.pathname.endsWith("test_advisory_monitoring"));
+const now=new Date(),old=new Date(now.getTime()-3*3600_000);
+try{
+ const before=await advisoryOverview(now);assert.equal(before.signals.find(s=>s.code==="auth_failures")?.level,"unknown");
+ const ids=await pool.query(`insert into users(name,email,password_hash,role) values ('Direction','advisory-owner@example.invalid','fixture','super_admin'),('Administration','advisory-admin@example.invalid','fixture','admin'),('Public','advisory-public@example.invalid','fixture','user') returning id,role`);
+ const users=ids.rows;
+ await pool.query(`insert into users(name,email,password_hash,role,status) values ('Ancienne Direction','advisory-suspended@example.invalid','fixture','admin','suspended')`);
+ await pool.query(`insert into identity_login_attempts(email,success,reason,ip_address,user_agent,created_at) select 'PRIVATE_EMAIL',false,'PRIVATE_REASON','PRIVATE_IP','PRIVATE_AGENT',$1 from generate_series(1,25)`,[now]);
+ await pool.query(`insert into eb_deliveries(event_id,event_type,engine,handler,statut,detail,erreur,created_at) select 1,'fixture','fixture','fixture','echec','PRIVATE_DETAIL','PRIVATE_ERROR',$1 from generate_series(1,3)`,[now]);
+ await pool.query(`insert into engine_events(source,type,payload,status,created_at) select 'fixture','fixture','{"secret":"PRIVATE_PAYLOAD"}','pending',$1 from generate_series(1,3)`,[old]);
+ await pool.query(`insert into engine_registry(name,label,state,health,last_heartbeat,created_at) values ('fixture-obs','fixture','active','down',$1,$1),('fixture-stage','fixture','staging','down',$1,$1)`,[old.toISOString()]);
+ await pool.query(`insert into doc_documents(reference,type_code,status,metadata,created_at) values ('FIXTURE-OBS','fixture','signe','{"secret":"PRIVATE_DOCUMENT"}',$1)`,[old]);
+ await pool.query(`insert into order_items(reference,annonce_id,supplier_profile_id,customer_id,status,updated_at,created_at) values ('FIXTURE-OBS',1,1,1,'vehicule_selectionne',$1,$1)`,[old]);
+ await pool.query(`insert into payment_routing_decisions(country_code,currency,reason,created_at) select 'FR','EUR','PRIVATE_PAYMENT',$1 from generate_series(1,3)`,[now]);
+ await pool.query(`insert into notif_dispatch_log(channel,status,error,payload,created_at) select 'email','failed','PRIVATE_NOTIFICATION','{"secret":"PRIVATE_CONTENT"}',$1 from generate_series(1,3)`,[now]);
+ const snapshot=await advisoryOverview(now);assert.equal(snapshot.observed,9,JSON.stringify(snapshot));assert.equal(snapshot.signals.filter(s=>s.level==="important").length,9,JSON.stringify(snapshot));assert.doesNotMatch(JSON.stringify(snapshot),/PRIVATE_/);
+ const [first,second]=await Promise.all([runAdvisoryMonitoring(now),runAdvisoryMonitoring(now)]);
+ assert.equal(first.created+second.created,9);assert.equal(first.notified+second.notified,2);
+ const records=await pool.query(`select category,metadata,description from smart_alerts where category='supervision_consultative'`);assert.equal(records.rows.length,9);assert.doesNotMatch(JSON.stringify(records.rows),/PRIVATE_/);
+ const notices=await pool.query(`select user_id,title,body,url from notifications where title like 'Supervision :%'`);assert.equal(notices.rows.length,2);assert.ok(notices.rows.every(r=>users.some(u=>u.id===r.user_id&&['admin','super_admin'].includes(u.role))));assert.doesNotMatch(JSON.stringify(notices.rows),/PRIVATE_/);
+ assert.equal((await runAdvisoryMonitoring(now)).created,0);
+ const ownerId=users.find(u=>u.role==='super_admin').id;
+ assert.equal((await notificationsRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:{uid:ownerId,role:"super_admin",email:"fixture@example.invalid"}}).list()).filter(x=>x.type==="supervision_consultative").length,1);
+ const demoted=notificationsRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:{uid:ownerId,role:"user",email:"fixture@example.invalid"}});
+ assert.equal((await demoted.list()).filter(x=>x.type==="supervision_consultative").length,0);assert.equal(await demoted.unreadCount(),0);
+ const caller=(role:string|null)=>monitoringOsRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:role?{uid:1,role,email:"fixture@example.invalid"}:null});
+ for(const role of [null,"user","pro","employee","supplier","carrier"]){await assert.rejects(()=>caller(role).advisory(),(e:any)=>e.code==="FORBIDDEN");await assert.rejects(()=>caller(role).advisoryScan(),(e:any)=>e.code==="FORBIDDEN");}
+ assert.equal((await caller("admin").advisory()).signals.length,9);await assert.rejects(()=>caller("admin").advisoryScan(),(e:any)=>e.code==="FORBIDDEN");assert.equal((await caller("super_admin").advisoryScan()).created,0);
+ assert.deepEqual((await pool.query(`select status from doc_documents where reference='FIXTURE-OBS'`)).rows,[{status:"signe"}]);
+ assert.deepEqual((await pool.query(`select status from order_items where reference='FIXTURE-OBS'`)).rows,[{status:"vehicule_selectionne"}]);
+ assert.equal((await pool.query(`select role from users where email='advisory-public@example.invalid'`)).rows[0].role,"user");
+ assert.equal((await pool.query(`select count(*)::int as n from engine_events where status='pending' and source='fixture'`)).rows[0].n,3);
+ console.log("PASS: real migrated PG aggregates, 9 observations, atomic concurrent dedup, 2 bundled Direction-only in-app notices, access guards, no content or restrictive mutations.");
+}finally{await pool.end();}
