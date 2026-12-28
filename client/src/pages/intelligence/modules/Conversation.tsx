@@ -650,7 +650,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         onUserTranscript: (texte) => {
           setTranscriptionVocale(texte);
           questionsVocales.current.push(texte);
-          addDictationHistory(texte, "conversation");
+          if (credentialCurrent()) addDictationHistory(texte, "conversation", user?.id);
           setFil((f) => [...f, { id: idBulle(), role: "moi", texte, ok: true, motif: "", outils: [] }]);
         },
         onAssistantPartial: setTranscriptionVocale,
@@ -826,7 +826,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           partielCourant = "";
           ecrire();
           setEtatDictee("ecoute");
-          addDictationHistory(texte, "dictation");
+          if (credentialCurrent()) addDictationHistory(texte, "dictation", user?.id);
         },
         onError: (message) => setNotice(message),
         onClosed: (info) => {
@@ -981,7 +981,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       questionRef.current = prochain;
       setQuestion(prochain);
       drafts.current.set(String(sessionIdRef.current ?? "new"), prochain);
-      addDictationHistory(texte, "dictation");
+      if (credentialCurrent()) addDictationHistory(texte, "dictation", user?.id);
       // Trop long pour un seul message : rien ne part sans que la personne voie que la fin manque.
       if (complet.length > prochain.length) { setNotice("Message trop long : la zone s’arrête à 8 000 caractères, la fin de la dictée n’y est pas. Envoyez cette partie, puis dictez la suite."); return; }
       setNotice(information);

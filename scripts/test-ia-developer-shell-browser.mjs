@@ -11,10 +11,10 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
   if(role==="paid-native"&&name!=="chromium-390")continue;
   const pdg=role==="super_admin",paid=role==="paid"||role==="paid-native";
   const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce",...(role==="paid-native"?{userAgent:"Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.10 (intelligence)"}:{})}),page=await ctx.newPage();page.setDefaultTimeout(20000);
-  const calls=[],errors=[];const repos=["fixture-owner/fixture-repo-one","fixture-owner/fixture-repo-two"];let selectedRepo=repos[0];
+  const calls=[],errors=[];const repos=["fixture-owner/fixture-repo-one","fixture-owner/fixture-repo-two"];let selectedRepo=repos[0];let projects=[],reminders=[],notificationPrefs={emailEnabled:true,inappEnabled:true,pushEnabled:true,smsEnabled:false,mutedCategories:["fixture-category"]};
   const longBranch="fixture-"+"a".repeat(100),longTitle="Fixture demande "+"b".repeat(130);
   page.on("pageerror",e=>errors.push(e.message));
-  await page.addInitScript(()=>{localStorage.setItem("mkapms_token","fixture-ia");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
+  await page.addInitScript(()=>{localStorage.setItem("mkapms_token","fixture-ia");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));const transcript=text=>JSON.stringify([{id:"fixture",text,source:"dictation",createdAt:"2026-12-28T00:00:00Z"}]);localStorage.setItem("mkapms_dictation_history_v1",transcript("Ancienne dictée sans propriétaire"));localStorage.setItem("mkapms_dictation_history_v1:owner:77",transcript("Dictée privée autre compte"));localStorage.setItem("mkapms_dictation_history_v1:owner:42",transcript("Dictée personnelle fixture"));});
   await page.route("**/*",r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
   await page.route("**/api/trpc/**",async r=>{
    const url=new URL(r.request().url()),ns=url.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(url.searchParams.get("input")||r.request().postData()||"{}");
@@ -32,6 +32,15 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
     else if(proc==="developerConsent.repositorySnapshot"){assert(paid);assert.equal(input.repository,selectedRepo);json={repository:selectedRepo,defaultBranch:"main",defaultCommit:"a".repeat(40),branches:[{name:longBranch,commit:"b".repeat(40),protected:false}],pullRequests:[{number:42,state:"open",title:longTitle,draft:true,headCommit:"c".repeat(40),updatedAt:"2026-12-27T00:00:00Z"}]};}
     else if(proc==="developerConsent.workflowRuns"){assert(paid);json={repository:selectedRepo,runs:[{id:7,name:"Fixture CI",status:"completed",conclusion:"success",createdAt:"2026-12-27T00:00:00Z",commit:"d".repeat(40)}]};}
     else if(proc==="iaCommerce.walletMine")json={balance:100,ledger:[]};
+    else if(proc==="schedulerOs.personalReminders"){assert(!pdg);assert.equal(input.sessionUserId,42);json=reminders;}
+    else if(proc==="schedulerOs.createPersonalReminder"){assert(!pdg);assert.equal(input.sessionUserId,42);assert.equal(r.request().headers().authorization,"Bearer fixture-ia");assert.equal(input.title,"Rappel fixture");assert(new Date(input.runAt).getTime()>Date.now());assert.match(input.requestId,/^[a-f0-9-]{36}$/);const reminder={id:91,title:input.title,status:"pending",runAt:input.runAt,delivery:null};reminders.push(reminder);json=reminder;}
+    else if(proc==="schedulerOs.cancelPersonalReminder"){assert(!pdg);assert.equal(input.sessionUserId,42);assert.equal(input.id,91);reminders[0].status="cancelled";json=reminders[0];}
+    else if(proc==="notificationOs.preferences.me"){assert(!pdg);json=notificationPrefs;}
+    else if(proc==="notificationOs.preferences.update"){assert(!pdg);assert.equal(r.request().headers().authorization,"Bearer fixture-ia");assert.deepEqual(input.mutedCategories,["fixture-category"]);notificationPrefs={...notificationPrefs,...input};json=notificationPrefs;}
+    else if(proc==="intelligences.projetsPersonnels"){assert(!pdg);assert.equal(input.sessionUserId,42);json=projects;}
+    else if(proc==="intelligences.projetPersonnelCreer"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);assert.equal(input.type,"construction");const dossier={id:81,nom:input.nom,description:input.description,type:input.type,plan:"Préparation documentaire fixture",updatedAt:"2026-12-28T00:00:00Z"};projects.push(dossier);json=dossier;}
+    else if(proc==="intelligences.projetPersonnelPlan"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);const dossier=projects.find(p=>p.id===input.id);assert(dossier);dossier.plan=input.plan;json=dossier;}
+    else if(proc==="intelligences.projetPersonnelPreparer"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);assert.equal(projects.find(p=>p.id===input.id)?.plan,"Cahier des charges fixture");json={ok:true,reponse:"Préparation IA synthétique",sessionId:321};}
     else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
     return {result:{data:{json}}};
    });await r.fulfill({contentType:"application/json",body:JSON.stringify(url.searchParams.get("batch")==="1"?result:result[0])});
@@ -93,6 +102,56 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
    await page.getByText(`Dépôt sélectionné : ${repos[1]}`,{exact:false}).waitFor();
    assert.equal(await page.getByText(longBranch,{exact:false}).count(),0);assert.equal(await page.getByText("Fixture CI",{exact:false}).count(),0);
    assert(calls.some(([p,i])=>p==="developerConsent.repositorySnapshot"&&i.repository===repos[0]));assert(calls.some(([p])=>p==="developerConsent.workflowRuns"));assert(!calls.some(([p])=>p==="developerConsent.beginGithub"));
+  }
+  if(!pdg){
+   const selectMenu=async(name)=>{await page.getByRole("button",{name:"Ouvrir le menu"}).click();await menu.getByRole("button",{name,exact:true}).click();};
+   await selectMenu("Explorer");
+   const explorer=page.getByRole("region",{name:"Explorer AL-HUDHUD·M"});await explorer.waitFor();
+   assert(await explorer.getByText("Rappels personnels ponctuels").isVisible());
+   await explorer.getByRole("button",{name:/^Planifié/}).click();const reminderPanel=page.getByRole("region",{name:"Rappels personnels"});await reminderPanel.getByText("Aucun rappel enregistré.").waitFor();
+   await reminderPanel.getByLabel("Titre du rappel").fill("Rappel fixture");
+   const date=new Date(Date.now()+3600_000);const local=new Date(date.getTime()-date.getTimezoneOffset()*60_000).toISOString().slice(0,16);
+   await reminderPanel.getByLabel("Date et heure locales").fill(local);
+   await reminderPanel.getByRole("button",{name:"Créer le rappel"}).click();await reminderPanel.getByText("Rappel enregistré.",{exact:true}).waitFor();
+   await reminderPanel.getByRole("button",{name:"Annuler le rappel"}).click();await reminderPanel.getByText("Rappel annulé.",{exact:true}).waitFor();
+   assert.equal(calls.filter(([p])=>p==="schedulerOs.createPersonalReminder").length,1);assert.equal(calls.filter(([p])=>p==="schedulerOs.cancelPersonalReminder").length,1);
+   await page.goto(base+"/intelligence?rappels=1");await page.getByRole("region",{name:"Rappels personnels"}).getByText("Annulé",{exact:true}).waitFor();
+   await selectMenu("Explorer");await explorer.waitFor();
+   await explorer.getByRole("searchbox",{name:"Filtrer les outils"}).fill("Projet");assert.equal(await explorer.locator(".alhud-personal-tile").count(),1);
+   await explorer.getByRole("button",{name:/^Projets/}).click();await page.getByRole("heading",{name:"Mes projets"}).waitFor();
+   await page.getByText("Aucun dossier personnel créé.").waitFor();
+   if(paid){
+    await page.getByRole("button",{name:"Nouveau projet"}).click();await page.getByLabel("Domaine").selectOption("construction");
+    await page.getByText("Préparation documentaire et organisation uniquement.",{exact:false}).waitFor();
+    await page.getByLabel("Nom du projet").fill("Bâtiment fixture");await page.getByLabel("Objectif et besoins").fill("Documentation et organisation");
+    await page.getByRole("button",{name:"Créer le dossier"}).click();
+    await page.getByRole("heading",{name:"Bâtiment fixture"}).waitFor();
+    await page.getByLabel("Plan de travail").fill("Cahier des charges fixture");
+    assert(await page.getByRole("button",{name:"Préparer avec l’IA (crédits)"}).isDisabled());
+    await page.getByRole("button",{name:"Enregistrer le plan"}).click();await page.getByText("Plan enregistré.",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Préparer avec l’IA (crédits)"}).click();await page.getByText("Préparation IA synthétique",{exact:true}).waitFor();
+    assert.equal(calls.filter(([p])=>p==="intelligences.projetPersonnelPreparer").length,1);
+   }else{assert.equal(await page.getByRole("button",{name:"Nouveau projet"}).count(),0);assert(!calls.some(([p])=>p==="intelligences.projetPersonnelCreer"));}
+   await selectMenu("Paramètres");const settings=page.getByRole("region",{name:"Paramètres AL-HUDHUD·M"});await settings.waitFor();
+   await settings.getByRole("button",{name:"Notifications",exact:true}).click();
+   const notifications=page.getByRole("region",{name:"Notifications"});await notifications.getByRole("checkbox",{name:"E-mail",exact:true}).waitFor();
+   assert(await notifications.getByRole("checkbox",{name:"E-mail",exact:true}).isChecked());
+   await notifications.getByRole("checkbox",{name:"E-mail",exact:true}).uncheck();
+   await notifications.getByRole("button",{name:"Enregistrer",exact:true}).click();await notifications.getByText("Préférences enregistrées.").waitFor();
+   assert.equal(notificationPrefs.emailEnabled,false);assert.equal(notificationPrefs.inappEnabled,true);
+   await notifications.getByRole("button",{name:"Retour aux paramètres"}).click();await settings.getByRole("button",{name:"Utilisation et limites",exact:true}).click();
+   const usage=page.getByRole("region",{name:"Utilisation et limites"});await usage.getByText("100",{exact:true}).waitFor();await usage.getByRole("button",{name:"Retour aux paramètres"}).click();
+   await settings.getByRole("button",{name:"Voix",exact:true}).click();
+   const voice=page.getByRole("region",{name:"Réglages de la voix"});await voice.waitFor();
+   assert.equal(await voice.getByRole("button",{name:/Conversation directe/}).count(),0);assert.equal(await voice.getByRole("button",{name:"Écouter cette voix"}).count(),0);
+   await voice.getByRole("button",{name:/Historique des dictées/}).click();await voice.getByText("Dictée personnelle fixture",{exact:true}).waitFor();assert.equal(await voice.getByText("Ancienne dictée sans propriétaire").count(),0);assert.equal(await voice.getByText("Dictée privée autre compte").count(),0);
+   assert(!calls.some(([p])=>p==="intelligences.apercuVoix"));
+   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+   for(const forbidden of ["intelligences.chantierProjets","intelligences.indicateursAccueil","intelligences.lancerMission","intelligences.modelesDisponibles"])assert(!calls.some(([p])=>p===forbidden),forbidden);
+  }else{
+   await menu.getByRole("button",{name:"Projets",exact:true}).click();
+   await page.getByRole("heading",{name:"Projets Chantier"}).waitFor();await page.getByText("Aucun projet créé pour l'instant.",{exact:false}).waitFor();
+   assert(calls.some(([p])=>p==="intelligences.chantierProjets"));assert(!calls.some(([p])=>p==="intelligences.projetsPersonnels"));
   }
   assert(!calls.some(([p])=>p==="iaCommerce.checkoutAbonnement"||p==="iaCommerce.startFreeTrial"));
   assert.deepEqual(errors,[]);

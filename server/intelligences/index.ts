@@ -1,5 +1,7 @@
 import { tracesCompteVisibles } from "./service.js";
 import { accesDeveloppeur } from "./acces-developpeur.js";
+import { TYPES_PROJETS_PERSONNELS } from "@shared/projets-personnels.js";
+import * as projetsPersonnels from "./projets-personnels.js";
 import { accesPublicProfessionnel } from "./acces-public-pro.js";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy.js";
 /**
@@ -726,6 +728,27 @@ export const intelligencesRouter = router({
    * le rôle direction.
    */
   accesTravail: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()})).query(async ({ctx,input})=>{if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN", message:"Session différente."});return {...await accesDeveloppeur(ctx.user.uid),coffreAutorise:ctx.user.role==="super_admin"||ctx.user.coffreAcces===true};}),
+  // Dossiers personnels : compte propriétaire, jamais le Chantier ni ses exécuteurs PDG.
+  projetsPersonnels: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()})).query(({input,ctx})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+    return projetsPersonnels.mesDossiers(ctx.user.uid);
+  }),
+  projetPersonnelLire: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),id:z.number().int().positive()})).query(({input,ctx})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+    return projetsPersonnels.ouvrirDossier(ctx.user.uid,input.id);
+  }),
+  projetPersonnelCreer: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),nom:z.string().trim().min(2).max(120),description:z.string().trim().min(2).max(2500),type:z.enum(TYPES_PROJETS_PERSONNELS)}).strict()).mutation(({input,ctx})=>{
+    if(ctx.user.uid!==input.sessionUserId||ctx.user.role==="super_admin")throw new TRPCError({code:"FORBIDDEN",message:"Session différente ou espace Direction."});
+    return projetsPersonnels.nouveauDossier(ctx.user.uid,input);
+  }),
+  projetPersonnelPlan: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),id:z.number().int().positive(),plan:z.string().max(4000)}).strict()).mutation(({input,ctx})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+    return projetsPersonnels.enregistrerPlan(ctx.user.uid,input.id,input.plan);
+  }),
+  projetPersonnelPreparer: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),id:z.number().int().positive()}).strict()).mutation(({input,ctx})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+    return projetsPersonnels.preparerDossier(ctx.user.uid,ctx.user.role,input.id);
+  }),
   demander: protectedProcedure
     .input(
       z.object({

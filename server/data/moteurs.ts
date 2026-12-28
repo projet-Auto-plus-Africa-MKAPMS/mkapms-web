@@ -11511,7 +11511,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "developerConsent"
     ],
-    "fichiersServeur": 125,
+    "fichiersServeur": 126,
     "dependancesDeclarees": [
       "ai_fabric",
       "audit",
@@ -11740,8 +11740,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 30,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 75,
-        "mots": 230
+        "textes": 79,
+        "mots": 263
       }
     ],
     "ecransHotes": [
@@ -11949,6 +11949,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "planAutonomie",
       "presentation",
       "progressionMission",
+      "projetPersonnelCreer",
+      "projetPersonnelLire",
+      "projetPersonnelPlan",
+      "projetPersonnelPreparer",
+      "projetsPersonnels",
       "proposer",
       "ragRepondre",
       "ragRetrieve",
@@ -12036,8 +12041,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 105,
-    "mots": 435,
+    "textes": 109,
+    "mots": 468,
     "battement": "sonde",
     "manques": [
       {
@@ -21873,7 +21878,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "preuvesDependances": {
       "core": [
         "scheduler-os/index.ts importe db.ts",
-        "scheduler-os/index.ts importe trpc.ts"
+        "scheduler-os/index.ts importe trpc.ts",
+        "scheduler-os/index.ts importe schema.ts"
       ],
       "identity": [
         "scheduler-os/index.ts importe identity-os/contract.ts",
@@ -22096,11 +22102,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "ecransHotes": [],
     "procedures": [
       "cancel",
+      "cancelPersonalReminder",
       "controlCenterFeed",
+      "createPersonalReminder",
       "dashboard",
       "healthStatus",
       "list",
       "meta",
+      "personalReminders",
       "runNow",
       "schedule"
     ],
