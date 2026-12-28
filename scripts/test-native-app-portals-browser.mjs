@@ -56,9 +56,11 @@ for(const [name,engine,viewport] of contexts){
     else if(proc==='investment.monStatutKyc')json=null;
     else if(proc==='investment.mineCandidatures'){assert(signed);json=[];}
     else if(proc.startsWith('investment.')){assert(signed);json=[];}
-    else if(proc==='admin.usersStats'){assert(signed&&currentRole==='super_admin');json={total:0,suspendus:0,pros:0,nouveauxCeMois:0};}
-    else if(proc==='admin.usersCount'){assert(signed&&currentRole==='super_admin');json=0;}
-    else if(proc==='admin.usersList'){assert(signed&&currentRole==='super_admin');json=[];}
+    // These three procedures use adminProcedure (existing ADMIN_ROLES), not directionProcedure.
+    // Keep anonymous/external roles denied while allowing the employee's existing back-office reads.
+    else if(proc==='admin.usersStats'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json={total:0,suspendus:0,pros:0,nouveauxCeMois:0};}
+    else if(proc==='admin.usersCount'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json=0;}
+    else if(proc==='admin.usersList'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json=[];}
     else if(proc==='iaCommerce.walletMine'){assert(signed);json={balance:0,ledger:[]};}
     else if(proc==='admin.stats'){assert(['super_admin','employee'].includes(currentRole)&&signed);json={users:12,annonces:8,garages:3,subscriptions:2,payments:7,devis:5};}
     else if(proc==='admin.dashboard'){assert(currentRole==='super_admin'&&signed);json={caJour:0,caSemaine:0,caMois:0,caAnnee:0};}
