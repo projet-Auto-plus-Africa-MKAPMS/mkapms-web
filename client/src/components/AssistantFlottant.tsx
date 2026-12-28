@@ -18,8 +18,9 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
-import { nativeSpeechAvailable, startNativeSpeech } from "../lib/nativeSpeech";
+import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../lib/nativeSpeech";
 import { NativeVoiceOptions } from "./NativeVoiceOptions";
+import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
 import type { VoiceLanguage } from "../lib/voicePreferences";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
 import { getToken, useAuth } from "../lib/auth";
@@ -34,6 +35,7 @@ interface Bulle {
   ok: boolean;
   motif: string;
   photos?: number;
+  progressive?: boolean;
   reportReference?: AIResponseReference;
 }
 interface Fil { sessionId: number | null; messages: Bulle[] }
@@ -217,6 +219,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     el.style.height="0px";el.style.height=Math.min(96,Math.max(44,el.scrollHeight))+"px";
   },[pleinEcran,question,composerFocus,fenetre.width]);
   const boite = useRef<HTMLDivElement>(null);
+  const suivreFil = useRef(true);
+  const suivreReponse = useCallback(()=>{const el=boite.current;if(el&&suivreFil.current)el.scrollTop=el.scrollHeight;},[]);
   const panneau = useRef<HTMLElement>(null);
   const boutonBulle = useRef<HTMLButtonElement>(null);
   const domaines = trpc.intelligences.domainesPublics.useQuery(standalone?{portee:"standalone"}:undefined, { refetchOnWindowFocus: false });
@@ -247,7 +251,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
           ...(f[cle]?.messages ?? []),
-          { role: "assistant", texte: r.reponse, ok: r.ok, motif: r.motifPublic || r.motif, reportReference: r.ok&&r.responseId&&(connecte||r.reportRef)?{sessionId:r.sessionId,responseId:r.responseId,...(r.reportRef?{reportRef:r.reportRef}:{}),...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{})}:undefined },
+          { role: "assistant", texte: r.reponse, ok: r.ok, progressive: standalone&&r.ok, motif: r.motifPublic || r.motif, reportReference: r.ok&&r.responseId&&(connecte||r.reportRef)?{sessionId:r.sessionId,responseId:r.responseId,...(r.reportRef?{reportRef:r.reportRef}:{}),...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{})}:undefined },
         ] },
       }));
     },
@@ -358,8 +362,9 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     const filCible = fils[cible] ?? FIL_VIDE;
     const images = inclurePhotos ? photos : [];
     setDomaine(cible);
+    suivreFil.current=true;
     setFils((f) => ({ ...f, [cible]: { ...f[cible] ?? FIL_VIDE, messages: [
-      ...(f[cible]?.messages ?? []), { role: "moi", texte: q, ok: true, motif: "", photos: images.length },
+      ...(f[cible]?.messages ?? []).map(b=>({...b,progressive:false})), { role: "moi", texte: q, ok: true, motif: "", photos: images.length },
     ] } }));
     setQuestion("");
     if (inclurePhotos) setPhotos([]);
@@ -374,6 +379,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   }
   function changerDomaine(nouveau: string) {
     if (bloque) return;
+    setFils(f=>({...f,[code]:{...f[code]??FIL_VIDE,messages:(f[code]?.messages??[]).map(b=>({...b,progressive:false}))}}));
     setDomaine(nouveau);
     setErreurMicro("");
   }
@@ -445,6 +451,9 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       if (assistant.isPending || lecturePhotos || !choisi || proBloque) return;
       setErreurMicro("");
       const natif=nativeSpeechAvailable();
+      if (!natif && nativeSpeechExpected()) {
+        setComposerMenu(null);setErreurMicro(`${NATIVE_SPEECH_UNAVAILABLE} Vous pouvez écrire et envoyer votre question.`);return;
+      }
       if (!natif && !speechRecognitionConstructor()) {
         setErreurMicro("La dictée n’est pas disponible sur cet appareil. Vous pouvez écrire et envoyer votre question.");return;
       }
@@ -559,22 +568,25 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
       </div>
     </div>}
 
-    <div ref={boite} aria-live="polite" aria-label="Conversation" className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 ${standalone?"bg-white w-full max-w-4xl self-center":"bg-[#f3f7fa]"}`}>
+    <div ref={boite} onScroll={e=>{const el=e.currentTarget;suivreFil.current=el.scrollHeight-el.scrollTop-el.clientHeight<48;}} aria-live="polite" aria-label="Conversation" className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 ${standalone?"bg-white w-full max-w-4xl self-center":"bg-[#f3f7fa]"}`}>
       <EtatServiceIntelligence compact/>
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
       {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
       {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"mt-[10vh]":"rounded-2xl border border-[#d6e0e8]"}`}><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{standalone ? "Posez librement une question, apprenez, rédigez, traduisez ou préparez du code. La discussion est disponible sans compte dans la limite du service." : connecte ? "Posez votre question automobile." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p>{!standalone&&<Link to="/ia/abonnements" className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">Offres et abonnements IA</Link>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 && !standalone ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
-      {!travailVisiteur&&fil.messages.map((b,i)=><article key={i} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
+      {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${i}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
         <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?(pleinEcran?"text-sky-800":"text-blue-100"):"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
-        {b.ok?<><p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
+        {b.ok?<>{b.role==="assistant"&&b.progressive&&standalone?<ProgressiveReply text={b.texte} animate={true} onProgress={suivreReponse}/>:<p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>}{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
         {b.role==="assistant"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
       </article>)}
-      {assistant.isPending&&<p role="status" className="inline-flex items-center gap-2 rounded-xl border border-[#d6e0e8] bg-white p-3 text-xs font-medium"><Sparkles size={16}/> Préparation de la réponse…</p>}
+      {assistant.isPending&&(standalone?<WaitingReply action="Préparation de la réponse"/>:<p role="status" className="inline-flex items-center gap-2 rounded-xl border border-[#d6e0e8] bg-white p-3 text-xs font-medium"><Sparkles size={16}/> Préparation de la réponse…</p>)}
     </div>
 
     <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${pleinEcran?"alhud-composer-wrap alhud-compact-wrap w-full self-center overflow-visible":"overflow-y-auto"}`}>
+      {standalone&&!travailVisiteur&&!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&fil.messages.length===0&&<div role="group" aria-label="Suggestions de conversation" className="mb-1 flex gap-2 overflow-x-auto py-1">
+        {(photos.length?[["Décrire cette image","Décris les éléments visibles sur cette image."]]:[["Rédiger un message","Aide-moi à rédiger un message : "],["Traduire un texte","Traduis le texte suivant : "],["Préparer un plan","Aide-moi à préparer un plan pour : "]]).map(([label,prompt])=><button type="button" key={label} className="min-h-11 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700" onClick={()=>setQuestion(q=>q.trim()?q:prompt)}>{label}</button>)}
+      </div>}
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
       <form ref={carteSaisie} data-expanded={pleinEcran&&(composerFocus||!!question.trim())?"true":undefined} className={pleinEcran?"alhud-composer alhud-compact-pill flex items-end gap-2":""} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
@@ -616,7 +628,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
         </div>}
       </form>
       {lecturePhotos&&<p role="status" className="mt-1 text-xs">Préparation des photos…</p>}
-      {dictee&&<p role="status" className="mt-1 text-xs font-medium text-red-700">Dictée en cours. Arrêtez-la avant l’envoi.</p>}
+      {dictee&&<p role="status" className="mt-1 text-xs font-medium text-red-700">{nativeSpeechAvailable()?"Dictée Android : suivez la confirmation du système. Le texte apparaît après reconnaissance.":"Dictée en cours. Arrêtez-la avant l’envoi."}</p>}
       {(erreurMicro||erreurPhoto)&&<p role="alert" className="mt-1 text-xs font-medium text-red-700">{erreurMicro||erreurPhoto}</p>}
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
       {pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
