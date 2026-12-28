@@ -72,6 +72,9 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
    await menu.getByRole("link",{name:"Mon portefeuille IA",exact:true}).click();
    await page.waitForURL(base+"/utilisateurs/portefeuille-ia");
    await page.getByRole("heading",{name:"Portefeuille IA",exact:true}).waitFor();
+   // The heading is rendered before the asynchronous tRPC request completes.
+   // Observe the actual fixture balance, not just the static page shell.
+   await page.getByText("Solde actuel",{exact:true}).locator("..").getByText("100",{exact:true}).waitFor();
    assert(calls.some(([p])=>p==="iaCommerce.walletMine"));
    await page.goBack();await page.locator(".alhud-approved-shell").waitFor();
    assert.equal(await page.locator(".alhud-approved-footer").count(),0);

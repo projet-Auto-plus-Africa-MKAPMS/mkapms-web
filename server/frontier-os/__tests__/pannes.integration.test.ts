@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { and, count, eq } from "drizzle-orm";
-import { configurerBase, dbFrontier } from "../base/connexion.js";
+import { configurerBase, dbFrontier, poolFrontier } from "../base/connexion.js";
 import { assurerBase, oublierEtatBasePourTests } from "../base/demarrage.js";
 import { commands, cuts, engines, gates, incidents, lines } from "../base/schema.js";
 import { chargerLigne, coupuresLite } from "../chaine.js";
@@ -15,7 +15,11 @@ import { etatLigne } from "../regles.js";
 import { envoyer } from "../transport.js";
 import { PDG, baseNeuve, fermer, ligneDe, remiseAZero, urlDeTest } from "./utilitaires.js";
 
-const o = { acteur: PDG, confirme: true, delaiMs: 150 } as const;
+// Les parcours sains utilisent le délai normal du bus (2 s), comme en exploitation.
+// Le délai court appartient aux seuls essais qui injectent explicitement un moteur muet :
+// 150 ms n'est pas un budget de latence PostgreSQL garanti sur un runner CI partagé.
+const o = { acteur: PDG, confirme: true } as const;
+const delaiMuetMs = 150;
 before(baseNeuve);
 after(fermer);
 beforeEach(remiseAZero);
@@ -62,9 +66,9 @@ test("moteur de VÉRIFICATION arrêté : activation bloquée avant tout contact 
 test("moteur qui ne répond pas : délai dépassé = activation bloquée + incident, pas d'attente infinie", async () => {
   const id = await ligneDe("shop-intelligence-isolated");
   const c = await cote(id, "remote");
-  const debut = Date.now();
-  const r = await commanderCoupure(c.id, "activate", { ...o, defauts: { "center:cmd.cut.remote": "muet" } });
-  assert.ok(Date.now() - debut < 2000);
+  const debut = performance.now();
+  const r = await commanderCoupure(c.id, "activate", { ...o, delaiMs: delaiMuetMs, defauts: { "center:cmd.cut.remote": "muet" } });
+  assert.ok(performance.now() - debut < 2000);
   assert.equal(r.code, "MOTEUR_INDISPONIBLE");
   assert.equal(r.etapes[0]!.issue, "delai");
   assert.equal(await porte(c.id), false);
@@ -78,7 +82,7 @@ test("la sonde ne répond pas APRÈS exécution : état réel inconnu, échec, p
   const centre = await cote(id, "center");
   // Muette seulement au moment de la sonde finale (pas à la vérification des conditions) : on cible la phase par un défaut de coupure,
   // puis on laisse la sonde répondre à la phase préalable en ne la rendant muette que pour « sonder ».
-  const r = await commanderCoupure(centre.id, "activate", { ...o, defauts: { [`center:ver.cut.center#${centre.id}`]: "muet" } });
+  const r = await commanderCoupure(centre.id, "activate", { ...o, delaiMs: delaiMuetMs, defauts: { [`center:ver.cut.center#${centre.id}`]: "muet" } });
   assert.equal(r.ok, false);
   assert.ok(["MOTEUR_INDISPONIBLE", "ECHEC_VERIFICATION"].includes(r.code!), r.code);
   assert.equal(await porte(centre.id), false, "jamais de contact ouvert derrière un échec d'activation");
@@ -147,7 +151,7 @@ test("une COUPURE passe même si le moteur de commande est arrêté : demandée,
   assert.ok((await dbFrontier().select().from(incidents).where(eq(incidents.severity, "critical"))).length >= 1);
   // La ligne entière aussi : l'orchestrateur en panne n'empêche pas la coupure des autres côtés.
   await arreter("center:cmd.line");
-  const l = await commanderLigne(id, "deactivate", { acteur: PDG, delaiMs: 150 });
+  const l = await commanderLigne(id, "deactivate", { acteur: PDG });
   assert.equal((await cote(id, "remote")).observed, "disconnected");
   assert.equal((await cote(id, "main")).observed, "disconnected");
   assert.notEqual(l.statut, "blocked");
@@ -212,14 +216,34 @@ test("défaillance PARTIELLE signalée : le groupe et le général rendent le r�
 
   await remiseAZero();
   const cEtat = await cote(etatId!, "main");
-  const gen = await commanderGeneral("activate", { ...o, defauts: { [`center:ver.cut.main#${cEtat.id}`]: "desaccord" } });
+  // Régression CI : une sonde saine peut prendre >150 ms sous contention.
+  // Retarder UNIQUEMENT la sonde de la ligne service dans cette base jetable :
+  // elle doit rester confirmée dans le délai normal, sans masquer le désaccord injecté ailleurs.
+  await poolFrontier().query(`
+    CREATE FUNCTION frontier.test_delay_probe() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.line_id = ${service} AND NEW.kind = 'probe' THEN PERFORM pg_sleep(0.25); END IF;
+        RETURN NEW;
+      END $$;
+    CREATE TRIGGER test_delay_probe BEFORE INSERT ON frontier.exchanges
+      FOR EACH ROW EXECUTE FUNCTION frontier.test_delay_probe();
+  `);
+  const gen = await (async () => {
+    try {
+      return await commanderGeneral("activate", { ...o, defauts: { [`center:ver.cut.main#${cEtat.id}`]: "desaccord" } });
+    } finally {
+      await poolFrontier().query(`DROP TRIGGER test_delay_probe ON frontier.exchanges; DROP FUNCTION frontier.test_delay_probe();`);
+    }
+  })();
   assert.equal(gen.statut, "partial");
   assert.equal(gen.enfants!.length, 3);
-  assert.deepEqual(gen.enfants!.map((e) => e.statut).sort(), ["confirmed", "confirmed", "failed"]);
+  assert.deepEqual(gen.enfants!.map((e) => e.statut).sort(), ["confirmed", "confirmed", "failed"], JSON.stringify(gen.enfants!.map(e => ({ statut: e.statut, code: e.code, etapes: e.etapes }))));
   assert.match(gen.detail, /PARTIELLE/);
   assert.equal(await etat(etatId!), "failed", "la ligne en échec est signalée en erreur");
   assert.equal(await porte((await cote(etatId!, "main")).id), false, "et son contact est resté refermé");
   assert.equal(await etat(docs!), "connected");
+  assert.equal(await etat(service!), "connected", "la sonde saine retardée reste confirmée");
+  assert.equal(gen.enfants!.filter(e => e.code === "CONTRADICTION").length, 1, "seul le désaccord injecté échoue");
 });
 
 test("REDÉMARRAGE : une commande interrompue ne rebranche rien ; coupé reste coupé, réserve reste désactivée, connecté reste connecté", async () => {
