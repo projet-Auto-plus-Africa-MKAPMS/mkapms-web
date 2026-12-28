@@ -6,13 +6,18 @@ import {dedicatedAuthVariant} from "../lib/appVariant";
 import {useDomain} from "../lib/domain";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
 import {PARTNER_APPLICATION} from "./PublicPartnerInvitation";
+import {useCurrency} from "../lib/currency";
+import {trpc} from "../lib/trpc";
+import {achatGroupCategories} from "@shared/achat-catalogue";
+import {WORLD_COUNTRIES} from "@shared/countries";
 import "./PublicWelcomePortal.css";
 
-/** Device-local UI preference only, never sent to any endpoint. */
-export const PUBLIC_WELCOME_STORAGE="mkapms_public_welcome_seen_v1";
+/** Once per tab visit, surviving reload and route changes. Never sent to an endpoint.
+ * The old durable localStorage v1 preference is intentionally ignored and preserved. */
+export const PUBLIC_WELCOME_STORAGE="mkapms_public_welcome_seen_session_v2";
 let seenThisDocument=false;
-function alreadySeen(){try{return seenThisDocument||localStorage.getItem(PUBLIC_WELCOME_STORAGE)==="1";}catch{return seenThisDocument;}}
-function remember(){seenThisDocument=true;try{localStorage.setItem(PUBLIC_WELCOME_STORAGE,"1");}catch{/* no storage required to dismiss */}}
+function alreadySeen(){try{return seenThisDocument||sessionStorage.getItem(PUBLIC_WELCOME_STORAGE)==="1";}catch{return seenThisDocument;}}
+function remember(){seenThisDocument=true;try{sessionStorage.setItem(PUBLIC_WELCOME_STORAGE,"1");}catch{/* no storage required to dismiss */}}
 
 const PUBLIC_WELCOME_PATHS=new Set([
  "/","/vendre","/devis","/acheter","/acheter/particulier","/acheter/professionnel","/acheter/moto","/acheter/utilitaires","/acheter/camions","/acheter/minibus","/acheter/camions-engins","/acheter/vtc-taxi",
@@ -29,12 +34,21 @@ export default function PublicWelcomePortal({onVisibilityChange}:{onVisibilityCh
  const {user,isSessionLoading,token}=useAuth();
  const en=useInterfaceLanguage()==="en";
  const {key:domain}=useDomain();
+ const {selectedCountry}=useCurrency();
  const {pathname,search,hash}=useLocation();
  const route=pathname+search+hash;
  const shownAt=useRef<string|null>(null);
  const [open,setOpen]=useState(()=>!alreadySeen());
  const dialog=useRef<HTMLDialogElement>(null),discover=useRef<HTMLButtonElement>(null);
  const eligible=open&&domain!=="pro"&&!hash&&publicWelcomeEntry(pathname,search)&&(!shownAt.current||shownAt.current===route)&&!isSessionLoading&&!token&&!user&&!getToken()&&!dedicatedAuthVariant();
+ // Same published sale/used-car categories and country as /voiture-occasion.
+ // Never delay the welcome for inventory, and never advertise unknown availability.
+ const requestedCountry=new URLSearchParams(search).get("pays");
+ const validCountry=(value:string|null|undefined)=>WORLD_COUNTRIES.some(c=>c.code===value)?value!:undefined;
+ const pays=requestedCountry==="monde"?undefined:validCountry(requestedCountry)||validCountry(selectedCountry);
+ const usedCars=trpc.annonces.list.useQuery({type:"vente",etat:"occasion",categories:achatGroupCategories("voiture"),pays,limit:2,offset:0},{enabled:eligible,retry:false,staleTime:0,refetchOnWindowFocus:false});
+ const showUsedCars=usedCars.isSuccess&&!usedCars.isFetching&&!usedCars.isError&&(usedCars.data?.items?.length??0)>0;
+ const usedCarsHref=requestedCountry==="monde"?"/voiture-occasion?pays=monde":pays?"/voiture-occasion?pays="+encodeURIComponent(pays):"/voiture-occasion";
  function dismiss(){remember();if(dialog.current?.open)dialog.current.close();onVisibilityChange(false);setOpen(false);}
  useEffect(()=>{if(shownAt.current&&shownAt.current!==route)setOpen(false);},[route]);
  useEffect(()=>{
@@ -53,13 +67,16 @@ export default function PublicWelcomePortal({onVisibilityChange}:{onVisibilityCh
   <div className="mka-public-welcome-content">
   <div className="mka-public-welcome-kicker"><span aria-hidden="true"/>MKA.P-MS<span aria-hidden="true"/></div>
   <h2 id="public-welcome-heading">{en?"Welcome to MKA.P-MS":"Bienvenue sur MKA.P-MS"}</h2>
-  <p id="public-welcome-description">{en?"Explore vehicles, rental, repair services and professional opportunities in our automotive marketplace. Availability depends on your destination.":"Découvrez un espace qui réunit véhicules, location, réparation et activités professionnelles. Explorez les annonces et les services selon votre destination."}</p>
+  <p id="public-welcome-description">{en?"MKA.P-MS is opening its services progressively worldwide. Some are still in preparation. Individuals and professionals alike, welcome: discover what's available today.":"MKA.P-MS ouvre progressivement ses services dans le monde entier. Certains sont encore en préparation. Particuliers et professionnels, soyez les bienvenus : découvrez les services déjà disponibles."}</p>
   <div className="mka-public-welcome-actions">
-   <Link to="/voiture-occasion" onClick={dismiss} className="mka-public-welcome-primary"><CarFront size={20} aria-hidden="true"/><span>{en?"View used vehicles":"Voir les véhicules d’occasion"}</span><ArrowRight size={16} aria-hidden="true"/></Link>
-   <button ref={discover} type="button" onClick={dismiss}><Compass size={20} aria-hidden="true"/><span>{en?"Explore":"Découvrir"}</span><ArrowRight size={16} aria-hidden="true"/></button>
+   <button ref={discover} type="button" onClick={dismiss} className="mka-public-welcome-primary"><Compass size={20} aria-hidden="true"/><span>{en?"Explore":"Découvrir"}</span><ArrowRight size={16} aria-hidden="true"/></button>
+   {showUsedCars&&<Link to={usedCarsHref} onClick={dismiss}><CarFront size={20} aria-hidden="true"/><span>{en?"View used vehicles":"Voir les véhicules d’occasion"}</span><ArrowRight size={16} aria-hidden="true"/></Link>}
    <Link to={PARTNER_APPLICATION} onClick={dismiss}><Handshake size={20} aria-hidden="true"/><span>{en?"Become a partner":"Devenir partenaire"}</span><ArrowRight size={16} aria-hidden="true"/></Link>
   </div>
-  <small>{en?"No account is required to explore.":"Explorez librement, sans créer de compte."}</small>
+  <div className="mka-public-welcome-signup">
+   <p>{en?"Individuals: ":"Particuliers : "}<Link to="/connexion?tab=register" onClick={dismiss}>{en?"create your account":"créez votre compte"}</Link>{en?" to publish your listings.":" pour publier vos annonces."}</p>
+   <p>{en?"Professionals: ":"Professionnels : "}<Link to="/connexion?tab=register&next=%2Fpro%2Fdemarrer" onClick={dismiss}>{en?"create your professional account":"créez votre compte professionnel"}</Link>{en?" to select your activity and present your services as they become available.":" pour choisir votre métier et présenter vos services selon leur disponibilité."}</p>
+  </div>
   </div>
  </dialog>;
 }

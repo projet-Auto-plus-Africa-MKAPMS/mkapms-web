@@ -10,7 +10,7 @@ for(const [name,engine,width,reducedMotion] of cases){
   const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{})});
   try{
     const page=await browser.newPage({viewport:{width,height:844},reducedMotion});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     await page.route("**/*",route=>route.request().url().startsWith(origin+"/") ? route.continue() : route.abort());
     await page.route("**/api/trpc/**",async route=>{
       const u=new URL(route.request().url()); const names=u.pathname.split("/api/trpc/")[1].split(",");

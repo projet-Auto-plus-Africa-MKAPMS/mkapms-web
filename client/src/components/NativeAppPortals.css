@@ -1,0 +1,28 @@
+/* Native variant chrome only, not the shared web header or service homes. */
+.mka-native-portal{min-height:100dvh;background:#f3f5f7;color:#102334;min-width:0}
+.mka-native-portal-header{position:sticky;top:0;z-index:40;background:white;border-bottom:1px solid #d6e0e8;padding-top:env(safe-area-inset-top,0px)}
+.mka-native-portal-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:1180px;margin:auto;padding:7px max(12px,env(safe-area-inset-right,0px)) 7px max(12px,env(safe-area-inset-left,0px));min-height:62px}
+.mka-native-portal-brand{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:calc(100% - 96px);color:#163d61;font-weight:800;font-size:10px;letter-spacing:.11em}
+.mka-native-portal-brand .mka-header-brand{width:128px}
+.mka-native-portal-actions{display:flex;flex:none;gap:6px;align-items:center}
+.mka-native-portal-actions>button,.mka-native-menu-toggle{display:inline-grid;width:44px;height:44px;min-width:44px;place-items:center;border:1px solid #d6e0e8;border-radius:12px;background:white;color:#163d61}
+.mka-native-portal-content{min-width:0}
+.mka-native-investor{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px))}
+.mka-native-investor-bottom{position:fixed;z-index:42;inset:auto 0 0;background:white;box-shadow:0 -4px 18px rgb(15 23 42/.07);border-top:1px solid #d6e0e8;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:2px env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.mka-native-investor-bottom a{min-width:0;min-height:58px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;text-align:center;color:#435469;font-weight:650;font-size:clamp(10px,2.7vw,12px);line-height:1.2}
+.mka-native-investor-bottom a[aria-current=page]{color:#102334;background:#f3f6fa;font-weight:800;border-top:3px solid #b7963d;padding-bottom:3px}
+.mka-native-investor-menu{position:fixed;inset:0 auto 0 0;margin:0;width:min(100%,360px);height:100dvh;max-height:100dvh;max-width:100%;border:0;background:white;color:#102334;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);overflow:auto;overscroll-behavior:contain}
+.mka-native-investor-menu::backdrop{background:rgb(16 35 52/.48)}
+.mka-native-investor-menu-content{padding:12px 16px}
+.mka-native-investor-menu-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.mka-native-investor-menu-heading strong,.mka-native-investor-menu-heading small{display:block}
+.mka-native-investor-menu-heading small,.mka-native-investor-menu-content>p{font-size:12px;line-height:1.4;color:#526579}
+.mka-native-investor-menu-content>h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-top:16px;margin-bottom:4px;font-weight:800}
+.mka-native-investor-menu nav{display:grid;gap:4px}
+.mka-native-investor-menu nav a{min-height:44px;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#f3f6f9;font-size:13px;font-weight:650}
+.mka-native-investor-menu nav a svg{flex:none;color:#123857}
+.mka-native-service-nav{display:flex;overflow-x:auto;gap:8px;padding:0 12px 6px;max-width:1180px;margin:auto}
+.mka-native-service-nav a{min-height:44px;display:flex;align-items:center;gap:7px;flex:none;border-radius:9px;padding:6px 12px;background:#f3f6fa;color:#163d61;font-size:13px;font-weight:750}
+.mka-native-portal a:focus-visible,.mka-native-portal button:focus-visible{outline:2px solid #a87d24;outline-offset:1px}
+.mka-native-metier-search{display:grid;gap:6px;max-width:480px;margin:12px 0;font-size:13px;font-weight:700;color:#163d61}
+.mka-native-metier-search input{min-height:44px;width:100%;border:1px solid #d6e0e8;border-radius:10px;padding:8px 12px;color:#102334;background:white;font-size:16px}

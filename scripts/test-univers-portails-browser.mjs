@@ -9,7 +9,7 @@ for(const [name,engine,settings] of [['chromium-mobile',chromium,{viewport:{widt
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']}:{})});
  try {
  const page=await browser.newPage({...settings,locale:'fr-FR'}); const calls=[];
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
  await page.route('**/api/trpc/**',async route=>{const u=new URL(route.request().url()),names=u.pathname.split('/api/trpc/')[1].split(',');const rs=names.map(n=>{calls.push(n);let json;if(n==='modules.list')json=fixtureModules;else if(n==='auth.me')json=null;else if(n==='resilience.acces')json={open:true};else if(n==='currency.rates')json={rates:{EUR:1},live:false};else if(n==='garages.list')json={items:[],total:0};else if(n==='buttonEngine.resoudre')json={genre:'formulaire',cible:null,cibleCassee:false};else return {error:{json:{message:'fixture unavailable',code:-32603,data:{code:'INTERNAL_SERVER_ERROR',httpStatus:500,path:n}}}};return {result:{data:{json}}};});await route.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('batch')==='1'?rs:rs[0])});});
  async function open(path,selector){await page.goto(base+path,{waitUntil:'domcontentloaded'});if(selector)await page.locator(selector).first().waitFor({timeout:30000});}
  await open('/univers','[data-testid="universe-card-garage"]');

@@ -17,7 +17,7 @@ const launch=()=>chromium.launch({executablePath:process.env.CHROMIUM_PATH||unde
 async function setup(width){
  const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR"});
  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
- await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await p.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
  await p.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
  await p.route("**/api/trpc/**",async route=>{
   const u=new URL(route.request().url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");

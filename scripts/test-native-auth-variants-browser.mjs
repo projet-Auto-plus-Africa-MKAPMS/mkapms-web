@@ -12,7 +12,7 @@ for(const [name,engine,viewport] of contexts){
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']}:{})});
  async function fixture(variant,role=null){
   const context=await browser.newContext({viewport,userAgent:ua+(variant?` MKAPMSApp/1.7.11 (${variant})`:''),locale:'fr-FR',reducedMotion:'reduce'});const page=await context.newPage();page.setDefaultTimeout(20000);
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
   let signed=!!role, currentRole=role||'user', currentProfile='particulier', provider='available', failAuth=false, granted=false;const calls=[],messages=[],errors=[];
   const user=()=>({id:42,uid:42,name:'Compte fixture',email:'fixture@example.invalid',role:currentRole,accountType:currentProfile,country:'FR'});
   page.on('pageerror',err=>errors.push(err.message));

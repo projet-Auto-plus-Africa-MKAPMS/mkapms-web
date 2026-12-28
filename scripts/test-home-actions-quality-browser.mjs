@@ -16,7 +16,7 @@ for(const [name,engine,viewport,mobile] of cases){
   const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{})});
   try{
     const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,locale:"fr-FR",reducedMotion:"reduce"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     const queries=[];
     await page.route("**/*",route=>route.request().url().startsWith(origin+"/") ? route.continue() : route.abort());
     await page.route("**/api/trpc/**",async route=>{

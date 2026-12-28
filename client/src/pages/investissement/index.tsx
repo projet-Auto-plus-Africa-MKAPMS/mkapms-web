@@ -1,4 +1,5 @@
 import NativeAppLogout from "../../components/NativeAppLogout";
+import NativeSessionStatus from "../../components/NativeSessionStatus";
 /**
  * MKA.P-MS Investisseur — application dédiée (5e variante mobile,
  * com.mkapms.investor, chemin /investissement).
@@ -38,6 +39,7 @@ export default function EspaceInvestissement() {
   const [params] = useSearchParams();
   const onglet: Onglet = ONGLETS.find(o => o.cle === params.get("onglet"))?.cle ?? "dashboard";
 
+  if(isDedicatedVariant("investor")&&(isSessionLoading||token!==getToken()||(!!token&&!user)))return <NativeSessionStatus loading={isSessionLoading||token!==getToken()}/>;
   if(isSessionLoading)return <p role="status" className="container-page py-10 text-center text-sm">Vérification de la session…</p>;
   if (!user||!token||token!==getToken()) {
     // L'écran de découverte reste public. Un lien explicite vers un onglet

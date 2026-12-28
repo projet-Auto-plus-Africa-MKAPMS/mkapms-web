@@ -16,7 +16,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
   const ctx=await browser.newContext({viewport,locale:"fr-FR"}),p=await ctx.newPage(),calls=[];
- await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await p.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
   let googleMode="site";
   await p.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
   await p.route("**/api/trpc/**",async route=>{

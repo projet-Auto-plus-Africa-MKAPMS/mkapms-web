@@ -1,3 +1,4 @@
+import { dedicatedAppReturnPath } from "../lib/appVariant";
 import { partnerNotificationDestination } from "../lib/partnerNotificationDestination";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -75,7 +76,7 @@ export default function Notifications(props: NotificationsProps) {
   const identity = useNotificationIdentity();
   return <NotificationsContent key={identity.sessionUserId ?? "guest"} {...props} {...identity}/>;
 }
-function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre, retourUrl = "/compte", sessionUserId, isSessionLoading }: NotificationsProps & { sessionUserId: number | null; isSessionLoading: boolean }) {
+function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre, retourUrl = dedicatedAppReturnPath()??"/compte", sessionUserId, isSessionLoading }: NotificationsProps & { sessionUserId: number | null; isSessionLoading: boolean }) {
   const navigate = useNavigate();
   const location = useLocation();
   const user = sessionUserId !== null && !isSessionLoading;
@@ -142,7 +143,7 @@ function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre,
         </section> : <section className="mt-3 grid gap-2" aria-label="Liste des notifications">
           {filtered.map(n=>{const cfg=configOf(n.type); const Icon=cfg.icon;return <button type="button" key={n.id} onClick={()=>{setSelectedId(n.id);if(!n.read&&!markRead.isPending) markRead.mutate({id:n.id, sessionUserId: sessionUserId ?? undefined});}} className={`flex min-w-0 items-start gap-3 rounded-xl border bg-white p-3 text-left shadow-sm hover:border-[#9bb4c9] md:p-4 ${n.read?"border-[#d6e0e8]":"border-[#8cb5d3] bg-[#fafdff]"}`}><span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${cfg.color}`}><Icon size={20}/></span><div className="min-w-0 flex-1"><div className="flex items-start gap-2"><h3 className="min-w-0 flex-1 break-words text-sm font-bold">{n.title}</h3>{!n.read&&<span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#1f6495]" aria-label="Non lue"/>}</div>{n.body&&<p className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-slate-600">{n.body}</p>}<div className="mt-2 flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${cfg.color}`}>{cfg.label}</span><time className="text-xs text-slate-500">{new Date(n.createdAt).toLocaleString("fr-FR")}</time></div></div><ChevronRight size={17} className="mt-1 shrink-0 text-slate-400"/></button>;})}
         </section>}
-        <section className="mt-5 grid gap-2 rounded-2xl border border-[#d6e0e8] bg-[#eaf1f7] p-4 md:grid-cols-2"><div><h2 className="font-bold text-sm">Activité du compte</h2><p className="mt-1 text-xs leading-relaxed text-slate-600">Retrouvez les étapes enregistrées et les documents associés dans vos espaces de gestion.</p></div><div className="flex flex-wrap items-center gap-2"><Link to="/compte" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Mon compte <ChevronRight size={15}/></Link><Link to="/aide" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Centre d’aide <ChevronRight size={15}/></Link></div></section>
+        <section className="mt-5 grid gap-2 rounded-2xl border border-[#d6e0e8] bg-[#eaf1f7] p-4 md:grid-cols-2"><div><h2 className="font-bold text-sm">Activité du compte</h2><p className="mt-1 text-xs leading-relaxed text-slate-600">Retrouvez les étapes enregistrées et les documents associés dans vos espaces de gestion.</p></div><div className="flex flex-wrap items-center gap-2"><Link to={dedicatedAppReturnPath()??"/compte"} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Mon compte <ChevronRight size={15}/></Link><Link to="/aide" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-bold text-[#17456b]">Centre d’aide <ChevronRight size={15}/></Link></div></section>
       </>}
     </div>
 

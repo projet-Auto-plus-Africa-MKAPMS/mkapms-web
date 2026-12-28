@@ -10,6 +10,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowLeftRight, Building2, Handshake, Truck, Star, HelpCircle } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "../lib/auth";
+import { isDedicatedVariant } from "../lib/appVariant";
 import { useCurrency } from "../lib/currency";
 import { CurrencySelect, NotificationsBell } from "./Layout";
 import RegionalLocaleButton from "./RegionalLocaleButton";
@@ -57,7 +58,7 @@ export default function HeaderPro() {
             <NotificationsBell />
             {user ? (
               <div className="flex items-center gap-2">
-                <Link to="/compte" className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">
+                <Link to={isDedicatedVariant("pro")?"/espace-pro":"/compte"} className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10">
                   {user.name?.split(" ")[0] || t("Compte")}
                 </Link>
                 <button onClick={logout} className="text-xs text-white/50 hover:text-white">{t("Quitter")}</button>

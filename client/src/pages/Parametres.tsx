@@ -1,5 +1,5 @@
 import {OwnerEmailChange} from "../components/OwnerEmailChange";
-import {accountLogoutDestination,dedicatedAuthVariant} from "../lib/appVariant";
+import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath} from "../lib/appVariant";
 import {useOwnerResource} from "../lib/useOwnerResource";
 import { RegionalPreferences } from "../components/RegionalPreferences";
 import { useEffect, useState } from "react";
@@ -771,7 +771,7 @@ function ParametresContent() {
       <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-slate-100">
         <div className="flex items-center gap-3 px-4 py-3.5 max-w-2xl mx-auto">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => {const back=dedicatedAppReturnPath();if(back)navigate(back);else navigate(-1);}}
             className="p-2 -ml-1 rounded-full hover:bg-slate-100 transition"
           >
             <ChevronLeft size={20} className="text-slate-700" />

@@ -48,7 +48,7 @@ import "./workspace.css";
 type CleModule =
   | "accueil" | "conversation" | "developpeur" | "voix" | "images" | "documents" | "recherche"
   | "memoire" | "projets" | "agents" | "outils" | "code" | "automatisations"
-  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre" | "explorer" | "plugins" | "personnaliser" | "compte-ia" | "rappels-personnels";
+  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre" | "explorer" | "plugins" | "personnaliser" | "compte-ia" | "rappels-personnels" | "voix-personnelle";
 
 const MODULES: { cle: Exclude<CleModule,"accueil">; label: string; icone: typeof MessageCircle; Composant: () => JSX.Element | null }[] = [
   { cle: "conversation", label: "Conversation", icone: MessageCircle, Composant: Conversation },
@@ -265,7 +265,7 @@ function IntelligenceWorkspace() {
   }
 
   const normalise = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire","explorer","plugins","projets","personnaliser","compte-ia","rappels-personnels"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
+  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire","explorer","plugins","projets","personnaliser","compte-ia","rappels-personnels","voix-personnelle"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
   const moduleVisible=moduleAutorise(module)?module:"conversation";
   const actifDef = MODULES.find((m) => m.cle === moduleVisible);
   const Actif = actifDef?.Composant ?? Conversation;
@@ -407,7 +407,7 @@ function IntelligenceWorkspace() {
           onBrouillonMetierLu={()=>setBrouillonMetier(null)}
         >{moduleVisible === "parametres"
           ? (estDirection ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={true} /> : <PersonalSettings onChooseModule={(key)=>choose(key as CleModule)} travailAutorise={travailAutorise} />)
-          : (moduleVisible === "personnaliser" || moduleVisible === "compte-ia") && !estDirection ? <PersonalSettings key={moduleVisible} initialSection={moduleVisible==="personnaliser"?"personal":"account"} onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
+          : (moduleVisible === "personnaliser" || moduleVisible === "compte-ia" || moduleVisible === "voix-personnelle") && !estDirection ? <PersonalSettings key={moduleVisible} initialSection={moduleVisible==="personnaliser"?"personal":moduleVisible==="voix-personnelle"?"voice":"account"} onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
           : moduleVisible === "explorer" && !estDirection ? <PersonalExplorer onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
           : moduleVisible === "plugins" && !estDirection ? <PersonalPlugins />
           : moduleVisible === "rappels-personnels" && !estDirection ? <PersonalReminders />

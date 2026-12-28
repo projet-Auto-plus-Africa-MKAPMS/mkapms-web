@@ -26,6 +26,15 @@ test("départ natif préservé, onglet dédié autorisé seulement au même pér
  assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel&next=https://evil.invalid","/compte"),"/intelligence");
  assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=direction","/compte"),"/intelligence");
  assert.equal(resolveSessionDestination("/intelligence","/ia/abonnements?audience=professionnel","/compte"),"/ia/abonnements?audience=professionnel");
+ for(const app of ["/intelligence","/espace-pro","/investissement"]) {
+   for(const target of ["/compte?tab=profil&section=infos","/parametres","/notifications","/utilisateurs/securite-utilisateur?section=mfa"])assert.equal(resolveSessionDestination(app,target,"/compte"),target);
+   assert.equal(resolveSessionDestination(app,"/compte?tab=profil&section=infos&userId=12","/compte"),app);
+ }
+ assert.equal(resolveSessionDestination("/intelligence","/utilisateurs/portefeuille-ia","/compte"),"/utilisateurs/portefeuille-ia");
+ assert.equal(resolveSessionDestination("/intelligence","/compte?tab=assistant-ia","/compte"),"/compte?tab=assistant-ia");
+ for(const app of ["/espace-pro","/investissement","/admin"])assert.equal(resolveSessionDestination(app,"/compte?tab=assistant-ia","/compte"),app);
+ assert.equal(resolveSessionDestination("/admin","/parametres","/compte"),"/admin");
+
  assert.equal(resolveSessionDestination("/intelligence","/ia/abonnements?audience=not-valid","/compte"),"/intelligence");
  assert.equal(resolveSessionDestination("/admin","/intelligences?domaine=professionnel","/compte"),"/admin");
  assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=devis","/compte"),"/atelier-pro?onglet=devis");

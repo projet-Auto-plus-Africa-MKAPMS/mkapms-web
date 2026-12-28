@@ -13,7 +13,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{
  for(const [width,populated] of [[320,false],[320,true],[390,true],[768,true],[1440,true]]){
    const page=await browser.newPage({viewport:{width,height:844},reducedMotion:"reduce"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
    try{
     await page.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
     await page.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());

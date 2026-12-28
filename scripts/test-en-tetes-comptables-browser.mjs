@@ -12,7 +12,7 @@ for (const [name, engine, viewport] of [
   const browser=await engine.launch({headless:true});
   try {
     const page=await browser.newPage({viewport});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     page.on("pageerror",error=>console.log(name,"PAGE ERROR",error.message));
     await page.route("**/api/trpc/**", async route=>{
       const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(",");

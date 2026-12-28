@@ -332,3 +332,29 @@
 .alhud-compact-personal[data-native-chat][data-native-very-short] .alhud-conversation-workspace>[data-testid="etat-service-intelligence"]{max-height:24px;padding:3px 6px!important}
 .alhud-compact-personal[data-native-chat][data-native-very-short] .alhud-compact-pill[data-expanded="true"] .alhud-composer-input{max-height:40px!important}
 .alhud-compact-personal[data-native-chat][data-native-very-short] .alhud-composer-wrap>p{max-height:16px}
+
+/* Direct access to voice and reflection on the compact AI surface only. */
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge{order:2;flex:none}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-mic{order:3;margin-left:0}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-voice{order:4;flex:none;color:white;background:#2378ce}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-send{order:5}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge[aria-expanded=true],.alhud-compact-shell .alhud-compact-pill .alhud-compact-voice[aria-expanded=true]{outline:2px solid #163d61;outline-offset:1px}
+.alhud-native-voice-options{display:grid;gap:8px;margin-top:8px;color:#163d61}
+.alhud-native-voice-status{display:flex;align-items:center;gap:8px;background:#eff6ff;padding:7px;border-radius:10px;font-size:12px}
+.alhud-native-voice-status svg{color:#2378ce;flex:none}
+.alhud-native-voice-status strong,.alhud-native-voice-status small{display:block}
+.alhud-native-voice-status small{font-size:11px;color:#526579}
+.alhud-native-voice-language{display:grid;gap:4px;font-size:12px;font-weight:700}
+.alhud-native-voice-language select{min-height:44px;width:100%;font-size:16px;border:1px solid #d6e0e8;border-radius:9px;padding:4px 8px;background:white}
+.alhud-native-voice-actions{display:grid;gap:4px}
+.alhud-native-voice-actions button{min-height:44px;border:1px solid #d6e0e8;border-radius:10px;font-size:12px;font-weight:700;padding:5px 8px}
+.alhud-native-voice-actions .alhud-native-dictate{display:flex;align-items:center;justify-content:center;gap:5px;background:#163d61;color:white}
+.alhud-native-voice-actions button:disabled{opacity:.55}
+.alhud-native-mic-help{font-size:12px;line-height:1.4;color:#526579}
+.alhud-native-mic-help summary{min-height:32px;font-weight:700;padding:6px 0;cursor:pointer}
+.alhud-native-mic-help p{margin:0 0 4px;overflow-wrap:anywhere}
+@media(max-width:459px){
+  .alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input{order:-1;flex:1 0 100%!important;width:100%;padding:8px 10px!important}
+  .alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input::placeholder{font-size:14px;letter-spacing:normal}
+  .alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge{margin-left:auto}
+}

@@ -27,7 +27,7 @@ const testCards=["ad_accueil_haut","ad_accueil_milieu","ad_accueil_bas"];
 try {
   for(const width of [320,390,768,1440]){
     const page=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce"});
- await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
+ await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
     await page.route("**/*",async route=>{
       const u=new URL(route.request().url());
       if(u.hostname!=="qa.mkapms.site") throw new Error("External fixture request unexpected: "+u.href);

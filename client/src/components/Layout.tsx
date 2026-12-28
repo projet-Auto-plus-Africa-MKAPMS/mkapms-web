@@ -33,6 +33,7 @@ import { SmartLink, useResolvedTarget } from "../lib/redirect";
 import { useDomain } from "../lib/domain";
 import { useNavigationTranslation } from "../lib/interfaceLanguage";
 import { observeHomeSearchHeader } from "../lib/homeSearchHeader";
+import { NativeInvestorPortal,NativeProPortal,NativeServicePortal,isInvestorPortalPath,isCommandPortalPath,isProPortalPath,isIAServicePortalPath } from "./NativeAppPortals";
 
 export { NotificationsBell } from "./NotificationsBell";
 
@@ -257,7 +258,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const entreeCommand = isDedicatedVariant("command") && (pathname === "/connexion" || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
   const discussionNative = isDedicatedVariant("intelligence") && ["/intelligence", "/intelligences"].includes(pathname);
   const authNative=isDedicatedAuthPath(pathname);
-  const pleinEcran = authNative || entreeCommand || discussionNative || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
+  const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
+  const commandNative=isDedicatedVariant("command")&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
+  const proNative=isDedicatedVariant("pro")&&(isProPortalPath(pathname)||(isHome&&domainKey==="pro"));
+  const iaServiceNative=isDedicatedVariant("intelligence")&&isIAServicePortalPath(pathname);
+  const dedicatedPortal=investorNative||commandNative||proNative||iaServiceNative;
+  const pleinEcran = dedicatedPortal || authNative || entreeCommand || discussionNative || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
   const shellRef = useRef<HTMLDivElement>(null);
   // Reversible mobile experiment. Other routes, desktop, PRO and reduced motion retain the classic header.
   const searchHeader = isHome && !pleinEcran && new URLSearchParams(search).get("header") !== "classic";
@@ -268,7 +274,11 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <>
-    {pleinEcran ? (
+    {investorNative ? <NativeInvestorPortal><DynamicPWAIcon/>{children}</NativeInvestorPortal>
+      : commandNative&&!entreeCommand ? <NativeServicePortal variant="command"><DynamicPWAIcon/>{children}</NativeServicePortal>
+      : proNative ? <NativeProPortal><DynamicPWAIcon/>{children}</NativeProPortal>
+      : iaServiceNative ? <NativeServicePortal variant="intelligence"><DynamicPWAIcon/>{children}</NativeServicePortal>
+      : pleinEcran ? (
       <div className="min-h-screen">
         <DynamicPWAIcon />
         {children}
@@ -290,7 +300,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     </div>
     )}
     {/* Une seule instance, hors du chrome variable : même conversation sur les pages publiques. */}
-    {!authNative && !discussionNative && !entreeCommand && <AssistantFlottant />}
+    {!authNative && !discussionNative && !entreeCommand && !dedicatedPortal && <AssistantFlottant />}
     </>
   );
 }
