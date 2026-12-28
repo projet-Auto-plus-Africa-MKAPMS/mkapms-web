@@ -101,7 +101,7 @@ for(const [name,engine,viewport] of contexts){
   await open(p,'/intelligences?domaine=professionnel');await panel.getByTestId('public-pro-access').waitFor();assert(await send.isDisabled());assert.equal(ai.messages.length,2);noPrivate(ai.calls);
   await p.setViewportSize({width:viewport.width,height:360});await p.waitForFunction(()=>document.querySelector('[data-testid="assistant-public-composer"]').getBoundingClientRect().bottom<=innerHeight+2);await p.setViewportSize(viewport);
   await open(p,'/intelligences');await panel.waitFor();assert.equal(await p.locator('#question-assistant-portail,[data-assistant-flottant]').count(),0);ai.setProvider('unavailable');await p.reload();await panel.getByTestId('etat-service-intelligence').waitFor();await panel.getByText('Posez librement une question',{exact:false}).waitFor();await question.fill('Question sans fournisseur');await send.click();await panel.getByText('Service temporairement indisponible',{exact:true}).waitFor();assert.equal(ai.messages.length,3);noPrivate(ai.calls);
-  await panel.getByRole('link',{name:'Connexion',exact:true}).click();await login(p,'/intelligence');await p.getByRole('textbox',{name:'Votre message'}).waitFor();assert.equal(await panel.count(),0);assert.equal(await p.locator('.mka-shared-layout').count(),0);await p.getByRole('button',{name:'Ouvrir le menu',exact:true}).click();const privateMenu=p.locator('.alhud-menu-backdrop');const recent=privateMenu.getByRole('button',{name:/^Récents/});if(await recent.getAttribute('aria-expanded')==='false')await recent.click();await privateMenu.getByText('Conversation récente fixture',{exact:true}).waitFor();assert.equal(await privateMenu.getByText('Audit',{exact:true}).count(),0);assert(ai.calls.includes('intelligences.conversations'));if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-private-menu.png`});await privateMenu.getByRole('button',{name:'Fermer',exact:true}).click();await noOverflow(p);assert.equal(await p.getByRole('button',{name:'Choisir le modèle'}).count(),0);assert.equal(await p.getByRole('button',{name:'Démarrer la conversation vocale directe'}).count(),0);const privateQuestion=p.getByRole('textbox',{name:'Votre message'}),privateSend=p.getByRole('button',{name:'Envoyer le message',exact:true}),privateMic=p.getByRole('button',{name:'Dicter (rester appuyé pour les paramètres voix)'});const personalComposer=p.locator('.alhud-compact-personal .alhud-compact-pill');assert((await personalComposer.boundingBox()).height<=62);await privateQuestion.fill('Première ligne\nDeuxième ligne\nTroisième ligne');await personalComposer.locator('input[accept="image/*"][multiple]').setInputFiles({name:'fixture-private-low.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/V0AAAAASUVORK5CYII=','base64')});await personalComposer.getByRole('button',{name:'Retirer fixture-private-low.png'}).waitFor();await p.setViewportSize({width:viewport.width,height:360});
+  await panel.getByRole('link',{name:'Connexion',exact:true}).click();await login(p,'/intelligence');await p.getByRole('textbox',{name:'Votre message'}).waitFor();assert.equal(await panel.count(),0);assert.equal(await p.locator('.mka-shared-layout').count(),0);await p.getByRole('button',{name:'Ouvrir le menu',exact:true}).click();const privateMenu=p.locator('.alhud-menu-backdrop');const recent=privateMenu.getByRole('button',{name:/^Récents/});if(await recent.getAttribute('aria-expanded')==='false')await recent.click();await privateMenu.getByText('Conversation récente fixture',{exact:true}).waitFor();assert.equal(await privateMenu.getByText('Audit',{exact:true}).count(),0);assert(ai.calls.includes('intelligences.conversations'));if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-private-menu.png`});await privateMenu.getByRole('button',{name:'Fermer',exact:true}).click();await noOverflow(p);assert.equal(await p.getByRole('button',{name:'Choisir le modèle'}).count(),0);assert.equal(await p.getByRole('button',{name:'Démarrer la conversation vocale directe'}).count(),0);const privateQuestion=p.getByRole('textbox',{name:'Votre message'}),privateSend=p.getByRole('button',{name:'Envoyer le message',exact:true}),privateMic=p.getByRole('button',{name:'Dicter (rester appuyé pour les paramètres voix)'});const personalComposer=p.locator('.alhud-compact-personal .alhud-compact-pill');assert((await personalComposer.boundingBox()).height<=62);await p.getByTestId('etat-service-intelligence').waitFor();await privateQuestion.fill('Première ligne\nDeuxième ligne\nTroisième ligne');await personalComposer.locator('input[accept="image/*"][multiple]').setInputFiles({name:'fixture-private-low.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a/V0AAAAASUVORK5CYII=','base64')});await personalComposer.getByRole('button',{name:'Retirer fixture-private-low.png'}).waitFor();await p.setViewportSize({width:viewport.width,height:360});
   await privateQuestion.focus();
   // A viewport change is asynchronous on native layouts. Verify the actual
   // plus button and composer have settled in the short viewport before a
@@ -114,6 +114,23 @@ for(const [name,engine,viewport] of contexts){
     const a=rect();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const b=rect();
     return a.every((v,i)=>Math.abs(v-b[i])<1)&&b[5]<=362&&b[1]>=b[6]&&b[1]+b[3]<=b[6]+b[5]+2&&b[4]<=b[6]+b[5]+2;
   });
+  const composerGeometry=()=> {
+    const shell=document.querySelector('.alhud-compact-personal[data-native-chat]'),v=window.visualViewport;
+    const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+    const top=v?.offsetTop??0,bottom=top+(v?.height??innerHeight),left=v?.offsetLeft??0,right=left+(v?.width??innerWidth);
+    const header=rect(shell.querySelector('header'));
+    const controls=[...shell.querySelectorAll('.alhud-compact-pill button.alhud-composer-action,.alhud-compact-pill button.alhud-composer-send,.alhud-compact-pill textarea,.alhud-attachment-chips button')].filter(e=>!e.closest('.alhud-compact-secondary')).map(e=>{
+      const r=rect(e),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+      return {...r,label:e.getAttribute('aria-label'),hit:!!hit&&(e.contains(hit)||hit===e)};
+    });
+    const pane=rect(shell.querySelector('.alhud-composer-wrap'));
+    return {top,bottom,left,right,header,pane,controls,shell:rect(shell),
+      ok:controls.length>=5&&pane.bottom<=bottom+1&&controls.every(r=>r.x>=left-1&&r.right<=right+1&&r.y>=header.bottom-1&&r.bottom<=bottom+1&&r.width>0&&r.height>0&&r.hit)};
+  };
+  async function assertVisibleComposer(){
+    const layout=await p.evaluate(composerGeometry);
+    assert(layout.ok,JSON.stringify(layout));
+  }
   const privateLowMenu=personalComposer.getByRole('menu');
   await p.evaluate(()=>{
     window.__nativeMenuPointerTrace=[];
@@ -125,6 +142,7 @@ for(const [name,engine,viewport] of contexts){
   });
   try {
     const plus=personalComposer.getByRole('button',{name:'Ajouter une pièce jointe'});
+    await assertVisibleComposer();
     const before=await plus.boundingBox();assert(before);
     const x=before.x+before.width/2,y=before.y+before.height/2;
     await p.mouse.move(x,y);await p.mouse.down();
@@ -133,6 +151,7 @@ for(const [name,engine,viewport] of contexts){
     await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const after=await plus.boundingBox();const hit=await p.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest('button')?.getAttribute('aria-label'),{x,y});
     const stillFocused=await privateQuestion.evaluate(e=>document.activeElement===e);
+    await assertVisibleComposer();
     await p.mouse.up();
     assert(stillFocused&&after&&Math.abs(after.y-before.y)<=2&&hit==='Ajouter une pièce jointe',JSON.stringify({before,after,hit,stillFocused}));
     await visibleMenu(p,privateLowMenu,privateLowMenu.getByRole('menuitem',{name:'Caméra'}),privateLowMenu.getByRole('menuitem',{name:'Voix directe · disponibilité'}));
@@ -150,12 +169,26 @@ for(const [name,engine,viewport] of contexts){
   await personalComposer.getByRole('button',{name:'Fermer le menu des pièces jointes'}).focus();await p.keyboard.press('Enter');await privateLowMenu.waitFor({state:'hidden'});
   // Native touch input also activates the same ordinary button; a pointer
   // released outside it does not open the menu or change the draft.
-  await privateQuestion.focus();await plusKeyboard.scrollIntoViewIfNeeded();const touchBox=await plusKeyboard.boundingBox();assert(touchBox);
+  await privateQuestion.focus();await assertVisibleComposer();const touchBox=await plusKeyboard.boundingBox();assert(touchBox);
   await p.touchscreen.tap(touchBox.x+touchBox.width/2,touchBox.y+touchBox.height/2);await privateLowMenu.waitFor();
   await personalComposer.getByRole('button',{name:'Fermer le menu des pièces jointes'}).focus();await p.keyboard.press('Enter');await privateLowMenu.waitFor({state:'hidden'});
-  await privateQuestion.focus();await plusKeyboard.scrollIntoViewIfNeeded();const cancelBox=await plusKeyboard.boundingBox();assert(cancelBox);
+  await privateQuestion.focus();await assertVisibleComposer();const cancelBox=await plusKeyboard.boundingBox();assert(cancelBox);
   await p.mouse.move(cancelBox.x+cancelBox.width/2,cancelBox.y+cancelBox.height/2);await p.mouse.down();await p.mouse.move(2,2);await p.mouse.up();
   assert.equal(await plusKeyboard.getAttribute('aria-expanded'),'false');assert.equal(await privateQuestion.inputValue(),'Première ligne\nDeuxième ligne\nTroisième ligne');
+  // In a WebView, the keyboard may shrink visualViewport only; the
+  // layout viewport can keep its old height. Exercise the resize listener
+  // with an explicit synthetic visual viewport, never claim a physical OS.
+  if(name==='chromium-small'){
+    await p.setViewportSize({width:viewport.width,height:240});
+    await p.waitForFunction(()=>document.querySelector('.alhud-compact-personal').hasAttribute('data-native-very-short'));
+    await assertVisibleComposer();
+    await p.setViewportSize(viewport);
+    await p.evaluate(()=>{const v=window.visualViewport;Object.defineProperty(v,'height',{configurable:true,value:360});Object.defineProperty(v,'offsetTop',{configurable:true,value:48});v.dispatchEvent(new Event('resize'));v.dispatchEvent(new Event('scroll'));});
+    try{
+      await p.waitForFunction(()=>{const r=document.querySelector('.alhud-compact-personal').getBoundingClientRect();return Math.abs(r.top-48)<=1&&Math.abs(r.height-360)<=1;});
+      await assertVisibleComposer();
+    }finally{await p.evaluate(()=>{const v=window.visualViewport;delete v.height;delete v.offsetTop;v.dispatchEvent(new Event('resize'));v.dispatchEvent(new Event('scroll'));});}
+  }
   await personalComposer.getByRole('button',{name:'Retirer fixture-private-low.png'}).click();await p.setViewportSize(viewport);await privateQuestion.fill('Texte utilisateur connecté synthétique');for(const mode of ['sync-denied','async-denied']){await p.evaluate(v=>{window.__speechMode=v},mode);await privateMic.click();await p.getByText('Vous pouvez écrire et envoyer votre message.',{exact:false}).waitFor();assert(await privateSend.isEnabled());assert.equal(await privateQuestion.inputValue(),'Texte utilisateur connecté synthétique');}await privateSend.click();await p.locator('[data-role=moteur]').getByText('Réponse privée synthétique',{exact:true}).last().waitFor();const ar=await p.locator('[data-role=moi]').boundingBox(),al=await p.locator('[data-role=moteur]').boundingBox();assert(ar&&al&&ar.x>al.x,'authenticated user right and assistant left');assert(!ai.calls.some(c=>/transcri.*vocal|voixTempsReel|realtime/i.test(c)));if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-private-bubbles.png`});await ai.context.close();
   const paid=await fixture('intelligence');await open(paid.page,'/intelligence');const paidPanel=paid.page.getByTestId('assistant-native-conversation');await paidPanel.getByRole('button',{name:'Ouvrir le menu'}).click();await paidPanel.getByRole('link',{name:'Travail professionnel',exact:true}).click();const paidGate=paidPanel.getByTestId('public-pro-access');const paidLogin=paidGate.getByRole('link',{name:'Se connecter',exact:true});assert.equal(await paidLogin.getAttribute('href'),'/connexion?next=%2Fintelligences%3Fdomaine%3Dprofessionnel');await paidLogin.click();await login(paid.page,'/intelligences?domaine=professionnel');await paidGate.getByText('Un abonnement AL-HUDHUD·M professionnel actif est requis.',{exact:false}).waitFor();assert.equal(await paidPanel.getByRole('button',{name:'Travail & activité professionnelle',exact:true}).getAttribute('aria-pressed'),'true');assert(await paidPanel.getByRole('button',{name:'Envoyer',exact:true}).isDisabled());assert(paid.calls.includes('intelligences.accesPublicPro'));assert.equal(paid.messages.length,0);assert(!paid.calls.includes('intelligences.conversations'));paid.setGranted(true);await paidGate.getByRole('button',{name:'Vérifier mon accès',exact:true}).click();await paidPanel.getByRole('textbox',{name:'Votre question'}).fill('Question professionnelle synthétique');await paid.page.evaluate(()=>{window.__speechMode='async-denied'});await paidPanel.getByRole('button',{name:'Dicter la question'}).click();await paidPanel.getByText('Vous pouvez écrire et envoyer votre question.',{exact:false}).waitFor();assert(await paidPanel.getByRole('button',{name:'Envoyer',exact:true}).isEnabled());assert.equal(await paidPanel.getByRole('textbox',{name:'Votre question'}).inputValue(),'Question professionnelle synthétique');await paidPanel.getByRole('button',{name:'Envoyer',exact:true}).click();await paidPanel.getByText('Réponse synthétique de contrôle UI',{exact:true}).waitFor();assert.equal(paid.messages[0].domaine,'professionnel');assert.equal(paid.messages[0].portee??'plateforme','plateforme');const pubUser=await paidPanel.locator('article[data-role=moi]').boundingBox(),pubAssistant=await paidPanel.locator('article[data-role=moteur]').boundingBox();assert(pubUser&&pubAssistant&&pubUser.x>pubAssistant.x,'paid public user right and assistant left');assert.equal(await paidPanel.getByTestId('native-guest-tools').getByRole('button').count(),3);if(process.env.QA_CAPTURE_DIR)await paid.page.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-paid-bubbles.png`});await paid.context.close();
   console.log(name,'PASS native guest tools, no private access, synchronous/asynchronous microphone denial, stale callbacks, text send, role-limited paid/ordinary conversation');

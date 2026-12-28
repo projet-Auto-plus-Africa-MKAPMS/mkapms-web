@@ -8,7 +8,7 @@ import {useScopedRead} from "../../lib/useScopedRead";
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
@@ -210,6 +210,37 @@ function IntelligenceWorkspace() {
   // module affiché que son compte ne peut pas réellement atteindre.
   const estDirection = niveau === "pdg";
   const credentialValid=!!user&&!!token&&token===getToken()&&!isSessionLoading;
+  const nativePersonal=credentialValid&&!estDirection&&isDedicatedVariant("intelligence");
+  const shellRef=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const shell=shellRef.current;
+    if(!nativePersonal||!shell)return;
+    const viewport=window.visualViewport;
+    const mesurer=()=>{
+      // A WebView keyboard can reduce the visual viewport without changing
+      // 100dvh. Anchor the personal workspace to the actual visible rectangle.
+      const hauteur=viewport?.height??window.innerHeight;
+      shell.style.setProperty("--alhud-visible-height",`${hauteur}px`);
+      shell.style.setProperty("--alhud-visible-width",`${viewport?.width??window.innerWidth}px`);
+      shell.style.setProperty("--alhud-visible-top",`${viewport?.offsetTop??0}px`);
+      shell.style.setProperty("--alhud-visible-left",`${viewport?.offsetLeft??0}px`);
+      shell.toggleAttribute("data-native-short",hauteur<=420);
+      shell.toggleAttribute("data-native-very-short",hauteur<=280);
+    };
+    mesurer();
+    window.addEventListener("resize",mesurer);
+    viewport?.addEventListener("resize",mesurer);
+    viewport?.addEventListener("scroll",mesurer);
+    return()=>{
+      window.removeEventListener("resize",mesurer);
+      viewport?.removeEventListener("resize",mesurer);
+      viewport?.removeEventListener("scroll",mesurer);
+      for(const nom of ["height","width","top","left"])shell.style.removeProperty(`--alhud-visible-${nom}`);
+      shell.removeAttribute("data-native-short");
+      shell.removeAttribute("data-native-very-short");
+    };
+  },[nativePersonal]);
+
   const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:credentialValid&&!estDirection,staleTime:0,gcTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
   const travailAutorise=credentialValid&&(estDirection||(!accesTravail.isError&&accesTravail.isFetchedAfterMount&&accesTravail.data?.disponible===true));
   const modeTravail=workMode&&travailAutorise;
@@ -341,7 +372,7 @@ function IntelligenceWorkspace() {
   </div>;
   const nav = renderNav(false);
 
-  return <div className={`alhud-approved-shell${!estDirection&&isDedicatedVariant("intelligence")?" alhud-compact-shell alhud-compact-personal":""}`}>
+  return <div ref={shellRef} data-native-chat={nativePersonal&&moduleVisible==="conversation"?true:undefined} className={`alhud-approved-shell${nativePersonal?" alhud-compact-shell alhud-compact-personal":""}`}>
     <header className="alhud-approved-header">
       <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
       {travailAutorise ? (
