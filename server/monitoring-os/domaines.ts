@@ -16,6 +16,7 @@
  *    surveillance sert à quelque chose.
  */
 import { desc, gte, inArray, sql } from "drizzle-orm";
+import { configuredNativeApplications } from "../../shared/native-app-monitoring.js";
 import { db } from "../db.js";
 import { supportTickets } from "../schema.js";
 import { smartAlerts } from "../smart-engine/schema.js";
@@ -252,8 +253,8 @@ export async function surveiller(): Promise<{
   domaines.push(
     inconnu(
       "applications",
-      "Applications (grand public, PRO, COMMAND)",
-      "Non mesuré : les trois applications Android n'envoient encore aucune remontée d'exécution. Tant qu'elles ne rapportent rien, leur état ne peut pas être affirmé.",
+      `Applications Android (${configuredNativeApplications().length} variantes déclarées)`,
+      "Non mesuré : aucune remontée native d’exécution ni statistique officielle Google Play connectée. Le registre de construction ne prouve ni installation, ni version publiée, ni stabilité.",
       "aucune télémétrie applicative",
     ),
   );

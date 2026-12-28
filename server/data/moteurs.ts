@@ -18648,8 +18648,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 45,
-        "mots": 209
+        "textes": 46,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18914,8 +18914,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 226,
-    "mots": 1153,
+    "textes": 227,
+    "mots": 1155,
     "battement": "sonde",
     "manques": [
       {

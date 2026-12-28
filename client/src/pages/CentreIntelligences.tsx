@@ -1,4 +1,5 @@
 import { AdvisoryMonitoringPanel } from "../components/AdvisoryMonitoringPanel";
+import { NativeAppsMonitoringPanel } from "../components/NativeAppsMonitoringPanel";
 import {selectedInterfaceLanguage} from "../lib/interfaceLanguage";
 import RegionalLocaleButton from "../components/RegionalLocaleButton";
 import { WorkspaceRail, WorkspaceMenuButton, AssistantBrand } from "./intelligence/WorkspaceRail";
@@ -2466,6 +2467,7 @@ export default function CentreIntelligences() {
       {onglet === "surveillance" ? (
         <section className="mt-3 space-y-3">
           <AdvisoryMonitoringPanel/>
+        <NativeAppsMonitoringPanel/>
           <div className="rounded-2xl border border-black/5 bg-white p-4">
             <h2 className="flex items-center gap-2 text-sm font-black uppercase tracking-wide text-black/50">
               <Gauge className="h-4 w-4" /> Quatorze domaines surveillés — état le plus bas :{" "}

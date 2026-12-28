@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Settings, BriefcaseBusiness, Handshake, Truck, Banknote, ClipboardCheck, FileText, Home, LayoutDashboard, LifeBuoy, Menu, Search, ShieldCheck, Sparkles, Target, UserRound, Wallet, X } from "lucide-react";
 import { getToken, useAuth } from "../lib/auth";
+import { nativeProAccountPath } from "../lib/appVariant";
+import NativeAppLogout from "./NativeAppLogout";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import { NativeNotificationsLink } from "./NativeNotificationsLink";
@@ -18,7 +20,8 @@ const HELP="/aide";
 const ACCOUNT_SUPPORT_PATHS=new Set(["/compte","/parametres","/notifications","/utilisateurs","/utilisateurs/securite-utilisateur","/utilisateurs/suppression-compte","/suppression-compte","/aide","/confidentialite","/documents"]);
 function accountSupportPath(path:string){return ACCOUNT_SUPPORT_PATHS.has(path)||path.startsWith("/notifications/");}
 export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
-export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
+const COMMAND_WORK_PATHS=new Set(["/vo","/dossier-client","/journal-activite","/compta-dirigeant","/atelier-pro","/catalogue-technique","/suivi-vehicule"]);
+export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
 export const isProPortalPath=(path:string)=>accountSupportPath(path)||["/b2b","/espace-pro","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/espace-transporteur","/comptables","/aide","/partenaires","/partenaires/inscription-partenaire","/investissement","/investissement/devenir-investisseur","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/abonnements","/confidentialite","/documents","/compte","/messagerie","/garage-plus","/comptabilite","/finance","/import-africa","/vente/reservations","/vente/stock","/depot-annonce","/acheter/estimation","/espace-fournisseur"].includes(path);
 export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||["/ia/abonnements","/utilisateurs/portefeuille-ia"].includes(path);
 
@@ -87,7 +90,8 @@ export function NativeProPortal({children}:{children:ReactNode}){
  const signed=!!user&&!!token&&!isSessionLoading&&token===getToken();
  const loc=useLocation(),[open,setOpen]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null),toggle=useRef<HTMLButtonElement>(null);
- const home="/b2b",metiers="/b2b?vue=metiers",account=signed?"/espace-pro":"/connexion?next=%2Fespace-pro";
+ const home="/b2b",metiers="/b2b?vue=metiers",account=signed?nativeProAccountPath(user?.role):"/connexion?next=%2Fespace-pro";
+ const externalAccount=signed&&(user?.role==="supplier"||user?.role==="carrier");
  const links=[
   {label:"Accueil",to:home,icon:Home},
   {label:"Métiers",to:metiers,icon:Search},
@@ -102,10 +106,10 @@ export function NativeProPortal({children}:{children:ReactNode}){
   {label:"Espace investisseurs",to:HOME,icon:Target},
   {label:"Présenter mon entreprise",to:"/partenaires/inscription-partenaire",icon:ClipboardCheck},
   {label:"Abonnements professionnels",to:"/abonnements?categorie=pro_vente",icon:Wallet},
-  {label:"Mon espace professionnel",to:account,icon:LayoutDashboard},
+  {label:user?.role==="supplier"&&signed?"Mon espace fournisseur":user?.role==="carrier"&&signed?"Mon espace transporteur":"Mon espace professionnel",to:account,icon:LayoutDashboard},
   {label:"Confidentialité",to:"/confidentialite",icon:ShieldCheck},
  ];
- const active=(item:string)=>item===home?loc.pathname===home&&!new URLSearchParams(loc.search).has("metier")&&new URLSearchParams(loc.search).get("vue")!=="metiers":item===metiers?loc.pathname===home&&new URLSearchParams(loc.search).get("vue")==="metiers":item===HELP?loc.pathname==="/aide":item.includes("metier=partenaires")?loc.pathname===home&&new URLSearchParams(loc.search).get("metier")==="partenaires":loc.pathname==="/espace-pro"||loc.pathname==="/compte";
+ const active=(item:string)=>item===home?loc.pathname===home&&!new URLSearchParams(loc.search).has("metier")&&new URLSearchParams(loc.search).get("vue")!=="metiers":item===metiers?loc.pathname===home&&new URLSearchParams(loc.search).get("vue")==="metiers":item===HELP?loc.pathname==="/aide":item.includes("metier=partenaires")?loc.pathname===home&&new URLSearchParams(loc.search).get("metier")==="partenaires":loc.pathname===account||loc.pathname==="/compte";
  const go=(to:string)=>{setOpen(false);if(to===home&&loc.pathname===home)window.scrollTo(0,0);if(to===metiers&&loc.pathname===home)window.scrollTo(0,0);};
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
@@ -117,7 +121,7 @@ export function NativeProPortal({children}:{children:ReactNode}){
     <div className="mka-native-investor-menu-heading"><span><strong>Menu professionnel</strong><small>Votre activité et les services B2B</small></span><button type="button" className="mka-native-menu-toggle" aria-label="Fermer le menu professionnel" onClick={close}><X size={23}/></button></div>
     <nav aria-label="Navigation professionnelle">{links.slice(0,4).map(({label,to,icon:Icon})=><Link key={to} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>
     <h2>Parcours et services</h2>
-    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav></>}
+    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav>{externalAccount&&<nav aria-label="Accès du compte partenaire"><Link to="/messagerie" onClick={()=>setOpen(false)}>Messages</Link><NativeAppLogout variant="pro" className="text-slate-800"/></nav>}</>}
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { getToken, useAuth } from "../lib/auth";
-import { isDedicatedVariant } from "../lib/appVariant";
+import { isDedicatedVariant, nativeProAccountPath } from "../lib/appVariant";
 import FileUpload from "../components/FileUpload";
 import DocumentFileActions from "../components/DocumentFileActions";
 import { latestDocumentsByType } from "@shared/document-files";
@@ -325,7 +325,10 @@ function StatusBadge({ status }: { status: string }) {
 export default function EspacePro() {
   const { user, token, isSessionLoading } = useAuth();
   const navigate = useNavigate();
-  const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user });
+  const nativePro=isDedicatedVariant("pro");
+  const verified=!!user&&!!token&&!isSessionLoading&&token===getToken();
+  const accountPath=nativePro?nativeProAccountPath(user?.role):"/espace-pro";
+  const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user&&(!nativePro||(verified&&accountPath==="/espace-pro")) });
   const createProfile = trpc.pro.createProfile.useMutation({ onSuccess: () => profile.refetch() });
   const [params] = useSearchParams();
   const [tab, setTab] = useState<"dashboard" | "documents">(params.get("tab") === "documents" ? "documents" : "dashboard");
@@ -333,6 +336,7 @@ export default function EspacePro() {
   if (isDedicatedVariant("pro")) {
     if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
     if (!user && !token && !params.has("tab")) return <Navigate to="/b2b" replace />;
+    if(verified&&accountPath!=="/espace-pro")return <Navigate to={accountPath} replace/>;
   }
   if (!user) {
     return (
