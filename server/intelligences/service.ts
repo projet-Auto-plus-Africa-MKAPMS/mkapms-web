@@ -424,6 +424,8 @@ async function domaineOuvert(code: string): Promise<{ spec: DomaineSpec; actif: 
 
 export interface DemandeInput {
   question: string;
+  /** Titre déjà fourni par un dossier personnel, sans appel de nommage supplémentaire. Interne uniquement. */
+  titreFixe?: string;
   cote: Cote;
   domaine?: string | null;
   portee?: PorteeAssistantPublic;
@@ -584,7 +586,7 @@ async function session(input: DemandeInput): Promise<number> {
     .insert(inSessions)
     .values({
       cote: input.cote,
-      titre: titreProvisoire(input.question),
+      titre: input.titreFixe?.trim().slice(0,180) || titreProvisoire(input.question),
       userId: input.userId ?? null,
       visiteur: input.visiteur ?? null,
       countryCode: input.countryCode ?? null,
@@ -1038,7 +1040,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     // Nom de la conversation d'après son sujet (liste « Récents ») : lancé sans
     // attendre pour ne jamais retarder la réponse ; sans effet si le moteur est
     // indisponible (le titre provisoire reste).
-    if (r.ok) void nommerSiPremierEchange(sessionId, input.question, r.texte);
+    if (r.ok && !input.titreFixe) void nommerSiPremierEchange(sessionId, input.question, r.texte);
     // Mémoire des travaux : décisions, consignes et tâches réalisées avec le PDG enrichissent la mémoire
     // d'entreprise, sans geste de sa part (fonction « memoire_travail », allumée par défaut, éteignable).
     // Seuls les échanges du PDG l'alimentent : jamais ceux d'un client ou d'un employé.

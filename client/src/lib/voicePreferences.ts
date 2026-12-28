@@ -154,10 +154,18 @@ export function noiseReductionFor(preferences: VoicePreferences): Exclude<VoiceN
   return /android|iphone|ipod|mobile/i.test(userAgent) ? "near_field" : "far_field";
 }
 
-export function readDictationHistory(): DictationHistoryEntry[] {
-  if (!storageAvailable()) return [];
+/** Shared-device legacy history had no owner. Never assign those transcripts to
+ * a newly authenticated account. New histories are keyed only by valid owner ID. */
+function dictationHistoryKey(ownerId:number|null|undefined):string|null {
+  return typeof ownerId==="number"&&Number.isSafeInteger(ownerId)&&ownerId>0 ?
+    `${DICTATION_HISTORY_KEY}:owner:${ownerId}` : null;
+}
+
+export function readDictationHistory(ownerId:number|null|undefined): DictationHistoryEntry[] {
+  const key=dictationHistoryKey(ownerId);
+  if (!storageAvailable()||!key) return [];
   try {
-    const parsed = JSON.parse(localStorage.getItem(DICTATION_HISTORY_KEY) ?? "[]");
+    const parsed = JSON.parse(localStorage.getItem(key) ?? "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((entry): entry is DictationHistoryEntry =>
       entry && typeof entry.id === "string" && typeof entry.text === "string" &&
@@ -168,10 +176,11 @@ export function readDictationHistory(): DictationHistoryEntry[] {
   }
 }
 
-export function addDictationHistory(text: string, source: DictationHistoryEntry["source"]): void {
+export function addDictationHistory(text: string, source: DictationHistoryEntry["source"], ownerId:number|null|undefined): void {
+  const key=dictationHistoryKey(ownerId);
   const cleaned = text.trim();
-  if (!cleaned || !storageAvailable()) return;
-  const current = readDictationHistory();
+  if (!cleaned || !storageAvailable()||!key) return;
+  const current = readDictationHistory(ownerId);
   const latest = current[0];
   if (latest?.text === cleaned && latest.source === source) return;
   const entry: DictationHistoryEntry = {
@@ -183,17 +192,18 @@ export function addDictationHistory(text: string, source: DictationHistoryEntry[
   try {
     const extendsLatest = latest?.source === source && cleaned.startsWith(latest.text) &&
       Date.now() - new Date(latest.createdAt).getTime() < 120_000;
-    localStorage.setItem(DICTATION_HISTORY_KEY, JSON.stringify([entry, ...(extendsLatest ? current.slice(1) : current)].slice(0, 30)));
+    localStorage.setItem(key, JSON.stringify([entry, ...(extendsLatest ? current.slice(1) : current)].slice(0, 30)));
     window.dispatchEvent(new Event(DICTATION_HISTORY_EVENT));
   } catch {
     // L'historique privé local n'est pas indispensable au fonctionnement du micro.
   }
 }
 
-export function clearDictationHistory(): void {
-  if (!storageAvailable()) return;
+export function clearDictationHistory(ownerId:number|null|undefined): void {
+  const key=dictationHistoryKey(ownerId);
+  if (!storageAvailable()||!key) return;
   try {
-    localStorage.removeItem(DICTATION_HISTORY_KEY);
+    localStorage.removeItem(key);
     window.dispatchEvent(new Event(DICTATION_HISTORY_EVENT));
   } catch {
     // Stockage local indisponible.

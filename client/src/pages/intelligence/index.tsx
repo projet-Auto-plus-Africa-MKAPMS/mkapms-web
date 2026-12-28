@@ -8,7 +8,7 @@ import {useScopedRead} from "../../lib/useScopedRead";
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
@@ -35,6 +35,10 @@ import { CodeDeveloppement } from "./modules/CodeDeveloppement";
 import { Automatisations } from "./modules/Automatisations";
 import { IntegrationsApi } from "./modules/IntegrationsApi";
 import { Parametres } from "./modules/Parametres";
+import { PersonalSettings, PersonalPlugins } from "./modules/PersonalSettings";
+import { PersonalExplorer } from "./modules/PersonalExplorer";
+import { PersonalReminders } from "./modules/PersonalReminders";
+import "./personal-tools.css";
 import { Permissions } from "./modules/Permissions";
 import { UsageCouts } from "./modules/UsageCouts";
 import { Historique } from "./modules/Historique";
@@ -44,9 +48,9 @@ import "./workspace.css";
 type CleModule =
   | "accueil" | "conversation" | "developpeur" | "voix" | "images" | "documents" | "recherche"
   | "memoire" | "projets" | "agents" | "outils" | "code" | "automatisations"
-  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre";
+  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre" | "explorer" | "plugins" | "personnaliser" | "compte-ia" | "rappels-personnels";
 
-const MODULES: { cle: Exclude<CleModule,"accueil">; label: string; icone: typeof MessageCircle; Composant: () => JSX.Element }[] = [
+const MODULES: { cle: Exclude<CleModule,"accueil">; label: string; icone: typeof MessageCircle; Composant: () => JSX.Element | null }[] = [
   { cle: "conversation", label: "Conversation", icone: MessageCircle, Composant: Conversation },
   { cle: "voix", label: "Voix & temps réel", icone: Mic, Composant: VoixTempsReel },
   { cle: "images", label: "Images", icone: ImageIcon, Composant: Images },
@@ -178,8 +182,8 @@ function IntelligenceWorkspace() {
   const { user,token,isSessionLoading } = useAuth();
   const location=useLocation(),navigate=useNavigate();
   const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
-  const [module, setModule] = useState<CleModule>(()=>new URLSearchParams(location.search).get("connecteurs")==="1"?"parametres":"conversation");
-  useEffect(()=>{if(new URLSearchParams(location.search).get("connecteurs")==="1"){setModule("parametres");setWorkMode(false)}},[location.search]);
+  const [module, setModule] = useState<CleModule>(()=>{const params=new URLSearchParams(location.search);return params.get("connecteurs")==="1"?(user?.role==="super_admin"?"parametres":"plugins"):params.get("rappels")==="1"&&user?.role!=="super_admin"?"rappels-personnels":"conversation";});
+  useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("connecteurs")==="1"){setModule(user?.role==="super_admin"?"parametres":"plugins");setWorkMode(false)}else if(params.get("rappels")==="1"&&user?.role!=="super_admin"){setModule("rappels-personnels");setWorkMode(false)}},[location.search,user?.role]);
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -206,6 +210,37 @@ function IntelligenceWorkspace() {
   // module affiché que son compte ne peut pas réellement atteindre.
   const estDirection = niveau === "pdg";
   const credentialValid=!!user&&!!token&&token===getToken()&&!isSessionLoading;
+  const nativePersonal=credentialValid&&!estDirection&&isDedicatedVariant("intelligence");
+  const shellRef=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const shell=shellRef.current;
+    if(!nativePersonal||!shell)return;
+    const viewport=window.visualViewport;
+    const mesurer=()=>{
+      // A WebView keyboard can reduce the visual viewport without changing
+      // 100dvh. Anchor the personal workspace to the actual visible rectangle.
+      const hauteur=viewport?.height??window.innerHeight;
+      shell.style.setProperty("--alhud-visible-height",`${hauteur}px`);
+      shell.style.setProperty("--alhud-visible-width",`${viewport?.width??window.innerWidth}px`);
+      shell.style.setProperty("--alhud-visible-top",`${viewport?.offsetTop??0}px`);
+      shell.style.setProperty("--alhud-visible-left",`${viewport?.offsetLeft??0}px`);
+      shell.toggleAttribute("data-native-short",hauteur<=420);
+      shell.toggleAttribute("data-native-very-short",hauteur<=280);
+    };
+    mesurer();
+    window.addEventListener("resize",mesurer);
+    viewport?.addEventListener("resize",mesurer);
+    viewport?.addEventListener("scroll",mesurer);
+    return()=>{
+      window.removeEventListener("resize",mesurer);
+      viewport?.removeEventListener("resize",mesurer);
+      viewport?.removeEventListener("scroll",mesurer);
+      for(const nom of ["height","width","top","left"])shell.style.removeProperty(`--alhud-visible-${nom}`);
+      shell.removeAttribute("data-native-short");
+      shell.removeAttribute("data-native-very-short");
+    };
+  },[nativePersonal]);
+
   const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:credentialValid&&!estDirection,staleTime:0,gcTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
   const travailAutorise=credentialValid&&(estDirection||(!accesTravail.isError&&accesTravail.isFetchedAfterMount&&accesTravail.data?.disponible===true));
   const modeTravail=workMode&&travailAutorise;
@@ -230,7 +265,7 @@ function IntelligenceWorkspace() {
   }
 
   const normalise = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
+  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire","explorer","plugins","projets","personnaliser","compte-ia","rappels-personnels"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
   const moduleVisible=moduleAutorise(module)?module:"conversation";
   const actifDef = MODULES.find((m) => m.cle === moduleVisible);
   const Actif = actifDef?.Composant ?? Conversation;
@@ -248,9 +283,9 @@ function IntelligenceWorkspace() {
     ["Plugins", Plug, "integrations"], ["Planifié", Clock3, "automatisations"],
     ["À distance", Laptop, "developpeur"], ["Explorer", Grid2X2, "recherche"],
   ] as const : [
-    ["Bibliothèque", Library, "documents"], ["Explorer", Grid2X2, "recherche"],
-    ["Mémoire", BrainIcon, "memoire"],
-    ...(travailAutorise ? [["Code & développement", Code2, "developpeur"] as const, ["Connecteurs personnels", Plug, "parametres"] as const] : []),
+    ["Bibliothèque", Library, "documents"], ["Explorer", Grid2X2, "explorer"],
+    ["Projets", FolderKanban, "projets"], ["Mémoire", BrainIcon, "memoire"],
+    ...(travailAutorise ? [["Code & développement", Code2, "developpeur"] as const, ["Connecteurs personnels", Plug, "plugins"] as const] : []),
   ] as const;
   const workItems = estDirection ? [
     ["Accueil", Home, "accueil"], ["Suivi du chantier", BarChart3, "developpeur"],
@@ -274,7 +309,7 @@ function IntelligenceWorkspace() {
 
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
     <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<img src="/brand/logo-closed.png" alt="" className="alhud-compact-brand-logo"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
-    <button type="button" className="alhud-menu-account" onClick={()=>{choose("parametres");}}>
+    <button type="button" className="alhud-menu-account" onClick={()=>{choose(estDirection?"parametres":"compte-ia");}}>
       <UserRound/><span><strong>{user.name || "Mon compte"}</strong><small>{LABEL_NIVEAU[niveau]}</small></span><ChevronRight/>
     </button>
     <label className="alhud-search"><input type="search" value={moduleSearch} onChange={e=>setModuleSearch(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher"/></label>
@@ -337,7 +372,7 @@ function IntelligenceWorkspace() {
   </div>;
   const nav = renderNav(false);
 
-  return <div className={`alhud-approved-shell${!estDirection&&isDedicatedVariant("intelligence")?" alhud-compact-shell alhud-compact-personal":""}`}>
+  return <div ref={shellRef} data-native-chat={nativePersonal&&moduleVisible==="conversation"?true:undefined} className={`alhud-approved-shell${nativePersonal?" alhud-compact-shell alhud-compact-personal":""}`}>
     <header className="alhud-approved-header">
       <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
       {travailAutorise ? (
@@ -371,8 +406,12 @@ function IntelligenceWorkspace() {
           brouillonMetier={brouillonMetier?.ownerId===user?.id&&token===getToken()?brouillonMetier:null}
           onBrouillonMetierLu={()=>setBrouillonMetier(null)}
         >{moduleVisible === "parametres"
-          ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={estDirection} />
-           : moduleVisible === "memoire" && !estDirection ? <MemoireUtilisateur />
+          ? (estDirection ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={true} /> : <PersonalSettings onChooseModule={(key)=>choose(key as CleModule)} travailAutorise={travailAutorise} />)
+          : (moduleVisible === "personnaliser" || moduleVisible === "compte-ia") && !estDirection ? <PersonalSettings key={moduleVisible} initialSection={moduleVisible==="personnaliser"?"personal":"account"} onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
+          : moduleVisible === "explorer" && !estDirection ? <PersonalExplorer onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
+          : moduleVisible === "plugins" && !estDirection ? <PersonalPlugins />
+          : moduleVisible === "rappels-personnels" && !estDirection ? <PersonalReminders />
+          : moduleVisible === "memoire" && !estDirection ? <MemoireUtilisateur />
           : moduleVisible !== "conversation" && moduleVisible !== "accueil" && moduleVisible !== "developpeur"
             ? <Actif />
             : null}</Conversation>

@@ -33,7 +33,7 @@ import {selectedInterfaceLanguage} from "../../../lib/interfaceLanguage";
  *    dans ce même fil de conversation.
  */
 import type { BrouillonMetier } from "../../../lib/iaMetiersDraft";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import "../workspace.css";
 import {
@@ -261,6 +261,15 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const suitLeFil = useRef(true);
   const [retourAuBas, setRetourAuBas] = useState(false);
   const zoneSaisie = useRef<HTMLTextAreaElement>(null);
+  function garderFocusPieceJointe(event: ReactPointerEvent<HTMLButtonElement>) {
+    // On the native personal composer, focusing the button can blur the
+    // textarea and move the short-viewport layout between press and release.
+    // Mouse/pen focus happens on press; touch focus happens after release.
+    // Cancelling touch pointerdown suppresses WebKit’s compatibility click.
+    // Keep the native button click (including touch and keyboard) as the
+    // single activation path, and do not activate cancelled gestures.
+    if(nativeNonDirection&&event.pointerType!=="touch"&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
+  }
   const drawer = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
@@ -650,7 +659,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         onUserTranscript: (texte) => {
           setTranscriptionVocale(texte);
           questionsVocales.current.push(texte);
-          addDictationHistory(texte, "conversation");
+          if (credentialCurrent()) addDictationHistory(texte, "conversation", user?.id);
           setFil((f) => [...f, { id: idBulle(), role: "moi", texte, ok: true, motif: "", outils: [] }]);
         },
         onAssistantPartial: setTranscriptionVocale,
@@ -826,7 +835,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           partielCourant = "";
           ecrire();
           setEtatDictee("ecoute");
-          addDictationHistory(texte, "dictation");
+          if (credentialCurrent()) addDictationHistory(texte, "dictation", user?.id);
         },
         onError: (message) => setNotice(message),
         onClosed: (info) => {
@@ -981,7 +990,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       questionRef.current = prochain;
       setQuestion(prochain);
       drafts.current.set(String(sessionIdRef.current ?? "new"), prochain);
-      addDictationHistory(texte, "dictation");
+      if (credentialCurrent()) addDictationHistory(texte, "dictation", user?.id);
       // Trop long pour un seul message : rien ne part sans que la personne voie que la fin manque.
       if (complet.length > prochain.length) { setNotice("Message trop long : la zone s’arrête à 8 000 caractères, la fin de la dictée n’y est pas. Envoyez cette partie, puis dictez la suite."); return; }
       setNotice(information);
@@ -1535,7 +1544,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </span>)}
             </div> : null}
             {!ecoute && !transcriptionEnCours && <div className={nativeNonDirection?"alhud-compact-plus":""}>
-              <button type="button" className="alhud-composer-action" onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
+              <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />

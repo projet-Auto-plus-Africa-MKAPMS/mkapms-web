@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import {and,eq} from "drizzle-orm";
+import {existsSync} from "node:fs";
+import {CAPACITE_DOSSIERS_PERSONNELS} from "@shared/projets-personnels";
+import {ouvrir as ouvrirChantier,mesProjets as mesChantiers} from "../chantier/projets.js";
 import express from "express";
 import {once} from "node:events";
 import {signToken} from "../../auth.js";
@@ -32,6 +35,10 @@ async function main(){
  assert.equal((await direction.accesTravail({sessionUserId:pdg.id})).disponible,true);
  const deny=()=>assert.rejects(dev.demander({question:"Préparer du code",mode:"travail"}),{code:"FORBIDDEN"});
  await deny();
+ const nouveau={sessionUserId:a.id,nom:"Bâtiment fixture",description:"Préparer le dossier du bâtiment",type:"construction" as const};
+ await assert.rejects(guest.projetsPersonnels({sessionUserId:a.id}),{code:"UNAUTHORIZED"});
+ await assert.rejects(dev.projetPersonnelCreer(nouveau),{code:"FORBIDDEN"});
+ await assert.rejects(other.projetsPersonnels({sessionUserId:a.id}),{code:"FORBIDDEN"});
  const plan="ia_dev_solo_mensuel";
  await db.insert(paymentProducts).values({code:plan,name:"Dev Solo fixture",univers:"ia",paymentCase:"ia_abonnement",price:"39",metadata:{kind:"abonnement",audience:"developpeur"}}).onConflictDoNothing();
  await db.insert(subscriptions).values({userId:a.id,planCode:plan,category:"ia_abonnement",status:"active",currentPeriodEnd:new Date(Date.now()+3600000),amount:"39"});
@@ -41,6 +48,24 @@ async function main(){
  await deny();
  await db.insert(iaCreditWallets).values({userId:a.id,balanceUnites:"300"});
  assert.equal((await dev.accesTravail({sessionUserId:a.id})).disponible,true);
+ const dossier=await dev.projetPersonnelCreer(nouveau);
+ assert.equal(dossier.type,"construction");
+ assert.match(dossier.plan,/professionnels qualifiés/);
+ assert(!JSON.stringify(dossier).includes("workspacePath"));
+ const [rawDossier]=await db.select().from(inProjets).where(eq(inProjets.id,dossier.id));
+ assert.match(rawDossier.workspacePath,/^dossier-personnel:/);
+ assert(!existsSync(rawDossier.workspacePath),"Le dossier personnel ne crée pas de workspace");
+ assert.equal(await ouvrirChantier(dossier.id,a.id),null,"Même le propriétaire ne peut pas lancer ce dossier comme chantier exécutable");
+ assert(!(await mesChantiers(a.id)).some(p=>p.id===dossier.id));
+ assert.deepEqual((await dev.projetsPersonnels({sessionUserId:a.id})).map(x=>x.id),[dossier.id]);
+ assert.deepEqual(await other.projetsPersonnels({sessionUserId:b.id}),[]);
+ await assert.rejects(other.projetPersonnelLire({sessionUserId:b.id,id:dossier.id}),{code:"NOT_FOUND"});
+ await assert.rejects(other.projetPersonnelPlan({sessionUserId:b.id,id:dossier.id,plan:"Autre compte"}),{code:"NOT_FOUND"});
+ await assert.rejects(other.projetPersonnelPreparer({sessionUserId:b.id,id:dossier.id}),{code:"NOT_FOUND"});
+ await dev.projetPersonnelPlan({sessionUserId:a.id,id:dossier.id,plan:"Préparer le cahier des charges et les documents"});
+ const relu=await dev.projetPersonnelLire({sessionUserId:a.id,id:dossier.id});
+ assert.match(relu.plan,/cahier des charges/);
+ await assert.rejects(dev.chantierProjet({projetId:dossier.id}),{code:"FORBIDDEN"});
  const higher="ia_dev_studio_mensuel";
  await db.insert(paymentProducts).values({code:higher,name:"Dev Studio fixture",univers:"ia",paymentCase:"ia_abonnement",price:"129",metadata:{kind:"abonnement",audience:"developpeur"}}).onConflictDoNothing();
  await db.insert(subscriptions).values({userId:a.id,planCode:higher,category:"ia_abonnement",status:"active",currentPeriodEnd:new Date(Date.now()+3600000),amount:"129"});
@@ -117,6 +142,7 @@ async function main(){
      else if(prompt.includes("TRAVAIL personnel")){assert(!body.tools?.length,"Aucun outil de Direction pour le développeur personnel");assert.equal(body.max_completion_tokens,4000,"budget initial personnel limité");}
      else {assert(prompt.includes("système intelligent privé de la plateforme"));assert.equal(body.max_completion_tokens,16_000,"budget initial Travail réservé PDG");}
      assert(!prompt.includes("OTHER_PRIVATE_FIXTURE"));if(!prompt.includes("système intelligent privé de la plateforme"))assert(!prompt.includes("DIRECTION_OWN_FIXTURE"));
+     if(prompt.includes("Bâtiment fixture")){assert(prompt.includes("professionnels qualifiés"));assert(prompt.includes("cahier des charges"));}
      return Response.json({choices:[{message:{content:"Revue et plan de tests synthétiques"},finish_reason:"stop"}],usage:{prompt_tokens:5,completion_tokens:3}});
    }
    throw new Error("Un appel externe imprévu est bloqué dans cette fixture.");
@@ -128,6 +154,11 @@ async function main(){
    for(let i=0;i<30;i++){const [w]=await db.select().from(iaCreditWallets).where(eq(iaCreditWallets.userId,a.id));if(Number(w.balanceUnites)<300)break;await new Promise(r=>setTimeout(r,50));}
    assert(Number((await db.select().from(iaCreditWallets).where(eq(iaCreditWallets.userId,a.id)))[0].balanceUnites)<300,"Le portefeuille existant débite la réponse simulée.");
    const pdgWork=await direction.demander({question:"Préparer un plan de test fictif",mode:"travail",sessionId:ownDirection.id});assert.equal(pdgWork.ok,true);assert.equal(modelRequests,2,"le Travail PDG est exécuté une seule fois dans la fixture");
+   const preparation=await dev.projetPersonnelPreparer({sessionUserId:a.id,id:dossier.id});
+   assert.equal(preparation.ok,true);assert.match(preparation.reponse,/synthétiques/);assert.equal(modelRequests,3);
+   assert((await dev.fil({sessionId:preparation.sessionId})).some(m=>m.contenu.includes("Bâtiment fixture")));
+   const [sessionProjet]=await db.select().from(inSessions).where(eq(inSessions.id,preparation.sessionId));
+   assert.equal(sessionProjet.titre,"Projet : Bâtiment fixture","Titre déterministe, aucun appel de nommage supplémentaire.");
    // Public generalist must never read shadow configuration or forward to a forced candidate, even with live-like flags in this disposable DB.
    const guestKey="4ddce60b-fdd1-4fdb-b7de-ef8d4a9d704c";const publicTurn={question:"Explique les fractions avec un exemple",domaine:"generaliste",portee:"standalone" as const,guestKey};
    const beforeRuns=await db.select().from(inShadowRuns);
@@ -148,6 +179,12 @@ async function main(){
    await db.delete(inShadow).where(eq(inShadow.capacite,"raisonnement"));await db.update(inCapaciteEtat).set({fournisseurImpose:null}).where(eq(inCapaciteEtat.capacite,"raisonnement"));
    console.log("PASS public standalone: shadow actif 0/100 ignoré sans même lire la configuration, une seule requête ordinaire simulée par échange, fournisseur imposé refusé avant réseau.");
  }finally{globalThis.fetch=saveFetch;if(originalKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=originalKey;}
+ // Technical storage capacity is bounded even when requests arrive concurrently.
+ await db.insert(inProjets).values(Array.from({length:CAPACITE_DOSSIERS_PERSONNELS-2},(_,i)=>({ownerId:a.id,nom:`Dossier capacité fixture ${i}`,typeProjet:"personnel_autre",workspacePath:`dossier-personnel:fixture-${i}`})));
+ const concurrence=await Promise.allSettled([dev.projetPersonnelCreer({...nouveau,nom:"Dossier concurrent A"}),dev.projetPersonnelCreer({...nouveau,nom:"Dossier concurrent B"})]);
+ assert.equal(concurrence.filter(r=>r.status==="fulfilled").length,1);
+ const refus=concurrence.find(r=>r.status==="rejected");assert(refus?.status==="rejected"&&refus.reason?.code==="CONFLICT");
+ assert.equal((await dev.projetsPersonnels({sessionUserId:a.id})).length,CAPACITE_DOSSIERS_PERSONNELS);
  // Cap guarantees no provider call.
 
  await db.update(inUsage).set({appels:100000}).where(and(eq(inUsage.jour,new Date().toISOString().slice(0,10)),eq(inUsage.cote,"direction")));
@@ -155,6 +192,8 @@ async function main(){
  assert.equal(response.ok,false);assert.match(response.motif,/Plafond journalier atteint/);
  await db.update(iaCreditWallets).set({balanceUnites:"0"}).where(eq(iaCreditWallets.userId,a.id));
  await deny();
+ await assert.rejects(dev.projetPersonnelCreer(nouveau),{code:"FORBIDDEN"});
+ assert.equal((await dev.projetPersonnelLire({sessionUserId:a.id,id:dossier.id})).id,dossier.id);
  console.log("PASS PostgreSQL: entitlement guest/ordinary/unpaid/paid/credits/PDG; cross-account context/history/rename/send denial, own context projection and provider-free capped request.");
 }
 main().finally(()=>pool.end()).catch(e=>{console.error(e);process.exitCode=1;});

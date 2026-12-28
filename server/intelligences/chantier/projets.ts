@@ -13,7 +13,7 @@
  * travail, jamais un stockage définitif tant que la persistance réelle
  * (objet de stockage, volume) n'a pas été demandée dans un lot ultérieur.
  */
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -62,6 +62,7 @@ export async function creerProjet(input: {
   countryCode?: string | null;
   sessionId?: number | null;
 }): Promise<Projet> {
+  if (input.typeProjet?.startsWith("personnel_")) throw new Error("Un dossier personnel n’est pas un chantier exécutable.");
   const nomSur = input.nom.trim().slice(0, 120) || "Projet sans nom";
   const dossier = path.join(racineWorkspaces(), `u${input.ownerId}`, `${Date.now()}-${slug(nomSur)}`);
   await fs.mkdir(dossier, { recursive: true });
@@ -105,7 +106,7 @@ export async function ouvrir(projetId: number, ownerId: number): Promise<Projet 
   const [ligne] = await db
     .select()
     .from(inProjets)
-    .where(and(eq(inProjets.id, projetId), eq(inProjets.ownerId, ownerId)))
+    .where(and(eq(inProjets.id, projetId), eq(inProjets.ownerId, ownerId), sql`left(${inProjets.typeProjet}, 10) <> 'personnel_'`))
     .limit(1);
   return ligne ? versProjet(ligne) : null;
 }
@@ -114,7 +115,7 @@ export async function mesProjets(ownerId: number, limit = 40): Promise<Projet[]>
   const lignes = await db
     .select()
     .from(inProjets)
-    .where(eq(inProjets.ownerId, ownerId))
+    .where(and(eq(inProjets.ownerId, ownerId), sql`left(${inProjets.typeProjet}, 10) <> 'personnel_'`))
     .orderBy(desc(inProjets.updatedAt))
     .limit(limit);
   return lignes.map(versProjet);

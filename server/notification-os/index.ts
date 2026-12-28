@@ -19,6 +19,7 @@ import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { bigserial, boolean, integer, jsonb, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "../db.js";
+import { notifications } from "../schema.js";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "../trpc.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import { listTriggers, notifyEvent } from "./triggers.js";
@@ -94,6 +95,25 @@ export async function getUserPrefs(userId: number) {
     digestEnabled: false, digestFrequency: "daily", quietHoursFrom: null, quietHoursTo: null,
     mutedCategories: [] as string[], updatedAt: new Date(),
   };
+}
+
+/**
+ * Private scheduler reminder. Same Notification OS preferences as other in-app
+ * notifications, but uses the caller's transaction so delivery and task completion
+ * are atomic. Fixed category, title and target; no dispatch or external channels.
+ */
+export async function notifyPersonalReminderInApp(
+  tx: Pick<typeof db, "select" | "insert">,
+  input: { userId: number; title: string },
+): Promise<"created"|"muted"> {
+  const [prefs] = await tx.select({ inappEnabled:notifUserPreferences.inappEnabled, mutedCategories:notifUserPreferences.mutedCategories })
+    .from(notifUserPreferences).where(eq(notifUserPreferences.userId,input.userId)).limit(1);
+  if (prefs && (!prefs.inappEnabled || (Array.isArray(prefs.mutedCategories)&&prefs.mutedCategories.includes("ia_rappels")))) return "muted";
+  await tx.insert(notifications).values({
+    userId:input.userId, type:"systeme", title:"Rappel AL-HUDHUD·M",
+    body:input.title, url:"/intelligence?rappels=1",
+  });
+  return "created";
 }
 
 export async function setUserPrefs(userId: number, patch: Record<string, unknown>) {
