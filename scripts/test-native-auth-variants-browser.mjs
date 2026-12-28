@@ -82,7 +82,9 @@ for(const [name,engine,viewport] of contexts){
    if(variant==='command'){await q.getByText('Ce compte ne dispose pas de l’accès autorisé à cet espace.').waitFor();assert(!session.calls.some(m=>m.startsWith('admin.')));await q.getByRole('button',{name:'Changer de compte'}).click();await q.waitForURL(base+'/connexion');await login(q,'admin-fixture@example.invalid');await q.waitForURL(base+'/admin');await q.getByRole('heading',{name:'Back-office',exact:true}).waitFor();}
    if(variant==='intelligence'){await q.getByRole('button',{name:'Ouvrir le menu',exact:true}).click();await q.locator('.alhud-menu-backdrop').getByRole('button',{name:'Paramètres',exact:true}).click();}
    if(!native){await q.getByRole('button',{name:'Modifier mon profil',exact:true}).click();await q.waitForURL(base+'/compte?tab=profil');}
-   await q.getByRole('button',{name:'Déconnexion',exact:true}).click();await q.waitForURL(base+(native?'/connexion':'/'));await q.waitForFunction(()=>!localStorage.getItem('mkapms_token'));if(native)await verifyBrand(q,variant);await overflow(q);assert.deepEqual(session.errors,[]);
+   // The dedicated IA personal settings now label the same explicit account action.
+   const logout=variant==='intelligence'?q.getByRole('region',{name:'Paramètres AL-HUDHUD·M'}).getByRole('button',{name:'Se déconnecter',exact:true}):q.getByRole('button',{name:'Déconnexion',exact:true});
+   await logout.click();await q.waitForURL(base+(native?'/connexion':'/'));await q.waitForFunction(()=>!localStorage.getItem('mkapms_token'));if(native)await verifyBrand(q,variant);await overflow(q);assert.deepEqual(session.errors,[]);
   }finally{await session.context.close();}
   console.log(name,variant,'PASS login/forgot/reset/register-or-restricted, own continuation and logout');
  }
