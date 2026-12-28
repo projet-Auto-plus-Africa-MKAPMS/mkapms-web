@@ -92,7 +92,13 @@ for(const [name,engine,viewport] of contexts){
    assert(!inv.calls.some(n=>n.startsWith("investment.")),inv.calls.join(","));
    await p.getByRole("button",{name:"Ouvrir le menu investisseur"}).click();await menu.getByRole("link",{name:"Revenus",exact:true}).click();await p.waitForURL(base+"/connexion?next=%2Finvestissement%3Fonglet%3Dledger");await p.getByTestId("native-auth-brand-investor").waitFor();await login(p);await p.waitForURL(base+"/investissement?onglet=ledger");
    await p.getByRole("button",{name:"Revenus",exact:true}).waitFor();assert.equal(await p.getByRole("button",{name:"Revenus",exact:true}).getAttribute("aria-pressed"),"true");await noMarketplace(p);
-   await nav.getByRole("link",{name:"Compte",exact:true}).click();await p.waitForURL(base+"/investissement?onglet=dashboard");await p.getByRole("heading",{name:"Mes candidatures"}).waitFor();assert(inv.calls.includes("investment.mineCandidatures"));
+   // The heading is mounted before useScopedRead's effect dispatches the owner-scoped query.
+    // Wait for that real response, then verify the rendered empty-account result.
+    const [candidaturesRead]=await Promise.all([
+      p.waitForResponse(r=>new URL(r.url()).pathname.split("/api/trpc/")[1]?.split(",").includes("investment.mineCandidatures")),
+      nav.getByRole("link",{name:"Compte",exact:true}).click(),
+    ]);
+    assert(candidaturesRead.ok());await p.waitForURL(base+"/investissement?onglet=dashboard");await p.getByRole("heading",{name:"Mes candidatures"}).waitFor();await p.getByText("Aucune candidature liée à ce compte.",{exact:false}).waitFor();assert(inv.calls.includes("investment.mineCandidatures"));
    await p.getByRole("button",{name:"Ouvrir le menu investisseur"}).click();await menu.getByRole("link",{name:"Assistant investisseur",exact:true}).click();await p.waitForURL(base+"/investissement?onglet=assistant");await p.getByRole("textbox",{name:"Votre question investisseur"}).waitFor();assert.equal(await p.getByRole("button",{name:"Envoyer",exact:true}).isEnabled(),false);
    await p.getByRole("button",{name:"Ouvrir le menu investisseur"}).click();await menu.getByRole("link",{name:"Notifications du compte",exact:true}).click();await p.waitForURL(base+"/notifications");await p.getByRole("heading",{name:"Notifications",exact:true}).waitFor();await noMarketplace(p);await p.getByRole("link",{name:"Retour",exact:true}).click();await p.waitForURL(base+"/investissement");await p.getByRole("heading",{name:"Mes candidatures"}).waitFor();
    await nav.getByRole("link",{name:"Accueil",exact:true}).click();await p.getByRole("heading",{name:"Développons ensemble les marchés de demain."}).waitFor();await nav.getByRole("link",{name:"Compte",exact:true}).click();await p.getByRole("button",{name:"Déconnexion",exact:true}).click();await p.waitForURL(base+"/connexion");

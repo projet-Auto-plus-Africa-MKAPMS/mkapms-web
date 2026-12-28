@@ -5,15 +5,16 @@ const guestSource=await extract('client/src/components/AssistantFlottant.tsx','b
 const setup=String.raw`
 let question='Texte de départ', error='', active=false, mode='sync-denied', sessions=[], sentVoice=0;
 const setQuestion=v=>{question=v},setErreurMicro=v=>{error=v},setNotice=v=>{error=v},setDictee=v=>{active=v;dictee=v},setEcoute=v=>{active=v;ecoute=v};
-let dictee=false,ecoute=false,native=false;
+let dictee=false,ecoute=false,native=false,expectedNative=false;
 const dicteeRef={current:null},generationDicteeNative={current:0},dictation={current:null},dicteeGeneration={current:0},dicteeAnnulation={current:null},modeDictee={current:null},texteAvantDictee={current:''},questionRef={current:question};
 const conversationVocaleRef={current:false},assistant={isPending:false},lecturePhotos=false,choisi=true,proBloque=false,pleinEcran=true,standalone=ROLE_STANDALONE,nativeNonDirection=true,voicePreferences={},MAX_QUESTION=4000,LONGUEUR_MAX_MESSAGE=8000;
+const langueDictee="auto";
 const setComposerMenu=()=>{},setDiagVocal=()=>{},setEtatDictee=()=>{},preferredRecognitionLocale=()=> 'fr-FR',recognitionLanguage=()=> 'fr-FR',speechRecognitionConstructor=()=>mode==='unsupported'?null:class {};
-const nativeSpeechAvailable=()=>native;
+const nativeSpeechAvailable=()=>native,nativeSpeechExpected=()=>expectedNative,NATIVE_SPEECH_UNAVAILABLE='Le module de dictée Android n’est pas disponible';
 function startNativeSpeech(lang,h){const s={h,stops:0,cancels:0,stop(){s.stops++},cancel(){s.cancels++;h.onEnd()}};sessions.push(s);if(mode==='sync-denied')h.onError('Micro refusé');return s;}
 const startRealtimeVoice=()=>{sentVoice++;throw new Error('Forbidden provider invocation')};const arreterConversationVocale=()=>{};
 function startDictation(lang,h){const s={h,stops:0,stop(){s.stops++}};sessions.push(s);if(mode==='sync-denied')h.onError('Micro refusé');if(mode==='throws')throw new Error('synthetic');return s;}
-return {toggle:()=>basculerDictee(),state:()=>({question,error,active,mode,sessions,sentVoice}),mode:v=>mode=v,native:v=>native=v,stop:()=>typeof arreterDictee==='function'?arreterDictee():basculerDictee()};`;
+return {toggle:()=>basculerDictee(),state:()=>({question,error,active,mode,sessions,sentVoice}),mode:v=>mode=v,native:v=>native=v,expected:v=>expectedNative=v,stop:()=>typeof arreterDictee==='function'?arreterDictee():basculerDictee()};`;
 for(const [role,source] of [['guest',guestSource],['paid public native',guestSource],['ordinary/paid',accountSource+'\n'+accountStop]]){
  const t=new Function(source+'\n'+setup.replace('ROLE_STANDALONE',role==='guest'?'true':'false'))();await t.toggle();assert.equal(t.state().active,false);assert.match(t.state().error,/écrire et envoyer/);assert.equal(t.state().question,'Texte de départ');assert.equal(t.state().sessions[0].stops,1);
  t.mode('async-denied');await t.toggle();assert.equal(t.state().active,true);const old=t.state().sessions[1];old.h.onError('Micro refusé, pas de onend');assert.equal(t.state().active,false);assert.match(t.state().error,/écrire et envoyer/);
@@ -23,3 +24,5 @@ for(const [role,source] of [['guest',guestSource],['paid public native',guestSou
 for(const [role,source] of [['guest',guestSource],['paid public native',guestSource],['ordinary/paid',accountSource+'\n'+accountStop]]){
 const t=new Function(source+'\n'+setup.replace('ROLE_STANDALONE',role==='guest'?'true':'false'))();t.native(true);t.mode('async-denied');await t.toggle();assert.equal(t.state().active,true);let s=t.state().sessions.at(-1);s.h.onError('Microphone refusé');assert.equal(t.state().active,false);assert.equal(t.state().question,'Texte de départ');
 t.mode('working');await t.toggle();s=t.state().sessions.at(-1);await t.stop();assert.equal(s.stops,1);assert.equal(t.state().active,true);s.h.onText('dictée finale');s.h.onEnd();assert.equal(t.state().active,false);assert.equal(t.state().question,'Texte de départ dictée finale');s.h.onText('STALE');assert.equal(t.state().question,'Texte de départ dictée finale');assert.equal(t.state().sentVoice,0);console.log(role,'PASS true native bridge selection; denial; final text after stop; no provider');}
+
+for(const [role,source] of [['guest',guestSource],['paid public native',guestSource],['ordinary/paid',accountSource+'\n'+accountStop]]){const t=new Function(source+'\n'+setup.replace('ROLE_STANDALONE',role==='guest'?'true':'false'))();t.expected(true);await t.toggle();assert.equal(t.state().active,false);assert.equal(t.state().question,'Texte de départ');assert.match(t.state().error,/module de dictée Android/);assert.equal(t.state().sessions.length,0);assert.equal(t.state().sentVoice,0);console.log(role,'PASS dedicated app without bridge never starts browser capture or provider');}

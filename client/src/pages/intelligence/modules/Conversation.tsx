@@ -85,7 +85,7 @@ import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleRe
 import { REALTIME_VOICES, REALTIME_VOICE_GROUPS, VOICE_LANGUAGES, addDictationHistory, noiseReductionFor, recognitionLanguage, useVoicePreferences, type RealtimeVoiceName, type VoiceLanguage, type VoicePreferences } from "../../../lib/voicePreferences";
 import { modeleTranscriptionMemorise, startRealtimeVoice, type RealtimeVoiceControl, type RealtimeVoiceState } from "../../../lib/realtimeVoice";
 import { prefersRecordedDictation, speechRecognitionConstructor, startDictation } from "../../../lib/speech";
-import { nativeSpeechAvailable, startNativeSpeech } from "../../../lib/nativeSpeech";
+import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../../../lib/nativeSpeech";
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
@@ -751,6 +751,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         modeDictee.current=null;dicteeAnnulation.current=null;setEcoute(false);
         if(erreur){setNotice(`${erreur} Vous pouvez écrire et envoyer votre message.`);try{void precedente?.stop();}catch{/* déjà arrêtée */}}
       };
+      if(!natif&&nativeSpeechExpected()){finir(NATIVE_SPEECH_UNAVAILABLE);return;}
       if(!natif&&!speechRecognitionConstructor()){finir("La dictée n’est pas disponible sur cet appareil.");return;}
       try{
         const demarrer=natif?startNativeSpeech:startDictation;
@@ -1512,13 +1513,13 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           {demander.isPending && (
             <div className="alhud-mission-live" role="status" aria-label="Réponse en cours">
               <MissionSteps etapes={progression.data?.etapes ?? []} enCours={false} />
-              <WaitingReply action={[...(progression.data?.etapes ?? [])].reverse().find((e) => e.statut === "en_cours")?.libelle} />
+              <WaitingReply action={[...(progression.data?.etapes ?? [])].reverse().find((e) => e.statut === "en_cours")?.libelle ?? (!dicteeServeur?"Préparation de la réponse":undefined)} />
             </div>
           )}
           {mission.isPending && (
             <div className="alhud-mission-live" role="status" aria-label="Travail en cours">
               <MissionSteps etapes={progression.data?.etapes ?? []} enCours />
-              <WaitingReply action={[...(progression.data?.etapes ?? [])].reverse().find((e) => e.statut === "en_cours")?.libelle} />
+              <WaitingReply action={[...(progression.data?.etapes ?? [])].reverse().find((e) => e.statut === "en_cours")?.libelle ?? (!dicteeServeur?"Préparation de la réponse":undefined)} />
             </div>
           )}
           <div ref={finDuFil} />
@@ -1532,7 +1533,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               ecoute: "Micro actif — parlez, le texte s’écrit ici à chaque courte pause",
               parole: "Je vous entends… le texte s’écrit dès que vous marquez une courte pause",
               ecriture: "Écriture du texte…",
-              direct: "Micro actif — le texte s’écrit en direct pendant que vous parlez",
+              direct: nativeNonDirection&&diagVocal==="dictée Android"?"Dictée Android : suivez la confirmation du système. Le texte apparaît après reconnaissance.":"Micro actif — le texte s’écrit en direct pendant que vous parlez",
               enregistrement: "Je vous écoute — ■ écrit le texte, ↑ l’envoie directement",
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
