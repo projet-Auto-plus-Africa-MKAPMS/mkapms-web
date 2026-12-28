@@ -7,7 +7,8 @@ name: Android — App Bundles (5 applications)
 # Distinctes des anciennes applications Play Console (com.mkapms.direction,
 # com.mkapms.particulier, com.mkapms.Pro), jamais touchées ici.
 #
-# Déclenchement manuel uniquement : ce workflow ne publie rien sur le Play
+# QA isolée : un déclenchement push sur qa/android-signed-10712 seulement.
+# Déclenchement manuel autrement : ce workflow ne publie rien sur le Play
 # Store et ne déploie rien — il produit les .aab en artefacts téléchargeables.
 #
 # Signature release : si les secrets MKAPMS_KEYSTORE_BASE64 /
@@ -34,6 +35,9 @@ name: Android — App Bundles (5 applications)
 # variante si le besoin se présente un jour.
 
 on:
+  push:
+    branches:
+      - 'qa/android-signed-10712'
   workflow_dispatch:
     inputs:
       variant:
