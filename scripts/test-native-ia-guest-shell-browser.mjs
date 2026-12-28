@@ -134,10 +134,10 @@ for(const [name,engine,viewport] of contexts){
   const privateLowMenu=personalComposer.getByRole('menu');
   await p.evaluate(()=>{
     window.__nativeMenuPointerTrace=[];
-    for(const event of ['pointerdown','pointerup','click'])document.addEventListener(event,e=>{
+    for(const event of ['pointerdown','pointerup','pointercancel','touchstart','touchend','touchcancel','click'])document.addEventListener(event,e=>{
       const t=e.target?.closest?.('button');const button=document.querySelector('.alhud-compact-personal .alhud-compact-pill button[aria-label="Ajouter une pièce jointe"]');
       const r=button?.getBoundingClientRect();
-      window.__nativeMenuPointerTrace.push({event,target:t?.getAttribute('aria-label')??e.target?.tagName,x:e.clientX,y:e.clientY,plus:r?{x:r.x,y:r.y,w:r.width,h:r.height}:null,expanded:button?.getAttribute('aria-expanded'),active:document.activeElement?.tagName,viewport:window.visualViewport?.height??innerHeight});
+      window.__nativeMenuPointerTrace.push({event,pointerType:e.pointerType,target:t?.getAttribute('aria-label')??e.target?.tagName,x:e.clientX,y:e.clientY,plus:r?{x:r.x,y:r.y,w:r.width,h:r.height}:null,expanded:button?.getAttribute('aria-expanded'),active:document.activeElement?.tagName,viewport:window.visualViewport?.height??innerHeight});
     },{capture:true});
   });
   try {
@@ -170,7 +170,18 @@ for(const [name,engine,viewport] of contexts){
   // Native touch input also activates the same ordinary button; a pointer
   // released outside it does not open the menu or change the draft.
   await privateQuestion.focus();await assertVisibleComposer();const touchBox=await plusKeyboard.boundingBox();assert(touchBox);
-  await p.touchscreen.tap(touchBox.x+touchBox.width/2,touchBox.y+touchBox.height/2);await privateLowMenu.waitFor();
+  const touchStart=await p.evaluate(()=>window.__nativeMenuPointerTrace.length);
+  try{
+    await p.touchscreen.tap(touchBox.x+touchBox.width/2,touchBox.y+touchBox.height/2);await privateLowMenu.waitFor();
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const events=await p.evaluate(start=>window.__nativeMenuPointerTrace.slice(start),touchStart);
+    assert.equal(events.filter(e=>e.event==='pointerup'&&e.pointerType==='touch'&&e.target==='Ajouter une pièce jointe').length,1,JSON.stringify(events));
+    assert.equal(events.filter(e=>e.event==='click'&&e.target==='Ajouter une pièce jointe').length,1,JSON.stringify(events));
+    assert.equal(await plusKeyboard.getAttribute('aria-expanded'),'true');
+  }catch(error){
+    console.error(name,'native attachment touch diagnostic',JSON.stringify(await p.evaluate(start=>window.__nativeMenuPointerTrace.slice(start),touchStart)));
+    throw error;
+  }
   await personalComposer.getByRole('button',{name:'Fermer le menu des pièces jointes'}).focus();await p.keyboard.press('Enter');await privateLowMenu.waitFor({state:'hidden'});
   await privateQuestion.focus();await assertVisibleComposer();const cancelBox=await plusKeyboard.boundingBox();assert(cancelBox);
   await p.mouse.move(cancelBox.x+cancelBox.width/2,cancelBox.y+cancelBox.height/2);await p.mouse.down();await p.mouse.move(2,2);await p.mouse.up();

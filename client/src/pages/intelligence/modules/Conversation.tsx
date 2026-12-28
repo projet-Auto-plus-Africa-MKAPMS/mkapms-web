@@ -264,9 +264,11 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   function garderFocusPieceJointe(event: ReactPointerEvent<HTMLButtonElement>) {
     // On the native personal composer, focusing the button can blur the
     // textarea and move the short-viewport layout between press and release.
-    // Keep input focus during primary pointer activation; the ordinary click
-    // still opens the menu. Tab/Enter/Space remain unchanged.
-    if(nativeNonDirection&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
+    // Mouse/pen focus happens on press; touch focus happens after release.
+    // Cancelling touch pointerdown suppresses WebKit’s compatibility click.
+    // Keep the native button click (including touch and keyboard) as the
+    // single activation path, and do not activate cancelled gestures.
+    if(nativeNonDirection&&event.pointerType!=="touch"&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
   }
   const drawer = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
