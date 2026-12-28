@@ -63,3 +63,6 @@ export function modeForAuth(tab:string|null,signup:boolean):"login"|"register"|"
 
 /** Existing public MAIN/web sign-out destination retained. */
 export function accountLogoutDestination():string {return dedicatedAuthVariant()?"/connexion":"/";}
+
+/** Verified external account roles have isolated native PRO destinations. */
+export function nativeProAccountPath(role?:string|null):string{return role==="supplier"?"/espace-fournisseur":role==="carrier"?"/espace-transporteur":"/espace-pro";}

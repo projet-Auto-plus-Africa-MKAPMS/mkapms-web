@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import { dedicatedAppReturnPath } from "../lib/appVariant";
 import { ACCESS_DENIED_MESSAGE } from "@shared/permissions";
 
 /**
@@ -21,6 +22,7 @@ export default function AccessDenied({ module }: { module?: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const nativeReturn=dedicatedAppReturnPath();
   return (
     <div className="mx-auto max-w-md px-4 py-20 text-center">
       <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-full bg-red-50">
@@ -30,7 +32,7 @@ export default function AccessDenied({ module }: { module?: string }) {
       <p className="mt-2 text-sm text-slate-500">
         Vous n'avez pas les droits nécessaires pour accéder à cette page.
       </p>
-      <Link to="/" className="btn-primary mt-6 inline-flex">Retour à l'accueil</Link>
+      {nativeReturn?<Link to={nativeReturn} className="btn-primary mt-6 inline-flex">Retour à l'accueil</Link>:<Link to="/" className="btn-primary mt-6 inline-flex">Retour à l'accueil</Link>}
     </div>
   );
 }

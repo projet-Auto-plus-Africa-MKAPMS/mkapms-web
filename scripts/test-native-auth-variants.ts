@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {nativeVariantFromUserAgent,dedicatedAuthVariant,dedicatedAuthPresentation,dedicatedAppReturnPath,accountLogoutDestination,isDedicatedAuthPath,modeForAuth,departApplication} from "../client/src/lib/appVariant";
+import {nativeVariantFromUserAgent,dedicatedAuthVariant,dedicatedAuthPresentation,dedicatedAppReturnPath,accountLogoutDestination,isDedicatedAuthPath,modeForAuth,departApplication,nativeProAccountPath} from "../client/src/lib/appVariant";
 import {resolveSessionDestination} from "../client/src/lib/continuation";
 const UA="Mozilla/5.0 (Linux; Android 15) Chrome/133.0.0.0 Mobile Safari/537.36";
 async function withUA(suffix:string,fn:()=>void|Promise<void>){const saved=Object.getOwnPropertyDescriptor(globalThis,"navigator");Object.defineProperty(globalThis,"navigator",{value:{userAgent:UA+suffix},configurable:true});try{await fn();}finally{if(saved)Object.defineProperty(globalThis,"navigator",saved);else delete (globalThis as any).navigator;}}
@@ -15,3 +15,5 @@ test("four native brand shells, MAIN/web stay as before; no UA wildcard privileg
 test("exact same-app resumes retained and cross-app or query poison denied",()=>{assert.equal(resolveSessionDestination("/espace-pro","/atelier-pro?onglet=devis","/compte"),"/atelier-pro?onglet=devis");assert.equal(resolveSessionDestination("/intelligence","/intelligences?domaine=professionnel","/compte"),"/intelligences?domaine=professionnel");assert.equal(resolveSessionDestination("/investissement","/investissement?onglet=ledger","/compte"),"/investissement?onglet=ledger");assert.equal(resolveSessionDestination("/intelligence","/admin","/compte"),"/intelligence");});
 
 test("notification destination resumes in the three customer native apps and COMMAND keeps its secure entry",()=>{for(const start of ["/espace-pro","/investissement","/intelligence"]){assert.equal(resolveSessionDestination(start,"/notifications","/compte"),"/notifications");assert.equal(resolveSessionDestination(start,"/notifications?next=https://evil.invalid","/compte"),start);}assert.equal(resolveSessionDestination("/admin","/notifications","/compte"),"/admin");});
+
+test("native PRO respects two explicit isolated external roles without treating a category or nickname as permission",()=>{assert.equal(nativeProAccountPath("supplier"),"/espace-fournisseur");assert.equal(nativeProAccountPath("carrier"),"/espace-transporteur");for(const role of ["user","pro","garage","society","employee","admin","super_admin","fournisseur","manufacturer",undefined,null])assert.equal(nativeProAccountPath(role),"/espace-pro");});
