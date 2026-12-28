@@ -273,7 +273,7 @@ function IntelligenceWorkspace() {
   ];
 
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
-    <div className="alhud-menu-brand"><strong>AL-HUDHUD·M</strong><Search/></div>
+    <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<img src="/brand/logo-closed.png" alt="" className="alhud-compact-brand-logo"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
     <button type="button" className="alhud-menu-account" onClick={()=>{choose("parametres");}}>
       <UserRound/><span><strong>{user.name || "Mon compte"}</strong><small>{LABEL_NIVEAU[niveau]}</small></span><ChevronRight/>
     </button>
@@ -337,7 +337,7 @@ function IntelligenceWorkspace() {
   </div>;
   const nav = renderNav(false);
 
-  return <div className="alhud-approved-shell">
+  return <div className={`alhud-approved-shell${!estDirection&&isDedicatedVariant("intelligence")?" alhud-compact-shell alhud-compact-personal":""}`}>
     <header className="alhud-approved-header">
       <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
       {travailAutorise ? (
@@ -345,7 +345,7 @@ function IntelligenceWorkspace() {
         <button type="button" className={!modeTravail ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
         <button type="button" className={modeTravail ? "active" : ""} onClick={()=>choose("developpeur")}>Travail</button>
       </div>
-      ) : null}
+      ) : !estDirection&&isDedicatedVariant("intelligence")?<span className="alhud-compact-title">AL-HUDHUD·M</span>:null}
       <div className="alhud-header-actions">
         <button type="button" className="alhud-round-button" onClick={()=>choose("recherche")} aria-label="Recherche"><Search/></button>
         <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>

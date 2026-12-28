@@ -221,6 +221,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const {user,token}=useAuth();
   const credentialCurrent=()=>!!user&&!!token&&token===getToken();
   const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
+  const [composerFocus,setComposerFocus]=useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [fil, setFil] = useState<Bulle[]>([]);
   const [question, setQuestion] = useState("");
@@ -349,12 +350,13 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   useEffect(() => {
     const el = zoneSaisie.current;
     if (!el) return;
+    if(nativeNonDirection&&!composerFocus&&!question.trim()){el.style.height="44px";return;}
     el.style.setProperty("min-height", "0px", "important");
     el.style.height = "auto";
     const hauteurTexte = el.scrollHeight;
     el.style.removeProperty("min-height");
-    el.style.height = `${hauteurTexte}px`;
-  }, [question]);
+    el.style.height = `${nativeNonDirection?Math.min(96,Math.max(40,hauteurTexte)):hauteurTexte}px`;
+  }, [question,composerFocus,nativeNonDirection]);
   useMenuDansEcran(carteSaisie, menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
   const brouillonMetierLu=useRef<string|null>(null);
@@ -1344,6 +1346,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         </div>
         </div>;
   const sidebarContent = <>
+        {nativeNonDirection&&<div className="alhud-compact-rail-brand"><img src="/brand/logo-closed.png" alt="" className="alhud-compact-brand-logo"/><strong>AL-HUDHUD·M</strong></div>}
         {historique(false)}
         <div className="mt-2 border-t border-black/5 pt-2">{navigation}</div>
 </>;
@@ -1523,7 +1526,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
           </p> : null}
-          <div ref={carteSaisie} className={`alhud-composer flex items-end gap-2${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
+          <div ref={carteSaisie} data-expanded={nativeNonDirection&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours)?"true":undefined} className={`alhud-composer flex items-end gap-2${nativeNonDirection?" alhud-compact-pill":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
             {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
               {pieces.map((piece) => <span key={piece.cle}>
                 {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
@@ -1531,8 +1534,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 <button type="button" onClick={() => setPieces((actuelles) => actuelles.filter((p) => p.cle !== piece.cle))} aria-label={`Retirer ${piece.nom}`}><X className="h-3.5 w-3.5" /></button>
               </span>)}
             </div> : null}
-            {!ecoute && !transcriptionEnCours && <div>
-              <button type="button" className="alhud-composer-action" onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe"><Paperclip className="h-5 w-5" /></button>
+            {!ecoute && !transcriptionEnCours && <div className={nativeNonDirection?"alhud-compact-plus":""}>
+              <button type="button" className="alhud-composer-action" onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />
@@ -1557,12 +1560,21 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("integrations")}><Plug />Plugins</button>
                   </> : null}
                   {coffreAutorise ? <button type="button" role="menuitem" onClick={() => ouvrirModule("coffre")}><KeyRound />Coffre secret</button> : null}
+                  {nativeNonDirection&&<>
+                    <div className="alhud-compact-menu-rule"><span>Réglages et accès</span></div>
+                    <button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);if(mode!=="travail")setIntensiteMenuOuvert(true);else setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.");}}><Gauge/>Intensité de réflexion</button>
+                    <button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);setNotice("Le modèle de votre espace personnel est sélectionné automatiquement. Les modèles et agents internes de la Direction ne sont pas accessibles à ce compte.");}}><Bot/>Modèle et agents</button>
+                    <button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);setNotice("La conversation vocale directe n’est pas disponible pour ce compte. La dictée microphone reste utilisable sur les appareils compatibles.");}}><AudioLines/>Voix directe · disponibilité</button>
+                    {derniereQuestion&&!busy&&!historyUnavailable&&<button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);regenerer();}}><RotateCcw/>Régénérer la dernière réponse</button>}
+                  </>}
                 </div>
               </> : null}
             </div>}
             <textarea
               ref={zoneSaisie}
               value={question}
+              onFocus={()=>{if(nativeNonDirection)setComposerFocus(true)}}
+              onBlur={()=>{if(nativeNonDirection)setComposerFocus(false)}}
               disabled={busy}
               aria-label="Votre message"
               onChange={(e) => { questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value); }}
@@ -1601,7 +1613,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </div>
             ) : (
               <>
-                {derniereQuestion && !busy && !historyUnavailable && (
+                {!nativeNonDirection && derniereQuestion && !busy && !historyUnavailable && (
                   <button
                     type="button"
                     onClick={regenerer}
@@ -1612,10 +1624,10 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     <RotateCcw className="h-4 w-4" />
                   </button>
                 )}
-                {mode!=="travail"||dicteeServeur ? <div className="alhud-composer-droite">
+                {mode!=="travail"||dicteeServeur ? <div className={`alhud-composer-droite${nativeNonDirection?" alhud-compact-settings-anchor":""}`}>
                   <button
                     type="button"
-                    className="alhud-composer-action"
+                    className={`alhud-composer-action${nativeNonDirection?" alhud-compact-secondary":""}`}
                     onClick={() => setIntensiteMenuOuvert((v) => !v)}
                     aria-label="Régler l'intensité de réflexion"
                     title="Intensité de réflexion"
@@ -1665,8 +1677,6 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     </>
                   ) : null}
                 </div> : null}
-                {nativeNonDirection && mode === "travail" ? <button type="button" className="alhud-composer-action" aria-label="Intensité de réflexion : disponibilité" title="Réglage non proposé dans ce mode Travail" onClick={()=>setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.")}><Gauge className="h-5 w-5"/></button> : null}
-                {nativeNonDirection ? <button type="button" className="alhud-composer-action" aria-label="Modèle et agents : disponibilité" title="Le modèle est sélectionné automatiquement" onClick={()=>setNotice("Le modèle de votre espace personnel est sélectionné automatiquement. Les modèles et agents internes de la Direction ne sont pas accessibles à ce compte.")}><Bot className="h-5 w-5"/></button> : null}
                 {dicteeServeur ? <div>
                   <button
                     type="button"
@@ -1722,7 +1732,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 </div> : null}
                 <button
                   type="button"
-                  className="alhud-composer-action"
+                  className={`alhud-composer-action${nativeNonDirection?" alhud-compact-mic":""}`}
                   onClick={clicMicro}
                   onPointerDown={debutAppuiLong}
                   onPointerUp={finAppuiLong}
@@ -1733,7 +1743,6 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 >
                   <Mic className="h-5 w-5" />
                 </button>
-                {nativeNonDirection ? <button type="button" className="alhud-composer-action border border-slate-200" aria-label="Conversation vocale directe : disponibilité" title="Non disponible pour ce compte" onClick={()=>setNotice("La conversation vocale directe n’est pas disponible pour ce compte. La dictée microphone reste utilisable sur les appareils compatibles.")}><AudioLines className="h-5 w-5"/></button> : null}
                 {dicteeServeur ? <button type="button" className={`alhud-composer-voice ${conversationVocale ? "active" : ""}`} onClick={()=>void basculerConversationVocale()} aria-pressed={conversationVocale} aria-label={conversationVocale ? "Terminer la conversation vocale" : "Démarrer la conversation vocale directe"} title="Conversation vocale directe, sans limite de durée côté PDG"><AudioLines className="h-5 w-5" /></button> : null}
                 <button
                   type="button"

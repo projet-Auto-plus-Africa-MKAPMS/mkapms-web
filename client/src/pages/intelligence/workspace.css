@@ -231,3 +231,60 @@
 }
 @media(max-width:319px){.alhud-approved-header{grid-template-columns:40px minmax(0,1fr) 86px;gap:6px;padding-left:8px;padding-right:8px}.alhud-approved-header .alhud-round-button{width:40px;height:40px}.alhud-header-actions{gap:6px}}
 @media(max-width:299px){.alhud-composer .alhud-composer-action,.alhud-composer .alhud-composer-voice,.alhud-composer .alhud-dictee-stop,.alhud-composer .alhud-composer-send{width:32px!important;height:32px!important;min-width:32px!important}}
+
+/* Application IA native, visiteur et compte personnel uniquement.
+   Le compositeur du PDG et le mini-portail du site ne changent pas. */
+.alhud-compact-shell .alhud-approved-header{grid-template-columns:88px minmax(0,1fr) 88px;gap:6px;padding:8px 12px!important;min-height:60px;background:#fff}
+.alhud-compact-shell .alhud-approved-header>.alhud-round-button{justify-self:start}
+.alhud-compact-shell .alhud-header-actions{gap:4px;justify-self:end}
+.alhud-compact-shell .alhud-approved-header .alhud-round-button{width:40px;height:40px;min-width:40px;box-shadow:none;background:#fff;border-color:#e4e9ef}
+.alhud-compact-shell .alhud-approved-header .alhud-round-button svg{width:20px;height:20px}
+.alhud-compact-shell .alhud-platform-switch{width:min(100%,170px);padding:3px;border-radius:999px;background:#f1f4f7}
+.alhud-compact-shell .alhud-platform-switch button{padding:7px 8px;min-height:34px;font-size:13px;border-radius:999px;white-space:nowrap}
+.alhud-compact-shell .alhud-platform-switch button.active{background:#fff;box-shadow:0 1px 5px rgb(15 23 42/.10);color:#163d61}
+.alhud-compact-shell .alhud-menu-brand{justify-content:flex-start;gap:9px;font-size:19px}
+.alhud-compact-shell .alhud-menu-brand>svg{margin-left:auto}
+.alhud-compact-brand-logo{width:42px;height:34px;object-fit:contain;flex:none}
+.alhud-compact-shell .alhud-compact-wrap{max-width:780px;border:0!important;padding:4px 12px 9px!important}
+.alhud-compact-shell .alhud-compact-pill{display:flex;align-items:center!important;flex-wrap:wrap;gap:4px!important;padding:5px!important;border-radius:28px;box-shadow:0 4px 18px rgb(15 23 42/.08);min-width:0}
+.alhud-compact-shell .alhud-compact-pill[data-expanded="true"]{border-radius:20px}
+.alhud-compact-shell .alhud-compact-tools,.alhud-compact-shell .alhud-compact-settings-anchor{display:contents}
+.alhud-compact-shell .alhud-compact-secondary{display:none!important}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-plus{order:0;flex:none}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-input{order:1;flex:1 1 0!important;width:auto;min-width:0;min-height:40px!important;max-height:96px!important;padding:8px 2px!important;line-height:24px;font-size:16px!important;resize:none;overflow-y:auto;white-space:pre-wrap}
+.alhud-compact-shell .alhud-compact-pill[data-expanded="true"] .alhud-composer-input{order:-1;flex:1 0 100%!important;width:100%;padding:8px 10px!important;min-height:40px!important}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-mic{order:2;margin-left:auto}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-send{order:3;flex:none;margin:0!important;background:#163d61}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-action,.alhud-compact-shell .alhud-compact-pill .alhud-composer-send{width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-action{background:#f0f3f6;color:#163d61}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-send:disabled{background:#e8edf2;color:#697c91;opacity:1}
+.alhud-compact-shell .alhud-compact-pill .alhud-attachment-chips{order:-2;flex:1 0 100%}
+.alhud-compact-shell .alhud-compact-pill .alhud-dictee-barre{order:2;flex:1 0 100%}
+.alhud-compact-shell .alhud-compact-pill .alhud-attachment-menu,.alhud-compact-shell .alhud-compact-pill .alhud-composer-popover{max-height:min(65dvh,350px)}
+.alhud-compact-menu-rule{border-top:1px solid #e8edf2;margin:5px 0;padding:7px 10px 2px;color:#526579;font-size:11px;font-weight:700}
+.alhud-compact-privacy{margin:4px auto 0;color:#526579;font-size:11px;line-height:1.35;text-align:center;max-width:100%;overflow-wrap:anywhere}
+.alhud-compact-privacy summary{cursor:pointer;min-height:24px;padding:4px;display:inline-block;text-decoration:underline}
+.alhud-compact-privacy p{max-height:min(18dvh,100px);overflow-y:auto;padding:2px 6px}
+.alhud-compact-personal .alhud-approved-main{padding:6px 12px max(8px,env(safe-area-inset-bottom))}
+.alhud-compact-personal .alhud-conversation-workspace{min-height:0!important;gap:4px}
+.alhud-compact-personal .alhud-conversation-panel{box-shadow:none!important;border-color:transparent!important}
+.alhud-compact-personal .alhud-composer-wrap{max-width:780px;width:100%;margin-inline:auto;padding:5px!important;border:0}
+@media(max-width:359px){
+ .alhud-compact-shell .alhud-approved-header{grid-template-columns:84px minmax(0,1fr) 84px;padding:7px 8px!important;gap:3px}
+ .alhud-compact-shell .alhud-platform-switch button{font-size:12px;padding:6px 5px}
+ .alhud-compact-shell .alhud-compact-wrap{padding-inline:7px!important}
+ .alhud-compact-shell .alhud-compact-pill .alhud-composer-input::placeholder{font-size:12px}
+}
+@media(max-height:420px){.alhud-compact-shell .alhud-compact-privacy summary{min-height:18px;padding:1px}.alhud-compact-shell .alhud-compact-wrap{padding-bottom:3px!important}}
+.alhud-compact-shell .alhud-header-actions{grid-column:3}
+.alhud-compact-shell .alhud-platform-switch{grid-column:2;justify-self:center}
+.alhud-compact-shell .alhud-compact-pill .alhud-composer-action,.alhud-compact-shell .alhud-compact-pill .alhud-composer-send{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+.alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input{height:44px!important;max-height:44px!important;overflow:hidden;white-space:nowrap}
+.alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input::placeholder{font-size:14px}
+@media(max-width:359px){.alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input::placeholder{font-size:11px;letter-spacing:-.12px}}
+.alhud-compact-shell .alhud-menu-backdrop>aside{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;align-items:center;gap:4px 8px;padding-inline:16px}
+.alhud-compact-shell .alhud-menu-backdrop>aside>.alhud-menu-close{margin:0}
+.alhud-compact-shell .alhud-menu-backdrop>aside>.alhud-approved-menu{grid-column:1/-1}
+.alhud-compact-personal .alhud-conversation-rail .alhud-menu-brand{display:none}
+.alhud-compact-rail-brand{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:16px;color:#163d61}
+.alhud-compact-title{grid-column:2;justify-self:center;max-width:100%;font-size:clamp(12px,3.8vw,15px);font-weight:800;color:#163d61;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
