@@ -87,6 +87,8 @@ export default function AdminPaiements(){
  const [tab,setTab]=useState<"payments"|"audit"|"registry">("payments");
  const {search:locationSearch}=useLocation();
  const query=new URLSearchParams(locationSearch);
+ const requestedId=query.get("paiement")??"";
+ const initialPayment=/^[1-9]\d{0,15}$/.test(requestedId)&&Number.isSafeInteger(Number(requestedId))?Number(requestedId):null;
  const readStatus=()=>statuses.find(([id])=>id===query.get("statut"))?.[0]??"tous";
  const readCurrency=()=>/^[A-Za-z0-9]{2,8}$/.test(query.get("devise")??"")?query.get("devise")!.toUpperCase():"";
  const [status,setStatus]=useState<Filter>(readStatus);
@@ -96,7 +98,7 @@ export default function AdminPaiements(){
  const [search,setSearch]=useState("");
  const [applied,setApplied]=useState("");
  const [page,setPage]=useState(0);
- const [selected,setSelected]=useState<number|null>(null);
+ const [selected,setSelected]=useState<number|null>(initialPayment);
  const [treatmentOpen,setTreatmentOpen]=useState(false);
  const [registrySearch,setRegistrySearch]=useState("");
  const [registryUniverse,setRegistryUniverse]=useState("");
@@ -115,8 +117,8 @@ export default function AdminPaiements(){
  const audit=useScopedRead(pdg&&tab==="audit","payment-audit",signal=>utils.client.paymentEngine.audit.query(undefined,{signal}));
  const chain=useScopedRead(pdg&&tab==="audit","payment-chain",signal=>utils.client.paymentEngine.chainAudit.query(undefined,{signal}));
  const products=useScopedRead(pdg&&tab==="registry","payment-products",signal=>utils.client.paymentEngine.productsAll.query(undefined,{signal}));
- useEffect(()=>{setTab("payments");setSelected(null);setConfirm(null);setMessage("");setActionError("");setBusy(false);},[token]);
- useEffect(()=>{setStatus(readStatus());setCurrency(readCurrency());setPeriodFilter(parseKpiPeriod(query.get("periode")));setPaymentType(query.get("type")==="pro_subscription"?"pro_subscription":undefined);setPage(0);setSelected(null);},[locationSearch]);
+ useEffect(()=>{setTab("payments");setSelected(initialPayment);setTreatmentOpen(false);setConfirm(null);setMessage("");setActionError("");setBusy(false);},[token]);
+ useEffect(()=>{setStatus(readStatus());setCurrency(readCurrency());setPeriodFilter(parseKpiPeriod(query.get("periode")));setPaymentType(query.get("type")==="pro_subscription"?"pro_subscription":undefined);setPage(0);setSelected(initialPayment);setTreatmentOpen(false);setConfirm(null);setMessage("");setActionError("");},[locationSearch]);
  const switchTab=(next:typeof tab)=>{setTab(next);setConfirm(null);setMessage("");setActionError("");setSelected(null)};
  const filterStatus=(s:Filter)=>{setStatus(s);setPage(0);setSelected(null);setConfirm(null)};
  const mutate=async(action:"seed"|"remind")=>{

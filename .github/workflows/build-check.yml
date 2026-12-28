@@ -94,6 +94,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-kpi-drilldown-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-hr-kyc-dossier-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-legacy-dossiers-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-admin-legacy-dossiers-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-dossier-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-garage-dossier-browser.mjs
           node --import tsx --test scripts/test-native-auth-variants.ts

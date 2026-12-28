@@ -233,7 +233,6 @@ function AdminSession() {
     onSuccess: () => { utils.rentalApplications.list.invalidate(); },
   });
   const validateGarage = trpc.admin.validateGarage.useMutation({ onSuccess: () => utils.admin.garagesPending.invalidate() });
-  const validateKyc = trpc.admin.validateKyc.useMutation({ onSuccess: () => utils.admin.kycPending.invalidate() });
   const createStaff = trpc.admin.createStaff.useMutation({
     onSuccess: () => { utils.admin.staffList.invalidate(); setStaff({ email: "", name: "", password: "", role: "employee" }); },
   });
@@ -300,7 +299,6 @@ function AdminSession() {
   const createOrder = trpc.procurement.createOrder.useMutation({ onSuccess: () => { utils.procurement.listOrders.invalidate(); setOrder({ category: "vehicule", total: 0, notes: "" }); } });
   const setOrderStatus = trpc.procurement.setOrderStatus.useMutation({ onSuccess: () => utils.procurement.listOrders.invalidate() });
   const createLeave = trpc.hr.createLeave.useMutation({ onSuccess: () => { hrLeaves.refetch();utils.hr.leaves.invalidate(); setLeave({ userId: "", type: "conge", reason: "" }); } });
-  const decideLeave = trpc.hr.decideLeave.useMutation({ onSuccess: () => {hrLeaves.refetch();void utils.hr.leaves.invalidate();} });
   const upsertHr = trpc.hr.upsertRecord.useMutation({ onSuccess: () => { hrRecords.refetch();utils.hr.records.invalidate(); setHr({ userId: "", poste: "", contractType: "cdi", salaire: 0 }); } });
   const rateQuality = trpc.quality.rate.useMutation({ onSuccess: () => { utils.quality.list.invalidate(); setQuality({ targetType: "garage", targetId: "", grade: "B", note: "" }); } });
   const addMedia = trpc.media.add.useMutation({ onSuccess: () => { utils.media.list.invalidate(); setMedia({ type: "photo", title: "", url: "", channel: "" }); } });
@@ -1140,17 +1138,16 @@ function AdminSession() {
       {/* Documents à vérifier (KYC) */}
       <section className="mt-10" id="admin-documents-a-verifier-siret-kbis-rib-identite" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-documents-a-verifier-siret-kbis-rib-identite")}>
         <h2 className="text-lg font-bold text-slate-800">Documents à vérifier (SIRET / KBIS / RIB / identité)</h2>
+        <p className="mt-2 text-sm text-slate-600">Consultez les justificatifs, demandez des compléments ou prenez une décision motivée dans chaque dossier.</p>
         <div className="mt-3 space-y-2">
           {kycPending.data?.map((k) => (
-            <div key={k.id} className="card flex items-center justify-between p-3">
-              <span className="text-sm font-medium text-slate-700">
-                {k.userName ?? k.userEmail} <span className="text-xs text-slate-400">({k.accountType})</span>
+            <Link key={k.id} className="card block min-h-11 break-words p-3 hover:border-sky-600 focus-visible:outline focus-visible:outline-sky-700" to={`/superadmin/admin-validation-docs?dossier=${k.id}`}>
+              <span className="block text-sm font-medium text-slate-700">
+                {k.userName ?? k.userEmail} <span className="text-xs text-slate-500">({k.accountType})</span>
               </span>
-              <div className="flex gap-2">
-                <button className="btn-primary !py-1.5 !text-xs" onClick={() => validateKyc.mutate({ profileId: k.id, action: "valide" })}>Valider</button>
-                <button className="btn-outline !py-1.5 !text-xs" onClick={() => validateKyc.mutate({ profileId: k.id, action: "refuse" })}>Refuser</button>
-              </div>
-            </div>
+              <span className="mt-1 block text-xs text-slate-600">{k.status==="en_cours"?"En cours / compléments":"En attente de décision"}</span>
+              <span className="mt-1 inline-block text-sm font-bold text-sky-800 underline">Ouvrir le dossier de vérification #{k.id}</span>
+            </Link>
           ))}
           {kycPending.data?.length === 0 && <p className="text-sm text-slate-500">Aucun dossier en attente.</p>}
         </div>
@@ -1263,6 +1260,7 @@ function AdminSession() {
                 <span className="min-w-0 flex-1 break-words text-slate-600">#{p.id} · {translated(PAYMENT_TYPE_LABELS,p.type)}</span>
                 <span className="font-semibold">{p.amount} {p.currency}</span>
                 <span className="text-xs text-slate-400">{translated(PAYMENT_STATUS_LABELS,p.status)}</span>
+                <Link className="inline-flex min-h-11 items-center font-bold text-sky-800 underline" to={`/superadmin/admin-paiements?paiement=${p.id}`}>Ouvrir le dossier paiement #{p.id}</Link>
               </div>
             ))}
             {payments.data?.length === 0 && <p className="text-sm text-slate-500">Aucun paiement.</p>}
@@ -1378,8 +1376,8 @@ function AdminSession() {
             {createStaff.error && <p className="mt-2 text-sm text-red-600">{createStaff.error.message}</p>}
             <div className="mt-4 space-y-1">
               {staffList.data?.map((s) => (
-                <div key={s.id} className="card flex items-center justify-between p-2 text-sm">
-                  <div>
+                <div key={s.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+                  <div className="min-w-0 flex-1 break-words">
                     <span className="text-slate-700 font-medium">{s.name}</span>
                     <span className="text-slate-400"> — {s.email}</span>
                     <span className="ml-2 inline-flex items-center gap-1">
@@ -1387,6 +1385,7 @@ function AdminSession() {
                       {s.staffPosition && <span className="px-1.5 py-0.5 rounded bg-slate-50 text-[9px] text-slate-500">{STAFF_LABELS[s.staffPosition as StaffPosition] ?? s.staffPosition}</span>}
                     </span>
                   </div>
+                  {direction&&["employee","admin","super_admin"].includes(s.role)&&<Link className="inline-flex min-h-11 items-center text-sm font-bold text-sky-800 underline" to={`/superadmin/admin-employes?employe=${s.id}`}>Ouvrir la fiche employé #{s.id}</Link>}
                   {s.role !== "super_admin" && (
                     <button className="btn-outline !py-1 !text-xs" onClick={() => { if (confirm(`Supprimer ${s.email} ?`)) deleteUser.mutate({ userId: s.id }); }}>Supprimer</button>
                   )}
@@ -1476,7 +1475,7 @@ function AdminSession() {
             <p className="text-xs text-slate-500">Toutes les actions des employés et de la Direction sont enregistrées.</p>
             <div className="mt-3 max-h-80 space-y-1 overflow-y-auto">
               {auditLog.data?.map((l) => (
-                <div key={l.id} className="card flex items-center justify-between p-2 text-xs">
+                <div key={l.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-xs">
                   <span className="font-mono text-slate-700">{l.action}{l.entityType ? ` · ${l.entityType}#${l.entityId ?? ""}` : ""}</span>
                   <span className="text-slate-400">{l.actorEmail ?? `#${l.actorId}`}{l.ipAddress ? ` · ${l.ipAddress}` : ""} · {new Date(l.createdAt).toLocaleString("fr-FR")}</span>
                 </div>
@@ -1576,9 +1575,10 @@ function AdminSession() {
             </form>
             <div className="mt-3 space-y-1">
               {partnersList.data?.map((p) => (
-                <div key={p.id} className="card flex items-center justify-between p-2 text-sm">
-                  <span className="text-slate-700">{p.name} <span className="text-xs text-slate-400">({p.type}{p.country ? ` · ${p.country}` : ""})</span></span>
-                  <div className="flex gap-2">
+                <div key={p.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-sm">
+                  <span className="min-w-0 break-words text-slate-700">{p.name} <span className="text-xs text-slate-400">({p.type}{p.country ? ` · ${p.country}` : ""})</span></span>
+                  <Link className="inline-flex min-h-11 items-center font-bold text-sky-800 underline" to={`/superadmin/partenaires/reseau/${p.id}`}>Ouvrir le dossier partenaire #{p.id}</Link>
+                  <div className="flex flex-wrap gap-2">
                     <button className="btn-outline !py-1 !text-xs" onClick={() => setPartnerActive.mutate({ id: p.id, active: !p.active })}>{p.active ? "Actif" : "Inactif"}</button>
                     <button className="btn-outline !py-1 !text-xs" onClick={() => { if (confirm(`Supprimer ${p.name} ?`)) deletePartner.mutate({ id: p.id }); }}>Supprimer</button>
                   </div>
@@ -1851,9 +1851,9 @@ function AdminSession() {
             </form>
             <div className="mt-2 space-y-1">
               {hrLeaves.data?.map((l) => (
-                <div key={l.id} className="card flex items-center justify-between p-2 text-xs">
+                <div key={l.id} className="card flex flex-wrap items-center justify-between gap-2 p-2 text-xs">
                   <Link to={"/superadmin/centre-r-h?demande="+l.id} className="text-slate-700 underline">User #{l.userId} · {l.type} <span className={l.status === "approuve" ? "text-green-600" : l.status === "refuse" ? "text-red-600" : "text-slate-400"}>({l.status})</span></Link>
-                  {l.status === "demande" && <span className="flex gap-1"><button className="btn-outline !py-0.5 !text-xs !border-green-500 !text-green-600" onClick={() => decideLeave.mutate({ id: l.id, status: "approuve" })}>Approuver</button><button className="btn-outline !py-0.5 !text-xs !border-red-400 !text-red-500" onClick={() => decideLeave.mutate({ id: l.id, status: "refuse" })}>Refuser</button></span>}
+                  {l.status === "demande" && <Link className="min-h-11 inline-flex items-center text-sm font-bold text-sky-800 underline" to={"/superadmin/centre-r-h?demande="+l.id}>Traiter la demande #{l.id}</Link>}
                 </div>
               ))}
               {hrLeaves.data?.length === 0 && <p className="text-sm text-slate-500">Aucune demande.</p>}
