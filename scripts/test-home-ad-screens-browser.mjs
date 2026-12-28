@@ -18,7 +18,7 @@ const mock = {
      a.path.endsWith("currency")?'export const useCurrency=()=>({format:x=>x+" €",country:"FR"});':'export const getToken=()=>null;',loader:"js"}));
  }
 };
-const compiled=await build({stdin:{contents:`import React from "react"; import { createRoot } from "react-dom/client"; import { BrowserRouter,Routes,Route } from "react-router-dom"; import HomeAdScreen from "./client/src/components/HomeAdScreen"; import DemandePublicite from "./client/src/pages/DemandePublicite"; createRoot(document.getElementById("root")).render(<BrowserRouter><Routes><Route path="/" element={<main><HomeAdScreen placementKey="ad_accueil_haut"/><HomeAdScreen placementKey="ad_accueil_milieu"/><HomeAdScreen placementKey="ad_accueil_bas"/></main>}/><Route path="/demande-publicite" element={<DemandePublicite/>}/></Routes></BrowserRouter>);`,resolveDir:root,loader:"tsx"},bundle:true,jsx:"automatic",platform:"browser",write:false,outdir:"output",plugins:[mock]});
+const compiled=await build({stdin:{contents:`import React from "react"; import { createRoot } from "react-dom/client"; import { BrowserRouter,Routes,Route } from "react-router-dom"; import HomeAdScreen from "./client/src/components/HomeAdScreen"; import DemandePublicite from "./client/src/pages/DemandePublicite"; createRoot(document.getElementById("root")).render(<BrowserRouter><Routes><Route path="/" element={<main><HomeAdScreen destination={new URLSearchParams(location.search).get("country")||undefined} placementKey="ad_accueil_haut"/><HomeAdScreen destination={new URLSearchParams(location.search).get("country")||undefined} placementKey="ad_accueil_milieu"/><HomeAdScreen destination={new URLSearchParams(location.search).get("country")||undefined} placementKey="ad_accueil_bas"/></main>}/><Route path="/demande-publicite" element={<DemandePublicite/>}/></Routes></BrowserRouter>);`,resolveDir:root,loader:"tsx"},bundle:true,jsx:"automatic",platform:"browser",write:false,outdir:"output",plugins:[mock]});
 const css=await postcss([tailwindcss(resolve(repo,"tailwind.config.js"))]).process(await readFile(resolve(repo,"client/src/index.css"),"utf8"),{from:resolve(repo,"client/src/index.css")});
 const componentCss=compiled.outputFiles.find(f=>f.path.endsWith(".css")).text;
 const js=compiled.outputFiles.find(f=>f.path.endsWith(".js")).text;
@@ -98,7 +98,10 @@ try {
       {id:3,titre:"INJECTION",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"javascript:alert(1)",emplacement:"ad_accueil_bas",active:true},
       {id:4,titre:"AUTRE EMPLACEMENT",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_produit",active:true},
       {id:5,titre:"Image indisponible",imageUrl:"/broken-campaign.jpg",targetUrl:"/acheter",emplacement:"accueil-2",active:true},
-      {id:6,titre:"Création historique active",imageUrl:"/videos/home/home_reparer.jpg",targetUrl:"/pieces",emplacement:"accueil-services",active:true}
+      {id:6,titre:"Création historique active",imageUrl:"/videos/home/home_reparer.jpg",targetUrl:"/pieces",emplacement:"accueil-services",active:true},
+      {id:7,titre:"FR seulement",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_haut",active:true,countryTargets:["FR"]},
+      {id:8,titre:"US seulement",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_haut",active:true,countryTargets:["US"]},
+      {id:9,titre:"Monde",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_milieu",active:true,countryTargets:[]}
     ];});
     await page.goto("https://qa.mkapms.site/");
     const real=page.getByTestId(testCards[0]);
@@ -115,6 +118,14 @@ try {
     assert(await broken.getByText("PUBLICITÉ",{exact:true}).isVisible());
     assert.equal(await broken.locator("a.mka-ad-screen__creative").count(),0);
     for(const label of ["INJECTION","INACTIF","AUTRE EMPLACEMENT","DÉCOUVRIR NOS SERVICES"])assert.equal(await page.getByText(label,{exact:true}).count(),0);
+    for(const country of ["FR","US"]){
+      await page.goto("https://qa.mkapms.site/?country="+country);
+      await page.getByTestId(testCards[0]).getByText(country+" seulement",{exact:true}).waitFor();
+      assert.equal(await page.getByText((country==="FR"?"US":"FR")+" seulement",{exact:true}).count(),0);
+      assert.equal(await page.getByText("Visuel de test actif",{exact:true}).count(),0);
+      await page.getByTestId(testCards[1]).getByText("Monde",{exact:true}).waitFor();
+      await page.getByTestId(testCards[2]).getByText("MKA.P-MS · Espace publicitaire",{exact:true}).waitFor();
+    }
     console.log(width,"Active creative, inactive/unsafe/unrelated/broken rejected PASS");
     await page.close();
   }

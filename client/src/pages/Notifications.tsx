@@ -55,6 +55,7 @@ const TYPE_CONFIG: Record<string, { label: string; icon: typeof Bell; color: str
   reservation: { label: "Réservations", icon: Key, color: "bg-[#D4AF37]/10 text-[#D4AF37]" },
   securite: { label: "Sécurité", icon: Shield, color: "bg-red-50 text-red-600" },
   support: { label: "Support", icon: LifeBuoy, color: "bg-slate-50 text-slate-600" },
+  supervision_consultative: { label: "Supervision Direction", icon: Shield, color: "bg-amber-50 text-amber-700" },
   systeme: { label: "Système", icon: Bell, color: "bg-slate-50 text-slate-600" },
   validation: { label: "Validation", icon: Check, color: "bg-green-50 text-green-600" },
   vo: { label: "Véhicule d'occasion", icon: Car, color: "bg-blue-50 text-blue-600" },

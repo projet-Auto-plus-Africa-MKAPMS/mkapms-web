@@ -15,11 +15,11 @@
  *   - Language OS → traduction dynamique des templates (fallback fr)
  *   - Identity OS → préférences utilisateur (identityId ↔ userId)
  */
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, sql,inArray } from "drizzle-orm";
 import { bigserial, boolean, integer, jsonb, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "../db.js";
-import { notifications } from "../schema.js";
+import { notifications,users } from "../schema.js";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "../trpc.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import { listTriggers, notifyEvent } from "./triggers.js";
@@ -114,6 +114,15 @@ export async function notifyPersonalReminderInApp(
     body:input.title, url:"/intelligence?rappels=1",
   });
   return "created";
+}
+
+/** Mandatory internal governance alert: only current Direction roles, no provider,
+ * no external channels. Called inside the alert transaction. */
+export async function notifyDirectionAdvisoryInApp(tx:Pick<typeof db,"select"|"insert">,input:{now:Date;alertCount:number}):Promise<number>{
+ const recipients=await tx.select({id:users.id}).from(users).where(and(inArray(users.role,["super_admin","admin"]),eq(users.status,"active")));
+ if(!recipients.length)return 0;
+ const rows=await tx.insert(notifications).values(recipients.map(r=>({userId:r.id,type:"supervision_consultative",title:"Supervision : nouveaux signaux à examiner",body:`${input.alertCount} alerte(s) de Direction sont disponibles dans le Centre de contrôle. Aucune mesure automatique.`,url:"/superadmin/smart-engine?tab=alertes",createdAt:input.now}))).returning({id:notifications.id});
+ return rows.length;
 }
 
 export async function setUserPrefs(userId: number, patch: Record<string, unknown>) {

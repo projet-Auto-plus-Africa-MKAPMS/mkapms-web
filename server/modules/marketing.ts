@@ -3,6 +3,7 @@
 import {
   boolean,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -122,6 +123,7 @@ export const banners = pgTable("banners", {
   targetUrl: text("target_url"),
   emplacement: varchar("emplacement", { length: 64 }),
   ordre: integer("ordre").notNull().default(0),
+  countryTargets: jsonb("country_targets").$type<string[]>(),
   active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

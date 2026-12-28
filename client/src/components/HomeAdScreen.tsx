@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, ArrowRight, Monitor, Pause, Play } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { findHomeAdPlacement, homeAdRequestUrl, matchesHomeAdPlacement, safeBannerUrl, type HomeAdKey } from "@shared/home-ad-placements";
+import { adTargetsMatch } from "@shared/home-ad-territories";
 import "./HomeAdScreen.css";
 
 type HouseAd = { title: string; caption: string; image: string };
@@ -29,20 +30,21 @@ const HOUSE_ADS: Record<HomeAdKey, HouseAd[]> = {
   ad_accueil_bas: [ACTIVITIES, SPACE, PRODUCTS],
 };
 
-export default function HomeAdScreen({ placementKey }: { placementKey: HomeAdKey }) {
+export default function HomeAdScreen({ placementKey, destination }: { placementKey: HomeAdKey; destination?: string }) {
   const placement = findHomeAdPlacement(placementKey);
   const compact = placementKey === "ad_accueil_milieu";
   // Réutilise exclusivement le moteur public des créations actives ; les demandes
   // approuvées ne sont jamais interprétées comme des campagnes diffusées.
-  const banners = trpc.marketing.banners.useQuery({}, { staleTime: 60_000 });
+  const banners = trpc.marketing.banners.useQuery({destination}, { staleTime: 60_000 });
   const [failedIds, setFailedIds] = useState<number[]>([]);
   const ads = (Array.isArray(banners.data) ? banners.data : []).filter(b =>
-    b.active && matchesHomeAdPlacement(placement, b.emplacement) && b.titre?.trim() &&
+    b.active && adTargetsMatch(b.countryTargets,destination) && matchesHomeAdPlacement(placement, b.emplacement) && b.titre?.trim() &&
     safeBannerUrl(b.imageUrl) && safeBannerUrl(b.targetUrl) && !failedIds.includes(b.id)
   );
   const fallback = HOUSE_ADS[placementKey];
   const count = ads.length || fallback.length;
   const [index, setIndex] = useState(0);
+  useEffect(() => setIndex(0), [destination]);
   const [paused, setPaused] = useState(false);
   const [interacting, setInteracting] = useState(false);
   const [visible, setVisible] = useState(false);

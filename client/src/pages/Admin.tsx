@@ -223,7 +223,7 @@ function AdminSession() {
   const moderate = trpc.admin.moderateAnnonce.useMutation({ onSuccess: () => { utils.admin.annoncesPending.invalidate(); utils.admin.annoncesAll.invalidate(); } });
   const deleteAnnonce = trpc.admin.deleteAnnonce.useMutation({ onSuccess: () => { utils.admin.annoncesPending.invalidate(); utils.admin.annoncesAll.invalidate(); } });
   const pubRequestsQ = trpc.admin.pubRequestsList.useQuery(undefined, { enabled });
-  const activeBannersQ = trpc.marketing.banners.useQuery({}, { enabled: direction, staleTime: 60_000 });
+  const activeBannersQ = trpc.marketing.homeBannerActiveList.useQuery(undefined, { enabled: direction, staleTime: 60_000 });
   const decidePub = trpc.admin.decidePubRequest.useMutation({ onSuccess: () => utils.admin.pubRequestsList.invalidate() });
   const deletePub = trpc.admin.deletePubRequest.useMutation({ onSuccess: () => utils.admin.pubRequestsList.invalidate() });
   const rentalAppsQ = trpc.rentalApplications.list.useQuery({ status: "submitted" }, { enabled });

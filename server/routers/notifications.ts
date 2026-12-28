@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
+import { isDirection } from "@shared/roles";
 import { notifications, savedSearches } from "../schema.js";
 
 // Le paramètre d'identité distingue les caches du client ; il n’accorde
@@ -14,6 +15,9 @@ function verifierSessionNotification(uid: number, sessionUserId?: number) {
   }
 }
 
+// Les avis de supervision restent privés après un retrait du rôle Direction.
+const advisoryVisibility=(role:string)=>isDirection(role)?undefined:ne(notifications.type,"supervision_consultative");
+
 // Notifications utilisateur (transverse, base unique). Alimentées par les alertes
 // de recherche sauvegardée, réservations, messages, validations, etc.
 export const notificationsRouter = router({
@@ -24,7 +28,7 @@ export const notificationsRouter = router({
       return db
         .select()
         .from(notifications)
-        .where(eq(notifications.userId, ctx.user.uid))
+        .where(and(eq(notifications.userId, ctx.user.uid),advisoryVisibility(ctx.user.role)))
         .orderBy(desc(notifications.createdAt))
         .limit(input?.limit ?? 30);
     }),
@@ -36,7 +40,7 @@ export const notificationsRouter = router({
     const [r] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(notifications)
-      .where(and(eq(notifications.userId, ctx.user.uid), eq(notifications.read, false)));
+      .where(and(eq(notifications.userId, ctx.user.uid), eq(notifications.read, false),advisoryVisibility(ctx.user.role)));
     return r?.count ?? 0;
   }),
 
@@ -47,7 +51,7 @@ export const notificationsRouter = router({
       await db
         .update(notifications)
         .set({ read: true })
-        .where(and(eq(notifications.id, input.id), eq(notifications.userId, ctx.user.uid)));
+        .where(and(eq(notifications.id, input.id), eq(notifications.userId, ctx.user.uid),advisoryVisibility(ctx.user.role)));
       return { ok: true };
     }),
 
@@ -58,7 +62,7 @@ export const notificationsRouter = router({
     await db
       .update(notifications)
       .set({ read: true })
-      .where(and(eq(notifications.userId, ctx.user.uid), eq(notifications.read, false)));
+      .where(and(eq(notifications.userId, ctx.user.uid), eq(notifications.read, false),advisoryVisibility(ctx.user.role)));
     return { ok: true };
   }),
 });

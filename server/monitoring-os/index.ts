@@ -11,11 +11,12 @@
  */
 import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { publicProcedure, adminProcedure, router } from "../trpc.js";
+import { publicProcedure, adminProcedure, directionProcedure, pdgProcedure, router } from "../trpc.js";
 import { getPlatformHealth } from "../smart-engine/services/platform-health.js";
 import { smartAlerts } from "../smart-engine/schema.js";
 import { getStats } from "../engine-registry/service.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
+import { advisoryOverview,runAdvisoryMonitoring } from "./advisory.js";
 import { detectionTardive, nonMesures, surveiller } from "./domaines.js";
 
 export interface MonitoringOverview {
@@ -114,6 +115,8 @@ export async function dashboard(): Promise<EngineDashboard> {
 
 // ── Router tRPC ─────────────────────────────────────────────────────────
 export const monitoringOsRouter = router({
+  advisory: directionProcedure.query(()=>advisoryOverview()),
+  advisoryScan: pdgProcedure.mutation(()=>runAdvisoryMonitoring()),
   meta: publicProcedure.query(() => MONITORING_OS_META),
   healthStatus: publicProcedure.query(() => healthStatus()),
   controlCenterFeed: publicProcedure.query(() => controlCenterFeed()),

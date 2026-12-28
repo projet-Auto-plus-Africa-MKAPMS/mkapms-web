@@ -6534,7 +6534,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/CentreIntelligences.tsx embarque lib/modeleIa.ts (trpc.intelligences)"
       ],
       "monitoring": [
-        "client/src/pages/CentreIntelligences.tsx appelle trpc.monitoringOs"
+        "client/src/pages/CentreIntelligences.tsx appelle trpc.monitoringOs",
+        "client/src/pages/CentreIntelligences.tsx embarque components/AdvisoryMonitoringPanel.tsx (trpc.monitoringOs)"
       ],
       "notification": [
         "routers/admin.ts importe modules/search-alerts.ts"
@@ -8329,6 +8330,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "finance",
       "importafrica",
       "intelligences",
+      "monitoring",
       "order_engine",
       "vo_espaces"
     ],
@@ -14508,10 +14510,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "createPubRequest",
       "createQr",
       "createReferral",
+      "homeBannerActiveList",
       "homeBannerList",
       "qrList",
       "scan",
       "setHomeBannerActive",
+      "setHomeBannerTerritories",
       "subscribeNewsletter",
       "unsubscribe"
     ],
@@ -14526,6 +14530,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "acces": [
       "admin",
+      "direction",
       "pdg",
       "public"
     ],
@@ -14915,7 +14920,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "monitoringOs"
     ],
-    "fichiersServeur": 2,
+    "fichiersServeur": 6,
     "dependancesDeclarees": [
       "core",
       "event_bus",
@@ -14927,49 +14932,71 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "dependancesDetectees": [
       "core",
+      "document",
       "event_bus",
       "identity",
       "notification",
+      "order_engine",
+      "payment_orchestrator",
       "scheduler",
       "smart",
       "visibility"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "document",
+      "order_engine",
+      "payment_orchestrator"
     ],
     "dependances": [
       "core",
+      "document",
       "event_bus",
       "identity",
       "notification",
+      "order_engine",
+      "payment_orchestrator",
       "scheduler",
       "smart",
       "visibility"
     ],
-    "integrationsTechniques": [
-      "identity"
-    ],
+    "integrationsTechniques": [],
     "preuvesDependances": {
       "core": [
-        "monitoring-os/domaines.ts importe db.ts",
-        "monitoring-os/domaines.ts importe schema.ts",
-        "monitoring-os/domaines.ts importe engine-registry/service.ts"
+        "monitoring-os/advisory.integration.test.ts importe db.ts",
+        "monitoring-os/advisory.ts importe db.ts",
+        "monitoring-os/advisory.ts importe engine-registry/schema.ts"
+      ],
+      "document": [
+        "monitoring-os/advisory.ts importe document-os/index.ts"
       ],
       "event_bus": [
+        "monitoring-os/advisory.ts importe event-bus/schema.ts",
         "monitoring-os/domaines.ts importe event-bus/service.ts",
         "monitoring-os/domaines.ts publie des événements"
       ],
       "identity": [
+        "monitoring-os/advisory.ts importe identity-os/schema.ts",
         "monitoring-os/index.ts importe identity-os/contract.ts",
         "monitoring-os/index.ts exige une session Identity (procédure protégée)"
       ],
       "notification": [
+        "monitoring-os/advisory.integration.test.ts importe routers/notifications.ts",
+        "monitoring-os/advisory.ts importe notification-os/index.ts",
         "monitoring-os/domaines.ts importe notification-os/index.ts"
+      ],
+      "order_engine": [
+        "monitoring-os/advisory.ts importe order-engine/schema.ts"
+      ],
+      "payment_orchestrator": [
+        "monitoring-os/advisory.ts importe payment-orchestrator/schema.ts"
       ],
       "scheduler": [
         "monitoring-os/domaines.ts importe scheduler-os/index.ts"
       ],
       "smart": [
-        "monitoring-os/domaines.ts importe smart-engine/schema.ts",
-        "monitoring-os/domaines.ts importe smart-engine/services/platform-health.ts",
-        "monitoring-os/domaines.ts ouvre une alerte du Système Intelligent"
+        "monitoring-os/advisory.ts importe smart-engine/schema.ts",
+        "monitoring-os/advisory.ts ouvre une alerte du Système Intelligent",
+        "monitoring-os/domaines.ts importe smart-engine/schema.ts"
       ],
       "visibility": [
         "monitoring-os/domaines.ts importe visibility-os/index.ts"
@@ -14980,7 +15007,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "analytics",
       "core",
       "intelligences",
-      "smart"
+      "smart",
+      "smart_audit"
     ],
     "evenementsPublies": [
       "moteur.degrade"
@@ -14995,14 +15023,24 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "ecrans": [],
     "ecransHotes": [
       {
+        "fichier": "client/src/pages/CentreSystemeIntelligent.tsx",
+        "route": "/admin/systeme-intelligent",
+        "composants": [
+          "components/AdvisoryMonitoringPanel.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/CentreIntelligences.tsx",
         "route": "/admin/intelligences/direction",
         "composants": [
+          "components/AdvisoryMonitoringPanel.tsx",
           "trpc.monitoringOs"
         ]
       }
     ],
     "procedures": [
+      "advisory",
+      "advisoryScan",
       "controlCenterFeed",
       "dashboard",
       "detectionTardive",
@@ -15016,6 +15054,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [
       "admin",
+      "direction",
+      "pdg",
       "public"
     ],
     "textes": 0,
@@ -15161,8 +15201,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15175,8 +15215,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15259,8 +15299,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15273,8 +15313,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15287,8 +15327,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15301,8 +15341,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15315,8 +15355,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15329,8 +15369,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15343,8 +15383,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15357,8 +15397,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15371,8 +15411,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15413,8 +15453,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 148,
+        "textes": 51,
+        "mots": 150,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15493,8 +15533,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 675,
-    "mots": 2021,
+    "textes": 687,
+    "mots": 2045,
     "battement": "pont_os",
     "manques": []
   },
@@ -15593,6 +15633,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat_officiel",
       "achat_particulier",
       "achat_pro",
+      "monitoring",
       "payment",
       "product_page_engine"
     ],
@@ -17093,6 +17134,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "monitoring",
       "parts_engine",
       "payment",
       "payout_engine",
@@ -23070,11 +23112,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/smart-engine"
         ],
-        "cliquables": 87,
+        "cliquables": 88,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 365,
-        "mots": 1868
+        "textes": 366,
+        "mots": 1871
       }
     ],
     "ecransHotes": [
@@ -23252,8 +23294,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 440,
-    "mots": 2192,
+    "textes": 441,
+    "mots": 2195,
     "battement": "contrat",
     "manques": [
       {
@@ -23286,11 +23328,16 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDetectees": [
       "ai_fabric",
       "core",
+      "monitoring",
       "smart"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "monitoring"
     ],
     "dependances": [
       "ai_fabric",
       "core",
+      "monitoring",
       "smart"
     ],
     "integrationsTechniques": [],
@@ -23302,6 +23349,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "smart-audit/index.ts importe trpc.ts",
         "smart-audit/service.ts importe db.ts",
         "smart-audit/service.ts importe engine-registry/service.ts"
+      ],
+      "monitoring": [
+        "client/src/pages/CentreSystemeIntelligent.tsx embarque components/AdvisoryMonitoringPanel.tsx (trpc.monitoringOs)"
       ],
       "smart": [
         "smart-audit/service.ts importe smart-engine/services/alert-engine.ts",

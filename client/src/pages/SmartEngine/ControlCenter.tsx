@@ -1572,13 +1572,15 @@ function AlertesTab({initialSeverity}:{initialSeverity?:"critical"}) {
                   </div>
                 </div>
                 <div className="mt-2 flex gap-2">
-                  <button
+                  {a.category === "supervision_consultative" ? <button
+                    onClick={() => resolve.mutate({ id: a.id, status: "acknowledged" })}
+                    title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || resolve.isPending}
+                    className="rounded-full bg-[#111] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
+                  >Marquer comme examiné</button> : <button
                     onClick={() => resolve.mutate({ id: a.id, status: "resolved" })}
                     title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || resolve.isPending}
                     className="rounded-full bg-[#111] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
-                  >
-                    Résolu
-                  </button>
+                  >Résolu</button>}
                   <button
                     onClick={() => resolve.mutate({ id: a.id, status: "dismissed" })}
                     title={!isPdg?"Action réservée au PDG":undefined} disabled={!isPdg || resolve.isPending}

@@ -1,14 +1,15 @@
 import { z } from "zod";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
-import { HOME_BANNER_KEYS, canActivateHomeBanner, homeBannerDraftSchema, homeBannerStateSchema } from "../services/home-banner-rules.js";
-import { router, publicProcedure, adminProcedure, pdgProcedure } from "../trpc.js";
+import { HOME_BANNER_KEYS, canActivateHomeBanner, homeBannerDraftSchema, homeBannerStateSchema, homeBannerTerritoriesSchema } from "../services/home-banner-rules.js";
+import { router, publicProcedure, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { qrCodes, referralCodes, banners, pubRequests } from "../schema.js";
 import { prepareCampaign, createCampaign, listCampaigns, confirmSend, refreshAudience, resumeCampaign } from "../services/campaign-engine.js";
 import { requestNewsletter, confirmNewsletter, unsubscribeByToken } from "../services/newsletter-consent.js";
 import { AUDIENCE_ROLES } from "../services/marketing-consent-policy.js";
 import { isKnownCountryCode } from "../partner-engine/world-countries.js";
+import { adTargetsMatch, isAdDestination } from "../../shared/home-ad-territories.js";
 const segment=z.object({pays:z.string().length(2).refine(isKnownCountryCode).optional(),langue:z.string().regex(/^[a-z]{2,3}(?:-[a-zA-Z]{2,4})?$/).max(8).optional(),audienceRole:z.enum(AUDIENCE_ROLES).optional()});
 
 // Marketing / QR codes / parrainage / bannières (Plan Partie 2 §18).
@@ -36,11 +37,12 @@ export const marketingRouter = router({
     .mutation(async ({input})=>({ok:await unsubscribeByToken(input.token)})),
 
   banners: publicProcedure
-    .input(z.object({ emplacement: z.string().optional() }).default({}))
+    .input(z.object({ emplacement: z.string().optional(), destination: z.string().refine(isAdDestination).optional() }).strict().default({}))
     .query(async ({ input }) => {
       const conds = [eq(banners.active, true)];
       if (input.emplacement) conds.push(eq(banners.emplacement, input.emplacement));
-      return db.select().from(banners).where(conds.length > 1 ? sql`${conds[0]} AND ${conds[1]}` : conds[0]).orderBy(banners.ordre);
+      const rows = await db.select().from(banners).where(and(...conds)).orderBy(banners.ordre);
+      return rows.filter(banner => adTargetsMatch(banner.countryTargets, input.destination));
     }),
 
   // Scan d'un QR code: incrémente le compteur et renvoie la cible.
@@ -80,6 +82,18 @@ export const marketingRouter = router({
   homeBannerList: pdgProcedure.query(async () =>
     db.select().from(banners).where(inArray(banners.emplacement, HOME_BANNER_KEYS)).orderBy(banners.ordre, desc(banners.createdAt))),
 
+  homeBannerActiveList: directionProcedure.query(async () =>
+    db.select().from(banners).where(and(eq(banners.active,true),inArray(banners.emplacement,HOME_BANNER_KEYS))).orderBy(banners.ordre)),
+
+  setHomeBannerTerritories: pdgProcedure.input(homeBannerTerritoriesSchema).mutation(async ({input}) => {
+    const [updated] = await db.update(banners).set({countryTargets: input.countryTargets}).where(and(
+      eq(banners.id,input.id), inArray(banners.emplacement,HOME_BANNER_KEYS), eq(banners.active,input.expectedActive),
+      input.expectedTargets === null ? isNull(banners.countryTargets) : eq(banners.countryTargets,input.expectedTargets)
+    )).returning();
+    if (!updated) throw new TRPCError({code:"CONFLICT",message:"Le ciblage ou l’état de diffusion a changé. Actualisez la liste."});
+    return updated;
+  }),
+
   // Contrat historique conservé pour les autres supports. Aucune création
   // directe active n'est possible sur les emplacements du nouveau centre PDG.
   createBanner: adminProcedure
@@ -103,9 +117,10 @@ export const marketingRouter = router({
       const [banner] = await db.select().from(banners).where(and(eq(banners.id, input.id), inArray(banners.emplacement, HOME_BANNER_KEYS))).limit(1);
       if (!banner) throw new TRPCError({ code: "NOT_FOUND", message: "Visuel d'accueil introuvable." });
       if (banner.active !== input.expectedActive) throw new TRPCError({ code: "CONFLICT", message: "L'état de diffusion a changé. Actualisez la liste." });
-      if (input.active && !canActivateHomeBanner(banner)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le visuel et sa destination doivent être valides avant diffusion." });
+      if (input.active && !canActivateHomeBanner(banner)) throw new TRPCError({ code: "BAD_REQUEST", message: "Le visuel, son lien et ses destinations géographiques doivent être valides avant diffusion." });
       const [updated] = await db.update(banners).set({ active: input.active }).where(and(
-        eq(banners.id, input.id), eq(banners.active, input.expectedActive), inArray(banners.emplacement, HOME_BANNER_KEYS)
+        eq(banners.id, input.id), eq(banners.active, input.expectedActive), inArray(banners.emplacement, HOME_BANNER_KEYS),
+        banner.countryTargets === null ? isNull(banners.countryTargets) : eq(banners.countryTargets,banner.countryTargets)
       )).returning();
       if (!updated) throw new TRPCError({ code: "CONFLICT", message: "L'état de diffusion a changé. Actualisez la liste." });
       return updated;

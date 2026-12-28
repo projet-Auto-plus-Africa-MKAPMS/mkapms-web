@@ -616,6 +616,14 @@ async function bootstrap() {
     // valide ensuite. Aucune décision humaine n'est appliquée automatiquement.
     // Idempotent (propositions dédupliquées par signature), jamais bloquant.
     async function smartAutoWork() {
+      // Independent, limited observer: never runs an action or sends externally.
+      try {
+        const { runAdvisoryMonitoring } = await import("./monitoring-os/advisory.js");
+        const r = await runAdvisoryMonitoring();
+        console.log(`[monitoring] signaux observés ${r.observed}/${r.total}, alertes ${r.created}, notifications internes ${r.notified}`);
+      } catch {
+        console.warn("[monitoring] relevé consultatif indisponible");
+      }
       try {
         const { generateOptimizations } = await import("./smart-engine/services/auto-optimization.js");
         const opt = await generateOptimizations();

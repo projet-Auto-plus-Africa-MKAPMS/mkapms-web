@@ -10,17 +10,17 @@ const fixture={
   b.onResolve({filter:/^@shared\//},a=>({path:resolve(process.cwd(),"shared",a.path.slice(8).replace(/\.js$/,".ts"))}));
   b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/auth\.js|\.\.\/services\/(?:campaign-engine|newsletter-consent|marketing-consent-policy)\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
   b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
-    if(a.path.endsWith("schema.js"))return {contents:'export const banners={id:"id",titre:"titre",active:"active",emplacement:"emplacement",ordre:"ordre",createdAt:"createdAt"}; export const qrCodes={},referralCodes={},newsletterSubscribers={},pubRequests={};'};
+    if(a.path.endsWith("schema.js"))return {contents:'export const banners={id:"id",titre:"titre",active:"active",emplacement:"emplacement",ordre:"ordre",createdAt:"createdAt",countryTargets:"countryTargets"}; export const qrCodes={},referralCodes={},newsletterSubscribers={},pubRequests={};'};
     if(a.path.endsWith("auth.js"))return {contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
     if(a.path.endsWith("campaign-engine.js"))return {contents:'export const prepareCampaign=async()=>{}, createCampaign=async()=>{}, listCampaigns=async()=>{}, confirmSend=async()=>{}, refreshAudience=async()=>{}, resumeCampaign=async()=>{};'};
     if(a.path.endsWith("newsletter-consent.js"))return {contents:'export const requestNewsletter=async()=>{}, confirmNewsletter=async()=>{}, unsubscribeByToken=async()=>{};'};
     if(a.path.endsWith("marketing-consent-policy.js"))return {contents:'export const AUDIENCE_ROLES=["particulier","pro","fabricant","partenaire"];'};
-    if(a.path==="drizzle-orm")return {contents:'export const eq=(col,val)=>row=>row[col]===val, and=(...conds)=>row=>conds.every(fn=>fn(row)), inArray=(col,vals)=>row=>vals.includes(row[col]), desc=()=>null, sql=(strings,...conds)=>row=>conds.every(fn=>fn(row));'};
+    if(a.path==="drizzle-orm")return {contents:'export const eq=(col,val)=>row=>JSON.stringify(row[col])===JSON.stringify(val), isNull=col=>row=>row[col]==null, and=(...conds)=>row=>conds.every(fn=>fn(row)), inArray=(col,vals)=>row=>vals.includes(row[col]), desc=()=>null, sql=(strings,...conds)=>row=>conds.every(fn=>fn(row));'};
     return {contents:`
       const rows=globalThis.fixtureRows=[];
       export const db={
        select(){let condition=()=>true;const selector={from(){return selector},where(c){condition=c;return selector},orderBy(){return selector},limit(){return selector},then(ok,err){return Promise.resolve(rows.filter(condition).map(r=>({...r}))).then(ok,err)}};return selector},
-       insert(){let v;return {values(input){v=input;return this},returning(){const row={id:rows.length+1,active:true,createdAt:new Date(),...v};rows.push(row);return Promise.resolve([{...row}])}}},
+       insert(){let v;return {values(input){v=input;return this},returning(){const row={id:rows.length+1,active:true,createdAt:new Date(),countryTargets:null,...v};rows.push(row);return Promise.resolve([{...row}])}}},
        update(){let patch,condition;return {set(v){patch=v;return this},where(c){condition=c;return this},returning(){const target=rows.filter(condition);target.forEach(r=>Object.assign(r,patch));return Promise.resolve(target.map(r=>({...r})))}}}
       };
     `};
@@ -50,7 +50,7 @@ for(const value of ["javascript:alert(1)","data:text/html,test","//other.test/x"
 }
 await assert.rejects(()=>pdg.createHomeBanner({...input,emplacement:"ad_produit"}),e=>e.code==="BAD_REQUEST");
 await assert.rejects(()=>pdg.createHomeBanner({...input,active:true}),e=>e.code==="BAD_REQUEST");
-const draft=await pdg.createHomeBanner(input);
+const draft=await pdg.createHomeBanner({...input,countryTargets:[]});
 assert.equal(draft.active,false);
 assert.equal((await pdg.homeBannerList()).length,1);
 assert.equal((await pub.banners({emplacement:input.emplacement})).length,0);
@@ -65,4 +65,29 @@ assert.equal((await pub.banners({emplacement:input.emplacement})).length,0);
 assert.equal((await pdg.homeBannerList()).length,1);
 globalThis.fixtureRows.push({id:99,active:false,titre:"ancien",imageUrl:"javascript:alert(1)",targetUrl:"/acheter",emplacement:"accueil-1",ordre:0});
 await assert.rejects(()=>pdg.setHomeBannerActive({id:99,active:true,expectedActive:false}),e=>e.code==="BAD_REQUEST");
+for (const countryTargets of [["ZZ"],["FR","FR"]]) await assert.rejects(()=>pdg.createHomeBanner({...input,countryTargets}),e=>e.code==="BAD_REQUEST");
+const unknown=await pdg.createHomeBanner(input);
+await assert.rejects(()=>pdg.setHomeBannerActive({id:unknown.id,active:true,expectedActive:false}),e=>e.code==="BAD_REQUEST");
+const france=await pdg.createHomeBanner({...input,titre:"FR",countryTargets:["FR"]});
+const us=await pdg.createHomeBanner({...input,titre:"US",countryTargets:["US"]});
+for(const row of [france,us,draft]) await pdg.setHomeBannerActive({id:row.id,active:true,expectedActive:false});
+globalThis.fixtureRows.push({id:1000,active:true,titre:"legacy",imageUrl:input.imageUrl,targetUrl:input.targetUrl,emplacement:input.emplacement,ordre:7,countryTargets:null});
+const visible=async destination=>(await pub.banners({emplacement:input.emplacement,...(destination?{destination}:{})})).map(r=>r.id).sort((a,b)=>a-b);
+assert.deepEqual(await visible("FR"),[draft.id,france.id].sort((a,b)=>a-b));
+assert.deepEqual(await visible("US"),[draft.id,us.id].sort((a,b)=>a-b));
+assert.deepEqual(await visible(),[draft.id,1000]);
+await assert.rejects(()=>pub.banners({destination:"ZZ"}),e=>e.code==="BAD_REQUEST");
+await assert.rejects(()=>pub.homeBannerActiveList(),e=>e.code==="FORBIDDEN");
+assert.equal((await admin.homeBannerActiveList()).length,4);
+const change={id:1000,countryTargets:["FR"],expectedActive:true,expectedTargets:null};
+for(const role of [null,"user","pro","employee","admin"]) await assert.rejects(()=>caller(role).setHomeBannerTerritories(change),e=>e.code==="FORBIDDEN");
+const before=globalThis.fixtureRows.find(r=>r.id===1000);
+const previous={...before};
+const changed=await pdg.setHomeBannerTerritories(change);
+assert.deepEqual(changed,{...previous,countryTargets:["FR"]});
+await assert.rejects(()=>pdg.setHomeBannerTerritories(change),e=>e.code==="CONFLICT");
+assert.deepEqual(await visible("FR"),[draft.id,france.id,1000].sort((a,b)=>a-b));
+assert.deepEqual(await visible("US"),[draft.id,us.id].sort((a,b)=>a-b));
+assert.deepEqual(await visible(),[draft.id]);
+console.log("PASS territory selection, worldwide, unknown legacy, invalid country, role isolation, conflict, preservation");
 console.log("PASS PDG role isolation, six legacy home keys blocked, legacy products retained, unsafe URLs rejected, draft invisible, explicit activation/deactivation, conflict and malformed legacy rejected; no database connection.");
