@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Real Android emulator capture. No browser frames, DOM injection, login or mutation.
 
-Only the hard-coded, read-only UI actions below are attempted. A shot is accepted
-only when the expected visible WebView text is found in the foreground package.
-Private screens remain unavailable without an authorized account. Login/gate shots
-are QA evidence, not automatically suitable for a Play listing.
+Only the hard-coded, read-only UI actions and trusted MAIN public App Links
+below are attempted. A listing candidate requires expected visible WebView text
+in the foreground package. If native accessibility cannot settle, a genuine
+foreground screenshot may be saved solely for manual visual QA, never automatically
+as a listing candidate. Private screens remain unavailable without an authorized
+account. Login/gate shots are QA evidence, not suitable for a Play listing.
 """
 import argparse
 import hashlib
@@ -27,25 +29,22 @@ APPS = {
     "command": "com.mkapms.command",
 }
 PROFILES = {
-    "phone": (1080, 2160, 420),
-    "tablet7": (1200, 1920, 320),
-    "tablet10": (1600, 2560, 300),
+    "phone": (1080, 1920, 420),
+    "tablet7": (1080, 1920, 315),
+    "tablet10": (1440, 2560, 294),
 }
-VERSION = 10709
-PLAY_APK_SHA = {
-    "com.mkapms.app": "024ede327d588b7fb72f1aaf4c87e132763f8efc6cafd74323fba0e97c193e1c",
-    "com.mkapms.pro": "e365ca215324f985ce00e03531727ee47834e8a885934e07ec5834b33bc18169",
-    "com.mkapms.intelligence": "2a2763f6fdac611724340a48c5efd5e4aeb9e83c81bc744a1c049a052d136f5e",
-    "com.mkapms.command": "2397ba3bd8bd14a865ecc0ad201964f0f7eb7455c2877a1bdda4a3b9b8276ea1",
-    "com.mkapms.investor": "16a43caf93a5b9c5fae650558fa7dd62e2c8f54152d80cc664e8f939bfd5a2e0",
-}
-# Exact verified signed Android App Bundle artifacts from run 51935917733.
+VERSION = 10712
+# The exact 10712 MAIN manifest exposes HTTPS App Links and TrustedPublicAppLink
+# allows these paths. Dedicated variants must never be redirected this way.
+MAIN_PUBLIC_PATHS = ("/", "/acheter", "/louer", "/pieces")
+PLAY_APK_SHA = {}  # Only populate after independent exact Play APK verification.
+# Exact verified signed Android App Bundle artifacts from run 52287594665.
 AAB_SHA = {
-    "com.mkapms.app": "db1da4e74db211b53c406e1b83f190a9141dbe4157b658d8bb9feebf7e2c63d9",
-    "com.mkapms.command": "5bf2aed3ba9b83aa654878933ce709a0f6cba115053da6c18d7614a638083472",
-    "com.mkapms.intelligence": "8eb8b7521117bce32b25eb11214581675f26f7eb0ad5d0ba5bc69a716f065af0",
-    "com.mkapms.investor": "3c473d13b8f68542d1688910fbc2d63d4a448024e2e70825d2c8f29b11871860",
-    "com.mkapms.pro": "61dc19f5314bc330ab3795d5b8666e1830e2495de81b501c217dd4238b4db420",
+    "com.mkapms.app": "dbfc5ce09ef1ecca4c5345ab43f8d628ae174bd5a8b28123d5ffe654820c8d97",
+    "com.mkapms.command": "5d869c583a3d57848da47bde73264801a6d6ec4751835706966439e5af87aa8d",
+    "com.mkapms.intelligence": "2b701a11c169e4ce16dcaa0484462e41b39c50594ea406bc46e405fbde189bf9",
+    "com.mkapms.investor": "19006e2370d8033e5fb4dd41bf4b20e89dc6a7ed44f72ba8b6d9abad40dba670",
+    "com.mkapms.pro": "2f22260b16a909f65481ba15e529c0c09d607df56dcd4c77624cef156dc7d754"
 }
 
 def norm(text):
@@ -59,6 +58,20 @@ def cmd(*args, timeout=30, binary=False):
     p = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                        timeout=timeout, check=True)
     return p.stdout if binary else p.stdout.decode("utf-8", "replace").strip()
+
+def verify_apk_badging(badging, package):
+    """Check exact APK identity and SDK bounds in old and new AAPT2 output.
+
+    Build Tools 36.0.0 (AAPT2 2.20) emits minSdkVersion, while AAPT2 2.19
+    emits sdkVersion. Reject absent, inconsistent or unexpected values.
+    """
+    if not re.search(rf"(?m)^package: name='{re.escape(package)}' versionCode='{VERSION}' versionName='1\.7\.12'(?:\s|$)", badging):
+        raise RuntimeError("APK identity/version mismatch")
+    minimum = re.findall(r"(?m)^\s*(?:minSdkVersion|sdkVersion)\s*:\s*'([^']+)'[ \t]*$", badging)
+    target = re.findall(r"(?m)^\s*targetSdkVersion\s*:\s*'([^']+)'[ \t]*$", badging)
+    if set(minimum) != {"24"} or set(target) != {"36"}:
+        raise RuntimeError(f"APK SDK bounds mismatch: min={minimum!r}, target={target!r}; expected 24/36")
+    return {"min_sdk_version": 24, "target_sdk_version": 36}
 
 def bounds(node, width, height):
     m = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.get("bounds", ""))
@@ -90,14 +103,22 @@ def match_label(nodes, text, width, height, exact=False):
     found.sort()
     return found[0][-1]
 
+def optional_measurement_refusal(nodes, width, height):
+    """Only the disposable emulator's optional measurement banner; do not consent."""
+    title = any(match_label(nodes, name, width, height) for name in
+                ("Mesure d’audience facultative", "Mesure d'audience facultative"))
+    if not title:
+        return None
+    return match_label(nodes, "Refuser", width, height, exact=True)
+
 def rgb_screenshot(data, width, height, target):
     """Only convert opaque PNG to RGB. No resize, cropping, frames or retouch."""
     with Image.open(io.BytesIO(data)) as im:
         im.load()
         if im.format != "PNG" or im.size != (width, height):
             raise RuntimeError(f"Screen size mismatch: {im.format} {im.size}")
-        if min(im.size) < 320 or max(im.size) > 3840 or max(im.size) > 2.3 * min(im.size):
-            raise RuntimeError("Image outside Play screenshot dimensions")
+        if min(im.size) < 320 or max(im.size) > 3840 or max(im.size) * 9 != min(im.size) * 16:
+            raise RuntimeError("Image outside Play screenshot dimensions or required 9:16/16:9 format")
         if "A" in im.getbands() and im.getchannel("A").getextrema() != (255, 255):
             raise RuntimeError("Screenshot is not fully opaque")
         rgb = im.convert("RGB")
@@ -120,6 +141,7 @@ class Device:
         self.metadata = {}
         self.pkg = None
         self.shots = []
+        self.route = None
         self.failure = []
         self.log = []
     def adb(self, *args, timeout=30, binary=False):
@@ -144,7 +166,7 @@ class Device:
             raise RuntimeError(f"Unexpected emulator density: {density}")
         self.metadata = {
             "profile": self.profile, "width": self.width, "height": self.height,
-            "density": self.density, "virtual_diagonal_inches": round(
+            "density": self.density, "play_aspect_ratio": "9:16", "virtual_diagonal_inches": round(
                 (self.width ** 2 + self.height ** 2) ** .5 / self.density, 2),
             "model": self.shell("getprop", "ro.product.model"),
             "android_api": self.shell("getprop", "ro.build.version.sdk"),
@@ -155,13 +177,14 @@ class Device:
         lines = self.shell("dumpsys", "activity", "activities", timeout=15).splitlines()
         resumed = [l.strip() for l in lines if "mResumedActivity:" in l or "topResumedActivity=" in l]
         return any(re.search(rf"\b{re.escape(self.pkg)}/", l) for l in resumed)
-    def tree(self):
+    def tree(self, retries=3):
         if not self.foreground():
             raise RuntimeError(f"Expected foreground package {self.pkg}")
         # A video may keep the UI busy; retry bounded native dumps, never inject a page.
         err = None
-        for _ in range(3):
+        for _ in range(retries):
             try:
+                self.shell("rm", "-f", "/sdcard/mka-capture.xml", timeout=5)
                 self.shell("uiautomator", "dump", "--compressed", "/sdcard/mka-capture.xml", timeout=18)
                 data = self.adb("exec-out", "cat", "/sdcard/mka-capture.xml", timeout=8, binary=True)
                 root = ET.fromstring(data)
@@ -176,9 +199,23 @@ class Device:
     def wait_markers(self, expected, timeout=45):
         deadline = time.monotonic() + timeout
         last = None
+        refused = False
         while time.monotonic() < deadline:
             try:
-                nodes = self.tree()
+                # The outer loop owns the deadline. A busy animated page must
+                # not cause three full dump timeouts per single polling attempt.
+                nodes = self.tree(retries=1)
+                refusal = optional_measurement_refusal(nodes, self.width, self.height)
+                banner = any(match_label(nodes, name, self.width, self.height) for name in
+                             ("Mesure d’audience facultative", "Mesure d'audience facultative"))
+                if banner:
+                    if refusal and not refused:
+                        x1,y1,x2,y2 = refusal
+                        self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+                        refused = True
+                    last = "Optional measurement banner still visible"
+                    time.sleep(1)
+                    continue
                 if any(match_label(nodes, t, self.width, self.height) for t in
                        ("Connexion indisponible", "ERR_INTERNET_DISCONNECTED", "ERR_NAME_NOT_RESOLVED",
                         "ERR_CONNECTION", "Page Web non disponible", "L’univers est momentanément indisponible")):
@@ -218,19 +255,38 @@ class Device:
             self.tap("Menu")
             self.wait_markers(["Menu MKA.P-MS"], timeout=20)
         self.tap(label, scroll=True)
+    def open_main_public(self, path):
+        # The exact native MAIN app handles these allowlisted links with
+        # onNewIntent/TrustedPublicAppLink, retaining its own WebView and package.
+        if self.pkg != APPS["grandpublic"] or path not in MAIN_PUBLIC_PATHS:
+            raise RuntimeError("Only verified MAIN public App Links are allowed")
+        if not self.foreground():
+            raise RuntimeError("MAIN must already be launched")
+        self.shell("am", "start", "-W", "-a", "android.intent.action.VIEW",
+                   "-d", "https://www.mkapms.fr" + path,
+                   "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        time.sleep(2)
+        if not self.foreground():
+            raise RuntimeError("App Link left the expected native package")
+        self.route = path
+    def reopen_pro_entry(self):
+        # Fresh process only, not a cleared profile; no account or private data.
+        if self.pkg != APPS["pro"]:
+            raise RuntimeError("Only PRO can reopen this entry")
+        self.shell("am", "force-stop", self.pkg)
+        self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        self.wait_markers(["Connectez-vous pour accéder à votre espace professionnel",
+                           "Espace Professionnel"], timeout=45)
     def install(self, variant, apk):
         self.pkg = APPS[variant]
         apk_sha = sha(apk.read_bytes())
-        if self.source == "official-10709-play-signed" and apk_sha != PLAY_APK_SHA[self.pkg]:
+        if self.source == "official-10712-play-signed" and apk_sha != PLAY_APK_SHA.get(self.pkg):
             raise RuntimeError("Not the exact verified Google Play-signed APK")
-        if self.source == "verified-10709-aab-qa-resigned":
+        if self.source == "verified-10712-aab-qa-resigned":
             if self.aabs is None or sha((self.aabs/f"{self.pkg}.aab").read_bytes()) != AAB_SHA[self.pkg]:
                 raise RuntimeError("Exact source AAB verification failed")
         badging = cmd(self.aapt2, "dump", "badging", str(apk), timeout=30)
-        if not re.search(rf"package: name='{re.escape(self.pkg)}' versionCode='{VERSION}' versionName='1\.7\.9'", badging):
-            raise RuntimeError("APK identity/version mismatch")
-        if "sdkVersion:'24'" not in badging or "targetSdkVersion:'36'" not in badging:
-            raise RuntimeError("APK SDK bounds mismatch")
+        self.metadata.update(verify_apk_badging(badging, self.pkg))
         self.adb("install", "-r", str(apk), timeout=90)
         package_info = self.shell("dumpsys", "package", self.pkg)
         if f"versionCode={VERSION}" not in package_info:
@@ -247,13 +303,29 @@ class Device:
         self.metadata["source_aab_sha256"] = AAB_SHA[self.pkg]
         self.metadata["package_id"] = self.pkg
         self.metadata["version_code"] = VERSION
-        self.metadata["version_name"] = "1.7.9"
-    def shot(self, directory, slug, markers, candidate=True):
+        self.metadata["version_name"] = "1.7.12"
+        self.metadata["web_origin"] = "https://www.mkapms.fr"
+        self.route = {"grandpublic":"/","pro":"/espace-pro","intelligence":"/intelligence","investor":"/investissement","command":"/admin"}[variant]
+    def shot(self, directory, slug, markers, candidate=True, visual_qa=False):
         if len(self.shots) >= 8:
             raise RuntimeError("Play maximum eight screenshots")
-        _, marker = self.wait_markers(markers)
-        time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
-        _, marker = self.wait_markers([marker], timeout=15)
+        try:
+            _, marker = self.wait_markers(markers)
+            time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
+            _, marker = self.wait_markers([marker], timeout=15)
+        except RuntimeError as exc:
+            # A busy native accessibility hierarchy is not a failed rendering.
+            # The actual screenshot stays QA-only, awaiting visual validation.
+            # Never mistake an offline/error page or another foreground for a listing.
+            message = str(exc)
+            recoverable = ("UI hierarchy unavailable" in message or
+                           "Expected visible text not yet found" in message)
+            if not visual_qa or not recoverable or not self.foreground():
+                raise
+            self.save_screen(directory, slug, None, False, markers, message[:300])
+            return
+        self.save_screen(directory, slug, marker, candidate, markers)
+    def save_screen(self, directory, slug, marker, candidate, markers, manual_reason=None):
         if not self.foreground():
             raise RuntimeError("Wrong foreground package")
         raw = self.adb("exec-out", "screencap", "-p", timeout=15, binary=True)
@@ -263,12 +335,20 @@ class Device:
         if digest in {s["sha256"] for s in self.shots}:
             target.unlink()
             raise RuntimeError("Duplicate screenshot")
-        self.shots.append({
+        data = {
             "file": target.name, "screen": slug, "expected_visible_text": marker,
+            "planned_visible_text": markers, "visible_text_verified": marker is not None,
             "sha256": digest, "raw_native_png_sha256": sha(raw),
-            "listing_candidate": candidate, "capture": "adb exec-out screencap -p",
-        })
-        print(f"{self.pkg} {self.profile} captured {target.name} (candidate={candidate})", flush=True)
+            "listing_candidate": bool(candidate and marker is not None),
+            "capture": "adb exec-out screencap -p",
+            "expected_route": self.route,
+            "captured_at_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
+        }
+        if manual_reason:
+            data["manual_visual_review_required"] = True
+            data["manual_review_reason"] = manual_reason
+        self.shots.append(data)
+        print(f"{self.pkg} {self.profile} captured {target.name} (candidate={data['listing_candidate']})", flush=True)
     def attempt(self, name, action):
         try:
             action()
@@ -276,53 +356,145 @@ class Device:
             self.failure.append({"screen": name, "reason": str(exc)[:300]})
             print(f"{self.pkg} {self.profile} {name} NOT CAPTURED: {str(exc)[:300]}", flush=True)
 
+
+    def permission_audio_denied(self):
+        # No microphone permission may be granted during the signed-AAB QA.
+        info=self.shell("dumpsys","package",self.pkg,timeout=15)
+        m=re.findall(r"(?m)^\s*android\.permission\.RECORD_AUDIO:\s*granted=(true|false)(?:,|\s|$)",info)
+        return bool(m) and set(m)=={"false"}
+
+    def native_consent_cancel(self,directory):
+        if self.pkg!=APPS["intelligence"]:
+            raise RuntimeError("Signed native voice QA only applies to IA")
+        report={"actual_signed_aab_qa_resigned":True,"initial_microphone_denied":self.permission_audio_denied(),
+                "native_bridge_text_verified":False,"actual_native_consent_dialog":False,
+                "cancelled":False,"audio_allowed":False,"provider_call_intended":False,
+                "status":"incomplete"}
+        self.metadata["native_voice_qa"]=report
+        if not report["initial_microphone_denied"]:
+            raise RuntimeError("Microphone denial not proven before read-only QA")
+        # Never start from a fallback or a missing-bridge message. The positive
+        # native status text proves the hosted JS discovered the actual bridge.
+        self.wait_markers(["Dictée Android : le système vous demande votre accord avant d’écouter."],timeout=18)
+        report["native_bridge_text_verified"]=True
+        self.tap("Démarrer la dictée")
+        deadline=time.monotonic()+18
+        while time.monotonic()<deadline:
+            try:
+                self.shell("uiautomator","dump","--compressed","/sdcard/mka-native-voice-qa.xml",timeout=8)
+                raw=self.adb("exec-out","cat","/sdcard/mka-native-voice-qa.xml",timeout=6,binary=True)
+                root=ET.fromstring(raw)
+                nodes=[n for n in root.iter("node") if n.get("package")==self.pkg]
+                title=match_label(nodes,"Dicter un message",self.width,self.height,exact=True)
+                # The actual Android AlertDialog buttons have these resource IDs.
+                cancel=next((bounds(n,self.width,self.height) for n in nodes
+                    if n.get("resource-id")=="android:id/button2" and norm(n.get("text",""))==norm("Annuler")
+                       and bounds(n,self.width,self.height)),None)
+                positive=next((n for n in nodes if n.get("resource-id")=="android:id/button1"
+                    and norm(n.get("text",""))==norm("Autoriser la dictée")),None)
+                if title and cancel and positive:
+                    report["actual_native_consent_dialog"]=True
+                    # Capture evidence only; never a public listing candidate.
+                    # Cancel even if the image cannot be accepted.
+                    try:
+                        self.save_screen(directory,"preuve-dialogue-natif","Dicter un message",False,["Dicter un message"])
+                    finally:
+                        x1,y1,x2,y2=cancel
+                        self.shell("input","tap",str((x1+x2)//2),str((y1+y2)//2))
+                        report["cancelled"]=True
+                    break
+                if any(match_label(nodes,m,self.width,self.height) for m in
+                        ("Aucun service de dictée Android disponible","Aucun service de dictée compatible disponible")):
+                    report["status"]="bridge-visible-recognizer-unavailable"
+                    break
+            except (RuntimeError,subprocess.SubprocessError,ET.ParseError):
+                pass
+            time.sleep(.5)
+        if not report["cancelled"]:
+            # Nothing ever approves audio. Back closes pending disclosure/dialog.
+            self.shell("input","keyevent","KEYCODE_BACK")
+        report["final_microphone_denied"]=self.permission_audio_denied()
+        if not report["final_microphone_denied"]:
+            raise RuntimeError("Microphone denial not proven after QA")
+        if report["cancelled"]:
+            self.wait_markers(["Demander à AL-HUDHUD·M","Comment puis-je vous aider","Dicter la question"],timeout=20)
+            report["status"]="bridge-visible-real-consent-cancelled"
+        elif report["status"]=="incomplete":
+            raise RuntimeError("Native consent dialog not independently proven")
+
     def plan(self, variant, directory):
-        def shot(slug, markers, candidate=True):
-            self.shot(directory, slug, markers, candidate)
+        def shot(slug, markers, candidate=True, visual_qa=False):
+            self.shot(directory, slug, markers, candidate, visual_qa)
         def menu_page(label, slug, markers, candidate=True):
             self.open_menu(label)
             shot(slug, markers, candidate)
         if variant == "grandpublic":
-            self.attempt("accueil", lambda: shot("accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule"]))
-            self.attempt("achat", lambda: menu_page("Acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
-            self.attempt("location", lambda: menu_page("Louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
-            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
-            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
+            # Use official Android App Links instead of depending on the
+            # animated home page ever becoming idle. First a static page
+            # where the optional measurement banner can be refused, then
+            # other public services and finally the authentic home page.
+            def link_page(path, slug, markers):
+                self.open_main_public(path)
+                shot(slug, markers, visual_qa=True)
+            # The welcome portal is intentionally distinct from the ordinary home.
+            self.attempt("bienvenue", lambda: shot("bienvenue", ["Bienvenue sur MKA.P-MS"], visual_qa=True))
+            self.attempt("decouvrir", lambda: self.tap("Découvrir"))
+            self.attempt("pieces", lambda: link_page("/pieces", "pieces", ["Catalogue de pièces"]))
+            self.attempt("achat", lambda: link_page("/acheter", "achat", ["Types de véhicules", "Acheter un véhicule", "Catégories et énergies"]))
+            self.attempt("location", lambda: link_page("/louer", "location", ["Louer un véhicule", "Choisissez le lieu de départ"]))
+            self.attempt("accueil", lambda: link_page("/", "accueil", ["Achetez, vendez, louez, réparez", "Rechercher un véhicule", "Recherche intelligente", "Véhicules à vendre"]))
         elif variant == "pro":
-            self.attempt("espace-pro-prive", lambda: shot("espace-pro-prive", ["Connectez-vous pour accéder à votre espace professionnel"], False))
-            self.attempt("garage", lambda: menu_page("Devis & Garage", "garage", ["Devis réparation", "Comparez les garages", "Identifiez votre véhicule", "Annuaire des établissements référencés"]))
-            self.attempt("pieces", lambda: menu_page("Pièces", "pieces", ["Catalogue de pièces"]))
-            self.attempt("services", lambda: menu_page("Univers", "univers", ["Nos univers", "Univers MKA.P-MS", "Fournisseur mondial"]))
-            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            self.route="/b2b"
+            self.attempt("portail-pro", lambda: shot("portail-pro", ["Quel est votre métier", "Portail professionnel"], visual_qa=True))
+            def pro_page(label, slug, markers, route):
+                self.shell("am", "force-stop", self.pkg)
+                self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+                self.wait_markers(["Quel est votre métier", "Portail professionnel"])
+                self.tap(label, scroll=True)
+                self.route=route
+                shot(slug, markers, visual_qa=True)
+            self.attempt("partenaires", lambda: pro_page("Partenaires", "partenaires", ["Rejoindre le réseau", "Votre activité"], "/b2b?metier=partenaires"))
+            self.attempt("transport", lambda: pro_page("Transport & Livraison", "transport", ["Proposez vos trajets", "Transport & livraison"], "/b2b?metier=transport"))
         elif variant == "intelligence":
-            self.attempt("espace-prive", lambda: shot("espace-prive", ["AL-HUDHUD·M garde vos conversations", "Connexion requise"], False))
-            def public():
-                self.tap("Ouvrir l'assistant public, sans connexion")
-                shot("assistant-public", ["Assistant MKA.P-MS", "Votre projet automobile, à chaque étape"])
-            self.attempt("assistant-public", public)
-            def discussion():
-                self.tap("Ouvrir la discussion")
-                shot("discussion-vierge", ["Écrivez votre question ici", "Votre question"])
-            self.attempt("discussion-vierge", discussion)
+            self.attempt("conversation-directe", lambda: shot("conversation-directe", ["Comment puis-je vous aider", "Demander à AL-HUDHUD·M", "Votre question"]))
+            def gauge():
+                self.tap("Régler l'intensité de réflexion")
+                shot("intensite", ["Intensité de réflexion"])
+                self.tap("Fermer ce réglage", "Fermer le réglage en dehors", "Fermer le réglage d'intensité")
+            self.attempt("intensite", gauge)
+            def voice():
+                self.tap("Voix et réglages de dictée")
+                shot("reglages-voix", ["Voix et dictée", "Conversation vocale directe"])
+                # Native UI round trip. No positive consent, OS mic grant, recording,
+                # external recognition or message submission is allowed here.
+                if self.pkg==APPS["intelligence"]:
+                    self.attempt("verification-pont-natif",lambda:self.native_consent_cancel(directory))
+                # If the button cancelled consent, composer may already be visible.
+                try: self.tap("Fermer ce réglage")
+                except RuntimeError: pass
+            self.attempt("reglages-voix", voice)
             def pro_info():
-                # Return by actual close control; no message is ever sent.
-                self.tap("Réduire la discussion")
-                self.tap("Explorer Travail & activité professionnelle", "Travail & activité professionnelle", "Activité pro")
-                shot("activite-pro", ["Offres IA professionnelles", "Structurez et développez votre activité"])
+                self.tap("Travail", "Travail & activité professionnelle", "Travail & activité professionnelle · abonnement")
+                shot("activite-pro", ["Offres IA professionnelles", "Connectez-vous pour vérifier votre abonnement IA professionnel"])
             self.attempt("activite-pro", pro_info)
-            if len(self.shots)<2:
-                self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            def offres():
+                self.tap("Offres IA professionnelles", "Offres et abonnements IA", scroll=True)
+                self.route="/ia/abonnements?audience=professionnel"
+                shot("offres-ia", ["Abonnements par profil", "Choisir cette formule"])
+            self.attempt("offres-ia", offres)
         elif variant == "investor":
-            self.attempt("espace-prive", lambda: shot("espace-prive", ["Connectez-vous pour accéder à votre espace Investisseur"], False))
-            def explore():
-                self.tap("Découvrir comment le devenir")
-                shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"])
-            self.attempt("portail-investisseur", explore)
+            self.route="/investisseurs/espace-investisseurs"
+            self.attempt("portail-investisseur", lambda: shot("portail-investisseur", ["Développons ensemble les marchés de demain", "Un portail international pour explorer nos univers"], visual_qa=True))
             def scroll_to(slug, marker):
-                for _ in range(6):
+                # Move past the previous screenshot, and require the section
+                # marker in the upper 65% so content is actually showcased.
+                # This avoids near-duplicate hero images on large tablets.
+                self.scroll()
+                for _ in range(12):
                     try:
-                        nodes=self.tree()
-                        if match_label(nodes, marker, self.width, self.height):
+                        nodes=self.tree(retries=1)
+                        box=match_label(nodes, marker, self.width, self.height)
+                        if box and box[1] < self.height * .65:
                             shot(slug, [marker]); return
                     except RuntimeError:
                         pass
@@ -332,18 +504,19 @@ class Device:
             self.attempt("univers-investisseur", lambda: scroll_to("univers-investisseur", "Explorez les univers d’activité"))
             self.attempt("parcours-investisseur", lambda: scroll_to("parcours-investisseur", "De la candidature au dossier contractuel"))
         elif variant == "command":
-            self.attempt("acces-reserve", lambda: shot("acces-reserve", ["Accès réservé au back-office"], False))
-            self.attempt("connexion", lambda: menu_page("Connexion", "connexion", ["Accédez à votre espace MKA.P-MS"], False))
+            self.attempt("acces-reserve", lambda: shot("acces-reserve", ["Espace sécurisé réservé aux comptes autorisés", "MKA.P-MS COMMAND"], False))
+            self.attempt("connexion", lambda: (self.tap("Connexion"), setattr(self,"route","/connexion"), shot("connexion", ["Accédez à votre espace MKA.P-MS"], False)))
             # No real staff/demo credentials and no fabricated dashboards. These
             # two screens are QA proof only; listing-specific evidence remains blocked.
         else:
             raise RuntimeError("Unknown variant")
 
-    def capture_all(self):
+    def capture_all(self, variants=None):
         self.check_device()
         final = []
         device_meta = dict(self.metadata)
-        for variant, pkg in APPS.items():
+        for variant in (variants or APPS):
+            pkg = APPS[variant]
             self.metadata = dict(device_meta)
             directory = self.output / variant / self.profile
             directory.mkdir(parents=True, exist_ok=True)
@@ -353,6 +526,7 @@ class Device:
                 self.plan(variant, directory)
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
                 self.failure.append({"screen": "package", "reason": str(exc)[:300]})
+                print(f"{pkg} {self.profile} PACKAGE NOT CAPTURED: {str(exc)[:300]}", flush=True)
             finally:
                 # The output must never contain APKs, keys or user data.
                 self.adb("shell", "am", "force-stop", pkg)
@@ -362,6 +536,8 @@ class Device:
                     "listing_candidates": candidates,
                     "private_screens_blocked": variant in ("pro","intelligence","investor","command"),
                     "status": "captured" if len(self.shots)>=2 else "incomplete",
+                    "listing_status": ("manual-review-required" if candidates >= 2
+                                       else "insufficient-verified-listing-candidates"),
                     "publication_status": "manual-review-required"}
             # Ensure no stale metadata from a failed previous variant.
             data["package_id"] = pkg
@@ -380,12 +556,14 @@ def main():
     parser.add_argument("--aapt2", required=True)
     parser.add_argument("--aabs", type=Path)
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--source", required=True, choices=("verified-10709-aab-qa-resigned", "official-10709-play-signed"))
+    parser.add_argument("--source", required=True, choices=("verified-10712-aab-qa-resigned", "official-10712-play-signed"))
+    parser.add_argument("--variants", nargs="+", choices=APPS, required=True,
+                        help="Selected existing apps on this isolated emulator")
     args=parser.parse_args()
-    if args.source=="verified-10709-aab-qa-resigned" and args.aabs is None:
+    if args.source=="verified-10712-aab-qa-resigned" and args.aabs is None:
         parser.error("--aabs is required to verify the exact original bundle source")
     args.out.mkdir(parents=True, exist_ok=True)
-    return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all() else 1
+    return 0 if Device(args.serial,args.device,args.out,args.aapt2,args.apks,args.source,args.aabs).capture_all(list(dict.fromkeys(args.variants))) else 1
 
 if __name__ == "__main__":
     sys.exit(main())
