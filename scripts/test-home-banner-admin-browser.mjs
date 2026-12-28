@@ -25,6 +25,7 @@ const browser=await chromium.launch({headless:true,executablePath:process.env.CH
 try{
  for(const width of [320,390,768,1440]){
   const page=await browser.newPage({viewport:{width,height:900}});
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
   await page.route("**/*",async route=>{
    const u=new URL(route.request().url());assert.equal(u.hostname,"qa.mkapms.site");
    if(u.pathname==="/fixture.js")return route.fulfill({contentType:"application/javascript",body:buildResult.outputFiles[0].text});

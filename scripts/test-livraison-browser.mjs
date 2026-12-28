@@ -12,6 +12,7 @@ for (const [name, engine, viewport] of [
   const browser = await engine.launch({ headless: true, ...(engine === chromium ? { executablePath: process.env.CHROMIUM_PATH || undefined, args: ["--no-sandbox", "--disable-dev-shm-usage"] } : {}) });
   try {
     const page = await browser.newPage({ viewport, locale: "fr-FR" });
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
     let activeUser = null;
     let quoteInput, providerInput, missionInput, queueInput, updateInput;
     const identities = {

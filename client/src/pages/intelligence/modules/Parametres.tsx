@@ -63,7 +63,7 @@ export function Parametres({ onChooseModule, niveauComplet = true }: { onChooseM
     { title: "Compte", rows: [
       ["Profil", UserRound, { type: "route", value: "/compte?tab=profil" }],
       ["Sécurité & connexion", Lock, { type: "route", value: "/parametres" }],
-      ["Abonnement", Crown, { type: "route", value: "/compte?tab=abonnements" }],
+      ["Abonnement", Crown, { type: "route", value: niveauComplet ? "/compte?tab=abonnements" : "/ia/abonnements" }],
     ]},
     { title: "Support", rows: [
       ["Centre d’aide", CircleHelp, { type: "route", value: "/aide" }],

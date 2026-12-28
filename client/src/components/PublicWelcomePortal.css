@@ -1,0 +1,15 @@
+.mka-public-welcome{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(560px,calc(100% - 28px));max-width:560px;max-height:calc(100dvh - 28px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;padding:clamp(20px,4vw,36px);border:1px solid #e8c879;border-radius:22px;background:radial-gradient(ellipse at 70% 0%,rgba(201,154,60,.22),transparent 40%),rgba(11,31,49,.89);color:#fff;box-shadow:0 24px 80px #06182877;font-family:inherit;text-align:center;backdrop-filter:blur(3px)}
+.mka-public-welcome::backdrop{background:rgba(7,22,36,.28);backdrop-filter:blur(1px)}
+.mka-public-welcome-close{display:grid;place-items:center;position:absolute;inset-inline-end:9px;top:9px;min-width:44px;min-height:44px;color:#fff;background:#ffffff13;border:1px solid #ffffff50;border-radius:50%;cursor:pointer}
+.mka-public-welcome-kicker{display:flex;justify-content:center;align-items:center;gap:9px;color:#f4d396;letter-spacing:.13em;font-weight:800;font-size:13px;margin:12px 35px 9px}
+.mka-public-welcome-kicker span{height:2px;width:26px;background:#f1ce7b}
+.mka-public-welcome h2{color:#fff;font-size:clamp(22px,5vw,36px);line-height:1.15;font-weight:800;margin:8px 0 12px}
+.mka-public-welcome p{font-size:clamp(13px,3vw,16px);line-height:1.5;color:#f0f3f6;max-width:430px;margin:0 auto 18px}
+.mka-public-welcome-actions{display:grid;gap:9px;max-width:440px;margin:auto}
+.mka-public-welcome-actions>a,.mka-public-welcome-actions>button{display:flex;align-items:center;gap:10px;justify-content:center;width:100%;min-height:48px;box-sizing:border-box;border:1px solid #ffffff70;border-radius:12px;padding:10px 12px;background:#ffffff12;color:white!important;font:inherit;font-weight:700;font-size:14px;text-decoration:none!important;text-align:start;cursor:pointer}
+.mka-public-welcome-actions>button>span,.mka-public-welcome-actions>a>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.mka-public-welcome-actions svg{flex:none}
+.mka-public-welcome-actions .mka-public-welcome-primary{background:#edca7d;color:#10273a!important;border-color:#edca7d}
+.mka-public-welcome :is(a,button):focus-visible{outline:2px solid #fff;outline-offset:3px}
+.mka-public-welcome small{display:block;color:#e3e8ec;font-size:12px;margin-top:14px}
+@media(prefers-reduced-motion:no-preference){.mka-public-welcome[open]{animation:mka-welcome-enter .18s ease-out}@keyframes mka-welcome-enter{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}}

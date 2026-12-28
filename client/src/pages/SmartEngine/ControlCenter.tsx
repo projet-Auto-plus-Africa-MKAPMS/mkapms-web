@@ -526,16 +526,25 @@ function RapportTab({ onNavigate }: { onNavigate: (t: Tab) => void }) {
    TAB : Apprentissage privé (chat PDG ↔ Système Intelligent)
    ═══════════════════════════════════════════════════════════ */
 function ApprentissageTab() {
-  const conversation = trpc.smartEngine.teachingConversation.useQuery({ limit: 200 });
-  const stats = trpc.smartEngine.teachingStats.useQuery();
+  const { user } = useAuth();
+  const authorized = user?.role === "super_admin";
   const utils = trpc.useUtils();
+  const [text, setText] = useState("");
+  const [showLessons, setShowLessons] = useState(false);
+  const [query, setQuery] = useState("");
+  const [beforeId, setBeforeId] = useState<number | undefined>();
+  const conversation = useScopedRead(authorized, "pdg-private-conversation", signal => utils.client.smartEngine.teachingConversation.query({ limit: 200 }, { signal }));
+  const stats = useScopedRead(authorized, "pdg-private-statistics", signal => utils.client.smartEngine.teachingStats.query(undefined, { signal }));
+  const lessonFilter = { limit: 25, query, beforeId };
+  const lessons = useScopedRead(authorized && showLessons, JSON.stringify(lessonFilter), signal => utils.client.smartEngine.teachingLessons.query(lessonFilter, { signal }));
   const teach = trpc.smartEngine.teach.useMutation({
-    onSuccess: () => {
-      utils.smartEngine.teachingConversation.invalidate();
-      utils.smartEngine.teachingStats.invalidate();
+    onSuccess: (_res, variables) => {
+      setText(current => current.trim() === variables.message ? "" : current);
+      conversation.refetch();
+      stats.refetch();
+      lessons.refetch();
     },
   });
-  const [text, setText] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const messages = conversation.data ?? [];
@@ -546,24 +555,43 @@ function ApprentissageTab() {
 
   function send() {
     const msg = text.trim();
-    if (!msg || teach.isPending) return;
-    setText("");
+    if (!authorized || !msg || teach.isPending) return;
     teach.mutate({ message: msg });
   }
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold text-[#111]">Apprentissage privé</h2>
         <span className="rounded-full bg-[#111] px-2.5 py-1 text-[10px] font-bold text-[#D4AF37]">
-          {stats.data?.lessons ?? 0} leçon(s) mémorisée(s)
+          {stats.isError ? "Mémoire indisponible" : stats.data ? `${stats.data.lessons} leçon(s) mémorisée(s)` : "Chargement…"}
         </span>
       </div>
       <p className="text-[11px] text-[#6B7280]">
         Espace confidentiel — toi seul (PDG) discutes ici avec le Système Intelligent. Écris-lui une
         information (une affirmation) et il la mémorise ; pose une question (avec « ? ») et il répond
-        à partir de ce que tu lui as appris.
+        à partir des leçons correspondantes, sans API externe. Les leçons mémorisées sont des règles, pas une preuve de mise en service.
       </p>
+
+      <button type="button" aria-expanded={showLessons} aria-controls="pdg-private-lessons" onClick={() => setShowLessons(value => !value)} className="min-h-11 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800">
+        {showLessons ? "Masquer les leçons" : "Consulter les leçons mémorisées"}
+      </button>
+      {showLessons && <section id="pdg-private-lessons" className="space-y-2 rounded-xl border border-slate-200 bg-white p-3" aria-label="Leçons mémorisées">
+        <label className="block text-xs font-semibold text-slate-700" htmlFor="pdg-lesson-search">Rechercher dans la mémoire privée</label>
+        <input id="pdg-lesson-search" value={query} maxLength={200} onChange={(e) => { setQuery(e.target.value); setBeforeId(undefined); }} className="w-full min-h-11 rounded-lg border border-slate-300 px-3 text-sm" placeholder="Sujet ou texte de la leçon" />
+        {lessons.isError ? <p role="alert" className="text-sm text-red-700">Impossible de consulter les leçons. <button onClick={() => lessons.refetch()} className="underline min-h-11">Réessayer</button></p>
+          : lessons.isLoading ? <Loading /> : <div className="max-h-[42vh] space-y-2 overflow-auto">
+            {lessons.data?.rows.length === 0 && <p className="text-sm text-slate-600">Aucune leçon correspondante.</p>}
+            {lessons.data?.rows.map(lesson => <article key={lesson.id} className="rounded-lg border border-slate-200 p-2 text-sm">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold text-slate-600">Leçon #{lesson.id}{lesson.createdAt && <span>{new Date(lesson.createdAt).toLocaleDateString("fr-FR")}</span>}{lesson.topic && <span>{lesson.topic}</span>}</div>
+              <p className="whitespace-pre-wrap break-words">{lesson.message}</p>
+            </article>)}
+          </div>}
+        <div className="flex flex-wrap gap-2">
+          {beforeId !== undefined && <button className="min-h-11 underline text-xs" onClick={() => setBeforeId(undefined)}>Première page</button>}
+          {lessons.data?.nextBeforeId != null && <button className="min-h-11 underline text-xs" onClick={() => setBeforeId(lessons.data?.nextBeforeId ?? undefined)}>Leçons plus anciennes</button>}
+        </div>
+      </section>}
 
       <div
         ref={scrollRef}
@@ -571,6 +599,8 @@ function ApprentissageTab() {
       >
         {conversation.isLoading ? (
           <Loading />
+        ) : conversation.isError ? (
+          <p role="alert" className="text-sm text-red-700">Conversation indisponible. <button onClick={() => conversation.refetch()} className="min-h-11 underline">Réessayer</button></p>
         ) : messages.length === 0 ? (
           <div className="py-8 text-center">
             <GraduationCap size={28} className="mx-auto text-[#D4AF37]" />
@@ -583,7 +613,7 @@ function ApprentissageTab() {
           messages.map((m: any) => (
             <div key={m.id} className={`flex ${m.role === "pdg" ? "justify-end" : "justify-start"}`}>
               <div
-                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
+                className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm ${
                   m.role === "pdg"
                     ? "bg-[#D4AF37] text-white"
                     : "bg-[#F5F3EF] text-[#111] border border-[#E5E7EB]"
@@ -592,6 +622,7 @@ function ApprentissageTab() {
                 {m.role === "system" && (
                   <span className="mb-0.5 block text-[10px] font-bold text-[#D4AF37]">Système Intelligent</span>
                 )}
+                {m.role === "pdg" && m.isLesson && <span className="mb-0.5 block text-[10px] font-bold">Leçon #{m.id}</span>}
                 {m.message}
               </div>
             </div>
@@ -606,9 +637,11 @@ function ApprentissageTab() {
         )}
       </div>
 
+      {teach.isError && <p role="alert" className="text-sm text-red-700">Le message n'a pas été confirmé. Le texte est conservé pour réessayer.</p>}
       <div className="flex items-end gap-2">
         <textarea
           value={text}
+          maxLength={4000}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {

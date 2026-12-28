@@ -6,6 +6,7 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname),"QA fixture mu
 try {
 for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
  const page=await browser.newPage({viewport});
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
  const requests=[];let account=null;
  const listing={id:12345,titre:"FIXTURE location Conakry",type:"location",status:"publiee",categorie:"berline",segmentLocation:"particulier",categorieAnnonce:"professionnelle",ville:"Conakry",pays:"GN",annee:2024,carburant:"hybride",boite:"automatique",places:5,prixJour:"530000",prixSemaine:null,prixMois:null,devise:"GNF",photoPrincipale:null,description:"Annonce de test",photos:[],equipements:["GPS"],pointsForts:[],confort:[],securite:[],multimedia:[],imperfections:[],garanties:[],vendeur:{id:99,name:"Loueur fixture",reviewCount:0,phone:null}};

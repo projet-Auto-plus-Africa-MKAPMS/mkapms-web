@@ -12,6 +12,7 @@ for(const [name,engine,executablePath] of engines){
  try{
  for(const width of [320,390,1440]){
   const page=await browser.newPage({viewport:{width,height:844},locale:"fr-FR"});
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
   const calls=[],writes=[];
   await page.addInitScript(()=>localStorage.setItem("mkapms_token","fixture-not-a-token"));
   await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());

@@ -781,6 +781,7 @@ export const CLIENT_ROUTE_PATTERNS: readonly string[] = [
   "/reparation/:slug/:vehicule",
   "/service/:slug",
   "/service/:slug/:ville",
+  "/superadmin/garages/:garageId",
   "/superadmin/partenaires/opportunites/:opportunityId",
   "/superadmin/partenaires/reseau/:partnerId",
   "/vehicule-sur-commande/mes-commandes/:orderItemId",

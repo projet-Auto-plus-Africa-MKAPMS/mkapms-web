@@ -43,7 +43,7 @@ export interface EngineStatus {
 }
 
 /** Centre de contrôle dédié de chaque moteur (si une page existe). */
-const CONTROL_ROUTE: Record<string, string> = {
+export const CONTROL_ROUTE: Readonly<Record<string, string>> = {
   core: "/superadmin/core-engine-beta",
   identity: "/superadmin/identity-os",
   smart: "/superadmin/smart-engine",
@@ -52,6 +52,14 @@ const CONTROL_ROUTE: Record<string, string> = {
   language: "/superadmin/language-os",
   notification: "/superadmin/notification-os",
   redirection: "/superadmin/redirection-engine",
+  supplier_engine: "/superadmin/plan-maitre-fournisseurs#supplier_engine",
+  vehicle_engine: "/superadmin/plan-maitre-fournisseurs#vehicle_engine",
+  parts_engine: "/superadmin/plan-maitre-fournisseurs#parts_engine",
+  logistics_engine: "/superadmin/plan-maitre-fournisseurs#logistics_engine",
+  payout_engine: "/superadmin/plan-maitre-fournisseurs#payout_engine",
+  document_engine: "/superadmin/plan-maitre-fournisseurs#document_engine",
+  order_engine: "/superadmin/plan-maitre-fournisseurs#order_engine",
+  investment: "/comptabilite/investissement",
 };
 
 /** États du registre considérés comme « en service » pour l'affichage. */

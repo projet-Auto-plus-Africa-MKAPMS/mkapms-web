@@ -1,0 +1,16 @@
+.compare-primary,.compare-secondary,.compare-hero-link,.compare-link{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;min-height:44px;border-radius:.65rem;padding:.45rem .7rem;font-weight:700;font-size:.875rem;line-height:1.2}
+.compare-primary{background:#e8bc4e;color:#17233a;border:1px solid #bc901b}.compare-primary:hover{background:#f2d077}
+.compare-secondary{background:#fff;border:1px solid #b8c5d5;color:#233c59}.compare-hero-link{border:1px solid #92a4bd;color:#fff}
+.compare-link{color:#174c89;text-decoration:underline;text-underline-offset:3px;padding:.3rem .1rem}
+.compare-primary:disabled,.compare-secondary:disabled{opacity:.55;cursor:not-allowed}
+.compare-field{display:block;width:100%;min-width:0;margin-top:.25rem;min-height:44px;padding:.5rem;border-radius:.65rem;border:1px solid #b8c5d5;color:#162d45;background:#fff;font-size:.875rem}
+.compare-panel{background:white;border:1px solid #d5dfeb;border-radius:1rem;padding:1rem;color:#24374a;font-size:.875rem}
+.compare-scroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain;border:1px solid #cbd6e3;border-radius:1rem;background:#fff;isolation:isolate}
+.compare-table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;color:#1c2b42;font-size:.875rem}
+.compare-table th,.compare-table td{padding:.75rem .6rem;border-bottom:1px solid #e3eaf2;overflow-wrap:anywhere;vertical-align:middle}
+.compare-table thead th{vertical-align:top;background:#f8fafc}.compare-table tr:last-child td{border-bottom:0}
+.compare-table tbody td{text-align:center}.compare-table .compare-sticky{position:sticky;left:0;z-index:2;background:#f1f5f9;width:116px;box-shadow:2px 0 0 #dce5ef;font-size:.8rem}
+.compare-table .compare-section{background:#193751;color:#fff;font-size:.9rem;letter-spacing:.015em}
+.compare-scroll:focus-visible,.compare-primary:focus-visible,.compare-secondary:focus-visible,.compare-link:focus-visible,.compare-field:focus-visible,.compare-hero-link:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+@media(min-width:768px){.compare-table .compare-sticky{width:150px}.compare-table th,.compare-table td{padding:.85rem 1rem}}
+

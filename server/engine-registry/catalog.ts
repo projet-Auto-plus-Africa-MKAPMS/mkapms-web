@@ -117,7 +117,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "atelier",
     label: "Moteur d'Atelier",
     category: "service",
-    dependencies: ["core","boutons","event_bus","smart","permission","achat","garage","notification"],
+    dependencies: ["core","boutons","event_bus","smart","permission","achat","garage","notification","audit","messaging","partner_engine"],
     description:
       "Capacités serveur de l'atelier : validation interne et contrôle qualité opposables, stock de pièces avec un mouvement par écriture, réapprovisionnement gouverné (seuil → proposition persistante → décision humaine → commande fournisseur sous plafond mensuel → réception en stock), report de rendez-vous tracé. Chaque écriture est publiée à l'Event Bus, supervisée par le Système Intelligent et mémorisée par MKA.P-MS AI.",
     state: "active",
@@ -403,7 +403,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     name: "garage",
     label: "Garage Engine",
     category: "univers",
-    dependencies: ["core","identity","notification","scheduler","achat","atelier","avis_reputation","boutons","depannage","support","visibility","country","proximity_engine"],
+    dependencies: ["core","identity","notification","scheduler","achat","atelier","avis_reputation","boutons","depannage","support","visibility","country","proximity_engine","audit"],
     description: "Fiches garage, devis, réservations, interventions.",
     state: "active",
   },

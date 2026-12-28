@@ -86,3 +86,17 @@ assert.deepEqual(actualCards.map(card => card.engine).sort(), [...eight].sort())
 assert.ok(actualCards.every(card => card.productionProof === 'non_verifiee' && card.automaticPromotion === 'validation_metier_requise'));
 assert.ok(actualCards.every(card => card.surfaces.every(surface => surface.mounted)));
 console.log('PASS: real tRPC PDG-only capabilities and mounted router surfaces (no production access).');
+
+// Le tableau de bord métier est une lecture Direction, pas une activation.
+const { CONTROL_ROUTE } = await import('../../smart-engine/services/connectors.js');
+for (const key of eight) {
+  assert.equal(CONTROL_ROUTE[key], key === 'investment' ? '/comptabilite/investissement' : `/superadmin/plan-maitre-fournisseurs#${key}`);
+}
+const { smartEngineRouter } = await import('../../smart-engine/router.js');
+for (const role of [null, 'user', 'pro', 'employee', 'supplier', 'carrier']) {
+  const denied = (error: unknown) => (error as {code?:string}).code === 'FORBIDDEN';
+  await assert.rejects(() => caller(role).businessDashboard(), denied);
+  const smart = smartEngineRouter.createCaller({req:{ip:'fixture-ip'} as never,res:{} as never,user:role ? {uid:77,role,email:'fixture@example.invalid'} : null});
+  await assert.rejects(() => smart.enginesOverview(), denied);
+}
+console.log('PASS: eight exact dashboard routes and unauthorized role denial on both live tRPC projections.');

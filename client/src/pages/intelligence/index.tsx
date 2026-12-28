@@ -2,6 +2,7 @@ import NativeSessionStatus from "../../components/NativeSessionStatus";
 import { isDedicatedVariant } from "../../lib/appVariant";
 import { NativeAssistantConversation } from "../../components/AssistantFlottant";
 import RegionalLocaleButton from "../../components/RegionalLocaleButton";
+import {useScopedRead} from "../../lib/useScopedRead";
 /**
  * AL-HUDHUD·M — espace IA de la plateforme principale.
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
@@ -79,7 +80,9 @@ function Etat({ ind, chargement }: { ind: Indicateur | undefined; chargement: bo
 }
 
 function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModule) => void; boutique: BoutiqueAcces; niveauComplet: boolean }) {
-  const etats = trpc.intelligences.indicateursAccueil.useQuery(undefined, { enabled: niveauComplet, refetchInterval: niveauComplet ? 60_000 : false, refetchOnWindowFocus: false });
+  const client=trpc.useUtils().client;
+  const etats=useScopedRead(niveauComplet,"ia-dashboard",signal=>client.intelligences.indicateursAccueil.query(undefined,{signal}));
+  useEffect(()=>{if(!niveauComplet)return;const id=window.setInterval(etats.refetch,60_000);return()=>window.clearInterval(id);},[niveauComplet]);
   if (!niveauComplet) {
     return <section className="alhud-home" aria-label="Accueil AL-HUDHUD·M">
       <div className="alhud-home-title">
@@ -139,7 +142,7 @@ function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModul
           <button type="button" onClick={() => onOpen("permissions")}><ShieldCheck/>Sécurité <Etat ind={d?.securite} chargement={etats.isLoading}/></button>
           <button type="button" onClick={() => onOpen("historique")}><Cloud/>Déploiement <span>Suivi</span></button>
         </div>
-        {etats.error ? <p className="alhud-etat-erreur" role="status">États non vérifiés : {etats.error.message}</p> : null}
+        {etats.isError ? <p className="alhud-etat-erreur" role="status">États non vérifiés. <button type="button" className="underline" onClick={etats.refetch}>Réessayer</button></p> : null}
       </article>
       {boutique.url ? (
         <a className="alhud-platform-card alhud-platform-link" href={boutique.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir la Boutique (nouvel onglet)">
@@ -162,7 +165,16 @@ function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModul
 
 type BoutiqueAcces = { url: string | null; chargement: boolean };
 
+let workspaceScope = 0;
 export default function MKAPMSIntelligence() {
+  const {user,token}=useAuth();
+  // Never reuse a previous credential's drafts, drawer, selected module or attached files.
+  // An opaque React key carries no credential and changes on role transitions too.
+  const key=useMemo(()=>++workspaceScope,[token,user?.id,user?.role]);
+  return <IntelligenceWorkspace key={key}/>;
+}
+
+function IntelligenceWorkspace() {
   const { user,token,isSessionLoading } = useAuth();
   const location=useLocation(),navigate=useNavigate();
   const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
@@ -193,11 +205,13 @@ export default function MKAPMSIntelligence() {
   // réellement ouvert (server/intelligences/index.ts, service.ts). Jamais un
   // module affiché que son compte ne peut pas réellement atteindre.
   const estDirection = niveau === "pdg";
-  const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:!!user&&!!token&&token===getToken()&&!estDirection,staleTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
-  const travailAutorise=estDirection||(!accesTravail.isError&&accesTravail.data?.disponible===true);
+  const credentialValid=!!user&&!!token&&token===getToken()&&!isSessionLoading;
+  const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:credentialValid&&!estDirection,staleTime:0,gcTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
+  const travailAutorise=credentialValid&&(estDirection||(!accesTravail.isError&&accesTravail.isFetchedAfterMount&&accesTravail.data?.disponible===true));
   const modeTravail=workMode&&travailAutorise;
-  const coffreAutorise=estDirection||(!accesTravail.isError&&accesTravail.data?.coffreAutorise===true);
-  const acces = trpc.intelligences.indicateursAccueil.useQuery(undefined, { enabled: estDirection, refetchOnWindowFocus: false, staleTime: 60_000 });
+  const coffreAutorise=credentialValid&&(estDirection||(!accesTravail.isError&&accesTravail.isFetchedAfterMount&&accesTravail.data?.coffreAutorise===true));
+  const client=trpc.useUtils().client;
+  const acces = useScopedRead(credentialValid&&estDirection,"ia-workspace-home",signal=>client.intelligences.indicateursAccueil.query(undefined,{signal}));
   const boutique: BoutiqueAcces = { url: acces.data?.boutique ?? null, chargement: acces.isLoading };
 
   // L'APK IA déjà installé charge cette URL. Le visiteur ouvre le moteur
@@ -206,7 +220,7 @@ export default function MKAPMSIntelligence() {
     if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
     if (!user || !token) return <NativeAssistantConversation />;
   }
-  if (!user) {
+  if (!credentialValid) {
     return <div className="mx-auto max-w-xl p-6 text-center">
       <ShieldCheck className="mx-auto h-8 w-8 text-black/30" />
       <h1 className="mt-3 text-lg font-black text-[#111]">Connexion requise</h1>
@@ -216,10 +230,12 @@ export default function MKAPMSIntelligence() {
   }
 
   const normalise = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const actifDef = MODULES.find((m) => m.cle === module);
+  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
+  const moduleVisible=moduleAutorise(module)?module:"conversation";
+  const actifDef = MODULES.find((m) => m.cle === moduleVisible);
   const Actif = actifDef?.Composant ?? Conversation;
   const choose = (key: CleModule) => {
-    if(!estDirection && !["accueil","conversation","documents","recherche","parametres","memoire"].includes(key) && !(key==="developpeur"&&travailAutorise) && !(key==="coffre"&&coffreAutorise))return;
+    if(!moduleAutorise(key))return;
     if (key === "developpeur") { setWorkMode(true); setModule("conversation"); }
     else { if (key === "conversation") setWorkMode(false); setModule(key); }
     setMenuOpen(false);
@@ -253,8 +269,7 @@ export default function MKAPMSIntelligence() {
   // sa propre description dit "vue direction, pas une surface publique")
   // restent strictement invisibles : ce ne sont pas des fonctions à vendre.
   const fonctionsTeasees = estDirection ? [] : [
-    { label: "Coffre secret", Icon: KeyRound, detail: "Stockage chiffré de vos identifiants et clés, que l’IA peut utiliser sans jamais les voir." },
-    { label: "Plugins & API", Icon: Plug, detail: "Connexion API pour synchroniser votre stock et vos outils — disponible avec certains abonnements Pro." },
+    ...(!travailAutorise?[{ label: "Plugins & API", Icon: Plug, detail: "Lecture de dépôts personnels avec un abonnement développeur éligible. Connexion et autorisations à vérifier dans les paramètres." }]:[]),
   ];
 
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
@@ -277,6 +292,8 @@ export default function MKAPMSIntelligence() {
     {!estDirection ? <nav aria-label="Abonnements personnels">
       <Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>
       <Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>
+      <Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>
+      {coffreAutorise?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
     </nav> : null}
 
     {!installPrompt.isStandalone ? (<>
@@ -311,7 +328,7 @@ export default function MKAPMSIntelligence() {
     {fonctionsTeasees.length > 0 ? (<>
       <h3>Fonctions disponibles dans d’autres comptes</h3>
       <nav>{fonctionsTeasees.map(({label,Icon,detail})=>
-        <Link key={label} to="/compte?tab=abonnements" onClick={()=>setMenuOpen(false)} className="alhud-menu-teaser" title={detail}>
+        <Link key={label} to="/ia/abonnements?audience=developpeur" onClick={()=>setMenuOpen(false)} className="alhud-menu-teaser" title={detail}>
           <Icon/><span>{label}</span><Lock className="h-4 w-4"/>
         </Link>
       )}</nav>
@@ -336,12 +353,12 @@ export default function MKAPMSIntelligence() {
     </header>
     {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>setMenuOpen(false)}><aside onClick={e=>e.stopPropagation()}><button type="button" className="alhud-menu-close" onClick={()=>setMenuOpen(false)}><X/> Fermer</button><div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>{renderNav(true)}</aside></div> : null}
     <main className="alhud-approved-main">
-      {module === "accueil" ? <Dashboard onOpen={choose} boutique={boutique} niveauComplet={estDirection}/> : null}
-      <div hidden={module === "accueil"} className="alhud-conversation-slot">
+      {moduleVisible === "accueil" ? <Dashboard onOpen={choose} boutique={boutique} niveauComplet={estDirection}/> : null}
+      <div hidden={moduleVisible === "accueil"} className="alhud-conversation-slot">
         <Conversation
           key={`${String(user?.id ?? "anonymous")}-${modeTravail ? "travail" : "chat"}`}
           navigation={nav}
-          active={module === "conversation"}
+          active={moduleVisible === "conversation"}
           mode={modeTravail ? "travail" : "chat"}
           onActivate={()=>setModule("conversation")}
           onChooseModule={(key)=>choose(key as CleModule)}
@@ -353,10 +370,10 @@ export default function MKAPMSIntelligence() {
           coffreAutorise={coffreAutorise}
           brouillonMetier={brouillonMetier?.ownerId===user?.id&&token===getToken()?brouillonMetier:null}
           onBrouillonMetierLu={()=>setBrouillonMetier(null)}
-        >{module === "parametres"
+        >{moduleVisible === "parametres"
           ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={estDirection} />
-           : module === "memoire" && !estDirection ? <MemoireUtilisateur />
-          : module !== "conversation" && module !== "accueil" && module !== "developpeur"
+           : moduleVisible === "memoire" && !estDirection ? <MemoireUtilisateur />
+          : moduleVisible !== "conversation" && moduleVisible !== "accueil" && moduleVisible !== "developpeur"
             ? <Actif />
             : null}</Conversation>
       </div>

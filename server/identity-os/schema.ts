@@ -13,6 +13,7 @@
  */
 import {
   bigserial,
+  index,
   boolean,
   integer,
   jsonb,
@@ -185,3 +186,21 @@ export const identityAiAgents = pgTable("identity_ai_agents", {
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
 });
+
+/** One-use, owner-scoped proof of both email addresses. No pending plaintext address or code. */
+export const identityEmailChanges = pgTable("identity_email_changes", {
+  id: varchar("id", {length:48}).primaryKey(),
+  legacyUserId: integer("legacy_user_id").notNull(),
+  oldEmailMac: varchar("old_email_mac", {length:64}).notNull(),
+  newEmailMac: varchar("new_email_mac", {length:64}).notNull(),
+  passwordMac: varchar("password_mac", {length:64}).notNull(),
+  oldCodeMac: varchar("old_code_mac", {length:64}).notNull(),
+  newCodeMac: varchar("new_code_mac", {length:64}).notNull(),
+  authSessionVersion: integer("auth_session_version").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  deliveredAt: timestamp("delivered_at",{withTimezone:true}),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+  usedAt: timestamp("used_at",{withTimezone:true}),
+  revokedAt: timestamp("revoked_at",{withTimezone:true}),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+}, t=>({ownerCreated:index("identity_email_changes_owner_created_idx").on(t.legacyUserId,t.createdAt)}));

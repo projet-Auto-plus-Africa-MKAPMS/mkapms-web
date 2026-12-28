@@ -1,3 +1,5 @@
+import { garageDossier, garageDossierId, garageCorrectionInput, correctGarage, sendGarageOwnerMessage } from "../atelier-engine/garage-dossier.js";
+import {clientMeta} from "../audit.js";
 import { listInterventionsDirection, detailInterventionDirection, actionInterventionDirection } from "../atelier-engine/administration.js";
 import { z } from "zod";
 import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
@@ -58,6 +60,9 @@ async function rdvDeMesGarages(userId: number, rdvId: number) {
 }
 
 export const garagesRouter = router({
+  adminDossier:directionProcedure.input(z.object({id:garageDossierId})).query(({ctx,input})=>garageDossier(input.id,ctx.user.uid)),
+  adminCorrectDossier:directionProcedure.input(garageCorrectionInput).mutation(({ctx,input})=>correctGarage(ctx.user.uid,input,clientMeta(ctx.req))),
+  adminMessageOwner:directionProcedure.input(z.object({id:garageDossierId,expectedOwnerId:garageDossierId,body:z.string().trim().min(3).max(3500)})).mutation(({ctx,input})=>sendGarageOwnerMessage(ctx.user.uid,input,clientMeta(ctx.req))),
   adminInterventions: directionProcedure.input(z.object({search:z.string().trim().max(150).default(""),offset:z.number().int().min(0).default(0)}))
     .query(({input}) => listInterventionsDirection(input)),
   adminIntervention: directionProcedure.input(z.object({id:z.number().int().positive()}))

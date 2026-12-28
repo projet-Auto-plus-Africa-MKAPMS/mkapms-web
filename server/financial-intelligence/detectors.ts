@@ -180,15 +180,27 @@ export const DETECTORS: Detector[] = [
   },
   {
     code: "commande_sans_paiement",
-    label: "Réservation confirmée sans paiement",
+    label: "Acompte de réservation déclaré payé sans encaissement correspondant",
     severity: "critique",
     async run() {
+      // reservations.repondreReservationRecue pose accepted indépendamment du paiement ;
+      // demanderVisite ne demande aucun acompte et payCaution permet de payer ensuite.
+      // Seul le webhook reservation_acompte marque cautionStatus paid après encaissement.
+      // Ne pas confondre visite gratuite, réponse du vendeur, caution de location et paiement.
       const rows = await query(`
-        SELECT b.id AS entity_id, b.user_id, NULL::text AS amount, b.caution_currency AS currency,
-               'Réservation confirmée alors qu''aucun paiement encaissé ne lui est rattaché.' AS detail
+        SELECT b.id AS entity_id, b.user_id, b.caution_amount::text AS amount, b.caution_currency AS currency,
+               'Acompte de réservation déclaré payé, mais aucun encaissement correspondant n''est actuellement enregistré. Vérifier le rapprochement et les éventuels remboursements.' AS detail
         FROM bookings b
-        LEFT JOIN payments p ON p.booking_id = b.id AND p.status = 'paid'
-        WHERE b.status = 'confirmed' AND p.id IS NULL
+        WHERE b.type = 'purchase_visit'
+          AND b.status IN ('accepted', 'completed')
+          AND b.caution_status = 'paid' AND b.caution_amount > 0
+          AND NOT EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.booking_id = b.id AND p.user_id = b.user_id
+              AND p.type = 'society_acompte' AND p.status = 'paid'
+              AND p.amount = b.caution_amount
+              AND (nullif(trim(b.caution_currency), '') IS NULL OR upper(trim(p.currency)) = upper(trim(b.caution_currency)))
+          )
         ORDER BY b.id DESC LIMIT 200
       `);
       return build("commande_sans_paiement", "critique", "booking", rows);

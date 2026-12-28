@@ -62,10 +62,10 @@ async function main() {
 
   // ── 1. Business Dashboard (§40) — agrégation réelle, isolée par moteur ──
   const report = await businessDashboard();
-  verif("1. le rapport couvre les 6 moteurs LOT1-6 + paiement/comptabilité", report.sections.length === 9);
+  verif("1. le rapport couvre les 7 moteurs métier + paiement/comptabilité", report.sections.length === 10);
   verif("1b. chaque section réussit (base saine)", report.sections.every((s) => s.ok === true));
   const noms = report.sections.map((s) => s.engine);
-  for (const attendu of ["supplier_engine", "vehicle_engine", "parts_engine", "logistics_engine", "payout_engine", "document_engine", "payment", "accounting_internal", "financial_intelligence"]) {
+  for (const attendu of ["supplier_engine", "vehicle_engine", "parts_engine", "logistics_engine", "payout_engine", "document_engine", "order_engine", "payment", "accounting_internal", "financial_intelligence"]) {
     verif(`1c. section "${attendu}" présente`, noms.includes(attendu));
   }
 

@@ -24,6 +24,7 @@ async function pageFor(width,{geo="prompt",manual=false,profile=null}={}){
   Object.defineProperty(navigator,"geolocation",{value:{getCurrentPosition:(ok,fail)=>{calls++;if(geo==="denied")fail({code:1});else ok({coords:{latitude:9.53721,longitude:-13.67729,accuracy:40}});}}});
  },{geo,manual,profile});
  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  await p.route("**/*",async route=>{
   const u=new URL(route.request().url());
   if(!domains.includes(u.hostname))return route.abort();

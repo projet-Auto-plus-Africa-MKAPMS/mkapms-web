@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import {ESTIMATION_SERVICE_CATALOG} from "@shared/garage-services";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -684,6 +685,8 @@ export default function Devis() {
             </div>
           </div>
         </div>
+
+        <PublicPartnerInvitation profile="service-automobile" compact/>
 
         <GarageNetworkLandingContent />
         <GarageServiceGuide mode="all" />

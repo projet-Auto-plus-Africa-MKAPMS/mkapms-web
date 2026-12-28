@@ -100,10 +100,10 @@ export default function ConnexionsSites() {
       <div className="rounded-xl border border-black/10 p-4 space-y-2">
         <h2 className="flex items-center gap-2 text-base font-black"><KeyRound className="h-4 w-4" /> Connexions aux sites internet</h2>
         <p className="text-sm text-black/70">
-          Enregistrez ici les identifiants des sites que vous voulez utiliser avec votre assistant IA (Le Bon Coin, une autre
-          plateforme de petites annonces, un site professionnel…). Une fois déposés, vos mots de passe sont chiffrés et ne sont
-          plus jamais affichés nulle part — ni ici, ni dans les conversations, ni dans un espace d'administration : on ne peut
-          que les remplacer ou les supprimer.
+          Ce coffre enregistre des identifiants chiffrés dans votre compte. Déposer un identifiant ne connecte pas le site à
+          AL-HUDHUD·M et ne confirme pas une autorisation d’accès externe. Préférez un portail officiel de consentement
+          lorsqu’il est proposé. Les valeurs déposées ne sont pas affichées en clair dans l’interface ; vous pouvez les
+          remplacer ou les supprimer.
         </p>
         <p className="text-xs text-black/60">Votre coffre est strictement personnel : personne d'autre, y compris la Direction, ne peut consulter vos connexions.</p>
         <button type="button" onClick={ouvrirFormulaire} className="inline-flex items-center gap-1 rounded-lg bg-[#111] px-3 py-2 text-sm font-bold text-white">

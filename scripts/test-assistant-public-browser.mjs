@@ -14,6 +14,7 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
   const browser = await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
   try {
     const page = await browser.newPage({viewport,locale:"fr-FR"});
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
     const requests=[]; let fail=false,granted=true;
     await page.route("**/api/trpc/**",async route=>{
       const u=new URL(route.request().url()), names=u.pathname.split("/api/trpc/")[1].split(",");

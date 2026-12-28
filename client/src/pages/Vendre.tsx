@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import { resumeService } from "@shared/serviceNavigation";
 import { WORLD_COUNTRIES } from "@shared/countries";
 import AnnonceAssisteeIA from "../components/AnnonceAssisteeIA";
@@ -1137,6 +1138,8 @@ export default function Vendre() {
             </div>
           </div>
         </div>
+
+        <PublicPartnerInvitation profile="vendeur-vehicules" compact/>
 
         <SellerGuide onDeposit={() => {
           if (!user) { navigate(`/connexion?next=${encodeURIComponent(resumeService("/vendre?" + searchParams.toString()) || "/vendre?depot=1")}`); return; }

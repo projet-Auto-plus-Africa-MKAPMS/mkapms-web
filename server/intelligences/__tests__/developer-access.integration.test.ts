@@ -26,6 +26,8 @@ async function main(){
  const dev=caller(a),other=caller(b),direction=caller(pdg),guest=caller(null);
  await assert.rejects(guest.accesTravail({sessionUserId:a.id}),{code:"UNAUTHORIZED"});
  await assert.rejects(other.accesTravail({sessionUserId:a.id}),{code:"FORBIDDEN"});
+ await assert.rejects(other.demander({question:"Demande fixture de session précédente",sessionUserId:a.id}),{code:"FORBIDDEN"});
+ await assert.rejects(other.fichierDeposer({nom:"fixture.txt",typeMime:"text/plain",donneesBase64:"YQ==",sessionUserId:a.id}),{code:"FORBIDDEN"});
  assert.equal((await dev.accesTravail({sessionUserId:a.id})).disponible,false);
  assert.equal((await direction.accesTravail({sessionUserId:pdg.id})).disponible,true);
  const deny=()=>assert.rejects(dev.demander({question:"Préparer du code",mode:"travail"}),{code:"FORBIDDEN"});

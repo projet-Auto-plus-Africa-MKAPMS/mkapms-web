@@ -16,7 +16,7 @@
  */
 import { db } from "../../db.js";
 import { smartTeachings } from "../schema.js";
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
 
 type Intent =
   | "greeting"
@@ -104,8 +104,10 @@ function keywords(text: string): string[] {
     .filter((w) => w.length > 2 && !STOPWORDS.has(w));
 }
 
-async function totalLessons(): Promise<number> {
-  const [row] = await db
+type Reader = Pick<typeof db, "select">;
+
+async function totalLessons(reader: Reader): Promise<number> {
+  const [row] = await reader
     .select({ n: sql<number>`count(*)` })
     .from(smartTeachings)
     .where(eq(smartTeachings.isLesson, true));
@@ -113,15 +115,15 @@ async function totalLessons(): Promise<number> {
 }
 
 /** Cherche des leçons déjà enseignées correspondant aux mots-clés. */
-async function recallLessons(text: string, limit = 3) {
+async function recallLessons(reader: Reader, text: string, limit = 3) {
   const kws = keywords(text);
   if (kws.length === 0) return [];
   const conditions = kws.slice(0, 6).map((k) => ilike(smartTeachings.message, `%${k}%`));
-  return db
+  return reader
     .select()
     .from(smartTeachings)
     .where(and(eq(smartTeachings.isLesson, true), or(...conditions)))
-    .orderBy(desc(smartTeachings.createdAt))
+    .orderBy(desc(smartTeachings.createdAt), desc(smartTeachings.id))
     .limit(limit);
 }
 
@@ -130,10 +132,10 @@ async function recallLessons(text: string, limit = 3) {
  * salutation, remerciement, identité, capacités, question, demande ou leçon.
  * Une vraie discussion — pas seulement « c'est noté ».
  */
-async function buildResponse(message: string, intent: Intent): Promise<string> {
+async function buildResponse(reader: Reader, message: string, intent: Intent): Promise<string> {
   switch (intent) {
     case "greeting": {
-      const total = await totalLessons();
+      const total = await totalLessons(reader);
       return `Bonjour PDG. Je suis là et à l'écoute. ${
         total > 0
           ? `Je garde en mémoire ${total} leçon(s) que tu m'as apprises.`
@@ -145,51 +147,44 @@ async function buildResponse(message: string, intent: Intent): Promise<string> {
       return `Avec plaisir. Je suis là pour t'aider — pose-moi une question, demande-moi une vérification, ou apprends-moi une nouvelle règle.`;
 
     case "identity":
-      return `Je suis le Système Intelligent MKA.P-MS — ta mémoire et ton copilote de la plateforme. Je surveille les moteurs, les boutons, les redirections et les alertes, je corrige seul ce qui est sûr, et je retiens tout ce que tu m'apprends.`;
+      return `Je suis le Système Intelligent MKA.P-MS. Ici, je retrouve les leçons du PDG par recherche locale dans la base de données. Le Centre de contrôle est distinct : il observe les moteurs et les alertes. Cette conversation ne déclenche pas de correction ni de développement.`;
 
     case "capabilities": {
-      const total = await totalLessons();
+      const total = await totalLessons(reader);
       return [
         `Voici ce que je sais faire :`,
-        `• Discuter avec toi et réfléchir à tes questions (pas seulement prendre des notes).`,
-        `• Mémoriser définitivement les règles que tu m'apprends (${total} leçon(s) actuellement) et te les restituer.`,
-        `• Surveiller boutons, pages, redirections, paiements et lever des alertes.`,
-        `• Réparer SEUL les défauts sûrs (ex: créer une règle de redirection manquante) et apprendre la correction pour la rejouer automatiquement.`,
+        `• Répondre localement à partir des leçons correspondantes, sans appeler de modèle externe.`,
+        `• Enregistrer les règles que tu m'apprends (${total} leçon(s) actuellement) et te les restituer.`,
+        `• Les contrôles des boutons, redirections et alertes sont accessibles dans leurs sections du Centre.`,
+        `• Une leçon enregistrée ne constitue pas une preuve de correction, de mise en service ou de modèle autonome.`,
         `Dis-moi ce dont tu as besoin.`,
       ].join("\n");
     }
 
     case "question": {
-      const recalled = await recallLessons(message);
+      const recalled = await recallLessons(reader, message);
       if (recalled.length > 0) {
-        const bullets = recalled.map((r) => `• ${r.message}`).join("\n");
-        return `D'après ce que tu m'as appris :\n${bullets}\n\nSi ce n'est pas exactement ta réponse, précise-moi et j'affine ma mémoire.`;
+        const bullets = recalled.map((r) => `• Leçon #${r.id} — ${r.message}`).join("\n");
+        return `D’après ce que tu m’as appris (recherche locale, source non vérifiée comme implémentation) :\n${bullets}\n\nSi ce n'est pas exactement ta réponse, précise-moi et j'affine ma mémoire.`;
       }
-      const total = await totalLessons();
+      const total = await totalLessons(reader);
       return total > 0
         ? `Je n'ai pas encore de leçon précise là-dessus (j'ai ${total} leçon(s) sur d'autres sujets). Explique-moi la réponse et je la retiendrai pour la prochaine fois.`
         : `Bonne question — je n'ai encore rien appris sur ce point. Explique-moi et je le mémoriserai définitivement.`;
     }
 
     case "request": {
-      const recalled = await recallLessons(message, 2);
+      const recalled = await recallLessons(reader, message, 2);
       const context =
         recalled.length > 0
-          ? ` En lien avec ce que tu m'as appris : « ${recalled[0].message.slice(0, 120)} ».`
+          ? ` En lien avec ce que tu m'as appris : « leçon #${recalled[0].id} : ${recalled[0].message.slice(0, 120)} ».`
           : "";
-      return `J'ai bien compris ta demande.${context} Les actions sensibles restent soumises à ta validation ; pour les corrections sûres (redirections, contrôles de santé), utilise le bouton « Résolu » de l'alerte concernée — je corrige la cause réelle et je retiens la recette pour la rejouer seul ensuite. Dis-moi si tu veux que je note une règle à ce sujet.`;
+      return `J'ai bien compris ta demande.${context} Aucune action ni correction n’a été exécutée dans cette conversation. Pour les contrôles et les alertes, ouvre la section concernée du Centre ; les décisions sensibles restent soumises à validation. Dis-moi si tu veux que je note une règle à ce sujet.`;
     }
 
     case "lesson":
-    default: {
-      const total = await totalLessons();
-      const related = await recallLessons(message, 1);
-      const relatedNote =
-        related.length > 0
-          ? ` Cela complète ce que tu m'avais déjà appris : « ${related[0].message.slice(0, 120)} ».`
-          : "";
-      return `C'est noté et mémorisé.${relatedNote} J'ai maintenant ${total + 1} leçon(s) enregistrée(s). Tu peux aussi me poser des questions — je te répondrai à partir de ces leçons.`;
-    }
+      throw new Error("Une leçon doit être confirmée après son enregistrement.");
+
   }
 }
 
@@ -199,38 +194,63 @@ export interface TeachInput {
   topic?: string;
 }
 
-/** Enregistre le tour PDG, génère et enregistre la réponse, renvoie les deux. */
+/** Les répétitions exactes (espaces/casse ignorés) restent dans la conversation,
+ * sans créer une nouvelle leçon. Les leçons précédentes ne sont jamais modifiées.
+ * Le verrou transactionnel partagé protège aussi contre deux requêtes simultanées.
+ */
 export async function teach(input: TeachInput) {
   const trimmed = input.message.trim();
+  if (!trimmed) throw new Error("Message vide");
   const intent = detectIntent(trimmed);
-  // Seules les vraies affirmations d'enseignement sont mémorisées comme leçons.
-  const lesson = intent === "lesson";
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(179841211, 15)`);
+    const duplicate = intent === "lesson"
+      ? (await tx.select({ id: smartTeachings.id })
+          .from(smartTeachings)
+          .where(and(eq(smartTeachings.isLesson, true),
+            sql`lower(regexp_replace(trim(${smartTeachings.message}), '[[:space:]]+', ' ', 'g')) = lower(regexp_replace(trim(${trimmed}), '[[:space:]]+', ' ', 'g'))`))
+          .orderBy(smartTeachings.id).limit(1))[0]
+      : undefined;
+    // Générer le rappel AVANT d'insérer le tour, pour exclure la leçon elle-même.
+    const related = intent === "lesson" && !duplicate ? await recallLessons(tx, trimmed, 1) : [];
+    const [pdgTurn] = await tx.insert(smartTeachings).values({
+      authorId: input.authorId, role: "pdg", topic: input.topic ?? null,
+      message: trimmed, isLesson: intent === "lesson" && !duplicate,
+    }).returning();
+    const total = await totalLessons(tx);
+    let responseText: string;
+    if (intent === "lesson") {
+      const prefix = duplicate
+        ? `Cette règle figure déjà dans ta mémoire (leçon #${duplicate.id}). La répétition reste dans la conversation.`
+        : `C'est noté et mémorisé (leçon #${pdgTurn.id}).`;
+      const relatedNote = related.length ? ` Leçon liée : #${related[0].id}.` : "";
+      responseText = `${prefix}${relatedNote} ${total} leçon(s) enregistrée(s). Une règle mémorisée ne signifie pas que son contenu a été implémenté.`;
+    } else {
+      responseText = await buildResponse(tx, trimmed, intent);
+    }
+    const [systemTurn] = await tx.insert(smartTeachings).values({
+      authorId: null, role: "system", topic: input.topic ?? null,
+      message: responseText, isLesson: false,
+    }).returning();
+    return { pdgTurn, systemTurn, lessons: total };
+  });
+}
 
-  const [pdgTurn] = await db
-    .insert(smartTeachings)
-    .values({
-      authorId: input.authorId,
-      role: "pdg",
-      topic: input.topic ?? null,
-      message: trimmed,
-      isLesson: lesson,
-    })
-    .returning();
-
-  const responseText = await buildResponse(trimmed, intent);
-
-  const [systemTurn] = await db
-    .insert(smartTeachings)
-    .values({
-      authorId: null,
-      role: "system",
-      topic: input.topic ?? null,
-      message: responseText,
-      isLesson: false,
-    })
-    .returning();
-
-  return { pdgTurn, systemTurn };
+/** Consultation paginée des leçons réelles et de leur identifiant source.
+ * Aucun enrichissement externe, modification ou suppression implicite.
+ */
+export async function listTeachingLessons(limit: number, beforeId?: number, query?: string) {
+  const term = query?.trim();
+  const rows = await db.select({
+    id: smartTeachings.id, topic: smartTeachings.topic,
+    message: smartTeachings.message, createdAt: smartTeachings.createdAt,
+  }).from(smartTeachings).where(and(
+    eq(smartTeachings.isLesson, true),
+    beforeId === undefined ? undefined : lt(smartTeachings.id, beforeId),
+    // POSITION évite toute interprétation de % / _ en jokers.
+    term ? sql`(position(lower(${term}) in lower(${smartTeachings.message})) > 0 OR position(lower(${term}) in lower(coalesce(${smartTeachings.topic}, ''))) > 0)` : undefined,
+  )).orderBy(desc(smartTeachings.id)).limit(limit + 1);
+  return { rows: rows.slice(0, limit), nextBeforeId: rows.length > limit ? rows[limit - 1].id : null };
 }
 
 /** Historique de la conversation (ordre chronologique). */
@@ -238,7 +258,7 @@ export async function getConversation(limit = 100) {
   const rows = await db
     .select()
     .from(smartTeachings)
-    .orderBy(desc(smartTeachings.createdAt))
+    .orderBy(desc(smartTeachings.createdAt), desc(smartTeachings.id))
     .limit(limit);
   return rows.reverse();
 }

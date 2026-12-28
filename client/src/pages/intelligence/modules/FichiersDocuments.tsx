@@ -9,6 +9,8 @@
 import { useRef, useState } from "react";
 import { FileText, Search, Trash2, Upload } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
+import {getToken,useAuth} from "../../../lib/auth";
+import {useScopedRead} from "../../../lib/useScopedRead";
 
 const LABELS_STATUT: Record<string, string> = {
   uploaded: "Déposé",
@@ -46,25 +48,29 @@ export function FichiersDocuments() {
   const [q, setQ] = useState("");
   const [terme, setTerme] = useState("");
 
+  const {user,token}=useAuth();
+  const valid=()=>!!user&&!!token&&getToken()===token;
   const utils = trpc.useUtils();
-  const liste = trpc.intelligences.fichiersListe.useQuery();
-  const recherche = trpc.intelligences.fichierRechercher.useQuery({ q: terme }, { enabled: terme.length >= 2 });
+  const liste = useScopedRead(true,"ia-fichiers",signal=>utils.client.intelligences.fichiersListe.query(undefined,{signal}));
+  const recherche = useScopedRead(terme.length>=2,"ia-fichier-recherche:"+terme,signal=>utils.client.intelligences.fichierRechercher.query({q:terme},{signal}));
   const deposer = trpc.intelligences.fichierDeposer.useMutation({
-    onSuccess: () => utils.intelligences.fichiersListe.invalidate(),
+    onSuccess: () => {if(valid()){liste.refetch();recherche.refetch();}},
     onError: (e) => setErreur(e.message),
   });
   const supprimer = trpc.intelligences.fichierSupprimer.useMutation({
-    onSuccess: () => utils.intelligences.fichiersListe.invalidate(),
+    onSuccess: () => {if(valid()){liste.refetch();recherche.refetch();}},
   });
 
   async function onFichierChoisi(e: React.ChangeEvent<HTMLInputElement>) {
     const fichier = e.target.files?.[0];
-    if (!fichier) return;
+    if (!fichier || !valid()) return;
     setErreur("");
     setEnCours(true);
     try {
+      if(fichier.size>20*1024*1024)throw new Error("Fichier trop volumineux (20 Mo maximum).");
       const donneesBase64 = await lireEnBase64(fichier);
-      await deposer.mutateAsync({ nom: fichier.name, typeMime: fichier.type || "application/octet-stream", donneesBase64 });
+      if(!valid())return;
+      await deposer.mutateAsync({ sessionUserId:user?.id, nom: fichier.name, typeMime: fichier.type || "application/octet-stream", donneesBase64 });
     } catch (err) {
       setErreur(err instanceof Error ? err.message : "Échec du dépôt.");
     } finally {
@@ -92,6 +98,8 @@ export function FichiersDocuments() {
           <h2 className="text-base font-black text-[#111]">Mes fichiers</h2>
         </div>
         {liste.isLoading && <p className="text-sm text-black/40">Chargement…</p>}
+        {liste.isError&&<p role="alert">Lecture impossible. <button type="button" className="underline" onClick={liste.refetch}>Réessayer</button></p>}
+        {supprimer.isError&&<p role="alert">Suppression non confirmée.</p>}
         {liste.data?.length === 0 && <p className="text-sm text-black/40">Aucun fichier déposé.</p>}
         <div className="space-y-2">
           {liste.data?.map((f) => (
@@ -110,7 +118,7 @@ export function FichiersDocuments() {
                 {f.statutPipeline === "failed" && f.erreur && <p className="mt-0.5 text-[11px] text-red-600">{f.erreur}</p>}
               </div>
               <button
-                onClick={() => supprimer.mutate({ id: f.id })}
+                onClick={() => {if(valid())supprimer.mutate({ id: f.id });}}
                 className="shrink-0 rounded-lg p-2 text-black/30 hover:bg-red-50 hover:text-red-600"
                 title="Supprimer"
               >
@@ -143,6 +151,8 @@ export function FichiersDocuments() {
             Chercher
           </button>
         </form>
+        {terme.length>=2&&recherche.isLoading&&<p role="status">Recherche en cours…</p>}
+        {recherche.isError&&<p role="alert">Recherche indisponible. <button type="button" className="underline" onClick={recherche.refetch}>Réessayer</button></p>}
         {recherche.data && (
           <div className="mt-3 space-y-2">
             {recherche.data.length === 0 && <p className="text-sm text-black/40">Aucun résultat pour « {terme} ».</p>}

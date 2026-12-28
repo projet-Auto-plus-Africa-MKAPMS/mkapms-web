@@ -730,6 +730,7 @@ export const intelligencesRouter = router({
     .input(
       z.object({
         question: z.string().min(2).max(8000),
+        sessionUserId: z.number().int().positive().optional(),
         mode: z.enum(["chat","travail"]).optional(),
         langue: z.string().max(8).optional(),
         domaine: z.string().max(48).optional(),
@@ -749,6 +750,7 @@ export const intelligencesRouter = router({
     )
     .mutation(async ({ input, ctx }) => {
       const userId = ctx.user?.uid ?? 0;
+      if(input.sessionUserId!==undefined&&input.sessionUserId!==userId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
       if (input.sessionId) await exigerProprieteConversation(input.sessionId, userId, ctx.user?.role ?? null);
       const suiviId = ctx.user.role === "super_admin" ? input.suiviId : undefined;
       if (suiviId) ouvrirSuivi(suiviId, userId);
@@ -1559,12 +1561,16 @@ export const intelligencesRouter = router({
     .input(
       z.object({
         nom: z.string().min(1).max(260),
+        sessionUserId: z.number().int().positive().optional(),
         typeMime: z.string().max(120),
         donneesBase64: z.string().min(1),
         projetId: z.number().int().nullable().optional(),
       }),
     )
-    .mutation(({ input, ctx }) => fichiers.deposer({ ownerId: ctx.user.uid, projetId: input.projetId, nom: input.nom, typeMime: input.typeMime, donneesBase64: input.donneesBase64 })),
+    .mutation(({ input, ctx }) => {
+      if(input.sessionUserId!==undefined&&input.sessionUserId!==ctx.user.uid)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+      return fichiers.deposer({ ownerId: ctx.user.uid, projetId: input.projetId, nom: input.nom, typeMime: input.typeMime, donneesBase64: input.donneesBase64 });
+    }),
 
   fichierLire: protectedProcedure.input(z.object({ id: z.number().int() })).query(({ input, ctx }) => fichiers.lireFichier(input.id, ctx.user.uid)),
 

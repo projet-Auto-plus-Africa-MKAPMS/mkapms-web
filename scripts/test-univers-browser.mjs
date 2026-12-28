@@ -11,6 +11,7 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  try{browser=await engine.launch({headless:true,...launch});}catch(e){throw new Error(name+' navigateur indisponible : '+String(e).split('\n')[0]);}
  try{
  const page=await browser.newPage(settings);let engineUnavailable=false;
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  page.on('pageerror',e=>console.log(name,'PAGE ERROR',e.stack));
  const fixture=async route=>{
  const u=new URL(route.request().url());const names=u.pathname.split('/api/trpc/')[1].split(',');
@@ -54,6 +55,7 @@ for(const [name,engine,settings,launch] of [['chromium-mobile',chromium,{viewpor
  // Serve the build via a fake production origin so the actual menu navigation
  // can be observed without contacting an external site or forwarding a token.
  const portal=await browser.newPage(settings);
+ await portal.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  await portal.route('https://www.mkapms.fr/**',async route=>{const u=new URL(route.request().url());if(u.pathname.startsWith('/api/'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({result:{data:{json:null}}})});const res=await route.fetch({url:base+u.pathname+u.search});await route.fulfill({response:res});});
  await portal.route('**/api/trpc/**',fixture);
  let destination;

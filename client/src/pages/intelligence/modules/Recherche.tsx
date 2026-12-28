@@ -8,6 +8,9 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
+import {useAuth} from "../../../lib/auth";
+import {isAdmin} from "@shared/roles";
+import {useScopedRead} from "../../../lib/useScopedRead";
 
 const SOURCES = [
   { code: "conversation", libelle: "Conversations" },
@@ -24,14 +27,15 @@ const LABELS_SOURCE: Record<string, string> = {
 };
 
 export function Recherche() {
+  const {user}=useAuth();
+  const sourcesPermises=SOURCES.filter(s=>s.code!=="connaissance"||isAdmin(user?.role));
   const [q, setQ] = useState("");
   const [terme, setTerme] = useState("");
-  const [sourcesActives, setSourcesActives] = useState<string[]>(SOURCES.map((s) => s.code));
+  const [sourcesActives, setSourcesActives] = useState<string[]>(sourcesPermises.map(s=>s.code));
 
-  const resultat = trpc.intelligences.rechercheGlobale.useQuery(
-    { q: terme, sources: sourcesActives as never },
-    { enabled: terme.length >= 2 },
-  );
+  const client=trpc.useUtils().client;
+  const sources=sourcesPermises.filter(s=>sourcesActives.includes(s.code)).map(s=>s.code);
+  const resultat=useScopedRead(terme.length>=2&&sources.length>0,"ia-recherche:"+JSON.stringify([terme,sources]),signal=>client.intelligences.rechercheGlobale.query({q:terme,sources},{signal}));
 
   function basculerSource(code: string) {
     setSourcesActives((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]));
@@ -62,11 +66,12 @@ export function Recherche() {
           </button>
         </form>
         <div className="mt-3 flex flex-wrap gap-2">
-          {SOURCES.map((s) => (
+          {sourcesPermises.map((s) => (
             <button
               key={s.code}
               type="button"
               onClick={() => basculerSource(s.code)}
+              aria-pressed={sourcesActives.includes(s.code)}
               className={`rounded-full border px-3 py-1 text-xs font-bold transition ${
                 sourcesActives.includes(s.code) ? "border-[#111] bg-[#111] text-white" : "border-black/10 text-black/50"
               }`}
@@ -77,6 +82,9 @@ export function Recherche() {
         </div>
       </div>
 
+      {terme.length>=2&&sources.length===0&&<p role="status">Sélectionnez au moins une source.</p>}
+      {terme.length>=2&&sources.length>0&&resultat.isLoading&&<p role="status">Recherche en cours…</p>}
+      {resultat.isError&&<p role="alert">Recherche indisponible. <button type="button" className="underline" onClick={resultat.refetch}>Réessayer</button></p>}
       {resultat.data && (
         <div className="rounded-xl border border-black/10 p-4">
           {resultat.data.length === 0 && <p className="text-sm text-black/40">Aucun résultat pour « {terme} » dans les sources sélectionnées.</p>}

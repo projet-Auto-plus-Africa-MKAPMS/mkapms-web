@@ -58,6 +58,7 @@ jobs:
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5186/ >/dev/null && break; sleep 1; done
           node scripts/test-consentement-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-public-welcome-partner-browser.mjs
           node scripts/test-en-tetes-comptables-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-univers-browser.mjs
           node scripts/test-recherche-services-browser.mjs
@@ -93,6 +94,10 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-dashboard-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-kpi-drilldown-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-hr-kyc-dossier-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-legacy-dossiers-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-admin-legacy-dossiers-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-dossier-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-garage-dossier-browser.mjs
           node --import tsx --test scripts/test-native-auth-variants.ts
           node scripts/test-native-ia-dictation-lifecycle.mjs
           node scripts/test-native-speech-adapter.mjs
@@ -120,10 +125,12 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=webkit node scripts/test-google-owner-link-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-platform-map-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-control-room-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-private-teaching-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_WIDTHS=390 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-startup-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-developer-shell-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-owner-isolation-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-smart-dev-watch-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-knowledge-discovery-browser.mjs
           node --import tsx --test server/knowledge-engine/__tests__/discovery-eligibility.test.ts server/knowledge-engine/__tests__/graph-observations.test.ts server/knowledge-engine/__tests__/discovery-observation.test.ts
@@ -146,6 +153,9 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-abonnements-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-navigation-accounting-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-achat-catalogue-browser.mjs
+          node --import tsx --test client/src/lib/__tests__/vehicle-comparison.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-comparison-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=webkit node scripts/test-vehicle-comparison-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-reprise-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-partner-candidatures-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-support-network-dossiers-browser.mjs
@@ -290,6 +300,9 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_admin_kpi_drilldown'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_kpi_drilldown npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_admin_kpi_drilldown node --import tsx server/routers/__tests__/admin-kpi-drilldown.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_garage_dossier'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_garage_dossier npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_garage_dossier node --import tsx server/routers/__tests__/garage-dossier.integration.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE native_owner_memory_fixture'
           NATIVE_OWNER_MEMORY_TEST_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/native_owner_memory_fixture node --import tsx --test server/intelligences/__tests__/native-polish-owner-memory.integration.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_investor_candidatures'
@@ -348,6 +361,11 @@ jobs:
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mka_identity_link_fixture npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mka_identity_link_fixture node --import tsx server/identity-os/__tests__/google-email-security.integration.test.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mka_identity_link_fixture node --import tsx server/identity-os/__tests__/google-owner-link.integration.test.ts
+      - name: Identité — modification propriétaire de l’e-mail, double preuve et révocation
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE mka_email_change_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mka_email_change_fixture npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/mka_email_change_fixture node --import tsx server/identity-os/__tests__/owner-email-change.integration.test.ts
       - name: Dossiers réseau et support — isolation et historique append-only
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE support_network_fixture'
@@ -385,6 +403,21 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_development_watch'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch node --import tsx server/smart-engine/__tests__/development-watch.integration.ts
+      - name: Moteurs métiers — preuves d'état et versements multi-devises (base isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_dashboard'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_dashboard npm run db:migrate
+          BUSINESS_DASHBOARD_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_dashboard node --import tsx --test server/engine-registry/__tests__/business-dashboard-currencies.integration.test.ts
+      - name: Réservations — rapprochement des acomptes réellement déclarés payés (base isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_reservation_reconciliation'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_reservation_reconciliation npm run db:migrate
+          FINANCE_DETECTOR_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_reservation_reconciliation node --import tsx --test server/financial-intelligence/__tests__/reservation-payment-reconciliation.integration.test.ts
+      - name: Apprentissage privé — exactitude, confidentialité et déduplication sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_teaching_private'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_teaching_private npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_teaching_private DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_teaching_private node --import tsx server/smart-engine/__tests__/teaching-private.integration.ts
       - name: Redirections — registre et autoréparation sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_redirection_engine'
