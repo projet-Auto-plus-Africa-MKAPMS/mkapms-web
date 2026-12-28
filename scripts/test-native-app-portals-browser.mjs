@@ -56,9 +56,11 @@ for(const [name,engine,viewport] of contexts){
     else if(proc==='investment.monStatutKyc')json=null;
     else if(proc==='investment.mineCandidatures'){assert(signed);json=[];}
     else if(proc.startsWith('investment.')){assert(signed);json=[];}
-    else if(proc==='admin.usersStats'){assert(signed&&currentRole==='super_admin');json={total:0,suspendus:0,pros:0,nouveauxCeMois:0};}
-    else if(proc==='admin.usersCount'){assert(signed&&currentRole==='super_admin');json=0;}
-    else if(proc==='admin.usersList'){assert(signed&&currentRole==='super_admin');json=[];}
+    // These three procedures use adminProcedure (existing ADMIN_ROLES), not directionProcedure.
+    // Keep anonymous/external roles denied while allowing the employee's existing back-office reads.
+    else if(proc==='admin.usersStats'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json={total:0,suspendus:0,pros:0,nouveauxCeMois:0};}
+    else if(proc==='admin.usersCount'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json=0;}
+    else if(proc==='admin.usersList'){assert(signed&&['super_admin','admin','employee'].includes(currentRole));json=[];}
     else if(proc==='iaCommerce.walletMine'){assert(signed);json={balance:0,ledger:[]};}
     else if(proc==='admin.stats'){assert(['super_admin','employee'].includes(currentRole)&&signed);json={users:12,annonces:8,garages:3,subscriptions:2,payments:7,devis:5};}
     else if(proc==='admin.dashboard'){assert(currentRole==='super_admin'&&signed);json={caJour:0,caSemaine:0,caMois:0,caAnnee:0};}
@@ -144,7 +146,7 @@ for(const [name,engine,viewport] of contexts){
     await go(ia.page,"/utilisateurs/portefeuille-ia");await ia.page.getByRole("heading",{name:"Portefeuille IA",exact:true}).waitFor();assert(!ia.calls.includes("iaCommerce.walletMine"));await ia.page.getByRole("link",{name:"Se connecter",exact:true}).click();await ia.page.waitForURL(base+"/connexion?next=%2Futilisateurs%2Fportefeuille-ia");await login(ia.page);await ia.page.waitForURL(base+"/utilisateurs/portefeuille-ia");await ia.page.getByRole("link",{name:"Mon espace IA",exact:true}).waitFor();
   }finally{await ia.context.close();}
   const iaMember=await fixture("intelligence","user");try{await go(iaMember.page,"/utilisateurs/portefeuille-ia");await iaMember.page.getByRole("heading",{name:"Portefeuille IA"}).waitFor();await noMarketplace(iaMember.page);const back=iaMember.page.getByRole("link",{name:"Mon espace IA",exact:true});assert.equal(await back.getAttribute("href"),"/intelligence");await back.click();await iaMember.page.getByRole("textbox",{name:"Votre message"}).waitFor();for(const [path,heading] of [["/parametres","Paramètres"],["/notifications","Notifications"],["/utilisateurs/securite-utilisateur?section=mfa","Sécurité et connexion"]]){await go(iaMember.page,path);await iaMember.page.getByRole("heading",{name:heading,exact:true}).waitFor();await noMarketplace(iaMember.page);await iaMember.page.getByTestId("native-service-portal-intelligence").waitFor();}
-    await go(iaMember.page,"/compte?tab=profil&section=infos");await iaMember.page.getByRole("button",{name:"Retour",exact:true}).first().waitFor();await noMarketplace(iaMember.page);await iaMember.page.getByRole("button",{name:"Retour",exact:true}).first().click();await iaMember.page.waitForURL(base+"/intelligence");
+    await go(iaMember.page,"/compte?tab=profil&section=infos");await iaMember.page.getByRole("button",{name:"Retour",exact:true}).first().waitFor();await noMarketplace(iaMember.page);await iaMember.page.getByRole("button",{name:"Retour",exact:true}).first().click();await iaMember.page.waitForURL(base+"/intelligence");await iaMember.page.getByRole("textbox",{name:"Votre message"}).waitFor();assert.equal(await iaMember.page.getByTestId("assistant-native-conversation").count(),0);await noMarketplace(iaMember.page);
     await go(iaMember.page,"/aide");await iaMember.page.getByRole("heading",{name:/Comment pouvons-nous vous aider/}).waitFor();await noMarketplace(iaMember.page);
     assert(!iaMember.calls.some(n=>/checkoutAbonnement|startFreeTrial|transcrireDictee/.test(n)));}finally{await iaMember.context.close();}
   const web=await fixture(null);try{await go(web.page,"/investisseurs/espace-investisseurs");await web.page.getByRole("heading",{name:"Développons ensemble les marchés de demain."}).waitFor();assert(await web.page.getByText("Retour aux univers",{exact:true}).isVisible());assert(await web.page.locator(".mka-shared-layout").count());await go(web.page,"/b2b");await web.page.getByRole("navigation",{name:"Navigation B2B",exact:true}).waitFor();assert.equal(await web.page.getByRole("searchbox",{name:"Rechercher un métier"}).count(),0);}finally{await web.context.close();}
