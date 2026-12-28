@@ -253,12 +253,14 @@ export async function listTeachingLessons(limit: number, beforeId?: number, quer
   return { rows: rows.slice(0, limit), nextBeforeId: rows.length > limit ? rows[limit - 1].id : null };
 }
 
-/** Historique de la conversation (ordre chronologique). */
+/** Historique de la conversation, dans l’ordre d’enregistrement des tours. */
 export async function getConversation(limit = 100) {
+  // PostgreSQL now() corresponds to transaction start, not acquisition of the teaching lock.
+  // The append-only ID gives the actual ordering of the serialized conversation turns.
   const rows = await db
     .select()
     .from(smartTeachings)
-    .orderBy(desc(smartTeachings.createdAt), desc(smartTeachings.id))
+    .orderBy(desc(smartTeachings.id))
     .limit(limit);
   return rows.reverse();
 }

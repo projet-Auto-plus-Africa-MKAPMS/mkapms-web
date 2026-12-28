@@ -77,9 +77,12 @@ try {
     await assert.rejects(owner.teach({message:"Note : nouvelle règle jamais enregistrée"}));
   } finally { await pool.query("DROP TRIGGER fixture_fail_system ON smart_teachings; DROP FUNCTION fixture_fail_system()"); }
   assert.deepEqual(await owner.teachingStats(),before);
+  // Simulate out-of-order transaction-start timestamps on disposable fixture rows.
+  await pool.query("UPDATE smart_teachings SET created_at = timestamp '2099-01-01 00:00:00' WHERE id IN ($1, $2)", [first.pdgTurn.id, first.systemTurn.id]);
   const events = await owner.teachingConversation({limit:200});
   assert.equal(events.length,before.totalMessages);
   assert(events.every((r,i)=>i===0||r.id>events[i-1].id));
+  assert.deepEqual((await owner.teachingConversation({limit:2})).map(r=>r.id), [notImplemented.pdgTurn.id, notImplemented.systemTurn.id]);
   const persisted=await db.select().from(smartTeachings);
   assert.equal(persisted.filter(r=>r.isLesson).length,2);
   assert.equal(persisted.find(r=>r.id===first.pdgTurn.id)?.message,first.pdgTurn.message);
