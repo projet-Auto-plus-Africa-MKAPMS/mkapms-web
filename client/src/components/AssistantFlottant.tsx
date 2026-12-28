@@ -3,6 +3,7 @@ import RegionalLocaleButton from "./RegionalLocaleButton";
 import NativeSessionStatus from "./NativeSessionStatus";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
+import { useMenuDansEcran } from "../lib/menuDansEcran";
 import { usePublicProAccess } from "../lib/publicAssistantAccess";
 import PublicProAccess from "./PublicProAccess";
 /**
@@ -186,6 +187,8 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   const [menuVisiteur,setMenuVisiteur]=useState(false);
   const [travailVisiteur,setTravailVisiteur]=useState(false);
   const [composerMenu,setComposerMenu]=useState<"pieces"|"reflexion"|"modele"|"vocal"|null>(null);
+  const carteSaisie=useRef<HTMLFormElement>(null);
+  useMenuDansEcran(carteSaisie,pleinEcran ? composerMenu : null);
   const [composerFocus,setComposerFocus]=useState(false);
   const photosNatives=useRef<HTMLInputElement>(null);
   const cameraNative=useRef<HTMLInputElement>(null);
@@ -562,7 +565,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
 
     <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${pleinEcran?"alhud-composer-wrap alhud-compact-wrap w-full self-center overflow-visible":"overflow-y-auto"}`}>
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
-      <form data-expanded={pleinEcran&&(composerFocus||!!question.trim())?"true":undefined} className={pleinEcran?"alhud-composer alhud-compact-pill flex items-end gap-2":""} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
+      <form ref={carteSaisie} data-expanded={pleinEcran&&(composerFocus||!!question.trim())?"true":undefined} className={pleinEcran?"alhud-composer alhud-compact-pill flex items-end gap-2":""} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
         <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={pleinEcran?"Demander à AL-HUDHUD·M":"Écrivez votre question ici…"} onFocus={()=>{if(pleinEcran)setComposerFocus(true)}} onBlur={()=>{if(pleinEcran)setComposerFocus(false)}} rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
           className={pleinEcran?"alhud-composer-input flex-1 rounded-xl p-2 text-base outline-none":"block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"}/>
@@ -574,7 +577,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
           <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className="alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"><ArrowUp size={18}/><span className="sr-only">Envoyer</span></button>
           {composerMenu&&<>
             <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu de saisie" onClick={()=>setComposerMenu(null)}/>
-            {composerMenu==="pieces"?<div className="alhud-attachment-menu" role="menu" aria-label="Pièces jointes">
+            {composerMenu==="pieces"?<div data-menu-ecran className="alhud-attachment-menu" role="menu" aria-label="Pièces jointes">
               <button type="button" role="menuitem" disabled={bloque||!choisi||proBloque||photoLimitReached} onClick={()=>{cameraNative.current?.click();setComposerMenu(null);}}><Camera/>Caméra</button>
               <button type="button" role="menuitem" disabled={bloque||!choisi||proBloque||photoLimitReached} onClick={()=>{photosNatives.current?.click();setComposerMenu(null);}}><ImagePlus/>Photos</button>
               <Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="flex items-center gap-3 rounded-xl p-3 text-sm font-bold"><FileText size={20}/><span>Documents et fichiers <small className="block font-normal text-slate-500">{connecte?"Espace personnel · selon vos droits":"Connexion requise"}</small></span>{!connecte&&<LockKeyhole size={15} className="ml-auto"/>}</Link>
@@ -583,7 +586,7 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("reflexion")}><Gauge/>Intensité de réflexion</button>
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("modele")}><Bot/>Modèle et agents</button>
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("vocal")} aria-label="Conversation vocale directe : disponibilité"><AudioLines/>Voix directe · disponibilité</button>
-            </div>:<div className="alhud-composer-popover rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="dialog" aria-label={composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}>
+            </div>:<div data-menu-ecran className="alhud-composer-popover rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="dialog" aria-label={composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}>
               <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}</h3><button type="button" className="rounded-full p-1" aria-label="Fermer ce réglage" onClick={()=>setComposerMenu(null)}><X size={18}/></button></div>
               <p className="mt-2 text-xs leading-relaxed text-slate-600">{composerMenu==="reflexion"?"Cette discussion utilise un réglage automatique. Les réglages de réflexion de votre espace personnel dépendent de vos droits.":composerMenu==="modele"?"Dans cette discussion, le modèle est choisi automatiquement. Les outils de travail dépendent de votre compte et de ses droits. Les agents et modèles internes de la Direction ne sont pas accessibles ici.":"La conversation vocale directe n’est pas disponible dans cette discussion. Le microphone de dictée reste utilisable sur les appareils compatibles."}</p>
               {composerMenu!=="vocal"&&<Link to={connecte?"/intelligence":"/connexion?next=%2Fintelligence"} className="mt-3 inline-flex rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white">{connecte?"Mon espace IA":"Se connecter"}</Link>}

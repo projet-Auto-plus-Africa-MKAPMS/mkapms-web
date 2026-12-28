@@ -278,6 +278,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       {/* Bascule dynamique de l'icône PWA / favicon selon état d'authentification */}
       <DynamicPWAIcon />
       <Header />
+      <div aria-hidden="true" className="mka-shared-status-bar" />
       {/* Spacer pour compenser le header fixe (même décalage que le header).
           Sur desktop home, le header partagé est masqué → pas de spacer (Home gère le sien). */}
       <div aria-hidden="true" className={`mka-shared-header-spacer ${isHome ? "lg:hidden" : ""}`} />

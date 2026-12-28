@@ -14,7 +14,7 @@ const mock = {
    b.onResolve({filter:/^@shared\//},a=>({path:resolve(root,"shared",a.path.slice(8)+".ts")}));
    b.onResolve({filter:/^\.\.\/lib\/(trpc|currency|auth)$/},a=>({path:a.path,namespace:"fixture"}));
    b.onLoad({filter:/.*/,namespace:"fixture"},a=>({contents:a.path.endsWith("trpc")?
-     'export const trpc={marketing:{banners:{useQuery:()=>({data:window.fixtureAds||[]})},createPubRequest:{useMutation:()=>({mutate:()=>{throw new Error("No mutation permitted in fixture")}})}}};':
+     'export const trpc={marketing:{banners:{useQuery:()=>({data:location.search.includes("fixture=empty")?[]:location.search.includes("fixture=error")?undefined:window.fixtureAds,isError:location.search.includes("fixture=error")})},createPubRequest:{useMutation:()=>({mutate:()=>{throw new Error("No mutation permitted in fixture")}})}}};':
      a.path.endsWith("currency")?'export const useCurrency=()=>({format:x=>x+" €",country:"FR"});':'export const getToken=()=>null;',loader:"js"}));
  }
 };
@@ -33,16 +33,27 @@ try {
       if(u.hostname!=="qa.mkapms.site") throw new Error("External fixture request unexpected: "+u.href);
       if(u.pathname==="/fixture.js")return route.fulfill({contentType:"application/javascript",body:js});
       if(u.pathname==="/fixture.css")return route.fulfill({contentType:"text/css",body:css.css+"\n"+componentCss});
+      if(u.pathname==="/broken-campaign.jpg")return route.fulfill({status:404,body:"Not found"});
       if(u.pathname.startsWith("/videos/home/"))return route.fulfill({contentType:"image/jpeg",body:await readFile(resolve(repo,"client/public"+u.pathname))});
       return route.fulfill({contentType:"text/html",body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script src="/fixture.js"></script>'});
     });
     await page.goto("https://qa.mkapms.site/");
     const frames=[];
+    const requests=["accueil-1","accueil-services","accueil-2"];
+    const titles=["Votre publicité ici","Vos pièces et produits en lumière","Faites connaître votre activité"];
     for(const key of testCards){
       const card=page.getByTestId(key); await card.waitFor();
       const bounds=await card.locator(".mka-ad-screen__frame").boundingBox();
       assert(bounds.x>=0&&bounds.x+bounds.width<=width+1,"frame overflow "+key);
-      assert.equal(await card.getByText("DÉCOUVRIR NOS SERVICES",{exact:true}).count(),1);
+      assert.equal(await card.getByText("PUBLICITÉ",{exact:true}).count(),1);
+      assert.equal(await card.getByText("DÉCOUVRIR NOS SERVICES",{exact:true}).count(),0);
+      assert.equal(await card.getByText("MKA.P-MS · Espace publicitaire",{exact:true}).count(),1);
+      assert.equal(await card.getByText(titles[testCards.indexOf(key)],{exact:true}).count(),1);
+      assert.equal(await card.locator("a.mka-ad-screen__creative").count(),0);
+      assert.equal(await card.locator("a.mka-ad-screen__spotlight").getAttribute("href"),"/demande-publicite?emplacement="+requests[testCards.indexOf(key)]);
+      assert.equal(await card.locator(".mka-ad-screen__dots i").count(),3);
+      await card.getByRole("button",{name:"Mettre en pause le défilement"}).click();
+      await card.getByRole("button",{name:"Reprendre le défilement"}).click();
       const actual=await card.locator(".mka-ad-screen__spotlight").evaluate(el=>({width:el.clientWidth,scrollWidth:el.scrollWidth,height:el.clientHeight,
        image:getComputedStyle(el).backgroundImage.match(/url\("(.*?)"\)/)?.[1]}));
       assert(actual.scrollWidth<=actual.width+1&&actual.image,"spotlight overflow or missing local background");
@@ -50,7 +61,16 @@ try {
       assert.equal(await card.getByRole("link",{name:/Présenter votre publicité/}).count(),1);
     }
     assert(frames[0]>frames[1]&&frames[2]>frames[1],"large and compact screens not distinct");
-    const requests=["accueil-1","accueil-services","accueil-2"];
+    if(width===390){
+      await page.goto("https://qa.mkapms.site/");
+      await page.emulateMedia({reducedMotion:"no-preference"});
+      await page.mouse.move(0,0);
+      const top=page.getByTestId(testCards[0]);
+      await top.getByText("Vos pièces et produits en lumière",{exact:true}).waitFor({timeout:12000});
+      await top.getByRole("button",{name:"Mettre en pause le défilement"}).click();
+      await top.getByRole("button",{name:"Reprendre le défilement"}).waitFor();
+      await page.emulateMedia({reducedMotion:"reduce"});
+    }
     for(let i=0;i<requests.length;i++){
       await page.goto("https://qa.mkapms.site/");
       await page.getByTestId(testCards[i]).getByRole("link",{name:/Présenter votre publicité/}).click();
@@ -63,21 +83,39 @@ try {
       if(i===1)assert(await page.getByText("Sur devis",{exact:true}).isVisible());
     }
     console.log(width,"3 distinct screens + 3 real form preselections PASS",frames);
-    if(width===390){
-      await page.addInitScript(()=>{window.fixtureAds=[
-        {id:1,titre:"Visuel de test actif",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_haut",active:true},
-        {id:2,titre:"INACTIF",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_milieu",active:false},
-        {id:3,titre:"INJECTION",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"javascript:alert(1)",emplacement:"ad_accueil_bas",active:true}
-      ];});
-      await page.goto("https://qa.mkapms.site/");
-      const real=page.getByTestId(testCards[0]);
-      assert(await real.getByText("PUBLICITÉ",{exact:true}).isVisible());
-      assert.equal(await real.locator("a.mka-ad-screen__creative").getAttribute("href"),"/acheter");
-      for(const key of testCards.slice(1))assert(await page.getByTestId(key).getByText("DÉCOUVRIR NOS SERVICES",{exact:true}).isVisible());
-      assert.equal(await page.getByText("INJECTION").count(),0);
-      assert.equal(await page.getByText("INACTIF").count(),0);
-      console.log("Active creative, inactive/unsafe rejected PASS");
+    for(const state of ["empty","error"]){
+      await page.goto("https://qa.mkapms.site/?fixture="+state);
+      for(const key of testCards){
+        const card=page.getByTestId(key);
+        await card.getByText("MKA.P-MS · Espace publicitaire",{exact:true}).waitFor();
+        assert.equal(await card.getByText("PUBLICITÉ",{exact:true}).count(),1);
+        assert.equal(await card.locator("a.mka-ad-screen__creative").count(),0);
+      }
     }
+    await page.addInitScript(()=>{window.fixtureAds=[
+      {id:1,titre:"Visuel de test actif",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_haut",active:true},
+      {id:2,titre:"INACTIF",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_accueil_milieu",active:false},
+      {id:3,titre:"INJECTION",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"javascript:alert(1)",emplacement:"ad_accueil_bas",active:true},
+      {id:4,titre:"AUTRE EMPLACEMENT",imageUrl:"/videos/home/home_acheter.jpg",targetUrl:"/acheter",emplacement:"ad_produit",active:true},
+      {id:5,titre:"Image indisponible",imageUrl:"/broken-campaign.jpg",targetUrl:"/acheter",emplacement:"accueil-2",active:true},
+      {id:6,titre:"Création historique active",imageUrl:"/videos/home/home_reparer.jpg",targetUrl:"/pieces",emplacement:"accueil-services",active:true}
+    ];});
+    await page.goto("https://qa.mkapms.site/");
+    const real=page.getByTestId(testCards[0]);
+    assert(await real.getByText("PUBLICITÉ",{exact:true}).isVisible());
+    assert.equal(await real.locator("a.mka-ad-screen__creative").getAttribute("href"),"/acheter");
+    assert.equal(await real.getByText("MKA.P-MS · Espace publicitaire").count(),0);
+    const legacy=page.getByTestId(testCards[1]);
+    assert(await legacy.getByText("PUBLICITÉ",{exact:true}).isVisible());
+    assert.equal(await legacy.locator("a.mka-ad-screen__creative").getAttribute("href"),"/pieces");
+    assert.equal(await legacy.getByText("MKA.P-MS · Espace publicitaire").count(),0);
+    const broken=page.getByTestId(testCards[2]);
+    await broken.scrollIntoViewIfNeeded();
+    await broken.getByText("MKA.P-MS · Espace publicitaire",{exact:true}).waitFor();
+    assert(await broken.getByText("PUBLICITÉ",{exact:true}).isVisible());
+    assert.equal(await broken.locator("a.mka-ad-screen__creative").count(),0);
+    for(const label of ["INJECTION","INACTIF","AUTRE EMPLACEMENT","DÉCOUVRIR NOS SERVICES"])assert.equal(await page.getByText(label,{exact:true}).count(),0);
+    console.log(width,"Active creative, inactive/unsafe/unrelated/broken rejected PASS");
     await page.close();
   }
 } finally { await browser.close(); }

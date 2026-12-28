@@ -47,8 +47,10 @@ export default function PublicWelcomePortal({onVisibilityChange}:{onVisibilityCh
  },[eligible,route,onVisibilityChange]);
  if(!eligible)return null;
  return <dialog ref={dialog} data-testid="public-welcome-portal" className="mka-public-welcome" aria-labelledby="public-welcome-heading" aria-describedby="public-welcome-description"
-  onCancel={e=>{e.preventDefault();dismiss();}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismiss();}}}>
+  onCancel={e=>{e.preventDefault();dismiss();}}>
+  <div aria-hidden="true" className="mka-public-welcome-status-bar" />
   <button type="button" className="mka-public-welcome-close" onClick={dismiss} aria-label={en?"Close welcome":"Fermer l’accueil"}><X size={21} aria-hidden="true"/></button>
+  <div className="mka-public-welcome-content">
   <div className="mka-public-welcome-kicker"><span aria-hidden="true"/>MKA.P-MS<span aria-hidden="true"/></div>
   <h2 id="public-welcome-heading">{en?"Welcome to MKA.P-MS":"Bienvenue sur MKA.P-MS"}</h2>
   <p id="public-welcome-description">{en?"Explore vehicles, rental, repair services and professional opportunities in our automotive marketplace. Availability depends on your destination.":"Découvrez un espace qui réunit véhicules, location, réparation et activités professionnelles. Explorez les annonces et les services selon votre destination."}</p>
@@ -58,5 +60,6 @@ export default function PublicWelcomePortal({onVisibilityChange}:{onVisibilityCh
    <Link to={PARTNER_APPLICATION} onClick={dismiss}><Handshake size={20} aria-hidden="true"/><span>{en?"Become a partner":"Devenir partenaire"}</span><ArrowRight size={16} aria-hidden="true"/></Link>
   </div>
   <small>{en?"No account is required to explore.":"Explorez librement, sans créer de compte."}</small>
+  </div>
  </dialog>;
 }

@@ -357,7 +357,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     el.style.removeProperty("min-height");
     el.style.height = `${nativeNonDirection?Math.min(96,Math.max(40,hauteurTexte)):hauteurTexte}px`;
   }, [question,composerFocus,nativeNonDirection]);
-  useMenuDansEcran(carteSaisie, menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
+  useMenuDansEcran(carteSaisie, nativeNonDirection ? (menuPiecesOuvert ? "pieces" : intensiteMenuOuvert ? "intensite" : modeleMenuOuvert ? "modele" : null) : menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
   const brouillonMetierLu=useRef<string|null>(null);
   useEffect(()=>{
@@ -1638,7 +1638,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     <>
                       <button
                         type="button"
-                        aria-label="Fermer le réglage d'intensité"
+                        aria-label={nativeNonDirection ? "Fermer le réglage en dehors" : "Fermer le réglage d'intensité"}
                         onClick={() => setIntensiteMenuOuvert(false)}
                         className="fixed inset-0 z-10 cursor-default"
                       />
@@ -1650,6 +1650,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                           <button
                             type="button"
                             onClick={() => setIntensiteMenuOuvert(false)}
+                            aria-label={nativeNonDirection ? "Fermer le réglage d'intensité" : undefined}
                             className="rounded-full p-1 hover:bg-black/5"
                           >
                             <X className="h-3.5 w-3.5 text-black/40" />

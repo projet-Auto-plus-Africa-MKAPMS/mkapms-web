@@ -8,6 +8,7 @@
 .mka-ad-screen__pause:hover { background:#334451; }
 .mka-ad-screen__spotlight { display:flex; align-items:center; min-height:clamp(210px,25vw,325px); background-position:center right; background-size:cover; background-color:#10293d; border-radius:14px; color:#fff; text-decoration:none; padding:clamp(18px,4vw,48px); }
 .mka-ad-screen__content { display:flex; flex-direction:column; align-items:flex-start; max-width:32rem; gap:9px; }
+.mka-ad-screen__house-label { font-size:10px; font-weight:700; letter-spacing:.04em; color:#f2dca6; }
 .mka-ad-screen__title { font-size:clamp(21px,3vw,39px); line-height:1.12; font-weight:850; letter-spacing:-.025em; overflow-wrap:anywhere; }
 .mka-ad-screen__caption { font-size:clamp(12px,1.35vw,16px); line-height:1.5; color:#f0f3f5; }
 .mka-ad-screen__cta { display:inline-flex; align-items:center; gap:8px; border-radius:9px; color:#14212a; background:#e9ca79; font-size:12px; font-weight:800; padding:10px 16px; max-width:100%; }

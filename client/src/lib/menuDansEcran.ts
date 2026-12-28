@@ -13,6 +13,8 @@ function limitesVisibles(zone: HTMLElement): { haut: number; bas: number } {
     haut = Math.max(haut, cadre.top);
     bas = Math.min(bas, cadre.bottom);
   }
+  const enteteCompact = zone.closest(".alhud-compact-shell")?.querySelector("header.alhud-approved-header");
+  if (enteteCompact) haut = Math.max(haut, enteteCompact.getBoundingClientRect().bottom);
   document.querySelectorAll("header, nav").forEach((barre) => {
     if (!["fixed", "sticky"].includes(getComputedStyle(barre).position)) return;
     const cadre = barre.getBoundingClientRect();
@@ -28,7 +30,7 @@ function limitesVisibles(zone: HTMLElement): { haut: number; bas: number } {
  * ouvert, ordinateur) : juste au-dessus de la zone, et s'il n'y a pas la place, il descend par-dessus elle.
  * Plus haut que l'écran, il défile. La zone doit être l'élément positionné auquel le menu est ancré.
  */
-export function useMenuDansEcran(zone: RefObject<HTMLElement>, ouvert: boolean): void {
+export function useMenuDansEcran(zone: RefObject<HTMLElement>, ouvert: boolean | string | null): void {
   useLayoutEffect(() => {
     const ancre = zone.current;
     const menu = ancre?.querySelector<HTMLElement>("[data-menu-ecran]");
@@ -36,9 +38,13 @@ export function useMenuDansEcran(zone: RefObject<HTMLElement>, ouvert: boolean):
     const placer = () => {
       const cadre = ancre.getBoundingClientRect();
       const { haut, bas } = limitesVisibles(ancre);
-      const hauteur = Math.min(menu.scrollHeight + menu.offsetHeight - menu.clientHeight, bas - haut);
+      const espace = Math.max(0, Math.floor(bas - haut));
+      const compact = !!ancre.closest(".alhud-compact-shell");
+      const hauteur = compact
+        ? (menu.style.maxHeight = `${Math.min(espace, 350)}px`, menu.getBoundingClientRect().height)
+        : Math.min(menu.scrollHeight + menu.offsetHeight - menu.clientHeight, bas - haut);
       const basDuMenu = Math.min(bas, Math.max(cadre.top - MARGE, haut + hauteur));
-      menu.style.maxHeight = `${Math.floor(bas - haut)}px`;
+      if (!compact) menu.style.maxHeight = `${espace}px`;
       menu.style.bottom = `${Math.round(cadre.bottom - basDuMenu)}px`;
     };
     placer();
@@ -48,11 +54,13 @@ export function useMenuDansEcran(zone: RefObject<HTMLElement>, ouvert: boolean):
     window.addEventListener("resize", placer);
     window.addEventListener("scroll", placer, true);
     window.visualViewport?.addEventListener("resize", placer);
+    window.visualViewport?.addEventListener("scroll", placer);
     return () => {
       observateur.disconnect();
       window.removeEventListener("resize", placer);
       window.removeEventListener("scroll", placer, true);
       window.visualViewport?.removeEventListener("resize", placer);
+      window.visualViewport?.removeEventListener("scroll", placer);
     };
   }, [zone, ouvert]);
 }
