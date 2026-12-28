@@ -334,14 +334,14 @@
 .alhud-compact-personal[data-native-chat][data-native-very-short] .alhud-composer-wrap>p{max-height:16px}
 
 /* Direct access to voice and reflection on the compact AI surface only. */
-.alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge{order:2;flex:none}
+.alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge{order:2;flex:none;margin-left:auto}
 .alhud-compact-shell .alhud-compact-pill .alhud-compact-mic{order:3;margin-left:0}
 .alhud-compact-shell .alhud-compact-pill .alhud-compact-voice{order:4;flex:none;color:white;background:#2378ce}
 .alhud-compact-shell .alhud-compact-pill .alhud-composer-send{order:5}
 .alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge[aria-expanded=true],.alhud-compact-shell .alhud-compact-pill .alhud-compact-voice[aria-expanded=true]{outline:2px solid #163d61;outline-offset:1px}
 .alhud-native-voice-options{display:grid;gap:8px;margin-top:8px;color:#163d61}
 .alhud-native-voice-status{display:flex;align-items:center;gap:8px;background:#eff6ff;padding:7px;border-radius:10px;font-size:12px}
-.alhud-native-voice-status svg{color:#2378ce;flex:none}
+.alhud-native-voice-status svg{color:#fff;flex:none;width:36px;height:36px;padding:8px;border-radius:50%;background:radial-gradient(circle at 30% 20%,#85c5ff,#2378ce 65%,#14539b);box-shadow:0 2px 8px rgb(35 120 206/.18)}
 .alhud-native-voice-status strong,.alhud-native-voice-status small{display:block}
 .alhud-native-voice-status small{font-size:11px;color:#526579}
 .alhud-native-voice-language{display:grid;gap:4px;font-size:12px;font-weight:700}
@@ -356,5 +356,16 @@
 @media(max-width:459px){
   .alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input{order:-1;flex:1 0 100%!important;width:100%;padding:8px 10px!important}
   .alhud-compact-shell .alhud-compact-pill:not([data-expanded]) .alhud-composer-input::placeholder{font-size:14px;letter-spacing:normal}
-  .alhud-compact-shell .alhud-compact-pill .alhud-compact-gauge{margin-left:auto}
 }
+
+/* Personal IA only: right-aligned controls on every viewport, never the PDG composer. */
+.alhud-personal-composer:not(.alhud-compact-pill) .alhud-composer-action,.alhud-personal-composer:not(.alhud-compact-pill) .alhud-composer-send{width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important}
+.alhud-personal-composer:not(.alhud-compact-pill) .alhud-compact-voice{color:white;background:#2378ce}
+.alhud-personal-composer:not(.alhud-compact-pill) .alhud-compact-gauge{margin-left:auto}
+.alhud-compact-shell .alhud-approved-header{grid-template-columns:92px minmax(0,1fr) 92px;background:rgb(255 255 255/.96)}
+.alhud-compact-shell .alhud-approved-header .alhud-round-button{width:44px;height:44px;min-width:44px;transition:background-color .16s,box-shadow .16s}
+.alhud-compact-shell .alhud-approved-header .alhud-round-button:active{background:#edf4fa}
+.alhud-compact-shell .alhud-platform-switch button{transition:background-color .16s,box-shadow .16s}
+@media(min-width:300px) and (prefers-reduced-motion:no-preference){.alhud-compact-shell .alhud-guest-welcome{animation:alhud-welcome-enter .32s ease-out both}}
+@keyframes alhud-welcome-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.alhud-compact-shell .alhud-approved-header .alhud-round-button,.alhud-compact-shell .alhud-platform-switch button{transition:none}}
