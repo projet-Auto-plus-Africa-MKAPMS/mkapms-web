@@ -79,9 +79,10 @@ export default function LivraisonVehicule() {
   const [tab, setTab] = useState<"commander" | "suivi">("commander");
   const [mode, setMode] = useState<ModeCode | null>(() => params.get("mode") === "convoyage_chauffeur" ? "convoyage_chauffeur" : null);
   const [categorie, setCategorie] = useState<CategorieCode>("berline");
-  const [paysDepart, setPaysDepart] = useState("");
-  const [paysArrivee, setPaysArrivee] = useState("");
-  const [villeDepart, setVilleDepart] = useState("");
+  const paysParam=(key:string)=>{const code=params.get(key)?.toUpperCase()??"";return WORLD_COUNTRIES.some(c=>c.code===code)?code:"";};
+  const [paysDepart, setPaysDepart] = useState(()=>paysParam("paysDepart"));
+  const [paysArrivee, setPaysArrivee] = useState(()=>paysParam("paysArrivee"));
+  const [villeDepart, setVilleDepart] = useState(()=>params.get("villeDepart")?.trim().slice(0,120)??"");
   const [villeArrivee, setVilleArrivee] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 

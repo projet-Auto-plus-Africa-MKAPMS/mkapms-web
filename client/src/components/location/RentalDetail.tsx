@@ -1,3 +1,4 @@
+import { VehicleDeliveryDestination } from "../VehicleDeliveryDestination";
 import { useState } from "react";
 import { z } from "zod";
 import { Link, Navigate, useParams, useLocation, useNavigate } from "react-router-dom";
@@ -79,6 +80,7 @@ function Offer({data:a}:{data:OfferData}){
     <VehicleVideoGallery key={a.id} clips={media.clips}/>
    </section>
    <section className="rounded-2xl border bg-white p-5"><p className="text-xs font-bold uppercase text-amber-700">{a.categorieAnnonce==="officielle"?"MKA.P-MS Officiel":"Annonce de location"}{a.selectionMka?" · Sélection MKA.P-MS":""}</p><h1 className="mt-2 text-2xl font-bold">{a.titre}</h1><p className="mt-2 flex gap-1 text-sm text-slate-600"><MapPin size={16}/>{[a.ville,a.pays].filter(Boolean).join(" · ")||"Lieu à préciser"}</p><div className="mt-4 grid grid-cols-3 gap-2">{([["Jour",a.prixJour],["Semaine",a.prixSemaine],["Mois",a.prixMois]] as const).map(([label,price])=><div key={label} className="rounded-lg bg-slate-100 p-2"><p className="text-xs text-slate-600">{label}</p><p className="mt-1 break-words text-sm font-bold">{rentalAmount(price,a.devise)||"Sur demande"}</p></div>)}</div>
+    <VehicleDeliveryDestination id={a.id} kind="rental" originCountry={a.pays} originCity={a.ville}/>
     <div className="mt-3 flex flex-wrap items-center gap-2"><button onClick={()=>user?favorite.mutate({annonceId:a.id,favori:true}):goLogin()} disabled={favorite.isPending} className="rounded-lg border px-3 py-2 text-sm font-semibold"><Heart size={16} className="inline mr-1"/>Favoris</button><ShareButton title={a.titre}/><p className="text-xs text-slate-600" role="status">{favMessage}</p></div>
     <form className="mt-5 space-y-3" onSubmit={e=>{e.preventDefault();setError("");if(!rentalDateQuery(debut,fin)){setError("Indiquez les dates de départ et de retour.");return;}if(!user){goLogin();return;}request.mutate({univers:location.pathname.split("/")[2],vehiculeRef:String(a.id),vehiculeTitre:a.titre,dateDebut:debut,dateFin:fin,devise:a.devise});}}>
       <h2 className="font-bold flex items-center gap-2"><CalendarDays size={18}/>Demande de location</h2>

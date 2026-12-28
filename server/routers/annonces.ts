@@ -1,3 +1,4 @@
+import { vehicleProductDelivery } from "../logistics-engine/product-delivery.js";
 import { statutAnnonceIA, preparerAnnonceIA, demandeAnnonceIA } from "../modules/annonce-assistance-ia.js";
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
@@ -163,6 +164,7 @@ const vehiculeSurCommandeInputSchema = z
   .optional();
 
 export const annoncesRouter = router({
+  destinationLivraison: publicProcedure.input(z.object({id:z.number().int().positive(),destination:z.string().regex(/^[A-Z]{2}$/)}).strict()).query(({input})=>vehicleProductDelivery(input.id,input.destination)),
   assistanceIAStatut: protectedProcedure.input(z.object({type:z.enum(["vente","location"]),sessionUserId:z.number().int().positive()})).query(({ctx,input})=>{if(input.sessionUserId!==ctx.user.uid)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});return statutAnnonceIA(ctx.user,input.type);}),
   assistanceIAPreparer: protectedProcedure.input(demandeAnnonceIA).mutation(({ctx,input})=>preparerAnnonceIA(ctx.user,input)),
   // Liste publique avec filtres (page Acheter / Louer)

@@ -1,3 +1,4 @@
+import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 /**
  * MKA.P-MS — Landing page mkapms.site
@@ -63,7 +64,7 @@ const catalogueHref=(z:Zone,type:"vente"|"location"="vente")=>{
 
 export default function HomeSite() {
   const { selectedCountry, setCountry } = useCurrency();
-  const {user,isSessionLoading}=useAuth();
+  const {user}=useAuth();
   const profileCountry=validCountry(user?.country);
   const profileCity=(user?.city||"").trim();
   const paysChoisi=selectedCountry===null?profileCountry:validCountry(selectedCountry);
@@ -109,16 +110,6 @@ export default function HomeSite() {
     }catch{if(token===requestId.current)setGpsMessage("Position refusée ou indisponible. Choisissez votre destination sans GPS.");}
     finally{if(token===requestId.current)setLocating(false);}
   }
-  const geoChecked=useRef(false);
-  useEffect(()=>{
-    if(geoChecked.current||isSessionLoading||user||selectedCountry!==null||manualZone||!navigator.onLine||!navigator.permissions||!navigator.geolocation)return;
-    const token=requestId.current;let active=true;
-    void navigator.permissions.query({name:"geolocation"}).then(status=>{
-      if(active&&token===requestId.current){geoChecked.current=true;if(status.state==="granted"&&navigator.onLine)void meLocaliser();}
-    }).catch(()=>{if(active)geoChecked.current=true;});
-    return()=>{active=false;};
-  },[isSessionLoading,user,selectedCountry,manualZone]);
-
   const paysRegistre = trpc.country.list.useQuery({activeOnly:true},{retry:false,staleTime:5*60*1000});
   const registered=(paysRegistre.data||[]).filter(p=>validCountry(p.code));
   const [searchCountry,setSearchCountry]=useState("");
@@ -213,6 +204,7 @@ export default function HomeSite() {
             <p className="text-sm text-[#6B7280] mt-1">Choisissez la destination des annonces. La sélection ne garantit pas la disponibilité d’un service ou d’un véhicule.</p>
           </div>
 
+          <DestinationFirstVisit onCountry={()=>document.querySelector<HTMLInputElement>('input[aria-label="Rechercher un pays"]')?.focus()} onPosition={()=>void meLocaliser()}/>
           <div className="mb-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-slate-900"><MapPin size={15} className="mr-1 inline text-blue-800"/> {zoneLabel(zone)}</p>
@@ -227,7 +219,7 @@ export default function HomeSite() {
             {profileCity && zone.pays && zone.pays === profileCountry && <button type="button" onClick={()=>setVille(profileCity)} className="mt-2 min-h-8 rounded-md px-1 text-xs font-semibold text-slate-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800">Utiliser la ville de mon profil</button>}
             {gpsMessage&&<p role="status" className="mt-2 text-xs leading-5 text-slate-700">{gpsMessage}</p>}
             {zone.proximite&&<button type="button" onClick={modeManuel} className="mt-2 text-xs font-bold underline">Revenir au filtre manuel</button>}
-            <p className="mt-2 text-[11px] leading-4 text-slate-600">La recherche automatique de position utilise uniquement une permission déjà accordée. Sans position fiable, vous pouvez choisir votre destination.</p>
+            <p className="mt-2 text-[11px] leading-4 text-slate-600">La position n’est utilisée qu’à votre demande. Sans position fiable, vous pouvez choisir votre destination.</p>
             <div className="mt-3 flex flex-wrap gap-2"><Link to={catalogueHref(zone)} className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">{zone.proximite?"Catalogue complet":"Catalogue de la sélection"}</Link><Link to={catalogueHref(zone,"location")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">Catalogue location</Link></div>
           </div>
           <div className="max-w-md mx-auto mb-4">

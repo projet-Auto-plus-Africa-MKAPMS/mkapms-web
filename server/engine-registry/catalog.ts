@@ -14,6 +14,8 @@ export interface EngineSeed {
   label: string;
   category: "core" | "transversal" | "univers" | "service" | "sous_section";
   dependencies: string[];
+  /** Lectures métier facultatives : absence/indisponibilité => résultat à confirmer, jamais activation ni prérequis. */
+  optionalReadDependencies?: string[];
   description: string;
   /** État réel dans le dépôt au moment du seed. */
   state: "active" | "staging" | "disabled";
@@ -395,6 +397,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Logistics Engine",
     category: "transversal",
     dependencies: ["core", "country", "supplier_engine", "event_bus", "livraison_vehicule"],
+    optionalReadDependencies: ["parts_engine"],
     description:
       "LOT 4 du Plan Maître Fournisseurs (transport/livraison) : Delivery/Logistics API Gateway, Carrier Connector Engine (catalogue de transporteurs, honnêtement NOT_CONNECTED sans clé réelle), Delivery Quote Engine (délègue au Vehicle Delivery Engine pour les véhicules, sinon NOT_CONNECTED), Delivery Routing Engine, Multi-Leg Engine (MASTER SHIPMENT + LEG 1-4), Tracking Engine (statuts normalisés, webhooks), API MKA.P-MS pour transporteurs (`/api/logistics/*`, clé API dédiée). Staging tant qu'aucun transporteur réel n'est connecté.",
     state: "staging",
@@ -412,6 +415,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Pièces Auto Engine",
     category: "univers",
     dependencies: ["core","identity","payment","notification","product_engine","avis_reputation","event_bus","payment_orchestrator","proximity_engine","achat"],
+    optionalReadDependencies: ["logistics_engine"],
     description: "Boutiques, stocks, références, commandes et rattachement autorisé aux devis garage.",
     state: "active",
   },
@@ -477,6 +481,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Univers Achat Engine",
     category: "univers",
     dependencies: ["core","permission","search","audit","avis_reputation","country","event_bus","livraison_vehicule","messaging","notification","payment","risque_import","smart","visibility","estimation","redirection","seo","identity","garage","analytics"],
+    optionalReadDependencies: ["logistics_engine"],
     description: "Univers Achat : parcours acheteur, filtres, favoris, mise en relation.",
     state: "active",
   },
@@ -898,3 +903,8 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     state: "active",
   },
 ];
+
+/** Ne pas confondre ces lectures métier avec les intégrations techniques. */
+export function isOptionalReadDependency(from:string,to:string):boolean {
+  return ENGINE_CATALOG.find(e=>e.name===from)?.optionalReadDependencies?.includes(to) ?? false;
+}

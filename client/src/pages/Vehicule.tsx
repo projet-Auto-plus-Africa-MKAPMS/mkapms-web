@@ -1,3 +1,4 @@
+import { VehicleDeliveryDestination } from "../components/VehicleDeliveryDestination";
 import "./vehicle-sale-plaque.css";
 import { isBoostActive } from "@shared/boost";
 import { BoutonMoteur } from "../lib/boutonMoteur";
@@ -716,6 +717,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
           </div>
         </div>
 
+        {!isDemo&&<div className="container-page lg:px-0 lg:max-w-none">{!isDemo&&<VehicleDeliveryDestination id={annonceId} kind={isLocation?"rental":"vehicle"} originCountry={v.pays} originCity={v.ville}/>} </div>}
         {media.clips.length>0&&<div className="container-page mt-3 lg:px-0 lg:max-w-none"><VehicleVideoGallery key={v.id} clips={media.clips}/></div>}
 
         {/* ORDINATEUR uniquement : Acheter + Message côte à côte, juste sous la cage d'infos (comme La Centrale). Mobile garde la barre fixe en bas. Boutons flottants Appel/WhatsApp inchangés. */}
@@ -1385,6 +1387,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
             </div>
           </div>
 
+          {!isDemo&&<VehicleDeliveryDestination id={annonceId} kind={isLocation?"rental":"vehicle"} originCountry={v.pays} originCity={v.ville}/>}
           {media.clips.length>0&&<div className="mt-3"><VehicleVideoGallery key={v.id} clips={media.clips}/></div>}
 
           {/* ORDINATEUR uniquement : Appeler + Message côte à côte, juste sous la cage d'infos (comme La Centrale / page officielle). Mobile garde la barre fixe en bas. Bouton flottant WhatsApp (pro) inchangé. */}
@@ -2113,6 +2116,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
 
             {annonceId > 0 && !isDemo && <CoutTotalEstime annonceId={annonceId} />}
 
+            {!isDemo&&<VehicleDeliveryDestination id={annonceId} kind={isLocation?"rental":"vehicle"} originCountry={v.pays} originCity={v.ville}/>}
             {/* BOUTONS d'action — adaptés au tier et au type */}
             <div className="mt-5 space-y-2">
               {isMkapmsStock && !isLocation ? (

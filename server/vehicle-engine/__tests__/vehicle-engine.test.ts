@@ -1,3 +1,4 @@
+import { vehicleProductDelivery } from "../../logistics-engine/product-delivery.js";
 /**
  * Vehicle Engine — LOT 2 du Plan Maître Fournisseurs (véhicules uniquement) :
  * tests réels, base de données réelle. Couvre ingestion, mapping, doublons,
@@ -260,6 +261,11 @@ async function main() {
   const publication = await vehicle.validerEtPublier({ vehicleItemId: item1.id, actorId: ACTOR_ID });
   verif("13. publication réelle : une ligne annonces existe", publication.annonceId > 0);
   const [annonceCreee] = await db.select().from(annonces).where(eq(annonces.id, publication.annonceId));
+  const livraisonFR=await vehicleProductDelivery(publication.annonceId,"FR");
+  const livraisonGN=await vehicleProductDelivery(publication.annonceId,"GN");
+  verif("Fiche publique: territoire FR autorisé ne prouve pas une livraison",livraisonFR.status==="quote_required"&&livraisonFR.destination==="FR");
+  verif("Fiche publique: territoire de vente exclu par liste explicite",livraisonGN.status==="not_available"&&livraisonGN.destination==="GN");
+  verif("Fiche publique: aucune donnée du fournisseur ni tarif privé exposés",Object.keys(livraisonFR).sort().join(",")==="destination,originCity,originCountry,status");
   verif("13. l'annonce publiée porte le VIN/plaque du véhicule fournisseur (dédup Smart Engine réparée)", annonceCreee.vin === "VF3ABCDEF12345678" && annonceCreee.plaque === "AA-123-BB");
   verif("13. l'annonce est réellement publiée avec le prix public calculé", Number(annonceCreee.prix) === 13200 && annonceCreee.status === "publiee");
 

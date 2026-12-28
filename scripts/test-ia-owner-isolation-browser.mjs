@@ -48,7 +48,7 @@ for(const [name,engine,width] of [["chromium-mobile",chromium,390],["chromium-de
  await page.getByRole("button",{name:"Retirer attachment-owner-a.txt"}).waitFor();
  await openModule("Documents");await page.getByText("Fichier OWNER-A",{exact:true}).waitFor();
  await page.getByPlaceholder("Rechercher…").last().fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat document OWNER-A",{exact:true}).waitFor();
- await openModule("Explorer");await page.getByPlaceholder(/Retrouver une information/).fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat OWNER-A",{exact:true}).waitFor();
+ await openModule("Explorer");await page.getByRole("region",{name:"Explorer AL-HUDHUD·M",exact:true}).getByRole("button",{name:/^Recherche dans mes données/}).click();await page.getByPlaceholder(/Retrouver une information/).fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat OWNER-A",{exact:true}).waitFor();
  assert(await page.getByRole("button",{name:"Travail",exact:true}).isVisible());
  // Real React Router navigation to existing login; no page reload/cache reset.
  await page.evaluate(()=>{history.pushState({},"","/connexion?next=%2Fintelligence");dispatchEvent(new PopStateEvent("popstate"));});
@@ -61,7 +61,7 @@ for(const [name,engine,width] of [["chromium-mobile",chromium,390],["chromium-de
  await menu.getByRole("button",{name:"Documents",exact:true}).first().click();assert.equal(await page.getByText("Fichier OWNER-A",{exact:true}).count(),0);
  releaseB();await page.getByText("Fichier OWNER-B",{exact:true}).waitFor();
  await page.getByPlaceholder("Rechercher…").last().fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat document OWNER-B",{exact:true}).waitFor();assert.equal(await page.getByText("Résultat document OWNER-A",{exact:true}).count(),0);
- await openModule("Explorer");await page.getByPlaceholder(/Retrouver une information/).fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat OWNER-B",{exact:true}).waitFor();assert.equal(await page.getByText("Résultat OWNER-A",{exact:true}).count(),0);
+ await openModule("Explorer");await page.getByRole("region",{name:"Explorer AL-HUDHUD·M",exact:true}).getByRole("button",{name:/^Recherche dans mes données/}).click();await page.getByPlaceholder(/Retrouver une information/).fill("fixture");await page.getByRole("button",{name:"Chercher",exact:true}).click();await page.getByText("Résultat OWNER-B",{exact:true}).waitFor();assert.equal(await page.getByText("Résultat OWNER-A",{exact:true}).count(),0);
  menu=await openMenu();const recentB=menu.getByRole("button",{name:/^Récents/});if(await recentB.getAttribute("aria-expanded")==="false")await recentB.click();await menu.getByText("Conversation OWNER-B",{exact:true}).waitFor();assert.equal(await menu.getByText("Conversation OWNER-A",{exact:true}).count(),0);
  await menu.getByText("Conversation OWNER-B",{exact:true}).click();await page.getByText("Question OWNER-B",{exact:true}).first().waitFor();
  assert.equal(await page.getByRole("button",{name:"Travail",exact:true}).count(),0);

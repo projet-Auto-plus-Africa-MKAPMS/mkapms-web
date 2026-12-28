@@ -1,3 +1,4 @@
+import { AuctionDeliveryDestination } from "../components/ProductDeliveryDestination";
 /**
  * MKA.P-MS — Univers Enchères (points 30-31).
  *
@@ -151,6 +152,7 @@ export default function Encheres() {
                 {detail.data && (
                   <>
                     <p className="text-sm text-gray-700 mb-3">{detail.data.auction.description}</p>
+                    <AuctionDeliveryDestination originCountry={a.countryCode} originCity={a.city}/>
                     <p className="text-sm font-medium mb-2">Meilleures offres</p>
                     {detail.data.bids.length === 0 ? (
                       <p className="text-sm text-gray-500">Aucune offre pour l'instant.</p>

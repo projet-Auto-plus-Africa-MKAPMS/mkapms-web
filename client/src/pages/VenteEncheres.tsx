@@ -1,3 +1,4 @@
+import { AuctionDeliveryDestination } from "../components/ProductDeliveryDestination";
 import { useState, useMemo } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { auctionParticipation } from "@shared/auction-access";
@@ -101,7 +102,7 @@ interface LotType {
   km: string; energie: string; boite: string; puissance: string;
   typeVehicule: "auto" | "moto" | "utilitaire" | "camion" | "quad";
   cylindree?: string; nbRoues?: string; ptac?: string; nbEssieux?: string; hauteur?: string;
-  vin: string; localisation: string;
+  vin: string; localisation: string; countryCode: string | null; city: string | null;
   etatGeneral: string; roulant: boolean;
   etatDetail: EtatVehicule;
   description: string;
@@ -148,7 +149,7 @@ function toLotType(row: AuctionRow): LotType {
     typeVehicule: d.typeVehicule ?? "auto",
     cylindree: d.cylindree, nbRoues: d.nbRoues, ptac: d.ptac, nbEssieux: d.nbEssieux, hauteur: d.hauteur,
     vin: d.vin ?? "",
-    localisation: [row.city, row.countryCode].filter(Boolean).join(" — "),
+    localisation: [row.city, row.countryCode].filter(Boolean).join(" — "), countryCode: row.countryCode ?? null, city: row.city ?? null,
     etatGeneral: d.etatGeneral ?? "Non renseigné",
     roulant: d.roulant ?? true,
     etatDetail: { ...etatDetailVide, ...(d.etatDetail ?? {}) },
@@ -740,6 +741,7 @@ export default function VenteEncheres() {
               <span>{selectedLot.encherisseurs} pro intéressés</span>
             </div>
 
+            <AuctionDeliveryDestination originCountry={selectedLot.countryCode} originCity={selectedLot.city}/>
             {isPro && selectedLot && buyerAccess.data && auctionParticipation("professionnel", (catalogueQuery.data??[]).find(a=>a.id===selectedLot.id)?.allowedProfiles??[],buyerAccess.data) === null && (catalogueQuery.data??[]).some(a=>a.id===selectedLot.id) ? (
               <div className="space-y-3">
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -1061,6 +1063,7 @@ export default function VenteEncheres() {
         </div>
 
         <div className="px-4 mt-6 space-y-4">
+          <AuctionDeliveryDestination originCountry={selectedLot.countryCode} originCity={selectedLot.city}/>
           {/* Identité */}
           <div className="rounded-2xl bg-white/5 border border-white/10 p-5">
             <h2 className="text-sm font-extrabold text-white uppercase tracking-wider mb-3 flex items-center gap-2"><Car size={16} className="text-[#D4AF37]" /> Identité</h2>
