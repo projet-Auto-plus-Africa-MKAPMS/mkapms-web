@@ -1,3 +1,4 @@
+import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
 import {PublicPartnerInvitation,PARTNER_APPLICATION} from "../components/PublicPartnerInvitation";
 import {useNavigationTranslation} from "../lib/interfaceLanguage";
 import { useState, useEffect } from "react";
@@ -475,7 +476,7 @@ function HomeHeaderDesktop() {
 }
 
 export default function Home() {
-  const { user, isSessionLoading } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
 
   /* Carrousel principal vidéo */
@@ -708,20 +709,6 @@ export default function Home() {
     } catch { if(request===gpsRequest.current)setGpsMessage("Position refusée ou indisponible. Choisissez un pays, une ville ou un code postal."); }
     finally {if(request===gpsRequest.current)setLocating(false);}
   }
-
-  const autoGeoChecked=useRef(false);
-  useEffect(()=>{
-    // Pour un visiteur, tenter seulement une autorisation déjà acquise. Une
-    // permission "prompt" ou "denied", une API absente ou un réseau hors ligne
-    // ne bloque jamais l’accueil et ne provoque aucune demande de permission.
-    if(autoGeoChecked.current||isSessionLoading||user||selectedCountry!==null||zoneManuelle||!navigator.onLine||!navigator.permissions||!navigator.geolocation)return;
-    const request=gpsRequest.current;
-    let active=true;
-    void navigator.permissions.query({name:"geolocation"}).then(status=>{
-      if(active && request===gpsRequest.current) { autoGeoChecked.current=true; if(status.state==="granted" && navigator.onLine) void meLocaliser(); }
-    }).catch(()=>{if(active)autoGeoChecked.current=true;});
-    return ()=>{active=false;};
-  },[isSessionLoading,user,selectedCountry,zoneManuelle]);
 
   function paramsRecherche() {
     const params = new URLSearchParams();
@@ -986,7 +973,7 @@ export default function Home() {
                   </form>
                   <div className="mt-3 border-t border-slate-200 pt-2">
                     <button type="button" onClick={()=>void meLocaliser(paysSaisi)} disabled={locating} className="flex items-center gap-1.5 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><Navigation size={14}/> {locating ? "Localisation…" : "Me localiser"}</button>
-                    <p className="mt-1 text-[11px] leading-4 text-slate-600">Facultatif. La localisation automatique utilise uniquement une autorisation déjà accordée.</p>
+                    <p className="mt-1 text-[11px] leading-4 text-slate-600">Facultatif. La position n’est utilisée qu’à votre demande ; vous pouvez choisir le pays et la ville sans GPS.</p>
                     {gpsMessage && <p role="status" className="mt-2 rounded-lg bg-slate-100 p-2 text-xs text-slate-800">{gpsMessage}</p>}
                     {zone.proximite && <button type="button" onClick={elargirZone} className="mt-2 text-xs font-bold underline text-slate-800">Revenir au filtre manuel</button>}
                   </div>
@@ -994,6 +981,8 @@ export default function Home() {
               </div>
             </div>
           </section>
+
+          <div className="px-4"><DestinationFirstVisit onCountry={()=>{if(!zoneOuverte)basculerZone();zoneBadgeRef.current?.scrollIntoView({block:"start"});}} onPosition={()=>{if(!zoneOuverte)basculerZone();void meLocaliser(zone.pays);}}/></div>
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 4 — RECHERCHE AVANCÉE PREMIUM

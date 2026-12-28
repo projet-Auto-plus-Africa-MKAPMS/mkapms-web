@@ -110,6 +110,10 @@ jobs:
           node scripts/test-redirect-policy.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-media-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-sale-vehicle-plaque-browser.mjs
+          node --import tsx --test shared/__tests__/product-delivery.test.ts server/engine-registry/__tests__/readiness-transitive.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-product-delivery-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_NATIVE=1 QA_WIDTHS=390,768 node scripts/test-product-delivery-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_ENGINE=webkit QA_WIDTHS=390 node scripts/test-product-delivery-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-payment-register-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-pending-treatment-browser.mjs
           node --import tsx --test server/routers/__tests__/payment-admin-review.test.ts
@@ -241,6 +245,11 @@ jobs:
       # avis clients illisibles (corrigés par la migration 0180).
       - name: La base issue des migrations accepte ce que le code écrit
         run: npm run check:schema-base
+      - name: Destination des produits — territoires réels sur base PostgreSQL isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_product_delivery'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_product_delivery node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_product_delivery node --import tsx server/logistics-engine/__tests__/product-delivery.integration.test.ts
       - name: Estimate Gateway — moteur réel sur base PostgreSQL jetable, taux externes simulés
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_estimate_gateway'

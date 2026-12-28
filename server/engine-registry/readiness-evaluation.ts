@@ -21,6 +21,8 @@
  */
  // Calcul pur : aucun appel à un moteur, ni lecture de base, ni mutation.
 
+import { isOptionalReadDependency } from "./catalog.js";
+
 export const OPERATIONAL_STATES = [
   "ok",
   "partiel",
@@ -57,6 +59,8 @@ export interface EngineReadiness {
   lastHeartbeat: string | null;
   heartbeatStale: boolean;
   dependencies: string[];
+  /** Lectures métier facultatives indisponibles, sans blocage opérationnel. */
+  unavailableOptionalReads: string[];
   /** Dépendances absentes du registre. */
   missingDependencies: string[];
   /** Dépendances présentes mais pas opérationnelles. */
@@ -96,7 +100,7 @@ export function evaluateReadinessGraph(
   now = Date.now(),
 ): Map<string, EngineReadiness> {
   const business = new Map([...byName].map(([name, row]) =>
-    [name, [...new Set(row.dependencies ?? [])].filter(dep => !isTechnical(name, dep))] as const));
+    [name, [...new Set(row.dependencies ?? [])].filter(dep => !isTechnical(name, dep) && !isOptionalReadDependency(name, dep))] as const));
   // Test d'appartenance à un cycle dans le graphe métier. L'ensemble visité
   // borne le parcours même avec boucles, branches et cycles qui se recoupent.
   const reaches = (from: string, target: string): boolean => {
@@ -120,8 +124,13 @@ export function evaluateReadinessGraph(
   const result = new Map<string, EngineReadiness>();
   for (const [name, row] of byName) {
     const dependencies = [...new Set(row.dependencies ?? [])];
-    const missingDependencies = dependencies.filter(dep => !byName.has(dep));
-    const unhealthyDependencies = dependencies.filter(dep => {
+    const requiredDependencies = dependencies.filter(dep => !isOptionalReadDependency(name,dep));
+    const unavailableOptionalReads = dependencies.filter(dep => {
+      const target=byName.get(dep);
+      return isOptionalReadDependency(name,dep) && (!target || rawUnavailable(target,now));
+    });
+    const missingDependencies = requiredDependencies.filter(dep => !byName.has(dep));
+    const unhealthyDependencies = requiredDependencies.filter(dep => {
       const target = byName.get(dep);
       return !!target && rawUnavailable(target, now);
     });
@@ -159,7 +168,7 @@ export function evaluateReadinessGraph(
     result.set(name,{name:row.name,label:row.label,category:row.category,version:row.version,
       state:row.state,health:row.health,operational,reason,
       lastHeartbeat:Number.isFinite(heartbeatTime)?new Date(heartbeatTime).toISOString():null,
-      heartbeatStale,dependencies,missingDependencies,unhealthyDependencies});
+      heartbeatStale,dependencies,unavailableOptionalReads,missingDependencies,unhealthyDependencies});
   }
 
   // Chaque passage ne peut que dégrader un état "ok" en "partiel". Au plus
@@ -189,6 +198,9 @@ export function evaluateReadinessGraph(
       if (d && d.operational !== "ok") blocking.add(dep);
     }
     item.unhealthyDependencies = item.dependencies.filter(dep => blocking.has(dep));
+    if(item.unavailableOptionalReads.length){
+      item.reason += ` Lectures métier facultatives indisponibles : ${item.unavailableOptionalReads.join(", ")} (information à confirmer).`;
+    }
   }
   return result;
 }

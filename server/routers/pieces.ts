@@ -1,3 +1,4 @@
+import { partProductDelivery } from "../logistics-engine/product-delivery.js";
 import { guestCheckout,guestEnabled,getGuestQuote,claimGuestOrder,updateGuestOrderStatus,resendGuestLink,claimGuestByReference } from "../parts-engine/guest-checkout.js";
 import { guestQuoteInput,guestOrderInput } from "../parts-engine/guest-quote.js";
 import { tryRate } from "../smart-engine/services/rate-limiter.js";
@@ -37,6 +38,7 @@ async function assertAccesCommandePieces(user: { uid: number; role: string }, or
 }
 
 export const piecesRouter = router({
+  destinationLivraison: publicProcedure.input(z.object({id:z.number().int().positive(),destination:z.string().regex(/^[A-Z]{2}$/)}).strict()).query(({input})=>partProductDelivery(input.id,input.destination)),
   guestAvailability: publicProcedure.query(()=>({available:guestEnabled()})),
   guestQuote: publicProcedure.input(guestQuoteInput).query(({input})=>getGuestQuote(input)),
   guestCheckout: publicProcedure.input(guestOrderInput).mutation(({input,ctx})=>{

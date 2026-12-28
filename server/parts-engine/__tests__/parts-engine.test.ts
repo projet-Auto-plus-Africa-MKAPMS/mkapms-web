@@ -1,3 +1,4 @@
+import { partProductDelivery } from "../../logistics-engine/product-delivery.js";
 /**
  * Parts Engine — LOT 3 du Plan Maître Fournisseurs (pièces automobiles
  * uniquement) : tests réels, base de données réelle. Couvre ingestion,
@@ -271,6 +272,11 @@ async function main() {
   const publication1 = await parts.validerEtPublier({ supplierItemId: item1.id, actorId: ACTOR_ID });
   verif("13. publication réelle : une ligne parts_catalog existe", publication1.catalogId > 0);
   const [catalogue1] = await db.select().from(partsCatalog).where(eq(partsCatalog.id, publication1.catalogId));
+  const livraisonFR=await partProductDelivery(publication1.catalogId,"FR");
+  const livraisonGN=await partProductDelivery(publication1.catalogId,"GN");
+  verif("Fiche publique: territoire FR autorisé ne prouve pas une livraison",livraisonFR.status==="quote_required"&&livraisonFR.destination==="FR");
+  verif("Fiche publique: territoire de vente exclu par liste explicite",livraisonGN.status==="not_available"&&livraisonGN.destination==="GN");
+  verif("Fiche publique: aucune donnée du fournisseur ni tarif privé exposés",Object.keys(livraisonFR).sort().join(",")==="destination,originCity,originCountry,status");
   verif("13. l'offre publiée porte la référence OEM et le fournisseur", catalogue1.referenceOem === REF_OEM && catalogue1.fournisseurId === profilPieces.id);
   verif("13. l'offre est réellement publiée avec le prix public calculé", Number(catalogue1.prixTtc) === ttcAttendu && catalogue1.active === true);
   const [stockPublie] = await db.select().from(partsStock).where(eq(partsStock.catalogId, publication1.catalogId));

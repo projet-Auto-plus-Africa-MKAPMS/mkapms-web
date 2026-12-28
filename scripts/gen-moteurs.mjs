@@ -548,10 +548,12 @@ for (const p of PERIMETRES) {
 
   // Dépendances : déclarées vs détectées.
   const declarees = seed?.dependencies ?? [];
+  const lecturesOptionnelles = seed?.optionalReadDependencies ?? [];
+  const toutesDeclarees = [...declarees,...lecturesOptionnelles];
   const detectees = [...dependancesDetectees.keys()].sort();
-  for (const d of detectees) if (!declarees.includes(d)) manques.push({ genre: "dependance_non_declaree", detail: `${d} — ${dependancesDetectees.get(d)[0]}` });
-  for (const d of declarees) if (!detectees.includes(d) && d !== "core") manques.push({ genre: "dependance_sans_preuve", detail: d });
-  for (const d of declarees) if (!nomsMoteurs.has(d)) manques.push({ genre: "dependance_inconnue", detail: d });
+  for (const d of detectees) if (!toutesDeclarees.includes(d)) manques.push({ genre: "dependance_non_declaree", detail: `${d} — ${dependancesDetectees.get(d)[0]}` });
+  for (const d of toutesDeclarees) if (!detectees.includes(d) && d !== "core") manques.push({ genre: "dependance_sans_preuve", detail: d });
+  for (const d of toutesDeclarees) if (!nomsMoteurs.has(d)) manques.push({ genre: "dependance_inconnue", detail: d });
 
   // Intégrations techniques : une dépendance dont TOUTES les preuves ne sont
   // qu'une vérification de session/rôle, une écriture d'audit ou un usage du
@@ -579,7 +581,8 @@ for (const p of PERIMETRES) {
     fichiersServeur: fichiers.length,
     dependancesDeclarees: [...declarees].sort(),
     dependancesDetectees: detectees,
-    dependances: [...new Set([...declarees, ...detectees])].sort(),
+    ...(lecturesOptionnelles.length ? {dependancesLecturesOptionnelles: [...lecturesOptionnelles].sort()} : {}),
+    dependances: [...new Set([...toutesDeclarees, ...detectees])].sort(),
     integrationsTechniques,
     preuvesDependances: Object.fromEntries([...dependancesDetectees.entries()].sort()),
     dependants: [],
@@ -690,6 +693,8 @@ export interface PerimetreMoteur {
   readonly fichiersServeur: number;
   readonly dependancesDeclarees: readonly string[];
   readonly dependancesDetectees: readonly string[];
+  /** Lectures métier réelles avec résultat de repli, pas des prérequis de démarrage. */
+  readonly dependancesLecturesOptionnelles?: readonly string[];
   /** Déclarées ∪ détectées : c'est cette liste que le registre applique. */
   readonly dependances: readonly string[];
   /**

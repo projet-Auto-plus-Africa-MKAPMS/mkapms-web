@@ -62,3 +62,26 @@ test("generated Frontier manifest is not evidence of runtime dependency",()=>{
   assert.ok(proofs.every(p=>!p.includes("frontier-os/inventaire/plateforme.generated.ts")&&!p.includes("frontier-os/inventaire/boutique.generated.ts")));
  }
 });
+
+test("explicit optional delivery reads remain real graph edges without blocking marketplace when logistics stages or is absent",()=>{
+ for(const source of ["achat","pieces"]){
+  for(const target of [null,row("logistics_engine",[],{state:"staging"}),row("logistics_engine",[],{health:"down"})]){
+   const rows=[row(source,["logistics_engine"]),...(target?[target]:[])];
+   const result=evaluate(rows).get(source)!;
+   assert.equal(result.operational,"ok");
+   assert.deepEqual(result.dependencies,["logistics_engine"]);
+   assert.deepEqual(result.unavailableOptionalReads,["logistics_engine"]);
+   assert.deepEqual(result.missingDependencies,[]);
+   assert.deepEqual(result.unhealthyDependencies,[]);
+  }
+ }
+ const missingParts=evaluate([row("logistics_engine",["parts_engine"])]).get("logistics_engine")!;
+ assert.equal(missingParts.operational,"ok");
+ assert.deepEqual(missingParts.unavailableOptionalReads,["parts_engine"]);
+ for(const [from,to] of [["achat","logistics_engine"],["pieces","logistics_engine"],["logistics_engine","parts_engine"]]){
+  const manifest=MOTEURS.find(m=>m.moteur===from)!;
+  assert.ok(manifest.dependancesLecturesOptionnelles?.includes(to));
+  assert.ok(manifest.dependancesDetectees.includes(to));
+  assert.ok(!manifest.dependancesDeclarees.includes(to));
+ }
+});

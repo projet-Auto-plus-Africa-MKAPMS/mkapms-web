@@ -24,6 +24,7 @@ import { db } from "../db.js";
 import { engineAdminLog, engineRegistry } from "./schema.js";
 import { setState, type EngineState } from "./service.js";
 import { registryOverview, type EngineReadiness } from "./readiness.js";
+import { isOptionalReadDependency } from "./catalog.js";
 import { isTechnicalIntegration } from "./technical-integrations.js";
 
 export interface DependencyNode {
@@ -43,6 +44,8 @@ export interface DependencyNode {
    * cascade, mais n'est pas une dépendance de démarrage de premier rang.
    */
   dependsOnMetier: string[];
+  /** Lectures métier de repli, visibles dans le graphe sans créer de cycle bloquant. */
+  dependsOnOptionalReads: string[];
   /** Moteurs qui ont besoin de celui-ci. */
   requiredBy: string[];
 }
@@ -85,7 +88,8 @@ export async function dependencyGraph(): Promise<DependencyGraph> {
       state: r.state,
       health: r.health,
       dependsOn: declared,
-      dependsOnMetier: declared.filter((d) => !isTechnicalIntegration(r.name, d)),
+      dependsOnMetier: declared.filter((d) => !isTechnicalIntegration(r.name, d) && !isOptionalReadDependency(r.name,d)),
+      dependsOnOptionalReads: declared.filter(d => isOptionalReadDependency(r.name,d)),
       requiredBy: requiredBy.get(r.name) ?? [],
     };
   });
@@ -267,9 +271,9 @@ export async function registryAnomalies(): Promise<{
   for (const m of graph.missing) {
     anomalies.push({
       code: "dependance_manquante",
-      severite: "critique",
+      severite: isOptionalReadDependency(m.engine,m.dependency) ? "a_surveiller" : "critique",
       engine: m.engine,
-      detail: `Dépend de « ${m.dependency} », absent du registre.`,
+      detail: isOptionalReadDependency(m.engine,m.dependency) ? `Lecture facultative de « ${m.dependency} », absent du registre : information à confirmer.` : `Dépend de « ${m.dependency} », absent du registre.`,
     });
   }
 

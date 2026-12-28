@@ -45,7 +45,8 @@ export interface RegisterInput {
  * un pont OS qui en connaît moins que le catalogue ne peut plus en effacer.
  */
 export function resolveDependencies(name: string, declared?: string[]): string[] {
-  const catalog = ENGINE_CATALOG.find((e) => e.name === name)?.dependencies ?? [];
+  const seed = ENGINE_CATALOG.find((e) => e.name === name);
+  const catalog = [...(seed?.dependencies ?? []),...(seed?.optionalReadDependencies ?? [])];
   const detected = MOTEURS.find((m) => m.moteur === name)?.dependancesDetectees ?? [];
   return Array.from(new Set([...catalog, ...detected, ...(ENGINE_CONTRACTS.find((c) => c.id === name)?.dependencies ?? []), ...(declared ?? [])])).filter(
     (d) => d !== name,

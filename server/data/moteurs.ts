@@ -69,6 +69,8 @@ export interface PerimetreMoteur {
   readonly fichiersServeur: number;
   readonly dependancesDeclarees: readonly string[];
   readonly dependancesDetectees: readonly string[];
+  /** Lectures métier réelles avec résultat de repli, pas des prérequis de démarrage. */
+  readonly dependancesLecturesOptionnelles?: readonly string[];
   /** Déclarées ∪ détectées : c'est cette liste que le registre applique. */
   readonly dependances: readonly string[];
   /**
@@ -473,6 +475,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "garage",
       "identity",
       "livraison_vehicule",
+      "logistics_engine",
       "messaging",
       "notification",
       "order_engine",
@@ -486,6 +489,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart",
       "visibility"
     ],
+    "dependancesLecturesOptionnelles": [
+      "logistics_engine"
+    ],
     "dependances": [
       "analytics",
       "audit",
@@ -498,6 +504,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "garage",
       "identity",
       "livraison_vehicule",
+      "logistics_engine",
       "messaging",
       "notification",
       "order_engine",
@@ -554,6 +561,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "livraison_vehicule": [
         "routers/reservations.ts importe vehicle-delivery/service.ts"
+      ],
+      "logistics_engine": [
+        "routers/annonces.ts importe logistics-engine/product-delivery.ts"
       ],
       "messaging": [
         "client/src/pages/Vehicule.tsx appelle trpc.messages"
@@ -644,7 +654,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3299
+        "ligne": 3303
       }
     ],
     "routes": [
@@ -1336,6 +1346,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "buyNow",
       "create",
       "demanderVisite",
+      "destinationLivraison",
       "detail",
       "emettreOffre",
       "enregistrerTarif",
@@ -1494,7 +1505,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/mkapms-officiel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3299
+        "ligne": 3303
       }
     ],
     "routes": [
@@ -1647,7 +1658,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/particulier/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3299
+        "ligne": 3303
       }
     ],
     "routes": [
@@ -1800,7 +1811,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/acheter/professionnel/vehicule/:id",
         "fichier": "client/src/pages/Vehicule.tsx",
-        "ligne": 3299
+        "ligne": 3303
       }
     ],
     "routes": [
@@ -12989,7 +13000,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 320
+        "ligne": 321
       },
       {
         "code": "livraison_vehicule_choisir_mode",
@@ -12997,7 +13008,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 200
+        "ligne": 201
       },
       {
         "code": "livraison_vehicule_connexion",
@@ -13005,7 +13016,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 316
+        "ligne": 317
       },
       {
         "code": "livraison_vehicule_connexion",
@@ -13013,7 +13024,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 363
+        "ligne": 364
       },
       {
         "code": "livraison_vehicule_onglet_devis",
@@ -13021,7 +13032,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 138
+        "ligne": 139
       },
       {
         "code": "livraison_vehicule_onglet_suivi",
@@ -13029,7 +13040,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 139
+        "ligne": 140
       },
       {
         "code": "livraison_vehicule_retour",
@@ -13037,7 +13048,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/livraison-vehicule",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 124
+        "ligne": 125
       }
     ],
     "routes": [
@@ -13057,7 +13068,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 6,
         "sansAction": 0,
         "textes": 71,
-        "mots": 397
+        "mots": 382
       },
       {
         "fichier": "client/src/pages/SuiviVehicule.tsx",
@@ -13123,7 +13134,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 115,
-    "mots": 627,
+    "mots": 612,
     "battement": "pont_os",
     "manques": []
   },
@@ -14147,7 +14158,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "logisticsEngine"
     ],
-    "fichiersServeur": 5,
+    "fichiersServeur": 6,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -14160,8 +14171,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "identity",
       "livraison_vehicule",
+      "parts_engine",
       "supplier_engine",
       "vehicle_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "parts_engine"
     ],
     "dependances": [
       "core",
@@ -14169,6 +14184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "identity",
       "livraison_vehicule",
+      "parts_engine",
       "supplier_engine",
       "vehicle_engine"
     ],
@@ -14178,7 +14194,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "preuvesDependances": {
       "core": [
         "logistics-engine/index.ts importe trpc.ts",
-        "logistics-engine/service.ts importe db.ts"
+        "logistics-engine/product-delivery.ts importe db.ts",
+        "logistics-engine/product-delivery.ts importe schema.ts"
       ],
       "event_bus": [
         "logistics-engine/service.ts importe event-bus/service.ts",
@@ -14190,16 +14207,23 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison_vehicule": [
         "logistics-engine/service.ts importe vehicle-delivery/service.ts"
       ],
+      "parts_engine": [
+        "logistics-engine/product-delivery.ts importe parts-engine/schema.ts"
+      ],
       "supplier_engine": [
-        "logistics-engine/contract.ts importe supplier-engine/contract.ts"
+        "logistics-engine/contract.ts importe supplier-engine/contract.ts",
+        "logistics-engine/product-delivery.ts importe supplier-engine/schema.ts"
       ],
       "vehicle_engine": [
-        "logistics-engine/contract.ts importe vehicle-engine/contract.ts"
+        "logistics-engine/contract.ts importe vehicle-engine/contract.ts",
+        "logistics-engine/product-delivery.ts importe vehicle-engine/schema.ts"
       ]
     },
     "dependants": [
+      "achat",
       "event_bus",
-      "payout_engine"
+      "payout_engine",
+      "pieces"
     ],
     "evenementsPublies": [
       "delivery.booked",
@@ -16361,6 +16385,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "logistics_engine",
       "payment",
       "pieces"
     ],
@@ -17490,6 +17515,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "event_bus",
       "identity",
+      "logistics_engine",
       "notification",
       "parts_engine",
       "payment",
@@ -17498,12 +17524,16 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "redirection",
       "smart"
     ],
+    "dependancesLecturesOptionnelles": [
+      "logistics_engine"
+    ],
     "dependances": [
       "achat",
       "avis_reputation",
       "core",
       "event_bus",
       "identity",
+      "logistics_engine",
       "notification",
       "parts_engine",
       "payment",
@@ -17534,6 +17564,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "identity": [
         "routers/pieces.ts exige une session Identity (procédure protégée)"
+      ],
+      "logistics_engine": [
+        "routers/pieces.ts importe logistics-engine/product-delivery.ts"
       ],
       "notification": [
         "routers/pieces.ts importe notification-os/triggers.ts",
@@ -17898,6 +17931,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "createShop",
       "createSite",
       "dashboard",
+      "destinationLivraison",
       "estimateLivraison",
       "guestAvailability",
       "guestCheckout",
@@ -24258,7 +24292,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 320
+        "ligne": 321
       },
       {
         "code": "livraison_vehicule_choisir_mode",
@@ -24266,7 +24300,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 200
+        "ligne": 201
       },
       {
         "code": "livraison_vehicule_connexion",
@@ -24274,7 +24308,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 316
+        "ligne": 317
       },
       {
         "code": "livraison_vehicule_connexion",
@@ -24282,7 +24316,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 363
+        "ligne": 364
       },
       {
         "code": "livraison_vehicule_onglet_devis",
@@ -24290,7 +24324,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 138
+        "ligne": 139
       },
       {
         "code": "livraison_vehicule_onglet_suivi",
@@ -24298,7 +24332,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 139
+        "ligne": 140
       },
       {
         "code": "livraison_vehicule_retour",
@@ -24306,7 +24340,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "navigation",
         "ecran": "/vente/livraison",
         "fichier": "client/src/pages/LivraisonVehicule.tsx",
-        "ligne": 124
+        "ligne": 125
       },
       {
         "code": "vente_alerte_activer",
@@ -24453,7 +24487,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 6,
         "sansAction": 0,
         "textes": 71,
-        "mots": 397
+        "mots": 382
       },
       {
         "fichier": "client/src/pages/TableauBordProVente.tsx",
@@ -25199,7 +25233,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [],
     "textes": 1206,
-    "mots": 5412,
+    "mots": 5397,
     "battement": "sonde",
     "manques": [
       {
