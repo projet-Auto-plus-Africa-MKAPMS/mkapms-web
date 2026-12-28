@@ -15,7 +15,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  async function setup(role){
-  const ctx=await browser.newContext({viewport,locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),calls=[],batches=[];let fail=false,auditFail=false,registryFail=false,diagnosticHold=null;
+  const ctx=await browser.newContext({viewport,locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),calls=[],batches=[];let fail=false,auditFail=false,advisoryMalformed=false,registryFail=false,diagnosticHold=null;
   await page.addInitScript(role=>{if(role)localStorage.setItem("mkapms_token","fixture-smart");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));},role);
   await page.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
   await page.route("**/api/trpc/**",async route=>{
@@ -47,6 +47,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
     else if(proc==="smartEngine.activityStats")json={total:13,needsValidation:3};
     else if(proc==="smartAudit.latest"&&!auditFail)json=rapport;
     else if(proc==="smartAudit.cycles"&&!auditFail)json=[];
+    else if(proc==="monitoringOs.advisory")json=advisoryMalformed?[]:{checkedAt:"2026-12-25T00:00:00Z",intervalMinutes:30,observed:0,total:1,limits:["Aucun contenu examiné."],signals:[{code:"auth_failures",label:"Échecs de connexion agrégés",source:"identity_login_attempts",observed:false,count:null,total:null,lastEvidenceId:null,lastEvidenceAt:null,level:"unknown",reason:"Source sans enregistrement."}]};
     else if(proc==="notifications.unreadCount")json=0;
     else if(proc==="meta.legal")json=null;
     else if(proc==="annonces.list")json={items:[],total:0};
@@ -56,10 +57,10 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    });
    await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
   });
-  return {ctx,page,calls,batches,setFail:()=>fail=true,setAuditFail:()=>auditFail=true,setRegistryFail:value=>registryFail=value,holdRegistryDiagnostics:()=>{let resume;const promise=new Promise(resolve=>resume=resolve);const gate={seen:false,promise,release:()=>{diagnosticHold=null;resume();}}; diagnosticHold=gate;return gate;}};
+  return {ctx,page,calls,batches,setFail:()=>fail=true,setAuditFail:()=>auditFail=true,setAdvisoryMalformed:()=>advisoryMalformed=true,setRegistryFail:value=>registryFail=value,holdRegistryDiagnostics:()=>{let resume;const promise=new Promise(resolve=>resume=resolve);const gate={seen:false,promise,release:()=>{diagnosticHold=null;resume();}}; diagnosticHold=gate;return gate;}};
  }
  try{
-  const {ctx,page,calls,batches,setFail,setAuditFail,setRegistryFail,holdRegistryDiagnostics}=await setup("super_admin");
+  const {ctx,page,calls,batches,setFail,setAuditFail,setAdvisoryMalformed,setRegistryFail,holdRegistryDiagnostics}=await setup("super_admin");
   const noOverflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"document horizontal overflow");
   await page.goto(base+"/superadmin/smart-engine",{waitUntil:"domcontentloaded"});
   await page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).waitFor({timeout:60000});
@@ -198,6 +199,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   assert.equal(await metrics.getByRole("button",{name:"Alertes ouvertes —",exact:true}).count(),1);
   await page.getByRole("link",{name:/Audit & capacités/}).click();
   await page.getByRole("heading",{name:"Audit & capacités du Système Intelligent"}).waitFor();
+  await page.getByRole("region",{name:"Supervision consultative"}).getByText("Non vérifié",{exact:true}).waitFor();
   await page.getByRole("button",{name:/Observation technique/}).click();
   await page.getByText("Preuve fixture",{exact:true}).waitFor();await noOverflow();
   await page.getByLabel("État de la capacité").selectOption("partielle");
@@ -208,6 +210,12 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.getByRole("region",{name:"Confirmer le cycle complet"}).waitFor();
   await page.getByRole("button",{name:"Annuler",exact:true}).click();
   assert(!calls.some(([p])=>["smartAudit.executerCycle","smartAudit.auditer"].includes(p)));
+  // A stale or malformed successful advisory response must never blank the established audit.
+  setAdvisoryMalformed();await page.reload();
+  await page.getByRole("heading",{name:"Audit & capacités du Système Intelligent"}).waitFor();
+  await page.getByRole("region",{name:"Supervision consultative"}).getByRole("alert").getByText(/Relevé ou signalement indisponible/).waitFor();
+  await page.getByRole("button",{name:/Observation technique/}).waitFor();
+  assert.equal(await page.getByRole("region",{name:"Supervision consultative"}).getByText(/sources lisibles/).count(),0);
   setAuditFail();await page.reload();await page.getByText(/rapport d’audit n’a pas pu être vérifié/).waitFor({timeout:30000});
   await page.getByText(/Historique des cycles indisponible/).waitFor();
   assert(!calls.some(([p,,method])=>method==="POST"&&(p.startsWith("smartEngine.")||p.startsWith("smartAudit."))),"read-only fixture");

@@ -1,5 +1,6 @@
 import "../pages/intelligence/workspace.css";
 import RegionalLocaleButton from "./RegionalLocaleButton";
+import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import NativeSessionStatus from "./NativeSessionStatus";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
@@ -525,14 +526,15 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     style={pleinEcran ? {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
     {standalone ? <>
       <h2 id="titre-mini-assistant" className="sr-only">AL-HUDHUD·M</h2>
-      <header className="alhud-approved-header shrink-0" style={{paddingTop:12}}>
+      <header className="alhud-approved-header shrink-0" data-native-notifications={nativeSpeechExpected()||undefined} style={{paddingTop:12}}>
         <button type="button" className="alhud-round-button" onClick={()=>setMenuVisiteur(true)} aria-label="Ouvrir le menu"><Menu/></button>
         <div className="alhud-platform-switch" aria-label="Mode de travail">
           <button type="button" className={!travailVisiteur?"active":""} aria-pressed={!travailVisiteur} onClick={()=>setTravailVisiteur(false)}>Chat</button>
           <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>setTravailVisiteur(true)} disabled={bloque}>Travail</button>
         </div>
         <div className="alhud-header-actions">
-          <button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>
+          <button type="button" className={`alhud-round-button${nativeSpeechExpected()?" alhud-native-left-action":""}`} aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>
+          {nativeSpeechExpected()&&<NativeNotificationsLink className="alhud-round-button alhud-native-bell"/>}
           <Link to="/connexion?next=%2Fintelligence" className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>
