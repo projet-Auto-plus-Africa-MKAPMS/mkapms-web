@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation,PARTNER_APPLICATION} from "../components/PublicPartnerInvitation";
 import {useNavigationTranslation} from "../lib/interfaceLanguage";
 import { useState, useEffect } from "react";
 import "./HomeMarketplace.css";
@@ -897,6 +898,8 @@ export default function Home() {
             </button>}
           </section>
 
+          <PublicPartnerInvitation compact/>
+
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 3 — UNIVERS MKA.P-MS (Acheter, Vendre, Louer, Réparer, Boutique)
               ═══════════════════════════════════════════════════════════════ */}
@@ -1370,7 +1373,7 @@ export default function Home() {
               </Link>
             </AutoHomeRail>
             <div className="mt-4 text-center">
-              <SmartLink redirKey="bouton_devenir_partenaire" fallback="/partenaires" className="inline-block rounded-full bg-[#D4AF37] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#c9a430] transition">
+              <SmartLink redirKey="bouton_devenir_partenaire" fallback={PARTNER_APPLICATION} allowTarget={(target,external)=>!external&&target===PARTNER_APPLICATION} className="inline-block rounded-full bg-[#D4AF37] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#c9a430] transition">
                 Devenir partenaire
               </SmartLink>
             </div>

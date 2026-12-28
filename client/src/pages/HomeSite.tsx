@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 /**
  * MKA.P-MS — Landing page mkapms.site
  * Portail International Mondial
@@ -185,6 +186,8 @@ export default function HomeSite() {
               </Link>
               <Link to="/services" className="inline-flex items-center gap-2 rounded-xl border border-white/20 px-4 py-3 text-sm font-bold text-white"><Wrench size={16}/> Explorer les services</Link>
             </div>
+
+            <PublicPartnerInvitation compact/>
 
             {/* Stats mondiales */}
             <div className="mt-5 grid grid-cols-2 md:grid-cols-4 gap-2">

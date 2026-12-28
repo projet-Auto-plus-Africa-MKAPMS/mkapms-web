@@ -1,3 +1,4 @@
+import {emailChangeAvailable,requestOwnerEmailChange,confirmOwnerEmailChange,cancelOwnerEmailChange} from "./email-change.js";
 import { reviewMarker } from "@shared/review-scope.js";
 /**
  * Identity OS — tRPC router (Sprint 3 — Complétude fonctionnelle)
@@ -427,6 +428,16 @@ export const identityRouter = router({
   // ────────────────────────────────────────────────────────────────────
 
   email: router({
+    changeAvailability: protectedProcedure.query(({ctx})=>emailChangeAvailable(ctx.user.uid)),
+    requestChange: protectedProcedure
+      .input(z.object({newEmail:z.string().email().max(254),password:z.string().min(1).max(128),mfaCode:z.string().min(1).max(64).optional()}).strict())
+      .mutation(({ctx,input})=>requestOwnerEmailChange({...input,uid:ctx.user.uid,authSessionVersion:ctx.user.authSessionVersion??0})),
+    confirmChange: protectedProcedure
+      .input(z.object({requestId:z.string().length(32),newEmail:z.string().email().max(254),oldCode:z.string().length(32),newCode:z.string().length(32)}).strict())
+      .mutation(({ctx,input})=>confirmOwnerEmailChange({...input,uid:ctx.user.uid,authSessionVersion:ctx.user.authSessionVersion??0})),
+    cancelChange: protectedProcedure
+      .input(z.object({requestId:z.string().length(32)}).strict())
+      .mutation(({ctx,input})=>cancelOwnerEmailChange({...input,uid:ctx.user.uid,authSessionVersion:ctx.user.authSessionVersion??0})),
     sendVerification: protectedProcedure.mutation(async ({ ctx }) => {
       const identity = await resolveIdentityForUser(ctx.user.uid);
       if (!identity?.email) throw new TRPCError({ code: "BAD_REQUEST", message: "Aucune adresse email" });

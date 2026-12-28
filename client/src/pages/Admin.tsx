@@ -1125,8 +1125,8 @@ function AdminSession() {
         <h2 className="text-lg font-bold text-slate-800">Garages à valider</h2>
         <div className="mt-3 space-y-2">
           {garagesPending.data?.map((g) => (
-            <div key={g.id} className="card flex items-center justify-between p-3">
-              <span className="text-sm font-medium text-slate-700">{g.name} — {g.city}</span>
+            <div key={g.id} className="card flex flex-wrap items-center justify-between gap-2 p-3">
+              <span className="min-w-0 break-words text-sm font-medium text-slate-700">{g.name} — {g.city}</span>{direction&&<Link className="min-h-11 inline-flex items-center text-sm font-bold text-sky-800 underline" to={`/superadmin/garages/${g.id}`}>Ouvrir le dossier du garage #{g.id}</Link>}
               <div className="flex gap-2">
                 <button className="btn-primary !py-1.5 !text-xs" onClick={() => validateGarage.mutate({ id: g.id, action: "valide" })}>Valider</button>
                 <button className="btn-outline !py-1.5 !text-xs" onClick={() => validateGarage.mutate({ id: g.id, action: "refuse" })}>Refuser</button>

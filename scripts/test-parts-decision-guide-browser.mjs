@@ -7,6 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 try{
  for(const width of (process.env.QA_WIDTHS||"320,390,1440").split(",").map(Number)){
   const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),errors=[],calls=[];
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
   page.on("pageerror",e=>errors.push(e.message));await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
   await page.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
   await page.route("**/api/trpc/**",async route=>{

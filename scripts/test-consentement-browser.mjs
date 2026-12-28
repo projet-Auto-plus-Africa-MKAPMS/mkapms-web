@@ -6,6 +6,7 @@ for(const [name,engine,viewport] of [['chromium-mobile',chromium,{width:390,heig
  if(process.env.CONSENT_BROWSER_FILTER&&!name.includes(process.env.CONSENT_BROWSER_FILTER))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {})});try{
  const page=await browser.newPage({viewport});
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  page.on('pageerror',e=>console.log(name,'PAGE ERROR',e.message));
  const tracked=[];
  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());

@@ -75,6 +75,8 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { trpc } from "../../../lib/trpc";
+import {getToken,useAuth} from "../../../lib/auth";
+import {useScopedRead} from "../../../lib/useScopedRead";
 import { isDedicatedVariant } from "../../../lib/appVariant";
 import { EtatServiceIntelligence } from "../../../components/EtatServiceIntelligence";
 import AIResponseReport, { type AIResponseReference } from "../../../components/AIResponseReport";
@@ -216,6 +218,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   /** Appelé après une action sur la liste rendue dans le menu principal (le menu se referme). */
   onHistoryAction?: () => void;
 } = {}) {
+  const {user,token}=useAuth();
+  const credentialCurrent=()=>!!user&&!!token&&token===getToken();
   const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [fil, setFil] = useState<Bulle[]>([]);
@@ -260,8 +264,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const menu = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
   const sendLock = useRef(false);
-  const sent = useRef<{ key: string; text: string; consumesDraft: boolean; vocal: boolean } | null>(null);
+  const sent = useRef<{ key: string; text: string; consumesDraft: boolean; vocal: boolean; pieces:PieceConversation[] } | null>(null);
   const drafts = useRef(new Map<string, string>());
+  const pieceDrafts=useRef(new Map<string,PieceConversation[]>());
   const [notice, setNotice] = useState("");
   const [ecoute, setEcoute] = useState(false);
   const [conversationVocale, setConversationVocale] = useState(false);
@@ -367,19 +372,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     onBrouillonMetierLu?.();
   },[brouillonMetier?.id]);
 
-  function saveDraft() { drafts.current.set(String(sessionId ?? "new"), question); }
+  function saveDraft() { const key=String(sessionId??"new");drafts.current.set(key, question);pieceDrafts.current.set(key,pieces); }
   const normalise = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 
   const utils = trpc.useUtils();
-  const conversations = trpc.intelligences.conversations.useQuery(
-    { cote: "direction" },
-    { refetchOnWindowFocus: false },
-  );
-
-  const filServeur = trpc.intelligences.fil.useQuery(
-    { sessionId: sessionId ?? 0 },
-    { enabled: !!sessionId, refetchOnWindowFocus: false },
-  );
+  const conversations = useScopedRead(true,"ia-conversations",signal=>utils.client.intelligences.conversations.query({cote:"direction"},{signal}));
+  const filServeur = useScopedRead(!!sessionId,"ia-fil:"+sessionId,signal=>utils.client.intelligences.fil.query({sessionId:sessionId!},{signal}));
 
   const deposerFichier = trpc.intelligences.fichierDeposer.useMutation();
   const memoriserPreferenceImage = trpc.intelligences.memoireUtilisateurEcrire.useMutation();
@@ -407,7 +405,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }, [imageProduite.data]);
 
   useEffect(() => {
-    if (!sessionId || !filServeur.data || filServeur.isFetching || filServeur.isError) return;
+    if (!sessionId || !filServeur.data || filServeur.isLoading || filServeur.isError) return;
     if (sessionChargee.current === sessionId) return;
     sessionChargee.current = sessionId;
     setDerniereQuestion([...filServeur.data].reverse().find(m => m.role === "utilisateur")?.contenu ?? "");
@@ -425,7 +423,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           reportReference: m.role==="moteur"&&m.ok&&Number.isSafeInteger(m.id)?{sessionId,responseId:m.id}:undefined,
         })),
     );
-  }, [sessionId, filServeur.data, filServeur.isFetching, filServeur.isError]);
+  }, [sessionId, filServeur.data, filServeur.isLoading, filServeur.isError]);
 
   function suivreReponse() {
     const scroller = finDuFil.current?.parentElement;
@@ -441,11 +439,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const demander = trpc.intelligences.demander.useMutation({
     onMutate: () => sent.current,
     onSuccess: (r, _variables, submitted) => {
-      if (!mounted.current || !submitted || sent.current !== submitted) return;
+      if (!mounted.current || !credentialCurrent() || !submitted || sent.current !== submitted) return;
       if (submitted.consumesDraft && drafts.current.get(submitted.key) === submitted.text) drafts.current.delete(submitted.key);
       if (!submitted.consumesDraft && submitted.key === "new") {
         drafts.current.set(String(r.sessionId), drafts.current.get("new") ?? "");
         drafts.current.delete("new");
+        pieceDrafts.current.set(String(r.sessionId),pieceDrafts.current.get("new")??[]);pieceDrafts.current.delete("new");
       }
       setNotice("");
       setSessionId(r.sessionId);
@@ -471,10 +470,11 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       window.setTimeout(() => { if (mounted.current) void conversations.refetch(); }, 5000);
     },
     onError: (_error, _variables, submitted) => {
-      if (!mounted.current || !submitted || sent.current !== submitted) return;
+      if (!mounted.current || !credentialCurrent() || !submitted || sent.current !== submitted) return;
       if (submitted.consumesDraft) {
         drafts.current.set(submitted.key, submitted.text);
         setQuestion(current => current || submitted.text);
+        setPieces(current=>current.length?current:submitted.pieces);
       }
       setNotice("La demande n’a pas abouti. Votre texte est conservé ; vérifiez l’historique avant un nouvel envoi.");
       setFil((f) => [
@@ -494,21 +494,22 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   const renommer = trpc.intelligences.renommerConversation.useMutation({
     onSuccess: () => {
-      if (!mounted.current) return;
+      if (!mounted.current || !credentialCurrent()) return;
       setRenommageId(null);
-      void utils.intelligences.conversations.invalidate();
+      conversations.refetch();
     },
   });
 
   const supprimer = trpc.intelligences.supprimerConversation.useMutation({
     onSuccess: (_r, variables) => {
-      if (!mounted.current) return;
+      if (!mounted.current || !credentialCurrent()) return;
       drafts.current.delete(String(variables.sessionId));
+      pieceDrafts.current.delete(String(variables.sessionId));
       if (sessionId === variables.sessionId) {
         setSessionId(null); sessionChargee.current = null; setFil([]); setDerniereQuestion("");
-        setQuestion(drafts.current.get("new") ?? ""); setNotice("");
+        setQuestion(drafts.current.get("new") ?? ""); setPieces(pieceDrafts.current.get("new")??[]);setNotice("");
       }
-      void utils.intelligences.conversations.invalidate();
+      conversations.refetch();
     },
   });
 
@@ -549,7 +550,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const transcrireDebut = trpc.intelligences.transcrireDictee.useMutation();
   const enregistrerVocal = trpc.intelligences.enregistrerEchangeVocal.useMutation();
 
-  const historyUnavailable = !!sessionId && (filServeur.isFetching || filServeur.isError || sessionChargee.current !== sessionId);
+  const historyUnavailable = !!sessionId && (filServeur.isLoading || filServeur.isError || sessionChargee.current !== sessionId);
   const busy = demander.isPending || mission.isPending || supprimer.isPending || deposerFichier.isPending || sendLock.current;
   useEffect(() => { envoiImpossible.current = busy || historyUnavailable; });
   function nouvelleConversation() {
@@ -558,6 +559,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     saveDraft();
     suitLeFil.current = true; setRetourAuBas(false);
     setQuestion(drafts.current.get("new") ?? "");
+    setPieces(pieceDrafts.current.get("new")??[]);
     setDerniereQuestion(""); setNotice(""); onActivate?.();
     missionActiveRef.current = null;
     setSessionId(null);
@@ -571,6 +573,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     saveDraft();
     suitLeFil.current = true; setRetourAuBas(false);
     setQuestion(drafts.current.get(String(id)) ?? "");
+    setPieces(pieceDrafts.current.get(String(id))??[]);
     if (sessionId !== id) { sessionChargee.current = null; missionActiveRef.current = null; setFil([]); setDerniereQuestion(""); }
     setNotice(""); onActivate?.();
     setSessionId(id);
@@ -1024,7 +1027,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   function envoyer(texte?: string, action: "composer" | "regenerate" = "composer", vocal = false) {
     const q = (texte ?? question).trim();
-    if (q.length < 2 || busy || historyUnavailable || !active || !mounted.current) return;
+    if (q.length < 2 || busy || historyUnavailable || !active || !mounted.current || !credentialCurrent()) return;
     if (dicteeServeur && action === "composer" && !vocal && estDemandeImage(q)) {
       void genererImageDansLeFil(q, niveauImageDepuisTexte(q));
       return;
@@ -1043,9 +1046,10 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     setFil((f) => [...f, { id: idBulle(), role: "moi", texte: q, ok: true, motif: "", outils: [] }]);
     setDerniereQuestion(q);
     if (consumesDraft) setQuestion("");
-    const images = pieces.filter((p): p is Extract<PieceConversation, { type: "image" }> => p.type === "image").map((p) => p.donnees);
-    const fichierIds = pieces.filter((p): p is Extract<PieceConversation, { type: "fichier" }> => p.type === "fichier").map((p) => p.fichierId);
-    if (consumesDraft) setPieces([]);
+    const selectedPieces=consumesDraft?pieces:[];
+    const images = selectedPieces.filter((p): p is Extract<PieceConversation, { type: "image" }> => p.type === "image").map((p) => p.donnees);
+    const fichierIds = selectedPieces.filter((p): p is Extract<PieceConversation, { type: "fichier" }> => p.type === "fichier").map((p) => p.fichierId);
+    if (consumesDraft) {setPieces([]);pieceDrafts.current.delete(key);}
     if (mode === "travail" && dicteeServeur) {
       missionVocaleRef.current = vocal;
       missionDraftKeyRef.current = key;
@@ -1062,10 +1066,10 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       });
     } else {
       sendLock.current = true;
-      sent.current = { key, text: q, consumesDraft, vocal };
+      sent.current = { key, text: q, consumesDraft, vocal, pieces:selectedPieces };
       const suiviId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       if(dicteeServeur)setSuiviMission(suiviId);
-      demander.mutate({ suiviId:dicteeServeur?suiviId:undefined, mode, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: dicteeServeur?modeleChoisi:undefined, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
+      demander.mutate({ sessionUserId:user?.id, suiviId:dicteeServeur?suiviId:undefined, mode, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: dicteeServeur?modeleChoisi:undefined, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
     }
   }
 
@@ -1112,7 +1116,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
 
   async function ajouterImages(liste: FileList | null) {
-    if (!liste?.length) return;
+    if (!liste?.length || !credentialCurrent()) return;
+    const conversation=sessionIdRef.current;
+    const valid=()=>mounted.current&&credentialCurrent()&&conversation===sessionIdRef.current;
     setMenuPiecesOuvert(false);
     const places = Math.max(0, 4 - pieces.filter((p) => p.type === "image").length);
     const choisis = Array.from(liste).filter((f) => f.type.startsWith("image/")).slice(0, places);
@@ -1123,6 +1129,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         if (fichier.size > 5_500_000) throw new Error(`« ${fichier.name} » dépasse la taille autorisée pour une image de conversation.`);
         ajouts.push({ cle: `${Date.now()}-${fichier.name}-${ajouts.length}`, type: "image", nom: fichier.name, donnees: await lireFichierNavigateur(fichier) });
       }
+      if(!valid())return;
       setPieces((actuelles) => [...actuelles, ...ajouts]);
       setNotice("");
     } catch (e) {
@@ -1131,14 +1138,20 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   }
 
   async function ajouterFichiers(liste: FileList | null) {
-    if (!liste?.length) return;
+    if (!liste?.length || !credentialCurrent()) return;
+    const conversation=sessionIdRef.current;
+    const valid=()=>mounted.current&&credentialCurrent()&&conversation===sessionIdRef.current;
     setMenuPiecesOuvert(false);
     const places = Math.max(0, 4 - pieces.filter((p) => p.type === "fichier").length);
     const choisis = Array.from(liste).slice(0, places);
     try {
       for (const fichier of choisis) {
+        if(fichier.size>20*1024*1024)throw new Error("Fichier trop volumineux (20 Mo maximum).");
         const dataUri = await lireFichierNavigateur(fichier);
-        const resultat = await deposerFichier.mutateAsync({ nom: fichier.name, typeMime: fichier.type || "application/octet-stream", donneesBase64: dataUri.split(",")[1] ?? "" });
+        if(!valid())return;
+        const resultat = await deposerFichier.mutateAsync({ sessionUserId:user?.id, nom: fichier.name, typeMime: fichier.type || "application/octet-stream", donneesBase64: dataUri.split(",")[1] ?? "" });
+        if(!valid())return;
+        if(resultat.statutPipeline==="failed")throw new Error("Fichier enregistré dans votre bibliothèque, mais extraction impossible : "+(resultat.erreur||"format non pris en charge"));
         setPieces((actuelles) => [...actuelles, { cle: `fichier-${resultat.id}`, type: "fichier", nom: resultat.nom, fichierId: resultat.id }]);
       }
       setNotice("");
@@ -1375,9 +1388,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       <div className="alhud-conversation-panel flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-black/10">
         {!active ? <section className="alhud-active-tool flex-1 overflow-auto p-4" aria-label="Outil sélectionné">{children}</section> : null}
         <div hidden={!active} className="alhud-live-conversation flex min-h-0 flex-1 flex-col">
-        {sessionId && filServeur.isFetching ? <p role="status" className="p-3 text-sm">Chargement de la conversation…</p> : null}
+        {sessionId && filServeur.isLoading ? <p role="status" className="p-3 text-sm">Chargement de la conversation…</p> : null}
         {sessionId && filServeur.isError ? <div role="alert" className="p-3 text-sm">Cette conversation n’a pas pu être chargée. L’envoi reste bloqué pour préserver son contexte. <button type="button" onClick={() => void filServeur.refetch()}>Réessayer</button></div> : null}
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Conversation" aria-live="polite" aria-busy={demander.isPending || (!!sessionId && filServeur.isFetching)} onScroll={e => {
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Conversation" aria-live="polite" aria-busy={demander.isPending || (!!sessionId && filServeur.isLoading)} onScroll={e => {
           const el = e.currentTarget;
           const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
           suitLeFil.current = atBottom;

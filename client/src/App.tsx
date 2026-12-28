@@ -1,3 +1,5 @@
+import PublicWelcomePortal from "./components/PublicWelcomePortal";
+import {ServicePartnerInvitation} from "./components/PublicPartnerInvitation";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { useEffect, useState, lazy, Suspense } from "react";
 import Layout from "./components/Layout";
@@ -434,6 +436,7 @@ const AdminHistoriqueVehicules = lazy(() => import("./pages/superadmin/AdminHist
 const AdminDepannage = lazy(() => import("./pages/superadmin/AdminDepannage"));
 const AdminEmployes = lazy(() => import("./pages/superadmin/AdminEmployes"));
 const AdminFraude = lazy(() => import("./pages/superadmin/AdminFraude"));
+const DossierGarage = lazy(() => import("./pages/superadmin/DossierGarage"));
 const AdminGarage = lazy(() => import("./pages/superadmin/AdminGarage"));
 const AdminGeneral = lazy(() => import("./pages/superadmin/AdminGeneral"));
 const AdminJournal = lazy(() => import("./pages/superadmin/AdminJournal"));
@@ -808,7 +811,7 @@ const InvestissementAdmin = lazy(() => import("./pages/comptabilite/Investisseme
 
 // Chaque univers est isolé : un crash dans l'un n'affecte pas les autres.
 function U({ name, children }: { name: string; children: React.ReactNode }) {
-  return <UniversBoundary name={name}>{children}</UniversBoundary>;
+  return <UniversBoundary name={name}>{children}<ServicePartnerInvitation/></UniversBoundary>;
 }
 
 /**
@@ -878,6 +881,7 @@ function DomainHome() {
 
 export default function App() {
   const {user}=useAuth();
+  const [welcomeVisible,setWelcomeVisible]=useState(false);
   const reviewScope=reviewMarker(user);
   if(reviewScope)return <><SessionLoader/><ReviewSandbox scope={reviewScope}/></>;
   return (
@@ -885,7 +889,7 @@ export default function App() {
       <ScrollToTop />
       <SessionLoader />
       <InstallPrompt />
-      <CountrySelectModal />
+      <CountrySelectModal suspendAutomatic={welcomeVisible}/>
       <SmartRouter />
       <Layout>
         <SmartTracker />
@@ -1293,6 +1297,7 @@ export default function App() {
             <Route path="/superadmin/admin-depannage" element={<P module="back_office" name="Super Admin"><AdminDepannage /></P>} />
             <Route path="/superadmin/admin-employes" element={<P module="back_office" name="Super Admin"><AdminEmployes /></P>} />
             <Route path="/superadmin/admin-fraude" element={<P module="back_office" name="Super Admin"><AdminFraude /></P>} />
+            <Route path="/superadmin/garages/:garageId" element={<P module="back_office" name="Dossier du garage"><DossierGarage /></P>} />
             <Route path="/superadmin/admin-garage" element={<P module="back_office" name="Super Admin"><AdminGarage /></P>} />
             <Route path="/superadmin/admin-general" element={<P module="back_office" name="Super Admin"><AdminGeneral /></P>} />
             <Route path="/superadmin/admin-journal" element={<P module="back_office" name="Super Admin"><AdminJournal /></P>} />
@@ -1733,6 +1738,7 @@ export default function App() {
 
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <PublicWelcomePortal onVisibilityChange={setWelcomeVisible}/>
         </Suspense>
         </MaintenanceGate>
       </Layout>

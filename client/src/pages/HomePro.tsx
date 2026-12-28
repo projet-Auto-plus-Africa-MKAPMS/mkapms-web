@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import { B2B_METIER_SEO, getB2BMetier } from "@shared/seo-canonical";
 import { useState, useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -133,5 +134,5 @@ export default function HomePro(){
  const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
  return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/><HeaderPro/>
- <main className="bp">{title&&<Jump kind="bpBack" to="/b2b">← Tous les métiers</Jump>}<Page/></main><FooterPro/></div>
+ <main className="bp">{title&&<Jump kind="bpBack" to="/b2b">← Tous les métiers</Jump>}<Page/>{id==="atelier"?<PublicPartnerInvitation profile="service-automobile"/>:id==="vente"?<PublicPartnerInvitation profile="vendeur-vehicules"/>:null}</main><FooterPro/></div>
 }

@@ -1,3 +1,4 @@
+import {OwnerEmailChange} from "../components/OwnerEmailChange";
 import {accountLogoutDestination,dedicatedAuthVariant} from "../lib/appVariant";
 import {useOwnerResource} from "../lib/useOwnerResource";
 import { RegionalPreferences } from "../components/RegionalPreferences";
@@ -792,6 +793,7 @@ function ParametresContent() {
             iconColor="text-blue-600"
             to="/utilisateurs/securite-utilisateur?section=password"
           />
+          <OwnerEmailChange onDone={()=>navigate("/connexion",{replace:true})}/>
           <SettingsItem
             icon={Smartphone}
             label="Authentification à 2 facteurs"

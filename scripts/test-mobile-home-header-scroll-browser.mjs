@@ -10,6 +10,7 @@ async function setup(browser,width,{reducedMotion="no-preference",classic=false,
  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024});
  await ctx.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  await p.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
  await p.route("**/api/trpc/**",async route=>{
   const u=new URL(route.request().url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");

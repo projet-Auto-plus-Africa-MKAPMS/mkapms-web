@@ -137,9 +137,10 @@ async function detectCountryCode(): Promise<string | null> {
 
 interface Props {
   onClose?: () => void;
+  suspendAutomatic?: boolean;
 }
 
-export default function CountrySelectModal({ onClose }: Props) {
+export default function CountrySelectModal({ onClose,suspendAutomatic=false }: Props) {
   const { isSite } = useDomain();
   const { setCountry, selectedCountry } = useCurrency();
   const [visible, setVisible] = useState(false);
@@ -230,7 +231,7 @@ export default function CountrySelectModal({ onClose }: Props) {
       {saveError&&<p role="alert" className="text-sm text-red-700">{language==="en"?"Preferences could not be saved.":"Préférences non enregistrées."}</p>}
     </div>
   </dialog>;
-  if (!isSite || !visible) return null;
+  if (!isSite || !visible || suspendAutomatic) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">

@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCurrency } from "../lib/currency";
@@ -509,7 +510,7 @@ export default function Depannage() {
         <h2 className="text-lg font-bold text-[#111]">Dépanneurs partenaires</h2>
         <label className="block mt-2 text-sm font-bold">Pays de recherche<select className="mt-1 w-full rounded-lg border p-3" value={countryValid?requestCountry:""} onChange={e=>setSelectedCountry(e.target.value)}><option value="">Choisir un pays</option>{countries.data?.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
         <p className="mt-1 text-xs text-slate-500">Professionnels référencés selon le pays sélectionné. Leur disponibilité et la zone exacte restent à confirmer.</p>
-        <details className="mt-3 rounded-xl border bg-white p-3"><summary className="font-bold cursor-pointer">Je suis professionnel du dépannage</summary>{user?<form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();register.mutate({...pro,countryCode:requestCountry});}}>
+        <details className="mt-3 rounded-xl border bg-white p-3"><summary className="font-bold cursor-pointer">Je suis professionnel du dépannage</summary><PublicPartnerInvitation profile="depannage" compact/>{user?<form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();register.mutate({...pro,countryCode:requestCountry});}}>
           <p className="text-xs text-slate-600">Candidature soumise à vérification. Les justificatifs restent privés.</p>
           {([{key:"nom",label:"Nom de l’entreprise",max:160},{key:"kbis",label:"Identifiant d’enregistrement professionnel",max:64},{key:"assurance",label:"Référence d’assurance professionnelle",max:96},{key:"zone",label:"Zone couverte",max:400}] as const).map(f=><label key={f.key} className="block text-xs font-bold">{f.label}<input required maxLength={f.max} className="block mt-1 w-full rounded-lg border p-2" value={pro[f.key]} onChange={e=>setPro(old=>({...old,[f.key]:e.target.value}))}/></label>)}
           <button type="submit" className="w-full rounded-lg bg-[#12273b] p-3 font-bold text-white disabled:opacity-50" disabled={!countryValid||register.isPending||register.isSuccess}>Enregistrer ma candidature</button>{proMessage&&<p role="status" className="text-sm">{proMessage}</p>}</form>:<p className="mt-2 text-sm">Connectez-vous pour présenter votre entreprise.</p>}</details>

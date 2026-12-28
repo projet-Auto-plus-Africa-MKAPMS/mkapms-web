@@ -8,6 +8,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const calls=[];
 async function setup(context){
  const page=await context.newPage();
+ await page.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
  await page.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
  await page.route("**/api/trpc/**",async route=>{
   const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");

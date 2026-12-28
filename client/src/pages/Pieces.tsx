@@ -1,3 +1,4 @@
+import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import PartsGuide from "./PartsGuide";
@@ -723,6 +724,8 @@ function PiecesMain() {
           resetFinder(n=>n+1); setShowFilters(false); revealResults();
         }}
       /> : tab !== "boutiques" && <PiecesTrustSection />}
+
+      {tab==="catalogue"&&!showCart&&<PublicPartnerInvitation profile="pieces-automobiles"/>}
 
       <footer className="mt-6 rounded-xl bg-slate-950 px-5 py-7 text-slate-300 sm:px-8">
         <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-4">

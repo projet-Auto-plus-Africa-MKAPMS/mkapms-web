@@ -103,6 +103,7 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   supprimer("identity_login_attempts", ({ email }) => sql`lower(email) = lower(${email})`),
   // Liens liés à l’utilisateur canonique, même si une identité a depuis été déplacée.
   supprimer("identity_password_resets", de("legacy_user_id")),
+  supprimer("identity_email_changes", de("legacy_user_id")),
   supprimer(
     "perm_delegations",
     (cible) => sql`${dans("from_identity_id", "identity_identities", IDENTITE)(cible)} OR ${dans("to_identity_id", "identity_identities", IDENTITE)(cible)}`,

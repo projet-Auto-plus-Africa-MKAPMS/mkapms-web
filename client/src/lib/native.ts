@@ -26,6 +26,8 @@ export const estApplicationMkapms = (): boolean =>
 async function brancherRetourMateriel(): Promise<void> {
   const { App } = await import("@capacitor/app");
   App.addListener("backButton", ({ canGoBack }) => {
+    const welcome=document.querySelector<HTMLDialogElement>('dialog[data-testid="public-welcome-portal"][open]');
+    if(welcome){welcome.dispatchEvent(new Event("cancel",{cancelable:true}));return;}
     if (canGoBack || window.history.length > 1) {
       window.history.back();
     } else {

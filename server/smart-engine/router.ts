@@ -35,7 +35,7 @@ import { validateAnnonceUnivers, getMisplacedAnnonces } from "./services/annonce
 import { validateBadges, getBadgeAlerts } from "./services/badge-validator.js";
 import { reportHealthCheck, getHealthStatus, getBrokenElements, registerCriticalElements } from "./services/health-monitor.js";
 import { trackPageVisit, trackUserAction, getPageStats, getUserBehaviorProfile, getActiveUsers, getPlatformPulse, getDailyVisits, getSourceBreakdown } from "./services/behavior-tracking.js";
-import { teach, getConversation, getTeachingStats } from "./services/teaching.js";
+import { teach, getConversation, getTeachingStats, listTeachingLessons } from "./services/teaching.js";
 import { seedKnowledge, addKnowledge, listKnowledge, markApplied, getKnowledgeStats, KNOWLEDGE_CATEGORIES } from "./services/knowledge.js";
 import { getEnginesOverview } from "./services/connectors.js";
 import { observe, listKB, kbStats, validateKB, KB_DOMAINS } from "./services/knowledge-base.js";
@@ -493,7 +493,7 @@ export const smartEngineRouter = router({
 
   // ── 15. Apprentissage privé PDG (chat PDG ↔ Système Intelligent) ────
   teach: pdgProcedure
-    .input(z.object({ message: z.string().min(1).max(4000), topic: z.string().max(128).optional() }))
+    .input(z.object({ message: z.string().trim().min(1).max(4000), topic: z.string().max(128).optional() }))
     .mutation(async ({ ctx, input }) => {
       // Renfort P9 — anti-spam : 30 messages / minute maximum par PDG.
       assertRate(`teach:${ctx.user.uid}`, { max: 30, windowMs: 60_000 });
@@ -502,7 +502,7 @@ export const smartEngineRouter = router({
     }),
 
   teachingConversation: pdgProcedure
-    .input(z.object({ limit: z.number().default(100) }).optional())
+    .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
     .query(async ({ input }) => {
       return getConversation(input?.limit ?? 100);
     }),
@@ -510,6 +510,14 @@ export const smartEngineRouter = router({
   teachingStats: pdgProcedure.query(async () => {
     return getTeachingStats();
   }),
+
+  teachingLessons: pdgProcedure
+    .input(z.object({
+      limit: z.number().int().min(1).max(100).default(25),
+      beforeId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
+      query: z.string().trim().max(200).optional(),
+    }).optional())
+    .query(({ input }) => listTeachingLessons(input?.limit ?? 25, input?.beforeId, input?.query)),
 
   // ── 16. Connaissances externes (veille / benchmark) ────────────────
   knowledgeList: directionProcedure

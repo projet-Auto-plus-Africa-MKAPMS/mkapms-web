@@ -13,6 +13,7 @@ for(const [engine,browserType,executablePath] of engines){
       const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce",locale:"fr-FR",userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"});
       await ctx.addInitScript(()=>{Object.defineProperty(navigator,"standalone",{value:true,configurable:true});localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
       const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.addInitScript(()=>localStorage.setItem("mkapms_public_welcome_seen_v1","1"));
       if(engine==="chromium"){
         const cdp=await ctx.newCDPSession(p);
         await cdp.send("Emulation.setEmulatedMedia",{features:[{name:"display-mode",value:"standalone"}]}).catch(()=>{});

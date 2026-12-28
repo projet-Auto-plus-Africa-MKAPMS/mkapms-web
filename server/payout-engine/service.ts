@@ -442,22 +442,35 @@ export async function controlCenterFeed(): Promise<ControlCenterFeed> {
 
 export async function dashboard(): Promise<EngineDashboard> {
   const feed = await controlCenterFeed();
-  const [byTarget] = await db
+  // Les montants ne sont comparables que dans leur devise déclarée.
+  const currency = sql<string>`upper(trim(${payoutSchedules.currency}))`;
+  const byCurrency = await db
     .select({
+      currency,
+      n: sql<number>`count(*)::int`,
       totalNet: sql<string>`coalesce(sum(${payoutSchedules.netAmount}), 0)`,
       totalCommission: sql<string>`coalesce(sum(${payoutSchedules.commissionAmount}), 0)`,
     })
-    .from(payoutSchedules);
+    .from(payoutSchedules)
+    .groupBy(currency)
+    .orderBy(currency);
   const policies = await db.select({ count: sql<number>`count(*)::int` }).from(payoutPolicies);
   const parStatut = await db
     .select({ status: payoutSchedules.status, n: sql<number>`count(*)::int` })
     .from(payoutSchedules)
     .groupBy(payoutSchedules.status);
   const businessMetrics: Record<string, number | string | null> = {
-    montant_net_total: byTarget?.totalNet ?? "0",
-    montant_commission_total: byTarget?.totalCommission ?? "0",
     politiques_configurees: policies[0]?.count ?? 0,
   };
+  const currencies = new Set(Intl.supportedValuesOf("currency"));
+  let unknownCurrencyCount = 0;
+  for (const row of byCurrency) {
+    if (!currencies.has(row.currency)) { unknownCurrencyCount += Number(row.n); continue; }
+    // Totaux des échéanciers, pas des transferts bancaires confirmés.
+    businessMetrics[`montant_net_echeanciers_${row.currency.toLowerCase()}`] = row.totalNet;
+    businessMetrics[`montant_commission_echeanciers_${row.currency.toLowerCase()}`] = row.totalCommission;
+  }
+  businessMetrics.versements_devise_non_reconnue = unknownCurrencyCount;
   for (const r of parStatut) businessMetrics[`versements_${r.status}`] = Number(r.n);
   return { ...feed, businessMetrics, recentEvents: [], recentErrors: [] };
 }
