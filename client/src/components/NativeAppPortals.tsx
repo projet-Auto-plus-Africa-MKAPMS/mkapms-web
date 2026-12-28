@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bell, Settings, BriefcaseBusiness, Handshake, Truck, Banknote, ClipboardCheck, FileText, Home, LayoutDashboard, LifeBuoy, Menu, Search, ShieldCheck, Sparkles, Target, UserRound, Wallet, X } from "lucide-react";
+import { Settings, BriefcaseBusiness, Handshake, Truck, Banknote, ClipboardCheck, FileText, Home, LayoutDashboard, LifeBuoy, Menu, Search, ShieldCheck, Sparkles, Target, UserRound, Wallet, X } from "lucide-react";
 import { getToken, useAuth } from "../lib/auth";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import RegionalLocaleButton from "./RegionalLocaleButton";
+import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import "./NativeAppPortals.css";
 
 const HOME="/investisseurs/espace-investisseurs";
-const UNIVERS=HOME+"#univers-investisseurs";
+const UNIVERS=HOME+"?vue=univers";
 const APPLY="/investissement/devenir-investisseur";
 const ACCOUNT="/investissement?onglet=dashboard";
-const HELP="/aide#contact";
+const HELP="/aide";
 
 // Shared owner/security/support views are reached from dedicated account
 // menus. Their real contents remain shared, but never their marketplace chrome.
@@ -49,11 +50,12 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Vérification du profil",to:"/investissement?onglet=kyc",icon:ShieldCheck},
   {label:"Assistant investisseur",to:"/investissement?onglet=assistant",icon:Sparkles},
  ];
- const active=(item:string)=>item===HOME?loc.pathname===HOME&&loc.hash!=="#univers-investisseurs":item===UNIVERS?loc.pathname===HOME&&loc.hash==="#univers-investisseurs":item===HELP?loc.pathname==="/aide":item===APPLY?loc.pathname===APPLY:loc.pathname==="/investissement";
+ const vueUnivers=new URLSearchParams(loc.search).get("vue")==="univers";
+ const active=(item:string)=>item===HOME?loc.pathname===HOME&&!vueUnivers:item===UNIVERS?loc.pathname===HOME&&vueUnivers:item===HELP?loc.pathname==="/aide":item===APPLY?loc.pathname===APPLY:loc.pathname==="/investissement";
  const go=(to:string)=>{
   setOpen(false);
   if(to===HOME&&loc.pathname===HOME)window.scrollTo(0,0);
-  if(to===UNIVERS&&loc.pathname===HOME)document.getElementById("univers-investisseurs")?.scrollIntoView();
+  if(to===UNIVERS&&loc.pathname===HOME)window.scrollTo(0,0);
  };
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
@@ -61,7 +63,7 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
  return <div data-testid="native-investor-portal" className="mka-native-portal mka-native-investor">
   <header className="mka-native-portal-header">
    <div className="mka-native-portal-bar"><PortalBrand to={HOME} title="INVESTISSEUR" prefix="investor-header"/>
-    <div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/><button ref={toggle} type="button" className="mka-native-menu-toggle" aria-label="Ouvrir le menu investisseur" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={23}/></button></div>
+    <div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/><NativeNotificationsLink className="mka-native-menu-toggle"/><button ref={toggle} type="button" className="mka-native-menu-toggle" aria-label="Ouvrir le menu investisseur" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={23}/></button></div>
    </div>
   </header>
   <dialog ref={dialog} className="mka-native-investor-menu" aria-label="Menu investisseur" onCancel={close} onClose={()=>setOpen(false)} onClick={e=>{if(e.target===e.currentTarget)close();}}>
@@ -70,7 +72,7 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
     <nav aria-label="Découvrir les investissements">{links.slice(0,4).map(({label,to,icon:Icon})=><Link key={to} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}<Link to="/investisseurs/objectif-global" onClick={()=>go("/investisseurs/objectif-global")}><Target size={20}/>Notre vision</Link><Link to="/confidentialite" onClick={()=>go("/confidentialite")}><ShieldCheck size={20}/>Confidentialité</Link><Link to="/aide#mentions" onClick={()=>go("/aide#mentions")}><FileText size={20}/>Mentions et conditions</Link></nav>
     <h2>Mon espace personnel</h2>
     {!signed&&<p>Connexion requise pour consulter les dossiers et services privés.</p>}
-    <nav aria-label="Services privés investisseur">{personal.map(({label,to,icon:Icon})=><Link key={to} to={privateLink(to)} onClick={()=>setOpen(false)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte investisseur"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/notifications" onClick={()=>setOpen(false)}><Bell size={20}/>Notifications du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav></>}
+    <nav aria-label="Services privés investisseur">{personal.map(({label,to,icon:Icon})=><Link key={to} to={privateLink(to)} onClick={()=>setOpen(false)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte investisseur"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav></>}
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>
@@ -85,7 +87,7 @@ export function NativeProPortal({children}:{children:ReactNode}){
  const signed=!!user&&!!token&&!isSessionLoading&&token===getToken();
  const loc=useLocation(),[open,setOpen]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null),toggle=useRef<HTMLButtonElement>(null);
- const home="/b2b",metiers="/b2b#metiers",account=signed?"/espace-pro":"/connexion?next=%2Fespace-pro";
+ const home="/b2b",metiers="/b2b?vue=metiers",account=signed?"/espace-pro":"/connexion?next=%2Fespace-pro";
  const links=[
   {label:"Accueil",to:home,icon:Home},
   {label:"Métiers",to:metiers,icon:Search},
@@ -103,19 +105,19 @@ export function NativeProPortal({children}:{children:ReactNode}){
   {label:"Mon espace professionnel",to:account,icon:LayoutDashboard},
   {label:"Confidentialité",to:"/confidentialite",icon:ShieldCheck},
  ];
- const active=(item:string)=>item===home?loc.pathname===home&&!new URLSearchParams(loc.search).has("metier")&&loc.hash!=="#metiers":item===metiers?loc.pathname===home&&loc.hash==="#metiers":item===HELP?loc.pathname==="/aide":item.includes("metier=partenaires")?loc.pathname===home&&new URLSearchParams(loc.search).get("metier")==="partenaires":loc.pathname==="/espace-pro"||loc.pathname==="/compte";
- const go=(to:string)=>{setOpen(false);if(to===home&&loc.pathname===home)window.scrollTo(0,0);if(to===metiers&&loc.pathname===home)document.getElementById("metiers")?.scrollIntoView();};
+ const active=(item:string)=>item===home?loc.pathname===home&&!new URLSearchParams(loc.search).has("metier")&&new URLSearchParams(loc.search).get("vue")!=="metiers":item===metiers?loc.pathname===home&&new URLSearchParams(loc.search).get("vue")==="metiers":item===HELP?loc.pathname==="/aide":item.includes("metier=partenaires")?loc.pathname===home&&new URLSearchParams(loc.search).get("metier")==="partenaires":loc.pathname==="/espace-pro"||loc.pathname==="/compte";
+ const go=(to:string)=>{setOpen(false);if(to===home&&loc.pathname===home)window.scrollTo(0,0);if(to===metiers&&loc.pathname===home)window.scrollTo(0,0);};
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
  const close=()=>{setOpen(false);dialog.current?.close();toggle.current?.focus({preventScroll:true});};
  return <div data-testid="native-pro-portal" className="mka-native-portal mka-native-investor mka-native-pro">
-  <header className="mka-native-portal-header"><div className="mka-native-portal-bar"><PortalBrand to={home} title="PROFESSIONNEL" prefix="pro-native-header"/><div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/><button ref={toggle} type="button" className="mka-native-menu-toggle" aria-label="Ouvrir le menu professionnel" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={23}/></button></div></div></header>
+  <header className="mka-native-portal-header"><div className="mka-native-portal-bar"><PortalBrand to={home} title="PROFESSIONNEL" prefix="pro-native-header"/><div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/><NativeNotificationsLink className="mka-native-menu-toggle"/><button ref={toggle} type="button" className="mka-native-menu-toggle" aria-label="Ouvrir le menu professionnel" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}><Menu size={23}/></button></div></div></header>
   <dialog ref={dialog} className="mka-native-investor-menu" aria-label="Menu professionnel" onCancel={close} onClose={()=>setOpen(false)} onClick={e=>{if(e.target===e.currentTarget)close();}}>
    <div className="mka-native-investor-menu-content">
     <div className="mka-native-investor-menu-heading"><span><strong>Menu professionnel</strong><small>Votre activité et les services B2B</small></span><button type="button" className="mka-native-menu-toggle" aria-label="Fermer le menu professionnel" onClick={close}><X size={23}/></button></div>
     <nav aria-label="Navigation professionnelle">{links.slice(0,4).map(({label,to,icon:Icon})=><Link key={to} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>
     <h2>Parcours et services</h2>
-    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/notifications" onClick={()=>setOpen(false)}><Bell size={20}/>Notifications du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav></>}
+    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav></>}
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>
@@ -128,7 +130,7 @@ export function NativeProPortal({children}:{children:ReactNode}){
 export function NativeServicePortal({children,variant}:{children:ReactNode;variant:"command"|"intelligence"}){
  const config=variant==="command"?{home:"/admin",title:"COMMAND",label:"Accueil COMMAND"}:{home:"/intelligence",title:"AL-HUDHUD·M",label:"Accueil IA"};
  return <div data-testid={"native-service-portal-"+variant} className="mka-native-portal">
-  <header className="mka-native-portal-header"><div className="mka-native-portal-bar"><PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/><div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/></div></div>
+  <header className="mka-native-portal-header"><div className="mka-native-portal-bar"><PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/><div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/><NativeNotificationsLink className="mka-native-menu-toggle"/></div></div>
    <nav className="mka-native-service-nav" aria-label={"Navigation "+config.title}><Link to={config.home}><Home size={17}/>{config.label}</Link></nav>
   </header><div className="mka-native-portal-content">{children}</div>
  </div>;

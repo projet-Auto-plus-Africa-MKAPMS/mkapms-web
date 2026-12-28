@@ -1,5 +1,6 @@
 import NativeAppLogout from "../components/NativeAppLogout";
 import NativeSessionStatus from "../components/NativeSessionStatus";
+import { MessageSquare } from "lucide-react";
 import { useState } from "react";
 import { useNavigate, useSearchParams, Link, Navigate } from "react-router-dom";
 import { trpc } from "../lib/trpc";
@@ -52,11 +53,13 @@ const ACTIVITY_PIECES: Record<Activity, { docType: DocType; label: string }[]> =
   boutique_stock: PROFILES.pieces.documents,
 };
 
+function NativeProMessages(){ return isDedicatedVariant("pro")?<Link to="/messagerie" className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-[#163d61]"><MessageSquare size={19}/>Messages</Link>:null; }
+
 function ChoixActivite({ onSelect }: { onSelect: (a: Activity) => void }) {
   return (
     <div className="mx-auto max-w-4xl px-6 py-16">
       <h1 className="mb-2 text-center text-3xl font-extrabold text-[#111]">Espace Professionnel</h1>
-      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/>
+      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/><NativeProMessages/>
       <p className="mb-10 text-center text-[#6B7280]">Choisissez votre activité pour accéder aux outils adaptés à votre métier.</p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {ACTIVITIES.map((a) => (
@@ -381,7 +384,7 @@ export default function EspacePro() {
         </button>
       </div>
 
-      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/>
+      <NativeAppLogout variant="pro" className="mb-3 text-slate-800"/><NativeProMessages/>
       {/* Tabs */}
       <div className="mb-6 flex gap-1 rounded-lg bg-[#F3F4F6] p-1">
         {(["dashboard", "documents"] as const).map((t) => (

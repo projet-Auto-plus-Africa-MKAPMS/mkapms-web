@@ -12227,8 +12227,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 66,
-        "mots": 350
+        "textes": 70,
+        "mots": 356
       },
       {
         "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
@@ -12292,8 +12292,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 176,
-    "mots": 1096,
+    "textes": 180,
+    "mots": 1102,
     "battement": "pont_os",
     "manques": [
       {
@@ -18645,11 +18645,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 7,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 44,
-        "mots": 208
+        "textes": 45,
+        "mots": 209
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18659,8 +18659,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 225
+        "textes": 49,
+        "mots": 217
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18914,8 +18914,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 227,
-    "mots": 1160,
+    "textes": 226,
+    "mots": 1153,
     "battement": "sonde",
     "manques": [
       {
