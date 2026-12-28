@@ -33,7 +33,7 @@ import {selectedInterfaceLanguage} from "../../../lib/interfaceLanguage";
  *    dans ce même fil de conversation.
  */
 import type { BrouillonMetier } from "../../../lib/iaMetiersDraft";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import "../workspace.css";
 import {
@@ -261,6 +261,13 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const suitLeFil = useRef(true);
   const [retourAuBas, setRetourAuBas] = useState(false);
   const zoneSaisie = useRef<HTMLTextAreaElement>(null);
+  function garderFocusPieceJointe(event: ReactPointerEvent<HTMLButtonElement>) {
+    // On the native personal composer, focusing the button can blur the
+    // textarea and move the short-viewport layout between press and release.
+    // Keep input focus during primary pointer activation; the ordinary click
+    // still opens the menu. Tab/Enter/Space remain unchanged.
+    if(nativeNonDirection&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
+  }
   const drawer = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
   const mounted = useRef(true);
@@ -1535,7 +1542,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </span>)}
             </div> : null}
             {!ecoute && !transcriptionEnCours && <div className={nativeNonDirection?"alhud-compact-plus":""}>
-              <button type="button" className="alhud-composer-action" onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
+              <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => setMenuPiecesOuvert((v) => !v)} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />
