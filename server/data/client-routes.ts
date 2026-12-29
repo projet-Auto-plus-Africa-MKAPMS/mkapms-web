@@ -297,6 +297,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/historique-consultations",
   "/ia",
   "/ia/abonnements",
+  "/ia/abonnements/automobile",
   "/ia/i-a-aide-devis",
   "/ia/i-a-analyse-marche",
   "/ia/i-a-assistant-client",

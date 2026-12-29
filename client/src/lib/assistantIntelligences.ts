@@ -66,7 +66,7 @@ const PAGES_PUBLIQUES = new Set([
   "/pieces", "/pieces/retours-pieces", "/livraison", "/livraison-vehicule", "/depannage", "/vtc-taxi", "/import-africa", "/historique", "/carte",
   "/abonnements", "/aide", "/confidentialite", "/confiance", "/mission", "/missions-professionnelles", "/comptables", "/finance", "/demarches", "/marketing",
   "/vendre", "/vehicule-sur-commande", "/comparateur", "/voiture-occasion", "/moto-occasion", "/location-voiture", "/encheres",
-  "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global", "/ia/abonnements",
+  "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global", "/ia/abonnements/automobile",
   "/partenaires", "/garage", "/garage/depannage-garage", "/garage/boutique-pieces", "/depot-vente", "/louer/livraison",
   "/finance/objectif-finance", "/finance/garantie-securite", "/finance/l-o-a-finance",
   "/marketing/publicites-pro", "/marketing/espaces-publicitaires", "/marketing/programme-fidelite", "/marketing/programme-parrainage", "/marketing/codes-promotionnels",

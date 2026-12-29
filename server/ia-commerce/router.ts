@@ -21,6 +21,7 @@ import {
 } from "./service.js";
 import {publicIaProduct} from "./public-catalog.js";
 import type { IaPlanMeta } from "./catalog.js";
+import {iaOfferInCatalog,iaCatalogPath,isAutomotiveIaOffer} from "@shared/ia-catalog-scope.js";
 
 const upsertInput = z.object({
   code: z.string().min(1).max(64),
@@ -40,7 +41,10 @@ const upsertInput = z.object({
 
 export const iaCommerceRouter = router({
   // ── Pages commerciales publiques (offre découverte, abonnements, crédits) ──
-  catalog: publicProcedure.query(async () => (await listIaCatalog(true)).map(publicIaProduct)),
+  catalog: publicProcedure.input(z.object({scope:z.enum(["generaliste","automobile"])}).optional()).query(async ({input}) => {
+    const offers=(await listIaCatalog(true)).map(publicIaProduct);
+    return input?offers.filter(p=>iaOfferInCatalog(p,input.scope)):offers;
+  }),
 
   // ── Espace de pilotage PDG — modifie les prix sans toucher au code ──
   adminCatalog: pdgProcedure.query(() => listIaCatalog(false)),
@@ -135,13 +139,14 @@ export const iaCommerceRouter = router({
         if(current) throw new TRPCError({code:"CONFLICT",message:"Cette formule est déjà active pour votre période en cours."});
       }
       requireSignedCheckout();
+      const returnPath=iaCatalogPath(isAutomotiveIaOffer({code:produit.code,meta})?"automobile":"generaliste");
       return createPaymentCheckout({
         userId: ctx.user.uid,
         kind,
         productCode: produit.code,
         metadata: { plan_code: produit.code, credits_inclus: meta?.creditsInclus ?? 0, ia_tier: meta?.tier ?? "" },
-        successPath: "/ia/abonnements?success=1",
-        cancelPath: "/ia/abonnements?canceled=1",
+        successPath: returnPath+"?success=1",
+        cancelPath: returnPath+"?canceled=1",
       });
     }),
 });

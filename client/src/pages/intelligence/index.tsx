@@ -309,7 +309,7 @@ function IntelligenceWorkspace() {
   ];
 
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
-    <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<img src="/brand/logo-closed.png" alt="" className="alhud-compact-brand-logo"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
+    <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<Sparkles aria-hidden="true" className="alhud-independent-mark"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
     <button type="button" className="alhud-menu-account" onClick={()=>{choose(estDirection?"parametres":"compte-ia");}}>
       <UserRound/><span><strong>{user.name || "Mon compte"}</strong><small>{LABEL_NIVEAU[niveau]}</small></span><ChevronRight/>
     </button>

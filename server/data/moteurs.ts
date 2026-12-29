@@ -2074,6 +2074,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/admin/ia-couts",
       "/ia",
       "/ia/abonnements",
+      "/ia/abonnements/automobile",
       "/ia/i-a-aide-devis",
       "/ia/i-a-analyse-marche",
       "/ia/i-a-assistant-client",
@@ -2106,13 +2107,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/OffresIA.tsx",
         "routes": [
-          "/ia/abonnements"
+          "/ia/abonnements",
+          "/ia/abonnements/automobile"
         ],
-        "cliquables": 5,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 27,
-        "mots": 209
+        "textes": 36,
+        "mots": 320
       },
       {
         "fichier": "client/src/pages/ia/IAAideDevis.tsx",
@@ -2198,8 +2200,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 132,
-    "mots": 918,
+    "textes": 141,
+    "mots": 1029,
     "battement": "sonde",
     "manques": [
       {
@@ -7901,6 +7903,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/OffresIA.tsx",
+        "route": "/ia/abonnements/automobile",
+        "composants": [
+          "lib/currency.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/utilisateurs/PortefeuilleIA.tsx",
         "route": "/utilisateurs/portefeuille-ia",
         "composants": [
@@ -11144,11 +11153,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/utilisateurs/portefeuille-ia"
         ],
-        "cliquables": 3,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 72
+        "textes": 23,
+        "mots": 75
       },
       {
         "fichier": "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx",
@@ -11301,8 +11310,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 587,
-    "mots": 3723,
+    "textes": 588,
+    "mots": 3726,
     "battement": "pont_os",
     "manques": [
       {
@@ -11747,11 +11756,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/intelligences"
         ],
-        "cliquables": 8,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 30,
-        "mots": 205
+        "textes": 31,
+        "mots": 208
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -12063,8 +12072,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 111,
-    "mots": 561,
+    "textes": 112,
+    "mots": 564,
     "battement": "sonde",
     "manques": [
       {
@@ -16771,11 +16780,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/abonnements"
         ],
-        "cliquables": 11,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 214
+        "textes": 42,
+        "mots": 217
       },
       {
         "fichier": "client/src/pages/AbonnementsDefinitifs.tsx",
@@ -16968,6 +16977,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/OffresIA.tsx",
+        "route": "/ia/abonnements/automobile",
+        "composants": [
+          "trpc.iaCommerce"
+        ]
+      },
+      {
         "fichier": "client/src/pages/utilisateurs/AbonnementsUtilisateur.tsx",
         "route": "/utilisateurs/abonnements-utilisateur",
         "composants": [
@@ -17082,8 +17098,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 330,
-    "mots": 1537,
+    "textes": 331,
+    "mots": 1540,
     "battement": "sonde",
     "manques": [
       {
@@ -24533,11 +24549,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vente/abonnements"
         ],
-        "cliquables": 11,
+        "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 41,
-        "mots": 214
+        "textes": 42,
+        "mots": 217
       },
       {
         "fichier": "client/src/pages/DossierClient.tsx",
@@ -25304,8 +25320,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1206,
-    "mots": 5397,
+    "textes": 1207,
+    "mots": 5400,
     "battement": "sonde",
     "manques": [
       {

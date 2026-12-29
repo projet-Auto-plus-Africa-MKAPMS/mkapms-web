@@ -1364,7 +1364,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         </div>
         </div>;
   const sidebarContent = <>
-        {nativeNonDirection&&<div className="alhud-compact-rail-brand"><img src="/brand/logo-closed.png" alt="" className="alhud-compact-brand-logo"/><strong>AL-HUDHUD·M</strong></div>}
+        {nativeNonDirection&&<div className="alhud-compact-rail-brand"><Sparkles aria-hidden="true" className="alhud-independent-mark"/><strong>AL-HUDHUD·M</strong></div>}
         {historique(false)}
         <div className="mt-2 border-t border-black/5 pt-2">{navigation}</div>
 </>;

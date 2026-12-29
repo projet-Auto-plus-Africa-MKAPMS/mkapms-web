@@ -58,8 +58,8 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     const panel=page.getByTestId("assistant-public-panel");
     // Guest: locked paid domain exposes the real catalog link and cannot send.
     await page.getByRole("button",{name:"Explorer Travail & activité professionnelle",exact:true}).click();
-    await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA professionnelles"}).waitFor();
-    assert.equal(await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA professionnelles"}).getAttribute("href"),"/ia/abonnements?audience=professionnel");
+    await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA généralistes — Professionnels"}).waitFor();
+    assert.equal(await page.getByTestId("public-pro-access").getByRole("link",{name:"Offres IA généralistes — Professionnels"}).getAttribute("href"),"/ia/abonnements?audience=professionnel");
     assert.equal(await page.locator("#question-assistant-portail").count(),0);
     await page.getByRole("button",{name:"Explorer Automobile & plateforme",exact:true}).click();
     await page.getByRole("button",{name:"Ouvrir la discussion",exact:true}).click();

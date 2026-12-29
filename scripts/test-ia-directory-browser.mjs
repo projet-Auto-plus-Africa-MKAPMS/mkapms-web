@@ -6,6 +6,7 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const origin="https://www.mkapms.pro";
 const paths=[
  ["/ia/abonnements",/AL-HOUDOUD·M|AL-HUDHUD·M/],
+ ["/ia/abonnements/automobile","IA automobile — Abonnements"],
  ["/ia/i-a-aide-devis","Préparation de devis"],
  ["/ia/i-a-analyse-marche","Observation du marché"],
  ["/ia/i-a-assistant-client","Assistant relation client"],
@@ -35,7 +36,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
   const dir=page.getByTestId("ia-directory-home");
   await page.goto(origin+"/ia",{waitUntil:"domcontentloaded"});await dir.waitFor({timeout:30000});
   await dir.getByRole("heading",{name:"Intelligence métier",exact:true}).waitFor();await page.waitForFunction(()=>document.title==="AL-HUDHUD·M — Outils et services IA MKA.P-MS");
-  const cards=dir.getByTestId("ia-directory-card");assert.equal(await cards.count(),6);
+  const cards=dir.getByTestId("ia-directory-card");assert.equal(await cards.count(),7);
   assert.deepEqual(await cards.evaluateAll(elements=>elements.map(e=>e.getAttribute("href")).sort()),paths.map(item=>item[0]).sort());
   assert.equal(await dir.getByRole("link",{name:/Ouvrir AL-HUDHUD·M/}).getAttribute("href"),"/intelligence");
   assert.equal(await dir.getByRole("link",{name:"Portail professionnel",exact:true}).getAttribute("href"),"/");
@@ -58,6 +59,6 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
   await page.goto(origin+"/formations",{waitUntil:"domcontentloaded"});await page.getByRole("heading",{name:"Formations",exact:true}).waitFor();assert.equal(await dir.count(),0);
   assert(!calls.some(c=>c.p==="intelligences.assistant"||c.p.startsWith("payments.")&&c.method==="POST"));
   assert.deepEqual(errors,[]);
-  await page.close();console.log(name,"PASS 6 real IA routes, no private reads/model call, PRO home unchanged, responsive");
+  await page.close();console.log(name,"PASS 7 real IA routes, no private reads/model call, PRO home unchanged, responsive");
  }finally{await browser.close();}
 }

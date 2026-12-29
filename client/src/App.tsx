@@ -1352,6 +1352,7 @@ export default function App() {
             <Route path="/intelligences" element={<U name="AL-HUDHUD·M — assistant"><AssistantIntelligences /></U>} />
             <Route path="/intelligence" element={<U name="AL-HUDHUD·M"><MKAPMSIntelligence /></U>} />
             <Route path="/ia/abonnements" element={<U name="AL-HOUDOUD·M — Abonnements"><OffresIA /></U>} />
+            <Route path="/ia/abonnements/automobile" element={<U name="IA automobile — Abonnements"><OffresIA scope="automobile" /></U>} />
             <Route path="/investissement" element={<U name="Investissement"><EspaceInvestissement /></U>} />
             <Route path="/investissement/devenir-investisseur" element={<U name="Investissement"><DevenirInvestisseur /></U>} />
             <Route path="/avis/:univers" element={<U name="Avis & notes"><AvisUnivers /></U>} />
