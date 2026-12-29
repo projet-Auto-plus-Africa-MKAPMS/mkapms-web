@@ -10,7 +10,7 @@
 import { AlertTriangle } from "lucide-react";
 import { trpc } from "../lib/trpc";
 
-export function EtatServiceIntelligence({ compact = false }: { compact?: boolean }) {
+export function EtatServiceIntelligence({ compact = false,nomAffiche }: { compact?: boolean;nomAffiche?:string }) {
   const etat = trpc.intelligences.configStatus.useQuery(undefined, {
     refetchInterval: 60000,
     retry: 1,
@@ -20,8 +20,8 @@ export function EtatServiceIntelligence({ compact = false }: { compact?: boolean
 
   const message =
     data.etat === "unavailable"
-      ? `${data.nom} est temporairement indisponible. Réessayez plus tard.`
-      : `${data.nom} fonctionne, mais sans redondance en ce moment : une coupure ponctuelle est possible.`;
+      ? `${nomAffiche??data.nom} est temporairement indisponible. Réessayez plus tard.`
+      : `${nomAffiche??data.nom} fonctionne, mais sans redondance en ce moment : une coupure ponctuelle est possible.`;
 
   return (
     <div

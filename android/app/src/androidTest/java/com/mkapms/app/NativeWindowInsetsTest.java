@@ -3,6 +3,8 @@ package com.mkapms.app;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.ConnectivityManager;
 import android.os.Build;
 import android.os.SystemClock;
@@ -12,6 +14,8 @@ import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 import androidx.core.graphics.Insets;
+import androidx.core.content.ContextCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -49,7 +53,7 @@ public class NativeWindowInsetsTest {
     private static final class Geometry {
         Rect window, web;
         Insets bars, ime;
-        boolean keyboard, statusVisible, navigationVisible, contrast;
+        boolean keyboard, statusVisible, navigationVisible, contrast, background;
         boolean ready() { return window != null && web != null && bars != null && ime != null && web.width() > 0 && web.height() > 0; }
         boolean matches() {
             if (!ready()) return false;
@@ -76,7 +80,14 @@ public class NativeWindowInsetsTest {
             g.statusVisible = i.isVisible(WindowInsetsCompat.Type.statusBars());
             g.navigationVisible = i.isVisible(WindowInsetsCompat.Type.navigationBars());
             var controller = WindowCompat.getInsetsController(activity.getWindow(), decor);
-            g.contrast = !controller.isAppearanceLightStatusBars() && !controller.isAppearanceLightNavigationBars();
+            boolean ia = "com.mkapms.intelligence".equals(activity.getPackageName());
+            g.contrast = controller.isAppearanceLightStatusBars() == ia && controller.isAppearanceLightNavigationBars() == ia;
+            if (web.getParent() instanceof View) {
+                View frame = (View) web.getParent();
+                int expectedColor = ia ? Color.WHITE : ContextCompat.getColor(activity, R.color.mkapmsInk);
+                g.background = frame.getBackground() instanceof ColorDrawable &&
+                    ((ColorDrawable) frame.getBackground()).getColor() == expectedColor;
+            }
         });
         return g;
     }
@@ -86,7 +97,7 @@ public class NativeWindowInsetsTest {
         while (SystemClock.uptimeMillis() < end) {
             offlineOnly();
             g = measure(scenario);
-            if (g.matches() && g.keyboard == keyboard && g.statusVisible && g.contrast &&
+            if (g.matches() && g.keyboard == keyboard && g.statusVisible && g.contrast && g.background &&
                 (keyboard || g.navigationVisible) && g.bars.top > 0) {
                 android.util.Log.i("MkaInsetsQA", "INSETS_VERIFIED " + g);
                 return g;
@@ -155,6 +166,10 @@ public class NativeWindowInsetsTest {
             scenario.onActivity(activity -> activity.getWindow().getInsetsController().hide(WindowInsets.Type.ime()));
             Geometry restored=awaitGeometry(scenario,false);
             assertEquals("Aucun espace clavier résiduel",initial.web,restored.web);
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            Geometry resumed=awaitGeometry(scenario,false);
+            assertEquals("Insets identiques après reprise de l’application",initial.web,resumed.web);
             awaitTrue(scenario,zero);
             awaitTrue(scenario,"document.getElementById('qa-input').value==='mka_fixture'");
             offlineOnly();

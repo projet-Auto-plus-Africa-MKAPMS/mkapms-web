@@ -57,7 +57,8 @@ for(const [name,engine,width] of [["chromium-small",chromium,320],["chromium-mob
  await select("US","es");
  await page.getByRole("button",{name:"Fermer",exact:true}).first().click();
  await page.getByRole("button",{name:"Conversation",exact:true}).first().click();
- const privateInput=page.getByPlaceholder("Demander à AL-HUDHUD·M");
+ const privateInput=page.getByRole("textbox",{name:"Votre message",exact:true});
+ const pdgBar=page.locator(".alhud-pdg-compact");await pdgBar.waitFor();assert.equal(await pdgBar.getAttribute("data-expanded"),null);assert((await privateInput.boundingBox()).height<=46);const initialPdgControls=await pdgBar.getByRole("button").count();assert(initialPdgControls>=4);if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-pdg-compact.png"});await privateInput.focus();await pdgBar.locator('textarea').waitFor();await page.waitForFunction(()=>document.querySelector('.alhud-pdg-compact')?.dataset.expanded==='true');assert((await privateInput.boundingBox()).height>=64);assert.equal(await pdgBar.getByRole("button").count(),initialPdgControls);if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-pdg-focused.png"});
  await privateInput.fill("Buscar un vehículo");
  await page.getByRole("button",{name:"Envoyer le message",exact:true}).click();
  await page.locator("span:not(.alhud-sr-only)").filter({hasText:/^Fixture response$/}).first().waitFor();
