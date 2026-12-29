@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { AudioLines, Mic, MicOff, Send, Settings2, Square, X } from "lucide-react";
-import { VOICE_LANGUAGES, type VoiceLanguage } from "../lib/voicePreferences";
-import { nativeSpeechAvailable, nativeSpeechExpected, startNativeSpeech } from "../lib/nativeSpeech";
+import { type VoiceLanguage } from "../lib/voicePreferences";
+import { chooseLocalVoice, localeChoices, localVoiceOptions, readTurnVoicePreferences, writeTurnVoicePreferences, type TurnVoicePreferences } from "../lib/standaloneVoicePreferences";
+import { useInterfaceLanguage } from "../lib/interfaceLanguage";
+import { nativeSpeechAvailable, nativeSpeechExpected, startNativeSpeech, resetNativeSpeechConsent } from "../lib/nativeSpeech";
 import { speechRecognitionConstructor } from "../lib/speech";
 import { preferredRecognitionLocale } from "../lib/interfaceLanguage";
 import "./turnVoiceScreen.css";
@@ -11,32 +13,32 @@ type Reply = { ok: boolean; reponse: string; motifPublic?: string };
 type Phase = "ready" | "permission" | "listening" | "finishing" | "review" | "waiting" | "starting" | "speaking";
 type Session = { stop: () => void; cancel?: () => void };
 const stateText: Record<Phase, string> = {
-  ready: "Prêt pour votre prochain message", permission: "Confirmation et ouverture du microphone…",
-  listening: "Je vous écoute", finishing: "Finalisation de votre message…", review: "Relisez votre message",
-  waiting: "Préparation de la réponse…", starting: "Ouverture de la lecture…", speaking: "AL-HUDHUD·M vous répond",
+  ready: "", permission: "Ouverture du microphone…",
+  listening: "Je vous écoute…", finishing: "Finalisation…", review: "Relisez votre message",
+  waiting: "Préparation de la réponse…", starting: "Ouverture de la lecture…", speaking: "Je vous réponds…",
 };
 
 /** Conversation par tours : pas de session WebRTC, de clé ni de service vocal supplémentaire.
  * Le texte validé utilise exclusivement le moteur conversationnel du parent. */
-export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onVoiceSettings }: {
-  initialLanguage: VoiceLanguage; blocked: boolean; onTurn: (text: string) => Promise<Reply | undefined>;
+export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onClose, onVoiceSettings }: {
+  initialLanguage: VoiceLanguage; ownerId?:number|null; blocked: boolean; onTurn: (text: string) => Promise<Reply | undefined>;
   onClose: () => void; onVoiceSettings?: () => void;
 }) {
-  const [language, setLanguage] = useState(initialLanguage);
-  const [theme, setTheme] = useState<"normal"|"neige">("normal");
+  const [preferences,setPreferences]=useState(()=>readTurnVoicePreferences(initialLanguage,ownerId));
+  const {language,theme,voiceName,rate,pitch,volume,autoSend}=preferences;
+  const change=<K extends keyof TurnVoicePreferences>(key:K,value:TurnVoicePreferences[K])=>{if(settings){const next={...preferences,[key]:value};setPreferences(next);writeTurnVoicePreferences(next,ownerId);}};
+  const interfaceLanguage=useInterfaceLanguage();
+  const [languageSearch,setLanguageSearch]=useState("");
   const [phase, setPhase] = useState<Phase>("ready");
   const [muted, setMuted] = useState(false);
-  const [autoSend, setAutoSend] = useState(false);
   const [text, setText] = useState("");
   const [answer, setAnswer] = useState("");
   const [notice, setNotice] = useState("");
   const [settings, setSettings] = useState(false);
   const [pulse, setPulse] = useState(0);
+  const [level,setLevel]=useState(0);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [voiceName, setVoiceName] = useState("");
-  const [rate, setRate] = useState(1);
-  const [pitch, setPitch] = useState(1);
-  const [volume, setVolume] = useState(1);
+
   const native = nativeSpeechAvailable();
   const nativeMissing = nativeSpeechExpected() && !native;
   const canListen = native || (!nativeMissing && !!speechRecognitionConstructor());
@@ -69,7 +71,7 @@ export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onV
     const measure=()=>{const el=dialog.current;if(!el)return;el.style.setProperty("--alhud-turn-height",`${viewport?.height??innerHeight}px`);el.style.setProperty("--alhud-turn-width",`${viewport?.width??innerWidth}px`);el.style.setProperty("--alhud-turn-left",`${viewport?.offsetLeft??0}px`);el.style.setProperty("--alhud-turn-top",`${viewport?.offsetTop??0}px`);};
     measure();window.addEventListener("resize",measure);viewport?.addEventListener("resize",measure);viewport?.addEventListener("scroll",measure);
     if(synth?.speaking||synth?.pending)synth.cancel();
-    const update = () => setVoices((synth?.getVoices() ?? []).filter(v => v.localService));
+    const update = () => setVoices(localVoiceOptions(synth?.getVoices() ?? []));
     update(); synth?.addEventListener("voiceschanged", update);
     const hide = () => { if (document.hidden) {
       sequence.current++; stopTimer(); stopRecognition(); stopPlayback(); locked.current=false;
@@ -86,7 +88,11 @@ export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onV
     };
   }, []);
   const locale = language === "auto" ? preferredRecognitionLocale() : language;
-  const selectedVoice = voices.find(v => v.name===voiceName) ?? voices.find(v=>v.lang.toLowerCase().startsWith(locale.split("-")[0].toLowerCase()));
+  const selectedVoice = chooseLocalVoice(voices,locale,voiceName);
+  const compatibleVoices=voices.filter(v=>v.lang.split("-")[0].toLowerCase()===locale.split("-")[0].toLowerCase());
+  const choices=localeChoices(voices,language,interfaceLanguage);
+  const normalize=(s:string)=>s.normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase();
+  const visibleChoices=choices.filter(v=>v.id===language||normalize(v.label).includes(normalize(languageSearch.trim())));
   function playReply(reply: string, generation: number) {
     if (!synth || !selectedVoice || typeof SpeechSynthesisUtterance === "undefined") {
       setPhase("ready"); setNotice("Aucune voix locale compatible n’est disponible. La réponse écrite est conservée dans la conversation."); return;
@@ -110,9 +116,11 @@ export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onV
     setPhase("permission");
     let ended=false, finalReceived=false;
     const current=()=>mounted.current&&sequence.current===generation&&!ended;
-    const finish=(maySend=true)=>{if(!current())return;ended=true;stopTimer();recognition.current=null;setPhase(textRef.current.trim()?"review":"ready");if(maySend&&autoSend&&finalReceived&&textRef.current.trim().length>=2)void send();};
+    const finish=(maySend=true)=>{if(!current())return;ended=true;stopTimer();recognition.current=null;setLevel(0);setPhase(textRef.current.trim()?"review":"ready");if(maySend&&autoSend&&finalReceived&&textRef.current.trim().length>=2)void send();};
     const handlers={
-      onText:(value:string,final=true)=>{if(current()){finalReceived=final;textRef.current=value.slice(0,4000);setText(textRef.current);setPulse(n=>n+1);setPhase("listening");}},
+      onText:(value:string,final=true)=>{if(current()){finalReceived=final;textRef.current=value.slice(0,4000);setText(textRef.current);setPulse(n=>n+1);}},
+      onListening:()=>{if(current())setPhase("listening");},
+      onLevel:(v:number)=>{if(current())setLevel(v);},
       onError:(message:string)=>{if(current()){setNotice(message);const failed=recognition.current;finish(false);try{if(failed?.cancel)failed.cancel();else failed?.stop();}catch{/* already ended */}}},
       onEnd:()=>finish(),
     };
@@ -145,7 +153,7 @@ export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onV
     try{recognition.current.stop();if(recognition.current)deadline.current=window.setTimeout(()=>{if(recognition.current){cancelListening();setNotice("La reconnaissance ne s’est pas terminée. Vérifiez le texte disponible.");}},15000);}catch{cancelListening();}
   }
   function cancelListening() {
-    sequence.current++;stopTimer();stopRecognition();setPhase(textRef.current.trim()?"review":"ready");
+    sequence.current++;stopTimer();stopRecognition();setLevel(0);setPhase(textRef.current.trim()?"review":"ready");
   }
   async function send() {
     const q=textRef.current.trim();
@@ -172,22 +180,24 @@ export function TurnVoiceScreen({ initialLanguage, blocked, onTurn, onClose, onV
       <button type="button" aria-label="Réglages de conversation vocale" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings2/></button>
     </header>
     {settings&&<section className="alhud-turn-settings" aria-label="Réglages vocaux">
-      <label>Langue<select aria-label="Langue" value={language} disabled={listening||busy} onChange={e=>setLanguage(e.target.value as VoiceLanguage)}>{VOICE_LANGUAGES.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
-      <label>Apparence<select aria-label="Apparence" value={theme} onChange={e=>setTheme(e.target.value as "normal"|"neige")}><option value="normal">Normal</option><option value="neige">Neige</option></select></label>
-      <label>Voix locale<select aria-label="Voix locale" value={voiceName} disabled={!voices.length||busy||phase==="speaking"||phase==="starting"} onChange={e=>setVoiceName(e.target.value)}><option value="">Automatique</option>{voices.map(v=><option key={v.name+v.lang} value={v.name}>{v.name} ({v.lang})</option>)}</select></label>
-      {!!voices.length&&<>{([["Vitesse",rate,setRate,.5,1.5],["Hauteur",pitch,setPitch,.5,1.5],["Volume",volume,setVolume,0,1]] as const).map(([label,value,set,min,max])=><label key={label}>{label}<input type="range" aria-label={label} min={min} max={max} step=".1" value={value} onChange={e=>set(Number(e.target.value))}/></label>)}</>}
+      <label className="alhud-turn-search">Rechercher une langue ou région<input type="search" aria-label="Rechercher une langue vocale" value={languageSearch} onChange={e=>setLanguageSearch(e.target.value)} placeholder="Français, Wolof, English…"/></label>
+      <label>Langue<select aria-label="Langue" value={language} disabled={listening||busy} onChange={e=>{change("language",e.target.value);setLanguageSearch("");}}><option value="auto">Automatique</option>{visibleChoices.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
+      <label>Apparence<select aria-label="Apparence" value={theme} onChange={e=>change("theme",e.target.value as "normal"|"neige")}><option value="normal">Normal</option><option value="neige">Neige</option></select></label>
+      <label>Voix locale<select aria-label="Voix locale" value={compatibleVoices.some(v=>v.name===voiceName)?voiceName:""} disabled={!compatibleVoices.length||busy||phase==="speaking"||phase==="starting"} onChange={e=>change("voiceName",e.target.value)}><option value="">Automatique</option>{compatibleVoices.map(v=><option key={v.name+v.lang} value={v.name}>{v.name} ({v.lang})</option>)}</select></label>
+      {!!voices.length&&<>{([["Vitesse",rate,"rate",.5,1.5],["Hauteur",pitch,"pitch",.5,1.5],["Volume",volume,"volume",0,1]] as const).map(([label,value,key,min,max])=><label key={label}>{label}<input type="range" aria-label={label} min={min} max={max} step=".1" value={value} onChange={e=>change(key,Number(e.target.value))}/></label>)}</>}
       {!selectedVoice&&<p>Aucune voix locale compatible. La lecture audio n’est pas disponible ; les réponses restent écrites.</p>}
-      <p>Les mouvements réagissent aux événements vocaux disponibles, pas à une mesure sonore inexistante. La reconnaissance du navigateur peut dépendre de son service ; Android demande votre accord natif.</p>
+      <p>Conversation par tours : parlez, puis envoyez le texte. La réponse utilise uniquement une voix locale compatible de votre appareil. La liste de langues exprime votre préférence ; la reconnaissance et les voix disponibles dépendent du système.</p>
+      <label className="alhud-turn-auto"><input type="checkbox" checked={autoSend} disabled={listening||busy} onChange={e=>change("autoSend",e.target.checked)}/> Autoriser l’envoi automatique du texte final de mes paroles (désactivé par défaut)</label>
+      <p>Le choix est mémorisé pour cet espace. Désactivez-le à tout moment. Le micro ne démarre que sur votre action ; les autorisations du système restent sous votre contrôle. Les mouvements réagissent aux événements vocaux disponibles, pas à un niveau sonore inventé.</p>
+      {native&&<button type="button" disabled={listening||busy} onClick={async()=>{try{await resetNativeSpeechConsent();setNotice("Choix de dictée Android réinitialisé.");}catch{setNotice("La réinitialisation native n’est pas disponible dans cette version. Vous pouvez révoquer le micro dans les réglages Android.");}}}>Réinitialiser mes choix de dictée Android</button>}
       {onVoiceSettings&&<button type="button" onClick={()=>{close();onVoiceSettings();}}>Autres réglages du compte</button>}
     </section>}
     <main className="alhud-turn-stage">
-      <div className="alhud-turn-orb" aria-hidden="true"><span key={pulse} data-pulse={pulse>0}/><i/><b/></div>
+      <div className="alhud-turn-orb" style={{"--alhud-local-level":phase==="listening"?level:0} as CSSProperties} aria-hidden="true"><span key={pulse} data-pulse={pulse>0}/><i/><b/></div>
       <p className="alhud-turn-status" role="status">{stateText[phase]}</p>
-      <p className="alhud-turn-explainer">Parlez puis envoyez le texte, ou activez explicitement l’envoi à la fin de chaque parole. La réponse est lue par une voix locale disponible. Ce mode n’est pas une communication audio en temps réel.</p>
-      <label className="alhud-turn-auto"><input type="checkbox" checked={autoSend} disabled={listening||busy} onChange={e=>setAutoSend(e.target.checked)}/> Envoyer automatiquement mes paroles à la fin de chaque tour (désactivé par défaut)</label>
       {!canListen&&<p role="alert">{nativeMissing?"Le module microphone Android n’est pas disponible dans cette version. Ouvrez AL-HUDHUD·M dans le navigateur ou continuez à écrire.":"La reconnaissance vocale n’est pas disponible sur ce navigateur."}</p>}
       {notice&&<p role="alert" className="alhud-turn-notice">{notice}</p>}
-      {(listening||phase==="review"||text)&&<label className="alhud-turn-review">Message reconnu<textarea aria-label="Message vocal à vérifier" value={text} readOnly={listening||busy} onChange={e=>{textRef.current=e.target.value.slice(0,4000);setText(textRef.current);}} maxLength={4000}/></label>}
+      {(phase==="review"||text)&&<label className="alhud-turn-review">Message reconnu<textarea aria-label="Message vocal à vérifier" value={text} readOnly={listening||busy} onChange={e=>{textRef.current=e.target.value.slice(0,4000);setText(textRef.current);}} maxLength={4000}/></label>}
       {answer&&<details className="alhud-turn-answer"><summary>Dernière réponse écrite</summary><p>{answer}</p></details>}
     </main>
     <footer className="alhud-turn-controls">

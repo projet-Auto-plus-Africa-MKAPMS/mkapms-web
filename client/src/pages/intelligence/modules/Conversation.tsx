@@ -88,6 +88,8 @@ import { prefersRecordedDictation, speechRecognitionConstructor, startDictation 
 import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../../../lib/nativeSpeech";
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
+import StandaloneGreeting from "../../../components/StandaloneGreeting";
+import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
 
@@ -103,6 +105,7 @@ interface Bulle {
   motif: string;
   outils: string[];
   progressive?: boolean;
+  receivedAt?: string;
   etapes?: EtapeTravail[];
   /** Création privée rendue directement dans le fil Chat ou Travail. */
   imageSrc?: string;
@@ -473,6 +476,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           texte: r.reponse,
           ok: r.ok,
           progressive: r.ok,
+          receivedAt: new Date().toISOString(),
           reportReference: r.ok&&r.responseId?{sessionId:r.sessionId,responseId:r.responseId}:undefined,
           // Point 5/02A — jamais le motif interne (fournisseur, modèle, code HTTP) dans cette interface.
           motif: r.motifPublic || "Aucune réponse — le service n'a pas communiqué de motif.",
@@ -1370,7 +1374,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 </>;
   return (
     <div className="alhud-conversation-workspace flex h-full min-h-[420px] flex-col gap-3">
-      {!dicteeServeur&&active&&mode==="chat"&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={voicePreferences.language} blocked={busy||historyUnavailable} onTurn={async texte=>(await envoyer(texte,"voice"))||undefined} onClose={()=>setTurnVoiceOpen(false)} onVoiceSettings={()=>ouvrirModule("voix-personnelle")}/>}
+      {!dicteeServeur&&active&&mode==="chat"&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={voicePreferences.language} ownerId={user?.id} blocked={busy||historyUnavailable} onTurn={async texte=>(await envoyer(texte,"voice"))||undefined} onClose={()=>setTurnVoiceOpen(false)} onVoiceSettings={()=>ouvrirModule("voix-personnelle")}/>}
       {conversationVocale ? <section className="alhud-voice-screen" aria-label="Conversation vocale directe" role="dialog" aria-modal="true">
         <div className="alhud-voice-screen-top">
           <button type="button" onClick={arreterConversationVocale} aria-label="Fermer la conversation vocale"><X /></button>
@@ -1419,12 +1423,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         }}>
           {fil.length === 0 ? (
             <div className="alhud-empty-state flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
-              <Sparkles className="h-6 w-6" />
+              {!dicteeServeur&&mode==="chat"?<StandaloneGreeting/>:<><Sparkles className="h-6 w-6" />
               <h2>{mode === "travail" ? "À quel projet travaillons-nous ?" : "Comment puis-je vous aider ?"}</h2>
-              <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : (dicteeServeur?"Écris ta demande — même moteur que le Centre Intelligence direction.":"Écrivez votre demande, ajoutez vos documents ou vos photos.")}</p>
+              <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : "Écris ta demande — même moteur que le Centre Intelligence direction."}</p></>}
             </div>
           ) : (
-            fil.map((b) => (
+            fil.map((b,index) => (
               <div key={b.id} className="group alhud-message w-full" data-role={b.role}>
               <div
                 className={`relative ${
@@ -1461,7 +1465,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </div>
 
                 {/* Rangée d'actions séparée de la bulle — jamais collée à sa bordure, et jamais affichée sans réponse réelle (Signalé par le PDG, capture ChatGPT à l'appui). */}
-                {((b.role === "moteur" && b.ok) || b.role === "moi") && (
+                {((dicteeServeur&&b.role === "moteur" && b.ok) || b.role === "moi") && (
                 <div className="mt-1.5 flex justify-end gap-3">
                   {b.role === "moteur" && b.ok && (
                     <>
@@ -1513,7 +1517,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   )}
                 </div>
                 )}
-                {b.role==="moteur"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
+                {!dicteeServeur&&b.role==="moteur"&&b.ok&&productionImageBulleId.current!==b.id&&<StandaloneReplyActions text={b.texte} ownerId={user?.id} receivedAt={b.receivedAt} enabled={active&&!turnVoiceOpen&&credentialCurrent()}
+                  onBranch={!busy&&mode==="chat"&&!!sessionId?()=>{if(drafts.current.get("new")?.trim()||pieceDrafts.current.get("new")?.length){setNotice("Un brouillon de nouveau chat existe déjà. Terminez-le avant de préparer une branche.");return;}const context="Poursuivons à partir de cette réponse (extrait) :\n"+b.texte.slice(0,LONGUEUR_MAX_MESSAGE-80);nouvelleConversation();setQuestion(context);questionRef.current=context;drafts.current.set("new",context);setNotice("Branche préparée dans un nouveau brouillon. Le fil source reste dans votre historique ; aucun message envoyé.");}:undefined}
+                  onRetry={!busy&&mode==="chat"&&!b.outils.length&&!b.imageSrc&&index>0&&fil[index-1].role==="moi"?()=>{if(questionRef.current.trim()||pieces.length){setNotice("Votre brouillon est conservé. Terminez-le avant de reprendre une demande.");return;}reprendre(fil[index-1].texte);setNotice("Question reprise à relire. Aucun nouvel envoi automatique.");}:undefined}
+                  onReflection={!busy&&mode==="chat"?()=>setIntensiteMenuOuvert(true):undefined}
+                  />}
+                {dicteeServeur&&b.role==="moteur"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
               </div>
             ))
           )}

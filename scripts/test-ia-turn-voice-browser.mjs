@@ -15,7 +15,9 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await page.addInitScript(mode=>{
     localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
     if(mode==="account")localStorage.setItem("mkapms_token","fixture-credential");
-    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null};
+    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null,copies:[],shares:[]};
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{state.copies.push(text);}},configurable:true});
+    Object.defineProperty(navigator,"share",{value:async data=>{state.shares.push(data);},configurable:true});
     if(mode==="native-guest"){
       window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"}))},{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(){return Promise.resolve("fixture-listener");},nativePromise(plugin,method,options){
         if(plugin==="App")return Promise.resolve(method==="getInfo"?{id:"com.mkapms.intelligence",name:"AL-HUDHUD·M",version:"1.7.12",build:"10712"}:{});
@@ -76,8 +78,13 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   const voice=page.getByRole("dialog",{name:"Conversation vocale par tours"});
   await voice.waitFor();
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"opening blue never requests microphone");
-  assert.equal(await voice.getByRole("checkbox").isChecked(),false);
+  assert.equal(await voice.getByRole("checkbox").count(),0,"consent control belongs in settings only");
+  assert.equal(await voice.locator(".alhud-turn-explainer").count(),0);
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
+  assert.equal(await voice.getByRole("checkbox").isChecked(),false);
+  await voice.getByRole("searchbox",{name:"Rechercher une langue vocale"}).fill("GN");
+  assert(await voice.getByLabel("Langue",{exact:true}).locator("option").count()>2);
+  await voice.getByRole("searchbox",{name:"Rechercher une langue vocale"}).fill("");
   await voice.getByLabel("Apparence",{exact:true}).selectOption("neige");assert.equal(await voice.getAttribute("data-theme"),"neige");
   await voice.getByLabel("Voix locale",{exact:true}).selectOption("Voix locale fixture");
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
@@ -89,10 +96,10 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   const transcript=voice.getByRole("textbox",{name:"Message vocal à vérifier"});await transcript.waitFor();await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Message vocal à vérifier"]')?.value==="Message vocal final");assert.equal(await transcript.inputValue(),"Message vocal final");assert.equal(requests.length,0);
   await transcript.fill("Message vocal corrigé");await voice.getByRole("button",{name:"Envoyer",exact:true}).click();
   await page.waitForFunction(()=>window.__voice.utterances.length===1);assert.equal(requests.length,1);assert.equal(requests[0].question,"Message vocal corrigé");
-  assert.equal(await voice.getAttribute("data-phase"),"starting");await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText("AL-HUDHUD·M vous répond",{exact:true}).waitFor();
+  assert.equal(await voice.getAttribute("data-phase"),"starting");await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText("Je vous réponds…",{exact:true}).waitFor();
   const before=await page.evaluate(()=>window.__voice.cancelled);await voice.getByRole("button",{name:"Interrompre et parler"}).click();await page.waitForFunction(()=>window.__voice.active===1);assert(await page.evaluate(()=>window.__voice.cancelled)>before);
   await voice.getByRole("button",{name:"Couper le microphone"}).click();await page.waitForFunction(()=>window.__voice.active===0);assert(await say.isDisabled());await voice.getByRole("button",{name:"Réactiver le microphone"}).click();
-  await voice.getByRole("checkbox").check();await say.click();
+  await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await voice.getByRole("checkbox").check();await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await say.click();
   let release;held=new Promise(resolve=>{release=resolve;});
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Parole finale autorisée");else{const r=v.reco.at(-1);r.emit("Parole finale autorisée",true);r.stop();}});
   for(let i=0;i<100&&requests.length<2;i++)await page.waitForTimeout(100);
@@ -100,9 +107,9 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await voice.getByRole("button",{name:"Fermer la conversation vocale"}).click();release();held=null;
   await voice.waitFor({state:"detached"});await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.__voice.utterances.length),1,"closed pending reply must never play");
   assert.equal(await composer.inputValue(),"Brouillon ordinaire conservé");
-  await blue.click();await voice.waitFor();await voice.getByRole("checkbox").check();await say.click();await page.waitForFunction(()=>window.__voice.active===1);
+  await blue.click();await voice.waitFor();await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();assert.equal(await voice.getByRole("checkbox").isChecked(),true,"explicit consent persists for same owner/guest visit");assert.equal(await voice.getAttribute("data-theme"),"neige");await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await say.click();await page.waitForFunction(()=>window.__voice.active===1);
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Lecture puis arrière-plan");else{const r=v.reco.at(-1);r.emit("Lecture puis arrière-plan",true);r.stop();}});
-  await page.waitForFunction(()=>window.__voice.utterances.length===2);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());await voice.getByText("AL-HUDHUD·M vous répond",{exact:true}).waitFor();
+  await page.waitForFunction(()=>window.__voice.utterances.length===2);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());await voice.getByText("Je vous réponds…",{exact:true}).waitFor();
   const audioBefore=await page.evaluate(()=>window.__voice.cancelled);
   await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
   await voice.getByText(/quitte le premier plan/).waitFor();assert(await page.evaluate(()=>window.__voice.cancelled)>audioBefore,"local playback must be cancelled in background");
@@ -111,6 +118,15 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
   await page.waitForFunction(()=>window.__voice.active===0);await voice.getByText(/quitte le premier plan/).waitFor();
   await voice.getByRole("button",{name:"Fermer la conversation vocale"}).click();
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:false,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
+  const actions=page.getByRole("group",{name:"Actions de cette réponse"}).last();await actions.waitFor();
+  await actions.getByRole("button",{name:"Copier cette réponse"}).click();assert.equal(await page.evaluate(()=>window.__voice.copies.at(-1)),"Réponse vocale de contrôle");
+  await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).click();assert.equal(await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).getAttribute("aria-pressed"),"true");
+  await actions.getByRole("button",{name:"Mauvaise réponse (avis local)"}).click();assert.equal(await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).getAttribute("aria-pressed"),"false");
+  await actions.getByRole("button",{name:"Partager cette réponse"}).click();assert.deepEqual(await page.evaluate(()=>window.__voice.shares.at(-1)),{text:"Réponse vocale de contrôle"});
+  const count=await page.evaluate(()=>window.__voice.utterances.length);await actions.getByRole("button",{name:"Écouter cette réponse"}).click();await page.waitForFunction(count=>window.__voice.utterances.length===count+1,count);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());assert.equal(await actions.getByRole("button",{name:"Arrêter la lecture"}).getAttribute("aria-pressed"),"true");await actions.getByRole("button",{name:"Arrêter la lecture"}).click();
+  await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();assert(await page.getByRole("group",{name:"Plus d’actions",exact:true}).last().isVisible());await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
   if(isNative){const v=await page.evaluate(()=>({calls:window.__voice.nativeCalls,browser:window.__voice.reco.length}));assert.equal(v.browser,0,"native bridge must not start browser ASR");assert(v.calls.some(c=>c.method==="listen"&&c.options.allowRemote===false));assert(v.calls.some(c=>c.method==="cancel"));}
   assert.deepEqual(errors,[]);await context.close();console.log(name,mode,"PASS distinct dictation, explicit consent/manual review, actual ordinary scoped request, local synthesis events, barge, mute, denial, pending close, visibility");
  }

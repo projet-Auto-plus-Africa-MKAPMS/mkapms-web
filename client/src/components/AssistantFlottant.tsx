@@ -23,6 +23,8 @@ import { speechRecognitionConstructor, startDictation } from "../lib/speech";
 import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../lib/nativeSpeech";
 import { NativeVoiceOptions } from "./NativeVoiceOptions";
 import { TurnVoiceScreen } from "./TurnVoiceScreen";
+import StandaloneGreeting from "./StandaloneGreeting";
+import { StandaloneReplyActions } from "./StandaloneReplyActions";
 import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
 import type { VoiceLanguage } from "../lib/voicePreferences";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
@@ -39,6 +41,7 @@ interface Bulle {
   motif: string;
   photos?: number;
   progressive?: boolean;
+  receivedAt?: string;
   reportReference?: AIResponseReference;
 }
 interface Fil { sessionId: number | null; messages: Bulle[] }
@@ -213,6 +216,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const [langueDictee,setLangueDictee]=useState<VoiceLanguage>("auto");
   const texteAvantDictee=useRef("");
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [previousBranch,setPreviousBranch]=useState<{fil:Fil;question:string;photos:Photo[]}|null>(null);
   const photoLimitReached=photos.length>=MAX_PHOTOS;
   const [lecturePhotos, setLecturePhotos] = useState(false);
   const [erreurPhoto, setErreurPhoto] = useState("");
@@ -258,7 +262,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
           ...(f[cle]?.messages ?? []),
-          { role: "assistant", texte: r.reponse, ok: r.ok, progressive: standalone&&r.ok, motif: r.motifPublic || r.motif, reportReference: r.ok&&r.responseId&&(connecte||r.reportRef)?{sessionId:r.sessionId,responseId:r.responseId,...(r.reportRef?{reportRef:r.reportRef}:{}),...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{})}:undefined },
+          { role: "assistant", texte: r.reponse, ok: r.ok, progressive: standalone&&r.ok, receivedAt:new Date().toISOString(), motif: r.motifPublic || r.motif, reportReference: r.ok&&r.responseId&&(connecte||r.reportRef)?{sessionId:r.sessionId,responseId:r.responseId,...(r.reportRef?{reportRef:r.reportRef}:{}),...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{})}:undefined },
         ] },
       }));
     },
@@ -397,6 +401,19 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     setFils(f=>({...f,[code]:{...f[code]??FIL_VIDE,messages:(f[code]?.messages??[]).map(b=>({...b,progressive:false}))}}));
     setDomaine(nouveau);
     setErreurMicro("");
+  }
+  function branchFromResponse(text:string) {
+    if(!standalone||bloque)return;
+    if(previousBranch){setNote("Une branche est déjà conservée ; revenez au fil précédent avant de préparer une autre branche.");return;}
+    setPreviousBranch({fil,question,photos});
+    setFils(f=>({...f,[code]:FIL_VIDE}));setPhotos([]);
+    setQuestion("Poursuivons à partir de cette réponse (extrait) :\n"+text.slice(0,MAX_QUESTION-80));
+    setNote("Branche préparée dans un nouveau brouillon. Le fil source reste disponible dans le menu pendant cette visite.");
+  }
+  function swapBranch(){
+    if(!standalone||bloque||!previousBranch)return;
+    const source=previousBranch;setPreviousBranch({fil,question,photos});
+    setFils(f=>({...f,[code]:source.fil}));setQuestion(source.question);setPhotos(source.photos);setNote("Fil précédent restauré.");
   }
   function nouvelleConversation() {
     if (bloque) return;
@@ -541,7 +558,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3 rounded-xl bg-slate-100"><UserRound/><span><strong>Connexion</strong><small className="block">Espace personnel</small></span><ChevronRight className="ml-auto"/></Link>
           <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
           <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);}}><Paperclip/><span>Travail</span><ChevronRight/></button>
-          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>
+          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>{previousBranch&&<button type="button" onClick={()=>{swapBranch();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><MessageCircle/><span>Revenir au fil précédent</span><ChevronRight/></button>}
           <Link to="/connexion?tab=register&next=%2Fintelligence" className="flex items-center gap-3 p-3"><UserRound/><span>Créer un compte</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><FileText/><span>Projets et documents <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><MessageCircle/><span>Historique personnel <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
@@ -597,13 +614,17 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       <EtatServiceIntelligence compact/>
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
       {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><Link to="/connexion?tab=register&next=%2Fintelligence" className="ml-2 mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 font-semibold">Créer un compte</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
-      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<div className="alhud-general-brand"><Sparkles aria-hidden="true" className="alhud-independent-mark"/><span>AL-HUDHUD·M</span></div>:<Sparkles size={30} className="mx-auto text-[#ad862d]"/>}<h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{standalone ? "Posez librement une question, apprenez, rédigez, traduisez ou préparez du code. La discussion est disponible sans compte dans la limite du service." : connecte ? "Posez votre question automobile." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p>{!standalone&&<Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link>}</div>}
+      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<StandaloneGreeting/>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 && !standalone ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
-      {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${i}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
+      {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${standalone?fil.sessionId??"new":"embedded"}:${i}:${standalone?b.receivedAt??"":""}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
         <p className={`mb-1 flex items-center gap-1 text-xs font-bold ${b.role==="moi"?(pleinEcran?"text-sky-800":"text-blue-100"):"text-[#875d1b]"}`}>{b.role==="moi"?"Vous":<><Sparkles size={14}/> AL-HUDHUD·M</>}</p>
         {b.ok?<>{b.role==="assistant"&&b.progressive&&standalone?<ProgressiveReply text={b.texte} animate={true} onProgress={suivreReponse}/>:<p className="whitespace-pre-wrap break-words leading-relaxed">{b.texte}</p>}{!!b.photos&&<p className="mt-1 text-xs">{b.photos} photo{b.photos>1?"s":""} jointe{b.photos>1?"s":""}</p>}</>:<p className="flex items-start gap-2"><AlertTriangle size={17} className="mt-0.5 shrink-0"/><span className="min-w-0 break-words">{b.motif||ERREUR_SERVICE}</span></p>}
-        {b.role==="assistant"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
+        {standalone&&b.role==="assistant"&&b.ok&&<StandaloneReplyActions text={b.texte} receivedAt={b.receivedAt} enabled={!travailVisiteur&&!turnVoiceOpen}
+          onBranch={!bloque?()=>branchFromResponse(b.texte):undefined}
+          onRetry={!bloque&&i>0&&fil.messages[i-1].role==="moi"&&!fil.messages[i-1].photos?()=>{if(question.trim()||photos.length){setNote("Votre brouillon est conservé. Terminez-le avant de reprendre une demande.");return;}setQuestion(fil.messages[i-1].texte);setNote("Question reprise à relire ; aucun nouvel envoi automatique.");entree.current?.focus();}:undefined}
+          />}
+        {!standalone&&b.role==="assistant"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
       </article>)}
       {assistant.isPending&&(standalone?<WaitingReply action="Préparation de la réponse"/>:<p role="status" className="inline-flex items-center gap-2 rounded-xl border border-[#d6e0e8] bg-white p-3 text-xs font-medium"><Sparkles size={16}/> Préparation de la réponse…</p>)}
     </div>
