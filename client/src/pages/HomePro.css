@@ -19,3 +19,44 @@
 .bpHero.bpHeroCentered small::before,.bpHero.bpHeroCentered small::after{content:"";display:block;width:36px;flex:0 0 36px;border-top:3px solid var(--gold);margin:0}
 .bpHero.bpHeroCentered :is(h1,p){margin-inline:auto}
 .bp .bpHero.bpHeroCentered .bpGold{margin-inline:auto}
+
+/* Independent native PRO: a compact work launcher, never the web B2B hero. */
+.bpNativePro{background:#f3f5f7;min-height:0;}
+.bpNativeWorkspace{width:min(94%,1060px);margin:0 auto;padding:clamp(12px,3vw,26px) 0;color:#102334;}
+.bpNativeWelcome{display:grid;grid-template-columns:1fr;position:relative;isolation:isolate;overflow:hidden;border-radius:22px;border:1px solid #d6e0e8;background:#102e48;color:#fff;box-shadow:0 10px 24px #153d6115;padding:clamp(18px,4vw,36px);}
+.bpNativeWelcome::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,#0b253d 10%,#102e48f5 51%,#102e4888 100%);}
+.bpNativeWelcome img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;opacity:.72;}
+.bpNativeWelcome>div{max-width:530px;}
+.bpNativeWelcome small{color:#f4d184;}
+.bpNativeWelcome h1{font-size:clamp(1.65rem,5vw,2.7rem);line-height:1.13;margin:10px 0;letter-spacing:-.03em;}
+.bpNativeWelcome p{color:#eef5fc;max-width:43ch;font-size:clamp(.9rem,2.1vw,1.05rem);margin-bottom:13px;}
+.bpNativeWelcome .bpGold{margin-bottom:0;min-height:46px;padding:10px 14px;}
+.bpNativeQuick{display:grid;gap:10px;margin:12px 0;}
+.bpNativeAction{display:flex;align-items:center;gap:10px;min-height:76px;padding:12px;background:white;border:1px solid #dce5ed;border-radius:15px;box-shadow:0 3px 8px #18365108;}
+.bpNativeAction>span:nth-child(2){flex:1;font-size:.86rem;color:#526579;line-height:1.35;}
+.bpNativeIcon{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;background:#edf3f7;color:#235578;}
+.bpNativeAction>svg{color:#526579;flex:none;}
+.bpNativeHint{font-size:12px!important;color:#526579!important;max-width:70ch;margin:12px 4px!important;}
+.bpNativeSection h1,.bpNativePro #metiers h1{font-size:clamp(1.65rem,4vw,2.4rem);}
+.bpNativePro .bpNativeSection .bpOffer{margin:12px auto;}
+.bpNativePro #metiers,.bpNativePro .bpNativeSection{scroll-margin-top:68px;}
+.bpNativePro .bpWrap{padding-block:clamp(18px,3vw,30px);}
+.bpNativePro .bpHero .bpWrap{padding-block:clamp(24px,5vw,54px);}
+.bpNativePro .bpBack{padding-block:12px;}
+.bpNativePro #metiers .bpRow,.bpNativeSection .bpTool{padding:10px;border:1px solid #dce5ed;border-radius:13px;background:white;margin-bottom:8px;min-height:65px;}
+.bpNativePro #metiers .bpRow img{max-width:76px;}
+.bpNativePro #metiers .bpGrid,.bpNativeSection .bpGrid{gap:0 10px;}
+.bpNativeAction:focus-visible,.bpNativePro .bpTool:focus-visible{outline:2px solid #176a96;outline-offset:2px;}
+@media(min-width:650px){.bpNativeQuick{grid-template-columns:1fr 1fr}.bpNativeWelcome::before{background:linear-gradient(100deg,#0b253d 10%,#102e48f5 45%,#102e4860 100%)}}
+/* Native PRO footer complements, rather than replaces, its five fixed tabs. */
+.mka-native-pro{display:flex;flex-direction:column;}
+.mka-native-pro>.mka-native-portal-content{flex:1;min-width:0;}
+.mka-native-pro-footer{max-width:1180px;width:100%;margin:auto auto 0;border-top:1px solid #d6e0e8;background:#fff;color:#203b52;padding:12px max(14px,env(safe-area-inset-left,0px)) 14px;}
+.mka-native-pro-footer>div{display:flex;gap:6px 14px;align-items:baseline;flex-wrap:wrap;font-size:12px;}
+.mka-native-pro-footer>div strong{font-size:12px;letter-spacing:.04em;color:#173b5a;}
+.mka-native-pro-footer>div span{color:#526579;}
+.mka-native-pro-footer nav{display:flex;gap:2px 10px;flex-wrap:wrap;margin-top:3px;}
+.mka-native-pro-footer nav a{min-height:44px;display:inline-flex;align-items:center;font-size:12px;text-decoration:underline;text-underline-offset:2px;color:#294a69;}
+.mka-native-pro-footer nav a:focus-visible{outline:2px solid #176a96;outline-offset:1px;}
+.mka-native-pro .mka-native-investor-bottom{box-shadow:0 -4px 16px #132f4818;}
+.mka-native-pro .mka-native-investor-bottom a[aria-current=page]{background:#e8f0f7;color:#173b5a;border-top-color:#bd9438;}

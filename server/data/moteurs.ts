@@ -10957,11 +10957,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/utilisateurs/abonnements-utilisateur"
         ],
-        "cliquables": 4,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 9,
-        "mots": 31
+        "textes": 8,
+        "mots": 26
       },
       {
         "fichier": "client/src/pages/utilisateurs/CentreAlertesUtilisateur.tsx",
@@ -11310,8 +11310,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 588,
-    "mots": 3726,
+    "textes": 587,
+    "mots": 3721,
     "battement": "pont_os",
     "manques": [
       {
@@ -16784,8 +16784,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 217
+        "textes": 40,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/AbonnementsDefinitifs.tsx",
@@ -17099,8 +17099,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 331,
-    "mots": 1540,
+    "textes": 329,
+    "mots": 1534,
     "battement": "sonde",
     "manques": [
       {
@@ -18682,11 +18682,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 8,
+        "cliquables": 20,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 46,
-        "mots": 211
+        "textes": 87,
+        "mots": 336
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18696,8 +18696,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 49,
-        "mots": 217
+        "textes": 74,
+        "mots": 337
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18951,8 +18951,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 227,
-    "mots": 1155,
+    "textes": 293,
+    "mots": 1400,
     "battement": "sonde",
     "manques": [
       {
@@ -24553,8 +24553,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 217
+        "textes": 40,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/DossierClient.tsx",
@@ -25321,8 +25321,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1207,
-    "mots": 5400,
+    "textes": 1205,
+    "mots": 5394,
     "battement": "sonde",
     "manques": [
       {
