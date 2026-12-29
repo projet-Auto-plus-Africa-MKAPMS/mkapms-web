@@ -1408,6 +1408,13 @@
       "when": 1797928002000,
       "tag": "0203_request_receipt_log",
       "breakpoints": true
+    },
+    {
+      "idx": 203,
+      "version": "7",
+      "when": 1797928003000,
+      "tag": "0204_voice_autonomous_reservations",
+      "breakpoints": true
     }
   ]
 }

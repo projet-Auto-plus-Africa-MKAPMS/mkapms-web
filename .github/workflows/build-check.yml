@@ -82,7 +82,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
-          node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts client/src/lib/__tests__/voice-preferences-owner.test.ts
+          node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts client/src/lib/__tests__/voice-preferences-owner.test.ts client/src/lib/__tests__/standalone-voice-ui.test.ts
           node --import tsx --test server/intelligences/outils/__tests__/boucle.test.ts
           node scripts/test-univers-chunk-recovery-browser.mjs
           node --import tsx server/__tests__/frontend-static.test.ts
@@ -367,6 +367,12 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_ia_dev_access'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access node --import tsx server/intelligences/__tests__/developer-access.integration.test.ts
+      - name: Fondations voix autonome — permissions, coût, arrêt et réservations PostgreSQL (aucun fournisseur)
+        run: |
+          node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE voice_autonomous_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_autonomous_fixture npm run db:migrate
+          VOICE_LEDGER_TEST_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_autonomous_fixture node --import tsx --test server/intelligences/voix-autonome/__tests__/ledger.integration.test.ts
       - name: Rappels personnels IA — notifications privées et échéances atomiques
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_ia_reminders'

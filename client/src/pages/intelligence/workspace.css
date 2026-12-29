@@ -460,3 +460,23 @@
 
 /* The independent personal IA uses its own mark, never the marketplace wordmark. */
 .alhud-independent-mark{width:26px;height:26px;flex:none;color:#2381c4}
+.alhud-standalone-greeting{text-align:center;color:#142c46;display:grid;gap:.45rem;padding:clamp(8px,2vh,24px) 8px;max-width:100%;margin-inline:auto}
+.alhud-standalone-greeting p{font-size:clamp(22px,3vw,34px);line-height:1.2;font-weight:650;margin:0}
+.alhud-standalone-greeting h2{font-size:clamp(17px,2.4vw,25px)!important;font-weight:500!important;line-height:1.35;color:#526174!important;margin:0}
+.alhud-reply-actions{max-width:100%;min-width:0;margin:.15rem 0 .4rem;color:#526174}
+.alhud-reply-toolbar{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-start;align-items:center}
+.alhud-reply-toolbar button{width:36px;height:40px;display:grid;place-items:center;border-radius:10px;border:0;background:transparent;color:#536273}
+.alhud-reply-toolbar button svg{width:17px;height:17px}
+.alhud-reply-toolbar button:hover{background:#edf2f7}
+.alhud-reply-toolbar button[aria-pressed=true]{background:#e8efff;color:#2857cb}
+.alhud-reply-toolbar button[aria-pressed=true] svg{fill:#2857cb2b}
+.alhud-reply-toolbar button:focus-visible,.alhud-reply-menu button:focus-visible{outline:2px solid #4168cf;outline-offset:2px}
+.alhud-reply-toolbar button:disabled{opacity:.42}
+.alhud-reply-notice{margin:2px 0;font-size:12px;line-height:1.45;color:#526174}
+.alhud-reply-menu{display:grid;gap:2px;max-width:370px;padding:8px;margin:.25rem 0;border:1px solid #dfe7ef;border-radius:14px;background:#fff;box-shadow:0 12px 30px #1f35531a}
+.alhud-reply-menu>button{display:flex;align-items:center;flex-wrap:wrap;column-gap:9px;min-height:44px;text-align:left;color:#243f5c;padding:8px;border-radius:8px;font-size:13px;font-weight:650}
+.alhud-reply-menu>button:hover{background:#edf2f7}
+.alhud-reply-menu>button svg{width:17px;height:17px;flex:none}
+.alhud-reply-menu small{display:block;width:100%;font-size:11px;font-weight:400;padding-left:26px}
+.alhud-reply-date{font-size:12px;padding:4px 8px}
+.alhud-reply-menu[hidden]{display:none}
