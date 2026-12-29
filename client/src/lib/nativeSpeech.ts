@@ -33,7 +33,10 @@ export function startNativeSpeech(language:string,handlers:{onText:(text:string)
    finish();
   }).catch(error=>{if(finished)return;handlers.onError(typeof error?.message==="string"?error.message:"La dictée Android n’a pas pu démarrer.");finish();});
  };
- if(handlers.onListening||handlers.onLevel){
+ const nativeHeaders=(Capacitor as unknown as {PluginHeaders?:readonly {name:string;methods:readonly {name:string}[]}[]}).PluginHeaders;
+ const speechMethods=nativeHeaders?.find(h=>h.name==="MkapmsSpeech")?.methods;
+ const eventCapability=!!speechMethods?.some(m=>m.name==="addListener")&&!!speechMethods?.some(m=>m.name==="removeListener");
+ if(eventCapability&&(handlers.onListening||handlers.onLevel)){
   // Old APKs may not expose an event yet. Never invent listening from a pending Promise.
   const delayed=window.setTimeout(begin,500);
   void Promise.resolve().then(()=>plugin.addListener("speechState",event=>{if(finished||event.requestId!==requestId)return;if(event.state==="listening")handlers.onListening?.();else if(event.state==="level"&&typeof event.level==="number"&&Number.isFinite(event.level))handlers.onLevel?.(Math.max(0,Math.min(1,event.level)));})).then(l=>{

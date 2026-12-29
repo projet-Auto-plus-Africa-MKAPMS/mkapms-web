@@ -7,8 +7,9 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
  if(process.env.QA_ENGINE&&!process.env.QA_ENGINE.split(",").includes(name))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
- for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest"]:[])]){
-  const isGuest=mode!=="account",isNative=mode==="native-guest";
+ for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest","native-events"]:[])]){
+  if(process.env.QA_MODE&&process.env.QA_MODE!==mode)continue;
+  const isGuest=mode!=="account",isNative=mode.startsWith("native-");
   const context=await browser.newContext({viewport,locale:"fr-FR",...(isNative?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.12 (intelligence)"}:{})}),page=await context.newPage(),requests=[],errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await context.addCookies(["mkapms_audience_v1","mkapms_search_metrics_v2"].map(n=>({name:n,value:"no",url:origin})));
@@ -18,11 +19,11 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null,copies:[],shares:[]};
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{state.copies.push(text);}},configurable:true});
     Object.defineProperty(navigator,"share",{value:async data=>{state.shares.push(data);},configurable:true});
-    if(mode==="native-guest"){
-      window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"}))},{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(){return Promise.resolve("fixture-listener");},nativePromise(plugin,method,options){
+    if(mode.startsWith("native-")){
+      window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:[... ["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"})),...(mode==="native-events"?[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]:[])]},{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(plugin,method,options,callback){if(plugin==="MkapmsSpeech"&&method==="addListener")state.nativeEvent=callback;return "fixture-listener";},nativePromise(plugin,method,options){
         if(plugin==="App")return Promise.resolve(method==="getInfo"?{id:"com.mkapms.intelligence",name:"AL-HUDHUD·M",version:"1.7.12",build:"10712"}:{});
         if(plugin!=="MkapmsSpeech")return Promise.reject(new Error("Fixture: unavailable native plugin"));state.nativeCalls.push({method,options});
-        if(method==="listen"){if(state.denied)return Promise.reject(new Error("Microphone refusé"));state.active++;return new Promise(resolve=>{state.nativeFinish=(text,status="ok")=>{state.active--;state.nativeFinish=null;resolve({status,text,onDevice:true});};});}
+        if(method==="listen"){if(state.denied)return Promise.reject(new Error("Microphone refusé"));state.active++;if(state.nativeEvent){state.nativeEvent({requestId:options.requestId,state:"listening"});state.nativeEvent({requestId:options.requestId,state:"level",level:0.6});}return new Promise(resolve=>{state.nativeFinish=(text,status="ok")=>{state.active--;state.nativeFinish=null;resolve({status,text,onDevice:true});};});}
         if(method==="finishListening")state.nativeFinish?.("");if(method==="cancel"){state.aborted++;state.nativeFinish?.("","cancelled");}return Promise.resolve();
       }};
     }
@@ -92,6 +93,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   const say=voice.getByRole("button",{name:"Parler",exact:true});
   await page.evaluate(()=>window.__voice.denied=true);await say.click();await voice.getByRole("alert").filter({hasText:"Microphone refusé"}).waitFor();assert.equal(requests.length,0);
   await page.evaluate(()=>window.__voice.denied=false);await say.click();await page.waitForFunction(()=>window.__voice.active===1);
+  if(mode==="native-events")await voice.getByText("Je vous écoute…",{exact:true}).waitFor();
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Message vocal final");else{const r=v.reco.at(-1);r.emit("Message vocal final",true);r.stop();}});
   const transcript=voice.getByRole("textbox",{name:"Message vocal à vérifier"});await transcript.waitFor();await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Message vocal à vérifier"]')?.value==="Message vocal final");assert.equal(await transcript.inputValue(),"Message vocal final");assert.equal(requests.length,0);
   await transcript.fill("Message vocal corrigé");await voice.getByRole("button",{name:"Envoyer",exact:true}).click();
@@ -100,6 +102,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   const before=await page.evaluate(()=>window.__voice.cancelled);await voice.getByRole("button",{name:"Interrompre et parler"}).click();await page.waitForFunction(()=>window.__voice.active===1);assert(await page.evaluate(()=>window.__voice.cancelled)>before);
   await voice.getByRole("button",{name:"Couper le microphone"}).click();await page.waitForFunction(()=>window.__voice.active===0);assert(await say.isDisabled());await voice.getByRole("button",{name:"Réactiver le microphone"}).click();
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await voice.getByRole("checkbox").check();await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await say.click();
+  await page.waitForFunction(()=>window.__voice.active===1);
   let release;held=new Promise(resolve=>{release=resolve;});
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Parole finale autorisée");else{const r=v.reco.at(-1);r.emit("Parole finale autorisée",true);r.stop();}});
   for(let i=0;i<100&&requests.length<2;i++)await page.waitForTimeout(100);
@@ -124,8 +127,17 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).click();assert.equal(await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).getAttribute("aria-pressed"),"true");
   await actions.getByRole("button",{name:"Mauvaise réponse (avis local)"}).click();assert.equal(await actions.getByRole("button",{name:"Bonne réponse (avis local)"}).getAttribute("aria-pressed"),"false");
   await actions.getByRole("button",{name:"Partager cette réponse"}).click();assert.deepEqual(await page.evaluate(()=>window.__voice.shares.at(-1)),{text:"Réponse vocale de contrôle"});
-  const count=await page.evaluate(()=>window.__voice.utterances.length);await actions.getByRole("button",{name:"Écouter cette réponse"}).click();await page.waitForFunction(count=>window.__voice.utterances.length===count+1,count);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());assert.equal(await actions.getByRole("button",{name:"Arrêter la lecture"}).getAttribute("aria-pressed"),"true");await actions.getByRole("button",{name:"Arrêter la lecture"}).click();
+  const count=await page.evaluate(()=>window.__voice.utterances.length);await actions.getByRole("button",{name:"Écouter cette réponse"}).click();await page.waitForFunction(count=>window.__voice.utterances.length===count+1,count);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());await actions.locator('button[aria-label="Arrêter la lecture"][aria-pressed="true"]').waitFor();await actions.getByRole("button",{name:"Arrêter la lecture"}).click();
   await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();assert(await page.getByRole("group",{name:"Plus d’actions",exact:true}).last().isVisible());await page.keyboard.press("Escape");
+  const requestCount=requests.length;
+  await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();
+  const retry=page.getByRole("button",{name:/Réessayer Reprendre la question/}).last();await retry.waitFor();await retry.click();assert.equal(await composer.inputValue(),"Brouillon ordinaire conservé");
+  assert.equal(requests.length,requestCount,"retry never sends automatically");
+  await composer.fill("");
+  await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();
+  await actions.locator('button[aria-label="Plus d’actions pour cette réponse"][aria-expanded="true"]').waitFor();
+  const branch=page.getByRole("button",{name:/Préparer une branche dans un nouveau chat/}).last();await branch.waitFor();await branch.click();await page.waitForFunction(()=>[...document.querySelectorAll("textarea")].some(el=>el.value.includes("Poursuivons à partir de cette réponse")));
+  assert.equal(requests.length,requestCount,"branch never sends automatically");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
   if(isNative){const v=await page.evaluate(()=>({calls:window.__voice.nativeCalls,browser:window.__voice.reco.length}));assert.equal(v.browser,0,"native bridge must not start browser ASR");assert(v.calls.some(c=>c.method==="listen"&&c.options.allowRemote===false));assert(v.calls.some(c=>c.method==="cancel"));}
   assert.deepEqual(errors,[]);await context.close();console.log(name,mode,"PASS distinct dictation, explicit consent/manual review, actual ordinary scoped request, local synthesis events, barge, mute, denial, pending close, visibility");

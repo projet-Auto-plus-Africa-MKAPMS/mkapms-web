@@ -65,7 +65,7 @@ export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onB
    <button type="button" disabled={!enabled} aria-label="Mauvaise réponse (avis local)" title="Mauvaise réponse · avis local" aria-pressed={rating==="bad"} onClick={()=>choose("bad")}><ThumbsDown/></button>
    <button type="button" disabled={!enabled} aria-label={playback!=="idle"?"Arrêter la lecture":"Écouter cette réponse"} title={playback!=="idle"?"Arrêter la lecture":voice?"Écouter":"Voix locale indisponible"} aria-pressed={playback==="speaking"} onClick={speak}>{playback!=="idle"?<Square/>:<Volume2/>}</button>
    <button type="button" disabled={!enabled} aria-label="Partager cette réponse" title={canShare?"Partager le texte":"Partager · copier le texte"} onClick={()=>void share()}><Share2/></button>
-   <button ref={menuButton} type="button" disabled={!enabled} aria-label="Plus d’actions pour cette réponse" aria-expanded={menu} aria-controls={menu?menuId:undefined} title="Plus d’actions" onClick={()=>setMenu(v=>!v)}><Ellipsis/></button>
+   <button ref={menuButton} type="button" disabled={!enabled} aria-label="Plus d’actions pour cette réponse" aria-expanded={menu} aria-controls={menu?menuId:undefined} title="Plus d’actions" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>{menuButton.current?.focus({preventScroll:true});setMenu(v=>!v);}}><Ellipsis/></button>
   </div>
   {notice&&<p role="status" className="alhud-reply-notice">{notice}</p>}
   {playback==="starting"&&<p role="status" className="alhud-reply-notice">Ouverture de la lecture…</p>}

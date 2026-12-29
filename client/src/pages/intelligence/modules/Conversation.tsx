@@ -434,6 +434,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           id: String(m.id),
           role: m.role === "utilisateur" ? "moi" : "moteur",
           texte: m.contenu,
+          receivedAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : typeof m.createdAt === "string" ? m.createdAt : undefined,
           ok: m.ok,
           motif: m.motifPublic || "Aucune réponse — le service n'a pas communiqué de motif.",
           outils: outilsDepuisContexte(m.contexte ?? []),
