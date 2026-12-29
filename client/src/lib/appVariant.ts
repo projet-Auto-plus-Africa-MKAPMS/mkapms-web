@@ -56,7 +56,7 @@ export function isDedicatedAuthPath(pathname:string):boolean {
   const v=dedicatedAuthVariant();const path=pathname.replace(/\/$/, "")||"/";
   return !!v&&(["/connexion","/inscription","/reset-password"].includes(path)||(v!=="command"&&path==="/compte/validation"));
 }
-export function dedicatedAppReturnPath():string|null {return dedicatedAuthPresentation()?.start??null;}
+export function dedicatedAppReturnPath():string|null {return isDedicatedVariant("investor")?"/investissement?onglet=dashboard":dedicatedAuthPresentation()?.start??null;}
 export function modeForAuth(tab:string|null,signup:boolean):"login"|"register"|"forgot" {
   return tab==="forgot"?"forgot":tab==="register"&&signup?"register":"login";
 }

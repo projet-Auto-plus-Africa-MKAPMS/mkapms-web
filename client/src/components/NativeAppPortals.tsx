@@ -8,9 +8,11 @@ import HeaderBrandLogo from "./HeaderBrandLogo";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import "./NativeAppPortals.css";
+import "./NativeInvestorPortal.css";
 
 const HOME="/investisseurs/espace-investisseurs";
 const UNIVERS=HOME+"?vue=univers";
+const INVESTOR_HELP=HOME+"?vue=assistance";
 const APPLY="/investissement/devenir-investisseur";
 const ACCOUNT="/investissement?onglet=dashboard";
 const HELP="/aide";
@@ -19,7 +21,7 @@ const HELP="/aide";
 // menus. Their real contents remain shared, but never their marketplace chrome.
 const ACCOUNT_SUPPORT_PATHS=new Set(["/compte","/parametres","/notifications","/utilisateurs","/utilisateurs/securite-utilisateur","/utilisateurs/suppression-compte","/suppression-compte","/aide","/confidentialite","/documents"]);
 function accountSupportPath(path:string){return ACCOUNT_SUPPORT_PATHS.has(path)||path.startsWith("/notifications/");}
-export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
+export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
 const COMMAND_WORK_PATHS=new Set(["/vo","/dossier-client","/journal-activite","/compta-dirigeant","/atelier-pro","/catalogue-technique","/suivi-vehicule"]);
 export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
 export const isProPortalPath=(path:string)=>accountSupportPath(path)||["/b2b","/espace-pro","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/espace-transporteur","/comptables","/aide","/partenaires","/partenaires/inscription-partenaire","/investissement","/investissement/devenir-investisseur","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/abonnements","/confidentialite","/documents","/compte","/messagerie","/garage-plus","/comptabilite","/finance","/import-africa","/vente/reservations","/vente/stock","/depot-annonce","/acheter/estimation","/espace-fournisseur"].includes(path);
@@ -42,7 +44,7 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Accueil",to:HOME,icon:Home},
   {label:"Univers",to:UNIVERS,icon:Search},
   {label:"Candidature",to:APPLY,icon:ClipboardCheck},
-  {label:"Assistance",to:HELP,icon:LifeBuoy},
+  {label:"Assistance",to:INVESTOR_HELP,icon:LifeBuoy},
   {label:"Compte",to:privateLink(ACCOUNT),icon:UserRound},
  ];
  const personal=[
@@ -53,12 +55,12 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Vérification du profil",to:"/investissement?onglet=kyc",icon:ShieldCheck},
   {label:"Assistant investisseur",to:"/investissement?onglet=assistant",icon:Sparkles},
  ];
- const vueUnivers=new URLSearchParams(loc.search).get("vue")==="univers";
- const active=(item:string)=>item===HOME?loc.pathname===HOME&&!vueUnivers:item===UNIVERS?loc.pathname===HOME&&vueUnivers:item===HELP?loc.pathname==="/aide":item===APPLY?loc.pathname===APPLY:loc.pathname==="/investissement";
+ const vue=new URLSearchParams(loc.search).get("vue");
+ const active=(label:string)=>label==="Accueil"?loc.pathname===HOME&&vue!=="univers"&&vue!=="assistance":label==="Univers"?loc.pathname===HOME&&vue==="univers":label==="Assistance"?(loc.pathname===HOME&&vue==="assistance")||loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/")||loc.pathname==="/confidentialite":label==="Candidature"?loc.pathname===APPLY:loc.pathname==="/investissement"||(accountSupportPath(loc.pathname)&&loc.pathname!=="/aide"&&loc.pathname!=="/confidentialite");
  const go=(to:string)=>{
   setOpen(false);
   if(to===HOME&&loc.pathname===HOME)window.scrollTo(0,0);
-  if(to===UNIVERS&&loc.pathname===HOME)window.scrollTo(0,0);
+  if((to===UNIVERS||to===INVESTOR_HELP)&&loc.pathname===HOME)window.scrollTo(0,0);
  };
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
@@ -79,7 +81,8 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>
-  <nav aria-label="Navigation de l’application investisseur" className="mka-native-investor-bottom">{links.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)} aria-current={active(to)?"page":undefined}><Icon size={21}/><span>{label}</span></Link>)}</nav>
+  <footer className="mka-investor-footer" aria-label="Informations de l’application investisseur"><div><strong>MKA.P-MS · Investisseur</strong><small>Projet et suivi contractuel · Aucun rendement garanti</small></div><nav aria-label="Informations et assistance investisseur"><Link to="/aide#cgv">Conditions</Link><Link to="/confidentialite">Confidentialité</Link><Link to="/aide#mentions">Mentions légales</Link><Link to="/aide#contact">Contact</Link></nav></footer>
+  <nav aria-label="Navigation de l’application investisseur" className="mka-native-investor-bottom">{links.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)} aria-current={active(label)?"page":undefined}><Icon size={21}/><span>{label}</span></Link>)}</nav>
  </div>;
 }
 

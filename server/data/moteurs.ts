@@ -12221,33 +12221,33 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/investissement/devenir-investisseur"
         ],
-        "cliquables": 7,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 77,
-        "mots": 564
+        "textes": 79,
+        "mots": 575
       },
       {
         "fichier": "client/src/pages/investissement/index.tsx",
         "routes": [
           "/investissement"
         ],
-        "cliquables": 3,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 19,
-        "mots": 75
+        "textes": 20,
+        "mots": 103
       },
       {
         "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
         "routes": [
           "/investisseurs/espace-investisseurs"
         ],
-        "cliquables": 5,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 70,
-        "mots": 356
+        "textes": 100,
+        "mots": 547
       },
       {
         "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
@@ -12311,8 +12311,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 180,
-    "mots": 1102,
+    "textes": 213,
+    "mots": 1332,
     "battement": "pont_os",
     "manques": [
       {
