@@ -2,6 +2,8 @@ import "../pages/intelligence/workspace.css";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import NativeSessionStatus from "./NativeSessionStatus";
+import MetaSEO from "./MetaSEO";
+import { isDedicatedVariant } from "../lib/appVariant";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { useMenuDansEcran } from "../lib/menuDansEcran";
@@ -157,14 +159,14 @@ export default function AssistantFlottant() {
   return <ConversationPublique key={identite} connecte={!!user && !!token} />;
 }
 /** Même moteur et mêmes limites, sans mini-portail superposé dans l'APK IA. */
-export function NativeAssistantConversation() {
+export function NativeAssistantConversation({forceStandalone=false}:{forceStandalone?:boolean}={}) {
   const { user, token, isSessionLoading } = useAuth();
   const { search } = useLocation();
   if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
   const identite = user && token ? `compte-${user.id}` : "visiteur";
-  return <ConversationPublique key={`${identite}:${new URLSearchParams(search).get("domaine")??"generaliste"}`} connecte={!!user && !!token} pleinEcran />;
+  return <ConversationPublique key={`${identite}:${forceStandalone?"generaliste":new URLSearchParams(search).get("domaine")??"generaliste"}`} connecte={!!user && !!token} pleinEcran forceStandalone={forceStandalone} />;
 }
-function ConversationPublique({ connecte, pleinEcran = false }: { connecte: boolean; pleinEcran?: boolean }) {
+function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = false }: { connecte: boolean; pleinEcran?: boolean; forceStandalone?: boolean }) {
   const { token } = useAuth();
   const { pathname, search } = useLocation();
   const { country } = useCurrency();
@@ -186,10 +188,13 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
 
   const [question, setQuestion] = useState("");
   const [fils, setFils] = useState<Record<string, Fil>>({});
-  const domaineExplicite = new URLSearchParams(search).get("domaine");
+  const domaineExplicite = forceStandalone ? null : new URLSearchParams(search).get("domaine");
   const standalone = pleinEcran && domaineExplicite !== "professionnel" && domaineExplicite !== "automobile";
   const portee = standalone ? "standalone" : "plateforme";
   const [menuVisiteur,setMenuVisiteur]=useState(false);
+  const [railReplie,setRailReplie]=useState(false);
+  const webStandalone=standalone&&!isDedicatedVariant("intelligence");
+  const webDesktop=webStandalone&&fenetre.width>=1024;
   const [travailVisiteur,setTravailVisiteur]=useState(false);
   const [composerMenu,setComposerMenu]=useState<"pieces"|"reflexion"|"modele"|"vocal"|null>(null);
   const carteSaisie=useRef<HTMLFormElement>(null);
@@ -502,10 +507,9 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
   // Le viewport visuel (et non une hauteur CSS fixe) suit le clavier iOS/Android,
   // les changements d'orientation et le défilement du viewport lorsque Safari
   // maintient le champ sélectionné. Ne pas recouvrir la barre basse visible.
-  const espacePublicWeb = !pleinEcran && pathname === "/intelligences";
-  const largeur = Math.max(1, Math.min(espacePublicWeb ? 900 : 440, fenetre.width - 20));
+  const largeur = Math.max(1, Math.min(440, fenetre.width - 20));
   const compression = Math.max(0, window.innerHeight - fenetre.height) > 110;
-  const hauteur = Math.max(1, Math.min(compression ? fenetre.height - fenetre.reserve - 8 : Math.max(280, fenetre.height * (espacePublicWeb ? .88 : .64)), espacePublicWeb ? 850 : 560, fenetre.height - fenetre.reserve - 8));
+  const hauteur = Math.max(1, Math.min(compression ? fenetre.height - fenetre.reserve - 8 : Math.max(280, fenetre.height * .64), 560, fenetre.height - fenetre.reserve - 8));
   const positionX = cote === "gauche" ? fenetre.left + 10 : fenetre.left + fenetre.width - largeur - 10;
   if (etat === "reduit") {
     const pixels = positionPixels(position, fenetre);
@@ -521,15 +525,34 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     </aside>;
   }
 
+  const renderMenuVisiteur=()=><>
+        <div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>
+        <div className="alhud-approved-menu"><div className="alhud-menu-brand"><img src="/brand/logo-open.png" alt="" className="alhud-compact-brand-logo"/><strong>AL-HUDHUD·M</strong></div>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3 rounded-xl bg-slate-100"><UserRound/><span><strong>Connexion</strong><small className="block">Espace personnel</small></span><ChevronRight className="ml-auto"/></Link>
+          <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
+          <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);}}><Paperclip/><span>Travail</span><ChevronRight/></button>
+          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>
+          <Link to="/connexion?tab=register&next=%2Fintelligence" className="flex items-center gap-3 p-3"><UserRound/><span>Créer un compte</span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><FileText/><span>Projets et documents <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><MessageCircle/><span>Historique personnel <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/ia/abonnements" className="flex items-center gap-3 p-3"><Sparkles/><span>Offres et abonnements</span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          <Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
+        </div>
+  </>;
+
   return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
-    data-large-public={espacePublicWeb || undefined} data-chat-empty={(standalone || espacePublicWeb) && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
+    data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
     onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
     className={pleinEcran ? `fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46] ${standalone?"alhud-approved-shell":""} alhud-compact-shell` : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
     style={pleinEcran ? {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
     {standalone ? <>
+      {webStandalone&&<MetaSEO title="AL-HUDHUD·M — Assistant généraliste" description="Discutez, apprenez, rédigez, traduisez et préparez vos idées. Accès gratuit sans compte dans la limite du service." url="https://www.mkapms.fr/intelligence"/>}
       <h2 id="titre-mini-assistant" className="sr-only">AL-HUDHUD·M</h2>
+      {webDesktop&&!railReplie&&<aside className="alhud-general-rail" aria-label="Menu AL-HUDHUD·M">{renderMenuVisiteur()}</aside>}
       <header className="alhud-approved-header shrink-0" data-native-notifications={nativeSpeechExpected()||undefined} style={{paddingTop:12}}>
-        <button type="button" className="alhud-round-button" onClick={()=>setMenuVisiteur(true)} aria-label="Ouvrir le menu"><Menu/></button>
+        <button type="button" className="alhud-round-button" onClick={()=>webDesktop?setRailReplie(v=>!v):setMenuVisiteur(true)} aria-label={webDesktop&&!railReplie?"Réduire le menu":"Ouvrir le menu"} aria-expanded={webDesktop?!railReplie:menuVisiteur}><Menu/></button>
         <div className="alhud-platform-switch" aria-label="Mode de travail">
           <button type="button" className={!travailVisiteur?"active":""} aria-pressed={!travailVisiteur} onClick={()=>setTravailVisiteur(false)}>Chat</button>
           <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>setTravailVisiteur(true)} disabled={bloque}>Travail</button>
@@ -540,20 +563,9 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
           <Link to="/connexion?next=%2Fintelligence" className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>
-      {menuVisiteur&&<div className="alhud-menu-backdrop" onClick={()=>setMenuVisiteur(false)}><aside role="dialog" aria-modal="true" aria-label="Menu AL-HUDHUD·M" onClick={e=>e.stopPropagation()}>
+      {menuVisiteur&&!webDesktop&&<div className="alhud-menu-backdrop" onClick={()=>setMenuVisiteur(false)}><aside role="dialog" aria-modal="true" aria-label="Menu AL-HUDHUD·M" onClick={e=>e.stopPropagation()}>
         <button type="button" className="alhud-menu-close" onClick={()=>setMenuVisiteur(false)}><X/> Fermer</button>
-        <div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>
-        <div className="alhud-approved-menu"><div className="alhud-menu-brand"><img src="/brand/logo-open.png" alt="" className="alhud-compact-brand-logo"/><strong>AL-HUDHUD·M</strong></div>
-          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3 rounded-xl bg-slate-100"><UserRound/><span><strong>Connexion</strong><small className="block">Espace personnel</small></span><ChevronRight className="ml-auto"/></Link>
-          <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
-          <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);}}><Paperclip/><span>Travail</span><ChevronRight/></button>
-          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>
-          <Link to="/intelligences?domaine=automobile" className="flex items-center gap-3 p-3"><Sparkles/><span>Automobile &amp; plateforme</span><ChevronRight className="ml-auto"/></Link>
-          <Link to="/intelligences?domaine=professionnel" className="flex items-center gap-3 p-3"><Paperclip/><span>Travail professionnel</span><ChevronRight className="ml-auto"/></Link>
-          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
-          <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
-          <Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
-        </div>
+        {renderMenuVisiteur()}
       </aside></div>}
     </> : <header className="flex min-w-0 shrink-0 items-center gap-2 bg-[#163d61] px-3 py-2 text-white">
       <Sparkles size={20} className="shrink-0 text-[#ecca76]"/>
@@ -566,17 +578,17 @@ function ConversationPublique({ connecte, pleinEcran = false }: { connecte: bool
     </header>}
 
     {!standalone&&<div className="shrink-0 border-b border-[#e5edf3] px-3 py-1.5">
-      {pleinEcran&&<Link to="/intelligences" className="inline-block mb-1 text-xs font-bold underline">Discussion générale</Link>}
+      {pleinEcran&&<Link to="/intelligence" className="inline-block mb-1 text-xs font-bold underline">Discussion générale</Link>}
       <div role="group" aria-label="Domaines de la discussion" className="flex max-w-full gap-1.5 overflow-x-auto pb-1">
         {ouverts.map(d=><button key={d.code} type="button" aria-label={d.libelle} aria-pressed={d.code===code} disabled={bloque} onClick={()=>changerDomaine(d.code)} className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold ${d.code===code?"border-[#163d61] bg-[#163d61] text-white":"border-[#d2dde5] bg-white text-[#234765]"} disabled:opacity-60`}>{d.libelle}{domainePublicPayant(d.code)&&!pro.access.disponible?" · abonnement":""}</button>)}
       </div>
     </div>}
 
-    <div ref={boite} data-chat-transcript onScroll={e=>{const el=e.currentTarget;suivreFil.current=el.scrollHeight-el.scrollTop-el.clientHeight<48;}} aria-live="polite" aria-label="Conversation" className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 ${standalone?"bg-white w-full max-w-4xl self-center":"bg-[#f3f7fa]"}`}>
+    <div ref={boite} data-chat-transcript={standalone||undefined} onScroll={e=>{const el=e.currentTarget;suivreFil.current=el.scrollHeight-el.scrollTop-el.clientHeight<48;}} aria-live="polite" aria-label="Conversation" className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 ${standalone?"bg-white w-full max-w-4xl self-center":"bg-[#f3f7fa]"}`}>
       <EtatServiceIntelligence compact/>
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
-      {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
-      {(pleinEcran || espacePublicWeb) && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone||espacePublicWeb?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{standalone ? "Posez librement une question, apprenez, rédigez, traduisez ou préparez du code. La discussion est disponible sans compte dans la limite du service." : connecte ? "Posez votre question dans le domaine sélectionné." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p>{!standalone&&<Link to="/ia/abonnements" className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">Offres et abonnements IA</Link>}</div>}
+      {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><Link to="/connexion?tab=register&next=%2Fintelligence" className="ml-2 mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 font-semibold">Créer un compte</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
+      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<div className="alhud-general-brand"><img src="/brand/logo-open.png" alt="" /><span>AL-HUDHUD·M</span></div>:<Sparkles size={30} className="mx-auto text-[#ad862d]"/>}<h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{standalone ? "Posez librement une question, apprenez, rédigez, traduisez ou préparez du code. La discussion est disponible sans compte dans la limite du service." : connecte ? "Posez votre question automobile." : "Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p>{!standalone&&<Link to="/ia/abonnements" className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">Offres et abonnements IA</Link>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 && !standalone ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
       {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${i}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>

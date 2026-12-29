@@ -809,7 +809,7 @@ function ParametresContent() {
             sublabel={user?.role === "super_admin" ? "Ouvrir la plateforme IA privée" : "Ouvrir l’assistant disponible pour votre compte"}
             iconBg="bg-amber-50"
             iconColor="text-amber-600"
-            to={user?.role === "super_admin" ? "/admin/intelligences" : "/intelligences"}
+            to={user?.role === "super_admin" ? "/admin/intelligences" : "/intelligence"}
           />
         </SettingsCard>
 

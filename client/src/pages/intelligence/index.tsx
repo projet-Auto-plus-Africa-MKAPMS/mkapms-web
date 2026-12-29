@@ -10,7 +10,7 @@ import {useScopedRead} from "../../lib/useScopedRead";
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
@@ -92,11 +92,11 @@ function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModul
     return <section className="alhud-home" aria-label="Accueil AL-HUDHUD·M">
       <div className="alhud-home-title">
         <h1>AL-HUDHUD·M</h1>
-        <p>Votre assistant privé sur la plateforme principale</p>
+        <p>Votre assistant personnel généraliste</p>
       </div>
       <button type="button" className="alhud-project-card" onClick={() => onOpen("conversation")}>
         <span className="alhud-project-icon"><MessageCircle /></span>
-        <span><strong>Commencer une conversation</strong><small>Questions, dépôt d'annonce assisté, et plus</small></span>
+        <span><strong>Commencer une conversation</strong><small>Apprendre, rédiger, expliquer, traduire et préparer vos idées</small></span>
         <ChevronRight />
       </button>
       <div className="alhud-work-heading"><h2>Votre espace</h2></div>
@@ -250,21 +250,19 @@ function IntelligenceWorkspace() {
   const acces = useScopedRead(credentialValid&&estDirection,"ia-workspace-home",signal=>client.intelligences.indicateursAccueil.query(undefined,{signal}));
   const boutique: BoutiqueAcces = { url: acces.data?.boutique ?? null, chargement: acces.isLoading };
 
-  // Même URL historique : le visiteur confirmé ouvre le vrai portail public,
-  // sans les paramètres privés de l'espace de travail. Ne jamais traiter une
-  // session en cours de vérification ou en erreur comme une déconnexion.
-  if (/^\/intelligence\/?$/.test(location.pathname)) {
+  // AL-HUDHUD·M autonome : le même vrai chat généraliste que l'application,
+  // sur le Web comme dans l'APK. Ne pas confondre avec l'assistant intégré
+  // automobile/professionnel de /intelligences ni une session incertaine.
+  if (location.pathname.toLowerCase().replace(/\/+$/,"")==="/intelligence") {
     if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
-    if (!token && !user) return isDedicatedVariant("intelligence")
-      ? <NativeAssistantConversation />
-      : <Navigate to="/intelligences" replace />;
+    if (!token && !user) return <NativeAssistantConversation forceStandalone />;
   }
   if (!credentialValid) {
     return <div className="mx-auto max-w-xl p-6 text-center">
       <ShieldCheck className="mx-auto h-8 w-8 text-black/30" />
       <h1 className="mt-3 text-lg font-black text-[#111]">Connexion requise</h1>
       <p className="mt-2 text-sm text-black/60">AL-HUDHUD·M garde vos conversations, vos documents et votre mémoire privés à votre compte. Connectez-vous pour y accéder.</p>
-      <Link to="/intelligences" className="mt-4 inline-block text-sm font-bold text-[#8B7500]">Ouvrir l'assistant public, sans connexion</Link>
+      <Link to="/intelligence" className="mt-4 inline-block text-sm font-bold text-[#8B7500]">Ouvrir l'assistant public, sans connexion</Link>
     </div>;
   }
 

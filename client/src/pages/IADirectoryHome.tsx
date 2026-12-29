@@ -29,9 +29,9 @@ export default function IADirectoryHome(){
       <h1 className="mt-2 break-words text-2xl font-black leading-tight tracking-tight md:text-4xl">Intelligence métier</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-100 md:text-base">Préparez vos projets automobiles, vos démarches professionnelles et vos décisions. Retrouvez les outils existants de MKA.P-MS dans un espace dédié.</p>
      </div>
-     <Link to="/intelligences" className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-[#dcc17c]/40 bg-white/10 p-3 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#eaca76] md:p-4">
+     <Link to="/intelligence" className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border border-[#dcc17c]/40 bg-white/10 p-3 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#eaca76] md:p-4">
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-[#ecd28a] text-[#15364f]"><MessageSquare size={20} aria-hidden="true"/></span>
-      <span className="min-w-0 flex-1"><strong className="block text-sm font-bold text-white">Ouvrir AL-HUDHUD·M</strong><small className="mt-0.5 block text-xs leading-relaxed text-slate-100">Assistant public · automobile et activité professionnelle selon l’offre.</small></span><ArrowRight size={19} aria-hidden="true" className="shrink-0 text-[#ecd28a]"/>
+      <span className="min-w-0 flex-1"><strong className="block text-sm font-bold text-white">Ouvrir AL-HUDHUD·M</strong><small className="mt-0.5 block text-xs leading-relaxed text-slate-100">Assistant généraliste indépendant · discussion sans compte, dans la limite du service.</small></span><ArrowRight size={19} aria-hidden="true" className="shrink-0 text-[#ecd28a]"/>
      </Link>
     </div>
    </div>

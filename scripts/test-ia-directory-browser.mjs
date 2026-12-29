@@ -27,7 +27,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
    const names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
    const result=names.map((p,i)=>{
     const arg=inputs[i]?.json??inputs.json??{};calls.push({p,arg,method:route.request().method()});
-    const json=p==="auth.me"?null:p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="intelligences.configStatus"?{etat:"available",nom:"AL-HUDHUD·M"}:p==="intelligences.domainesPublics"?[{code:"automobile",libelle:"Automobile & plateforme",effet:"Fixture",limite:"Fixture limite"}]:p==="annonces.list"?{items:[],total:0}:[];
+    const json=p==="auth.me"?null:p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="intelligences.configStatus"?{etat:"available",nom:"AL-HUDHUD·M"}:p==="intelligences.domainesPublics"?(arg.portee==="standalone"?[{code:"generaliste",libelle:"Discussion générale",effet:"Fixture",limite:"Fixture limite"}]:[{code:"automobile",libelle:"Automobile & plateforme",effet:"Fixture",limite:"Fixture limite"}]):p==="annonces.list"?{items:[],total:0}:[];
     return {result:{data:{json}}};
    });
    await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
@@ -37,7 +37,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
   await dir.getByRole("heading",{name:"Intelligence métier",exact:true}).waitFor();await page.waitForFunction(()=>document.title==="AL-HUDHUD·M — Outils et services IA MKA.P-MS");
   const cards=dir.getByTestId("ia-directory-card");assert.equal(await cards.count(),6);
   assert.deepEqual(await cards.evaluateAll(elements=>elements.map(e=>e.getAttribute("href")).sort()),paths.map(item=>item[0]).sort());
-  assert.equal(await dir.getByRole("link",{name:/Ouvrir AL-HUDHUD·M/}).getAttribute("href"),"/intelligences");
+  assert.equal(await dir.getByRole("link",{name:/Ouvrir AL-HUDHUD·M/}).getAttribute("href"),"/intelligence");
   assert.equal(await dir.getByRole("link",{name:"Portail professionnel",exact:true}).getAttribute("href"),"/");
   assert.equal(await dir.getByRole("link",{name:"Centre d’aide",exact:true}).getAttribute("href"),"/aide");
   assert(!calls.some(c=>c.p.startsWith("admin.")||c.p==="intelligences.assistant"));
@@ -48,7 +48,7 @@ for(const [name,engine,viewport] of [["chromium-small",chromium,{width:320,heigh
    await dir.locator('a[href="'+path+'"]').click();await page.waitForURL(origin+path);await page.getByRole("heading",{name:title,exact:typeof title==="string"}).waitFor();
    await page.goBack();await dir.waitFor();
   }
-  await dir.getByRole("link",{name:/Ouvrir AL-HUDHUD·M/}).click();await page.waitForURL(origin+"/intelligences");await page.getByRole("heading",{name:"AL-HUDHUD·M",exact:true}).waitFor();await page.goBack();await dir.waitFor();
+  await dir.getByRole("link",{name:/Ouvrir AL-HUDHUD·M/}).click();await page.waitForURL(origin+"/intelligence");await page.getByTestId("assistant-native-conversation").getByRole("heading",{name:"Comment puis-je vous aider ?"}).waitFor();await page.goBack();await dir.waitFor();
   // Returning from the directory on .pro keeps the real existing B2B portal.
   await dir.getByRole("link",{name:"Portail professionnel",exact:true}).click();
   await page.waitForURL(origin+"/");await page.getByRole("heading",{name:"Quel est votre métier ?",exact:true}).waitFor();

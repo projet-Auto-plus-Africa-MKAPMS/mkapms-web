@@ -200,11 +200,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/univers"
         ],
-        "cliquables": 7,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 77,
-        "mots": 414
+        "textes": 78,
+        "mots": 423
       }
     ],
     "ecransHotes": [
@@ -228,8 +228,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 97,
-    "mots": 469,
+    "textes": 98,
+    "mots": 478,
     "battement": "sonde",
     "manques": []
   },
@@ -2101,7 +2101,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 13,
-        "mots": 96
+        "mots": 99
       },
       {
         "fichier": "client/src/pages/OffresIA.tsx",
@@ -2199,7 +2199,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg"
     ],
     "textes": 132,
-    "mots": 915,
+    "mots": 918,
     "battement": "sonde",
     "manques": [
       {
@@ -11747,11 +11747,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/intelligences"
         ],
-        "cliquables": 11,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 32,
-        "mots": 259
+        "textes": 30,
+        "mots": 205
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11763,7 +11763,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 80,
-        "mots": 355
+        "mots": 352
       }
     ],
     "ecransHotes": [
@@ -12063,8 +12063,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 112,
-    "mots": 614,
+    "textes": 110,
+    "mots": 557,
     "battement": "sonde",
     "manques": [
       {
