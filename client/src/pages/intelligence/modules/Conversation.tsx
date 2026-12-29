@@ -89,6 +89,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import StandaloneGreeting from "../../../components/StandaloneGreeting";
+import StandaloneSuggestion,{recentConversationId} from "../../../components/StandaloneSuggestion";
 import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
@@ -226,6 +227,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const {user,token}=useAuth();
   const credentialCurrent=()=>!!user&&!!token&&token===getToken();
   const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
+  const standaloneChat = !dicteeServeur && mode==="chat";
+  const compactComposer = nativeNonDirection || standaloneChat;
   const [composerFocus,setComposerFocus]=useState(false);
   const [voiceMenuOpen,setVoiceMenuOpen]=useState(false);
   const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
@@ -275,7 +278,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     // Cancelling touch pointerdown suppresses WebKit’s compatibility click.
     // Keep the native button click (including touch and keyboard) as the
     // single activation path, and do not activate cancelled gestures.
-    if(nativeNonDirection&&event.pointerType!=="touch"&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
+    if(compactComposer&&event.pointerType!=="touch"&&event.isPrimary&&event.button===0&&document.activeElement===zoneSaisie.current)event.preventDefault();
   }
   const drawer = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLButtonElement>(null);
@@ -366,13 +369,13 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   useEffect(() => {
     const el = zoneSaisie.current;
     if (!el) return;
-    if(nativeNonDirection&&!composerFocus&&!question.trim()){el.style.height="44px";return;}
+    if(compactComposer&&!composerFocus&&!question.trim()){el.style.height="44px";return;}
     el.style.setProperty("min-height", "0px", "important");
     el.style.height = "auto";
     const hauteurTexte = el.scrollHeight;
     el.style.removeProperty("min-height");
-    el.style.height = `${nativeNonDirection?Math.min(96,Math.max(40,hauteurTexte)):hauteurTexte}px`;
-  }, [question,composerFocus,nativeNonDirection]);
+    el.style.height = `${compactComposer?Math.min(96,Math.max(40,hauteurTexte)):hauteurTexte}px`;
+  }, [question,composerFocus,compactComposer]);
   useMenuDansEcran(carteSaisie, !dicteeServeur ? (menuPiecesOuvert ? "pieces" : intensiteMenuOuvert ? "intensite" : voiceMenuOpen ? "vocal" : modeleMenuOuvert ? "modele" : null) : menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
   const brouillonMetierLu=useRef<string|null>(null);
@@ -395,6 +398,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   const utils = trpc.useUtils();
   const conversations = useScopedRead(true,"ia-conversations",signal=>utils.client.intelligences.conversations.query({cote:"direction"},{signal}));
+  const recentConversation = !conversations.isLoading&&!conversations.isError ? recentConversationId(conversations.data??[]) : null;
   const filServeur = useScopedRead(!!sessionId,"ia-fil:"+sessionId,signal=>utils.client.intelligences.fil.query({sessionId:sessionId!},{signal}));
 
   const deposerFichier = trpc.intelligences.fichierDeposer.useMutation();
@@ -1413,7 +1417,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
       <div className="alhud-conversation-panel flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-black/10">
         {!active ? <section className="alhud-active-tool flex-1 overflow-auto p-4" aria-label="Outil sélectionné">{children}</section> : null}
-        <div hidden={!active} data-chat-empty={!sessionId && fil.length === 0 && !demander.isPending && !mission.isPending && !conversationVocale || undefined} className="alhud-live-conversation flex min-h-0 flex-1 flex-col">
+        <div hidden={!active} data-chat-empty={!sessionId && fil.length === 0 && !demander.isPending && !mission.isPending && !conversationVocale || undefined} className={`alhud-live-conversation flex min-h-0 flex-1 flex-col${standaloneChat?" alhud-standalone-entry-chat":""}`}>
         {sessionId && filServeur.isLoading ? <p role="status" className="p-3 text-sm">Chargement de la conversation…</p> : null}
         {sessionId && filServeur.isError ? <div role="alert" className="p-3 text-sm">Cette conversation n’a pas pu être chargée. L’envoi reste bloqué pour préserver son contexte. <button type="button" onClick={() => void filServeur.refetch()}>Réessayer</button></div> : null}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Conversation" aria-live="polite" aria-busy={demander.isPending || (!!sessionId && filServeur.isLoading)} onScroll={e => {
@@ -1424,7 +1428,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         }}>
           {fil.length === 0 ? (
             <div className="alhud-empty-state flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
-              {!dicteeServeur&&mode==="chat"?<StandaloneGreeting/>:<><Sparkles className="h-6 w-6" />
+              {standaloneChat?<><StandaloneGreeting/>{!sessionId&&!busy&&!question.trim()&&pieces.length===0&&!composerFocus&&<StandaloneSuggestion kind={recentConversation?"resume":"draft"} onSelect={()=>{if(recentConversation&&credentialCurrent()){ouvrirConversation(recentConversation);}else{const draft="Aide-moi à rédiger un message : ";setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus();}}}/>}</>:<><Sparkles className="h-6 w-6" />
               <h2>{mode === "travail" ? "À quel projet travaillons-nous ?" : "Comment puis-je vous aider ?"}</h2>
               <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : "Écris ta demande — même moteur que le Centre Intelligence direction."}</p></>}
             </div>
@@ -1555,7 +1559,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
           </p> : null}
-          <div ref={carteSaisie} data-expanded={nativeNonDirection&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours)?"true":undefined} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${nativeNonDirection?" alhud-compact-pill":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
+          <div ref={carteSaisie} data-expanded={compactComposer&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours||(standaloneChat&&(pieces.length>0||busy||menuPiecesOuvert||intensiteMenuOuvert||voiceMenuOpen)))?"true":undefined} onBlur={e=>{if(standaloneChat&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${compactComposer?" alhud-compact-pill":""}${standaloneChat?" alhud-compact-entry":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
             {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
               {pieces.map((piece) => <span key={piece.cle}>
                 {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
@@ -1563,7 +1567,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 <button type="button" onClick={() => setPieces((actuelles) => actuelles.filter((p) => p.cle !== piece.cle))} aria-label={`Retirer ${piece.nom}`}><X className="h-3.5 w-3.5" /></button>
               </span>)}
             </div> : null}
-            {!ecoute && !transcriptionEnCours && <div className={nativeNonDirection?"alhud-compact-plus":""}>
+            {!ecoute && !transcriptionEnCours && <div className={compactComposer?"alhud-compact-plus":""}>
               <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => {if(!dicteeServeur){setVoiceMenuOpen(false);setIntensiteMenuOuvert(false);}setMenuPiecesOuvert((v) => !v);}} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{!dicteeServeur?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
@@ -1589,7 +1593,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   <button type="button" role="menuitem" onClick={() => ouvrirModule("integrations")}><Plug />Plugins</button>
                   </> : null}
                   {coffreAutorise ? <button type="button" role="menuitem" onClick={() => ouvrirModule("coffre")}><KeyRound />Coffre secret</button> : null}
-                  {nativeNonDirection&&<>
+                  {compactComposer&&<>
                     <div className="alhud-compact-menu-rule"><span>Réglages et accès</span></div>
                     <button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);if(mode!=="travail")setIntensiteMenuOuvert(true);else setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.");}}><Gauge/>Intensité de réflexion</button>
                     <button type="button" role="menuitem" onClick={()=>{setMenuPiecesOuvert(false);setNotice("Le modèle de votre espace personnel est sélectionné automatiquement. Les modèles et agents internes de la Direction ne sont pas accessibles à ce compte.");}}><Bot/>Modèle et agents</button>
@@ -1602,8 +1606,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             <textarea
               ref={zoneSaisie}
               value={question}
-              onFocus={()=>{if(nativeNonDirection)setComposerFocus(true)}}
-              onBlur={()=>{if(nativeNonDirection)setComposerFocus(false)}}
+              onFocus={()=>{if(compactComposer)setComposerFocus(true)}}
+              onBlur={e=>{if(compactComposer&&(!standaloneChat||!carteSaisie.current?.contains(e.relatedTarget as Node|null)))setComposerFocus(false)}}
               disabled={busy}
               aria-label="Votre message"
               onChange={(e) => { questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value); }}
@@ -1617,7 +1621,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               // (hauteurs minimales dans workspace.css, hauteur du texte via l'effet ci-dessus).
               rows={1}
               maxLength={LONGUEUR_MAX_MESSAGE}
-              placeholder={mode === "travail" ? (dicteeServeur?"Donner un ordre à l’Agent développeur":"Décrivez le travail de code à préparer") : "Demander à AL-HUDHUD·M"}
+              placeholder={mode === "travail" ? (dicteeServeur?"Donner un ordre à l’Agent développeur":"Décrivez le travail de code à préparer") : standaloneChat?"Poser une question":"Demander à AL-HUDHUD·M"}
               className="alhud-composer-input flex-1 rounded-xl border-0 p-2 text-sm outline-none"
             />
             {ecoute || transcriptionEnCours ? (
@@ -1653,10 +1657,10 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                     <RotateCcw className="h-4 w-4" />
                   </button>
                 )}
-                {mode!=="travail"||dicteeServeur ? <div className={`alhud-composer-droite${nativeNonDirection?" alhud-compact-settings-anchor":""}`}>
+                {mode!=="travail"||dicteeServeur ? <div className={`alhud-composer-droite${compactComposer?" alhud-compact-settings-anchor":""}`}>
                   <button
                     type="button"
-                    className={`alhud-composer-action${nativeNonDirection?" alhud-compact-gauge":""}`}
+                    className={`alhud-composer-action${compactComposer?" alhud-compact-gauge":""}`}
                     onPointerDown={garderFocusPieceJointe}
                     onClick={() => {if(!dicteeServeur){setMenuPiecesOuvert(false);setVoiceMenuOpen(false);}setIntensiteMenuOuvert((v) => !v);}}
                     aria-label="Régler l'intensité de réflexion"
@@ -1765,7 +1769,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 </div> : null}
                 <button
                   type="button"
-                  className={`alhud-composer-action${nativeNonDirection?" alhud-compact-mic":""}`}
+                  className={`alhud-composer-action${compactComposer?" alhud-compact-mic":""}`}
                   onClick={clicMicro}
                   onPointerDown={debutAppuiLong}
                   onPointerUp={finAppuiLong}

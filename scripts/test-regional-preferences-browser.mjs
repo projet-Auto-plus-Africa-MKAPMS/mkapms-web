@@ -57,7 +57,7 @@ for(const [name,engine,width] of [["chromium-small",chromium,320],["chromium-mob
  await select("US","es");
  await page.getByRole("button",{name:"Fermer",exact:true}).first().click();
  await page.getByRole("button",{name:"Conversation",exact:true}).first().click();
- const privateInput=page.getByPlaceholder("Demander à AL-HUDHUD·M");
+ const privateInput=page.getByRole("textbox",{name:"Votre message",exact:true});
  await privateInput.fill("Buscar un vehículo");
  await page.getByRole("button",{name:"Envoyer le message",exact:true}).click();
  await page.locator("span:not(.alhud-sr-only)").filter({hasText:/^Fixture response$/}).first().waitFor();

@@ -24,6 +24,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "./NativeVoiceOptions";
 import { TurnVoiceScreen } from "./TurnVoiceScreen";
 import StandaloneGreeting from "./StandaloneGreeting";
+import StandaloneSuggestion, {type SuggestionKind} from "./StandaloneSuggestion";
 import { StandaloneReplyActions } from "./StandaloneReplyActions";
 import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
 import type { VoiceLanguage } from "../lib/voicePreferences";
@@ -204,6 +205,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const carteSaisie=useRef<HTMLFormElement>(null);
   useMenuDansEcran(carteSaisie,pleinEcran ? composerMenu : null);
   const [composerFocus,setComposerFocus]=useState(false);
+  const [recentUse,setRecentUse]=useState<{kind:SuggestionKind;at:number}|null>(null);
   const photosNatives=useRef<HTMLInputElement>(null);
   const cameraNative=useRef<HTMLInputElement>(null);
   const basculerMenu=(menu: NonNullable<typeof composerMenu>)=>setComposerMenu(m=>m===menu?null:menu);
@@ -259,6 +261,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     onSuccess: (r, v) => {
       const cle = v.domaine ?? "automobile";
       if(domainePublicPayant(cle))pro.refresh();
+      if(standalone && r.ok)setRecentUse({kind:v.images?.length?"photo":"draft",at:Date.now()});
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
           ...(f[cle]?.messages ?? []),
@@ -394,7 +397,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   async function envoyerTourVocal(texte:string) {
     if(!standalone)return undefined;
     const input=preparerEnvoi(texte,code,false,true);if(!input)return undefined;
-    return assistant.mutateAsync(input);
+    const result=await assistant.mutateAsync(input);if(result.ok)setRecentUse({kind:"voice",at:Date.now()});return result;
   }
   function changerDomaine(nouveau: string) {
     if (bloque) return;
@@ -570,7 +573,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   </>;
 
   return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
-    data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
+    data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
     onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
     className={pleinEcran ? `fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46] ${standalone?"alhud-approved-shell":""} alhud-compact-shell` : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
     style={pleinEcran ? {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
@@ -614,7 +617,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       <EtatServiceIntelligence compact/>
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
       {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><Link to="/connexion?tab=register&next=%2Fintelligence" className="ml-2 mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 font-semibold">Créer un compte</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
-      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<StandaloneGreeting/>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}
+      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<><StandaloneGreeting/>{!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&<StandaloneSuggestion kind={photos.length?"photo":previousBranch?"resume":recentUse&&Date.now()-recentUse.at<30*60_000?recentUse.kind:"draft"} onSelect={()=>{if(photos.length){setQuestion("Décris les éléments visibles sur cette image.");entree.current?.focus();}else if(previousBranch){swapBranch();}else if(recentUse&&Date.now()-recentUse.at<30*60_000&&recentUse.kind==="photo"){photosNatives.current?.click();}else if(recentUse&&Date.now()-recentUse.at<30*60_000&&recentUse.kind==="voice"){setComposerMenu("vocal");}else{setQuestion("Aide-moi à rédiger un message : ");entree.current?.focus();}}}/>}</>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 && !standalone ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
       {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${standalone?fil.sessionId??"new":"embedded"}:${i}:${standalone?b.receivedAt??"":""}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
@@ -630,13 +633,11 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     </div>
 
     <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${pleinEcran?"alhud-composer-wrap alhud-compact-wrap w-full self-center overflow-visible":"overflow-y-auto"}`}>
-      {standalone&&!travailVisiteur&&!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&fil.messages.length===0&&<div role="group" aria-label="Suggestions de conversation" className="mb-1 flex gap-2 overflow-x-auto py-1">
-        {(photos.length?[["Décrire cette image","Décris les éléments visibles sur cette image."]]:[["Rédiger un message","Aide-moi à rédiger un message : "],["Traduire un texte","Traduis le texte suivant : "],["Préparer un plan","Aide-moi à préparer un plan pour : "]]).map(([label,prompt])=><button type="button" key={label} className="min-h-11 shrink-0 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700" onClick={()=>setQuestion(q=>q.trim()?q:prompt)}>{label}</button>)}
-      </div>}
+
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
-      <form ref={carteSaisie} data-expanded={pleinEcran&&(composerFocus||!!question.trim())?"true":undefined} className={pleinEcran?"alhud-composer alhud-compact-pill flex items-end gap-2":""} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
+      <form ref={carteSaisie} data-expanded={pleinEcran&&(composerFocus||!!question.trim()||(standalone&&(photos.length>0||dictee||lecturePhotos||assistant.isPending||!!composerMenu)))?"true":undefined} className={pleinEcran?`alhud-composer alhud-compact-pill flex items-end gap-2${standalone?" alhud-compact-entry":""}`:""} onBlur={e=>{if(standalone&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
-        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={pleinEcran?"Demander à AL-HUDHUD·M":"Écrivez votre question ici…"} onFocus={()=>{if(pleinEcran)setComposerFocus(true)}} onBlur={()=>{if(pleinEcran)setComposerFocus(false)}} rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
+        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={standalone?"Poser une question":pleinEcran?"Demander à AL-HUDHUD·M":"Écrivez votre question ici…"} onFocus={()=>{if(pleinEcran)setComposerFocus(true)}} onBlur={e=>{if(pleinEcran&&(!standalone||!carteSaisie.current?.contains(e.relatedTarget as Node|null)))setComposerFocus(false)}} rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
           className={pleinEcran?"alhud-composer-input flex-1 rounded-xl p-2 text-base outline-none":"block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"}/>
         {pleinEcran ? <div className="alhud-compact-tools" data-testid="native-guest-tools">
           <button type="button" className="alhud-composer-action alhud-compact-plus" aria-label="Ajouter une pièce jointe" aria-expanded={composerMenu==="pieces"} aria-haspopup="menu" onClick={()=>basculerMenu("pieces")}><Plus size={22}/></button>
