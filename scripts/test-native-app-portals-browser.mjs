@@ -13,6 +13,7 @@ for(const [name,engine,viewport] of contexts){
  async function fixture(variant,role=null){
   const context=await browser.newContext({viewport,userAgent:ua+(variant?` MKAPMSApp/1.7.11 (${variant})`:''),locale:'fr-FR',reducedMotion:'reduce'});const page=await context.newPage();page.setDefaultTimeout(20000);
  await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
+  await context.addCookies(['mkapms_audience_v1','mkapms_search_metrics_v2'].map(name=>({name,value:'no',url:origin}))); // Dedicated consent tests exercise the real modal. Navigation fixtures use the declined optional choices.
   let signed=!!role, currentRole=role||'user', currentProfile='particulier', provider='available', failAuth=false, granted=false;const calls=[],messages=[],errors=[];
   const user=()=>({id:42,uid:42,name:'Compte fixture',email:'fixture@example.invalid',role:currentRole,accountType:currentProfile,country:'FR'});
   page.on('pageerror',err=>errors.push(err.message));

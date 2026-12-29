@@ -13977,7 +13977,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/louer/tableau-bord-loueur"
         ],
-        "cliquables": 3,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 11,
@@ -18682,11 +18682,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 20,
+        "cliquables": 21,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 87,
-        "mots": 336
+        "textes": 89,
+        "mots": 350
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18951,8 +18951,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 293,
-    "mots": 1400,
+    "textes": 295,
+    "mots": 1414,
     "battement": "sonde",
     "manques": [
       {
