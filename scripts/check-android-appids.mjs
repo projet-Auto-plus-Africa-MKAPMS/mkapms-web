@@ -39,6 +39,12 @@ for (const [nom, appId] of Object.entries(ATTENDUS)) {
   }
 }
 
+// Le nom de la variante IA est aussi le libellé Android (y compris les dialogues de permission).
+if (variantes.intelligence?.appName !== "AL-HUDHUD·M") {
+  console.error('✗ Le nom Android de l’application IA doit être AL-HUDHUD·M.');
+  erreurs++;
+}
+
 const variantesInconnues = Object.keys(variantes).filter((n) => !(n in ATTENDUS));
 if (variantesInconnues.length > 0) {
   console.error(`✗ Variante(s) non attendue(s) dans mobile/variants.json : ${variantesInconnues.join(", ")}.`);

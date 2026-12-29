@@ -1389,7 +1389,6 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         <div className="alhud-voice-stage">
           <div ref={orbe} className={`alhud-voice-orb ${etatVocal.includes("répond") ? "speaking" : etatVocal.includes("réfléchit") ? "thinking" : "listening"}`} aria-hidden="true"><span /><span /></div>
           <p className="alhud-voice-state" role="status">{etatVocal || "Je vous écoute…"}</p>
-          <p className="alhud-voice-caption" aria-hidden="true">Conversation vocale directe{diagVocal ? ` · ${diagVocal}` : ""}</p>
         </div>
         <div className="alhud-voice-controls">
           <button type="button" className={vocalMuet ? "active" : ""} onClick={() => {
