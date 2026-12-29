@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../lib/auth";
 import { trpc } from "../lib/trpc";
-import { ecrireConsentement, lireConsentement } from "../lib/consentementCookies";
+import { AudienceConsent } from "../components/AudienceConsent";
 import { VoiceSettingsPanel } from "../components/VoiceSettingsPanel";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -520,81 +520,22 @@ function ClassementPage({ onBack }: { onBack: () => void }) {
 
 // ─── Sous-page : Charte cookies ───────────────────────────────────────────────
 function CharteCookiesPage({ onBack }: { onBack: () => void }) {
-  // Le consentement s'applique d'abord dans le navigateur (il doit tenir même
-  // sans compte), puis suit le compte lorsqu'il existe.
-  const [prefs, setPrefs] = useState<{ essential: boolean; analytics: boolean; marketing: boolean }>(() => ({
-    essential: true,
-    ...lireConsentement(),
-  }));
-  const [message, setMessage] = useState("");
-  const [erreur, setErreur] = useState("");
   const { user } = useAuth();
-
-  const distant = trpc.preferencesUtilisateur.get.useQuery(
-    { espace: "cookies" },
-    { enabled: Boolean(user) },
-  );
-  useEffect(() => {
-    if (!distant.data) return;
-    const recu = { analytics: distant.data.analytics === true, marketing: distant.data.marketing === true };
-    // Une préférence de compte distante ne constitue pas un accord sur cet appareil.
-    setPrefs({ essential: true, ...recu, analytics: lireConsentement().analytics });
-  }, [distant.data]);
-
+  const [erreur, setErreur] = useState("");
   const enregistrement = trpc.preferencesUtilisateur.set.useMutation({
     onSuccess: () => setErreur(""),
     onError: (e) => setErreur(`Choix appliqué sur cet appareil, mais non enregistré sur le compte : ${e.message}`),
   });
-
-  const set = (k: "analytics" | "marketing") => (v: boolean) => {
-    setMessage("");
-    setPrefs(p => ({ ...p, [k]: v }));
-  };
-
-  const enregistrer = () => {
-    const valeurs = { analytics: prefs.analytics, marketing: prefs.marketing };
-    ecrireConsentement(valeurs);
-    setMessage("Choix appliqué sur cet appareil.");
-    if (user) enregistrement.mutate({ espace: "cookies", valeurs });
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 pb-20">
       <SubPageHeader title="Gestion des cookies" onBack={onBack} />
-      <div className="max-w-2xl mx-auto px-4 pt-5 space-y-4">
-        <p className="text-sm text-slate-600">Le site garde sur votre appareil ce dont il a besoin : connexion, langue, pays, panier, brouillons. Gérez le reste ci-dessous.</p>
-        <p className="text-xs text-slate-500">
-          La mesure d'audience est interne : les pages ouvertes sont comptées sur nos serveurs, et rattachées à votre compte
-          quand vous êtes connecté. Aucun cookie publicitaire.{" "}
-          <Link to="/confidentialite" className="font-semibold text-blue-700 underline">En savoir plus</Link>
-        </p>
-        <SettingsCard>
-          {[
-            { key: "essential" as const, label: "Cookies essentiels", sub: "Nécessaires au fonctionnement du site (connexion, panier). Ne peuvent pas être désactivés.", disabled: true },
-            { key: "analytics" as const, label: "Cookies analytiques", sub: "Autorisent la mesure d’audience interne sur cet appareil. Vous pouvez retirer cet accord.", disabled: false },
-            { key: "marketing" as const, label: "Cookies marketing", sub: "Autorisent la personnalisation publicitaire par un tiers. Aucun régisseur n'est branché aujourd'hui.", disabled: false },
-          ].map(({ key, label, sub, disabled }) => (
-            <div key={key} className="flex items-center gap-3 px-4 py-3.5">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-slate-800">{label}</p>
-                <p className="text-xs text-slate-400 mt-0.5">{sub}</p>
-              </div>
-              <Toggle
-                enabled={prefs[key]}
-                onChange={disabled || key === "essential" ? () => {} : set(key)}
-              />
-            </div>
-          ))}
-        </SettingsCard>
-        {erreur && <p className="text-xs font-semibold text-red-600">{erreur}</p>}
-        {message && <p className="text-xs font-semibold text-green-700">{message}</p>}
-        <button
-          onClick={enregistrer}
-          disabled={enregistrement.isPending}
-          className="w-full py-3 rounded-2xl bg-amber-500 text-white text-sm font-bold hover:bg-amber-600 transition shadow disabled:opacity-60"
-        >
-          {enregistrement.isPending ? "Enregistrement…" : "Enregistrer mes préférences"}
-        </button>
+      <div className="max-w-3xl mx-auto px-4 pt-5 space-y-4">
+        <AudienceConsent inline onSaved={({ analytics }) => {
+          // L'accord du navigateur reste indépendant du compte. Aucun consentement
+          // ne peut être restauré automatiquement à partir de la préférence distante.
+          if(user) enregistrement.mutate({ espace: "cookies", valeurs: { analytics, marketing: false } });
+        }}/>
+        {erreur && <p role="status" className="text-sm font-semibold text-red-600">{erreur}</p>}
       </div>
     </div>
   );

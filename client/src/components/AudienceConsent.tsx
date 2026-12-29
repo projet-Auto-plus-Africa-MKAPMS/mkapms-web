@@ -1,38 +1,99 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router-dom";
+import { BarChart3, CheckCircle2, LockKeyhole, Search, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { choixAudience, choixMesureRecherche, COOKIE_CONSENT_EVENT, ecrireConsentement, ecrireConsentementRecherche } from "../lib/consentementCookies";
+import { useInterfaceLanguage } from "../lib/interfaceLanguage";
+import "./AudienceConsent.css";
 
-export function AudienceConsent({ inline = false }: { inline?: boolean }) {
-  const [choice, setChoice] = useState(choixAudience);
-  const [searchChoice, setSearchChoice] = useState(choixMesureRecherche);
+type Choix = { analytics: boolean; search: boolean };
+const lecture = () => ({ analytics: choixAudience(), search: choixMesureRecherche() });
+const toutRefuser = { analytics: false, search: false };
+const toutAccepter = { analytics: true, search: true };
+
+/** Les deux finalités facultatives correspondent exactement aux deux contrôles serveur.
+ * Ni une préférence distante du compte ni la fermeture du panneau ne valent consentement. */
+export function AudienceConsent({ inline = false, onSaved }: { inline?: boolean; onSaved?: (choix: Choix) => void }) {
+  const id = useId();
+  const en = useInterfaceLanguage() === "en";
+  const [stored, setStored] = useState(lecture);
+  const [draft, setDraft] = useState<Choix>(() => ({ analytics: stored.analytics === true, search: stored.search === true }));
+  const [reduced, setReduced] = useState(false);
+  const [status, setStatus] = useState<"saved" | "unavailable" | null>(null);
   useEffect(() => {
-    const refresh = () => { setChoice(choixAudience()); setSearchChoice(choixMesureRecherche()); };
+    const refresh = () => {
+      const current = lecture();
+      setStored(current);
+      setDraft({ analytics: current.analytics === true, search: current.search === true });
+    };
     window.addEventListener(COOKIE_CONSENT_EVENT, refresh);
     window.addEventListener("focus", refresh);
     return () => { window.removeEventListener(COOKIE_CONSENT_EVENT, refresh); window.removeEventListener("focus", refresh); };
   }, []);
-  if (!inline && choice !== null) return null;
-  const choose = (analytics: boolean) => {
-    ecrireConsentement({ analytics, marketing: false });
-    // Si le navigateur interdit les cookies, la collecte reste refusée.
-    setChoice(choixAudience() ?? false);
+  const save = (next: Choix) => {
+    ecrireConsentement({ analytics: next.analytics, marketing: false });
+    ecrireConsentementRecherche(next.search);
+    const current = lecture();
+    setStored(current);
+    const applied = { analytics: current.analytics === true, search: current.search === true };
+    setDraft(applied);
+    const saved = current.analytics === next.analytics && current.search === next.search;
+    setStatus(saved ? "saved" : "unavailable");
+    if (saved) onSaved?.(applied);
+    // Si le navigateur refuse l'écriture, ne pas bloquer la navigation ni annoncer un succès.
+    if (!saved) setReduced(true);
   };
-  return <aside data-audience-entry={inline ? "inline" : "initial"} aria-label="Préférences de mesure d’audience" className={inline ? "my-4 rounded-2xl bg-slate-100 p-4" : "mx-3 my-3 max-w-2xl rounded-2xl bg-slate-100 p-3 text-slate-800 md:mx-auto"}>
-    <p className="font-semibold text-sm">Mesure d’audience facultative</p>
-    <p className="text-xs mt-1">Autoriser le comptage des pages et des visites sur nos serveurs ? Le refus n’empêche pas de naviguer. <Link className="underline" to="/confidentialite">Vos données et vos choix</Link>.</p>
-    {inline && <p className="text-xs mt-1">État : {choice === true ? "autorisée" : "refusée"}</p>}
-    <div className="flex gap-2 mt-2">
-      <button type="button" className="flex-1 rounded-xl bg-slate-700 text-white text-xs font-semibold py-2" onClick={() => choose(false)}>Refuser</button>
-      <button type="button" className="flex-1 rounded-xl bg-slate-700 text-white text-xs font-semibold py-2" onClick={() => choose(true)}>Accepter</button>
+  if (!inline && stored.analytics !== null && stored.search !== null) return null;
+  if (!inline && reduced) return <button type="button" className="mka-consent-reopen" onClick={() => setReduced(false)} aria-expanded={false}>
+    <ShieldCheck size={18} aria-hidden="true"/>{status === "unavailable" ? (en ? "Choices not saved — review" : "Choix non enregistrés — vérifier") : (en ? "Privacy choices" : "Mes choix de confidentialité")}<ChevronUp size={18} aria-hidden="true"/>
+  </button>;
+
+  const categories = [
+    { key: "essential", icon: LockKeyhole, title: en ? "Essential cookies and storage" : "Cookies et stockage indispensables", description: en ? "Sign-in, security, language, country, currency and settings needed for the requested service." : "Connexion, sécurité, langue, pays, devise et réglages nécessaires au service demandé." },
+    { key: "analytics", icon: BarChart3, title: en ? "Audience measurement" : "Mesure d’audience", description: en ? "Public page visits, duration, device type and referral category. Linked to your account when signed in." : "Visites de pages publiques, durée, type d’appareil et catégorie de provenance. Rattachées à votre compte si connecté." },
+    { key: "search", icon: Search, title: en ? "Search statistics" : "Statistiques de recherche", description: en ? "Count catalogue categories, markets and results. No free text, city or account ID retained." : "Comptage des catégories du catalogue, marchés et résultats, sans texte libre, ville ni identifiant de compte." },
+  ] as const;
+
+  return <aside id={inline ? "choix-confidentialite" : undefined} data-audience-entry={inline ? "inline" : "initial"} aria-label={en ? "Privacy preferences" : "Préférences de confidentialité"} className={`mka-consent ${inline ? "mka-consent-inline" : "mka-consent-panel"}`}>
+    <div className="mka-consent-scroll">
+      <header className="mka-consent-header">
+        <div className="mka-consent-icon"><ShieldCheck size={27} aria-hidden="true"/></div>
+        <div className="mka-consent-heading">
+          <p className="mka-consent-kicker">MKA.P-MS · {en ? "Privacy centre" : "Centre de confidentialité"}</p>
+          <h2>{en ? "Your privacy, your choice" : "Votre vie privée, votre choix"}</h2>
+        </div>
+        {!inline && <button type="button" className="mka-consent-minimize" aria-label={en ? "Minimise without deciding" : "Réduire sans donner mon accord"} onClick={() => setReduced(true)}><ChevronDown size={22} aria-hidden="true"/></button>}
+      </header>
+      <p className="mka-consent-intro">{en ? "Essential storage keeps our services working. With your permission, we measure visits and improve search. Each optional purpose is independent. Refusing does not limit access." : "Le stockage indispensable permet nos services. Avec votre accord, nous mesurons les visites et améliorons la recherche. Chaque option est indépendante. Refuser ne limite pas votre accès."}{" "}
+        <Link to={inline ? "/confidentialite" : "/confidentialite#choix-confidentialite"}>{en ? "Privacy policy" : "Politique de confidentialité"}</Link>.
+      </p>
+      <fieldset className="mka-consent-categories">
+        <legend className="mka-consent-legend">{en ? "Your 2 optional choices" : "Vos 2 choix facultatifs"}</legend>
+        {categories.map(({ key, icon: Icon, title, description }) => {
+          const essential = key === "essential";
+          return <label key={key} className="mka-consent-category" htmlFor={id + key}>
+            <Icon size={20} aria-hidden="true"/>
+            <span className="mka-consent-category-text">
+              <strong>{title}</strong>
+              <span id={id + key + "-detail"}>{description}</span>
+            </span>
+            <span className="mka-consent-choice">
+              <input id={id + key} type="checkbox" checked={essential || draft[key]} disabled={essential} aria-label={title} aria-describedby={id + key + "-detail"} onChange={event => {
+                if (essential) return;
+                setStatus(null);
+                setDraft(previous => ({ ...previous, [key]: event.target.checked }));
+              }}/>
+              <span>{essential ? (en ? "Always active" : "Toujours actifs") : (en ? "Optional" : "Facultatif")}</span>
+            </span>
+          </label>;
+        })}
+      </fieldset>
+      <p className="mka-consent-note"><CheckCircle2 size={16} aria-hidden="true"/>{en ? "No advertising tracking cookies are in use. Your choices are retained on this browser for 180 days and can be changed at any time in the privacy policy." : "Aucun cookie publicitaire n’est utilisé. Vos choix sont conservés dans ce navigateur pendant 180 jours, modifiables à tout moment depuis la politique de confidentialité."}</p>
     </div>
-    {inline && <section className="mt-4 border-t border-slate-200 pt-3" aria-label="Statistiques des recherches">
-      <p className="font-semibold text-sm">Statistiques de recherche facultatives</p>
-      <p className="text-xs mt-1">Autoriser le comptage des résultats et catégories du catalogue recherchées, par marché choisi, pour améliorer le service ? Le texte libre, la ville et votre identifiant de compte ne sont pas conservés dans ces nouvelles statistiques ni appris par la mémoire commune. Ce choix est indépendant du comptage des pages. Le refus ne change ni les résultats, ni leur classement.</p>
-      <p className="text-xs mt-1">État : {searchChoice === true ? "autorisées" : "refusées"}</p>
-      <div className="flex flex-col sm:flex-row gap-2 mt-2">
-        <button type="button" className="flex-1 rounded-xl bg-slate-700 text-white text-xs font-semibold py-2" onClick={() => { ecrireConsentementRecherche(false); setSearchChoice(choixMesureRecherche() ?? false); }}>Refuser les statistiques de recherche</button>
-        <button type="button" className="flex-1 rounded-xl bg-slate-700 text-white text-xs font-semibold py-2" onClick={() => { ecrireConsentementRecherche(true); setSearchChoice(choixMesureRecherche() ?? false); }}>Accepter les statistiques de recherche</button>
-      </div>
-    </section>}
+    <div className="mka-consent-actions">
+      <button type="button" className="mka-consent-action mka-consent-save" onClick={() => save(draft)}>{en ? "Save preferences" : "Enregistrer mes préférences"}</button>
+      <button type="button" className="mka-consent-action" onClick={() => save(toutRefuser)}>{en ? "Reject all optional cookies" : "Tout refuser"}</button>
+      <button type="button" className="mka-consent-action" onClick={() => save(toutAccepter)}>{en ? "Accept all" : "Tout accepter"}</button>
+      {inline && status && <p role="status" className="mka-consent-status">{status === "saved" ? (en ? "Your choices have been saved on this browser." : "Vos choix ont été enregistrés sur ce navigateur.") : (en ? "This browser did not save all your choices. Check your browser settings." : "Ce navigateur n’a pas enregistré tous vos choix. Vérifiez ses paramètres.")}</p>}
+    </div>
   </aside>;
 }

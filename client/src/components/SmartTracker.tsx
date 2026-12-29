@@ -55,5 +55,5 @@ export default function SmartTracker() {
     });
   }, [currentPage, allowed]);
 
-  return currentPage && location.pathname !== "/confidentialite" ? <AudienceConsent /> : null;
+  return currentPage && currentPage !== "/confidentialite" ? <AudienceConsent /> : null;
 }

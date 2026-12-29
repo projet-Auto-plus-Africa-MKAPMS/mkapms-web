@@ -16,6 +16,11 @@ for(const [kind,engine,width] of sizes){
   const ua=variant?"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 ("+variant+")":undefined;
   const ctx=await browser.newContext({viewport,locale:"fr-FR",reducedMotion:"reduce",userAgent:ua});
   await ctx.addInitScript(({key,returning,storageDenied,signed,country})=>{
+   // Welcome/partner fixtures model a device that already rejected optional
+   // measurement. The separate consent test exercises BOTH panels on a truly
+   // fresh visitor before any cookie choice is made.
+   document.cookie="mkapms_audience_v1=no; Path=/; SameSite=Lax";
+   document.cookie="mkapms_search_metrics_v2=no; Path=/; SameSite=Lax";
    localStorage.setItem("mkapms_install_dismissed",String(Date.now()));
    if(country){localStorage.setItem("mkapms_country","FR");localStorage.setItem("mkapms_country_origin","manual");}
    if(returning)sessionStorage.setItem(key,"1");

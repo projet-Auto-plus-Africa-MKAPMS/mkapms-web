@@ -10810,7 +10810,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1354
+        "mots": 1359
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -10861,11 +10861,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/parametres"
         ],
-        "cliquables": 18,
+        "cliquables": 16,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 79,
-        "mots": 408
+        "textes": 73,
+        "mots": 352
       },
       {
         "fichier": "client/src/pages/ResetPassword.tsx",
@@ -11292,8 +11292,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 593,
-    "mots": 3774,
+    "textes": 587,
+    "mots": 3723,
     "battement": "pont_os",
     "manques": [
       {

@@ -41,6 +41,7 @@ const AUTORITES: Record<string, { pays: string; nom: string; regime: string }> =
 
 const SOMMAIRE = [
   ["donnees", "Vos données"],
+  ["choix-confidentialite", "Gérer mes cookies"],
   ["applications", "Par application"],
   ["destinataires", "Qui les reçoit"],
   ["droits", "Vos droits"],
@@ -254,7 +255,7 @@ export default function Confidentialite() {
 
           <Donnee titre="Cookies et stockage du navigateur" base="nécessaire au fonctionnement du site">
             <p>
-              Des cookies techniques conservent notamment votre langue et votre choix de mesure d’audience (180 jours). Votre navigateur garde aussi votre connexion, votre pays, votre devise,
+              Des cookies techniques conservent notamment votre langue et vos choix de mesure d’audience et de statistiques de recherche (180 jours). Votre navigateur garde aussi votre connexion, votre pays, votre devise,
               votre panier, vos brouillons et vos réglages : vous pouvez tout effacer dans ses paramètres. Aucun cookie
               publicitaire.
             </p>
