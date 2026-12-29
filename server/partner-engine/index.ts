@@ -93,7 +93,7 @@ export const partnerEngineRouter = router({
         opportunityId: z.number().int().positive().optional(),
       }),
     )
-    .mutation(({ ctx, input }) => applyAsPartner({ ...input, userId: ctx.user?.uid ?? null })),
+    .mutation(({ ctx, input }) => applyAsPartner({ ...input, userId: ctx.user?.uid ?? null },{language:ctx.req.cookies?.mkapms_lang,ip:ctx.req.ip})),
 
   applications: adminProcedure
     .input(z.object({ status: z.string().max(16).optional(),profession:z.literal("investisseur").optional(),reference:z.string().regex(/^PART-[A-Z0-9]+-[A-Z0-9]{1,5}$/).max(24).optional() }).optional())

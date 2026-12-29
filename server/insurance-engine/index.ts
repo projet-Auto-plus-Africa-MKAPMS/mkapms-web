@@ -61,7 +61,7 @@ export const insuranceEngineRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      return requestQuote({ ...input, userId: ctx.user?.uid ?? null });
+      return requestQuote({ ...input, userId: ctx.user?.uid ?? null },{language:ctx.req.cookies?.mkapms_lang,ip:ctx.req.ip});
     }),
 
   mesDemandes: protectedProcedure.query(async ({ ctx }) => myQuoteRequests(ctx.user.uid)),

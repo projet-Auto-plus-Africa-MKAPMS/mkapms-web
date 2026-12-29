@@ -1,3 +1,4 @@
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { z } from "zod";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -161,7 +162,8 @@ export const marketingRouter = router({
         ),
     )
     .mutation(async ({ ctx, input }) => {
-      const [r] = await db
+      const {row:r}=await persistRequestWithReceipt({kind:"advertising",userId:ctx.user?.uid??null,guestEmail:input.contactEmail,language:ctx.req.cookies?.mkapms_lang,ip:ctx.req.ip,fingerprint:input},async tx=>{
+      const [r] = await tx
         .insert(pubRequests)
         .values({
           entreprise: input.entreprise,
@@ -181,6 +183,8 @@ export const marketingRouter = router({
           userId: ctx.user?.uid ?? null,
         })
         .returning();
+      return r;
+      },async(tx,id)=>(await tx.select().from(pubRequests).where(eq(pubRequests.id,id)).limit(1))[0],row=>({reference:`PUB-${row.id}`}));
       return r;
     }),
 });

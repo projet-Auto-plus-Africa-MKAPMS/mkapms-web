@@ -21,6 +21,7 @@ import {consentedAudience} from "../services/marketing-consent-policy.js";
 import { smartSearchMetrics } from "../smart-engine/schema.js";
 import { observedMarketSearchScope, canonicalSearchMarket } from "../smart-engine/services/search-taxonomy.js";
 import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { ingest } from "../visibility-os/index.js";
 import {
   partnerApplications,
@@ -87,7 +88,7 @@ export interface ApplyResult {
 }
 
 /** « Devenir partenaire MKA.P-MS » — entrée commerciale publique du portail Pro. */
-export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
+export async function applyAsPartner(input: ApplyInput, receiptContext: {language?:unknown;ip?:string|null}={}): Promise<ApplyResult> {
   const parcours = typeof input.details?.parcours === "string" ? partnerJourney(input.details.parcours) : undefined;
   if (input.details?.parcours && (!parcours || parcours.code !== input.profession)) {
     throw new Error("Le métier sélectionné ne correspond pas au parcours de candidature.");
@@ -114,7 +115,8 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
   } else {
     await requireOpenCountry(input.countryCode);
   }
-  const [app] = await db
+  const {row:app,created}=await persistRequestWithReceipt({kind:input.profession==="investisseur"?"investor":"partner",userId:input.userId??null,guestEmail:input.contactEmail,...receiptContext,fingerprint:input},async tx=>{
+  const [app] = await tx
     .insert(partnerApplications)
     .values({
       reference: reference("PART"),
@@ -134,12 +136,15 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
       status: "recue",
     })
     .returning();
+  return app;
+  },async(tx,id)=>(await tx.select().from(partnerApplications).where(eq(partnerApplications.id,id)).limit(1))[0],row=>({reference:row.reference}));
 
-  if (input.userId) {
+  if (created && input.userId) {
     try {
       await notifyEvent({
         userId: input.userId,
         event: "partenaire_candidature",
+        channels:["inapp"],
         vars: { reference: app.reference, metier: input.profession },
         url: input.profession === "investisseur" ? "/investissement" : partnerOwnerUrl(app.reference),
       });
@@ -148,7 +153,7 @@ export async function applyAsPartner(input: ApplyInput): Promise<ApplyResult> {
 
   // Une candidature que personne ne voit reste sans réponse : la direction est
   // prévenue même si le candidat n'a pas de compte.
-  try {
+  if(created)try {
     await notifyDirection(
       "partenaire_candidature_recue",
       {

@@ -7,9 +7,10 @@
  * partenaire dans le pays est enregistrée et annoncée comme telle — jamais
  * présentée comme « transmise ».
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, inArray } from "drizzle-orm";
 import { db } from "../db.js";
 import { notifyDirection, notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import {
   INSURANCE_FORMULAS,
   INSURANCE_USAGES,
@@ -120,7 +121,7 @@ export interface QuoteRequestResult {
  * Enregistre une demande et la dirige vers les assureurs qui couvrent
  * réellement le pays, la formule et l'usage demandés.
  */
-export async function requestQuote(input: QuoteRequestInput): Promise<QuoteRequestResult> {
+export async function requestQuote(input: QuoteRequestInput,receiptContext:{language?:unknown;ip?:string|null}={}): Promise<QuoteRequestResult> {
   const partners = await listInsurancePartners(input.countryCode);
   const eligible = partners.filter(
     (p) =>
@@ -129,7 +130,8 @@ export async function requestQuote(input: QuoteRequestInput): Promise<QuoteReque
   );
 
   const status = eligible.length > 0 ? "transmise" : "sans_assureur";
-  const [row] = await db
+  const {row,created}=await persistRequestWithReceipt({kind:"insurance",userId:input.userId??null,guestEmail:input.contactEmail,...receiptContext,fingerprint:input},async tx=>{
+  const [row] = await tx
     .insert(insuranceQuoteRequests)
     .values({
       reference: reference(),
@@ -152,11 +154,19 @@ export async function requestQuote(input: QuoteRequestInput): Promise<QuoteReque
       contactedPartners: eligible.map((p) => p.id),
     })
     .returning();
+  return row;
+  },async(tx,id)=>(await tx.select().from(insuranceQuoteRequests).where(eq(insuranceQuoteRequests.id,id)).limit(1))[0],r=>({reference:r.reference}));
+  if(!created){
+    const ids=row.contactedPartners??[];
+    const original=ids.length?await db.select({id:insurancePartners.id,name:insurancePartners.name}).from(insurancePartners).where(inArray(insurancePartners.id,ids)):[];
+    return {reference:row.reference,status:row.status,contactedPartners:original,...(row.status==="sans_assureur"?{raison:`Aucun assureur partenaire référencé pour ${row.countryCode}. La demande est enregistrée, pas transmise.`}:{})};
+  }
 
   if (input.userId) {
     await notifyEvent({
       userId: input.userId,
       event: eligible.length > 0 ? "assurance_demande_recue" : "assurance_sans_assureur",
+      channels:["inapp"],
       vars: {
         reference: row.reference,
         formule: INSURANCE_FORMULA_LABELS[input.formula],

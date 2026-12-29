@@ -5,6 +5,7 @@ import { desc, eq } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { supportTickets } from "../schema.js";
 import {appendTicketEvent,ticketDetail} from "../support-dossiers.js";
 import { logAction, clientMeta } from "../audit.js";
@@ -37,18 +38,22 @@ export const supportRouter = router({
         details.reference ? `Référence : ${details.reference}` : "",
         "", input.message,
       ].filter((line, i) => line || i === 4).join("\n") : input.message;
-      const [t] = await db
+      const contactEmail=ctx.user?.email ?? input.contactEmail;
+      const {row:t}=await persistRequestWithReceipt({kind:"support",userId:ctx.user?.uid??null,guestEmail:contactEmail,language:ctx.req.cookies?.mkapms_lang,ip:ctx.req.ip,fingerprint:{...input,contactEmail}},async tx=>{
+      const [t] = await tx
         .insert(supportTickets)
         .values({
           userId: ctx.user?.uid ?? null,
           contactNom: input.contactNom,
-          contactEmail: ctx.user?.email ?? input.contactEmail,
+          contactEmail,
           sujet,
           message,
           priority: details?.kind === "securite" ? "elevee" : "normale",
           status: "ouvert",
         })
         .returning();
+      return t;
+      },async(tx,id)=>(await tx.select().from(supportTickets).where(eq(supportTickets.id,id)).limit(1))[0],row=>({reference:`SUP-${row.id}`}));
       return { id: t.id };
     }),
 

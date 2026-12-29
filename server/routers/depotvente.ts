@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { router, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { depotVente, serviceTracking } from "../schema.js";
 
 const statusLabels: Record<string, string> = {
@@ -37,14 +38,15 @@ export const depotVenteRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const { photos, prixSouhaite, ...rest } = input;
-      const [created] = await db.insert(depotVente).values({
+      const {row:created,created:createdNew}=await persistRequestWithReceipt({kind:"consignment",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [created] = await tx.insert(depotVente).values({
         clientId: ctx.user.uid,
         ...rest,
         prixSouhaite: prixSouhaite != null ? String(prixSouhaite) : undefined,
         photos: photos.length ? photos.join("\n") : null,
         status: "demande",
       }).returning();
-      await db.insert(serviceTracking).values({
+      await tx.insert(serviceTracking).values({
         userId: ctx.user.uid,
         serviceType: "depot_vente",
         serviceId: created.id,
@@ -53,9 +55,13 @@ export const depotVenteRouter = router({
         status: "demande",
         statusLabel: "Demande reçue",
       });
+      return created;
+      },async(tx,id)=>(await tx.select().from(depotVente).where(and(eq(depotVente.id,id),eq(depotVente.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:`DV-${row.id}`}));
+      if(!createdNew)return created;
       await notifyEvent({
         userId: ctx.user.uid,
         event: "depot_vente_enregistre",
+        channels:["inapp"],
         vars: { id: created.id, vehicule: `${input.marque} ${input.modele}` },
         url: "/compte",
       });

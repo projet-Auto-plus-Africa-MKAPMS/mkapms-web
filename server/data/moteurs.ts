@@ -104,11 +104,11 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 506;
+export const MANQUES_TOTAL = 505;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 6,
   "dependance_non_declaree": 109,
-  "dependance_sans_preuve": 53,
+  "dependance_sans_preuve": 52,
   "sans_logique_serveur": 9,
   "sans_ecran": 8,
   "ecran_sans_contenu": 307,
@@ -2320,6 +2320,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat",
       "core",
       "monitoring",
+      "notification",
       "partner_engine",
       "redirection",
       "seo",
@@ -2328,6 +2329,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDetectees": [
       "achat",
       "core",
+      "notification",
       "partner_engine",
       "smart"
     ],
@@ -2335,6 +2337,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat",
       "core",
       "monitoring",
+      "notification",
       "partner_engine",
       "redirection",
       "seo",
@@ -2350,6 +2353,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/historique.ts importe trpc.ts",
         "routers/historique.ts importe db.ts",
         "routers/historique.ts importe schema.ts"
+      ],
+      "notification": [
+        "routers/historique.ts importe notification-os/request-receipts.ts"
       ],
       "partner_engine": [
         "routers/historique.ts importe partner-engine/world-countries.ts",
@@ -2521,6 +2527,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "insurance-engine/service.ts importe notification-os/triggers.ts",
+        "insurance-engine/service.ts importe notification-os/request-receipts.ts",
         "insurance-engine/service.ts déclenche notifyEvent"
       ]
     },
@@ -4578,6 +4585,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "routers/cartegrise.ts importe notification-os/triggers.ts",
+        "routers/cartegrise.ts importe notification-os/request-receipts.ts",
         "routers/cartegrise.ts déclenche notifyEvent"
       ],
       "partner_engine": [
@@ -8146,6 +8154,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "routers/depannage.ts importe notification-os/triggers.ts",
+        "routers/depannage.ts importe notification-os/request-receipts.ts",
         "routers/depannage.ts déclenche notifyEvent"
       ],
       "partner_engine": [
@@ -13171,6 +13180,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat",
       "core",
       "country",
+      "notification",
       "payment",
       "permission",
       "redirection",
@@ -13202,6 +13212,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "country": [
         "client/src/pages/Comparateur.tsx embarque lib/currency.tsx (trpc.currency)"
+      ],
+      "notification": [
+        "routers/rentalApplications.ts importe notification-os/request-receipts.ts"
       ],
       "payment": [
         "routers/rentalApplications.ts importe payment-engine/checkout.ts"
@@ -13691,10 +13704,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "payment — routers/rentalApplications.ts importe payment-engine/checkout.ts"
-      },
-      {
-        "genre": "dependance_sans_preuve",
-        "detail": "notification"
       }
     ]
   },
@@ -14371,6 +14380,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/marketing.ts exige une session Identity (procédure protégée)"
       ],
       "notification": [
+        "routers/marketing.ts importe notification-os/request-receipts.ts",
         "services/marketing-mail.ts importe services/email.ts",
         "services/marketing-mail.ts importe services/resend-transport.ts"
       ],
@@ -15080,7 +15090,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "notifications",
       "notificationOs"
     ],
-    "fichiersServeur": 7,
+    "fichiersServeur": 9,
     "dependancesDeclarees": [
       "contract",
       "core",
@@ -15117,11 +15127,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/notifications.ts exige une session Identity (procédure protégée)"
       ],
       "language": [
+        "notification-os/request-receipts.ts importe language-os/index.ts",
         "notification-os/triggers.ts importe language-os/index.ts"
       ]
     },
     "dependants": [
       "achat",
+      "analytics",
       "assurance",
       "atelier",
       "auction_engine",
@@ -15141,6 +15153,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "monitoring",
       "partner_engine",
       "parts_engine",
+      "payment",
       "pieces",
       "pro_account",
       "proximity_engine",
@@ -15897,7 +15910,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "notification": [
         "partner-engine/dossier.ts importe notification-os/triggers.ts",
         "partner-engine/service.ts importe notification-os/triggers.ts",
-        "partner-engine/service.ts déclenche notifyEvent"
+        "partner-engine/service.ts importe notification-os/request-receipts.ts"
       ],
       "pro_portal": [
         "client/src/pages/partenaires/InscriptionPartenaire.tsx appelle trpc.proPortal",
@@ -16588,6 +16601,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "intelligences",
       "livraison_vehicule",
+      "notification",
       "payment_orchestrator",
       "permission",
       "smart",
@@ -16602,6 +16616,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "livraison",
       "livraison_vehicule",
+      "notification",
       "order_engine",
       "parts_engine",
       "payment_orchestrator",
@@ -16618,6 +16633,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "livraison",
       "livraison_vehicule",
+      "notification",
       "order_engine",
       "parts_engine",
       "payment_orchestrator",
@@ -16660,6 +16676,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "livraison_vehicule": [
         "client/src/pages/PaiementVehicule.tsx appelle trpc.livraisonVehicule"
+      ],
+      "notification": [
+        "routers/installments.ts importe notification-os/request-receipts.ts"
       ],
       "order_engine": [
         "modules/payment-review-context.ts importe order-engine/schema.ts",
@@ -18470,6 +18489,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "pro-account/service.ts importe notification-os/index.ts",
+        "pro-account/service.ts importe notification-os/request-receipts.ts",
         "pro-account/service.ts déclenche notifyEvent"
       ],
       "pro_portal": [
@@ -23657,6 +23677,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "routers/support.ts importe notification-os/triggers.ts",
+        "routers/support.ts importe notification-os/request-receipts.ts",
         "routers/support.ts déclenche notifyEvent"
       ],
       "payment": [
@@ -23910,6 +23931,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/transport.ts exige une session Identity (procédure protégée)"
       ],
       "notification": [
+        "routers/transport.ts importe notification-os/request-receipts.ts",
         "routers/transport.ts importe notification-os/triggers.ts",
         "routers/transport.ts déclenche notifyEvent"
       ],
@@ -25408,6 +25430,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "notification": [
         "routers/depotvente.ts importe notification-os/triggers.ts",
+        "routers/depotvente.ts importe notification-os/request-receipts.ts",
         "routers/depotvente.ts déclenche notifyEvent"
       ]
     },

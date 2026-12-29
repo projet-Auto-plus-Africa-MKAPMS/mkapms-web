@@ -8,6 +8,7 @@ import { breakdownProviders, breakdownRequests, breakdownQuotes, breakdownMissio
 import { requestReviewAfterCompletion } from "../reputation-engine/service.js";
 import { isKnownCountryCode } from "../partner-engine/world-countries.js";
 import { notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 
 async function notifierClient(requestId: number, event: "depannage_devis_recu" | "depannage_intervention", vars: Record<string, string | number>) {
   const [r] = await db.select({ clientId: breakdownRequests.clientId }).from(breakdownRequests).where(eq(breakdownRequests.id, requestId)).limit(1);
@@ -71,7 +72,8 @@ export const depannageRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const [r] = await db.insert(breakdownRequests).values({
+      const {row:r}=await persistRequestWithReceipt({kind:"breakdown",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [r] = await tx.insert(breakdownRequests).values({
         clientId: ctx.user.uid,
         countryCode: input.countryCode,
         typePanne: input.typePanne,
@@ -84,6 +86,8 @@ export const depannageRouter = router({
         photos: input.photos && input.photos.length > 0 ? JSON.stringify(input.photos) : undefined,
         status: "demande",
       }).returning();
+      return r;
+      },async(tx,id)=>(await tx.select().from(breakdownRequests).where(and(eq(breakdownRequests.id,id),eq(breakdownRequests.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:`DEP-${row.id}`}));
       return r;
     }),
 

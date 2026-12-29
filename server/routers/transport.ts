@@ -1,3 +1,4 @@
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { z } from "zod";
 import { and, desc, eq, isNull, or } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, proProcedure } from "../trpc.js";
@@ -65,7 +66,8 @@ export const transportRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const [b] = await db.insert(transportBookings).values({
+      const {row:b,created}=await persistRequestWithReceipt({kind:"transport",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [b] = await tx.insert(transportBookings).values({
         companyId: input.companyId,
         clientId: ctx.user.uid,
         vehicleId: input.vehicleId,
@@ -74,11 +76,15 @@ export const transportRouter = router({
         dateService: input.dateService,
         status: "demande",
       }).returning();
+      return b;
+      },async(tx,id)=>(await tx.select().from(transportBookings).where(and(eq(transportBookings.id,id),eq(transportBookings.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:`TR-${row.id}`}));
+      if(!created)return b;
       const [societe] = await db.select({ nom: transportCompanies.nom }).from(transportCompanies).where(eq(transportCompanies.id, input.companyId)).limit(1);
       const trajet = [input.depart, input.arrivee].filter(Boolean).join(" → ") || "à préciser";
       await notifyEvent({
         userId: ctx.user.uid,
         event: "transport_reservation",
+        channels:["inapp"],
         vars: { reference: `TR-${b.id}`, trajet, societe: societe?.nom ?? `#${input.companyId}` },
         url: "/compte",
       });

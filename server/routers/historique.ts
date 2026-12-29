@@ -1,3 +1,4 @@
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { isDirection } from "@shared/roles.js";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
@@ -30,7 +31,8 @@ export const historiqueRouter = router({
       vehicleType: z.enum(["voiture","moto","scooter","utilitaire","camion"]).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const [r] = await db.insert(vehicleReports).values({
+      const {row:r}=await persistRequestWithReceipt({kind:"history",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [r] = await tx.insert(vehicleReports).values({
         userId: ctx.user.uid,
         searchType: input.searchType,
         searchValue: input.searchValue,
@@ -39,6 +41,8 @@ export const historiqueRouter = router({
         status: "en_attente",
         paid: false,
       }).returning();
+      return r;
+      },async(tx,id)=>(await tx.select().from(vehicleReports).where(and(eq(vehicleReports.id,id),eq(vehicleReports.userId,ctx.user.uid))).limit(1))[0],row=>({reference:`HIST-${row.id}`}));
       return r;
     }),
 

@@ -54,6 +54,12 @@ const INTEGRATIONS_CALCULEES: Readonly<Record<string, readonly string[]>> = Obje
  * détaillé sous `core` ci-dessous.
  */
 export const TECHNICAL_INTEGRATIONS: Readonly<Record<string, readonly string[]>> = {
+  // The history and instalment routes use the new receipt transport as an
+  // infrastructure sink for a persisted request, not as a payment/history
+  // decision engine. A muted or unavailable transport never authorizes or
+  // rejects the request. Verified in request-receipts.integration.ts.
+  analytics: ["notification"],
+  payment: ["notification"],
   // core (l'orchestrateur central) ne consomme aucune logique métier
   // d'identity/audit/smart/ai_learning/visibility : son surface d'admin
   // (server/central-engines/, server/routers/admin.ts) vérifie une session

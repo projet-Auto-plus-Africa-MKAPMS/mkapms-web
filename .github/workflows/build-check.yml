@@ -405,6 +405,12 @@ jobs:
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery npm run db:migrate
           node --import tsx --test server/services/__tests__/transactional-https.test.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery node --import tsx server/routers/__tests__/password-recovery.integration.test.ts
+      - name: Accusés de réception transactionnels — formulaires réels, confidentialité et doublons
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE request_receipts_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/request_receipts_fixture npm run db:migrate
+          node --import tsx --test server/notification-os/__tests__/request-receipts.test.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/request_receipts_fixture node --import tsx server/notification-os/__tests__/request-receipts.integration.ts
       - name: Consentements marketing et remise des campagnes (fixture isolée)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_marketing_consent'
