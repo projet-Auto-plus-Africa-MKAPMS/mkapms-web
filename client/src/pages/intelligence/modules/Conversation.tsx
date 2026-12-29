@@ -89,7 +89,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import StandaloneGreeting from "../../../components/StandaloneGreeting";
-import StandaloneSuggestion,{recentConversationId} from "../../../components/StandaloneSuggestion";
+import StandaloneSuggestion,{recentConversationId,suggestionDraft,suggestionKinds} from "../../../components/StandaloneSuggestion";
 import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
@@ -399,6 +399,11 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const utils = trpc.useUtils();
   const conversations = useScopedRead(true,"ia-conversations",signal=>utils.client.intelligences.conversations.query({cote:"direction"},{signal}));
   const recentConversation = !conversations.isLoading&&!conversations.isError ? recentConversationId(conversations.data??[]) : null;
+  const personalSuggestions=suggestionKinds(recentConversation?"resume":"draft").map(kind=>({kind,onSelect:()=>{
+    if(questionRef.current.trim()||pieces.length||!credentialCurrent())return;
+    if(kind==="resume"&&recentConversation){ouvrirConversation(recentConversation);return;}
+    const draft=suggestionDraft(kind,selectedInterfaceLanguage());setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus();
+  }}));
   const filServeur = useScopedRead(!!sessionId,"ia-fil:"+sessionId,signal=>utils.client.intelligences.fil.query({sessionId:sessionId!},{signal}));
 
   const deposerFichier = trpc.intelligences.fichierDeposer.useMutation();
@@ -1428,7 +1433,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         }}>
           {fil.length === 0 ? (
             <div className="alhud-empty-state flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
-              {standaloneChat?<><StandaloneGreeting/>{!sessionId&&!busy&&!question.trim()&&pieces.length===0&&!composerFocus&&<StandaloneSuggestion kind={recentConversation?"resume":"draft"} onSelect={()=>{if(recentConversation&&credentialCurrent()){ouvrirConversation(recentConversation);}else{const draft="Aide-moi à rédiger un message : ";setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus();}}}/>}</>:<><Sparkles className="h-6 w-6" />
+              {standaloneChat?<><StandaloneGreeting/>{!sessionId&&!busy&&!question.trim()&&pieces.length===0&&!composerFocus&&<StandaloneSuggestion key={personalSuggestions.map(a=>a.kind).join(":")} actions={personalSuggestions}/>}</>:<><Sparkles className="h-6 w-6" />
               <h2>{mode === "travail" ? "À quel projet travaillons-nous ?" : "Comment puis-je vous aider ?"}</h2>
               <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : "Écris ta demande — même moteur que le Centre Intelligence direction."}</p></>}
             </div>

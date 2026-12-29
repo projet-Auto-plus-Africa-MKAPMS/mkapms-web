@@ -533,3 +533,25 @@
 .alhud-pdg-compact:not([data-expanded]){padding:5px!important;border-radius:25px;}
 .alhud-pdg-compact:not([data-expanded]) .alhud-composer-input{order:0;flex:1 1 190px!important;width:auto!important;min-width:100px!important;height:44px!important;min-height:44px!important;max-height:44px!important;overflow:hidden;padding:8px 6px!important;white-space:nowrap;}
 .alhud-pdg-compact[data-expanded=true] .alhud-composer-input{order:-1;flex:1 0 100%!important;width:100%;}
+
+/* Suggestion stack, one readable card at rest. The two rear edges hint at
+   existing real actions without presenting their text or interactive targets. */
+.alhud-suggestion-stack{width:min(100%,450px);max-width:100%;margin:12px auto 0;--stack-progress:0;position:relative;text-align:left;}
+.alhud-suggestion-stack .alhud-entry-suggestion{width:100%;margin:0;}
+.alhud-stack-front{position:relative;isolation:isolate;}
+.alhud-stack-front[data-multiple=true]::before,.alhud-stack-front[data-multiple=true]::after{content:"";position:absolute;z-index:-1;left:8px;right:8px;top:7px;bottom:-6px;background:#fff;border:1px solid #e8edf2;border-radius:22px;box-shadow:0 3px 8px #18365109;opacity:calc(1 - var(--stack-progress));pointer-events:none;}
+.alhud-stack-front[data-multiple=true]::after{left:15px;right:15px;bottom:-12px;z-index:-2;}
+.alhud-stack-card-primary{padding-right:59px!important;}
+.alhud-stack-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-width:44px;min-height:44px;display:grid;place-items:center;border:1px solid #fff;border-radius:50%;background:#f5f7fb;color:#506989;cursor:pointer;touch-action:none;box-shadow:0 2px 6px #1836510e;}
+.alhud-stack-toggle svg{width:20px;height:20px;}
+.alhud-stack-toggle:focus-visible{outline:2px solid #5274da;outline-offset:2px;}
+.alhud-suggestion-stack:not([data-expanded=true]) .alhud-stack-front{touch-action:pan-x pinch-zoom;}
+.alhud-stack-details{display:grid;grid-template-rows:var(--stack-track,0fr);transition:grid-template-rows .25s cubic-bezier(.2,.8,.2,1);overflow:hidden;}
+.alhud-stack-details>div{min-height:0;overflow:hidden;display:grid;gap:8px;padding:calc(var(--stack-progress)*10px) 2px calc(var(--stack-progress)*8px);}
+.alhud-suggestion-stack:not([data-expanded=true]) .alhud-stack-details{pointer-events:none;}
+.alhud-suggestion-stack[data-dragging=true] .alhud-stack-details{transition:none;}
+.alhud-suggestion-stack[data-expanded=true] .alhud-stack-front::before,.alhud-suggestion-stack[data-expanded=true] .alhud-stack-front::after{opacity:0;}
+.alhud-suggestion-translate .alhud-suggestion-icon{background:linear-gradient(145deg,#e4f0ff,#e9e3ff);color:#5161ab;}
+.alhud-suggestion-plan .alhud-suggestion-icon{background:linear-gradient(145deg,#e6f5ee,#dff1ff);color:#33765f;}
+@media(prefers-reduced-motion:reduce){.alhud-stack-details{transition:none!important;}}
+@media(max-height:450px){.alhud-suggestion-stack{display:none;}}
