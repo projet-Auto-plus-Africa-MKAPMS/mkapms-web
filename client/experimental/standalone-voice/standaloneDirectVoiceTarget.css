@@ -1,0 +1,24 @@
+/* Inactive target-only component, no global styling or changes to PDG/auto. */
+.alhud-direct-target{position:fixed;inset:0;z-index:10100;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff;color:#12213b;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.45}
+.alhud-direct-target header{display:flex;justify-content:space-between;align-items:center;font-size:.95rem;font-weight:650}
+.alhud-direct-target button{display:inline-grid;place-items:center;min-height:44px;min-width:44px;border:1px solid #d5deeb;background:#fff;color:#19283e;border-radius:999px;cursor:pointer;font:inherit}
+.alhud-direct-target button:focus-visible{outline:2px solid #1f67e9;outline-offset:3px}
+.alhud-direct-target button:disabled{opacity:.42;cursor:default}
+.alhud-direct-target main{display:grid;place-content:center;justify-items:center;gap:25px;min-height:0}
+.alhud-direct-target main p{min-height:1.5em;margin:0;font-size:1.05rem;font-weight:550}
+.alhud-direct-orb{--direct-energy:0;--direct-output:0;--direct-capture:0;width:min(51vw,35vh,300px);aspect-ratio:1;border-radius:50%;position:relative;background:radial-gradient(circle at 30% 22%,#e0f6ff,#68b8ff 32%,#486afe 62%,#25288d);box-shadow:0 12px 40px rgb(65 98 220 / 22%),0 0 calc(10px + 45px * var(--direct-energy)) rgb(70 116 255 / 45%);transform:scale(calc(1 + .11 * var(--direct-energy)));transition:transform 55ms linear,box-shadow 55ms linear;overflow:clip}
+.alhud-direct-orb span,.alhud-direct-orb i,.alhud-direct-orb b{position:absolute;inset:0;border-radius:50%;border:1px solid rgb(255 255 255 / 32%);background:radial-gradient(ellipse at 42% 25%,rgb(255 255 255 / 36%),transparent 65%)}
+.alhud-direct-orb i{inset:calc(10% - 6% * var(--direct-capture));border:2px solid rgb(180 238 255 / 45%)}
+.alhud-direct-orb b{inset:calc(18% - 9% * var(--direct-output));border:2px solid rgb(234 225 255 / 48%)}
+.alhud-direct-orb[data-energized=true] span{animation:alhud-direct-real-rotation 2.4s linear infinite}
+@keyframes alhud-direct-real-rotation{to{transform:rotate(360deg)}}
+.alhud-direct-target[data-theme=neige] .alhud-direct-orb{background:radial-gradient(circle at 28% 22%,#fff,#eaf5ff 38%,#b4d2ec 70%,#789ac1);box-shadow:0 10px 40px rgb(76 129 186 / 24%),0 0 calc(8px + 35px * var(--direct-energy)) rgb(108 154 204 / 40%)}
+.alhud-direct-target footer{display:flex;justify-content:center;gap:16px;padding-bottom:8px}
+.alhud-direct-target footer button{width:58px;height:58px;box-shadow:0 4px 12px rgb(25 50 90 / 10%)}
+.alhud-direct-target button.alhud-direct-end{background:#d42e43;color:#fff;border-color:#d42e43}
+.alhud-direct-settings{position:absolute;top:66px;right:18px;z-index:2;background:#fff;border:1px solid #d9e3f0;padding:16px;border-radius:16px;box-shadow:0 10px 38px #1233;display:grid;gap:14px;max-width:calc(100vw - 36px)}
+.alhud-direct-settings label{display:grid;gap:8px}
+.alhud-direct-settings button{border-radius:8px;padding:8px}
+.alhud-direct-consent{align-self:center;justify-self:center;grid-row:1/-1;width:min(100%,440px);padding:24px;border:1px solid #e0e7f2;border-radius:20px;box-shadow:0 12px 36px #2342;display:grid;gap:14px;box-sizing:border-box}
+.alhud-direct-consent h2,.alhud-direct-consent p{margin:0}.alhud-direct-consent label{display:flex;align-items:center;gap:10px}.alhud-direct-consent>div{display:flex;gap:12px;flex-wrap:wrap}.alhud-direct-consent button{padding:10px 18px}.alhud-direct-consent button:first-child{background:#2865e2;color:#fff}
+@media(prefers-reduced-motion:reduce){.alhud-direct-orb,.alhud-direct-orb[data-energized=true] span{animation:none;transition:none}}

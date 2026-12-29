@@ -194,6 +194,10 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   }),
 
   // AL-HUDHUD·M : conversations, fichiers, projets, mémoire
+  // Isolated standalone audio transcript: origin owner explicitly removed
+  // (voice turns cascade), even if legacy session ownership ever changes.
+  // Financial reservations are separate and do not contain transcript text.
+  supprimer("in_voice_chat_bindings", de("account_id")),
   supprimer(
     "in_outils_journal",
     (cible) =>

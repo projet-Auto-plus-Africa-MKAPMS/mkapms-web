@@ -110,6 +110,12 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-pro-workspace-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-ia-guest-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-turn-voice-browser.mjs
+          node scripts/test-standalone-voice-media-browser.mjs
+          QA_ENGINE=webkit node scripts/test-standalone-voice-media-browser.mjs
+          QA_VIEWPORTS=320x740,390x844,768x1024,1024x768,1440x900 node scripts/test-standalone-direct-target-browser.mjs
+          QA_ENGINE=webkit QA_VIEWPORTS=390x844,768x1024,1024x768 node scripts/test-standalone-direct-target-browser.mjs
+          node --import tsx scripts/test-standalone-duplex-websocket-browser.mjs
+          QA_ENGINE=webkit node --import tsx scripts/test-standalone-duplex-websocket-browser.mjs
           node scripts/test-voix-ecran-browser.mjs
           npm run check:android-appids
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
@@ -376,10 +382,15 @@ jobs:
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access node --import tsx server/intelligences/__tests__/developer-access.integration.test.ts
       - name: Fondations voix autonome — permissions, coût, arrêt et réservations PostgreSQL (aucun fournisseur)
         run: |
-          node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts
+          node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts server/intelligences/voix-autonome/transport/relay.test.ts server/intelligences/voix-autonome/transport/turn-control.test.ts server/intelligences/voix-autonome/transport/duplex-conversation.test.ts server/intelligences/voix-autonome/transport/duplex-websocket.test.ts
+          node --test scripts/test-standalone-pcm-worklet.mjs
+          node --import tsx --test client/src/lib/standaloneVoiceMedia/directSession.test.ts server/intelligences/voix-autonome/transport/duplex-adapter-contract.test.ts server/intelligences/voix-autonome/transport/storage-boundary.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE voice_autonomous_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_autonomous_fixture npm run db:migrate
           VOICE_LEDGER_TEST_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_autonomous_fixture node --import tsx --test server/intelligences/voix-autonome/__tests__/ledger.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE voice_transcript_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_transcript_fixture npm run db:migrate
+          VOICE_TRANSCRIPT_TEST_DB=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_transcript_fixture node --import tsx --test server/intelligences/voix-autonome/transport/pg-transcript.integration.test.ts
       - name: Rappels personnels IA — notifications privées et échéances atomiques
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_ia_reminders'

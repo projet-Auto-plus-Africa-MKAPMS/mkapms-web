@@ -11542,7 +11542,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "developerConsent"
     ],
-    "fichiersServeur": 131,
+    "fichiersServeur": 148,
     "dependancesDeclarees": [
       "ai_fabric",
       "audit",
@@ -12065,6 +12065,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "in_shadow_runs",
       "in_sondes_openai",
       "in_usage",
+      "in_voice_chat_bindings",
+      "in_voice_chat_turns",
       "in_voice_reservations"
     ],
     "acces": [
