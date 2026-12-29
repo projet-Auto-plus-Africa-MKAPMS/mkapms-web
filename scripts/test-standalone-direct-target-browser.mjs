@@ -26,7 +26,7 @@ const formats=(process.env.QA_VIEWPORTS||"390x844").split(",").map(value=>{
 try{
  for(const viewport of formats){
  const size=viewport.width+"x"+viewport.height;
- const modes=viewport.width===390?["account","guest","denied","pending-owner","authority-replaced","notice-changed"]:["account","guest"];
+ const modes=process.env.QA_CAPTURE_ONLY==="1"?["account"]:viewport.width===390?["account","guest","denied","pending-owner","authority-replaced","notice-changed"]:["account","guest"];
  for(const mode of modes){
   const page=await browser.newPage({viewport});
   const visibleInside=async locator=>{
@@ -88,20 +88,27 @@ try{
   await visibleInside(dialog.getByRole("button",{name:"Terminer la communication"}));
   await visibleInside(dialog.getByRole("button",{name:"Réglages de communication vocale"}));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
-  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-normal.png"});
+  if(process.env.QA_CAPTURE_ONLY==="1"&&process.env.QA_CAPTURE_THEME==="normal"){
+    assert(process.env.QA_CAPTURE_DIR);await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-normal.png"});
+    await dialog.getByRole("button",{name:"Terminer la communication"}).click();await page.close();console.log("CAPTURE",size,"normal fixture");continue;
+  }
   await dialog.getByRole("button",{name:"Réglages de communication vocale"}).click();
   await visibleInside(dialog.getByLabel("Apparence",{exact:true}));await visibleInside(dialog.getByLabel("Volume",{exact:true}));
   await dialog.getByLabel("Apparence",{exact:true}).selectOption("neige");
   await page.waitForFunction(()=>document.querySelector(".alhud-direct-target")?.dataset.theme==="neige");
   assert.equal(await dialog.getAttribute("data-theme"),"neige");
   await dialog.getByRole("button",{name:"Réglages de communication vocale"}).click();
-  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-neige.png"});
+  if(process.env.QA_CAPTURE_ONLY==="1"){
+    assert(process.env.QA_CAPTURE_DIR);await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-neige.png"});
+    await dialog.getByRole("button",{name:"Terminer la communication"}).click();await page.close();console.log("CAPTURE",size,"neige fixture");continue;
+  }
   if(viewport.width===768){
     await page.setViewportSize({width:1024,height:768});
     await visibleInside(dialog.locator(".alhud-direct-orb"));await visibleInside(dialog.getByRole("button",{name:"Terminer la communication"}));
     assert.equal(await page.evaluate(()=>window.voiceFixture.activation),1);
     await page.setViewportSize(viewport);
     await visibleInside(dialog.getByRole("button",{name:"Couper le microphone"}));
+    assert.equal(await dialog.getByRole("button",{name:"Couper le microphone"}).isEnabled(),true,"rotation must not silently end session");
   }
   // Real graph remains active, fixture's background work lifecycle independent.
   const before=await page.evaluate(()=>window.voiceFixture.workTicks);
