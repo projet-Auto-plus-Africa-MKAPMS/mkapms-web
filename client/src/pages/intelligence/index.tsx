@@ -1,3 +1,4 @@
+import StandaloneGreeting from "../../components/StandaloneGreeting";
 import NativeSessionStatus from "../../components/NativeSessionStatus";
 import { isDedicatedVariant } from "../../lib/appVariant";
 import { NativeAssistantConversation } from "../../components/AssistantFlottant";
@@ -89,10 +90,7 @@ function Dashboard({ onOpen, boutique, niveauComplet }: { onOpen: (key: CleModul
   useEffect(()=>{if(!niveauComplet)return;const id=window.setInterval(etats.refetch,60_000);return()=>window.clearInterval(id);},[niveauComplet]);
   if (!niveauComplet) {
     return <section className="alhud-home" aria-label="Accueil AL-HUDHUD·M">
-      <div className="alhud-home-title">
-        <h1>AL-HUDHUD·M</h1>
-        <p>Votre assistant personnel généraliste</p>
-      </div>
+      <div className="alhud-home-title"><StandaloneGreeting/></div>
       <button type="button" className="alhud-project-card" onClick={() => onOpen("conversation")}>
         <span className="alhud-project-icon"><MessageCircle /></span>
         <span><strong>Commencer une conversation</strong><small>Apprendre, rédiger, expliquer, traduire et préparer vos idées</small></span>
