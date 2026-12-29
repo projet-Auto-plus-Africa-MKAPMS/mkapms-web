@@ -23,7 +23,7 @@ public class MainActivity extends BridgeActivity {
 
     // Reapply only the IA palette after the OS returns from recents or changes
     // configuration. The existing inset listener/initial padding is not reinstalled.
-    @Override protected void onResume() {
+    @Override public void onResume() {
         super.onResume();
         if (getBridge() != null) SafeWebViewInsets.refreshIntelligenceAppearance(getWindow(), getBridge().getWebView());
     }
