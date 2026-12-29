@@ -73,9 +73,16 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   if(process.env.QA_CAPTURE_DIR){await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-stack-open.png"});}
   const closeStack=stack.getByRole("button",{name:"Replier les suggestions"});await closeStack.focus();await page.keyboard.press("Escape");await toggle.waitFor();assert.equal(await toggle.getAttribute("aria-expanded"),"false");await toggle.press("Enter");await closeStack.waitFor();await stack.getByRole("button",{name:"Traduire un texte"}).click();assert.equal(await composer.inputValue(),"Traduis le texte suivant vers la langue : ");assert.equal(requests.length,0);await composer.fill("");await composer.blur();
 
+  const header=page.locator(".alhud-approved-header"),replacedLabel=isGuest?"Nouveau fil":"Conversation";
+  const restHeaderSlot=await header.getByRole("button",{name:replacedLabel,exact:true}).boundingBox();assert(restHeaderSlot);
   await composer.focus();await entry.locator(".alhud-compact-gauge").waitFor();await entry.locator(".alhud-composer-send").waitFor();assert.equal(await entry.getAttribute("data-expanded"),"true");
-  assert.equal(await entry.getAttribute("data-editing"),"true");assert.equal(await entry.getByRole("button",{name:"Ajouter une pièce jointe"}).count(),0);const focusedVoice=await entry.getByRole("button",{name:"Conversation vocale"}).boundingBox(),focusBar=await entry.boundingBox();assert(focusedVoice&&focusBar&&focusedVoice.x-focusBar.x<12);assert.equal(await entry.getByRole("button",{name:"Conversation vocale"}).count(),1);
-  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-editing-blue-left.png"});
+  const headerVoice=header.getByRole("button",{name:"Conversation vocale",exact:true});await headerVoice.waitFor();
+  assert.equal(await entry.getAttribute("data-editing"),"true");assert.equal(await header.getByRole("button",{name:replacedLabel,exact:true}).count(),0);
+  assert.equal(await entry.getByRole("button",{name:"Conversation vocale"}).count(),0);assert.equal(await page.getByRole("button",{name:"Conversation vocale",exact:true}).count(),1);
+  const plus=await entry.getByRole("button",{name:"Ajouter une pièce jointe"}).boundingBox(),focusBar=await entry.boundingBox();assert(plus&&focusBar&&plus.x-focusBar.x<12);
+  const focusedVoice=await headerVoice.boundingBox(),headerBox=await header.boundingBox();assert(focusedVoice&&headerBox&&focusedVoice.y<headerBox.y+headerBox.height&&focusedVoice.x+focusedVoice.width/2>headerBox.x+headerBox.width/2);assert(Math.abs(focusedVoice.x-restHeaderSlot.x)<3&&Math.abs(focusedVoice.y-restHeaderSlot.y)<3);assert(isGuest?await header.getByRole("link",{name:"Connexion",exact:true}).isVisible():await header.getByRole("button",{name:"Recherche",exact:true}).isVisible());
+  const focusStyle=await entry.evaluate(el=>({outline:getComputedStyle(el).outlineColor,outlineWidth:getComputedStyle(el).outlineWidth,shadow:getComputedStyle(el).boxShadow,inputOutline:getComputedStyle(el.querySelector("textarea")).outlineStyle,inputShadow:getComputedStyle(el.querySelector("textarea")).boxShadow}));assert.equal(focusStyle.outline,"rgb(201, 205, 211)");assert.equal(focusStyle.outlineWidth,"1px");assert.match(focusStyle.shadow,/inset/);assert.equal(focusStyle.inputOutline,"none");assert.equal(focusStyle.inputShadow,"none");
+  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-editing-blue-header.png"});
 
 
   await composer.fill("Brouillon ordinaire conservé");
@@ -89,7 +96,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   else await page.getByRole("button",{name:"Arrêter la dictée (garder le texte)"}).click();
   await page.waitForFunction(()=>window.__voice.active===0);
   await composer.fill("Brouillon ordinaire conservé");
-  await composer.focus();await entry.getByRole("button",{name:"Conversation vocale"}).waitFor();assert.equal(await entry.getByRole("button",{name:"Ajouter une pièce jointe"}).count(),0);await blue.click();
+  await composer.focus();await headerVoice.waitFor();assert.equal(await entry.getByRole("button",{name:"Ajouter une pièce jointe"}).count(),1);await blue.click();
   const voice=page.getByRole("dialog",{name:"Conversation vocale par tours"});
   await voice.waitFor();
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"opening blue never requests microphone");
@@ -122,7 +129,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   for(let i=0;i<100&&requests.length<2;i++)await page.waitForTimeout(100);
   assert.equal(requests.length,2);assert.equal(requests[1].question,"Parole finale autorisée");
   await voice.getByRole("button",{name:"Fermer la conversation vocale"}).click();release();held=null;
-  await voice.waitFor({state:"detached"});await entry.getByRole("button",{name:"Ajouter une pièce jointe"}).waitFor();assert.equal(await entry.getAttribute("data-editing"),null);const restoredBlue=await blue.boundingBox(),restoredBar=await entry.boundingBox();assert(restoredBlue&&restoredBar&&restoredBlue.x>restoredBar.x+restoredBar.width/2);await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.__voice.utterances.length),1,"closed pending reply must never play");
+  await voice.waitFor({state:"detached"});await entry.getByRole("button",{name:"Conversation vocale",exact:true}).waitFor();await header.getByRole("button",{name:replacedLabel,exact:true}).waitFor();assert.equal(await headerVoice.count(),0);assert.equal(await entry.getAttribute("data-editing"),null);const restoredBlue=await blue.boundingBox(),restoredBar=await entry.boundingBox();assert(restoredBlue&&restoredBar&&restoredBlue.x>restoredBar.x+restoredBar.width/2);await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.__voice.utterances.length),1,"closed pending reply must never play");
   assert.equal(await composer.inputValue(),"Brouillon ordinaire conservé");
   await blue.click();await voice.waitFor();await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();assert.equal(await voice.getByRole("checkbox").isChecked(),true,"explicit consent persists for same owner/guest visit");assert.equal(await voice.getAttribute("data-theme"),"neige");await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();await say.click();await page.waitForFunction(()=>window.__voice.active===1);
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Lecture puis arrière-plan");else{const r=v.reco.at(-1);r.emit("Lecture puis arrière-plan",true);r.stop();}});

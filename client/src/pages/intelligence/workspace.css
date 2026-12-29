@@ -518,7 +518,7 @@
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch{border:1px solid #fff;background:#f0f3f7;box-shadow:inset 0 1px 3px #253c5810,0 2px 6px #253c580b;}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch button.active{background:#fff;box-shadow:0 2px 7px #18365117,inset 0 1px 0 #fff;border:1px solid #fff;}
 .alhud-compact-entry.alhud-composer{border:1px solid #fff;box-shadow:0 4px 18px #18365113,0 1px 3px #153d6311,inset 0 1px 0 #fff;outline:1px solid #e6ebf0;}
-.alhud-compact-entry.alhud-composer:focus-within{border-color:#fff;outline:2px solid #8eaff3;box-shadow:0 4px 18px #18365116;}
+.alhud-compact-entry.alhud-composer:focus-within{border-color:#fff;outline:1px solid #cdd1d7;box-shadow:0 4px 12px #313c4b26,inset 0 2px 6px #313c4b20,inset 0 -2px 1px #fff;}
 .alhud-compact-entry .alhud-composer-action,.alhud-compact-entry .alhud-composer-send{border-radius:50%;transition:box-shadow .16s ease,transform .12s ease;}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):focus-visible,.alhud-compact-entry :is(button,input,textarea):focus-visible{outline:2px solid #5274da;outline-offset:2px}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):active,.alhud-compact-entry button:active,.alhud-entry-suggestion:active{transform:scale(.97)}
@@ -556,10 +556,7 @@
 @media(prefers-reduced-motion:reduce){.alhud-stack-details{transition:none!important;}}
 @media(max-height:450px){.alhud-suggestion-stack{display:none;}}
 
-/* The single existing blue voice control takes the left place of + only during
-   active editing. Restoring focus/keyboard state restores the original order. */
-.alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-plus{display:none!important}
-.alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-voice{order:0!important;margin-left:0!important;margin-right:0!important}
+/* Attachment + remains at its original place; the blue voice control uses the header slot during editing. */
 .alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-gauge{margin-left:auto!important}
 .alhud-reply-rating{max-width:260px;}
 .alhud-reply-rating button[aria-pressed=true]{background:#e8efff;color:#2857cb;}
@@ -575,3 +572,15 @@
 .alhud-compact-entry .alhud-compact-voice{background:linear-gradient(150deg,#3b91e5,#1766ba);border:1px solid #fff;box-shadow:0 2px 5px #12539a2e,inset 0 1px 1px #ffffff42;}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button:hover,.alhud-compact-entry .alhud-composer-action:not(.alhud-compact-voice):hover{background:#fff;box-shadow:0 2px 7px #18365122,inset 0 1px 0 #fff;}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):focus-visible,.alhud-compact-entry :is(button,input,textarea):focus-visible{outline:2px solid #5274da;outline-offset:2px;}
+
+/* Standalone only: neutral, single tactile relief on entry. The outer container
+   visibly changes on keyboard focus so a second blue textarea ring is unnecessary. */
+.alhud-compact-entry.alhud-composer{background:linear-gradient(160deg,#fff,#fbfcfd);border:1px solid #fff;outline:1px solid #e0e2e6;box-shadow:0 3px 9px #313c4b19,0 1px 2px #313c4b12,inset 0 2px 1px #fff;}
+.alhud-compact-entry.alhud-composer:focus-within{background:linear-gradient(160deg,#fff,#fafbfc);border-color:#fff;outline:1px solid #c9cdd3;outline-offset:0;box-shadow:0 4px 12px #313c4b26,0 1px 2px #313c4b20,inset 0 2px 6px #313c4b20,inset 0 -2px 1px #fff;}
+.alhud-compact-entry.alhud-composer .alhud-composer-input:focus,.alhud-compact-entry.alhud-composer .alhud-composer-input:focus-visible{outline:none!important;box-shadow:none!important;-webkit-tap-highlight-color:rgba(54,63,74,.08);}
+.alhud-compact-entry :is(button,input:not(.alhud-composer-input)):focus-visible{outline:2px solid #707780;outline-offset:2px;}
+.alhud-header-chat-slot{display:contents;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button.alhud-header-voice{color:#fff;background:linear-gradient(150deg,#3b91e5,#1766ba);border:1px solid #fff;box-shadow:0 2px 5px #12539a2e,inset 0 1px 1px #ffffff42;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button.alhud-header-voice:hover{background:linear-gradient(150deg,#3b91e5,#1766ba);box-shadow:0 3px 7px #12539a48,inset 0 1px 1px #ffffff42;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button.alhud-header-voice:focus-visible{outline:2px solid #707780;outline-offset:2px;}
+@media(forced-colors:active){.alhud-compact-entry.alhud-composer:focus-within{outline:2px solid Highlight;outline-offset:1px;}.alhud-approved-header .alhud-round-button.alhud-header-voice:focus-visible,.alhud-compact-entry :is(button,input:not(.alhud-composer-input)):focus-visible{outline:2px solid Highlight;outline-offset:2px;}}

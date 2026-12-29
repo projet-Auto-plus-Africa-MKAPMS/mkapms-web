@@ -206,11 +206,12 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const carteSaisie=useRef<HTMLFormElement>(null);
   useMenuDansEcran(carteSaisie,pleinEcran ? composerMenu : null);
   const [composerFocus,setComposerFocus]=useState(false);
+  const [headerEditing,setHeaderEditing]=useState(false);
   const [recentUse,setRecentUse]=useState<{kind:SuggestionKind;at:number}|null>(null);
   const photosNatives=useRef<HTMLInputElement>(null);
   const cameraNative=useRef<HTMLInputElement>(null);
   const basculerMenu=(menu: NonNullable<typeof composerMenu>)=>setComposerMenu(m=>m===menu?null:menu);
-  useEffect(()=>{setComposerMenu(null);},[travailVisiteur,pathname,search]);
+  useEffect(()=>{setComposerMenu(null);if(travailVisiteur){setComposerFocus(false);setHeaderEditing(false);}},[travailVisiteur,pathname,search]);
   const [guestKey] = useState(()=>standalone&&!connecte?nouvelleCleVisiteur():null);
   const sessionInviteeValide = !standalone || connecte || !!guestKey;
   const [domaine, setDomaine] = useState(() => standalone ? "generaliste" : pleinEcran && domaineExplicite === "professionnel" ? "professionnel" : "automobile");
@@ -227,9 +228,21 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const generationDicteeNative=useRef(0);
   const entree = useRef<HTMLTextAreaElement>(null);
   const voicePress=useRef(false),voiceRelease=useRef<number|undefined>(undefined);
-  useStandaloneComposerKeyboard(standalone,composerFocus,entree,()=>{if(!voicePress.current)setComposerFocus(false);});
+  const headerVoice=useRef<HTMLButtonElement>(null),bottomVoice=useRef<HTMLButtonElement>(null);
+  const composerOwnsFocus=(target:EventTarget|null)=>!!target&&(carteSaisie.current?.contains(target as Node)||headerVoice.current?.contains(target as Node));
+  const editorOwnsFocus=(target:EventTarget|null)=>!!target&&(target===entree.current||headerVoice.current?.contains(target as Node));
+  useStandaloneComposerKeyboard(standalone,composerFocus,entree,()=>{if(!voicePress.current){setComposerFocus(false);setHeaderEditing(false);}});
   useEffect(()=>()=>{if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);},[]);
-  const releaseVoicePress=()=>{if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);voiceRelease.current=window.setTimeout(()=>{voicePress.current=false;if(document.activeElement!==entree.current)setComposerFocus(false);},320);};
+  const releaseVoicePress=()=>{if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);voiceRelease.current=window.setTimeout(()=>{voicePress.current=false;if(!editorOwnsFocus(document.activeElement))setHeaderEditing(false);if(!composerOwnsFocus(document.activeElement))setComposerFocus(false);},320);};
+  const keepEditingThroughControlPress=(e:PointerEvent<HTMLFormElement>)=>{if(standalone&&headerEditing&&e.isPrimary&&e.button===0&&e.target instanceof Element&&e.target.closest("button")){voicePress.current=true;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);}};
+  useEffect(()=>{
+    if(!(standalone))return;
+    // A native touch can finish outside the original control or after the
+    // keyboard resizes. Never leave a stale press lock on the editor.
+    const release=()=>{if(voicePress.current)releaseVoicePress();};
+    window.addEventListener("pointerup",release,true);window.addEventListener("pointercancel",release,true);
+    return()=>{window.removeEventListener("pointerup",release,true);window.removeEventListener("pointercancel",release,true);};
+  },[standalone]);
   useLayoutEffect(()=>{
     if(!pleinEcran||!entree.current)return;
     const el=entree.current;
@@ -568,6 +581,9 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     </aside>;
   }
 
+  const voiceInHeader=standalone&&headerEditing&&!travailVisiteur;
+  const renderVoiceButton=(inHeader:boolean)=><button type="button" ref={inHeader?headerVoice:bottomVoice} className={inHeader?"alhud-round-button alhud-header-voice":"alhud-composer-action alhud-compact-voice"} aria-label={standalone?"Conversation vocale":"Voix et réglages de dictée"} title={standalone?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={standalone?turnVoiceOpen:composerMenu==="vocal"} disabled={standalone&&(bloque||!choisi||proBloque)} onBlur={e=>{if(inHeader&&!voicePress.current){if(!editorOwnsFocus(e.relatedTarget))setHeaderEditing(false);if(!composerOwnsFocus(e.relatedTarget))setComposerFocus(false);}}} onPointerDown={e=>{if(standalone&&composerFocus&&e.isPrimary&&e.button===0){voicePress.current=true;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);if(e.pointerType!=="touch"&&document.activeElement===entree.current)e.preventDefault();}}} onPointerUp={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerCancel={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerLeave={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onClick={e=>{if(standalone){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);entree.current?.blur();setComposerFocus(false);setHeaderEditing(false);if(!inHeader)e.currentTarget.focus({preventScroll:true});setComposerMenu(null);setTurnVoiceOpen(true);}else basculerMenu("vocal");}}><AudioLines size={22}/></button>;
+
   const renderMenuVisiteur=()=><>
         <div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>
         <div className="alhud-approved-menu"><div className="alhud-menu-brand"><Sparkles aria-hidden="true" className="alhud-independent-mark"/><strong>AL-HUDHUD·M</strong></div>
@@ -601,7 +617,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>setTravailVisiteur(true)} disabled={bloque}>Travail</button>
         </div>
         <div className="alhud-header-actions">
-          <button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>
+          {voiceInHeader?renderVoiceButton(true):<button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>}
           <Link to="/connexion?next=%2Fintelligence" className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>
@@ -648,17 +664,17 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     <div hidden={travailVisiteur} data-testid="assistant-public-composer" className={`max-h-[65%] shrink-0 overscroll-contain border-t border-[#d6e0e8] bg-white p-2.5 ${pleinEcran?"alhud-composer-wrap alhud-compact-wrap w-full self-center overflow-visible":"overflow-y-auto"}`}>
 
       {photos.length>0&&<div className="mb-1.5 flex max-w-full gap-2 overflow-x-auto" aria-label="Photos jointes">{photos.map((photo,i)=><div key={i} className="relative shrink-0 rounded-lg bg-slate-100 p-1"><img src={photo.donnees} alt={photo.nom} className="h-10 w-12 rounded-lg object-cover"/><button type="button" disabled={bloque} onClick={()=>setPhotos(p=>p.filter((_,n)=>n!==i))} aria-label={`Retirer ${photo.nom}`} className="absolute right-0 top-0 rounded-full bg-[#163d61] p-1 text-white"><X size={13}/></button></div>)}</div>}
-      <form ref={carteSaisie} data-editing={standalone&&composerFocus?"true":undefined} data-expanded={pleinEcran&&(composerFocus||!!question.trim()||(standalone&&(photos.length>0||dictee||lecturePhotos||assistant.isPending||!!composerMenu)))?"true":undefined} className={pleinEcran?`alhud-composer alhud-compact-pill flex items-end gap-2${standalone?" alhud-compact-entry":""}`:""} onBlur={e=>{if(standalone&&!voicePress.current&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);else if(standalone&&e.key==="Escape"&&composerFocus){e.preventDefault();entree.current?.blur();setComposerFocus(false);requestAnimationFrame(()=>carteSaisie.current?.querySelector<HTMLButtonElement>('button[aria-label="Ajouter une pièce jointe"]')?.focus({preventScroll:true}));}}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
+      <form ref={carteSaisie} onPointerDownCapture={keepEditingThroughControlPress} onPointerUpCapture={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerCancelCapture={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerLeave={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} data-editing={voiceInHeader?"true":undefined} data-expanded={pleinEcran&&(composerFocus||!!question.trim()||(standalone&&(photos.length>0||dictee||lecturePhotos||assistant.isPending||!!composerMenu)))?"true":undefined} className={pleinEcran?`alhud-composer alhud-compact-pill flex items-end gap-2${standalone?" alhud-compact-entry":""}`:""} onBlur={e=>{if(standalone&&!voicePress.current&&!composerOwnsFocus(e.relatedTarget)){setComposerFocus(false);setHeaderEditing(false);}}} onKeyDown={e=>{if(pleinEcran&&e.key==="Escape"&&composerMenu)setComposerMenu(null);else if(standalone&&e.key==="Escape"&&composerFocus){e.preventDefault();entree.current?.blur();setComposerFocus(false);setHeaderEditing(false);requestAnimationFrame(()=>carteSaisie.current?.querySelector<HTMLButtonElement>('button[aria-label="Ajouter une pièce jointe"]')?.focus({preventScroll:true}));}}} onSubmit={e=>{e.preventDefault();setComposerMenu(null);if(peutEnvoyer)envoyer();}}>
         <label htmlFor="question-assistant" className="sr-only">Votre question</label>
-        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={standalone?"Poser une question":pleinEcran?"Demander à AL-HUDHUD·M":"Écrivez votre question ici…"} onFocus={()=>{if(pleinEcran)setComposerFocus(true);if(standalone)setComposerMenu(m=>m==="pieces"?null:m);}} onBlur={e=>{if(pleinEcran&&(!standalone||(!voicePress.current&&!carteSaisie.current?.contains(e.relatedTarget as Node|null))))setComposerFocus(false)}} rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
+        <textarea id="question-assistant" ref={entree} value={question} onChange={e=>setQuestion(e.target.value)} placeholder={standalone?"Poser une question":pleinEcran?"Demander à AL-HUDHUD·M":"Écrivez votre question ici…"} onFocus={()=>{if(pleinEcran)setComposerFocus(true);if(standalone){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);setHeaderEditing(true);setComposerMenu(m=>m==="pieces"?null:m);}}} onBlur={e=>{if(standalone&&!voicePress.current&&!editorOwnsFocus(e.relatedTarget))setHeaderEditing(false);if(pleinEcran&&(!standalone||(!voicePress.current&&!composerOwnsFocus(e.relatedTarget))))setComposerFocus(false)}} rows={1} maxLength={MAX_QUESTION} disabled={!choisi||proBloque}
           className={pleinEcran?"alhud-composer-input flex-1 rounded-xl p-2 text-base outline-none":"block min-h-[44px] max-h-[84px] w-full min-w-0 resize-y rounded-xl border border-[#c8d6e1] bg-white p-2 text-base leading-relaxed outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-[#98bbd5] disabled:opacity-50"}/>
         {pleinEcran ? <div className="alhud-compact-tools" data-testid="native-guest-tools">
-          {(!standalone||!composerFocus)&&<button type="button" className="alhud-composer-action alhud-compact-plus" aria-label="Ajouter une pièce jointe" aria-expanded={composerMenu==="pieces"} aria-haspopup="menu" onClick={()=>basculerMenu("pieces")}><Plus size={22}/></button>}
+          {<button type="button" className="alhud-composer-action alhud-compact-plus" aria-label="Ajouter une pièce jointe" aria-expanded={composerMenu==="pieces"} aria-haspopup="menu" onClick={()=>basculerMenu("pieces")}><Plus size={22}/></button>}
           <input ref={cameraNative} hidden type="file" accept="image/*" capture="environment" disabled={bloque||!choisi||proBloque||photoLimitReached} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
           <input ref={photosNatives} hidden type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={bloque||!choisi||proBloque||photoLimitReached} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
           <button type="button" className={`alhud-composer-action alhud-compact-mic ${dictee?"ring-2 ring-red-400":""}`} onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"}>{dictee?<MicOff size={20}/>:<Mic size={20}/>}</button>
           <button type="button" className="alhud-composer-action alhud-compact-gauge" aria-label="Régler l'intensité de réflexion" title="Intensité de réflexion" aria-haspopup="dialog" aria-expanded={composerMenu==="reflexion"} onClick={()=>basculerMenu("reflexion")}><Gauge size={20}/></button>
-          <button type="button" className="alhud-composer-action alhud-compact-voice" aria-label={standalone?"Conversation vocale":"Voix et réglages de dictée"} title={standalone?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={standalone?turnVoiceOpen:composerMenu==="vocal"} disabled={standalone&&(bloque||!choisi||proBloque)} onPointerDown={e=>{if(standalone&&composerFocus&&e.isPrimary&&e.button===0){voicePress.current=true;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);if(e.pointerType!=="touch"&&document.activeElement===entree.current)e.preventDefault();}}} onPointerUp={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerCancel={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerLeave={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onClick={e=>{if(standalone){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);entree.current?.blur();setComposerFocus(false);e.currentTarget.focus({preventScroll:true});setComposerMenu(null);setTurnVoiceOpen(true);}else basculerMenu("vocal");}}><AudioLines size={22}/></button>
+          {!voiceInHeader&&renderVoiceButton(false)}
           <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className="alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"><ArrowUp size={18}/><span className="sr-only">Envoyer</span></button>
           {composerMenu&&<>
             <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu de saisie" onClick={()=>setComposerMenu(null)}/>
@@ -693,6 +709,6 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
       {pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
     </div>
-    {standalone&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={langueDictee} blocked={bloque||!choisi||proBloque||!sessionInviteeValide} onTurn={envoyerTourVocal} onClose={()=>setTurnVoiceOpen(false)}/>}
+    {standalone&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={langueDictee} blocked={bloque||!choisi||proBloque||!sessionInviteeValide} onTurn={envoyerTourVocal} onClose={()=>{setTurnVoiceOpen(false);requestAnimationFrame(()=>bottomVoice.current?.focus({preventScroll:true}));}}/>}
   </section>;
 }
