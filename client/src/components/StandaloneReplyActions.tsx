@@ -29,7 +29,7 @@ export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onB
   const outside=(e:PointerEvent)=>{const target=e.target as Node;if(!root.current?.contains(target)){setMenu(false);setRatingMenu(false);}else if(ratingMenu&&!ratingButton.current?.contains(target)&&!ratingGroup.current?.contains(target))setRatingMenu(false);};
   document.addEventListener("pointerdown",outside);return()=>document.removeEventListener("pointerdown",outside);
  },[menu,ratingMenu]);
- useEffect(()=>{if(ratingMenu)ratingGroup.current?.querySelector<HTMLButtonElement>("button[aria-pressed=true], button")?.focus({preventScroll:true});},[ratingMenu]);
+ useEffect(()=>{if(!ratingMenu)return;const group=ratingGroup.current;if(!group)return;group.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});group.querySelector<HTMLButtonElement>("button[aria-pressed=true], button")?.focus({preventScroll:true});},[ratingMenu]);
  async function copy(fallback=false){
   if(!enabled)return;
   try{await navigator.clipboard.writeText(text);if(mounted.current){setCopied(true);setNotice(fallback?"Partage natif indisponible : texte copié.":"Réponse copiée.");window.setTimeout(()=>{if(mounted.current)setCopied(false);},1600);}}
