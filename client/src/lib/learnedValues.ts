@@ -2,12 +2,10 @@ import { useMemo } from "react";
 import { trpc } from "./trpc";
 
 /**
- * Mémoire du Système Intelligent réutilisée dans les formulaires.
+ * Suggestions publiques de versions issues des annonces publiées.
  *
- * Une version saisie à la main est apprise côté serveur ; sans ce branchement
- * elle n'était jamais reproposée et l'utilisateur devait la retaper à chaque
- * dépôt et à chaque modification. Les valeurs rejetées par la Direction ne
- * remontent pas.
+ * Le formulaire réutilise le catalogue publié ; aucune entrée privée de
+ * contrôle ni donnée de validation n'est lue. La saisie libre reste disponible.
  */
 export function useLearnedValues(
   field: string,

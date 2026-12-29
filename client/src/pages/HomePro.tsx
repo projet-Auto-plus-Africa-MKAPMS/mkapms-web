@@ -5,8 +5,8 @@ import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ArrowRight, Briefcase, Globe, Plus, ChevronRight, Calendar, FileText, Camera, Tag, MessagesSquare, Package, Wrench, Warehouse, Calculator, Wallet, Ship, Headphones, MapPin, ArrowUpDown } from "lucide-react";
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import { getAnnonceUrl } from "../lib/annonceUrl";
-import { useAuth } from "../lib/auth";
-import { isDedicatedVariant } from "../lib/appVariant";
+import { getToken, useAuth } from "../lib/auth";
+import { isDedicatedVariant, nativeProAccountPath } from "../lib/appVariant";
 import { trpc } from "../lib/trpc";
 import { useCurrency } from "../lib/currency";
 import { useDomain } from "../lib/domain";
@@ -50,18 +50,55 @@ function Listings(){
  if(!data?.items.length)return null;
  return <section className="bpWrap"><h2>Annonces pro</h2><div className="bpStrip">{data.items.map((a:any)=><Jump key={a.id} to={getAnnonceUrl(a.id,a.categorieAnnonce,a.vendeurType)}>{a.photoPrincipale&&<img loading="lazy" src={a.photoPrincipale} alt=""/>}<b>{a.titre}</b>{a.prix?format(Number(a.prix)):"Prix sur demande"}</Jump>)}</div><Jump kind="bpLine" to="/acheter?categorie=professionnelle">Voir toutes les annonces pro →</Jump></section>
 }
+
+/** Native PRO entry is a work launcher, not the public B2B sales page. No
+ * private data is fetched merely to render the welcome screen. */
+function NativeProHome(){
+ const {user,token,isSessionLoading}=useAuth();
+ const signed=!!user&&!!token&&!isSessionLoading&&token===getToken();
+ const account=signed?nativeProAccountPath(user?.role):"/connexion?next=%2Fespace-pro";
+ return <div className="bpNativeWorkspace" data-testid="native-pro-workspace-home">
+  <section className="bpNativeWelcome" aria-labelledby="bp-native-title">
+   <div><small>MKA.P-MS PRO</small><h1 id="bp-native-title">Votre espace de travail</h1><p>Retrouvez les outils adaptés à votre activité, gérez vos dossiers et développez votre réseau professionnel.</p><Jump to={account} kind="bpGold">{signed?"Ouvrir mon espace":"Accéder à mon espace"}<ArrowRight size={19}/></Jump></div>
+   <img src={photos("atelier")} alt=""/>
+  </section>
+  <section aria-label="Accès rapides professionnels" className="bpNativeQuick">
+   <Jump to="/b2b?vue=metiers" kind="bpNativeAction"><span className="bpNativeIcon"><Briefcase size={23}/></span><span><b>Mon métier</b>Choisir une activité</span><ChevronRight size={18}/></Jump>
+   <Jump to="/b2b?vue=services" kind="bpNativeAction"><span className="bpNativeIcon"><Wrench size={23}/></span><span><b>Mes outils</b>Vente, location, atelier et gestion</span><ChevronRight size={18}/></Jump>
+  </section>
+  <p className="bpNativeHint">Les services sont accessibles selon votre profil et vos conditions d’accès. Vous pouvez découvrir les métiers avant de créer un compte.</p>
+ </div>;
+}
+function NativeProServices(){
+ const {user,token,isSessionLoading}=useAuth();const signed=!!user&&!!token&&!isSessionLoading&&token===getToken();
+ const account=signed?nativeProAccountPath(user?.role):"/connexion?next=%2Fespace-pro";
+ return <section className="bpWrap bpNativeSection" data-testid="native-pro-services">
+  <small>Votre activité</small><h1>Outils professionnels</h1><p>Les services et tableaux de bord restent soumis aux droits de votre compte.</p>
+  <div className="bpGrid">
+  {([[FileText,"Vente professionnelle","Annonces, stock, rendez-vous et dossiers",paths.vente],[Calendar,"Location professionnelle","Catalogue et candidature location","/louer/pro"],[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",signed?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import],[Package,"Annonces professionnelles","Consulter les annonces publiées","/b2b?vue=annonces"],[Tag,"Abonnements professionnels","Catalogue des offres et conditions","/abonnements?categorie=pro_vente"]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
+  </div>
+  <Jump kind="bpGold" to={account}>{signed?"Ouvrir mon tableau de bord":"Accéder à mon tableau de bord"}<ArrowRight size={19}/></Jump>
+  <Jump kind="bpLine" to="/b2b?vue=offres">Comparer les services selon mon pays et mon métier →</Jump>
+  <h2>En préparation</h2><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/>
+ </section>;
+}
+function NativeProOffers(){return <section className="bpWrap bpNativeSection" data-testid="native-pro-offers"><small>Offres par métier</small><h1>Comparer les services</h1><p>Choisissez votre activité et votre pays pour consulter les tarifs disponibles. Aucun abonnement n’est activé ici.</p><Offer/><Jump kind="bpLine" to="/abonnements?categorie=pro_vente">Catalogue des abonnements professionnels →</Jump></section>}
+function NativeProListings(){return <section className="bpNativeSection" data-testid="native-pro-listings"><div className="bpWrap"><small>Marché automobile</small><h1>Annonces professionnelles</h1><p>Découvrez les véhicules effectivement publiés par les professionnels.</p><Jump kind="bpGold" to="/acheter?categorie=professionnelle">Consulter les annonces<ArrowRight size={19}/></Jump></div><Listings/></section>}
+function NativeProInformation(){return <div data-testid="native-pro-information"><section className="bpWrap bpNativeSection"><small>Informations et assistance</small><h1>Informations professionnelles</h1><h2>Questions fréquentes</h2><FAQ rows={[["Que puis-je voir sans compte ?","Explorez les métiers et comparez les offres. Connectez-vous pour publier une annonce ou consulter vos dossiers."],["Quels justificatifs préparer ?","Sélectionnez votre pays et votre métier. La liste dépend de votre activité et des conditions locales."],["Comment changer de formule ?","Consultez les abonnements et vérifiez les conditions de votre offre actuelle avant tout changement."],["Puis-je exercer plusieurs métiers ?","Comparez les services pour chaque activité. Vérifiez avec un conseiller les autorisations nécessaires pour les réunir sur votre compte."]]}/><Jump kind="bpLine" to="/aide"><Headphones/>Contacter un conseiller →</Jump></section><FooterPro/></div>}
 function Directory({metiersOnly=false}:{metiersOnly?:boolean}={}){
  const {user}=useAuth();
  const native=isDedicatedVariant("pro");
  const [metierSearch,setMetierSearch]=useState("");
  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const synonyms={vente:"vendeur concessionnaire voiture automobile",atelier:"garage mecanicien garagiste entretien",transport:"transporteur logistique livraison",pieces:"fournisseur grossiste accessoire",import:"import export douane",partenaires:"partenaire entreprise réseau"};
- const visibleEntries=native?entries.filter(([id,name,sub])=>normalize([id,name,sub,synonyms[id]].join(" ")).includes(normalize(metierSearch))):entries;
+ const coreEntries=entries.map(([id,name,sub])=>({id,name,sub,url:paths[id],image:id==="atelier"?"garage":id,terms:synonyms[id]}));
+ const nativeEntries=[...coreEntries,{id:"location",name:"Location professionnelle",sub:"Flottes et location de véhicules",url:"/louer/pro",image:"auto",terms:"loueur société location flotte contrats"},{id:"vtc",name:"VTC et taxi",sub:"Découvrir le programme de véhicules",url:"/louer/programme-vtc",image:"auto",terms:"chauffeur vtc taxi"},{id:"comptable",name:"Cabinets comptables",sub:"Découvrir le parcours comptable",url:"/comptables",image:"offres",terms:"comptable expert cabinet factures"}];
+ const visibleEntries=(native?nativeEntries:coreEntries).filter(({id,name,sub,terms})=>!native||normalize([id,name,sub,terms].join(" ")).includes(normalize(metierSearch)));
  return <>
  {!metiersOnly&&<Hero centered id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>}
  <section className="bpWrap" id="metiers"><small>Accès métiers</small>{metiersOnly?<h1>Les métiers professionnels</h1>:<h2>Que souhaitez-vous faire ?</h2>}<p>Explorez chaque service avant de vous inscrire.</p>
  {native&&<label className="mka-native-metier-search">Rechercher un métier<input type="search" value={metierSearch} onChange={event=>setMetierSearch(event.target.value)} placeholder="Garage, vente, transport…"/></label>}
- <div className="bpGrid">{visibleEntries.map(([id,name,sub])=><Jump key={id} to={paths[id]} kind="bpRow"><img loading="lazy" alt="" src={photos(id==="atelier"?"garage":id)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ <div className="bpGrid">{visibleEntries.map(({id,name,sub,url,image})=><Jump key={id} to={url} kind="bpRow"><img loading="lazy" alt="" src={photos(image)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
  {native&&!visibleEntries.length&&<p role="status">Aucun métier correspondant. Modifiez la recherche.</p>}
  <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
  </section>
@@ -139,9 +176,10 @@ export default function HomePro(){
  const [params]=useSearchParams();
  const {hash,key,pathname}=useLocation();
  const id=getB2BMetier(params.get("metier"));
- const metiersOnly=isDedicatedVariant("pro")&&!id&&params.get("vue")==="metiers";
+ const native=isDedicatedVariant("pro");const vue=params.get("vue");
+ const metiersOnly=native&&!id&&vue==="metiers";
  const [Page,title]:[typeof Directory,string]=id==="atelier"?[Atelier,"Atelier Pro"]:id==="vente"?[Vente,"Vente automobile"]:id==="transport"?[Transport,"Transport et livraison"]:id==="partenaires"?[Partners,"Partenaires"]:[Directory,""];
  useEffect(()=>{const frame=requestAnimationFrame(()=>{const anchor=document.getElementById(hash.slice(1));if(anchor)anchor.scrollIntoView();else window.scrollTo(0,0)});return ()=>cancelAnimationFrame(frame)},[key,hash]);
- return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/>{!isDedicatedVariant("pro")&&<HeaderPro/>}
- <main className="bp">{title&&<Jump kind="bpBack" to="/b2b">← Tous les métiers</Jump>}{metiersOnly?<Directory metiersOnly/>:<Page/>}{id==="atelier"?<PublicPartnerInvitation profile="service-automobile"/>:id==="vente"?<PublicPartnerInvitation profile="vendeur-vehicules"/>:null}</main><FooterPro/></div>
+ return <div className="bpSite"><MetaSEO title={id?B2B_METIER_SEO[id].title:pathname==="/b2b"?"Portail B2B et services pour professionnels de l’automobile":domain.seoTitle} description={id?B2B_METIER_SEO[id].description:pathname==="/b2b"?"Explorez les services destinés aux garages, vendeurs, loueurs, fournisseurs et entreprises, ainsi que les parcours professionnels disponibles.":domain.seoDescription} url={id?"/b2b?metier="+id:pathname==="/b2b"?"/b2b":"/"}/>{!native&&<HeaderPro/>}
+ <main className={"bp"+(native?" bpNativePro":"")}>{title&&<Jump kind="bpBack" to={native?"/b2b?vue=metiers":"/b2b"}>← Tous les métiers</Jump>}{metiersOnly?<Directory metiersOnly/>:native&&!id?vue==="services"?<NativeProServices/>:vue==="offres"?<NativeProOffers/>:vue==="annonces"?<NativeProListings/>:vue==="informations"?<NativeProInformation/>:<NativeProHome/>:<Page/>}{id==="atelier"?<PublicPartnerInvitation profile="service-automobile"/>:id==="vente"?<PublicPartnerInvitation profile="vendeur-vehicules"/>:null}</main>{!native&&<FooterPro/>}</div>
 }

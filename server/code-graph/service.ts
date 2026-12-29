@@ -528,14 +528,14 @@ export function classer(texte: string): string {
  * modifications d'agents, régressions du contrôle continu, alertes traitées.
  * Rien n'est inventé : chaque leçon porte sa source et sa référence.
  */
-export async function apprendre(): Promise<{
+export async function apprendre(canReadSmart = true): Promise<{
   nouvelles: number;
   renforcees: number;
   sources: Record<string, number>;
 }> {
   let nouvelles = 0;
   let renforcees = 0;
-  const sources: Record<string, number> = { agent_change: 0, regression: 0, alerte: 0 };
+  const sources: Record<string, number> = { agent_change: 0, regression: 0, ...(canReadSmart ? { alerte: 0 } : {}) };
 
   const upsert = async (l: {
     classe: string;
@@ -674,8 +674,8 @@ export async function apprendre(): Promise<{
     // Contrôle continu pas encore exécuté.
   }
 
-  // 3) Alertes réellement traitées : la correction validée par un humain.
-  try {
+  // 3) Alertes réellement traitées : copie du Système intelligent réservée au PDG.
+  if (canReadSmart) try {
     const rows = await db
       .select({
         id: smartAlerts.id,
@@ -729,7 +729,7 @@ function motsDe(texte: string): string[] {
  * correction rejetée, une relecture répétée ou la classe « non classée » ne sont jamais présentées comme une correction
  * acquise. Les leçons rendues sont les plus pertinentes pour le problème posé (mots communs), pas seulement les plus récentes.
  */
-export async function reconnaitre(probleme: string): Promise<{
+export async function reconnaitre(probleme: string, canReadSmart = true): Promise<{
   classe: string;
   connue: boolean;
   occurrences: number;
@@ -761,7 +761,7 @@ export async function reconnaitre(probleme: string): Promise<{
   const candidates = await db
     .select()
     .from(cgLessons)
-    .where(eq(cgLessons.classe, classe))
+    .where(and(eq(cgLessons.classe, classe), smartLessonVisibility(canReadSmart)))
     .orderBy(desc(cgLessons.lastSeenAt))
     .limit(60);
   const mots = motsDe(probleme);
@@ -829,8 +829,8 @@ export interface AuditLecons {
 }
 
 /** Audit en lecture seule des leçons : ne modifie rien, ne supprime rien. */
-export async function auditerLecons(): Promise<AuditLecons> {
-  const toutes = await db.select().from(cgLessons);
+export async function auditerLecons(canReadSmart = true): Promise<AuditLecons> {
+  const toutes = await db.select().from(cgLessons).where(smartLessonVisibility(canReadSmart));
   const parClasseMap = new Map<string, { classe: string; lignes: number; occurrences: number; releves: number }>();
   const groupes = new Map<string, { classe: string; probleme: string; sources: Set<string>; lignes: number }>();
   for (const l of toutes) {
@@ -866,10 +866,13 @@ export async function auditerLecons(): Promise<AuditLecons> {
   };
 }
 
-export async function lecons(limit = 80) {
+const smartLessonVisibility = (canReadSmart: boolean) => canReadSmart ? undefined : sql`${cgLessons.source} <> 'alerte'`;
+
+export async function lecons(limit = 80, canReadSmart = true) {
   const rows = await db
     .select()
     .from(cgLessons)
+    .where(smartLessonVisibility(canReadSmart))
     .orderBy(desc(cgLessons.lastSeenAt))
     .limit(limit);
   return rows.map((l) => ({
@@ -888,7 +891,7 @@ export async function lecons(limit = 80) {
   }));
 }
 
-export async function classes() {
+export async function classes(canReadSmart = true) {
   const rows = await db
     .select({
       classe: cgLessons.classe,
@@ -897,6 +900,7 @@ export async function classes() {
       derniere: sql<string>`max(${cgLessons.lastSeenAt})`,
     })
     .from(cgLessons)
+    .where(smartLessonVisibility(canReadSmart))
     .groupBy(cgLessons.classe)
     .orderBy(desc(sql`sum(${cgLessons.occurrences})`));
   return rows;

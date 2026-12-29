@@ -115,7 +115,7 @@ export async function dashboard(): Promise<EngineDashboard> {
 
 // ── Router tRPC ─────────────────────────────────────────────────────────
 export const monitoringOsRouter = router({
-  advisory: directionProcedure.query(()=>advisoryOverview()),
+  advisory: pdgProcedure.query(()=>advisoryOverview()),
   advisoryScan: pdgProcedure.mutation(()=>runAdvisoryMonitoring()),
   meta: publicProcedure.query(() => MONITORING_OS_META),
   healthStatus: publicProcedure.query(() => healthStatus()),

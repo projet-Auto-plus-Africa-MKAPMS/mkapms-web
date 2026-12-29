@@ -72,14 +72,14 @@ const DEMANDE_EXPLICITE =
 const DEMANDE_ELLIPTIQUE =
   /^(?:prix|tarif|cout|panne|probleme|garage|voiture|vehicule|piece|location|louer|acheter|vendre|ou)\b/;
 
-export function lireRegistre(question: string): LectureRegistre {
+export function lireRegistre(question: string, autonome = false): LectureRegistre {
   const t = normaliser(question);
   const mots = t.split(" ").filter((m) => m.length > 0);
   const court = mots.length <= 8;
 
   const aMerci = MERCI.test(t);
-  const aSalam = SALAM.test(t);
-  const aBonjour = BONJOUR.test(t) || aSalam;
+  const aSalam = SALAM.test(t)||(autonome&&/^السلام عليكم(?: ورحمة الله(?: وبركاته)?)?[.!]?$/.test(t));
+  const aBonjour = BONJOUR.test(t) || aSalam || (autonome&&/^(?:hallo|goedendag|goedenavond|buongiorno|buonasera|bom dia|boa noite|buenas tardes|buenas noches|guten abend|你好|您好|晚上好|مرحبا|صباح الخير|مساء الخير)[.!]?$/.test(t));
   const aAuRevoir = AU_REVOIR.test(t);
   const aCompliment = COMPLIMENT.test(t);
   const aExcuse = EXCUSE.test(t);
@@ -126,7 +126,7 @@ export function lireRegistre(question: string): LectureRegistre {
       break;
     case "agacé":
       consigne.push(
-        "Le visiteur est agacé ou déçu : commence par reconnaître le désagrément en une phrase sincère, sans te justifier, puis donne une aide concrète et une porte de sortie (garage, support, page d'aide).",
+        autonome?"Le visiteur est agacé ou déçu : reconnais le désagrément en une phrase sincère, sans te justifier, puis donne une aide concrète adaptée à sa demande.":"Le visiteur est agacé ou déçu : commence par reconnaître le désagrément en une phrase sincère, sans te justifier, puis donne une aide concrète et une porte de sortie (garage, support, page d'aide).",
       );
       break;
     default:
@@ -215,4 +215,42 @@ export function reponseCourtoisie(
     default:
       return null;
   }
+}
+
+
+// Standalone public: deterministic, language-aware and deliberately conservative.
+// A short request containing a greeting is not a greeting-only turn. No provider
+// is called for the same courtesy-only path as before; no private data is read.
+const SALUTATION_SEULE=/^(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|good (?:morning|evening|afternoon)|buenos dias|buenas|hola|ola|guten tag|ciao|nanga def|bawo ni|sannu|akwaaba|salam(?:ou)?(?: alaykoum| alaikum| aleykoum| aleikoum)?|assalam(?:u|ou)?(?: alaykoum| alaikum| aleykoum| aleikoum)?|السلام عليكم(?: ورحمة الله(?: وبركاته)?)?|hallo|goedendag|goedenavond|buongiorno|buonasera|bom dia|boa noite|buenas tardes|buenas noches|guten abend|你好|您好|晚上好|مرحبا|صباح الخير|مساء الخير)(?: al hudhud m)?$/;
+const SIMPLE_COURTESY={
+ fr:["Bonjour","Bonsoir","Comment puis-je vous aider ?","Avec plaisir. Je reste à votre disposition.","À bientôt, prenez soin de vous.","Merci pour votre encouragement.","Aucun souci. Comment puis-je vous aider ?"],
+ en:["Hello","Good evening","How can I help you?","You're welcome. I'm here if you need anything else.","See you soon, take care.","Thank you for the encouragement.","No worries. How can I help?"],
+ es:["Hola","Buenas tardes","¿Cómo puedo ayudarte?","Con mucho gusto.","Hasta pronto, cuídate.","Gracias por el ánimo.","No hay problema. ¿Cómo puedo ayudarte?"],
+ de:["Guten Tag","Guten Abend","Wie kann ich Ihnen helfen?","Gern geschehen.","Bis bald, alles Gute.","Danke für die Ermutigung.","Kein Problem. Wie kann ich helfen?"],
+ it:["Buongiorno","Buonasera","Come posso aiutarti?","Con piacere.","A presto, stammi bene.","Grazie per l'incoraggiamento.","Nessun problema. Come posso aiutarti?"],
+ pt:["Olá","Boa noite","Como posso ajudar?","Com todo o gosto.","Até breve, cuide-se.","Obrigado pelo incentivo.","Sem problema. Como posso ajudar?"],
+ nl:["Goedendag","Goedenavond","Hoe kan ik u helpen?","Graag gedaan.","Tot ziens, zorg goed voor uzelf.","Bedankt voor de aanmoediging.","Geen probleem. Hoe kan ik helpen?"],
+ ar:["مرحباً","مساء الخير","كيف يمكنني مساعدتك؟","على الرحب والسعة.","إلى اللقاء، اعتن بنفسك.","شكراً لتشجيعك.","لا بأس. كيف يمكنني مساعدتك؟"],
+ zh:["您好","晚上好","有什么可以帮您？","不客气。","再见，保重。","谢谢您的鼓励。","没关系，有什么可以帮您？"]
+} as const;
+export function reponseCourtoisieAutonome(lecture:LectureRegistre,nom:string,question:string,langue?:string|null):string|null {
+ if(!lecture.pureCourtoisie)return null;
+ const words=normaliser(question).replace(/[.!?]+/g," ").replace(/\s+/g," ").trim();
+ const l=Object.hasOwn(SIMPLE_COURTESY,langue??"")?langue as keyof typeof SIMPLE_COURTESY:"fr";
+ const phrases=SIMPLE_COURTESY[l];
+ const introductions={fr:"Je suis",en:"I’m",es:"Soy",de:"Ich bin",it:"Sono",pt:"Sou",nl:"Ik ben",ar:"أنا",zh:"我是"} as const;
+ const identity=`${introductions[l]} ${nom}.`;
+ if(lecture.intention==="salutation"){
+   if(!SALUTATION_SEULE.test(words))return null;
+   const greeting=lecture.salut==="salam"?"Wa alaykoum salam":/^(bonsoir|good evening|goedenavond|buonasera|boa noite|buenas noches|guten abend|晚上好|مساء الخير)$/.test(words)?phrases[1]:phrases[0];
+   return `${greeting} ! ${identity} ${phrases[2]}`;
+ }
+ const courtesyWords=words.replace(/^(?:bonjour|bonsoir|salut|hello|hi|hey) +/,"");
+ // Restrict all other courtesy paths to plain forms or explicit thematic
+ // gratitude/compliments, never an abbreviated imperative bundled with them.
+ if(lecture.intention==="remerciement"&&/^(?:merci(?: beaucoup| infiniment| bien| pour (?:votre|vos|ton|tes|le|la|les|ce|cette|ces) .+)?|thanks(?: a lot)?|thank you(?: very much)?|thx|gracias|obrigad[oa]|danke|grazie|choukran|shukran|chokran|jerejef|barka|nagode|akpe|medaase|asante|murakoze)$/.test(courtesyWords))return phrases[3];
+ if(lecture.intention==="au_revoir"&&/^(?:au revoir|a bientot|a plus|bonne journee|bonne soiree|bonne nuit|bye|goodbye|see you|adios|hasta luego|tchau|ciao|a la prochaine|bon courage)$/.test(courtesyWords))return phrases[4];
+ if(lecture.intention==="compliment"&&/^(?:bravo(?: pour (?:le|la|les|ce|cette|ces) .+)?|felicitations?|excellent|super|genial|parfait|top|tres bien|bien joue|impressionnant|well done|great job|awesome|perfect)$/.test(courtesyWords))return phrases[5];
+ if(lecture.intention==="excuse"&&/^(?:desolee?|pardon|excuse|excusez|sorry|my bad)$/.test(courtesyWords))return phrases[6];
+ return null;
 }

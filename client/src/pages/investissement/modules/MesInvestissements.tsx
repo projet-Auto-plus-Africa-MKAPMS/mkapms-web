@@ -1,7 +1,7 @@
 import { trpc } from "../../../lib/trpc";
 import { useScopedRead } from "../../../lib/useScopedRead";
 
-const LABEL_STATUT: Record<string, string> = {
+export const LABEL_STATUT: Record<string, string> = {
   DRAFT: "Brouillon",
   UNDER_REVIEW: "En revue",
   APPROVED: "Approuvé",

@@ -13,7 +13,7 @@
  * Ce module CONSOLIDE l'existant : la table `notifications` et le dispatch
  * multi-canaux existent déjà — on ajoute la couche « déclencheurs » unifiée.
  */
-import { inArray } from "drizzle-orm";
+import { and,eq,inArray } from "drizzle-orm";
 import { db } from "../db.js";
 import { notifications, users } from "../schema.js";
 import { dispatch, getUserPrefs } from "./index.js";
@@ -178,6 +178,12 @@ export async function directionRecipients(): Promise<number[]> {
   }
 }
 
+/** Only this Smart control event has a PDG-exclusive audience. */
+export const SMART_PDG_REPORT_EVENT="rapport_quotidien";
+export const isSmartControlLink=(url?:string|null)=>!!url&&/^\/(?:superadmin\/smart-engine|admin\/systeme-intelligent|admin\/actions)(?:[?#]|$)/.test(url);
+export async function pdgRecipients():Promise<number[]>{
+  return (await db.select({id:users.id}).from(users).where(and(eq(users.role,"super_admin"),eq(users.status,"active")))).map(r=>r.id);
+}
 /**
  * Point d'entrée UNIQUE des notifications de la plateforme.
  * Best-effort : ne lève jamais (une notification ratée ne doit pas casser un
@@ -187,18 +193,20 @@ export async function notifyEvent(input: NotifyEventInput): Promise<NotifyEventR
   const def = NOTIFICATION_TRIGGERS[input.event];
   const vars = input.vars ?? {};
   const result: NotifyEventResult = { event: input.event, inapp: "skipped", channels: [] };
+  const pdgOnly=input.event===SMART_PDG_REPORT_EVENT||isSmartControlLink(input.url);
+  const allowedPdg=pdgOnly?await pdgRecipients().catch(()=>[]):null;
 
   // Un déclencheur de supervision (`adminAlert`) doit atteindre la direction,
   // qu'il concerne un client ou la plateforme elle-même. Sans destinataire
   // client (userId absent ou 0), l'alerte partait dans le vide.
   if (def?.adminAlert) {
-    const recipients = (await directionRecipients()).filter((id) => id !== input.userId);
+    const recipients = (allowedPdg??await directionRecipients()).filter((id) => id !== input.userId);
     result.adminRecipients = recipients;
     for (const userId of recipients) {
       await deliver({ ...input, userId }, def, vars, { event: input.event, inapp: "skipped", channels: [] });
     }
   }
-  if (!input.userId || input.userId <= 0) return result;
+  if (!input.userId || input.userId <= 0 || allowedPdg&&!allowedPdg.includes(input.userId)) return result;
 
   if (!def) {
     // Événement inconnu : on journalise en in-app générique pour ne rien perdre.
@@ -280,7 +288,7 @@ export async function notifyDirection(
   url?: string,
 ): Promise<{ event: string; recipients: number[] }> {
   const def = NOTIFICATION_TRIGGERS[event];
-  const recipients = await directionRecipients();
+  const recipients = event===SMART_PDG_REPORT_EVENT||isSmartControlLink(url)?await pdgRecipients().catch(()=>[]):await directionRecipients();
   for (const userId of recipients) {
     if (def) {
       await deliver({ userId, event, vars, url }, def, vars, { event, inapp: "skipped", channels: [] });

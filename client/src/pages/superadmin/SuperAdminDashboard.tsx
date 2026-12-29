@@ -31,7 +31,7 @@ const SECTIONS:{title:string;id:string;items:Destination[]}[] = [
     { label:"Démarches",icon:FileText,tone:"purple",to:"/superadmin/admin-demarches",desc:"Certificats, cessions et dossiers" },
   ]},
   { title:"Système Intelligent",id:"superadmin-intelligence",items:[
-    { label:"Système Intelligent MKA.P-MS",icon:Brain,tone:"purple",to:"/superadmin/smart-engine",desc:"Recherches, doublons, fraude, santé",access:"direction" },
+    { label:"Système Intelligent MKA.P-MS",icon:Brain,tone:"purple",to:"/superadmin/smart-engine",desc:"Recherches, doublons, fraude, santé",access:"pdg" },
     { label:"Visibilité & Croissance",icon:Globe,tone:"blue",to:"/superadmin/visibilite-croissance",desc:"SEO, audience, réseaux et publications",access:"direction" },
     { label:"Core Engine (Bêta)",icon:Cpu,tone:"teal",to:"/superadmin/core-engine-beta",desc:"Centres, santé, logs, orchestration",access:"direction" },
   ]},
@@ -82,7 +82,7 @@ export default function SuperAdminDashboard(){
     <div className="admin-metric-grid">{cards.map(c=><MetricTile key={c.label} {...c} tone={c.tone as DashboardTone} loading={stats.isLoading} error={stats.isError}/>)}</div>
     <div id="admin-dashboard-content">
       {shortcuts.length>0&&<section id="superadmin-raccourcis" data-admin-section><h2 className="font-bold mb-3">Accès rapides</h2><div className="admin-link-grid">{shortcuts.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>}
-      {visible.map(s=><section id={s.id} data-admin-section key={s.id}><h2 className="font-bold mb-3">{s.title}</h2><div className="admin-link-grid">{s.items.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>)}
+      {visible.map(s=><section id={s.id} data-admin-section key={s.id}><h2 className="font-bold mb-3">{s.id==="superadmin-intelligence"&&!pdg?"Pilotage technique":s.title}</h2><div className="admin-link-grid">{s.items.map(c=><DashboardLinkTile key={c.to} {...c} description={c.desc}/>)}</div></section>)}
       {!visible.length&&!shortcuts.length&&<p role="status" className="admin-console-note">Aucun accès correspondant à votre recherche pour ce compte.</p>}
     </div>
     <p className="admin-console-note">Les autorisations effectives de votre compte déterminent les actions disponibles. Les indicateurs non disponibles restent signalés.</p>

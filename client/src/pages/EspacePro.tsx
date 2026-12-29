@@ -81,12 +81,15 @@ function ChoixActivite({ onSelect }: { onSelect: (a: Activity) => void }) {
 }
 
 function DashboardVentePro({ onTabChange }: { onTabChange: (tab: "documents") => void }) {
-  const navigate = useNavigate();
-  const dashboard = trpc.pro.dashboard.useQuery();
+  const navigate = useNavigate();const {user}=useAuth();const native=isDedicatedVariant("pro");
+  const dashboard = trpc.pro.dashboard.useQuery(undefined,{refetchOnMount:native?"always":true});
   const d = dashboard.data;
+  if(native&&(dashboard.isLoading||dashboard.isFetching&&d?.profile?.userId!==user?.id))return <p role="status">Chargement du tableau de bord…</p>;
+  if(native&&(dashboard.isError||!d||d.profile?.userId!==user?.id))return <p role="alert">Tableau de bord indisponible. <button onClick={()=>dashboard.refetch()} className="font-bold underline">Réessayer</button></p>;
   return (
     <div>
       <h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — Vente Pro</h2>
+      {native&&<nav aria-label="Outils de vente de mon activité" className="grid gap-2 sm:grid-cols-2 mb-4">{[["Déposer une annonce","/vendre?depot=1"],["Mes annonces","/compte?tab=annonces"],["Suivre les réservations","/vente/reservations"],["Gestion du stock","/vente/stock"]].map(([label,to])=><Link className="min-h-11 rounded-xl border bg-white p-3 text-sm font-bold text-[#163d61]" to={to} key={to}>{label}</Link>)}</nav>}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard label="Annonces" value={d?.annonces?.total ?? 0} onClick={() => navigate("/compte?tab=annonces")} />
         <StatCard label="Publiées" value={d?.annonces?.publiees ?? 0} color="text-green-600" onClick={() => navigate("/compte?tab=annonces&statut=publiee")} />
@@ -98,11 +101,24 @@ function DashboardVentePro({ onTabChange }: { onTabChange: (tab: "documents") =>
 }
 
 function DashboardLocationPro({ onTabChange }: { onTabChange: (tab: "documents") => void }) {
-  const navigate = useNavigate();
-  const dashboard = trpc.pro.dashboard.useQuery();
-  const flotte = trpc.pro.locationListFlotte.useQuery();
-  const contrats = trpc.pro.locationListContrats.useQuery();
+  const navigate = useNavigate();const {user}=useAuth();const native=isDedicatedVariant("pro");
+  const dashboard = trpc.pro.dashboard.useQuery(undefined,{enabled:!native});
+  const flotte = trpc.pro.locationListFlotte.useQuery(undefined,{refetchOnMount:native?"always":true});
+  const contrats = trpc.pro.locationListContrats.useQuery(undefined,{refetchOnMount:native?"always":true});
   const d = dashboard.data;
+  const [view,setView]=useState<"flotte"|"contrats">("flotte");
+  if(native){
+    const fleet=flotte.data?.filter(v=>v.userId===user?.id),contracts=contrats.data?.filter(c=>c.loueurId===user?.id);
+    const fleetReady=!flotte.isFetching&&!flotte.isError&&!!fleet,contractsReady=!contrats.isFetching&&!contrats.isError&&!!contracts;
+    const dates=(value:Date|string)=>{const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString("fr-FR"):"Date indisponible";};
+    return <section data-testid="native-pro-location-workspace"><h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — Location Pro</h2>
+      <nav aria-label="Outils de location de mon activité" className="grid gap-2 sm:grid-cols-2 mb-4"><Link className="min-h-11 rounded-xl border bg-white p-3 text-sm font-bold text-[#163d61]" to="/vendre?depot=1&type=location">Déposer une annonce de location</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-sm font-bold text-[#163d61]" to="/compte?tab=annonces">Mes annonces</Link><Link className="min-h-11 rounded-xl border bg-white p-3 text-sm font-bold text-[#163d61]" to="/louer/tableau-bord-loueur">Demandes et suivi des locations</Link></nav>
+      <p className="mb-2 text-sm text-slate-600">Registre de ma flotte et de mes contrats enregistrés.</p><div className="grid gap-3 grid-cols-2 lg:grid-cols-4">{fleetReady?<><StatCard label="Véhicules" value={fleet.length} onClick={()=>setView("flotte")}/><StatCard label="Disponibles" value={fleet.filter(v=>v.status==="disponible").length} color="text-green-600" onClick={()=>setView("flotte")}/><StatCard label="Loués" value={fleet.filter(v=>v.status==="loue").length} color="text-blue-600" onClick={()=>setView("flotte")}/></>:<p className="col-span-2 text-sm" role="status">{flotte.isError?"Flotte indisponible.":"Chargement de la flotte…"}</p>}{contractsReady?<StatCard label="Contrats" value={contracts.length} onClick={()=>setView("contrats")}/>:<p className="text-sm" role="status">{contrats.isError?"Contrats indisponibles.":"Chargement des contrats…"}</p>}</div>
+      <div className="my-4 grid grid-cols-2 gap-2" role="group" aria-label="Vues location professionnelles"><button type="button" className="min-h-11 rounded-xl border bg-white p-2 text-sm font-bold aria-pressed:bg-[#163d61] aria-pressed:text-white" aria-pressed={view==="flotte"} onClick={()=>setView("flotte")}>Ma flotte</button><button type="button" className="min-h-11 rounded-xl border bg-white p-2 text-sm font-bold aria-pressed:bg-[#163d61] aria-pressed:text-white" aria-pressed={view==="contrats"} onClick={()=>setView("contrats")}>Mes contrats</button></div>
+      {view==="flotte"?<div><h3 className="mb-2 text-base font-bold">Véhicules de ma flotte</h3>{flotte.isError?<p role="alert">Flotte indisponible. <button className="underline" onClick={()=>flotte.refetch()}>Réessayer</button></p>:!fleetReady?<p role="status">Chargement…</p>:!fleet.length?<p>Aucun véhicule enregistré dans votre flotte.</p>:<ul className="grid gap-2">{fleet.map(v=><li key={v.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border bg-white p-3"><span className="min-w-0 break-words"><strong>{v.marque} {v.modele}</strong>{v.immatriculation&&<small className="block">{v.immatriculation}</small>}</span><StatusBadge status={v.status}/></li>)}</ul>}</div>:<div><h3 className="mb-2 text-base font-bold">Contrats de location</h3>{contrats.isError?<p role="alert">Contrats indisponibles. <button className="underline" onClick={()=>contrats.refetch()}>Réessayer</button></p>:!contractsReady?<p role="status">Chargement…</p>:!contracts.length?<p>Aucun contrat enregistré sur votre compte.</p>:<ul className="grid gap-2">{contracts.map(c=><li key={c.id} className="flex flex-wrap justify-between gap-2 rounded-xl border bg-white p-3"><div><strong>Contrat n°{c.id}</strong><p className="text-sm">{dates(c.dateDebut)} au {dates(c.dateFin)}</p></div><StatusBadge status={c.status}/></li>)}</ul>}</div>}
+      <p className="mt-4 text-xs text-slate-600">Ces listes reflètent vos dossiers enregistrés. Pour toute modification de contrat ou de statut non disponible ici, contactez l’assistance.</p><Link className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-[#163d61] underline" to="/aide#contact">Assistance location</Link><button type="button" className="ml-3 min-h-11 text-sm font-bold text-[#163d61] underline" onClick={()=>onTabChange("documents")}>Mes documents</button>
+    </section>;
+  }
   return (
     <div>
       <h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — Location Pro</h2>
@@ -133,12 +149,14 @@ function DashboardLocationPro({ onTabChange }: { onTabChange: (tab: "documents")
 }
 
 function DashboardVtcTaxi({ onTabChange }: { onTabChange: (tab: "documents") => void }) {
-  const navigate = useNavigate();
-  const dashboard = trpc.pro.dashboard.useQuery();
-  const societe = trpc.pro.vtcGetSociete.useQuery();
-  const chauffeurs = trpc.pro.vtcListChauffeurs.useQuery();
-  const vehicules = trpc.pro.vtcListVehicules.useQuery();
+  const navigate = useNavigate();const {user}=useAuth();const native=isDedicatedVariant("pro");
+  const dashboard = trpc.pro.dashboard.useQuery(undefined,{refetchOnMount:native?"always":true});
+  const societe = trpc.pro.vtcGetSociete.useQuery(undefined,{refetchOnMount:native?"always":true});
+  const chauffeurs = trpc.pro.vtcListChauffeurs.useQuery(undefined,{refetchOnMount:native?"always":true});
+  const vehicules = trpc.pro.vtcListVehicules.useQuery(undefined,{refetchOnMount:native?"always":true});
   const d = dashboard.data;
+  if(native&&(dashboard.isFetching||societe.isFetching||chauffeurs.isFetching||vehicules.isFetching))return <p role="status">Chargement du tableau de bord…</p>;
+  if(native&&(dashboard.isError||societe.isError||chauffeurs.isError||vehicules.isError||!d||d.profile?.userId!==user?.id||societe.data&&societe.data.userId!==user?.id))return <p role="alert">Tableau de bord indisponible. <button onClick={()=>{void dashboard.refetch();void societe.refetch();void chauffeurs.refetch();void vehicules.refetch();}} className="font-bold underline">Réessayer</button></p>;
   return (
     <div>
       <h2 className="mb-4 text-xl font-bold text-[#111]">Tableau de bord — Location VTC / TAXI</h2>
@@ -173,9 +191,11 @@ function DashboardVtcTaxi({ onTabChange }: { onTabChange: (tab: "documents") => 
 }
 
 function DashboardGeneric({ activity, onTabChange }: { activity: string; onTabChange: (tab: "documents") => void }) {
-  const navigate = useNavigate();
-  const dashboard = trpc.pro.dashboard.useQuery();
+  const navigate = useNavigate();const {user}=useAuth();const native=isDedicatedVariant("pro");
+  const dashboard = trpc.pro.dashboard.useQuery(undefined,{refetchOnMount:native?"always":true});
   const d = dashboard.data;
+  if(native&&dashboard.isFetching)return <p role="status">Chargement du tableau de bord…</p>;
+  if(native&&(dashboard.isError||!d||d.profile?.userId!==user?.id))return <p role="alert">Tableau de bord indisponible. <button onClick={()=>dashboard.refetch()} className="font-bold underline">Réessayer</button></p>;
   const label = ACTIVITIES.find((a) => a.value === activity)?.label ?? activity;
   return (
     <div>
@@ -191,11 +211,12 @@ function DashboardGeneric({ activity, onTabChange }: { activity: string; onTabCh
 }
 
 export function DocumentsPro({ activity }: { activity: Activity }) {
-  const docs = trpc.pro.listDocuments.useQuery();
+  const {user}=useAuth();const native=isDedicatedVariant("pro");
+  const docs = trpc.pro.listDocuments.useQuery(undefined,{refetchOnMount:native?"always":true});
   const upload = trpc.pro.uploadDocument.useMutation({ onSuccess: () => docs.refetch() });
   const [autreLabel, setAutreLabel] = useState("");
   const pieces = ACTIVITY_PIECES[activity] ?? DEFAULT_PIECES;
-  const latestByType = latestDocumentsByType(docs.data ?? []);
+  const latestByType = latestDocumentsByType((docs.data ?? []).filter(d=>!native||d.userId===user?.id));
 
   function envoyer(docType: DocType, label: string) {
     return async (files: { url: string; originalName: string; size: number; mimeType: string }[]) => {
@@ -328,7 +349,7 @@ export default function EspacePro() {
   const nativePro=isDedicatedVariant("pro");
   const verified=!!user&&!!token&&!isSessionLoading&&token===getToken();
   const accountPath=nativePro?nativeProAccountPath(user?.role):"/espace-pro";
-  const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user&&(!nativePro||(verified&&accountPath==="/espace-pro")) });
+  const profile = trpc.pro.getProfile.useQuery(undefined, { enabled: !!user&&(!nativePro||(verified&&accountPath==="/espace-pro")),refetchOnMount:nativePro?"always":true });
   const createProfile = trpc.pro.createProfile.useMutation({ onSuccess: () => profile.refetch() });
   const [params] = useSearchParams();
   const [tab, setTab] = useState<"dashboard" | "documents">(params.get("tab") === "documents" ? "documents" : "dashboard");
@@ -348,7 +369,8 @@ export default function EspacePro() {
     );
   }
 
-  if (profile.isLoading) return <p className="p-8 text-center text-slate-500">Chargement de votre activité…</p>;
+  if (profile.isLoading||nativePro&&profile.isFetching&&profile.data?.userId!==user.id) return <p className="p-8 text-center text-slate-500">Chargement de votre activité…</p>;
+  if(nativePro&&profile.data&&profile.data.userId!==user.id)return <p role="alert" className="p-8 text-center">Votre profil professionnel est indisponible. <button onClick={()=>profile.refetch()} className="font-bold underline">Réessayer</button></p>;
   if (profile.isError) return <p className="p-8 text-center text-slate-500">Votre profil professionnel est indisponible. <button onClick={() => profile.refetch()} className="font-bold underline">Réessayer</button></p>;
   if (!profile.data) {
     return (

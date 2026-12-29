@@ -15,7 +15,7 @@ for(const [name,engine,width] of [["chromium-small",chromium,320],["chromium-mob
  const names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
  const result=names.map((p,i)=>{
  const arg=inputs[i]?.json??inputs.json??{};calls.push({p,arg});
- const json=p==="auth.me"?(route.request().headers().authorization==="Bearer fixture-locale"?{id:7,role:"super_admin",name:"Compte fixture",email:"fixture@example.test",accountType:"professionnel",country:"FR"}:null):p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1,USD:1.1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="intelligences.domainesPublics"?[{code:"automobile",libelle:"Automobile & plateforme",effet:"Véhicules",limite:"Vérification requise"}]:p==="intelligences.assistant"||p==="intelligences.demander"?{sessionId:1,reponse:"Fixture response",ok:true,motif:"",motifPublic:"",contexte:[],appelsOutils:[]}:p==="annonces.list"?{items:[],total:0}:[];
+ const json=p==="auth.me"?(route.request().headers().authorization==="Bearer fixture-locale"?{id:7,role:"super_admin",name:"Compte fixture",email:"fixture@example.test",accountType:"professionnel",country:"FR"}:null):p==="resilience.acces"?{open:true}:p==="currency.rates"?{rates:{EUR:1,USD:1.1},live:false}:p==="notifications.unreadCount"?0:p==="meta.legal"?null:p==="intelligences.domainesPublics"?[{code:"automobile",libelle:"Automobile & plateforme",effet:"Véhicules",limite:"Vérification requise"}]:p==="intelligences.assistant"||p==="intelligences.demander"?{sessionId:1,responseId:201,reponse:"Fixture response",ok:true,motif:"",motifPublic:"",contexte:[],appelsOutils:[]}:p==="annonces.list"?{items:[],total:0}:[];
  return {result:{data:{json}}};});
  await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
  });
@@ -57,10 +57,12 @@ for(const [name,engine,width] of [["chromium-small",chromium,320],["chromium-mob
  await select("US","es");
  await page.getByRole("button",{name:"Fermer",exact:true}).first().click();
  await page.getByRole("button",{name:"Conversation",exact:true}).first().click();
- const privateInput=page.getByPlaceholder("Demander à AL-HUDHUD·M");
+ const privateInput=page.getByRole("textbox",{name:"Votre message",exact:true});
+ const pdgBar=page.locator(".alhud-pdg-compact");await pdgBar.waitFor();assert.equal(await pdgBar.getAttribute("data-expanded"),null);assert((await privateInput.boundingBox()).height<=46);const initialPdgControls=await pdgBar.getByRole("button").count();assert(initialPdgControls>=4);if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-pdg-compact.png"});await privateInput.focus();await pdgBar.locator('textarea').waitFor();await page.waitForFunction(()=>document.querySelector('.alhud-pdg-compact')?.dataset.expanded==='true');assert((await privateInput.boundingBox()).height>=64);assert.equal(await pdgBar.getByRole("button").count(),initialPdgControls);if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-pdg-focused.png"});
  await privateInput.fill("Buscar un vehículo");
  await page.getByRole("button",{name:"Envoyer le message",exact:true}).click();
  await page.locator("span:not(.alhud-sr-only)").filter({hasText:/^Fixture response$/}).first().waitFor();
+ assert.equal(await page.getByRole("button",{name:"Signaler cette réponse"}).count(),0,"PDG Conversation no longer displays the report control, even with a real response reference");assert.equal(await page.getByRole("group",{name:"Actions de cette réponse"}).count(),0,"PDG existing controls are not replaced with the standalone toolbar");
  assert.equal(calls.find(c=>c.p==="intelligences.demander")?.arg.langue,"es");
  // PRO custom chrome uses its own regional entry, same independent semantics per origin.
  await page.goto("https://www.mkapms.pro/");

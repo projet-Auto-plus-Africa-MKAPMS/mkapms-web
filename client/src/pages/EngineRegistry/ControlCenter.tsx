@@ -211,7 +211,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
   });
   // Phase 55 — deux moteurs centraux.
   const supervision = trpc.centralEngines.supervision.useQuery(undefined, {
-    enabled: isDirection,
+    enabled: isPdg,
     refetchInterval: 15000,
   });
   const intelligence = trpc.centralEngines.intelligence.useQuery(undefined, {
@@ -403,13 +403,13 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
         </div>
         {/* Phase 55 — Deux moteurs centraux (chefs d'orchestre) */}
         <div className="mb-6 grid gap-3 md:grid-cols-2">
-          {/* Moteur 2 — Supervision & Opérations (PDG + Directeur) */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          {/* Moteur 2 — Supervision & Opérations (PDG uniquement) */}
+          {isPdg && <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center gap-2">
               <ShieldCheck size={16} className="text-emerald-600" />
               <h2 className="text-sm font-black text-slate-900">Supervision &amp; Opérations</h2>
               <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                PDG + Directeur
+                PDG
               </span>
             </div>
             {supervision.isLoading ? (
@@ -443,7 +443,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
                 </p>
               </>
             )}
-          </div>
+          </div>}
 
           {/* Moteur 1 — Intelligence & Décision (PDG uniquement) */}
           {isPdg && (
@@ -669,7 +669,7 @@ function RegistryRoom({isPdg}:{isPdg:boolean}) {
               <div className="space-y-3">
                 {rows.map((e, idx) => {
                   const state = (e.state ?? "disabled") as EngineState;
-                  const route = CONTROL_ROUTE[e.name];
+                  const route = e.name === "smart" && !isPdg ? undefined : CONTROL_ROUTE[e.name];
                   return (
                     <div
                       key={e.name}

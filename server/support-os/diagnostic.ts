@@ -66,7 +66,7 @@ function domainePour(texte: string): { code: string; libelle: string } {
 }
 
 /** Dossier complet à partir d'un ticket existant. */
-export async function dossierTicket(ticketId: number): Promise<Dossier | null> {
+export async function dossierTicket(ticketId: number, canReadSmart = false): Promise<Dossier | null> {
   const [t] = await db.select().from(supportTickets).where(eq(supportTickets.id, ticketId)).limit(1);
   if (!t) return null;
   return construire({
@@ -75,7 +75,7 @@ export async function dossierTicket(ticketId: number): Promise<Dossier | null> {
     email: t.contactEmail,
     userId: t.userId,
     nom: t.contactNom,
-  });
+  }, canReadSmart);
 }
 
 /** Dossier à partir d'un message libre, avant même la création d'un ticket. */
@@ -83,14 +83,14 @@ export async function dossierMessage(input: {
   texte: string;
   email?: string;
   userId?: number;
-}): Promise<Dossier> {
+}, canReadSmart = false): Promise<Dossier> {
   return construire({
     ticketId: null,
     texte: input.texte,
     email: input.email ?? "",
     userId: input.userId ?? null,
     nom: "",
-  });
+  }, canReadSmart);
 }
 
 async function construire(input: {
@@ -99,7 +99,7 @@ async function construire(input: {
   email: string;
   userId: number | null;
   nom: string;
-}): Promise<Dossier> {
+}, canReadSmart: boolean): Promise<Dossier> {
   const domaine = domainePour(input.texte);
   const etapes: EtapeDossier[] = [];
   const manques: string[] = [];
@@ -231,7 +231,7 @@ async function construire(input: {
 
   // ── 6. Journaux : le défaut est-il déjà connu de la plateforme ? ────────
   const depuis = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-  const alertes = await db
+  const alertes = canReadSmart ? await db
     .select({ titre: smartAlerts.title, description: smartAlerts.description, gravite: smartAlerts.severity, quand: smartAlerts.createdAt })
     .from(smartAlerts)
     .where(
@@ -242,15 +242,15 @@ async function construire(input: {
       ),
     )
     .orderBy(desc(smartAlerts.createdAt))
-    .limit(5);
+    .limit(5) : null;
   etapes.push({
     etape: "journaux",
     libelle: "Journaux & alertes",
     constat:
-      alertes.length === 0
-        ? "Aucune alerte ouverte sur ce domaine depuis sept jours : ce client est le premier à le signaler."
+      alertes === null ? "Alertes du Système intelligent réservées au PDG : non vérifiées dans ce dossier." : alertes.length === 0
+        ? "Aucune alerte ouverte sur ce domaine depuis sept jours : aucun rapprochement établi."
         : `${alertes.length} alerte(s) ouverte(s) : ${alertes.map((a) => a.titre).join(" · ")}`,
-    lu: true,
+    lu: alertes !== null,
   });
 
   // ── Cause probable & réponse ────────────────────────────────────────────
@@ -259,7 +259,7 @@ async function construire(input: {
     aCompte: !!client?.id,
     echecs: echecs.length,
     derniereErreur,
-    alertes: alertes.length,
+    alertes: alertes?.length ?? null,
     transactions: transactions.length,
     paymentChain,
   });
@@ -301,11 +301,11 @@ export function conclure(x: {
   aCompte: boolean;
   echecs: number;
   derniereErreur: string;
-  alertes: number;
+  alertes: number | null;
   transactions: number;
   paymentChain?:PaymentChainSummary;
 }): { cause: string; solution: string; action: Dossier["actionProposee"] } {
-  if (x.alertes > 0) {
+  if (x.alertes !== null && x.alertes > 0) {
     return {
       cause: x.domaine==="paiement"?"Une alerte de paiement est ouverte ; son lien avec ce dossier doit être vérifié.":`Défaut déjà signalé sur ${x.domaine} : ce client subit une panne connue, ce n'est pas un cas isolé.`,
       solution:
@@ -352,7 +352,7 @@ export function conclure(x: {
     };
   }
   return {
-    cause: `Cause non établie sur ${x.domaine} : aucun défaut enregistré ne correspond au message.`,
+    cause: `Cause non établie sur ${x.domaine} : aucune correspondance établie dans les sources consultées.`,
     solution: "Demander l'écran, l'heure et l'appareil, puis relire le parcours à cette heure précise.",
     action: null,
   };
@@ -377,8 +377,8 @@ function reponse(nom: string, domaine: string, solution: string): string {
  * de savoir si la plateforme avait déjà vu le défaut. C'est ce qui permet de
  * traiter en premier ce qui touche plusieurs clients.
  */
-export async function fileDiagnostiquee(limit = 40): Promise<
-  { ticketId: number; sujet: string; priorite: string; domaine: string; dejaConnu: boolean; quand: Date }[]
+export async function fileDiagnostiquee(limit = 40, canReadSmart = false): Promise<
+  { ticketId: number; sujet: string; priorite: string; domaine: string; dejaConnu: boolean | null; quand: Date }[]
 > {
   const tickets = await db
     .select({
@@ -394,15 +394,15 @@ export async function fileDiagnostiquee(limit = 40): Promise<
     .limit(limit);
 
   const depuis = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-  const alertes = await db
+  const alertes = canReadSmart ? await db
     .select({ titre: smartAlerts.title, description: smartAlerts.description })
     .from(smartAlerts)
     .where(and(gte(smartAlerts.createdAt, depuis), eq(smartAlerts.status, "open")))
-    .limit(200);
+    .limit(200) : null;
 
   return tickets.map((t) => {
     const d = domainePour(`${t.sujet}\n${t.message}`);
-    const dejaConnu = alertes.some(
+    const dejaConnu = alertes === null ? null : alertes.some(
       (a) =>
         a.titre.toLowerCase().includes(d.code) ||
         (a.description ?? "").toLowerCase().includes(d.code),

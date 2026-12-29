@@ -27,6 +27,7 @@ import {
   Users,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import { useScopedRead } from "../lib/useScopedRead";
 import { useAuth } from "../lib/auth";
 
 type Onglet =
@@ -83,10 +84,8 @@ export default function CentreReputation() {
   const isDirection = user?.role === "super_admin" || user?.role === "admin";
   const [onglet, setOnglet] = useState<Onglet>("global");
 
-  const centre = trpc.reputationEngine.centre.useQuery(
-    { limitProfessionnels: 100 },
-    { enabled: !!isDirection, refetchOnWindowFocus: false },
-  );
+  const readUtils=trpc.useUtils();
+  const centre=useScopedRead(!!isDirection,"reputation-centre:"+user?.role,signal=>readUtils.client.reputationEngine.centre.query({limitProfessionnels:100},{signal}));
   const conseils = trpc.reputationEngine.conseilsAudience.useQuery(
     { limit: 100 },
     { enabled: !!isDirection && onglet === "audience", refetchOnWindowFocus: false },
@@ -118,7 +117,7 @@ export default function CentreReputation() {
             className="rounded-lg bg-white/10 p-2 text-white/70"
             aria-label="Recharger"
           >
-            <RefreshCw size={16} className={centre.isFetching ? "animate-spin" : ""} />
+            <RefreshCw size={16} className={centre.isLoading ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
@@ -141,9 +140,9 @@ export default function CentreReputation() {
       <div className="space-y-4 px-4">
         {centre.isLoading ? (
           <p className="text-sm text-black/50">Chargement de la réputation…</p>
-        ) : centre.error ? (
+        ) : centre.isError ? (
           <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-            Réputation indisponible : {centre.error.message}
+            Réputation indisponible. Réessayez le relevé.
           </p>
         ) : !d ? null : (
           <>
@@ -388,7 +387,9 @@ export default function CentreReputation() {
 
             {onglet === "alertes" && (
               <div className="space-y-2">
-                {d.alertesIA.length === 0 ? (
+                {user.role !== "super_admin" || !d.alertesIADisponibles ? (
+                  <p className="text-sm text-black/50">Alertes du Système intelligent réservées au PDG.</p>
+                ) : d.alertesIA.length === 0 ? (
                   <p className="text-sm text-black/50">Aucune alerte d'avis ouverte.</p>
                 ) : (
                   d.alertesIA.map((a) => (

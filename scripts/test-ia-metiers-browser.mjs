@@ -57,7 +57,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await page.getByRole("checkbox",{name:/J’ai vérifié/}).check();
   await page.getByRole("button",{name:"Ouvrir le brouillon dans mon IA"}).click();
   await page.waitForURL("**/intelligence");
-  const input=page.getByPlaceholder("Demander à AL-HUDHUD·M");
+  const input=page.getByRole("textbox",{name:"Votre message",exact:true});
   await input.waitFor({timeout:30000});
   await page.waitForFunction(()=>[...document.querySelectorAll("textarea")].some(t=>t.value.includes("Vidange")&&t.value.includes("30,75")));
   assert.equal(calls.length,0);

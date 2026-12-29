@@ -33,19 +33,19 @@ export const codeGraphRouter = router({
     .query(({ input }) => recherche(input.q)),
 
   /** Point 118 — apprend des corrections réellement enregistrées. */
-  apprendre: adminProcedure.mutation(() => apprendre()),
+  apprendre: adminProcedure.mutation(({ctx}) => apprendre(ctx.user.role === "super_admin")),
 
   lecons: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(200).default(80) }).optional())
-    .query(({ input }) => lecons(input?.limit ?? 80)),
+    .query(({ctx,input}) => lecons(input?.limit ?? 80, ctx.user.role === "super_admin")),
 
   /** Audit en lecture seule des leçons : doublons probables, relectures comptées comme occurrences. Ne modifie rien. */
-  audit: adminProcedure.query(() => auditerLecons()),
+  audit: adminProcedure.query(({ctx}) => auditerLecons(ctx.user.role === "super_admin")),
 
-  classes: adminProcedure.query(() => classes()),
+  classes: adminProcedure.query(({ctx}) => classes(ctx.user.role === "super_admin")),
 
   /** « Est-ce que je connais déjà ce problème ? » */
   reconnaitre: adminProcedure
     .input(z.object({ probleme: z.string().min(3).max(2000) }))
-    .query(({ input }) => reconnaitre(input.probleme)),
+    .query(({ctx,input}) => reconnaitre(input.probleme, ctx.user.role === "super_admin")),
 });

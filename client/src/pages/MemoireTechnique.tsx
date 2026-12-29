@@ -18,6 +18,7 @@ import {
   Search,
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
+import { useScopedRead } from "../lib/useScopedRead";
 import { useAuth } from "../lib/auth";
 
 function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detail?: string }) {
@@ -43,22 +44,14 @@ export default function MemoireTechnique() {
     enabled: !!isDirection,
     refetchOnWindowFocus: false,
   });
-  const lecons = trpc.codeGraph.lecons.useQuery(
-    { limit: 40 },
-    { enabled: !!isDirection, refetchOnWindowFocus: false },
-  );
-  const classes = trpc.codeGraph.classes.useQuery(undefined, {
-    enabled: !!isDirection,
-    refetchOnWindowFocus: false,
-  });
+  const readUtils=trpc.useUtils();
+  const lecons=useScopedRead(!!isDirection,"code-graph-lessons:"+user?.role,signal=>readUtils.client.codeGraph.lecons.query({limit:40},{signal}));
+  const classes=useScopedRead(!!isDirection,"code-graph-classes:"+user?.role,signal=>readUtils.client.codeGraph.classes.query(undefined,{signal}));
   const impact = trpc.codeGraph.impact.useQuery(
     { cle: cibleActive ?? "" },
     { enabled: !!isDirection && !!cibleActive, refetchOnWindowFocus: false },
   );
-  const reconnu = trpc.codeGraph.reconnaitre.useQuery(
-    { probleme: problemeActif ?? "" },
-    { enabled: !!isDirection && !!problemeActif, refetchOnWindowFocus: false },
-  );
+  const reconnu=useScopedRead(!!isDirection&&!!problemeActif,"code-graph-match:"+user?.role+":"+problemeActif,signal=>readUtils.client.codeGraph.reconnaitre.query({probleme:problemeActif??""},{signal}));
 
   const observer = trpc.codeGraph.observer.useMutation({
     onSuccess: (r) => {
@@ -70,7 +63,7 @@ export default function MemoireTechnique() {
   const apprendre = trpc.codeGraph.apprendre.useMutation({
     onSuccess: (r) => {
       setMessage(
-        `${r.nouvelles} leçon(s) apprise(s), ${r.renforcees} renforcée(s) (journal d'agents : ${r.sources.agent_change}, régressions : ${r.sources.regression}, alertes : ${r.sources.alerte}).`,
+        `${r.nouvelles} leçon(s) apprise(s), ${r.renforcees} renforcée(s) (journal d'agents : ${r.sources.agent_change}, régressions : ${r.sources.regression}, alertes : ${r.sources.alerte ?? "réservées au PDG"}).`,
       );
       lecons.refetch();
       classes.refetch();

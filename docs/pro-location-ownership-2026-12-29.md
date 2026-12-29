@@ -1,0 +1,15 @@
+# Location professionnelle — frontière d'autorisation (candidat séparé)
+
+Constat sur MAIN `e08b59b2`: `pro.locationGetCalendrier` lit les notes de calendrier à partir d'un identifiant fourni par le client sans vérifier le propriétaire. `pro.locationUpdateStatus` filtrait déjà le propriétaire, mais annonçait toujours le succès même avec zéro ligne. `pro.locationCreateContrat` accepte un `vehiculeId` et un `clientId` arbitraires; il crée un contrat, ajoute une réservation au calendrier et met le véhicule au statut `loue` sans contrainte propriétaire sur ce véhicule, en trois écritures non transactionnelles.
+
+Les trois modifications de ce candidat sont confinées à ces procédures existantes : consultation propriétaire par jointure unique; mutation de statut propriétaire avec succès uniquement sur une ligne réellement modifiée; vérification propriétaire avant échec fermé de la création de contrat. Aucune modification des prix, des rôles, des abonnements ou du schéma; aucun appel à un service externe. Les contrats et calendriers déjà enregistrés restent lisibles par leur propriétaire; aucun effacement.
+
+## Limite métier avérée
+
+- `server/modules/pro.ts` : `location_flotte` est le registre historique, sans `annonceId`; `location_contrats.clientId` n'a pas de FK ni définition d'identifiant lié à une demande. Aucun écran n'appelle `pro.locationCreateContrat` dans cette version.
+- `server/schema.ts` : `clients.ownerId` prouve la relation à un carnet CRM, mais rien ne relie `location_contrats.clientId` à `clients.id` plutôt qu'à `users.id`. Un rapprochement par simple égalité numérique serait dangereux. `locations` et `rental_contracts` portent des identifiants d'**annonces**, pas de `location_flotte`.
+- Le flux fonctionnel `/louer/tableau-bord-loueur` utilise `reservations.ownerLocationRequests` et `respondLocationRequest`, avec contrôle de la propriété de l'annonce et de l'identité de session; la réponse ne constitue ni contrat ni encaissement. Le flux `rentalContracts.createContract` exige une candidature payée et reste réservé au back-office. Non modifiés ici.
+
+La mutation ancienne reste enregistrée et retourne `PRECONDITION_FAILED` (« Client à confirmer ») pour un véhicule appartenant au compte. Aucun contrat, aucune réservation de calendrier ou mutation de véhicule ne se produit. Un véhicule tiers ou inexistant retourne la même erreur `NOT_FOUND` sans divulgation. Ne pas réactiver une écriture tant qu'un contrat métier exact n'identifie pas la source de relation client/véhicule, le consentement, le droit d'accès et les dates; alors utiliser une transaction avec verrou, détection des chevauchements, vérification de disponibilité, et mises à jour owner-bounded. Le présent candidat n'invente pas de chemin de création légitime absent du modèle. La lecture et la mise à jour propriétaire existantes demeurent possibles.
+
+Vérification locale : base PostgreSQL jetable, données synthétiques uniquement, refus tiers/inconnus, notes absentes des erreurs, calendrier vide propriétaire, statut légitime et aucune écriture contractuelle en cas d'échec. Ne pas déployer indépendamment sans examen et accord.

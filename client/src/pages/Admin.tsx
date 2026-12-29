@@ -135,7 +135,7 @@ const SECTION_TABS: Record<string, AdminDashboardTab> = {
 };
 
 const RECENT_SECTION_IDS=new Set(["admin-comptes","admin-derniers-paiements","admin-dernieres-reservations","admin-messages-support"]);
-const PDG_SECTION_IDS=new Set(["admin-al-hudhudm","admin-auto-branchement","admin-centre-cyber-electrique-mka-p-ms","admin-moteur-de-permissions-mka-p-ms","admin-moteur-de-redirection-mka-p-ms","admin-revue-google-play-compte-de-demonstration-command","admin-systeme-intelligent-acces-rapide"]);
+const PDG_SECTION_IDS=new Set(["admin-al-hudhudm","admin-auto-branchement","admin-centre-cyber-electrique-mka-p-ms","admin-moteur-de-permissions-mka-p-ms","admin-moteur-de-redirection-mka-p-ms","admin-revue-google-play-compte-de-demonstration-command","admin-systeme-intelligent-acces-rapide","admin-systeme-intelligent-mka-p-ms","admin-systeme-intelligent-audit-activation","admin-centre-d-actions"]);
 const SECTION_PARENTS:Record<string,string>={"admin-devis-kpi":"admin-centre-de-performance","demandes-publicitaires":"admin-gestion-publicites"};
 const SECTION_DEFAULTS:Record<AdminDashboardTab,string|null>={backoffice:null,direction:"admin-centre-de-commandement-pdg",superadmin:"admin-centre-de-controle-des-modules"};
 function canOpenAdminSection(id:string,direction:boolean,pdg:boolean){
@@ -599,8 +599,8 @@ function AdminSession() {
       </section>
       )}
 
-      {/* Centre d'Actions — PDG + Directeur (point 70) */}
-      {(user?.role === "super_admin" || user?.role === "admin") && (
+      {/* Centre d'Actions — PDG uniquement (point 70) */}
+      {user?.role === "super_admin" && (
       <section className="mt-10" id="admin-centre-d-actions" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-centre-d-actions")}>
         <h2 className="text-lg font-bold text-slate-800">Centre d&apos;Actions</h2>
         <p className="text-xs text-slate-500">&Agrave; valider, en cours, termin&eacute;, &eacute;checs, suggestions Intelligence, connaissances, opportunit&eacute;s, alertes</p>
@@ -834,7 +834,7 @@ function AdminSession() {
       )}
 
       {/* Système Intelligent — audit et activation réelle (points 102-103) */}
-      {(user?.role === "super_admin" || user?.role === "admin") && (
+      {user?.role === "super_admin" && (
       <section className="mt-10" id="admin-systeme-intelligent-audit-activation" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-systeme-intelligent-audit-activation")}>
         <h2 className="text-lg font-bold text-slate-800">Syst&egrave;me Intelligent &mdash; audit &amp; activation</h2>
         <p className="text-xs text-slate-500">Les 16 capacit&eacute;s attest&eacute;es par l&apos;usage r&eacute;el, du simple fait d&apos;observer jusqu&apos;au retour arri&egrave;re</p>
@@ -869,8 +869,8 @@ function AdminSession() {
       </section>
       )}
 
-      {/* Système Intelligent MKA.P-MS — visible PDG + Directeur/Direction */}
-      {(user?.role === "super_admin" || user?.role === "admin") && (
+      {/* Système Intelligent MKA.P-MS — visible PDG uniquement */}
+      {user?.role === "super_admin" && (
       <section className="mt-10" id="admin-systeme-intelligent-mka-p-ms" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-systeme-intelligent-mka-p-ms")}>
         <h2 className="text-lg font-bold text-slate-800">Syst&egrave;me Intelligent MKA.P-MS</h2>
         <p className="text-xs text-slate-500">Centre de contr&ocirc;le — 14 fonctionnalit&eacute;s actives en temps r&eacute;el</p>

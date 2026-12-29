@@ -3,7 +3,6 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { isDirection } from "@shared/roles";
 import { notifications, savedSearches } from "../schema.js";
 
 // Le paramètre d'identité distingue les caches du client ; il n’accorde
@@ -15,8 +14,9 @@ function verifierSessionNotification(uid: number, sessionUserId?: number) {
   }
 }
 
-// Les avis de supervision restent privés après un retrait du rôle Direction.
-const advisoryVisibility=(role:string)=>isDirection(role)?undefined:ne(notifications.type,"supervision_consultative");
+// Hide historical Smart-control notifications after PDG access is revoked.
+// This neither deletes old records nor changes other account notifications.
+const advisoryVisibility=(role:string)=>role==="super_admin"?undefined:and(ne(notifications.type,"supervision_consultative"),sql`coalesce(${notifications.url},'') !~ '^/(superadmin/smart-engine|admin/systeme-intelligent|admin/actions)([?#]|$)'`);
 
 // Notifications utilisateur (transverse, base unique). Alimentées par les alertes
 // de recherche sauvegardée, réservations, messages, validations, etc.
