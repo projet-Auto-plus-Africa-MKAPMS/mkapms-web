@@ -256,14 +256,15 @@ export default function Layout({ children }: { children: ReactNode }) {
   const isHome = pathname === "/";
   const { user, token, isSessionLoading } = useAuth();
   const entreeCommand = isDedicatedVariant("command") && (pathname === "/connexion" || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
-  const discussionNative = isDedicatedVariant("intelligence") && ["/intelligence", "/intelligences"].includes(pathname);
+  const standalonePath=pathname.toLowerCase().replace(/\/+$/,"")==="/intelligence";
+  const discussionNative = isDedicatedVariant("intelligence") && (standalonePath || pathname==="/intelligences");
   const authNative=isDedicatedAuthPath(pathname);
   const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
   const commandNative=isDedicatedVariant("command")&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
   const proNative=isDedicatedVariant("pro")&&(isProPortalPath(pathname)||(isHome&&domainKey==="pro"));
   const iaServiceNative=isDedicatedVariant("intelligence")&&isIAServicePortalPath(pathname);
   const dedicatedPortal=investorNative||commandNative||proNative||iaServiceNative;
-  const pleinEcran = dedicatedPortal || authNative || entreeCommand || discussionNative || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
+  const pleinEcran = dedicatedPortal || authNative || entreeCommand || discussionNative || standalonePath || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
   const shellRef = useRef<HTMLDivElement>(null);
   // Reversible mobile experiment. Other routes, desktop, PRO and reduced motion retain the classic header.
   const searchHeader = isHome && !pleinEcran && new URLSearchParams(search).get("header") !== "classic";

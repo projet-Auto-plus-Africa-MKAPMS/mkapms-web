@@ -8,7 +8,7 @@ import { matchesHubSearch } from "../lib/accountHub";
 import { isPublicMenuTarget } from "../lib/publicMenu";
 
 interface NavLinkDef { to:string;label:string;redirKey:string }
-const EXTRA=[{to:"/vehicule-sur-commande",label:"Véhicules sur commande"},{to:"/recherche-universelle",label:"Recherche intelligente"},{to:"/garages",label:"Réseau garages"},{to:"/livraison",label:"Livraison"},{to:"/historique",label:"Historique véhicule"},{to:"/demarches",label:"Démarches administratives"},{to:"/intelligences",label:"AL-HUDHUD·M"},{to:"/aide",label:"Centre d’aide"}];
+const EXTRA=[{to:"/vehicule-sur-commande",label:"Véhicules sur commande"},{to:"/recherche-universelle",label:"Recherche intelligente"},{to:"/garages",label:"Réseau garages"},{to:"/livraison",label:"Livraison"},{to:"/historique",label:"Historique véhicule"},{to:"/demarches",label:"Démarches administratives"},{to:"/intelligence",label:"AL-HUDHUD·M"},{to:"/intelligences",label:"Assistant automobile"},{to:"/aide",label:"Centre d’aide"}];
 export default function GlobalAccountMenu({navigation}:{navigation:NavLinkDef[]}){
   const [open,setOpen]=useState(false),[query,setQuery]=useState("");
   const {user,token,isSessionLoading}=useAuth();

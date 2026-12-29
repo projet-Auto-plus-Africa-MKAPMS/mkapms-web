@@ -5,6 +5,7 @@ import { pool } from "../../db.js";
 import { domainesDuCote } from "../domaines.js";
 import { lireRegistre,reponseCourtoisie } from "../registre.js";
 import { offreIaProValide,domainePublicAutorise } from "@shared/public-assistant-policy.js";
+import { CONSIGNE_COMPTE, CONSIGNE_PUBLIC, CONSIGNE_PUBLIC_STANDALONE, PLAFOND_JOUR } from "../regles.js";
 
 const guestKey="4ddce60b-fdd1-4fdb-b7de-ef8d4a9d704c";
 const guest=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:null});
@@ -126,4 +127,20 @@ test("standalone visitor can enter a genuine turn using its own session before m
  objet.query=async (...args:unknown[])=>{const sql=typeof args[0]==="string"?args[0]:String((args[0] as {text?:string})?.text);if(sql.includes('from "in_domaines"'))return {rows:[[true]]};if(sql.includes('insert into "in_sessions"')){sessions++;return {rows:[[42]]};}if(sql.includes('insert into "in_messages"')){messagesCreated++;return {rows:[[51]]};}if(sql.includes('update "in_sessions"'))return {rows:[]};throw new Error("Unexpected database operation");};
  try{const r=await guest.assistant({question:"Bonjour",domaine:"generaliste",portee:"standalone",guestKey});assert(r.ok);assert.equal(r.sessionId,42);assert.equal(r.fournisseur,null);assert.equal(r.modele,null);assert.equal(sessions,1);assert.equal(messagesCreated,2);assert.equal(r.appelsOutils.length,0);}
  finally{objet.query=original;globalThis.fetch=fetched;}
+});
+
+
+test("personal and standalone identities are generalist without widening automobile or private rights",()=>{
+ assert.match(CONSIGNE_PUBLIC_STANDALONE,/assistant généraliste/);
+ assert.match(CONSIGNE_PUBLIC_STANDALONE,/sans imposer de catégorie automobile/);
+ assert.match(CONSIGNE_COMPTE,/assistant personnel généraliste/);
+ assert.match(CONSIGNE_COMPTE,/Ne ramène pas une question de vie quotidienne à l'automobile/);
+ assert.match(CONSIGNE_COMPTE,/aucune donnée d'un autre compte/);
+ assert.match(CONSIGNE_COMPTE,/aucun code interne de la plateforme/);
+ assert.match(CONSIGNE_COMPTE,/rien n'est jamais publié depuis la conversation/);
+ assert.match(CONSIGNE_PUBLIC,/assistant automobile public/);
+ assert.equal(PLAFOND_JOUR.public,2000);
+ assert(domainePublicAutorise("generaliste","standalone"));
+ assert(!domainePublicAutorise("automobile","standalone"));
+ assert(!domainePublicAutorise("generaliste","plateforme"));
 });

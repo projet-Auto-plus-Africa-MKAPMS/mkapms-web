@@ -111,7 +111,7 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
           <li><SmartLink redirKey="bouton_mission" fallback="/mission">Notre mission</SmartLink></li>
           <li><Link to="/recherche-universelle">Recherche universelle</Link></li>
           <li><Link to="/investissement/devenir-investisseur">Espace investissement</Link></li>
-          <li><Link to="/intelligences">AL-HUDHUD·M</Link></li>
+          <li><Link to="/intelligence">AL-HUDHUD·M</Link></li>
           <li><Link to="/rewards">Programme Rewards</Link></li>
           <li><Link to="/services">Tous les services</Link></li>
           <li><SmartLink redirKey="bouton_aide" fallback="/aide">Questions fréquentes</SmartLink></li>

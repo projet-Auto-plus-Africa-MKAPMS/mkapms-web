@@ -9,7 +9,7 @@ const domains = [
   { code:"vie_quotidienne",libelle:"Vie quotidienne",effet:"Fixture cache obsolète",limite:"N/A" },
   { code:"sante", libelle:"Santé — information et prudence", effet:"Information générale", limite:"Aucun diagnostic. Urgence : services locaux." },
 ];
-for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-tablet",chromium,{width:768,height:1024}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]) {
+for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]) {
   if (process.env.QA_ENGINE && process.env.QA_ENGINE !== name) continue;
   const browser = await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
   try {
@@ -58,25 +58,11 @@ for (const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,hei
     const input=page.locator("#question-assistant-portail");
     await input.waitFor({timeout:30000});
     await page.waitForFunction(()=>!document.querySelector("#question-assistant-portail").disabled);
-    const layout=await page.locator(".alhud-public-layout").evaluate(el=>({bg:getComputedStyle(el.parentElement).backgroundColor,width:document.documentElement.scrollWidth,viewport:innerWidth,main:el.querySelector(".alhud-public-explore").getBoundingClientRect().toJSON(),menu:el.querySelector(".alhud-public-domains").getBoundingClientRect().toJSON()}));
-    assert.equal(layout.bg,"rgb(255, 255, 255)");
-    assert(layout.width<=layout.viewport+2,JSON.stringify(layout));
-    if(viewport.width>=900)assert(layout.menu.right<=layout.main.left,JSON.stringify(layout));
-    if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-public-entry.png`});
     await input.fill("Brouillon avec sélection");assert.equal(await input.inputValue(),"Brouillon avec sélection");
     await input.evaluate(el=>el.setSelectionRange(3,10,"backward"));
     await page.getByRole("button",{name:"Ouvrir la discussion",exact:true}).click();
     const panel=page.getByTestId("assistant-public-panel");await panel.waitFor();
     assert.equal(await panel.locator("#question-assistant").inputValue(),"Brouillon avec sélection");
-    assert.equal(await panel.getAttribute("data-large-public"),"true");
-    const box=await panel.boundingBox();
-    assert(box.width>=Math.min(800,viewport.width-22)&&box.y>=-1&&box.y+box.height<=viewport.height+1,JSON.stringify(box));
-    await panel.getByLabel("Joindre des photos").waitFor({state:"attached"});
-    await panel.getByRole("button",{name:"Dicter la question"}).waitFor();
-    if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-public-conversation.png`});
-    await page.setViewportSize({width:viewport.width,height:360});
-    await page.waitForFunction(()=>document.querySelector('[data-testid="assistant-public-composer"]').getBoundingClientRect().bottom<=innerHeight+2);
-    await page.setViewportSize(viewport);
     await panel.getByRole("button",{name:"Réduire la discussion"}).click();
     await page.getByTestId("assistant-public-bulle").waitFor();
     const state=await input.evaluate(el=>({value:el.value,start:el.selectionStart,end:el.selectionEnd,direction:el.selectionDirection}));

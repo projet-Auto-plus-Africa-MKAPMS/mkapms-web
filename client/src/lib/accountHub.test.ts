@@ -26,8 +26,8 @@ test("accent independent and multiword search",()=>{assert(matchesHubSearch("dev
 
 import {isPublicMenuTarget,isExactAccountEntry} from "./publicMenu";
 test("public navigation does not accept private redirect targets",()=>{
- for(const path of ["/acheter","/acheter?resultats=1","/garages?annuaire=1","https://www.mkapms.fr/louer"])assert(isPublicMenuTarget(path),path);
- for(const path of ["/admin","/superadmin","/atelier-pro","/vehicule-sur-commande/depot","/compte?tab=annonces","/acheter/../admin","//evil.test","https://evil.test/acheter","/acheter?next=/admin","/acheter#/admin","https://user@www.mkapms.fr/acheter"])assert(!isPublicMenuTarget(path),path);
+ for(const path of ["/acheter","/acheter?resultats=1","/garages?annuaire=1","/intelligence","/intelligences","https://www.mkapms.fr/louer"])assert(isPublicMenuTarget(path),path);
+ for(const path of ["/admin","/superadmin","/intelligence?connecteurs=1","/intelligence?rappels=1","/intelligence#projets","/atelier-pro","/vehicule-sur-commande/depot","/compte?tab=annonces","/acheter/../admin","//evil.test","https://evil.test/acheter","/acheter?next=/admin","/acheter#/admin","https://user@www.mkapms.fr/acheter"])assert(!isPublicMenuTarget(path),path);
  assert(isExactAccountEntry("/compte","/compte",false));assert(!isExactAccountEntry("/compte","/admin",false));
  assert(accountHubLinks({role:"employee"}).some(l=>l.to==="/admin"&&l.label==="Back-office"));
 });

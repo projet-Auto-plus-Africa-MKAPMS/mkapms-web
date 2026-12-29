@@ -14,7 +14,7 @@ const PUBLIC_PATHS=new Set([
   "/garage/controle-technique", "/univers", "/abonnements",
   "/recherche-universelle", "/rechercher", "/recherche",
   "/livraison", "/livraison-vehicule", "/historique", "/demarches",
-  "/carte-grise", "/finance", "/intelligences", "/aide", "/depannage",
+  "/carte-grise", "/finance", "/intelligence", "/intelligences", "/aide", "/depannage",
   "/comparateur", "/partenaires", "/pres-de-moi",
 ]);
 const PUBLIC_ORIGINS=new Set(["https://mkapms.fr","https://www.mkapms.fr","https://mkapms.site","https://www.mkapms.site","https://mkapms.pro","https://www.mkapms.pro"]);
@@ -33,7 +33,11 @@ export function isPublicMenuTarget(target:string):boolean{
     const url=new URL(target,DEFAULT_ORIGIN);
     if(!PUBLIC_ORIGINS.has(url.origin)||url.username||url.password||/^#(?:\/|%2f)/i.test(url.hash))return false;
     if([...url.searchParams.keys()].some(k=>PRIVATE_QUERY.test(k)))return false;
-    return PUBLIC_PATHS.has(url.pathname.replace(/\/$/,"")||"/");
+    const path=url.pathname.replace(/\/$/,"")||"/";
+    // Only the standalone welcome is a public navigation target; private
+    // account module parameters are never accepted from a configured menu.
+    if(path==="/intelligence"&&(url.search||url.hash))return false;
+    return PUBLIC_PATHS.has(path);
   }catch{return false;}
 }
 
