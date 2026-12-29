@@ -1,6 +1,5 @@
 import "../pages/intelligence/workspace.css";
 import RegionalLocaleButton from "./RegionalLocaleButton";
-import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import NativeSessionStatus from "./NativeSessionStatus";
 import MetaSEO from "./MetaSEO";
 import { isDedicatedVariant } from "../lib/appVariant";
@@ -23,6 +22,7 @@ import { trpc } from "../lib/trpc";
 import { speechRecognitionConstructor, startDictation } from "../lib/speech";
 import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../lib/nativeSpeech";
 import { NativeVoiceOptions } from "./NativeVoiceOptions";
+import { TurnVoiceScreen } from "./TurnVoiceScreen";
 import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
 import type { VoiceLanguage } from "../lib/voicePreferences";
 import { EtatServiceIntelligence } from "./EtatServiceIntelligence";
@@ -192,6 +192,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const standalone = pleinEcran && domaineExplicite !== "professionnel" && domaineExplicite !== "automobile";
   const portee = standalone ? "standalone" : "plateforme";
   const [menuVisiteur,setMenuVisiteur]=useState(false);
+  const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
   const [railReplie,setRailReplie]=useState(false);
   const webStandalone=standalone&&!isDedicatedVariant("intelligence");
   const webDesktop=webStandalone&&fenetre.width>=1024;
@@ -362,7 +363,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     const origine = positionPixels(positionRef.current, fenetre);
     memoriserPosition(positionRelative(origine.x + dx, origine.y + dy, fenetre, positionRef.current));
   }
-  function envoyer(texte = question, cible = code, inclurePhotos = true) {
+  function preparerEnvoi(texte = question, cible = code, inclurePhotos = true, conserverBrouillon = false) {
     const q = texte.trim(), domaineCible = ouverts.find(d=>d.code===cible);
     if (travailVisiteur || !sessionInviteeValide || !domaineCible || (domainePublicPayant(cible)&&!pro.access.disponible) || q.length < 2 || q.length > MAX_QUESTION || bloque || token !== getToken()) return false;
     const filCible = fils[cible] ?? FIL_VIDE;
@@ -372,16 +373,24 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     setFils((f) => ({ ...f, [cible]: { ...f[cible] ?? FIL_VIDE, messages: [
       ...(f[cible]?.messages ?? []).map(b=>({...b,progressive:false})), { role: "moi", texte: q, ok: true, motif: "", photos: images.length },
     ] } }));
-    setQuestion("");
+    if (!conserverBrouillon) setQuestion("");
     if (inclurePhotos) setPhotos([]);
     setErreurPhoto("");
     setNote("");
     setEtat("ouvert");
-    assistant.mutate({ question: q, domaine: cible, ...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{}), sessionId: filCible.sessionId, langue: selectedInterfaceLanguage(),
+    return { question: q, domaine: cible, ...(standalone?{portee:"standalone" as const,...(guestKey?{guestKey}:{})}:{}), sessionId: filCible.sessionId, langue: selectedInterfaceLanguage(),
       countryCode: country && country.length <= 8 ? country : null,
       ...(images.length ? { images: images.map((photo) => photo.donnees) } : {}),
-    });
-    return true;
+    };
+  }
+  function envoyer(texte = question,cible = code,inclurePhotos = true) {
+    const input=preparerEnvoi(texte,cible,inclurePhotos);if(!input)return false;
+    assistant.mutate(input);return true;
+  }
+  async function envoyerTourVocal(texte:string) {
+    if(!standalone)return undefined;
+    const input=preparerEnvoi(texte,code,false,true);if(!input)return undefined;
+    return assistant.mutateAsync(input);
   }
   function changerDomaine(nouveau: string) {
     if (bloque) return;
@@ -399,6 +408,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   // Tous les accès envoient la même commande. Une suggestion reste éditable ;
   // une question explicitement envoyée depuis le portail lance le même moteur.
   useOrdreIntelligences(useCallback((ordre: Ordre) => {
+    if(turnVoiceOpen)return;
     if (ordre === "ouvrir") { ouvrir(); return; }
     if (ordre === "fermer") { reduire(); return; }
     if (ordre?.type !== "question") return;
@@ -415,7 +425,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       if (envoyer(ordre.question,cible,false)) ordre.accepter();
     } else { setDomaine(cible); setQuestion(ordre.question.slice(0,MAX_QUESTION)); setNote(""); ordre.accepter(); }
   // Les références de l'état courant sont nécessaires à chaque ordre.
-  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible,surAccueil,pleinEcran]));
+  }, [bloque,photos,assistant.isPending,dictee,lecturePhotos,ouverts,question,code,fils,country,token,pro.access.disponible,surAccueil,pleinEcran,turnVoiceOpen]));
   async function choisirPhotos(files: FileList | null) {
     const nouvelles = Array.from(files ?? []);
     if (!nouvelles.length || bloque || !choisi || proBloque) return;
@@ -551,15 +561,14 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {webStandalone&&<MetaSEO title="AL-HUDHUD·M — Assistant généraliste" description="Discutez, apprenez, rédigez, traduisez et préparez vos idées. Accès gratuit sans compte dans la limite du service." url="https://www.mkapms.fr/intelligence"/>}
       <h2 id="titre-mini-assistant" className="sr-only">AL-HUDHUD·M</h2>
       {webDesktop&&!railReplie&&<aside className="alhud-general-rail" aria-label="Menu AL-HUDHUD·M">{renderMenuVisiteur()}</aside>}
-      <header className="alhud-approved-header shrink-0" data-native-notifications={nativeSpeechExpected()||undefined} style={{paddingTop:12}}>
+      <header className="alhud-approved-header shrink-0" style={{paddingTop:12}}>
         <button type="button" className="alhud-round-button" onClick={()=>webDesktop?setRailReplie(v=>!v):setMenuVisiteur(true)} aria-label={webDesktop&&!railReplie?"Réduire le menu":"Ouvrir le menu"} aria-expanded={webDesktop?!railReplie:menuVisiteur}><Menu/></button>
         <div className="alhud-platform-switch" aria-label="Mode de travail">
           <button type="button" className={!travailVisiteur?"active":""} aria-pressed={!travailVisiteur} onClick={()=>setTravailVisiteur(false)}>Chat</button>
           <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>setTravailVisiteur(true)} disabled={bloque}>Travail</button>
         </div>
         <div className="alhud-header-actions">
-          <button type="button" className={`alhud-round-button${nativeSpeechExpected()?" alhud-native-left-action":""}`} aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>
-          {nativeSpeechExpected()&&<NativeNotificationsLink className="alhud-round-button alhud-native-bell"/>}
+          <button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>
           <Link to="/connexion?next=%2Fintelligence" className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>
@@ -614,7 +623,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <input ref={photosNatives} hidden type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={bloque||!choisi||proBloque||photoLimitReached} onChange={e=>{void choisirPhotos(e.target.files);e.target.value="";}}/>
           <button type="button" className={`alhud-composer-action alhud-compact-mic ${dictee?"ring-2 ring-red-400":""}`} onClick={basculerDictee} disabled={!choisi||proBloque||assistant.isPending||lecturePhotos} aria-pressed={dictee} aria-label={dictee?"Arrêter la dictée":"Dicter la question"} title={dictee?"Arrêter la dictée":"Dicter la question"}>{dictee?<MicOff size={20}/>:<Mic size={20}/>}</button>
           <button type="button" className="alhud-composer-action alhud-compact-gauge" aria-label="Régler l'intensité de réflexion" title="Intensité de réflexion" aria-haspopup="dialog" aria-expanded={composerMenu==="reflexion"} onClick={()=>basculerMenu("reflexion")}><Gauge size={20}/></button>
-          <button type="button" className="alhud-composer-action alhud-compact-voice" aria-label="Voix et réglages de dictée" title="Voix et réglages de dictée" aria-haspopup="dialog" aria-expanded={composerMenu==="vocal"} onClick={()=>basculerMenu("vocal")}><AudioLines size={22}/></button>
+          <button type="button" className="alhud-composer-action alhud-compact-voice" aria-label={standalone?"Conversation vocale":"Voix et réglages de dictée"} title={standalone?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={standalone?turnVoiceOpen:composerMenu==="vocal"} disabled={standalone&&(bloque||!choisi||proBloque)} onClick={()=>{if(standalone){setComposerMenu(null);setTurnVoiceOpen(true);}else basculerMenu("vocal");}}><AudioLines size={22}/></button>
           <button type="submit" disabled={!peutEnvoyer} aria-label="Envoyer" className="alhud-composer-send grid shrink-0 place-items-center rounded-xl bg-[#111] text-white disabled:opacity-40"><ArrowUp size={18}/><span className="sr-only">Envoyer</span></button>
           {composerMenu&&<>
             <button type="button" className="fixed inset-0 z-20 cursor-default" aria-label="Fermer le menu de saisie" onClick={()=>setComposerMenu(null)}/>
@@ -626,7 +635,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
               <div className="alhud-compact-menu-rule"><span>Réglages et accès</span></div>
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("reflexion")}><Gauge/>Intensité de réflexion</button>
               <button type="button" role="menuitem" onClick={()=>setComposerMenu("modele")}><Bot/>Modèle et agents</button>
-              <button type="button" role="menuitem" onClick={()=>setComposerMenu("vocal")} aria-label="Conversation vocale directe : disponibilité"><AudioLines/>Voix directe · disponibilité</button>
+              <button type="button" role="menuitem" onClick={()=>setComposerMenu("vocal")} aria-label={standalone?"Réglages de dictée":"Conversation vocale directe : disponibilité"}><AudioLines/>{standalone?"Réglages de dictée":"Voix directe · disponibilité"}</button>
             </div>:<div data-menu-ecran className="alhud-composer-popover rounded-2xl border border-slate-200 bg-white p-3 shadow-xl" role="dialog" aria-label={composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}>
               <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-bold">{composerMenu==="reflexion"?"Intensité de réflexion":composerMenu==="modele"?"Modèle et agents":"Conversation vocale directe"}</h3><button type="button" className="rounded-full p-1" aria-label="Fermer ce réglage" onClick={()=>setComposerMenu(null)}><X size={18}/></button></div>
               {composerMenu==="vocal"?<NativeVoiceOptions language={langueDictee} onLanguage={setLangueDictee} onDictate={basculerDictee} listening={dictee} blocked={!choisi||proBloque||assistant.isPending||lecturePhotos} onCancel={annulerDicteeInvitee}/>:<p className="mt-2 text-xs leading-relaxed text-slate-600">{composerMenu==="reflexion"?"Cette discussion utilise un réglage automatique. Les réglages de réflexion de votre espace personnel dépendent de vos droits.":"Dans cette discussion, le modèle est choisi automatiquement. Les outils de travail dépendent de votre compte et de ses droits. Les agents et modèles internes de la Direction ne sont pas accessibles ici."}</p>}
@@ -649,5 +658,6 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
       {pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
     </div>
+    {standalone&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={langueDictee} blocked={bloque||!choisi||proBloque||!sessionInviteeValide} onTurn={envoyerTourVocal} onClose={()=>setTurnVoiceOpen(false)}/>}
   </section>;
 }

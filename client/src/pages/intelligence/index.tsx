@@ -2,7 +2,6 @@ import NativeSessionStatus from "../../components/NativeSessionStatus";
 import { isDedicatedVariant } from "../../lib/appVariant";
 import { NativeAssistantConversation } from "../../components/AssistantFlottant";
 import RegionalLocaleButton from "../../components/RegionalLocaleButton";
-import { NativeNotificationsLink } from "../../components/NativeNotificationsLink";
 import {useScopedRead} from "../../lib/useScopedRead";
 /**
  * AL-HUDHUD·M — espace IA de la plateforme principale.
@@ -329,6 +328,7 @@ function IntelligenceWorkspace() {
     {!estDirection ? <nav aria-label="Abonnements personnels">
       <Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>
       <Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>
+      <Link to="/notifications" onClick={()=>setMenuOpen(false)}><MessageCircle/><span>Notifications de mon compte</span><ChevronRight/></Link>
       <Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>
       {coffreAutorise?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
     </nav> : null}
@@ -375,7 +375,7 @@ function IntelligenceWorkspace() {
   const nav = renderNav(false);
 
   return <div ref={shellRef} data-native-chat={nativePersonal&&moduleVisible==="conversation"?true:undefined} className={`alhud-approved-shell${nativePersonal?" alhud-compact-shell alhud-compact-personal":""}`}>
-    <header className="alhud-approved-header" data-native-notifications={nativePersonal||undefined}>
+    <header className="alhud-approved-header" data-alhud-personal={!estDirection||undefined}>
       <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
       {travailAutorise ? (
       <div className="alhud-platform-switch" aria-label="Mode de travail">
@@ -384,8 +384,7 @@ function IntelligenceWorkspace() {
       </div>
       ) : !estDirection&&isDedicatedVariant("intelligence")?<span className="alhud-compact-title">AL-HUDHUD·M</span>:null}
       <div className="alhud-header-actions">
-        <button type="button" className={`alhud-round-button${nativePersonal?" alhud-native-left-action":""}`} onClick={()=>choose("recherche")} aria-label="Recherche"><Search/></button>
-        {nativePersonal&&<NativeNotificationsLink className="alhud-round-button alhud-native-bell"/>}
+        <button type="button" className="alhud-round-button" onClick={()=>choose("recherche")} aria-label="Recherche"><Search/></button>
         <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>
       </div>
     </header>

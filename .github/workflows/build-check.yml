@@ -108,6 +108,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-auth-variants-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-app-portals-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-ia-guest-shell-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-turn-voice-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-section-menu-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-touch-width-browser.mjs
