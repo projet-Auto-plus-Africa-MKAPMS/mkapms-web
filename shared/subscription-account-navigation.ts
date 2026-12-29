@@ -1,6 +1,7 @@
 import { getPlan } from './plans.js';
 import { planHref } from './plan-navigation.js';
 import { iaPeriodEndMs } from './ia-subscription-period.js';
+import {iaCatalogPath,isAutomotiveIaOffer} from './ia-catalog-scope.js';
 
 export const SUBSCRIPTION_ACCOUNT_PATH = '/compte?tab=abonnements';
 export const SUBSCRIPTION_CHECKOUT_RETURN = '/compte?tab=abonnements&success=1';
@@ -28,7 +29,7 @@ export function subscriptionAccountDetails(s:{category:string;planCode:string;st
   const end=iaPeriodEndMs(s.currentPeriodEnd);
   const expiredRecordedActive=s.status==='active'&&end!==null&&end<=now;
   const statuses:Record<string,string>={pending:'En attente',active:'Actif',cancelled:'Annulé',past_due:'Paiement en retard',expired:'Expiré'};
-  return {label:plan?.label??s.planCode,href:ia?'/ia/abonnements':plan?planHref(plan.category,s.planCode):null,
+  return {label:plan?.label??s.planCode,href:ia?iaCatalogPath(isAutomotiveIaOffer({code:s.planCode})?'automobile':'generaliste'):plan?planHref(plan.category,s.planCode):null,
     status:expiredRecordedActive?'Fin de période dépassée (statut enregistré actif)':statuses[s.status]??s.status,
     endLabel:ia||plan?.recurring===false?'Fin de période':'Fin de période enregistrée',end,
     portalEligible:s.status==='active'&&(isProfessionalSubscription(s)||plan?.recurring===true)&&!ia};

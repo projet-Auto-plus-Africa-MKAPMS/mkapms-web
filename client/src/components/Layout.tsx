@@ -34,6 +34,7 @@ import { useDomain } from "../lib/domain";
 import { useNavigationTranslation } from "../lib/interfaceLanguage";
 import { observeHomeSearchHeader } from "../lib/homeSearchHeader";
 import { NativeInvestorPortal,NativeProPortal,NativeServicePortal,isInvestorPortalPath,isCommandPortalPath,isProPortalPath,isIAServicePortalPath } from "./NativeAppPortals";
+import { IA_GENERAL_CATALOG,IA_AUTOMOTIVE_CATALOG,isGeneralIaResume } from "@shared/ia-catalog-scope";
 
 export { NotificationsBell } from "./NotificationsBell";
 
@@ -258,11 +259,13 @@ export default function Layout({ children }: { children: ReactNode }) {
   const entreeCommand = isDedicatedVariant("command") && (pathname === "/connexion" || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
   const standalonePath=pathname.toLowerCase().replace(/\/+$/,"")==="/intelligence";
   const discussionNative = isDedicatedVariant("intelligence") && (standalonePath || pathname==="/intelligences");
-  const authNative=isDedicatedAuthPath(pathname);
+  const standaloneIAService=[IA_GENERAL_CATALOG,"/utilisateurs/portefeuille-ia"].includes(pathname.replace(/\/+$/,""));
+  const standaloneIAAuth=pathname.replace(/\/+$/,"")==="/connexion"&&isGeneralIaResume(new URLSearchParams(search).get("next"));
+  const authNative=isDedicatedAuthPath(pathname)||standaloneIAAuth;
   const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
   const commandNative=isDedicatedVariant("command")&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
   const proNative=isDedicatedVariant("pro")&&(isProPortalPath(pathname)||(isHome&&domainKey==="pro"));
-  const iaServiceNative=isDedicatedVariant("intelligence")&&isIAServicePortalPath(pathname);
+  const iaServiceNative=standaloneIAService||(isDedicatedVariant("intelligence")&&(isIAServicePortalPath(pathname)||pathname===IA_AUTOMOTIVE_CATALOG));
   const dedicatedPortal=investorNative||commandNative||proNative||iaServiceNative;
   const pleinEcran = dedicatedPortal || authNative || entreeCommand || discussionNative || standalonePath || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
   const shellRef = useRef<HTMLDivElement>(null);

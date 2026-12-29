@@ -284,8 +284,13 @@ export const STATIC_SEO: Record<string, StaticSeo> = {
   "/ia/abonnements": {
     title: "AL-HOUDOUD·M — Abonnements & crédits IA",
     description:
-      "Découvrez AL-HOUDOUD·M gratuitement, puis choisissez l'abonnement adapté à votre profil : particulier, professionnel, développeur, automobile, marchand, équipe ou spécialisé.",
-    keywords: "AL-HOUDOUD·M, AL-HUDHUD·M, abonnement IA MKAPMS, crédits IA, tarifs assistant IA automobile",
+      "Découvrez AL-HUDHUD·M, l’assistant IA généraliste indépendant : offres par profil, périodes et crédits, selon les conditions d’accès.",
+    keywords: "AL-HOUDOUD·M, AL-HUDHUD·M, abonnement IA MKAPMS, crédits IA, tarifs assistant IA généraliste",
+  },
+  "/ia/abonnements/automobile": {
+    title: "IA automobile MKA.P-MS — Abonnements et options",
+    description: "Comparez les options IA automobiles intégrées à MKA.P-MS, distinctes des abonnements de l’assistant généraliste.",
+    keywords: "IA automobile, options automobile, abonnement atelier, concession, MKA.P-MS",
   },
   "/investissement/devenir-investisseur": {
     title: "Devenir investisseur MKA.P-MS",

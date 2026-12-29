@@ -109,6 +109,8 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-app-portals-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-ia-guest-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-turn-voice-browser.mjs
+          node scripts/test-voix-ecran-browser.mjs
+          npm run check:android-appids
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-folded-recent-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-section-menu-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-admin-touch-width-browser.mjs
@@ -200,7 +202,7 @@ jobs:
           node --import tsx --test shared/__tests__/native-digital-commerce.test.ts server/routers/__tests__/native-digital-commerce-guard.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-native-digital-commerce-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
-          node --import tsx --test shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
+          node --import tsx --test shared/__tests__/ia-catalog-scope.test.ts shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
           node --import tsx --test client/src/lib/iaMetiers.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-operations-browser.mjs

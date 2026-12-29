@@ -1,5 +1,4 @@
 import {digitalCommerceReadOnly} from "../../lib/nativeDigitalCommerce";
-import {isDedicatedVariant} from "../../lib/appVariant";
 import {getToken,useAuth} from "../../lib/auth";
 import NativeSessionStatus from "../../components/NativeSessionStatus";
 import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE,NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
@@ -36,18 +35,15 @@ function libelleType(type: string, unites: number) {
 
 export default function PortefeuilleIA() {
   const {user,token,isSessionLoading}=useAuth();
-  if(isDedicatedVariant("intelligence")){
-    if(isSessionLoading||token!==getToken()||(!!token&&!user))return <NativeSessionStatus loading={isSessionLoading||token!==getToken()}/>;
-    if(!user||!token)return <section className="mx-auto max-w-lg p-6 text-center"><h1 className="text-xl font-black">Portefeuille IA</h1><p className="mt-2 text-sm text-slate-600">Connectez-vous pour consulter vos unités personnelles.</p><Link className="btn-primary mt-4 inline-block" to="/connexion?next=%2Futilisateurs%2Fportefeuille-ia">Se connecter</Link></section>;
-    return <PortefeuilleIAContent key={user.id}/>;
-  }
-  return <PortefeuilleIAContent/>;
+  if(isSessionLoading||token!==getToken()||(!!token&&!user))return <NativeSessionStatus loading={isSessionLoading||token!==getToken()}/>;
+  if(!user||!token)return <section className="mx-auto max-w-lg p-6 text-center"><h1 className="text-xl font-black">Portefeuille IA</h1><p className="mt-2 text-sm text-slate-600">Connectez-vous pour consulter vos unités personnelles.</p><Link className="btn-primary mt-4 inline-block" to="/connexion?next=%2Futilisateurs%2Fportefeuille-ia">Se connecter</Link></section>;
+  return <PortefeuilleIAContent key={user.id}/>;
 }
 function PortefeuilleIAContent(){
   const readonly=digitalCommerceReadOnly();
   const { format } = useCurrency();
   const wallet = trpc.iaCommerce.walletMine.useQuery();
-  const catalog = trpc.iaCommerce.catalog.useQuery();
+  const catalog = trpc.iaCommerce.catalog.useQuery({scope:"generaliste"});
 
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [checkoutErr, setCheckoutErr] = useState<string | null>(null);
@@ -76,7 +72,7 @@ function PortefeuilleIAContent(){
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5">
-        <Link to={isDedicatedVariant("intelligence")?"/intelligence":"/utilisateurs"} className="mb-2 flex items-center gap-1 text-sm text-white/60"><ChevronLeft size={14} /> {isDedicatedVariant("intelligence")?"Mon espace IA":"Mon compte"}</Link>
+        <Link to="/intelligence" className="mb-2 flex items-center gap-1 text-sm text-white/60"><ChevronLeft size={14} /> Mon espace IA</Link>
         <h1 className="flex items-center gap-2 text-xl font-black text-white">
           <Wallet size={20} className="text-[#D4AF37]" /> Portefeuille IA
         </h1>

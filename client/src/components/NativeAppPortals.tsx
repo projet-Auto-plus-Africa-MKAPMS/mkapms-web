@@ -133,8 +133,8 @@ export function NativeProPortal({children}:{children:ReactNode}){
  * controls, permissions and content remain untouched. No marketplace footer. */
 export function NativeServicePortal({children,variant}:{children:ReactNode;variant:"command"|"intelligence"}){
  const config=variant==="command"?{home:"/admin",title:"COMMAND",label:"Accueil COMMAND"}:{home:"/intelligence",title:"AL-HUDHUD·M",label:"Accueil IA"};
- return <div data-testid={"native-service-portal-"+variant} className="mka-native-portal">
-  <header className="mka-native-portal-header"><div className="mka-native-portal-bar"><PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/><div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/>{variant!=="intelligence"&&<NativeNotificationsLink className="mka-native-menu-toggle"/>}</div></div>
+ return <div data-testid={"native-service-portal-"+variant} className={"mka-native-portal"+(variant==="intelligence"?" mka-ia-service-portal":"")}>
+  <header className="mka-native-portal-header"><div className="mka-native-portal-bar">{variant==="intelligence"?<Link to={config.home} className="mka-ia-service-brand" aria-label="AL-HUDHUD·M — Accueil"><Sparkles size={24} aria-hidden="true"/><strong>AL-HUDHUD·M</strong></Link>:<PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/>}<div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/>{variant!=="intelligence"&&<NativeNotificationsLink className="mka-native-menu-toggle"/>}</div></div>
    <nav className="mka-native-service-nav" aria-label={"Navigation "+config.title}><Link to={config.home}><Home size={17}/>{config.label}</Link></nav>
   </header><div className="mka-native-portal-content">{children}</div>
  </div>;

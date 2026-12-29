@@ -75,7 +75,12 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
    assert.equal(await menu.getByRole("link",{name:"Mon portefeuille IA",exact:true}).getAttribute("href"),"/utilisateurs/portefeuille-ia");
    await menu.getByRole("link",{name:"Abonnements",exact:true}).click();
    await page.waitForURL(base+"/ia/abonnements");
-   await page.getByRole("heading",{name:"AL-HOUDOUD·M",exact:true}).waitFor();
+   await page.getByRole("heading",{name:"AL-HUDHUD·M — Abonnements",exact:true}).waitFor();
+   assert.equal(await page.locator('[data-ia-catalog-scope="generaliste"]').count(),1);
+   assert.equal(await page.getByTestId("native-service-portal-intelligence").count(),1);
+   assert.equal(await page.locator(".mka-shared-layout,[data-assistant-flottant],.mka-shared-bottom-nav,.mka-native-portal-header .mka-header-brand").count(),0);
+   assert.equal(await page.getByRole("link",{name:"Automobile",exact:true}).count(),0);
+   assert.equal(await page.getByRole("button",{name:"Automobile (add-on)",exact:true}).count(),0);
    await page.goBack();await page.locator(".alhud-approved-shell").waitFor();
    await page.getByRole("button",{name:"Ouvrir le menu"}).click();
    await menu.getByRole("link",{name:"Mon portefeuille IA",exact:true}).click();

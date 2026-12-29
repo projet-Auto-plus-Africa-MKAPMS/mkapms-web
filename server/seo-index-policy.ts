@@ -15,7 +15,7 @@ export const PUBLIC_STATIC_PATHS = new Set([
   "/aide", "/confidentialite", "/suppression-compte", "/confiance", "/mission",
   "/rejoindre", "/abonnements", "/univers", "/recherche-universelle", "/b2b", "/partenaires", "/partenaires/inscription-partenaire",
   "/missions-professionnelles", "/pro/demarrer", "/import-africa", "/garage-plus", "/comptables", "/finance", "/intelligences",
-  "/ia/abonnements", "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global", "/investissement/devenir-investisseur", "/marketing",
+  "/ia/abonnements", "/ia/abonnements/automobile", "/investisseurs/espace-investisseurs", "/investisseurs/objectif-global", "/investissement/devenir-investisseur", "/marketing",
   "/marketing/publicites-pro", "/marketing/espaces-publicitaires", "/demande-publicite",
   "/operations/controle-qualite-global", "/voiture-occasion",
 ]);
