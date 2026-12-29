@@ -2,7 +2,7 @@
  * of the durable ledger or transport, no production route, no secret. A future
  * adapter must reuse the existing Responses transport and verify all proofs. */
 import {authorizeWeb,WEB_TIMEOUT_MS,WebRejected,type WebApproval,type WebGrant,type WebPlan,type WebPrincipal,type WebRequest} from "./policy.js";
-import {buildWebRequest,decodeWebResponse,WEB_RESPONSES_PATH,type WebPublicResult} from "./provider-contract.js";
+import {buildWebRequest,decodeWebResponse,WEB_RESPONSES_PATH,type WebPublicResult,type WebUsageEvidence} from "./provider-contract.js";
 
 /** Never pass query text or language to budget ledger. */
 export type WebReservationPlan = Omit<WebPlan,"query"|"language"|"tariff">;
@@ -14,11 +14,11 @@ export interface WebLedger {
   reserve(plan:WebReservationPlan):Promise<WebReserveResult>;
   /** Durable one-time CAS; revalidate grant, tariff/time and kill switch under
    * DB lock. Only the successful owner can attempt a provider operation. */
-  begin(id:string,plan:WebReservationPlan):Promise<boolean>;
+  begin(id:string,plan:WebReservationPlan):Promise<{remainingMs:number}|false>;
   /** Persist actual evidence and uncertainty. Reservation STAYS held until
    * authoritative billing reconciliation; unknown usage never reduces it.
    * Overrun must trip the global circuit breaker, not silently clamp. */
-  record(id:string,evidence:{chargedMicros:bigint|null;status:"ok"|"no_sources"|"unverified_usage"|"invalid_response"|"limit_exceeded"|"transport_failed"}):Promise<boolean>;
+  record(id:string,evidence:{chargedMicros:bigint|null;usage?:WebUsageEvidence;status:"ok"|"no_sources"|"unverified_usage"|"invalid_response"|"limit_exceeded"|"transport_failed"}):Promise<boolean>;
 }
 export interface BoundedWebTransport {
   /** One fixed Responses HTTP request, no redirect, no retry, no secret in
@@ -35,19 +35,21 @@ export async function runBoundedWebSearch(input:{principal:WebPrincipal;grant:We
   // No provider attempt if grant expires or durable begin rejects. Existing
   // reservation is left to ledger reconciliation, never falsely refunded.
   if(now()>=plan.expiresAt)return {ok:false,reason:"entitlement"};
-  try{if(!await input.ledger.begin(reservation.id,budgetPlan))return {ok:false,reason:"unavailable"};}catch{return {ok:false,reason:"unavailable"};}
+  const beginMonotonic=performance.now();
+  let started:{remainingMs:number}|false;
+  try{started=await input.ledger.begin(reservation.id,budgetPlan);if(!started||!Number.isSafeInteger(started.remainingMs)||started.remainingMs<=0)return {ok:false,reason:"unavailable"};}catch{return {ok:false,reason:"unavailable"};}
   if(now()>=plan.expiresAt)return {ok:false,reason:"entitlement"};
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>|undefined;
   let raw:unknown;
   try{
-    const timeout=Math.min(WEB_TIMEOUT_MS,plan.expiresAt-now());
+    const timeout=Math.min(WEB_TIMEOUT_MS,plan.expiresAt-now(),started.remainingMs-Math.ceil(performance.now()-beginMonotonic));
     if(timeout<=0)throw new Error("expired");
     const deadline=new Promise<never>((_,reject)=>{timer=setTimeout(()=>{reject(new Error("timeout"));controller.abort();},timeout);});
     raw=await Promise.race([deadline,input.transport.once({path:WEB_RESPONSES_PATH,body:buildWebRequest(plan),signal:controller.signal})]);
   }catch{try{await input.ledger.record(reservation.id,{chargedMicros:null,status:"transport_failed"});}catch{}return {ok:false,reason:"unavailable"};}
   finally{if(timer!==undefined)clearTimeout(timer);controller.abort();}
   const decoded=decodeWebResponse(plan,raw,now());
-  try{if(!await input.ledger.record(reservation.id,{chargedMicros:decoded.chargedMicros,status:decoded.reason}))return {ok:false,reason:"unavailable"};}catch{return {ok:false,reason:"unavailable"};}
+  try{if(!await input.ledger.record(reservation.id,{chargedMicros:decoded.chargedMicros,...(decoded.usage?{usage:decoded.usage}:{}),status:decoded.reason}))return {ok:false,reason:"unavailable"};}catch{return {ok:false,reason:"unavailable"};}
   if(now()>=plan.expiresAt)return {ok:false,reason:"entitlement"};
   return decoded.result?{ok:true,result:decoded.result}:{ok:false,reason:decoded.reason};
 }
