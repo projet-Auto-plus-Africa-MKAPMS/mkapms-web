@@ -22,5 +22,5 @@
       "@server/*": ["server/*"]
     }
   },
-  "include": ["client/src", "server", "shared", "vite.config.ts", "drizzle.config.ts"]
+  "include": ["client/src", "client/experimental/standalone-voice", "scripts/fixtures/standalone-direct-target-fixture.tsx", "server", "shared", "vite.config.ts", "drizzle.config.ts"]
 }
