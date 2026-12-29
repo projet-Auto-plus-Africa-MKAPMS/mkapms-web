@@ -58,6 +58,7 @@ for(const [name,engine,viewport] of cases){
   await p.goto(base+"/ia/abonnements",{waitUntil:"domcontentloaded"});
   await p.getByRole("link",{name:"Ouvrir la discussion publique sans abonnement"}).click();
   await p.waitForURL(base+"/intelligences");
+  await p.getByRole("button",{name:"Explorer Automobile & plateforme"}).waitFor();
   await p.goto(base+"/finance",{waitUntil:"domcontentloaded"});
   const aide=p.getByRole("link",{name:"Contacter l’assistance Finance+"});await aide.waitFor();
   const foot=p.locator("footer.market-footer").getByRole("link",{name:"AL-HUDHUD·M",exact:true});assert.equal(await foot.getAttribute("href"),"/intelligences");
