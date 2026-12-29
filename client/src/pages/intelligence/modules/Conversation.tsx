@@ -1402,7 +1402,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
       <div className="alhud-conversation-panel flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-black/10">
         {!active ? <section className="alhud-active-tool flex-1 overflow-auto p-4" aria-label="Outil sélectionné">{children}</section> : null}
-        <div hidden={!active} className="alhud-live-conversation flex min-h-0 flex-1 flex-col">
+        <div hidden={!active} data-chat-empty={!sessionId && fil.length === 0 && !demander.isPending && !mission.isPending && !conversationVocale || undefined} className="alhud-live-conversation flex min-h-0 flex-1 flex-col">
         {sessionId && filServeur.isLoading ? <p role="status" className="p-3 text-sm">Chargement de la conversation…</p> : null}
         {sessionId && filServeur.isError ? <div role="alert" className="p-3 text-sm">Cette conversation n’a pas pu être chargée. L’envoi reste bloqué pour préserver son contexte. <button type="button" onClick={() => void filServeur.refetch()}>Réessayer</button></div> : null}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-label="Conversation" aria-live="polite" aria-busy={demander.isPending || (!!sessionId && filServeur.isLoading)} onScroll={e => {
@@ -1412,8 +1412,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           setRetourAuBas(!atBottom);
         }}>
           {fil.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
+            <div className="alhud-empty-state flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
               <Sparkles className="h-6 w-6" />
+              <h2>{mode === "travail" ? "À quel projet travaillons-nous ?" : "Comment puis-je vous aider ?"}</h2>
               <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : (dicteeServeur?"Écris ta demande — même moteur que le Centre Intelligence direction.":"Écrivez votre demande, ajoutez vos documents ou vos photos.")}</p>
             </div>
           ) : (
@@ -1547,7 +1548,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </span>)}
             </div> : null}
             {!ecoute && !transcriptionEnCours && <div className={nativeNonDirection?"alhud-compact-plus":""}>
-              <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => {if(!dicteeServeur){setVoiceMenuOpen(false);setIntensiteMenuOuvert(false);}setMenuPiecesOuvert((v) => !v);}} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{nativeNonDirection?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
+              <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => {if(!dicteeServeur){setVoiceMenuOpen(false);setIntensiteMenuOuvert(false);}setMenuPiecesOuvert((v) => !v);}} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{!dicteeServeur?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />

@@ -81,7 +81,12 @@ for(const [name,engine,viewport] of [
  await inline.getByRole('button',{name:'Enregistrer mes préférences'}).click();
  await cookies(page,'yes','no');
  await page.goto(base,{waitUntil:'domcontentloaded'});
- await page.waitForTimeout(850);assert.ok(tracked.some(t=>t.page==='/'),JSON.stringify(tracked));
+ // The network mock runs in the test process; DOMContentLoaded alone does
+ // not guarantee that the lazy public home and its tracker have hydrated.
+ await page.getByTestId('home-intelligent-search').waitFor({timeout:30000});
+ const deadline = Date.now()+15000;
+ while(!tracked.some(t=>t.page==='/') && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,100));
+ assert.ok(tracked.some(t=>t.page==='/'),'consented home tracking not received: '+JSON.stringify(tracked));
  await page.goto(base+'/parametres',{waitUntil:'domcontentloaded'});
  await page.getByRole('button',{name:'Gérer mes cookies'}).click();
  await inline.waitFor({timeout:30000});

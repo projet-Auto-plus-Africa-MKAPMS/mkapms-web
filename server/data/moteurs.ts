@@ -2108,11 +2108,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/ia/abonnements"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 25,
-        "mots": 180
+        "textes": 27,
+        "mots": 209
       },
       {
         "fichier": "client/src/pages/ia/IAAideDevis.tsx",
@@ -2198,8 +2198,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "pdg"
     ],
-    "textes": 130,
-    "mots": 886,
+    "textes": 132,
+    "mots": 915,
     "battement": "sonde",
     "manques": [
       {
@@ -11747,11 +11747,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/intelligences"
         ],
-        "cliquables": 8,
+        "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 30,
-        "mots": 205
+        "textes": 32,
+        "mots": 259
       },
       {
         "fichier": "client/src/pages/intelligence/index.tsx",
@@ -11763,7 +11763,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 80,
-        "mots": 353
+        "mots": 355
       }
     ],
     "ecransHotes": [
@@ -12063,8 +12063,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 110,
-    "mots": 558,
+    "textes": 112,
+    "mots": 614,
     "battement": "sonde",
     "manques": [
       {

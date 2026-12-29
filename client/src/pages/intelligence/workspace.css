@@ -378,3 +378,105 @@
 .alhud-compact-shell .alhud-approved-header[data-native-notifications] .alhud-native-bell{grid-column:3;grid-row:1;justify-self:start}
 .alhud-compact-shell .alhud-approved-header[data-native-notifications] .alhud-header-actions>.alhud-round-button:last-child{grid-column:3;grid-row:1;justify-self:end}
 .alhud-compact-shell .alhud-approved-header[data-native-notifications] .alhud-platform-switch,.alhud-compact-shell .alhud-approved-header[data-native-notifications] .alhud-compact-title{grid-row:1}
+
+/* Human-scale reading workspace: preserve all existing engines and controls.
+   One scroll region per pane; no nested card rails or gradient enclosure. */
+.alhud-approved-shell:has(.alhud-conversation-workspace)>.alhud-approved-main {
+  width:100%;max-width:none;padding:0 12px max(8px,env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.alhud-approved-shell:has(.alhud-conversation-workspace) .alhud-conversation-workspace {
+  max-width:none;width:100%;height:auto;flex:1 1 0;min-height:0!important;gap:4px;
+}
+.alhud-conversation-workspace>div>.alhud-conversation-panel.flex.min-h-0.min-w-0 {
+  border:0!important;border-radius:0!important;background:white;box-shadow:none;
+}
+.alhud-conversation-rail {
+  width:clamp(220px,19vw,268px);background:#f8fafc;border:0;border-right:1px solid #e8ebef;
+  border-radius:0;padding:14px 12px;overscroll-behavior:contain;
+}
+.alhud-conversation-rail #alhud-recents-rail,.alhud-conversation-rail .alhud-app-modules {
+  max-height:none;min-height:0;overflow:visible;
+}
+.alhud-live-conversation [role=log] {
+  width:100%;max-width:860px;margin-inline:auto;padding-inline:clamp(10px,2.2vw,28px);
+  overscroll-behavior:contain;scrollbar-width:thin;
+}
+.alhud-live-conversation>.alhud-composer-wrap {
+  width:100%;max-width:820px;margin-inline:auto;flex:none;border:0;
+}
+.alhud-live-conversation .alhud-empty-state {height:auto;min-width:0;padding:18px 12px;color:#526174;gap:12px}
+.alhud-empty-state>svg {width:32px;height:32px;color:#a48335}
+.alhud-empty-state h2 {font-size:clamp(22px,3vw,34px);line-height:1.2;font-weight:650;letter-spacing:-.025em;color:#142c46}
+.alhud-empty-state p {max-width:540px;line-height:1.55}
+@media(min-height:600px) {
+  .alhud-approved-shell:not([data-native-short]) .alhud-live-conversation[data-chat-empty=true]>[role=log] {flex:0 1 auto;margin-top:auto}
+  .alhud-approved-shell:not([data-native-short]) .alhud-live-conversation[data-chat-empty=true]>.alhud-composer-wrap {margin-bottom:clamp(24px,14vh,130px)}
+}
+@media(max-width:767px) {
+  .alhud-approved-shell:has(.alhud-conversation-workspace)>.alhud-approved-main {padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right))}
+  .alhud-empty-state {padding:8px 4px;gap:8px}
+}
+
+/* Native guest keeps the real app toolbar, keyboard viewport and engine. */
+.alhud-compact-shell[data-chat-empty=true]:not([data-short-view])>[data-chat-transcript] {
+  flex:0 1 auto;margin-top:auto;
+}
+.alhud-compact-shell[data-chat-empty=true]:not([data-short-view])>.alhud-composer-wrap {margin-bottom:clamp(24px,14vh,130px)}
+.alhud-guest-welcome h1 {font-size:clamp(22px,3vw,32px);line-height:1.2;letter-spacing:-.025em;color:#142c46}
+
+/* Web portal and its existing shared public thread, no change to domain policy,
+   transport, eligibility, or the mini-assistant elsewhere on the site. */
+.alhud-public-layout {max-width:1400px}
+.alhud-public-nav a {min-height:44px}
+.alhud-public-brand>span {background:transparent;color:#a48335;box-shadow:none}
+.alhud-public-entry {border-color:#e0e5eb;box-shadow:0 8px 26px rgb(22 61 97/.07);border-radius:24px}
+.alhud-public-entry textarea {background:#fff;border:0;resize:vertical;min-height:52px}
+.alhud-public-explore {text-align:center}
+.alhud-public-explore form,.alhud-public-explore button {text-align:left}
+.alhud-public-explore h2 {font-weight:650;letter-spacing:-.025em}
+.alhud-public-help>div {border:0;border-radius:0;background:#fff}
+.alhud-public-explore button:not([type=submit]) {box-shadow:none}
+@media(min-width:900px) {
+  .alhud-public-layout {display:grid;grid-template-columns:240px minmax(0,840px);grid-template-rows:auto auto auto auto 1fr auto;justify-content:center;align-content:start;column-gap:clamp(24px,5vw,76px);padding-top:18px}
+  .alhud-public-nav {grid-column:1;grid-row:1;align-self:start;justify-content:flex-start}
+  .alhud-public-nav>div {align-items:center}
+  .alhud-public-brand {grid-column:1;grid-row:2}
+  .alhud-public-brand h1 {font-size:20px}
+  .alhud-public-domains {grid-column:1;grid-row:3;flex-direction:column;align-items:stretch;overflow:visible}
+  .alhud-public-domains>button {white-space:normal;min-height:44px}
+  .alhud-public-scope {grid-column:1;grid-row:4}
+  .alhud-public-layout>[data-testid="etat-service-intelligence"],.alhud-public-layout>p {grid-column:2;grid-row:1}
+  .alhud-public-explore,.alhud-public-project {grid-column:2;grid-row:2 / 6;align-self:center;margin-block:clamp(26px,8vh,100px)}
+  .alhud-public-help {grid-column:2;grid-row:6;margin-top:8px}
+}
+@media(max-width:899px) {
+  .alhud-public-explore {margin-block:clamp(18px,5vh,44px)}
+  .alhud-public-brand {justify-content:center}
+}
+[data-large-public=true] {border-color:#e4e9ef;border-radius:18px}
+[data-large-public=true]>header {background:white;color:#142c46;border-bottom:1px solid #e8ebef}
+[data-large-public=true]>header p {color:#57687b}
+[data-large-public=true]>header button {background:#f2f5f8;color:#142c46;min-width:44px;min-height:44px}
+[data-large-public=true]>[data-chat-transcript] {background:white;width:100%;max-width:800px;margin-inline:auto;padding-inline:clamp(10px,3vw,32px);overflow-wrap:anywhere}
+[data-large-public=true]>[data-testid=assistant-public-composer] {width:100%;max-width:780px;align-self:center;border:0;max-height:65%;padding:12px}
+[data-large-public=true]>[data-testid=assistant-public-composer] form {border:1px solid #dfe5ec;border-radius:22px;padding:8px;box-shadow:0 5px 16px rgb(22 61 97/.07)}
+[data-large-public=true]>[data-testid=assistant-public-composer] textarea {border:0;background:white;resize:vertical}
+[data-large-public=true][data-chat-empty=true]:not([data-short-view])>[data-chat-transcript] {margin-top:auto;flex:0 1 auto}
+[data-large-public=true][data-chat-empty=true]:not([data-short-view])>[data-testid=assistant-public-composer] {margin-bottom:clamp(24px,12vh,110px)}
+[data-large-public=true] .alhud-guest-welcome {border:0;box-shadow:none;margin:0 auto}
+[data-large-public=true] [aria-label="Conversation"] article {box-shadow:none}
+@media(max-width:400px) {
+  [data-large-public=true]>header {gap:4px;padding-inline:8px}
+  [data-large-public=true]>header button {min-width:36px;width:36px}
+}
+@media(min-width:900px) {.alhud-public-account {grid-column:2;grid-row:7}}
+@media(max-width:459px) {
+  .alhud-public-layout {padding-block:6px}
+  .alhud-public-brand {margin-block:8px}
+  .alhud-public-explore {margin-block:12px}
+  .alhud-public-explore h2 {font-size:21px;line-height:1.2}
+  .alhud-public-entry {margin-top:12px;padding:8px}
+  .alhud-public-entry textarea {min-height:44px}
+  .alhud-public-entry form>button {padding-inline:10px;min-height:44px}
+}
