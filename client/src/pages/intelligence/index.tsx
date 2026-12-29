@@ -185,6 +185,8 @@ function IntelligenceWorkspace() {
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuTrigger=useRef<HTMLButtonElement>(null),menuClose=useRef<HTMLButtonElement>(null),menuPanel=useRef<HTMLElement>(null);
+  const closePersonalMenu=()=>{setMenuOpen(false);setModuleSearch("");requestAnimationFrame(()=>menuTrigger.current?.focus({preventScroll:true}));};
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   useEffect(()=>{
@@ -207,6 +209,23 @@ function IntelligenceWorkspace() {
   // réellement ouvert (server/intelligences/index.ts, service.ts). Jamais un
   // module affiché que son compte ne peut pas réellement atteindre.
   const estDirection = niveau === "pdg";
+  useEffect(()=>{
+    if(!menuOpen||estDirection)return;
+    // Same focus containment as the established account menu, personal scope only.
+    const event=(e:KeyboardEvent)=>{
+      // The regional selector uses a native top-layer dialog; keep its own keyboard controls.
+      if(document.querySelector("dialog[open]"))return;
+      if(e.key==="Escape"&&e.target instanceof Element&&!e.target.closest("input:not([type=search])")){e.preventDefault();e.stopPropagation();closePersonalMenu();return;}
+      if(e.key!=="Tab"||!menuPanel.current)return;
+      const items=[...menuPanel.current.querySelectorAll<HTMLElement>("button:not([disabled]),a[href],input:not([disabled])")].filter(el=>el.getClientRects().length>0);
+      const first=items[0],last=items.at(-1),active=document.activeElement;
+      if(e.shiftKey&&last&&(active===first||!menuPanel.current.contains(active))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&first&&(active===last||!menuPanel.current.contains(active))){e.preventDefault();first.focus();}
+    };
+    document.addEventListener("keydown",event,true);
+    const frame=requestAnimationFrame(()=>menuClose.current?.focus({preventScroll:true}));
+    return()=>{cancelAnimationFrame(frame);document.removeEventListener("keydown",event,true);};
+  },[menuOpen,estDirection]);
   const credentialValid=!!user&&!!token&&token===getToken()&&!isSessionLoading;
   const nativePersonal=credentialValid&&!estDirection&&isDedicatedVariant("intelligence");
   const shellRef=useRef<HTMLDivElement>(null);
@@ -273,6 +292,7 @@ function IntelligenceWorkspace() {
     if (key === "developpeur") { setWorkMode(true); setModule("conversation"); }
     else { if (key === "conversation") setWorkMode(false); setModule(key); }
     setMenuOpen(false);
+    if(!estDirection)setModuleSearch("");
   };
   // Un module listé ici doit être réellement atteignable par ce niveau côté
   // serveur (pdgProcedure = rôle réel super_admin, jamais "affiché mais
@@ -284,7 +304,8 @@ function IntelligenceWorkspace() {
   ] as const : [
     ["Bibliothèque", Library, "documents"], ["Explorer", Grid2X2, "explorer"],
     ["Projets", FolderKanban, "projets"], ["Mémoire", BrainIcon, "memoire"],
-    ...(travailAutorise ? [["Code & développement", Code2, "developpeur"] as const, ["Connecteurs personnels", Plug, "plugins"] as const] : []),
+    ["Rappels personnels", Clock3, "rappels-personnels"], ["Connecteurs personnels", Plug, "plugins"],
+    ...(travailAutorise ? [["Code & développement", Code2, "developpeur"] as const] : []),
   ] as const;
   const workItems = estDirection ? [
     ["Accueil", Home, "accueil"], ["Suivi du chantier", BarChart3, "developpeur"],
@@ -292,6 +313,7 @@ function IntelligenceWorkspace() {
     ["Audit", ClipboardCheck, "historique"], ["Coffre secret", KeyRound, "coffre"], ["Paramètres", Settings, "parametres"],
   ] as const : [
     ["Accueil", Home, "accueil"], ["Documents", FileText, "documents"], ["Paramètres", Settings, "parametres"],
+    ["Personnaliser", SlidersHorizontal, "personnaliser"], ["Réglages de voix", Mic, "voix-personnelle"], ["Recherche dans mes données", Search, "recherche"],
   ] as const;
   // Demande PDG (30/10) : ne pas juste cacher ce qui n'est pas ouvert à ce
   // niveau — le signaler comme "fonction disponible [dans d'autres comptes]",
@@ -306,13 +328,19 @@ function IntelligenceWorkspace() {
     ...(!travailAutorise?[{ label: "Plugins & API", Icon: Plug, detail: "Lecture de dépôts personnels avec un abonnement développeur éligible. Connexion et autorisations à vérifier dans les paramètres." }]:[]),
   ];
 
+  const matchMenu=(label:string)=>normalise(label).includes(normalise(moduleSearch.trim()));
+  const visibleTop=topItems.filter(([label])=>estDirection?normalise(label).includes(normalise(moduleSearch)):matchMenu(label));
+  const visibleWork=workItems.filter(([label])=>estDirection||matchMenu(label));
+  const visiblePersonal=["Abonnements","Mon portefeuille IA","Notifications de mon compte","Mes connexions chiffrées"].filter(matchMenu);
+  const coffreVisible=coffreAutorise&&matchMenu("Coffre de la plateforme autorisé");
+  const visibleTeasers=fonctionsTeasees.filter(({label,detail})=>matchMenu(label+" "+detail));
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
     <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<Sparkles aria-hidden="true" className="alhud-independent-mark"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
     <button type="button" className="alhud-menu-account" onClick={()=>{choose(estDirection?"parametres":"compte-ia");}}>
       <UserRound/><span><strong>{user.name || "Mon compte"}</strong><small>{LABEL_NIVEAU[niveau]}</small></span><ChevronRight/>
     </button>
     <label className="alhud-search"><input type="search" value={moduleSearch} onChange={e=>setModuleSearch(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher"/></label>
-    <nav>{topItems.filter(([label])=>normalise(label).includes(normalise(moduleSearch))).map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
+    <nav>{visibleTop.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
     {withHistory ? <div ref={setHistorySlot} className="alhud-menu-history" aria-label="Conversations"/> : null}
     {estDirection ? (<>
     <h3>Espaces IA</h3>
@@ -321,17 +349,17 @@ function IntelligenceWorkspace() {
       ? <a href={boutique.url} target="_blank" rel="noopener noreferrer" onClick={()=>setMenuOpen(false)} aria-label="Ouvrir la Boutique (nouvel onglet)"><ShoppingCart/><span>Boutique</span><ChevronRight/></a>
       : <div role="status" className="alhud-menu-item-disabled" aria-label="Boutique non reliée"><ShoppingCart/><span>Boutique</span><small>{boutique.chargement ? "…" : "non reliée"}</small></div>}
     </>) : null}
-    <h3>Notre travail</h3>
-    <nav>{workItems.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
-    {!estDirection ? <nav aria-label="Abonnements personnels">
-      <Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>
-      <Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>
-      <Link to="/notifications" onClick={()=>setMenuOpen(false)}><MessageCircle/><span>Notifications de mon compte</span><ChevronRight/></Link>
-      <Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>
-      {coffreAutorise?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
+    {visibleWork.length>0&&<><h3>Notre travail</h3>
+    <nav>{visibleWork.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav></>}
+    {!estDirection&&(visiblePersonal.length>0||coffreVisible) ? <nav aria-label="Abonnements personnels">
+      {matchMenu("Abonnements")&&<Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>}
+      {matchMenu("Mon portefeuille IA")&&<Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>}
+      {matchMenu("Notifications de mon compte")&&<Link to="/notifications" onClick={()=>setMenuOpen(false)}><MessageCircle/><span>Notifications de mon compte</span><ChevronRight/></Link>}
+      {matchMenu("Mes connexions chiffrées")&&<Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>}
+      {coffreVisible?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
     </nav> : null}
 
-    {!installPrompt.isStandalone ? (<>
+    {!installPrompt.isStandalone&&(estDirection||matchMenu("Installer AL-HUDHUD·M Application")) ? (<>
       <h3>Application</h3>
       <nav>
         <button
@@ -360,21 +388,22 @@ function IntelligenceWorkspace() {
         </div>
       ) : null}
     </>) : null}
-    {fonctionsTeasees.length > 0 ? (<>
+    {visibleTeasers.length > 0 ? (<>
       <h3>Fonctions disponibles dans d’autres comptes</h3>
-      <nav>{fonctionsTeasees.map(({label,Icon,detail})=>
+      <nav>{visibleTeasers.map(({label,Icon,detail})=>
         <Link key={label} to="/ia/abonnements?audience=developpeur" onClick={()=>setMenuOpen(false)} className="alhud-menu-teaser" title={detail}>
           <Icon/><span>{label}</span><Lock className="h-4 w-4"/>
         </Link>
       )}</nav>
     </>) : null}
-    <button type="button" className="alhud-chat-cta" onClick={()=>choose("conversation")}><MessageCircle/> Chat</button>
+    {!estDirection&&moduleSearch.trim()&&!visibleTop.length&&!visibleWork.length&&!visiblePersonal.length&&!coffreVisible&&!visibleTeasers.length&&!(matchMenu("Chat")||(!installPrompt.isStandalone&&matchMenu("Installer AL-HUDHUD·M Application")))&&<p role="status" className="px-2 text-sm text-slate-600">Aucune rubrique correspondante. Les conversations se recherchent dans Récents.</p>}
+    {(estDirection||matchMenu("Chat"))&&<button type="button" className="alhud-chat-cta" onClick={()=>choose("conversation")}><MessageCircle/> Chat</button>}
   </div>;
   const nav = renderNav(false);
 
   return <div ref={shellRef} data-native-chat={nativePersonal&&moduleVisible==="conversation"?true:undefined} className={`alhud-approved-shell${nativePersonal?" alhud-compact-shell alhud-compact-personal":""}`}>
     <header className="alhud-approved-header" data-alhud-personal={!estDirection||undefined}>
-      <button type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu"><Menu/></button>
+      <button ref={menuTrigger} type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-haspopup={!estDirection?"dialog":undefined} aria-expanded={!estDirection?menuOpen:undefined}><Menu/></button>
       {travailAutorise ? (
       <div className="alhud-platform-switch" aria-label="Mode de travail">
         <button type="button" className={!modeTravail ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
@@ -386,7 +415,7 @@ function IntelligenceWorkspace() {
         <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>
       </div>
     </header>
-    {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>setMenuOpen(false)}><aside onClick={e=>e.stopPropagation()}><button type="button" className="alhud-menu-close" onClick={()=>setMenuOpen(false)}><X/> Fermer</button><div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>{renderNav(true)}</aside></div> : null}
+    {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>estDirection?setMenuOpen(false):closePersonalMenu()}><aside ref={menuPanel} role={!estDirection?"dialog":undefined} aria-modal={!estDirection?true:undefined} aria-label={!estDirection?"Menu personnel AL-HUDHUD·M":undefined} onClick={e=>e.stopPropagation()}><button ref={menuClose} type="button" className="alhud-menu-close" onClick={()=>estDirection?setMenuOpen(false):closePersonalMenu()}><X/> Fermer</button><div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>{renderNav(true)}</aside></div> : null}
     <main className="alhud-approved-main">
       {moduleVisible === "accueil" ? <Dashboard onOpen={choose} boutique={boutique} niveauComplet={estDirection}/> : null}
       <div hidden={moduleVisible === "accueil"} className="alhud-conversation-slot">
@@ -399,7 +428,7 @@ function IntelligenceWorkspace() {
           onChooseModule={(key)=>choose(key as CleModule)}
           searchQuery={moduleSearch}
           historySlot={menuOpen ? historySlot : null}
-          onHistoryAction={()=>setMenuOpen(false)}
+          onHistoryAction={()=>{setMenuOpen(false);if(!estDirection)setModuleSearch("");}}
           dicteeServeur={estDirection}
           travailAutorise={travailAutorise}
           coffreAutorise={coffreAutorise}
