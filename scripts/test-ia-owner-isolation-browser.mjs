@@ -43,7 +43,11 @@ for(const [name,engine,width] of [["chromium-mobile",chromium,390],["chromium-de
  let menu=await openMenu();const recent=menu.getByRole("button",{name:/^Récents/});if(await recent.getAttribute("aria-expanded")==="false")await recent.click();await menu.getByText("Conversation OWNER-A",{exact:true}).waitFor();await menu.getByText("Conversation OWNER-A",{exact:true}).click();
  await page.getByText("Question OWNER-A",{exact:true}).first().waitFor();
  const input=page.getByRole("textbox",{name:"Votre message"});await input.fill("Brouillon privé OWNER-A");
- await page.getByRole("button",{name:"Ajouter une pièce jointe"}).click();
+ // In the revised standalone editor, attachments remain accessible while editing.
+ const attachment=page.locator('.alhud-compact-entry').getByRole("button",{name:"Ajouter une pièce jointe"});
+ await page.locator('.alhud-approved-header').getByRole("button",{name:"Conversation vocale",exact:true}).waitFor();
+ await attachment.waitFor();assert.equal(await input.inputValue(),"Brouillon privé OWNER-A");
+ await attachment.click();
  await page.locator('input[type=file]:not([accept])').setInputFiles({name:"attachment-owner-a.txt",mimeType:"text/plain",buffer:Buffer.from("synthetic attachment")});
  await page.getByRole("button",{name:"Retirer attachment-owner-a.txt"}).waitFor();
  await openModule("Documents");await page.getByText("Fichier OWNER-A",{exact:true}).waitFor();

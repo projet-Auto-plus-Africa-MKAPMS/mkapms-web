@@ -188,6 +188,7 @@ function IntelligenceWorkspace() {
   const menuTrigger=useRef<HTMLButtonElement>(null),menuClose=useRef<HTMLButtonElement>(null),menuPanel=useRef<HTMLElement>(null);
   const closePersonalMenu=()=>{setMenuOpen(false);setModuleSearch("");requestAnimationFrame(()=>menuTrigger.current?.focus({preventScroll:true}));};
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
+  const [headerChatSlot,setHeaderChatSlot]=useState<HTMLSpanElement|null>(null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);
   useEffect(()=>{
     const id=(location.state as {brouillonMetier?:unknown}|null)?.brouillonMetier;
@@ -412,7 +413,7 @@ function IntelligenceWorkspace() {
       ) : !estDirection&&isDedicatedVariant("intelligence")?<span className="alhud-compact-title">AL-HUDHUD·M</span>:null}
       <div className="alhud-header-actions">
         <button type="button" className="alhud-round-button" onClick={()=>choose("recherche")} aria-label="Recherche"><Search/></button>
-        <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>
+        {!estDirection&&moduleVisible==="conversation"&&!modeTravail?<span className="alhud-header-chat-slot" ref={setHeaderChatSlot}/>: <button type="button" className="alhud-round-button" onClick={()=>choose("conversation")} aria-label="Conversation"><MessageCircle/></button>}
       </div>
     </header>
     {menuOpen ? <div className="alhud-menu-backdrop" onClick={()=>estDirection?setMenuOpen(false):closePersonalMenu()}><aside ref={menuPanel} role={!estDirection?"dialog":undefined} aria-modal={!estDirection?true:undefined} aria-label={!estDirection?"Menu personnel AL-HUDHUD·M":undefined} onClick={e=>e.stopPropagation()}><button ref={menuClose} type="button" className="alhud-menu-close" onClick={()=>estDirection?setMenuOpen(false):closePersonalMenu()}><X/> Fermer</button><div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>{renderNav(true)}</aside></div> : null}
@@ -428,6 +429,7 @@ function IntelligenceWorkspace() {
           onChooseModule={(key)=>choose(key as CleModule)}
           searchQuery={moduleSearch}
           historySlot={menuOpen ? historySlot : null}
+          headerChatSlot={!estDirection&&moduleVisible==="conversation"&&!modeTravail?headerChatSlot:null}
           onHistoryAction={()=>{setMenuOpen(false);if(!estDirection)setModuleSearch("");}}
           dicteeServeur={estDirection}
           travailAutorise={travailAutorise}
