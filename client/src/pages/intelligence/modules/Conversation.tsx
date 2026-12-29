@@ -87,6 +87,7 @@ import { modeleTranscriptionMemorise, startRealtimeVoice, type RealtimeVoiceCont
 import { prefersRecordedDictation, speechRecognitionConstructor, startDictation } from "../../../lib/speech";
 import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE, startNativeSpeech } from "../../../lib/nativeSpeech";
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
+import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
 
@@ -224,6 +225,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
   const [composerFocus,setComposerFocus]=useState(false);
   const [voiceMenuOpen,setVoiceMenuOpen]=useState(false);
+  const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [fil, setFil] = useState<Bulle[]>([]);
   const [question, setQuestion] = useState("");
@@ -712,6 +714,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 
   useEffect(() => {
     if (!active && conversationVocaleRef.current) arreterConversationVocale();
+    if(!active)setTurnVoiceOpen(false);
   }, [active]);
 
   useEffect(() => {
@@ -1039,8 +1042,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     void (!nativeSpeechAvailable() && dicteeServeur && dicteeEnregistreePossible() ? basculerDicteeEnregistree() : basculerDictee());
   }
 
-  function envoyer(texte?: string, action: "composer" | "regenerate" = "composer", vocal = false) {
+  function envoyer(texte?: string, action: "composer" | "regenerate" | "voice" = "composer", vocal = false) {
     const q = (texte ?? question).trim();
+    if(action==="voice"&&(dicteeServeur||mode!=="chat"||ecoute||transcriptionEnCours))return;
     if (q.length < 2 || busy || historyUnavailable || !active || !mounted.current || !credentialCurrent()) return;
     if (dicteeServeur && action === "composer" && !vocal && estDemandeImage(q)) {
       void genererImageDansLeFil(q, niveauImageDepuisTexte(q));
@@ -1083,7 +1087,9 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       sent.current = { key, text: q, consumesDraft, vocal, pieces:selectedPieces };
       const suiviId = `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
       if(dicteeServeur)setSuiviMission(suiviId);
-      demander.mutate({ sessionUserId:user?.id, suiviId:dicteeServeur?suiviId:undefined, mode, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: dicteeServeur?modeleChoisi:undefined, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined });
+      const input={ sessionUserId:user?.id, suiviId:dicteeServeur?suiviId:undefined, mode, question: q, sessionId, langue:selectedInterfaceLanguage(), effort: intensite, modele: dicteeServeur?modeleChoisi:undefined, images: images.length ? images : undefined, fichierIds: fichierIds.length ? fichierIds : undefined };
+      if(action==="voice")return demander.mutateAsync(input);
+      demander.mutate(input);
     }
   }
 
@@ -1364,6 +1370,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
 </>;
   return (
     <div className="alhud-conversation-workspace flex h-full min-h-[420px] flex-col gap-3">
+      {!dicteeServeur&&active&&mode==="chat"&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={voicePreferences.language} blocked={busy||historyUnavailable} onTurn={async texte=>(await envoyer(texte,"voice"))||undefined} onClose={()=>setTurnVoiceOpen(false)} onVoiceSettings={()=>ouvrirModule("voix-personnelle")}/>}
       {conversationVocale ? <section className="alhud-voice-screen" aria-label="Conversation vocale directe" role="dialog" aria-modal="true">
         <div className="alhud-voice-screen-top">
           <button type="button" onClick={arreterConversationVocale} aria-label="Fermer la conversation vocale"><X /></button>
@@ -1760,7 +1767,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 >
                   <Mic className="h-5 w-5" />
                 </button>
-                {!dicteeServeur&&<button type="button" className="alhud-composer-action alhud-compact-voice" onPointerDown={garderFocusPieceJointe} onClick={()=>{setMenuPiecesOuvert(false);setIntensiteMenuOuvert(false);setVoiceMenuOpen(v=>!v);}} aria-label="Voix et réglages de dictée" title="Voix et réglages de dictée" aria-haspopup="dialog" aria-expanded={voiceMenuOpen}><AudioLines className="h-5 w-5"/></button>}
+                {!dicteeServeur&&<button type="button" className="alhud-composer-action alhud-compact-voice" onPointerDown={garderFocusPieceJointe} onClick={()=>{setMenuPiecesOuvert(false);setIntensiteMenuOuvert(false);if(mode==="chat"){setVoiceMenuOpen(false);setTurnVoiceOpen(true);}else setVoiceMenuOpen(v=>!v);}} disabled={mode==="chat"&&(busy||historyUnavailable||ecoute||transcriptionEnCours)} aria-label={mode==="chat"?"Conversation vocale":"Voix et réglages de dictée"} title={mode==="chat"?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={mode==="chat"?turnVoiceOpen:voiceMenuOpen}><AudioLines className="h-5 w-5"/></button>}
                 {!dicteeServeur&&mode==="travail"&&<button type="button" className="alhud-composer-action alhud-compact-gauge" onClick={()=>setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.")} aria-label="Disponibilité de l’intensité de réflexion"><Gauge className="h-5 w-5"/></button>}
                 {!dicteeServeur&&voiceMenuOpen&&<>
                   <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Fermer les réglages de voix en dehors" onClick={()=>setVoiceMenuOpen(false)}/>

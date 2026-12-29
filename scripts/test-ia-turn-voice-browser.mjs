@@ -1,0 +1,118 @@
+/** Compiled application, synthetic tRPC + real browser event contracts; no model, paid voice, recording or account. */
+import assert from "node:assert/strict";
+const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
+const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186", origin=new URL(base).origin;
+assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
+for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:740}],["chromium-390",chromium,{width:390,height:844}],["chromium-768",chromium,{width:768,height:1024}],["chromium-1440",chromium,{width:1440,height:900}],["webkit-390",webkit,{width:390,height:844}]]){
+ if(process.env.QA_ENGINE&&!process.env.QA_ENGINE.split(",").includes(name))continue;
+ const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
+ try{
+ for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest"]:[])]){
+  const isGuest=mode!=="account",isNative=mode==="native-guest";
+  const context=await browser.newContext({viewport,locale:"fr-FR",...(isNative?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.12 (intelligence)"}:{})}),page=await context.newPage(),requests=[],errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await context.addCookies(["mkapms_audience_v1","mkapms_search_metrics_v2"].map(n=>({name:n,value:"no",url:origin})));
+  await page.addInitScript(mode=>{
+    localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
+    if(mode==="account")localStorage.setItem("mkapms_token","fixture-credential");
+    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null};
+    if(mode==="native-guest"){
+      window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"}))},{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(){return Promise.resolve("fixture-listener");},nativePromise(plugin,method,options){
+        if(plugin==="App")return Promise.resolve(method==="getInfo"?{id:"com.mkapms.intelligence",name:"AL-HUDHUD·M",version:"1.7.12",build:"10712"}:{});
+        if(plugin!=="MkapmsSpeech")return Promise.reject(new Error("Fixture: unavailable native plugin"));state.nativeCalls.push({method,options});
+        if(method==="listen"){if(state.denied)return Promise.reject(new Error("Microphone refusé"));state.active++;return new Promise(resolve=>{state.nativeFinish=(text,status="ok")=>{state.active--;state.nativeFinish=null;resolve({status,text,onDevice:true});};});}
+        if(method==="finishListening")state.nativeFinish?.("");if(method==="cancel"){state.aborted++;state.nativeFinish?.("","cancelled");}return Promise.resolve();
+      }};
+    }
+    class Reco {
+      start(){state.reco.push(this);if(state.denied){this.onerror?.({error:"not-allowed"});return;}state.active++;this.live=true;this.onstart?.();}
+      stop(){if(this.live){state.active--;this.live=false;}this.onend?.();}
+      abort(){state.aborted++;this.stop();}
+      emit(text,final){this.onresult?.({resultIndex:0,results:[{0:{transcript:text,confidence:1},length:1,isFinal:final}]});}
+    }
+    class Utterance {constructor(text){this.text=text;}}
+    const voice={name:"Voix locale fixture",lang:"fr-FR",localService:true,default:true,voiceURI:"fixture"};
+    Object.defineProperty(window,"SpeechRecognition",{value:Reco,configurable:true});
+    Object.defineProperty(window,"SpeechSynthesisUtterance",{value:Utterance,configurable:true});
+    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>[voice],addEventListener(){},removeEventListener(){},speak(u){state.utterances.push(u);},cancel(){state.cancelled++;}},configurable:true});
+  },mode);
+  await page.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+  let held=null;
+  await page.route("**/api/trpc/**",async route=>{
+   const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
+   const result=names.map((p,i)=>{
+    const arg=inputs[i]?.json??inputs.json??{};
+    assert(!/creerSessionVocale|realtime|transcri.*vocal|voixTempsReel|^admin\./i.test(p),p);
+    const account=mode==="account";let json=[];
+    if(p==="auth.me")json=account?{id:42,uid:42,name:"Compte fixture",email:"fixture@example.invalid",role:"user",accountType:"particulier",country:"FR"}:null;
+    else if(p==="resilience.acces")json={open:true};
+    else if(p==="currency.rates")json={rates:{EUR:1},live:false};
+    else if(p==="notifications.unreadCount")json=0;
+    else if(p==="intelligences.configStatus")json={etat:"available",nom:"AL-HUDHUD·M"};
+    else if(p==="intelligences.domainesPublics")json=arg.portee==="standalone"?[{code:"generaliste",libelle:"Discussion générale",effet:"Rédaction",limite:"Information uniquement."}]:[];
+    else if(p==="intelligences.accesTravail")json={disponible:false,coffreAutorise:false};
+    else if(p==="intelligences.assistant"){assert(!account);assert.equal(arg.portee,"standalone");assert.equal(arg.domaine,"generaliste");assert.match(arg.guestKey,/^[0-9a-f-]{36}$/);assert(!arg.images);requests.push(arg);json={sessionId:42,reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",motif:""};}
+    else if(p==="intelligences.demander"){assert(account);assert.equal(arg.sessionUserId,42);assert.equal(arg.mode,"chat");assert(!arg.images&&!arg.fichierIds&&!arg.modele);requests.push(arg);json={sessionId:42,reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",appelsOutils:[],modele:null};}
+    return {result:{data:{json}}};
+   });
+   if(held&&names.some(p=>p==="intelligences.assistant"||p==="intelligences.demander"))await held;
+   await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?result:result[0])});
+  });
+  await page.goto(base+"/intelligence",{waitUntil:"domcontentloaded"});
+  const composer=page.getByRole("textbox",{name:isGuest?"Votre question":"Votre message",exact:true});
+  await composer.waitFor();await page.waitForFunction(()=>!document.querySelector('textarea[aria-label="Votre message"],#question-assistant')?.disabled);
+  await composer.fill("Brouillon ordinaire conservé");
+  const blue=page.getByRole("button",{name:"Conversation vocale",exact:true});
+  const small=page.getByRole("button",{name:isGuest?"Dicter la question":"Dicter (rester appuyé pour les paramètres voix)"});
+  await small.click();await page.waitForFunction(()=>window.__voice.active===1);
+  assert.equal(await page.getByRole("dialog",{name:"Conversation vocale par tours"}).count(),0);
+  assert.equal(requests.length,0);
+  // Guest can stop via same mic; personal dictation exposes the actual stop button.
+  if(isGuest)await page.getByRole("button",{name:"Arrêter la dictée",exact:true}).click();
+  else await page.getByRole("button",{name:"Arrêter la dictée (garder le texte)"}).click();
+  await page.waitForFunction(()=>window.__voice.active===0);
+  await composer.fill("Brouillon ordinaire conservé");
+  await blue.click();
+  const voice=page.getByRole("dialog",{name:"Conversation vocale par tours"});
+  await voice.waitFor();
+  assert.equal(await page.evaluate(()=>window.__voice.active),0,"opening blue never requests microphone");
+  assert.equal(await voice.getByRole("checkbox").isChecked(),false);
+  await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
+  await voice.getByLabel("Apparence",{exact:true}).selectOption("neige");assert.equal(await voice.getAttribute("data-theme"),"neige");
+  await voice.getByLabel("Voix locale",{exact:true}).selectOption("Voix locale fixture");
+  await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
+  if(process.env.QA_CAPTURE_DIR&&isGuest)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-voice-snow.png"});
+  const say=voice.getByRole("button",{name:"Parler",exact:true});
+  await page.evaluate(()=>window.__voice.denied=true);await say.click();await voice.getByRole("alert").filter({hasText:"Microphone refusé"}).waitFor();assert.equal(requests.length,0);
+  await page.evaluate(()=>window.__voice.denied=false);await say.click();await page.waitForFunction(()=>window.__voice.active===1);
+  await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Message vocal final");else{const r=v.reco.at(-1);r.emit("Message vocal final",true);r.stop();}});
+  const transcript=voice.getByRole("textbox",{name:"Message vocal à vérifier"});await transcript.waitFor();await page.waitForFunction(()=>document.querySelector('textarea[aria-label="Message vocal à vérifier"]')?.value==="Message vocal final");assert.equal(await transcript.inputValue(),"Message vocal final");assert.equal(requests.length,0);
+  await transcript.fill("Message vocal corrigé");await voice.getByRole("button",{name:"Envoyer",exact:true}).click();
+  await page.waitForFunction(()=>window.__voice.utterances.length===1);assert.equal(requests.length,1);assert.equal(requests[0].question,"Message vocal corrigé");
+  assert.equal(await voice.getAttribute("data-phase"),"starting");await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText("AL-HUDHUD·M vous répond",{exact:true}).waitFor();
+  const before=await page.evaluate(()=>window.__voice.cancelled);await voice.getByRole("button",{name:"Interrompre et parler"}).click();await page.waitForFunction(()=>window.__voice.active===1);assert(await page.evaluate(()=>window.__voice.cancelled)>before);
+  await voice.getByRole("button",{name:"Couper le microphone"}).click();await page.waitForFunction(()=>window.__voice.active===0);assert(await say.isDisabled());await voice.getByRole("button",{name:"Réactiver le microphone"}).click();
+  await voice.getByRole("checkbox").check();await say.click();
+  let release;held=new Promise(resolve=>{release=resolve;});
+  await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Parole finale autorisée");else{const r=v.reco.at(-1);r.emit("Parole finale autorisée",true);r.stop();}});
+  for(let i=0;i<100&&requests.length<2;i++)await page.waitForTimeout(100);
+  assert.equal(requests.length,2);assert.equal(requests[1].question,"Parole finale autorisée");
+  await voice.getByRole("button",{name:"Fermer la conversation vocale"}).click();release();held=null;
+  await voice.waitFor({state:"detached"});await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.__voice.utterances.length),1,"closed pending reply must never play");
+  assert.equal(await composer.inputValue(),"Brouillon ordinaire conservé");
+  await blue.click();await voice.waitFor();await voice.getByRole("checkbox").check();await say.click();await page.waitForFunction(()=>window.__voice.active===1);
+  await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Lecture puis arrière-plan");else{const r=v.reco.at(-1);r.emit("Lecture puis arrière-plan",true);r.stop();}});
+  await page.waitForFunction(()=>window.__voice.utterances.length===2);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());await voice.getByText("AL-HUDHUD·M vous répond",{exact:true}).waitFor();
+  const audioBefore=await page.evaluate(()=>window.__voice.cancelled);
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
+  await voice.getByText(/quitte le premier plan/).waitFor();assert(await page.evaluate(()=>window.__voice.cancelled)>audioBefore,"local playback must be cancelled in background");
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:false,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
+  await say.click();await page.waitForFunction(()=>window.__voice.active===1);
+  await page.evaluate(()=>{Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"));});
+  await page.waitForFunction(()=>window.__voice.active===0);await voice.getByText(/quitte le premier plan/).waitFor();
+  await voice.getByRole("button",{name:"Fermer la conversation vocale"}).click();
+  if(isNative){const v=await page.evaluate(()=>({calls:window.__voice.nativeCalls,browser:window.__voice.reco.length}));assert.equal(v.browser,0,"native bridge must not start browser ASR");assert(v.calls.some(c=>c.method==="listen"&&c.options.allowRemote===false));assert(v.calls.some(c=>c.method==="cancel"));}
+  assert.deepEqual(errors,[]);await context.close();console.log(name,mode,"PASS distinct dictation, explicit consent/manual review, actual ordinary scoped request, local synthesis events, barge, mute, denial, pending close, visibility");
+ }
+ }finally{await browser.close();}
+}

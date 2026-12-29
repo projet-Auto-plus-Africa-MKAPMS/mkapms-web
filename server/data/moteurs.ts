@@ -11759,11 +11759,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/admin/intelligences",
           "/intelligence"
         ],
-        "cliquables": 30,
+        "cliquables": 31,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 80,
-        "mots": 352
+        "textes": 81,
+        "mots": 356
       }
     ],
     "ecransHotes": [
@@ -12063,8 +12063,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 110,
-    "mots": 557,
+    "textes": 111,
+    "mots": 561,
     "battement": "sonde",
     "manques": [
       {
