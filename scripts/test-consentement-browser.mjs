@@ -2,51 +2,126 @@
 import assert from 'node:assert/strict';
 import {chromium,webkit} from 'playwright';
 const base='http://127.0.0.1:5186';
-for(const [name,engine,viewport] of [['chromium-mobile',chromium,{width:390,height:844}],['chromium-desktop',chromium,{width:1440,height:900}],['webkit-mobile',webkit,{width:390,height:844}]]){
+for(const [name,engine,viewport] of [
+ ['chromium-small',chromium,{width:320,height:640}],
+ ['chromium-mobile',chromium,{width:390,height:844}],
+ ['chromium-tablet',chromium,{width:768,height:1024}],
+ ['chromium-desktop',chromium,{width:1440,height:900}],
+ ['webkit-mobile',webkit,{width:390,height:844}],
+]){
  if(process.env.CONSENT_BROWSER_FILTER&&!name.includes(process.env.CONSENT_BROWSER_FILTER))continue;
- const browser=await engine.launch({headless:true,...(engine===chromium&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {})});try{
- const page=await browser.newPage({viewport});
- await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
- page.on('pageerror',e=>console.log(name,'PAGE ERROR',e.message));
- const tracked=[];
- await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
- await page.route('**/api/trpc/**',async route=>{
-  const u=new URL(route.request().url()),names=u.pathname.split('/api/trpc/')[1].split(','),input=JSON.parse(u.searchParams.get('input')||route.request().postData()||'{}');
-  const results=names.map((n,i)=>{
-   const a=input[i]?.json??input.json??{};
-   if(n==='smartEngine.trackPage')tracked.push(a);
-   const json=n==='auth.me'?null:n==='annonces.list'?{items:[],total:0}:n==='currency.rates'?{rates:{EUR:1},live:false}:n==='resilience.acces'?{open:true}:n==='smartEngine.trackPage'?{ok:true}:n==='suppressionCompte.conditions'?{durees:{pieces:'fixture',journaux:'fixture'},conserve:[],entrainementIa:'fixture'}:n==='meta.legal'?null:[];
-   return {result:{data:{json}}};
+ const browser=await engine.launch({headless:true,...(engine===chromium&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {})});
+ try {
+ async function fixture({ welcome = false } = {}){
+  const page=await browser.newPage({viewport,locale:'fr-FR'});
+  await page.addInitScript(welcome=>{
+   if(!welcome)sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
+   localStorage.setItem("mkapms_install_dismissed",String(Date.now()));
+   localStorage.setItem("mkapms_country","FR");
+   localStorage.setItem("mkapms_country_origin","manual");
+  },welcome);
+  const tracked=[];
+  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  await page.route('**/api/trpc/**',async route=>{
+   const u=new URL(route.request().url()),names=u.pathname.split('/api/trpc/')[1].split(','),input=JSON.parse(u.searchParams.get('input')||route.request().postData()||'{}');
+   const results=names.map((n,i)=>{
+    const a=input[i]?.json??input.json??{};
+    if(n==='smartEngine.trackPage')tracked.push(a);
+    const json=n==='auth.me'?null:n==='annonces.list'?{items:[],total:0}:n==='currency.rates'?{rates:{EUR:1},live:false}:n==='resilience.acces'?{open:true}:n==='smartEngine.trackPage'?{ok:true}:n==='suppressionCompte.conditions'?{durees:{pieces:'fixture',journaux:'fixture'},conserve:[],entrainementIa:'fixture'}:n==='meta.legal'?null:[];
+    return {result:{data:{json}}};
+   });
+   await route.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('batch')==='1'?results:results[0])});
   });
-  await route.fulfill({contentType:'application/json',body:JSON.stringify(u.searchParams.get('batch')==='1'?results:results[0])});
- });
- const aside=page.locator('aside[aria-label="Préférences de mesure d’audience"]');
+  return {page,tracked,initial:page.locator('[data-audience-entry="initial"]'),inline:page.locator('[data-audience-entry="inline"]')};
+ }
+ const cookies=async (page,analytics,search)=>page.waitForFunction(([a,b])=>{
+  const c=document.cookie.split(/;\s*/);
+  return c.includes('mkapms_audience_v1='+a)&&c.includes('mkapms_search_metrics_v2='+b);
+ },[analytics,search]);
+ let {page,tracked,initial,inline}=await fixture();
  await page.goto(base,{waitUntil:'domcontentloaded'});
- await aside.waitFor({timeout:30000});
+ await initial.waitFor({timeout:30000});
  await page.waitForTimeout(500);
  assert.equal(tracked.length,0,'no tracking before choice');
- await aside.getByRole('button',{name:'Accepter',exact:true}).click();
- await page.waitForFunction(()=>document.cookie.includes('mkapms_audience_v1=yes'));
- assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_search_metrics_v2=')),false,'old audience choice does not grant search measurement');
- await page.waitForTimeout(800);
- assert.ok(tracked.some(t=>t.page==='/'),JSON.stringify(tracked));
- await aside.waitFor({state:'detached'});
- await page.goto(base+'/confidentialite',{waitUntil:'domcontentloaded'});
+ const essential=initial.getByRole('checkbox',{name:'Cookies et stockage indispensables'});
+ assert(await essential.isChecked()); assert(await essential.isDisabled());
+ const audience=initial.getByRole('checkbox',{name:'Mesure d’audience'});
+ const search=initial.getByRole('checkbox',{name:'Statistiques de recherche'});
+ assert.equal(await audience.isChecked(),false);assert.equal(await search.isChecked(),false);
+ const geometry=await initial.evaluate(e=>{
+  const r=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('.mka-consent-action')];
+  return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,buttons:buttons.map(b=>({height:b.getBoundingClientRect().height,background:getComputedStyle(b).backgroundColor,color:getComputedStyle(b).color})),overflow:e.scrollWidth>e.clientWidth+1,cssBottom:getComputedStyle(e).bottom,position:getComputedStyle(e).position,visualHeight:visualViewport?.height,clientHeight:document.documentElement.clientHeight,scrollY:scrollY,parent:e.parentElement?.className};
+ });
+ if(process.env.CONSENT_CAPTURE_DIR)await page.screenshot({path:process.env.CONSENT_CAPTURE_DIR+'/'+name+'.png'});
+ assert(geometry.left>=-1&&geometry.right<=geometry.width+1&&geometry.top>=0&&geometry.bottom<=geometry.height+1&&geometry.bottom>geometry.height-35&&!geometry.overflow,JSON.stringify(geometry));
+ assert(geometry.bottom-geometry.top>=geometry.height*.35,'large responsive panel');
+ assert(geometry.buttons.every(b=>b.height>=44),'accessible action targets');
+ assert.deepEqual(geometry.buttons[1],geometry.buttons[2],'accept and refuse equal emphasis');
+ assert.equal(await initial.getByRole('link',{name:'Politique de confidentialité'}).getAttribute('href'),'/confidentialite#choix-confidentialite');
+ await initial.getByRole('button',{name:'Réduire sans donner mon accord'}).click();
+ assert.equal(await initial.count(),0);assert.equal(tracked.length,0);
+ assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_audience_v1=')),false,'reducing does not consent');
+ await page.getByRole('button',{name:'Mes choix de confidentialité'}).click();
+ await initial.waitFor();
+ await search.check();
+ assert.equal(await audience.isChecked(),false,'independent choice');
+ await initial.getByRole('button',{name:'Enregistrer mes préférences'}).click();
+ await cookies(page,'no','yes');await initial.waitFor({state:'detached'});
+ await page.waitForTimeout(400);assert.equal(tracked.length,0,'search-only does not enable page visits');
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByTestId('home-intelligent-search').waitFor({timeout:30000});
+ assert.equal(await initial.count(),0,'both choices persisted');
+ await page.goto(base+'/confidentialite#choix-confidentialite',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'Politique de confidentialité',exact:true}).waitFor({timeout:30000});
- await aside.waitFor({timeout:30000});
- await aside.getByRole('button',{name:'Accepter les statistiques de recherche',exact:true}).click();
- await page.waitForFunction(()=>document.cookie.includes('mkapms_search_metrics_v2=yes'));
- assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_audience_v1=yes')),true,'search opt-in does not mutate audience choice');
- await aside.getByRole('button',{name:'Refuser les statistiques de recherche',exact:true}).click();
- await page.waitForFunction(()=>document.cookie.includes('mkapms_search_metrics_v2=no'));
- assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_audience_v1=yes')),true,'search withdrawal does not mutate audience choice');
- await aside.getByRole('button',{name:'Refuser',exact:true}).click();
- await page.waitForFunction(()=>document.cookie.includes('mkapms_audience_v1=no'));
+ await inline.waitFor({timeout:30000});
+ assert.equal(await inline.getByRole('checkbox',{name:'Mesure d’audience'}).isChecked(),false);
+ assert.equal(await inline.getByRole('checkbox',{name:'Statistiques de recherche'}).isChecked(),true);
+ await inline.getByRole('checkbox',{name:'Statistiques de recherche'}).uncheck();
+ await inline.getByRole('checkbox',{name:'Mesure d’audience'}).check();
+ await inline.getByRole('button',{name:'Enregistrer mes préférences'}).click();
+ await cookies(page,'yes','no');
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ await page.waitForTimeout(850);assert.ok(tracked.some(t=>t.page==='/'),JSON.stringify(tracked));
+ await page.goto(base+'/parametres',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'Gérer mes cookies'}).click();
+ await inline.waitFor({timeout:30000});
+ assert.equal(await inline.getByRole('checkbox',{name:'Mesure d’audience'}).isChecked(),true);
+ assert.equal(await inline.getByRole('checkbox',{name:'Statistiques de recherche'}).isChecked(),false);
+ await inline.getByRole('button',{name:'Tout refuser'}).click();
+ await cookies(page,'no','no');
  await page.waitForTimeout(400);const before=tracked.length;
  await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByTestId('home-intelligent-search').waitFor({timeout:30000});
  await page.waitForTimeout(500);assert.equal(tracked.length,before,'withdrawal stops further tracking');
- assert.equal(await aside.count(),0,'choice persists');
- console.log(name,'PASS default denied, accept, withdraw, no tracking');
+ assert.equal(await initial.count(),0,'refusal persists');
+ await page.context().close();
+
+ ({page,tracked,initial,inline}=await fixture());
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ await initial.waitFor({timeout:30000});
+ await initial.getByRole('button',{name:'Tout accepter'}).click();
+ await cookies(page,'yes','yes');await initial.waitFor({state:'detached'});
+ await page.context().close();
+ ({page,tracked,initial,inline}=await fixture());
+ await page.context().addCookies([{name:'mkapms_audience_v1',value:'yes',url:base}]);
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ await initial.waitFor({timeout:30000});
+ assert.equal(await initial.getByRole('checkbox',{name:'Mesure d’audience'}).isChecked(),true,'old consent retained');
+ assert.equal(await initial.getByRole('checkbox',{name:'Statistiques de recherche'}).isChecked(),false,'old consent never grants new purpose');
+ await initial.getByRole('button',{name:'Tout refuser'}).click();
+ await cookies(page,'no','no');await initial.waitFor({state:'detached'});
+ await page.context().close();
+ ({page,tracked,initial}=await fixture({welcome:true}));
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ const welcome=page.locator('dialog[data-testid="public-welcome-portal"][open]');
+ await welcome.waitFor({timeout:30000});
+ await welcome.getByRole('button',{name:'Découvrir'}).click();
+ await welcome.waitFor({state:'detached'});
+ await initial.waitFor({timeout:30000});
+ await initial.getByRole('button',{name:'Tout refuser'}).click();
+ await cookies(page,'no','no');
+ assert.equal(tracked.length,0,'welcome does not grant consent');
+ await page.context().close();
+ console.log(name,'PASS initial bottom panel, independent choices, reduce without consent, accept/reject, policy/settings, persistence & withdrawal');
  }finally{await browser.close();}
 }

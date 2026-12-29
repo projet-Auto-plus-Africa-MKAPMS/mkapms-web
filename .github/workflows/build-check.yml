@@ -59,6 +59,8 @@ jobs:
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5186/ >/dev/null && break; sleep 1; done
           node scripts/test-consentement-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-public-welcome-partner-browser.mjs
+          # Remaining unrelated journeys model a visitor who already rejected optional cookies.
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
           node scripts/test-en-tetes-comptables-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-univers-browser.mjs
           node scripts/test-recherche-services-browser.mjs

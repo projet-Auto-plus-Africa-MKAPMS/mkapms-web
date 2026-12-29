@@ -14,7 +14,7 @@ export const CONSENTEMENT_PAR_DEFAUT: ConsentementCookies = { analytics: false, 
 
 export const COOKIE_CONSENT_EVENT = "mkapms:cookies-choice";
 export function choixAudience(): boolean | null {
-  return typeof document === "undefined" ? null : audienceChoice(document.cookie);
+  try { return typeof document === "undefined" ? null : audienceChoice(document.cookie); } catch { return null; }
 }
 export function lireConsentement(): ConsentementCookies {
   try {
@@ -33,9 +33,9 @@ export function lireConsentement(): ConsentementCookies {
 }
 
 export function ecrireConsentement(valeurs: ConsentementCookies): void {
-  if (typeof document !== "undefined") {
+  try { if (typeof document !== "undefined") {
     document.cookie = ANALYTICS_COOKIE + "=" + (valeurs.analytics ? "yes" : "no") + "; Max-Age=" + CHOICE_MAX_AGE + "; Path=/; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
-  }
+  } } catch { /* Stockage interdit : aucun nouvel accord ne peut être considéré comme enregistré. */ }
   try {
     window.localStorage.setItem(CLE, JSON.stringify(valeurs));
   } catch {
@@ -46,11 +46,11 @@ export function ecrireConsentement(valeurs: ConsentementCookies): void {
 
 /** Indépendant de la mesure pages/visites et des préférences distantes du compte. */
 export function choixMesureRecherche(): boolean | null {
-  return typeof document === "undefined" ? null : searchAudienceChoice(document.cookie);
+  try { return typeof document === "undefined" ? null : searchAudienceChoice(document.cookie); } catch { return null; }
 }
 export function ecrireConsentementRecherche(accord: boolean): void {
-  if (typeof document !== "undefined") {
+  try { if (typeof document !== "undefined") {
     document.cookie = SEARCH_ANALYTICS_COOKIE + "=" + (accord ? "yes" : "no") + "; Max-Age=" + CHOICE_MAX_AGE + "; Path=/; SameSite=Lax" + (window.location.protocol === "https:" ? "; Secure" : "");
-  }
+  } } catch { /* Stockage interdit : aucun nouvel accord ne peut être considéré comme enregistré. */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event(COOKIE_CONSENT_EVENT));
 }
