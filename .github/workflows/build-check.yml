@@ -372,7 +372,7 @@ jobs:
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_ia_dev_access node --import tsx server/intelligences/__tests__/developer-access.integration.test.ts
       - name: Fondations voix autonome — permissions, coût, arrêt et réservations PostgreSQL (aucun fournisseur)
         run: |
-          node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts server/intelligences/voix-autonome/transport/relay.test.ts
+          node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts server/intelligences/voix-autonome/transport/relay.test.ts server/intelligences/voix-autonome/transport/turn-control.test.ts
           node --test scripts/test-standalone-pcm-worklet.mjs
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE voice_autonomous_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/voice_autonomous_fixture npm run db:migrate
