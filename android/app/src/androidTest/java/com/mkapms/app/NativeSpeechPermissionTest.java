@@ -89,7 +89,7 @@ public class NativeSpeechPermissionTest {
             assertEquals(PackageManager.PERMISSION_DENIED,app.checkSelfPermission(Manifest.permission.RECORD_AUDIO));
             CaptureCall second=new CaptureCall("qa-listen-deny","listen");
             scenario.onActivity(activity->plugin.get().listen(second));
-            assertTrue("Actual native consent dialog not visible; callback="+second.code,clickConsent("Autoriser la dictée",second));
+            assertTrue("Actual native consent dialog not visible; callback="+second.code,clickConsent("Autoriser et mémoriser",second));
             assertTrue("Android permission must be visibly denied",clickSystemDeny());
             assertTrue(second.done.await(15,TimeUnit.SECONDS));assertEquals("PERMISSION_DENIED",second.code);
             assertEquals(PackageManager.PERMISSION_DENIED,app.checkSelfPermission(Manifest.permission.RECORD_AUDIO));
