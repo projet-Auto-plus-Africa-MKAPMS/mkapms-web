@@ -125,7 +125,7 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
    await selectMenu("Personnaliser");await page.getByRole("region",{name:"Personnaliser AL-HUDHUD·M"}).waitFor();
    await page.getByRole("button",{name:"Ouvrir le menu"}).click();await personalMenu.waitFor();await filter.fill("abonnements");
    assert(await personalMenu.getByRole("link",{name:"Abonnements",exact:true}).isVisible());assert.equal(await personalMenu.getByRole("button",{name:"Rappels personnels",exact:true}).count(),0);
-   await filter.fill("aucun résultat fixture");await personalMenu.getByText("Aucune rubrique correspondante.",{exact:false}).waitFor();await page.keyboard.press("Escape");await personalMenu.waitFor({state:"hidden"});assert(await page.getByRole("button",{name:"Ouvrir le menu"}).evaluate(e=>e===document.activeElement));
+   await filter.fill("aucun résultat fixture");await personalMenu.getByText("Aucune rubrique correspondante.",{exact:false}).waitFor();await page.keyboard.press("Escape");await personalMenu.waitFor({state:"hidden"});await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="Ouvrir le menu");
    if(!paid){await selectMenu("Connecteurs personnels");await page.getByRole("heading",{name:"Connecter mes outils"}).waitFor();await page.getByText("Forfait développeur IA payé",{exact:false}).waitFor();assert.equal(await page.getByRole("button",{name:"Autoriser GitHub"}).count(),0);assert(!calls.some(([p])=>p==="developerConsent.beginGithub"));}
    await selectMenu("Explorer");const explorer=page.getByRole("region",{name:"Explorer AL-HUDHUD·M"});await explorer.waitFor();
    assert(await explorer.getByText("Rappels personnels ponctuels").isVisible());
