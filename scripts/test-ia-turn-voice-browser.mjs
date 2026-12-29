@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186", origin=new URL(base).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
-for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:740}],["chromium-390",chromium,{width:390,height:844}],["chromium-768",chromium,{width:768,height:1024}],["chromium-1440",chromium,{width:1440,height:900}],["webkit-390",webkit,{width:390,height:844}]]){
+for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:740}],["chromium-390",chromium,{width:390,height:844}],["chromium-768",chromium,{width:768,height:1024}],["chromium-1024-landscape",chromium,{width:1024,height:768}],["chromium-1440",chromium,{width:1440,height:900}],["webkit-390",webkit,{width:390,height:844}],["webkit-768",webkit,{width:768,height:1024}],["webkit-1024-landscape",webkit,{width:1024,height:768}]]){
  if(process.env.QA_ENGINE&&!process.env.QA_ENGINE.split(",").includes(name))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{

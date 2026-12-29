@@ -1,7 +1,7 @@
 /* Inactive target-only component, no global styling or changes to PDG/auto. */
-.alhud-direct-target{position:fixed;inset:0;z-index:10100;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff;color:#12213b;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;font:inherit}
+.alhud-direct-target{position:fixed;inset:0;z-index:10100;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fff;color:#12213b;padding:max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));box-sizing:border-box;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.45}
 .alhud-direct-target header{display:flex;justify-content:space-between;align-items:center;font-size:.95rem;font-weight:650}
-.alhud-direct-target button{display:inline-grid;place-items:center;min-height:44px;min-width:44px;border:1px solid #d5deeb;background:#fff;color:#19283e;border-radius:999px;cursor:pointer}
+.alhud-direct-target button{display:inline-grid;place-items:center;min-height:44px;min-width:44px;border:1px solid #d5deeb;background:#fff;color:#19283e;border-radius:999px;cursor:pointer;font:inherit}
 .alhud-direct-target button:focus-visible{outline:2px solid #1f67e9;outline-offset:3px}
 .alhud-direct-target button:disabled{opacity:.42;cursor:default}
 .alhud-direct-target main{display:grid;place-content:center;justify-items:center;gap:25px;min-height:0}

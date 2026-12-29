@@ -122,8 +122,8 @@ function DirectVoiceDialog(props:Readonly<{
     </div>:<>
       <header><span>AL-HUDHUD·M</span><button ref={initialFocus} type="button" aria-label="Réglages de communication vocale" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings2/></button></header>
       {settings&&<section aria-label="Réglages de communication" className="alhud-direct-settings">
-        <label>Apparence<select value={theme} onChange={e=>setTheme(e.target.value as "normal"|"neige")}><option value="normal">Normal</option><option value="neige">Neige</option></select></label>
-        <label>Volume<input type="range" min="0" max="1" step=".1" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);props.onVolume(v);}}/></label>
+        <label>Apparence<select aria-label="Apparence" value={theme} onChange={e=>setTheme(e.target.value as "normal"|"neige")}><option value="normal">Normal</option><option value="neige">Neige</option></select></label>
+        <label>Volume<input aria-label="Volume" type="range" min="0" max="1" step=".1" value={volume} onChange={e=>{const v=Number(e.target.value);setVolume(v);props.onVolume(v);}}/></label>
         <button type="button" onClick={props.onRevoke}>Révoquer mon accord audio</button>
       </section>}
       <main>

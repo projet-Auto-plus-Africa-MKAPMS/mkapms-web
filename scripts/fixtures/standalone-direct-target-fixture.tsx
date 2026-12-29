@@ -52,7 +52,7 @@ function mockReservation(thread:VoiceThread):DirectVoiceSessionPort{
       if(localInput===6||localInput===18){
         const index=localInput===6?1:2;
         last={sessionId,thread,index,turnId:crypto.randomUUID(),userText:"Parole finale "+index,assistantText:"Réponse audio finale "+index,
-          persistence:thread.kind==="account"?{kind:"committed",userMessageId:fixture.opens*10+index*2,assistantMessageId:fixture.opens*10+index*2+1}:{kind:"local"}};
+          persistence:thread.kind==="account"?{kind:"voice-committed",voiceTurnId:crypto.randomUUID()}:{kind:"local"}};
         final(last);final(last); // duplicate transport delivery must be idempotent
       }
     },

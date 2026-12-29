@@ -18,9 +18,22 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,"127.0.0.1",r));const base="http://127.0.0.1:"+server.address().port;
 const webkit=process.env.QA_ENGINE==="webkit";
 const browser=await (webkit?playwright.webkit:playwright.chromium).launch({headless:true,...(!webkit?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--mute-audio"]}:{})});
+const formats=(process.env.QA_VIEWPORTS||"390x844").split(",").map(value=>{
+ const [width,height]=value.split("x").map(Number);
+ assert(Number.isInteger(width)&&Number.isInteger(height)&&width>=320&&height>=320&&width<=1920&&height<=1200,value);
+ return {width,height};
+});
 try{
- for(const mode of ["account","guest","denied","pending-owner","authority-replaced","notice-changed"]){
-  const page=await browser.newPage({viewport:{width:390,height:844}});
+ for(const viewport of formats){
+ const size=viewport.width+"x"+viewport.height;
+ const modes=viewport.width===390?["account","guest","denied","pending-owner","authority-replaced","notice-changed"]:["account","guest"];
+ for(const mode of modes){
+  const page=await browser.newPage({viewport});
+  const visibleInside=async locator=>{
+    await locator.waitFor({state:"visible",timeout:5000});
+    const b=await locator.boundingBox(),v=page.viewportSize();
+    assert(b&&v&&b.x>=-1&&b.y>=-1&&b.x+b.width<=v.width+1&&b.y+b.height<=v.height+1,JSON.stringify({size,b,v}));
+  };
   await page.route("**/*",route=>route.request().url().startsWith(base)?route.continue():route.abort());
   await page.goto(base+(mode==="guest"?"/?guest=1":"/"));
   if(mode==="denied")await page.evaluate(()=>window.voiceFixture.deny=true);
@@ -28,6 +41,9 @@ try{
   await page.getByRole("button",{name:"Démarrer travail fixture"}).click();
   await page.getByRole("button",{name:"Conversation vocale",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Communication vocale"});await dialog.waitFor();
+  await visibleInside(dialog.getByRole("button",{name:"Autoriser",exact:true}));
+  await visibleInside(dialog.getByRole("button",{name:"Annuler",exact:true}));
+  assert.equal(await dialog.getByRole("button",{name:"Autoriser",exact:true}).evaluate(e=>e===document.activeElement),true);
   assert.equal(await page.evaluate(()=>window.voiceFixture.opens),0);
   assert.equal(await page.evaluate(()=>window.voiceFixture.permission),0);
   if(mode==="notice-changed"){
@@ -67,6 +83,26 @@ try{
     console.log("PASS same-thread authority replaced without old abort stops old session/late events");await page.close();continue;
   }
   await page.waitForFunction(()=>{const e=document.querySelector(".alhud-direct-orb");return parseFloat(e.style.getPropertyValue("--direct-capture"))>.1&&parseFloat(e.style.getPropertyValue("--direct-output"))>.1;});
+  await visibleInside(dialog.locator(".alhud-direct-orb"));
+  await visibleInside(dialog.getByRole("button",{name:"Couper le microphone"}));
+  await visibleInside(dialog.getByRole("button",{name:"Terminer la communication"}));
+  await visibleInside(dialog.getByRole("button",{name:"Réglages de communication vocale"}));
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);
+  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-normal.png"});
+  await dialog.getByRole("button",{name:"Réglages de communication vocale"}).click();
+  await visibleInside(dialog.getByLabel("Apparence",{exact:true}));await visibleInside(dialog.getByLabel("Volume",{exact:true}));
+  await dialog.getByLabel("Apparence",{exact:true}).selectOption("neige");
+  await page.waitForFunction(()=>document.querySelector(".alhud-direct-target")?.dataset.theme==="neige");
+  assert.equal(await dialog.getAttribute("data-theme"),"neige");
+  await dialog.getByRole("button",{name:"Réglages de communication vocale"}).click();
+  if(process.env.QA_CAPTURE_DIR)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/fixture-direct-"+(webkit?"webkit":"chromium")+"-"+size+"-"+mode+"-neige.png"});
+  if(viewport.width===768){
+    await page.setViewportSize({width:1024,height:768});
+    await visibleInside(dialog.locator(".alhud-direct-orb"));await visibleInside(dialog.getByRole("button",{name:"Terminer la communication"}));
+    assert.equal(await page.evaluate(()=>window.voiceFixture.activation),1);
+    await page.setViewportSize(viewport);
+    await visibleInside(dialog.getByRole("button",{name:"Couper le microphone"}));
+  }
   // Real graph remains active, fixture's background work lifecycle independent.
   const before=await page.evaluate(()=>window.voiceFixture.workTicks);
   await dialog.getByRole("button",{name:"Couper le microphone"}).click();
@@ -75,7 +111,7 @@ try{
   await page.waitForFunction(()=>window.voiceFixture.trackState()==="ended"&&window.voiceFixture.stops===1&&window.voiceFixture.cleanup===1);
   assert.equal(await page.getByRole("textbox",{name:"Brouillon"}).inputValue(),"Brouillon initial intact");
   assert.equal(await page.getByRole("list",{name:"Historique"}).locator("li").count(),2);
-  assert.equal(await page.evaluate(()=>window.voiceFixture.projected.every(x=>x.persistence.kind===(location.search?"local":"committed"))),true);
+  assert.equal(await page.evaluate(()=>window.voiceFixture.projected.every(x=>x.persistence.kind===(location.search?"local":"voice-committed"))),true);
   await page.waitForFunction(n=>window.voiceFixture.workTicks>n,before);
   // Reopen with scoped remembered consent, no application-level second mic.
   await page.getByRole("button",{name:"Conversation vocale",exact:true}).click();await dialog.waitFor();
@@ -94,7 +130,8 @@ try{
     await dialog.getByRole("button",{name:"Terminer la communication"}).click();
     assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith("alhud-direct-voice-consent:")).length),0);
   }
-  console.log("PASS",mode,"one session, explicit scoped consent, actual RMS input/output, automatic fixture finals deduped original thread, draft + work preserve, mute/end/reopen");
+  console.log("PASS",size,mode,"one session, explicit scoped consent, actual RMS input/output, automatic fixture finals deduped original thread, draft + work preserve, mute/end/reopen");
   await page.close();
+ }
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}

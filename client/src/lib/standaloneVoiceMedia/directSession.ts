@@ -9,7 +9,7 @@ export type VoiceThread =
   | Readonly<{ kind:"guest"; visitId:string; threadId:string }>;
 export type FinalThreadTurn=Readonly<{
   sessionId:string; thread:VoiceThread; index:number; turnId:string; userText:string; assistantText:string;
-  persistence:Readonly<{kind:"committed"; userMessageId:number; assistantMessageId:number}>|Readonly<{kind:"local"}>;
+  persistence:Readonly<{kind:"voice-committed";voiceTurnId:string}>|Readonly<{kind:"local"}>;
 }>;
 export interface DirectVoiceSessionPort {
   readonly sessionId:string;
@@ -29,9 +29,9 @@ export type DirectVoiceDependencies=Readonly<{
    * The upstream transport must not open until activateMedia after permission. */
   open(thread:VoiceThread,signal:AbortSignal):Promise<DirectVoiceSessionPort>;
   isCurrent(thread:VoiceThread):boolean;
-  /** Merge confirmed IDs/guest pair into the existing chat only, never issue a
-   * new assistant question; preserve draft. For an account the server already
-   * committed both messages in the exact conversation transaction. */
+  /** Merge confirmed dedicated voice row ID/guest pair into the existing chat
+   * only, never issue a new assistant question; preserve draft. For an account
+   * this ID originates solely from the successful dedicated PostgreSQL store. */
   projectFinal(event:FinalThreadTurn):boolean;
   restoreThread(thread:VoiceThread):void;
   /** Optional non-content setup telemetry, never displayed in voice screen. */
@@ -65,7 +65,7 @@ export function createFinalVoiceProjection(thread:VoiceThread,sessionId:string,d
   const origin=immutableThread(thread);
   if(!uuid(sessionId))throw Error("VOICE_SESSION");
   let next=1,closed=false,projecting=false;
-  const seen=new Map<string,FinalThreadTurn>(),messageIds=new Set<number>();
+  const seen=new Map<string,FinalThreadTurn>(),voiceIds=new Set<string>();
   const accept=(event:FinalThreadTurn):boolean=>{
     if(closed||projecting)return false;
     try{
@@ -75,9 +75,10 @@ export function createFinalVoiceProjection(thread:VoiceThread,sessionId:string,d
       }
       let persistence:FinalThreadTurn["persistence"];
       if(origin.kind==="account"){
-        if(event.persistence?.kind!=="committed"||!pos(event.persistence.userMessageId)||!pos(event.persistence.assistantMessageId)||
-           event.persistence.userMessageId===event.persistence.assistantMessageId){closed=true;return false;}
-        persistence=Object.freeze({kind:"committed",userMessageId:event.persistence.userMessageId,assistantMessageId:event.persistence.assistantMessageId});
+        // The new direct target exclusively accepts the dedicated committed
+        // voice row ID, never a legacy PDG/ordinary message persistence claim.
+        if(event.persistence?.kind!=="voice-committed"||!uuid(event.persistence.voiceTurnId)){closed=true;return false;}
+        persistence=Object.freeze({kind:"voice-committed",voiceTurnId:event.persistence.voiceTurnId});
       }else{
         if(event.persistence?.kind!=="local"){closed=true;return false;}
         persistence=Object.freeze({kind:"local"});
@@ -90,18 +91,18 @@ export function createFinalVoiceProjection(thread:VoiceThread,sessionId:string,d
         if(!same)closed=true;
         return same; // idempotent delivery of already projected pair
       }
-      if(owned.index!==next||(persistence.kind==="committed"&&(messageIds.has(persistence.userMessageId)||messageIds.has(persistence.assistantMessageId)))){
+      if(owned.index!==next||(persistence.kind==="voice-committed"&&voiceIds.has(persistence.voiceTurnId))){
         closed=true;return false;
       }
       projecting=true;
       try{if(!deps.projectFinal(owned)){closed=true;return false;}}finally{projecting=false;}
       if(closed)return false;
       seen.set(owned.turnId,owned);next++;
-      if(persistence.kind==="committed"){messageIds.add(persistence.userMessageId);messageIds.add(persistence.assistantMessageId);}
+      if(persistence.kind==="voice-committed")voiceIds.add(persistence.voiceTurnId);
       return true;
     }catch{closed=true;return false;}
   };
-  return Object.freeze({accept,close(){closed=true;seen.clear();messageIds.clear();}});
+  return Object.freeze({accept,close(){closed=true;seen.clear();voiceIds.clear();}});
 }
 
 export type DirectVoicePhase="connecting"|"active"|"muted"|"closed"|"failed";
@@ -205,9 +206,8 @@ export function mergeFinalVoiceIntoChat(
   if(!sameVoiceThread(thread,event.thread)||!uuid(event.turnId)||!uuid(event.sessionId)||!textOk(event.userText)||!textOk(event.assistantText))return null;
   let userKey:string,assistantKey:string;
   if(thread.kind==="account"){
-    if(event.persistence.kind!=="committed"||!pos(event.persistence.userMessageId)||!pos(event.persistence.assistantMessageId)||
-       event.persistence.userMessageId===event.persistence.assistantMessageId)return null;
-    userKey="message:"+event.persistence.userMessageId;assistantKey="message:"+event.persistence.assistantMessageId;
+    if(event.persistence.kind!=="voice-committed"||!uuid(event.persistence.voiceTurnId))return null;
+    userKey="voice-turn:"+event.persistence.voiceTurnId+":user";assistantKey="voice-turn:"+event.persistence.voiceTurnId+":assistant";
   }else{
     if(event.persistence.kind!=="local")return null;
     userKey="guest-turn:"+event.turnId+":user";assistantKey="guest-turn:"+event.turnId+":assistant";
