@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { estApplicationMkapms } from "../lib/native";
 import { usePanneauIntelligencesOuvert } from "../lib/assistantIntelligences";
+import { IA_GENERAL_CATALOG, isGeneralIaResume } from "@shared/ia-catalog-scope";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -9,14 +10,20 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export default function InstallPrompt() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const assistantOuvert = usePanneauIntelligencesOuvert();
   /**
    * Dans l'espace AL-HUDHUD·M (PDG), la bannière « Téléchargez » (fixe, au-dessus de tout) recouvrait
    * les boutons du bas — micros, stop, envoi — et interceptait les clics : « je clique sur stop, il ne
    * s'arrête pas ». Elle y est masquée ; partout ailleurs elle est inchangée.
    */
-  const espaceIA = pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
+  const cleanPath = pathname.replace(/\/+$/, "");
+  // The independent catalogue, wallet and explicit IA sign-in continuations
+  // must never advertise the marketplace app. The automotive catalogue and
+  // ordinary marketplace login are intentionally unchanged.
+  const standaloneIAService = cleanPath === IA_GENERAL_CATALOG || cleanPath === "/utilisateurs/portefeuille-ia";
+  const standaloneIAAuth = cleanPath === "/connexion" && isGeneralIaResume(new URLSearchParams(search).get("next"));
+  const espaceIA = pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences") || standaloneIAService || standaloneIAAuth;
   // Les fiches de vente ont des actions de transaction fixes au bas de l’écran.
   // La bannière ET sa bulle réduite ne doivent jamais couvrir ces actions,
   // même après le délai d’affichage ou un retour depuis une autre page.

@@ -202,6 +202,7 @@ jobs:
           node --import tsx --test shared/__tests__/native-digital-commerce.test.ts server/routers/__tests__/native-digital-commerce-guard.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node --import tsx scripts/test-native-digital-commerce-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-resume-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-install-scope-browser.mjs
           node --import tsx --test shared/__tests__/ia-catalog-scope.test.ts shared/__tests__/ia-subscription-period.test.ts shared/__tests__/ia-checkout-boundary.test.ts server/routers/__tests__/market-comparables.test.ts
           node --import tsx --test client/src/lib/iaMetiers.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-identity-mfa-register-browser.mjs
