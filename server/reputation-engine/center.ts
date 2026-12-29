@@ -271,6 +271,7 @@ export interface ReputationCenterView {
     tauxReponsePct: number;
   };
   tendances: ReputationTrend[];
+  alertesIADisponibles: boolean;
   alertesIA: {
     id: number;
     titre: string;
@@ -285,6 +286,7 @@ export interface ReputationCenterView {
 
 export async function reputationCenter(
   options: { limitProfessionnels?: number } = {},
+  canReadSmart = false,
 ): Promise<ReputationCenterView> {
   const [global, pays, services, professionnels] = await Promise.all([
     globalReputation(),
@@ -322,7 +324,7 @@ export async function reputationCenter(
     .from(reviewsV2)
     .where(sql`${reviewsV2.status} = 'publie'`);
 
-  const alertes = await db
+  const alertes = canReadSmart ? await db
     .select({
       id: smartAlerts.id,
       titre: smartAlerts.title,
@@ -339,7 +341,7 @@ export async function reputationCenter(
       ),
     )
     .orderBy(desc(smartAlerts.createdAt))
-    .limit(30);
+    .limit(30) : [];
 
   const [tendances, google] = await Promise.all([
     reputationTrends().catch(() => [] as ReputationTrend[]),
@@ -375,6 +377,7 @@ export async function reputationCenter(
       tauxReponsePct: global.tauxReponsePct,
     },
     tendances,
+    alertesIADisponibles: canReadSmart,
     alertesIA: alertes,
     google: google,
     avertissements: [

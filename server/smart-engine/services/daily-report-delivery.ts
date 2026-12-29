@@ -90,12 +90,12 @@ export async function archiveAndDeliverDailyReport(
     const r = await notifyDirection(
       "rapport_quotidien",
       { date, resume },
-      "/superadmin/smart-engine?onglet=rapport",
+      "/superadmin/smart-engine?tab=rapport",
     );
     recipients = r.recipients;
     if (recipients.length === 0) {
       status = "sans_destinataire";
-      error = "aucun compte de direction destinataire";
+      error = "aucun compte PDG destinataire";
     }
   } catch (e) {
     status = "echec";

@@ -20,7 +20,7 @@ import {
   smartOptimizations,
   smartTeachings,
 } from "../smart-engine/schema.js";
-import { adminProcedure, publicProcedure, router } from "../trpc.js";
+import { pdgProcedure, publicProcedure, router } from "../trpc.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 
 /** Ce que le système a appris et retenu, réparti par nature (Phase 54). */
@@ -151,9 +151,9 @@ export async function dashboard(): Promise<EngineDashboard> {
 // ── Router tRPC ─────────────────────────────────────────────────────────
 export const aiLearningOsRouter = router({
   meta: publicProcedure.query(() => AI_LEARNING_OS_META),
-  healthStatus: publicProcedure.query(() => healthStatus()),
-  controlCenterFeed: publicProcedure.query(() => controlCenterFeed()),
-  dashboard: adminProcedure.query(() => dashboard()),
-  summary: adminProcedure.query(() => summary()),
-  pendingImprovements: adminProcedure.query(() => pendingImprovements()),
+  healthStatus: pdgProcedure.query(() => healthStatus()),
+  controlCenterFeed: pdgProcedure.query(() => controlCenterFeed()),
+  dashboard: pdgProcedure.query(() => dashboard()),
+  summary: pdgProcedure.query(() => summary()),
+  pendingImprovements: pdgProcedure.query(() => pendingImprovements()),
 });

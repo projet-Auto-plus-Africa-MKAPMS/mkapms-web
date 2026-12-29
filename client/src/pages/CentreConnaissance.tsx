@@ -282,7 +282,7 @@ function CentreConnaissanceContent(){
         {message ? (
           <div className="rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/5 p-3 text-xs text-black/70">
             {message}
-            {actionId!==null&&<Link className="ml-1 font-bold underline" to={`/admin/actions?task=${actionId}`}>Ouvrir l’action #{actionId}</Link>}
+            {isPdg&&actionId!==null&&<Link className="ml-1 font-bold underline" to={`/admin/actions?task=${actionId}`}>Ouvrir l’action #{actionId}</Link>}
           </div>
         ) : null}
 
@@ -551,7 +551,7 @@ function CentreConnaissanceContent(){
                       <p className="mt-2 text-[11px] text-black/40">
                         {d.decision==="oui"&&!d.actionTaskId?"Approbation enregistrée — aucune action liée, à examiner":DECISIONS[d.decision] ?? d.decision}
                         {d.decidedAt ? ` le ${dateCourte(d.decidedAt)}` : ""}
-                        {d.actionTaskId ? <> · <Link className="font-bold underline text-sky-800" to={`/admin/actions?task=${d.actionTaskId}`}>Suivre action #{d.actionTaskId}</Link></> : ""}
+                        {isPdg && d.actionTaskId ? <> · <Link className="font-bold underline text-sky-800" to={`/admin/actions?task=${d.actionTaskId}`}>Suivre action #{d.actionTaskId}</Link></> : ""}
                       </p>
 
                       {isPdg && ["attente","analyser","plus_tard"].includes(d.decision) ? (

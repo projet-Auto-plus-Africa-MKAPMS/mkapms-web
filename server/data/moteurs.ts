@@ -2290,7 +2290,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "tables": [],
     "acces": [
-      "admin",
+      "pdg",
       "public"
     ],
     "textes": 0,
@@ -3886,8 +3886,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 37,
-        "mots": 207
+        "textes": 39,
+        "mots": 218
       },
       {
         "fichier": "client/src/pages/Confiance.tsx",
@@ -4083,8 +4083,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 98,
-    "mots": 632,
+    "textes": 100,
+    "mots": 643,
     "battement": "sonde",
     "manques": [
       {
@@ -6720,7 +6720,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 91,
-        "mots": 647
+        "mots": 645
       },
       {
         "fichier": "client/src/pages/GlobalCountryEngine.tsx",
@@ -7192,7 +7192,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 629,
-    "mots": 3243,
+    "mots": 3241,
     "battement": "contrat",
     "manques": [
       {
@@ -15074,7 +15074,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [
       "admin",
-      "direction",
       "pdg",
       "public"
     ],
@@ -22912,8 +22911,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "core": [
         "smart-engine/router.ts importe trpc.ts",
-        "smart-engine/router.ts importe db.ts",
-        "smart-engine/services/action-tasks.ts importe db.ts"
+        "smart-engine/router.ts importe schema.ts",
+        "smart-engine/router.ts importe db.ts"
       ],
       "country": [
         "smart-engine/services/action-tasks.ts importe country-os/index.ts"
@@ -23325,9 +23324,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart_user_memory"
     ],
     "acces": [
-      "admin",
       "connecte",
-      "direction",
       "pdg",
       "public"
     ],
@@ -23436,7 +23433,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart_cycle_runs"
     ],
     "acces": [
-      "admin"
+      "pdg"
     ],
     "textes": 46,
     "mots": 192,

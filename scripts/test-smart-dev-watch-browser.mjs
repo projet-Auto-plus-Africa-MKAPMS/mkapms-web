@@ -75,9 +75,9 @@ for(const width of (process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[320,390
    await page.getByRole("button",{name:"Mettre la sélection sous surveillance (500)",exact:true}).click();await page.getByText("500 mis sous surveillance sur 500 demandé(s).",{exact:true}).waitFor();
    await page.getByRole("button",{name:"Sélectionner tous les nouveaux (1)",exact:true}).click();await page.getByRole("button",{name:"Mettre la sélection sous surveillance (1)",exact:true}).click();await page.getByText("1 mis sous surveillance sur 1 demandé(s).",{exact:true}).waitFor();
    assert(rows.every(r=>r.status==="surveille"));await noOverflow();
-   role="admin";await page.reload();await page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).waitFor();await page.getByRole("navigation",{name:"Modules du Système Intelligent"}).getByRole("button",{name:"Développements",exact:true}).click();
-   await page.getByText("Les décisions de surveillance restent réservées au PDG.",{exact:true}).waitFor();assert.equal(await page.getByRole("region",{name:"Sélection groupée de développements"}).count(),0);
-   assert(await page.getByRole("button",{name:"Analyser les développements",exact:true}).isDisabled());assert(await page.getByRole("button",{name:"Ignorer",exact:true}).first().isDisabled());console.log("PASS 501 items via two explicit bounded lots; admin can read but cannot select or review");
+   role="admin";await page.reload();await page.getByRole("heading",{name:"Espace professionnel",exact:true}).waitFor();
+   assert.equal(await page.getByRole("region",{name:"Sélection groupée de développements"}).count(),0);
+   assert.equal(await page.getByRole("button",{name:"Analyser les développements",exact:true}).count(),0);console.log("PASS 501 items via two explicit bounded lots; admin denied entire Smart control room");
  }
  await ctx.close();console.log(`PASS ${width}px, filtered/all/partial pagination, explicit decision, atomic failure preview, concurrent ineligible, no permission change`);
 }

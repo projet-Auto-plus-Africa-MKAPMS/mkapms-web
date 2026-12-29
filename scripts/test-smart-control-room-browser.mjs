@@ -221,21 +221,13 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   assert(!calls.some(([p,,method])=>method==="POST"&&(p.startsWith("smartEngine.")||p.startsWith("smartAudit."))),"read-only fixture");
   await ctx.close();
   if(name==="chromium-mobile"){
-   const admin=await setup("admin");await admin.page.goto(base+"/superadmin/smart-engine?tab=apprentissage");await admin.page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).waitFor();
-   await admin.page.getByRole("region",{name:"Vue d'ensemble",exact:true}).waitFor();
-   const n=admin.page.getByRole("navigation",{name:"Modules du Système Intelligent"});
-   assert.equal(await n.getByRole("button").count(),21);
-   assert.equal(await n.getByRole("button",{name:"Apprentissage privé"}).count(),0);
-   assert.equal(await n.getByRole("button",{name:/IA — Visibilité/}).count(),0);
-   assert.equal(await admin.page.locator(".smart-control-header-links").getByRole("link",{name:/AL-HUDHUD/}).count(),0);
-   await n.getByRole("button",{name:"Alertes",exact:true}).click();
-   assert(await admin.page.getByRole("button",{name:"Analyser maintenant"}).isDisabled());
-   await n.getByRole("button",{name:"Moteurs connectés",exact:true}).click();
-   await admin.page.getByRole("button",{name:"Non actifs 8",exact:true}).waitFor();
-   await admin.page.getByRole("button",{name:"Non actifs 8",exact:true}).click();
-   assert.equal(await admin.page.getByText("Fiche de capacités · lecture seule",{exact:true}).count(),0);
-   assert(!admin.calls.some(([p])=>p==="engineRegistry.businessCapabilities"));
-   await admin.ctx.close();
+   for(const role of ["admin","employee","user","pro","supplier","carrier"]){
+    const denied=await setup(role);await denied.page.goto(base+"/superadmin/smart-engine?tab=apprentissage");
+    await denied.page.getByRole("heading",{name:"Espace professionnel",exact:true}).waitFor();
+    assert.equal(await denied.page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).count(),0);
+    assert(!denied.calls.some(([p])=>p.startsWith("smartEngine.")||p.startsWith("smartAudit.")));
+    await denied.ctx.close();
+   }
    const guest=await setup(null);await guest.page.goto(base+"/superadmin/smart-engine");await guest.page.getByRole("heading",{name:"Espace professionnel"}).waitFor();
    assert(!guest.calls.some(([p])=>p.startsWith("smartAudit.")||p==="smartEngine.dashboard"));
    await guest.page.goto(base+"/admin/moteurs?moteur=investment"); await guest.page.waitForURL(url=>url.pathname==="/");

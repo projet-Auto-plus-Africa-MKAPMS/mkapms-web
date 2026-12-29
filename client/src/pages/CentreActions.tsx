@@ -97,7 +97,7 @@ export default function CentreActions(){
   const [params]=useSearchParams(),raw=params.get("task");
   const taskId=raw&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)>0?Number(raw):null;
   if(isSessionLoading||token!==getToken())return <p role="status" className="p-4 text-sm">Vérification de la session…</p>;
-  if(!user||!token||!["admin","super_admin"].includes(user.role))return <Navigate to="/" replace/>;
+  if(!user||!token||user.role!=="super_admin")return <Navigate to="/" replace/>;
   const tab=ONGLETS.find(o=>o.key===params.get("tab"))?.key??"a_valider";
   return <CentreActionsContent key={`${user.id}:${token}:${taskId??"list"}:${tab}`} directTaskId={taskId} initialTab={tab}/>;
 }

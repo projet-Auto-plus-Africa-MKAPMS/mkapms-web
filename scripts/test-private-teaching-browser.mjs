@@ -62,7 +62,7 @@ for (const [name,engine,width] of [["chromium",chromium,320],["chromium",chromiu
   assert.equal(await draft.inputValue(),"");
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"No horizontal overflow");
   const calls=readCalls.length;role="admin";await page.reload();
-  await page.getByRole("heading",{name:"Système Intelligent MKA.P-MS",exact:true}).waitFor();
+  await page.getByRole("heading",{name:"Espace professionnel",exact:true}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Apprentissage privé",exact:true}).count(),0);
   assert.equal(await page.getByText("Fixture privée 33",{exact:true}).count(),0);
   assert.equal(readCalls.length,calls);

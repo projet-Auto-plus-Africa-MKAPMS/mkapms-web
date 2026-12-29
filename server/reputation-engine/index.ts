@@ -139,7 +139,7 @@ export const reputationEngineRouter = router({
   // ── Point 55 — Centre Réputation PDG / Direction ─────────────────────
   centre: directionProcedure
     .input(z.object({ limitProfessionnels: z.number().int().min(1).max(200).optional() }).optional())
-    .query(async ({ input }) => reputationCenter(input ?? {})),
+    .query(async ({ ctx, input }) => reputationCenter(input ?? {}, ctx.user.role === "super_admin")),
 
   // ── Point 56 — la réputation comme signal d'audience (recommandations) ───
   conseilsAudience: directionProcedure

@@ -19,13 +19,15 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { canMeasureSearch, canonicalSearchCategory } from "./services/search-taxonomy.js";
 import { audienceChoice, publicAudiencePath } from "@shared/analytics-consent.js";
-import { router, publicProcedure, protectedProcedure, adminProcedure, pdgProcedure, directionProcedure } from "../trpc.js";
+import { router, publicProcedure, protectedProcedure, pdgProcedure } from "../trpc.js";
+import { getPlan } from "@shared/plans.js";
+import { annonces } from "../schema.js";
 
 // Services
 import { logSearch, getSearchesWithoutResults, getTopSearches, getSearchStats } from "./services/search-analytics.js";
 import { saveMemory, getUserMemory, recordView, recordSearch } from "./services/user-memory.js";
 import { generateRecommendations, getUserRecommendations, markRecommendationSeen, markRecommendationClicked } from "./services/recommendations.js";
-import { learnFromInput, getPendingValidations, validateLearned, getConfirmedValues, getReusableValues } from "./services/learning.js";
+import { learnFromInput, getPendingValidations, validateLearned, getConfirmedValues } from "./services/learning.js";
 import { checkDuplicates, getUnresolvedDuplicates, resolveDuplicate } from "./services/duplicate-detection.js";
 import { findDuplicatePhotos, indexAllPhotos } from "./services/photo-analysis.js";
 import { checkFraud, getUnresolvedSuspects, resolveSuspect } from "./services/fraud-detection.js";
@@ -90,22 +92,24 @@ export const smartEngineRouter = router({
       clickedAnnonceId: z.number().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      return (await logSearch(input, ctx.req)) ?? { skipped: true };
+      const saved=await logSearch(input, ctx.req);
+      // A receipt, never the internal row, timestamps, categories or identifiers.
+      return saved?{accepted:true,qualifiedSearch:false}:{skipped:true};
     }),
 
-  searchStats: directionProcedure
+  searchStats: pdgProcedure
     .input(z.object({ days: z.number().default(30) }).optional())
     .query(async ({ input }) => {
       return getSearchStats(input?.days ?? 30);
     }),
 
-  topSearches: directionProcedure
+  topSearches: pdgProcedure
     .input(z.object({ days: z.number().default(30), limit: z.number().default(20) }).optional())
     .query(async ({ input }) => {
       return getTopSearches(input?.days ?? 30, input?.limit ?? 20);
     }),
 
-  failedSearches: directionProcedure
+  failedSearches: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getSearchesWithoutResults(input?.limit ?? 50);
@@ -113,46 +117,52 @@ export const smartEngineRouter = router({
 
   // ── 2. Mémoire utilisateur ─────────────────────────────────────────
   recordView: protectedProcedure
-    .input(z.object({ annonceId: z.number() }))
+    .input(z.object({ annonceId: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      return recordView(ctx.user.uid, input.annonceId);
+      const [published]=await db.select({id:annonces.id}).from(annonces).where(and(eq(annonces.id,input.annonceId),eq(annonces.status,"publiee"))).limit(1);
+      if(!published)return {accepted:false};
+      await recordView(ctx.user.uid,input.annonceId);return {accepted:true};
     }),
 
   myMemory: protectedProcedure
     .input(z.object({
       type: z.enum(["search", "filter", "view", "alert", "need"]).optional(),
-      limit: z.number().default(50),
+      limit: z.number().int().min(1).max(100).default(50),
     }).optional())
     .query(async ({ ctx, input }) => {
-      return getUserMemory(ctx.user.uid, input?.type, input?.limit ?? 50);
+      // This remains the person's own consultation history, not access to
+      // the control engine's other learned or inferred memory categories.
+      if(input?.type&&input.type!=="view")throw new TRPCError({code:"FORBIDDEN",message:"Seul votre historique de consultations est accessible ici."});
+      const rows=await getUserMemory(ctx.user.uid,"view",input?.limit??50);
+      return rows.flatMap(row=>{const data=row.data as {annonceId?:unknown;viewedAt?:unknown};return Number.isSafeInteger(data?.annonceId)&&Number(data.annonceId)>0?[{id:row.id,createdAt:row.createdAt,data:{annonceId:Number(data.annonceId),viewedAt:typeof data.viewedAt==="string"&&Number.isFinite(Date.parse(data.viewedAt))?data.viewedAt:undefined}}]:[];});
     }),
 
   // ── 3. Recommandations ─────────────────────────────────────────────
-  generateRecommendations: protectedProcedure
+  generateRecommendations: pdgProcedure
     .mutation(async ({ ctx }) => {
       return generateRecommendations(ctx.user.uid);
     }),
 
-  myRecommendations: protectedProcedure
+  myRecommendations: pdgProcedure
     .input(z.object({ limit: z.number().default(20) }).optional())
     .query(async ({ ctx, input }) => {
       return getUserRecommendations(ctx.user.uid, input?.limit ?? 20);
     }),
 
-  markRecoSeen: protectedProcedure
+  markRecoSeen: pdgProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       return markRecommendationSeen(input.id);
     }),
 
-  markRecoClicked: protectedProcedure
+  markRecoClicked: pdgProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ input }) => {
       return markRecommendationClicked(input.id);
     }),
 
   // ── 4. Apprentissage dépôt ─────────────────────────────────────────
-  learn: protectedProcedure
+  learn: pdgProcedure
     .input(z.object({
       field: z.string(),
       marque: z.string().optional(),
@@ -163,7 +173,7 @@ export const smartEngineRouter = router({
       return learnFromInput({ ...input, submittedBy: ctx.user.uid });
     }),
 
-  pendingValidations: directionProcedure
+  pendingValidations: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getPendingValidations(input?.limit ?? 50);
@@ -175,32 +185,33 @@ export const smartEngineRouter = router({
       return validateLearned(input.id, input.approved);
     }),
 
-  confirmedValues: publicProcedure
+  confirmedValues: pdgProcedure
     .input(z.object({ field: z.string(), marque: z.string().optional(), modele: z.string().optional() }))
     .query(async ({ input }) => {
       return getConfirmedValues(input.field, input.marque, input.modele);
     }),
 
-  /** Valeurs apprises proposées dans les formulaires (dépôt et modification). */
+  /** Public form autocomplete: only version values already published in the
+   * real catalogue, never the control memory, submissions, validation state
+   * or confirmation counts. The existing public form and manual input stay. */
   reusableValues: publicProcedure
-    .input(z.object({ field: z.string(), marque: z.string().optional(), modele: z.string().optional() }))
+    .input(z.object({ field: z.string().max(48), marque: z.string().trim().max(128).optional(), modele: z.string().trim().max(128).optional() }))
     .query(async ({ input }) => {
+      if(input.field!=="version"||!input.marque||!input.modele)return [];
       try {
-        return await getReusableValues(input.field, input.marque, input.modele);
-      } catch {
-        // La mémoire ne doit jamais empêcher de déposer une annonce.
-        return [];
-      }
+        const rows=await db.selectDistinct({value:annonces.version}).from(annonces).where(and(eq(annonces.status,"publiee"),sql`lower(trim(${annonces.marque}))=lower(${input.marque})`,sql`lower(trim(${annonces.modele}))=lower(${input.modele})`,sql`${annonces.version} is not null`)).orderBy(annonces.version).limit(100);
+        return rows.flatMap(row=>row.value?.trim()?[{value:row.value.trim()}]:[]);
+      } catch {return [];}
     }),
 
   // ── 5. Détection doublons ──────────────────────────────────────────
-  checkDuplicates: adminProcedure
+  checkDuplicates: pdgProcedure
     .input(z.object({ annonceId: z.number() }))
     .mutation(async ({ input }) => {
       return checkDuplicates(input.annonceId);
     }),
 
-  unresolvedDuplicates: directionProcedure
+  unresolvedDuplicates: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getUnresolvedDuplicates(input?.limit ?? 50);
@@ -213,20 +224,20 @@ export const smartEngineRouter = router({
     }),
 
   // ── 6. Reconnaissance photo ────────────────────────────────────────
-  checkPhotoDuplicates: adminProcedure
+  checkPhotoDuplicates: pdgProcedure
     .input(z.object({ annonceId: z.number(), photoData: z.string() }))
     .mutation(async ({ input }) => {
       return findDuplicatePhotos(input.annonceId, input.photoData);
     }),
 
-  indexPhotos: adminProcedure
+  indexPhotos: pdgProcedure
     .input(z.object({ annonceId: z.number(), photos: z.array(z.string()) }))
     .mutation(async ({ input }) => {
       return indexAllPhotos(input.annonceId, input.photos);
     }),
 
   // ── 7. Détection faux comptes ──────────────────────────────────────
-  checkFraud: adminProcedure
+  checkFraud: pdgProcedure
     .input(z.object({
       userId: z.number(),
       email: z.string().optional(),
@@ -237,7 +248,7 @@ export const smartEngineRouter = router({
       return checkFraud(input);
     }),
 
-  unresolvedSuspects: directionProcedure
+  unresolvedSuspects: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getUnresolvedSuspects(input?.limit ?? 50);
@@ -250,7 +261,7 @@ export const smartEngineRouter = router({
     }),
 
   // ── 8. Centre de contrôle — Alertes ────────────────────────────────
-  alerts: directionProcedure
+  alerts: pdgProcedure
     .input(z.object({
       category: z.string().optional(),
       severity: z.enum(["info", "warning", "important", "critical"]).optional(),
@@ -272,7 +283,7 @@ export const smartEngineRouter = router({
       return resolveAlertWithLearning({ id: input.id, status: input.status, resolvedBy: ctx.user.uid });
     }),
 
-  alertStats: directionProcedure.query(async () => {
+  alertStats: pdgProcedure.query(async () => {
     const [stats] = await db.select({
       total: sql<number>`count(*)::int`,
       open: sql<number>`count(*) filter (where ${smartAlerts.status} = 'open')::int`,
@@ -283,13 +294,13 @@ export const smartEngineRouter = router({
   }),
 
   // ── 9. Journal d'activité ──────────────────────────────────────────
-  activityLog: directionProcedure
+  activityLog: pdgProcedure
     .input(z.object({ limit: z.number().default(100), offset: z.number().default(0), needsValidationOnly: z.boolean().default(false) }).optional())
     .query(async ({ input }) => {
       return getActivityLog(input?.limit ?? 100, input?.offset ?? 0, input?.needsValidationOnly ?? false);
     }),
 
-  activityStats: directionProcedure
+  activityStats: pdgProcedure
     .input(z.object({ days: z.number().default(30) }).optional())
     .query(async ({ input }) => {
       return getActivityStats(input?.days ?? 30);
@@ -315,7 +326,7 @@ export const smartEngineRouter = router({
       return analyzeReviews();
     }),
 
-  reviewAlerts: directionProcedure
+  reviewAlerts: pdgProcedure
     .input(z.object({ limit: z.number().default(20) }).optional())
     .query(async ({ input }) => {
       return getReviewAlerts(input?.limit ?? 20);
@@ -327,7 +338,7 @@ export const smartEngineRouter = router({
       return validateAnnonceUnivers();
     }),
 
-  misplacedAnnonces: directionProcedure
+  misplacedAnnonces: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getMisplacedAnnonces(input?.limit ?? 50);
@@ -339,14 +350,14 @@ export const smartEngineRouter = router({
       return validateBadges();
     }),
 
-  badgeAlerts: directionProcedure
+  badgeAlerts: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getBadgeAlerts(input?.limit ?? 50);
     }),
 
   // ── 13. Surveillance santé ─────────────────────────────────────────
-  reportHealth: adminProcedure
+  reportHealth: pdgProcedure
     .input(z.object({
       page: z.string(),
       element: z.string(),
@@ -359,11 +370,11 @@ export const smartEngineRouter = router({
       return reportHealthCheck(input);
     }),
 
-  healthStatus: directionProcedure.query(async () => {
+  healthStatus: pdgProcedure.query(async () => {
     return getHealthStatus();
   }),
 
-  brokenElements: directionProcedure
+  brokenElements: pdgProcedure
     .input(z.object({ limit: z.number().default(50) }).optional())
     .query(async ({ input }) => {
       return getBrokenElements(input?.limit ?? 50);
@@ -391,7 +402,8 @@ export const smartEngineRouter = router({
       const path = publicAudiencePath(input.page);
       if (audienceChoice(ctx.req?.headers?.cookie) !== true || !path) return { success: false, skipped: true };
       // Jamais l’URL complète du référent ou un identifiant privé.
-      return trackPageVisit({ page: path, duration: input.duration, device: input.device, country: input.country, source: input.source, userId: ctx.user?.uid });
+      await trackPageVisit({ page: path, duration: typeof input.duration==="number"&&Number.isFinite(input.duration)&&input.duration>=0&&input.duration<=86400?Math.round(input.duration):undefined,device:input.device==="mobile"||input.device==="desktop"?input.device:undefined,country:input.country&&/^[A-Z]{2}$/.test(input.country)?input.country:undefined,source:input.source,userId:ctx.user?.uid });
+      return {success:true};
     }),
 
   trackAction: publicProcedure
@@ -402,60 +414,65 @@ export const smartEngineRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       if (audienceChoice(ctx.req?.headers?.cookie) !== true) return { success: false, skipped: true };
-      return trackUserAction({ ...input, userId: ctx.user?.uid });
+      // The only current public action call is selecting a real plan. Drop
+      // arbitrary action names, metadata and client-asserted identities.
+      const plan=input.action==="select_plan"&&input.target?getPlan(input.target):undefined;
+      if(!plan)return {success:false,skipped:true};
+      await trackUserAction({action:"select_plan",target:plan.code,metadata:{category:plan.category,role:ctx.user?.role??"visiteur"},userId:ctx.user?.uid});
+      return {success:true};
     }),
 
-  pageStats: directionProcedure
+  pageStats: pdgProcedure
     .input(z.object({ days: z.number().default(30) }).optional())
     .query(async ({ input }) => {
       return getPageStats(input?.days ?? 30);
     }),
 
-  activeUsers: directionProcedure.query(async () => {
+  activeUsers: pdgProcedure.query(async () => {
     return getActiveUsers(15);
   }),
 
-  userBehavior: directionProcedure
+  userBehavior: pdgProcedure
     .input(z.object({ userId: z.number() }))
     .query(async ({ input }) => {
       return getUserBehaviorProfile(input.userId);
     }),
 
-  platformPulse: directionProcedure
+  platformPulse: pdgProcedure
     .input(z.object({ days: z.number().default(7) }).optional())
     .query(async ({ input }) => {
       return getPlatformPulse(input?.days ?? 7);
     }),
 
-  dailyVisits: directionProcedure
+  dailyVisits: pdgProcedure
     .input(z.object({ days: z.number().min(1).max(365).default(30) }).optional())
     .query(async ({ input }) => {
       return getDailyVisits(input?.days ?? 30);
     }),
 
-  sourceBreakdown: directionProcedure
+  sourceBreakdown: pdgProcedure
     .input(z.object({ days: z.number().min(1).max(365).default(30) }).optional())
     .query(async ({ input }) => {
       return getSourceBreakdown(input?.days ?? 30);
     }),
 
   // ── Rapport quotidien consolidé (anomalies + propositions) ─────────
-  dailyReport: directionProcedure.query(async () => {
+  dailyReport: pdgProcedure.query(async () => {
     return buildDailyReport();
   }),
 
   // Point 39 : archivage + remise du rapport à la direction avant 23 h.
-  dailyReportDelivery: directionProcedure.query(async () => {
+  dailyReportDelivery: pdgProcedure.query(async () => {
     return todayDeliveryState();
   }),
 
-  dailyReportArchives: directionProcedure
+  dailyReportArchives: pdgProcedure
     .input(z.object({ limit: z.number().min(1).max(365).default(30) }).optional())
     .query(async ({ input }) => {
       return listArchivedReports(input?.limit ?? 30);
     }),
 
-  dailyReportArchive: directionProcedure
+  dailyReportArchive: pdgProcedure
     .input(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
     .query(async ({ input }) => {
       return getArchivedReport(input.date);
@@ -463,12 +480,12 @@ export const smartEngineRouter = router({
 
   // Remise immédiate déclenchée par la direction (le cycle automatique reste
   // en place) : rejouable, ne crée pas de doublon de la journée.
-  sendDailyReport: directionProcedure.mutation(async () => {
+  sendDailyReport: pdgProcedure.mutation(async () => {
     return archiveAndDeliverDailyReport({ force: true });
   }),
 
   // ── Dashboard global (Centre de contrôle) ──────────────────────────
-  dashboard: directionProcedure.query(async () => {
+  dashboard: pdgProcedure.query(async () => {
     const [alertStats] = await db.select({
       totalAlerts: sql<number>`count(*)::int`,
       openAlerts: sql<number>`count(*) filter (where ${smartAlerts.status} = 'open')::int`,
@@ -520,13 +537,13 @@ export const smartEngineRouter = router({
     .query(({ input }) => listTeachingLessons(input?.limit ?? 25, input?.beforeId, input?.query)),
 
   // ── 16. Connaissances externes (veille / benchmark) ────────────────
-  knowledgeList: directionProcedure
+  knowledgeList: pdgProcedure
     .input(z.object({ category: z.string().optional(), limit: z.number().default(200) }).optional())
     .query(async ({ input }) => {
       return listKnowledge(input?.category, input?.limit ?? 200);
     }),
 
-  knowledgeStats: directionProcedure.query(async () => {
+  knowledgeStats: pdgProcedure.query(async () => {
     return getKnowledgeStats();
   }),
 
@@ -553,7 +570,7 @@ export const smartEngineRouter = router({
   }),
 
   // ── Moteurs connectés (hub d'observation) ─────────────────────
-  enginesOverview: directionProcedure.query(async () => {
+  enginesOverview: pdgProcedure.query(async () => {
     return getEnginesOverview();
   }),
 
@@ -576,10 +593,11 @@ export const smartEngineRouter = router({
           (input.source !== undefined && input.source !== "recherche")) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Seule une catégorie du catalogue est acceptée pour cette observation publique." });
       }
-      return observe({ domain: "vehicule", type: "categorie", value, source: "recherche_taxonomie_public_v2" });
+      await observe({ domain: "vehicule", type: "categorie", value, source: "recherche_taxonomie_public_v2" });
+      return {accepted:true};
     }),
 
-  kbList: directionProcedure
+  kbList: pdgProcedure
     .input(z.object({
       domain: z.string().optional(),
       status: z.enum(["proposed", "confirmed", "rejected"]).optional(),
@@ -589,7 +607,7 @@ export const smartEngineRouter = router({
       return listKB(input?.domain, input?.status, input?.limit ?? 200);
     }),
 
-  kbStats: directionProcedure.query(async () => {
+  kbStats: pdgProcedure.query(async () => {
     return kbStats();
   }),
 
@@ -606,7 +624,7 @@ export const smartEngineRouter = router({
     return generateOptimizations();
   }),
 
-  optimizationsList: directionProcedure
+  optimizationsList: pdgProcedure
     .input(z.object({
       category: z.string().optional(),
       status: z.enum(["proposed", "applied", "rejected"]).optional(),
@@ -616,7 +634,7 @@ export const smartEngineRouter = router({
       return listOptimizations(input?.category, input?.status, input?.limit ?? 100);
     }),
 
-  optimizationStats: directionProcedure.query(async () => {
+  optimizationStats: pdgProcedure.query(async () => {
     return optimizationStats();
   }),
 
@@ -627,7 +645,7 @@ export const smartEngineRouter = router({
     }),
 
   // ── 19. Tableau de santé plateforme temps réel (Partie 9) ─────────
-  platformHealth: directionProcedure.query(async () => {
+  platformHealth: pdgProcedure.query(async () => {
     return getPlatformHealth();
   }),
 
@@ -636,7 +654,7 @@ export const smartEngineRouter = router({
     return runAlertScan();
   }),
 
-  alertLevelStats: directionProcedure.query(async () => {
+  alertLevelStats: pdgProcedure.query(async () => {
     return alertLevelStats();
   }),
 
@@ -647,11 +665,11 @@ export const smartEngineRouter = router({
     return scanDevelopments();
   }),
 
-  devLearningStats: directionProcedure.query(async () => {
+  devLearningStats: pdgProcedure.query(async () => {
     return getDevLearningStats();
   }),
 
-  devLearningList: directionProcedure
+  devLearningList: pdgProcedure
     .input(
       z
         .object({
@@ -705,7 +723,7 @@ export const smartEngineRouter = router({
 
   // ── Renfort P7 — Rétention des logs Smart Engine (PDG uniquement) ────
   // Le PDG seul décide quand purger ; aucune purge automatique.
-  retentionCounters: directionProcedure.query(async () => {
+  retentionCounters: pdgProcedure.query(async () => {
     return retentionCounters();
   }),
 
@@ -731,11 +749,11 @@ export const smartEngineRouter = router({
     return runQualityAudit(ctx.user.uid);
   }),
 
-  qualityOverview: directionProcedure.query(async () => {
+  qualityOverview: pdgProcedure.query(async () => {
     return getQualityOverview();
   }),
 
-  qualityList: directionProcedure
+  qualityList: pdgProcedure
     .input(
       z
         .object({
@@ -760,14 +778,14 @@ export const smartEngineRouter = router({
     }),
 
   // ── 16. Évolution autonome (préproduction) ─────────────────────────
-  // Visible PDG + Directeur (lecture). Le système PROPOSE, l'humain valide.
-  evolutionProposals: directionProcedure
+  // Visible exclusivement PDG. Le système PROPOSE, l'humain valide.
+  evolutionProposals: pdgProcedure
     .input(z.object({ limit: z.number().min(1).max(200).default(100) }).optional())
     .query(async ({ input }) => {
       return listStaging(input?.limit ?? 100);
     }),
 
-  evolutionStats: directionProcedure.query(async () => {
+  evolutionStats: pdgProcedure.query(async () => {
     return getStagingStats();
   }),
 
@@ -792,7 +810,7 @@ export const smartEngineRouter = router({
   // ── Points 69-70 — Centre d'Actions PDG ──────────────────────────────
   // Une validation produit une tâche traçable, un résultat vérifié, ou un
   // échec conservé avec sa raison. Rien ne disparaît après validation.
-  actionTasks: directionProcedure
+  actionTasks: pdgProcedure
     .input(
       z
         .object({
@@ -805,19 +823,19 @@ export const smartEngineRouter = router({
       return listActionTasks({ bucket: input?.bucket ?? "tous", limit: input?.limit ?? 100 });
     }),
 
-  actionTaskStats: directionProcedure.query(async () => {
+  actionTaskStats: pdgProcedure.query(async () => {
     return actionTaskStats();
   }),
 
   /** Historique complet d'une action, étape par étape. */
-  actionTaskDetail: directionProcedure
+  actionTaskDetail: pdgProcedure
     .input(z.object({ id: z.number().int().positive() }))
     .query(async ({ input }) => {
       return actionTaskDetail(input.id);
     }),
 
   /** Types d'actions réellement exécutables aujourd'hui. */
-  actionExecutors: directionProcedure.query(async () => {
+  actionExecutors: pdgProcedure.query(async () => {
     return Object.keys(ACTION_EXECUTORS);
   }),
 
