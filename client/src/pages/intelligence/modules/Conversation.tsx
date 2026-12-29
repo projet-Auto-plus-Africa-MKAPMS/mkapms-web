@@ -79,7 +79,7 @@ import {getToken,useAuth} from "../../../lib/auth";
 import {useScopedRead} from "../../../lib/useScopedRead";
 import { isDedicatedVariant } from "../../../lib/appVariant";
 import { EtatServiceIntelligence } from "../../../components/EtatServiceIntelligence";
-import AIResponseReport, { type AIResponseReference } from "../../../components/AIResponseReport";
+import type { AIResponseReference } from "../../../components/AIResponseReport";
 import { type Intensite, NIVEAUX_INTENSITE, intensiteValide, CLE_INTENSITE_STOCKAGE } from "../../../lib/intensite";
 import { CLE_MODELE_STOCKAGE, MODELE_AUTO, modeleValide, libelleModele, modeleReponseDiffere } from "../../../lib/modeleIa";
 import { REALTIME_VOICES, REALTIME_VOICE_GROUPS, VOICE_LANGUAGES, addDictationHistory, noiseReductionFor, recognitionLanguage, useVoicePreferences, type RealtimeVoiceName, type VoiceLanguage, type VoicePreferences } from "../../../lib/voicePreferences";
@@ -90,6 +90,7 @@ import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import StandaloneGreeting from "../../../components/StandaloneGreeting";
 import StandaloneSuggestion,{recentConversationId,suggestionDraft,suggestionKinds} from "../../../components/StandaloneSuggestion";
+import {useStandaloneComposerKeyboard} from "../../../lib/useStandaloneComposerKeyboard";
 import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
 import { useMenuDansEcran } from "../../../lib/menuDansEcran";
@@ -271,6 +272,10 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const suitLeFil = useRef(true);
   const [retourAuBas, setRetourAuBas] = useState(false);
   const zoneSaisie = useRef<HTMLTextAreaElement>(null);
+  const voicePress=useRef(false),voiceRelease=useRef<number|undefined>(undefined);
+  useStandaloneComposerKeyboard(standaloneChat&&active,composerFocus,zoneSaisie,()=>{if(!voicePress.current)setComposerFocus(false);});
+  useEffect(()=>()=>{if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);},[]);
+  const releaseVoicePress=()=>{if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);voiceRelease.current=window.setTimeout(()=>{voicePress.current=false;if(document.activeElement!==zoneSaisie.current)setComposerFocus(false);},320);};
   function garderFocusPieceJointe(event: ReactPointerEvent<HTMLButtonElement>) {
     // On the native personal composer, focusing the button can blur the
     // textarea and move the short-viewport layout between press and release.
@@ -1532,7 +1537,6 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   onRetry={!busy&&mode==="chat"&&!b.outils.length&&!b.imageSrc&&index>0&&fil[index-1].role==="moi"?()=>{if(questionRef.current.trim()||pieces.length){setNotice("Votre brouillon est conservé. Terminez-le avant de reprendre une demande.");return;}reprendre(fil[index-1].texte);setNotice("Question reprise à relire. Aucun nouvel envoi automatique.");}:undefined}
                   onReflection={!busy&&mode==="chat"?()=>setIntensiteMenuOuvert(true):undefined}
                   />}
-                {dicteeServeur&&b.role==="moteur"&&b.ok&&b.reportReference&&<AIResponseReport key={`${b.reportReference.sessionId}:${b.reportReference.responseId??b.reportReference.reportRef}`} reference={b.reportReference}/>}
               </div>
             ))
           )}
@@ -1564,7 +1568,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
           </p> : null}
-          <div ref={carteSaisie} data-expanded={(compactComposer||dicteeServeur)&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours||((standaloneChat||dicteeServeur)&&(pieces.length>0||busy||menuPiecesOuvert||intensiteMenuOuvert||voiceMenuOpen||modeleMenuOuvert)))?"true":undefined} onBlur={e=>{if((standaloneChat||dicteeServeur)&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${compactComposer?" alhud-compact-pill":""}${standaloneChat?" alhud-compact-entry":""}${dicteeServeur?" alhud-pdg-compact":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
+          <div ref={carteSaisie} data-editing={standaloneChat&&composerFocus?"true":undefined} data-expanded={(compactComposer||dicteeServeur)&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours||((standaloneChat||dicteeServeur)&&(pieces.length>0||busy||menuPiecesOuvert||intensiteMenuOuvert||voiceMenuOpen||modeleMenuOuvert)))?"true":undefined} onBlur={e=>{if((standaloneChat||dicteeServeur)&&(!standaloneChat||!voicePress.current)&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} onKeyDown={e=>{if(standaloneChat&&composerFocus&&e.key==="Escape"&&!menuPiecesOuvert&&!intensiteMenuOuvert&&!voiceMenuOpen&&!modeleMenuOuvert){e.preventDefault();zoneSaisie.current?.blur();setComposerFocus(false);requestAnimationFrame(()=>carteSaisie.current?.querySelector<HTMLButtonElement>('button[aria-label="Ajouter une pièce jointe"]')?.focus({preventScroll:true}));}}} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${compactComposer?" alhud-compact-pill":""}${standaloneChat?" alhud-compact-entry":""}${dicteeServeur?" alhud-pdg-compact":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
             {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
               {pieces.map((piece) => <span key={piece.cle}>
                 {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
@@ -1573,7 +1577,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               </span>)}
             </div> : null}
             {!ecoute && !transcriptionEnCours && <div className={compactComposer?"alhud-compact-plus":""}>
-              <button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => {if(!dicteeServeur){setVoiceMenuOpen(false);setIntensiteMenuOuvert(false);}setMenuPiecesOuvert((v) => !v);}} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{!dicteeServeur?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>
+              {(!standaloneChat||!composerFocus)&&<button type="button" className="alhud-composer-action" onPointerDown={garderFocusPieceJointe} onClick={() => {if(!dicteeServeur){setVoiceMenuOpen(false);setIntensiteMenuOuvert(false);}setMenuPiecesOuvert((v) => !v);}} aria-haspopup="menu" aria-expanded={menuPiecesOuvert} aria-label="Ajouter une pièce jointe">{!dicteeServeur?<Plus className="h-5 w-5"/>:<Paperclip className="h-5 w-5" />}</button>}
               <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={photosInput} hidden type="file" accept="image/*" multiple onChange={(e) => { void ajouterImages(e.target.files); e.currentTarget.value = ""; }} />
               <input ref={fichiersInput} hidden type="file" multiple onChange={(e) => { void ajouterFichiers(e.target.files); e.currentTarget.value = ""; }} />
@@ -1611,8 +1615,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             <textarea
               ref={zoneSaisie}
               value={question}
-              onFocus={()=>{if(compactComposer||dicteeServeur)setComposerFocus(true)}}
-              onBlur={e=>{if((compactComposer||dicteeServeur)&&(!(standaloneChat||dicteeServeur)||!carteSaisie.current?.contains(e.relatedTarget as Node|null)))setComposerFocus(false)}}
+              onFocus={()=>{if(compactComposer||dicteeServeur)setComposerFocus(true);if(standaloneChat)setMenuPiecesOuvert(false);}}
+              onBlur={e=>{if((compactComposer||dicteeServeur)&&(!(standaloneChat||dicteeServeur)||((!standaloneChat||!voicePress.current)&&!carteSaisie.current?.contains(e.relatedTarget as Node|null))))setComposerFocus(false)}}
               disabled={busy}
               aria-label="Votre message"
               onChange={(e) => { questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value); }}
@@ -1785,7 +1789,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                 >
                   <Mic className="h-5 w-5" />
                 </button>
-                {!dicteeServeur&&<button type="button" className="alhud-composer-action alhud-compact-voice" onPointerDown={garderFocusPieceJointe} onClick={()=>{setMenuPiecesOuvert(false);setIntensiteMenuOuvert(false);if(mode==="chat"){setVoiceMenuOpen(false);setTurnVoiceOpen(true);}else setVoiceMenuOpen(v=>!v);}} disabled={mode==="chat"&&(busy||historyUnavailable||ecoute||transcriptionEnCours)} aria-label={mode==="chat"?"Conversation vocale":"Voix et réglages de dictée"} title={mode==="chat"?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={mode==="chat"?turnVoiceOpen:voiceMenuOpen}><AudioLines className="h-5 w-5"/></button>}
+                {!dicteeServeur&&<button type="button" className="alhud-composer-action alhud-compact-voice" onPointerDown={e=>{garderFocusPieceJointe(e);if(standaloneChat&&composerFocus&&e.isPrimary&&e.button===0){voicePress.current=true;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);}}} onPointerUp={()=>{if(standaloneChat&&voicePress.current)releaseVoicePress();}} onPointerCancel={()=>{if(standaloneChat&&voicePress.current)releaseVoicePress();}} onPointerLeave={()=>{if(standaloneChat&&voicePress.current)releaseVoicePress();}} onClick={e=>{setMenuPiecesOuvert(false);setIntensiteMenuOuvert(false);if(mode==="chat"){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);zoneSaisie.current?.blur();setComposerFocus(false);e.currentTarget.focus({preventScroll:true});setVoiceMenuOpen(false);setTurnVoiceOpen(true);}else setVoiceMenuOpen(v=>!v);}} disabled={mode==="chat"&&(busy||historyUnavailable||ecoute||transcriptionEnCours)} aria-label={mode==="chat"?"Conversation vocale":"Voix et réglages de dictée"} title={mode==="chat"?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={mode==="chat"?turnVoiceOpen:voiceMenuOpen}><AudioLines className="h-5 w-5"/></button>}
                 {!dicteeServeur&&mode==="travail"&&<button type="button" className="alhud-composer-action alhud-compact-gauge" onClick={()=>setNotice("Le réglage de réflexion de la discussion n’est pas proposé dans le mode Travail de votre compte.")} aria-label="Disponibilité de l’intensité de réflexion"><Gauge className="h-5 w-5"/></button>}
                 {!dicteeServeur&&voiceMenuOpen&&<>
                   <button type="button" className="fixed inset-0 z-10 cursor-default" aria-label="Fermer les réglages de voix en dehors" onClick={()=>setVoiceMenuOpen(false)}/>

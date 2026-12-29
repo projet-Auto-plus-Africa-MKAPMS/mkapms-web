@@ -82,7 +82,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs
-          node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts client/src/lib/__tests__/voice-preferences-owner.test.ts client/src/lib/__tests__/standalone-voice-ui.test.ts client/src/lib/__tests__/standalone-suggestion.test.ts
+          node --import tsx --test server/intelligences/__tests__/public-domain-access.test.ts client/src/lib/__tests__/voice-preferences-owner.test.ts client/src/lib/__tests__/standalone-voice-ui.test.ts client/src/lib/__tests__/standalone-suggestion.test.ts client/src/lib/__tests__/standalone-composer-keyboard.test.ts
           node --import tsx --test server/intelligences/outils/__tests__/boucle.test.ts
           node scripts/test-univers-chunk-recovery-browser.mjs
           node --import tsx server/__tests__/frontend-static.test.ts

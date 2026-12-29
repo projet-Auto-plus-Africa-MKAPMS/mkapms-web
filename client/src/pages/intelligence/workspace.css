@@ -555,3 +555,23 @@
 .alhud-suggestion-plan .alhud-suggestion-icon{background:linear-gradient(145deg,#e6f5ee,#dff1ff);color:#33765f;}
 @media(prefers-reduced-motion:reduce){.alhud-stack-details{transition:none!important;}}
 @media(max-height:450px){.alhud-suggestion-stack{display:none;}}
+
+/* The single existing blue voice control takes the left place of + only during
+   active editing. Restoring focus/keyboard state restores the original order. */
+.alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-plus{display:none!important}
+.alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-voice{order:0!important;margin-left:0!important;margin-right:0!important}
+.alhud-compact-entry.alhud-compact-pill[data-editing=true] .alhud-compact-gauge{margin-left:auto!important}
+.alhud-reply-rating{max-width:260px;}
+.alhud-reply-rating button[aria-pressed=true]{background:#e8efff;color:#2857cb;}
+.alhud-reply-rating button[aria-pressed=true] svg{fill:#2857cb20;}
+.alhud-reply-rating>small{font-size:11px;line-height:1.4;padding:4px 8px;color:#526174;}
+/* Crisp white relief: shallow, defined edge and internal highlight rather than
+   blur. The independent header and composer only, not Direction/Automobile. */
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button{border:1px solid #fff;background:linear-gradient(160deg,#fff 40%,#f5f7fb);box-shadow:0 2px 5px #18365120,0 1px 1px #18365114,inset 0 1px 1px #fff;outline:1px solid #e6eaf0;outline-offset:0;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch{border:1px solid #e7ebf1;box-shadow:inset 0 1px 3px #253c5818,0 1px 0 #fff;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch button.active{border:1px solid #fff;background:linear-gradient(160deg,#fff,#fbfcfe);box-shadow:0 2px 5px #18365124,inset 0 1px 0 #fff;outline:1px solid #e4e9ef;outline-offset:0;}
+.alhud-compact-entry.alhud-composer{border:1px solid #fff;outline:1px solid #dde4ee;box-shadow:0 4px 11px #18365118,0 1px 2px #18365116,inset 0 2px 0 #fff;}
+.alhud-compact-entry .alhud-composer-action:not(.alhud-compact-voice){border:1px solid #fff;background:linear-gradient(150deg,#fff,#f2f5f9);box-shadow:0 1px 3px #18365116,inset 0 1px 0 #fff;}
+.alhud-compact-entry .alhud-compact-voice{background:linear-gradient(150deg,#3b91e5,#1766ba);border:1px solid #fff;box-shadow:0 2px 5px #12539a2e,inset 0 1px 1px #ffffff42;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button:hover,.alhud-compact-entry .alhud-composer-action:not(.alhud-compact-voice):hover{background:#fff;box-shadow:0 2px 7px #18365122,inset 0 1px 0 #fff;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):focus-visible,.alhud-compact-entry :is(button,input,textarea):focus-visible{outline:2px solid #5274da;outline-offset:2px;}
