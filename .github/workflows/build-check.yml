@@ -473,6 +473,11 @@ jobs:
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
         run: npx tsx server/routers/__tests__/reservations-request-location.test.ts
+      - name: Registre flotte PRO — propriété, notes et contrats non prouvés sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE univers_test_pro_location'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/univers_test_pro_location node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/univers_test_pro_location node --import tsx --test server/routers/__tests__/pro-location-ownership.test.ts
       - name: Vérifier la file de livraison sur base jetable
         run: npx tsx server/routers/__tests__/livraison-workflow.integration.ts
       - name: Preuves livraison — étapes, expiration et concurrence PostgreSQL isolé
