@@ -457,3 +457,6 @@
 .alhud-compact-shell .alhud-compact-pill textarea::placeholder,.alhud-personal-composer textarea::placeholder{color:#526b80;opacity:1}
 .alhud-compact-shell .alhud-compact-pill .alhud-composer-action,.alhud-personal-composer .alhud-composer-action{color:#142c46}
 .alhud-compact-shell .alhud-compact-pill .alhud-compact-voice,.alhud-personal-composer .alhud-compact-voice{color:#fff;background:#2378ce}
+
+/* The independent personal IA uses its own mark, never the marketplace wordmark. */
+.alhud-independent-mark{width:26px;height:26px;flex:none;color:#2381c4}

@@ -46,6 +46,12 @@ for(const [engine,engineName,width] of [[chromium,'chromium-mobile',Number(proce
    assert(await page.getByText('Vos accès déjà actifs et unités existantes restent utilisables. Les achats numériques ne sont pas disponibles dans cette application.',{exact:true}).isVisible());
    assert(await page.getByRole('button',{name:'Essai gratuit (3 jours)',exact:true}).isEnabled());
   }else {const nonActive=page.locator('[data-testid^="ia-choose-"]').filter({hasText:'Choisir cette formule'}).first();await nonActive.waitFor();assert(await nonActive.isEnabled());await nonActive.click();await page.getByText('Le paiement est momentanément indisponible. Aucun abonnement n’a été activé.',{exact:true}).waitFor();assert.equal(calls.filter(x=>x[0]==='iaCommerce.checkoutAbonnement').length,1);}
+  if(variant==='intelligence'){
+   await page.goto(base+'/ia/abonnements/automobile');await page.waitForURL(base+'/ia/abonnements');await page.getByTestId('ia-tier-card').first().waitFor();
+   assert.equal(await page.locator('[data-ia-catalog-scope="automobile"],.mka-shared-layout,[data-assistant-flottant],.mka-native-portal-header .mka-header-brand').count(),0);
+   assert.equal(await page.getByRole('button',{name:'Automobile (add-on)',exact:true}).count(),0);
+   assert.equal(await page.locator('a[href="/ia/abonnements/automobile"]').count(),0);
+  }
   await page.goto(base+'/utilisateurs/portefeuille-ia');await page.getByText('unités AL-HOUDOUD·M',{exact:true}).waitFor({timeout:30000});assert(await page.getByText('13',{exact:true}).isVisible());
   if(variant){const packs=page.getByRole('button',{name:'Achat numérique non disponible dans cette application.',exact:true});assert(await packs.count()>0);for(const b of await packs.all())assert(await b.isDisabled());}
   await page.goto(base+'/abonnements?categorie=garage&offre=garage_start');const offer=page.getByTestId('subscribe-btn-garage_start');await offer.waitFor({timeout:30000});assert.equal(await offer.isDisabled(),!!variant);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'catalogue horizontal overflow');

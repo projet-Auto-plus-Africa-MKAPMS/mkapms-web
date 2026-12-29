@@ -1,7 +1,10 @@
 import {digitalCommerceReadOnly} from "../lib/nativeDigitalCommerce";
 import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE,NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import {isDedicatedVariant} from "../lib/appVariant";
+import {IA_GENERAL_AUDIENCES,IA_GENERAL_CATALOG,IA_AUTOMOTIVE_CATALOG,iaCatalogPath,iaOfferInCatalog,type IaCatalogScope} from "@shared/ia-catalog-scope";
+import "./OffresIA.css";
 import {
   AlertTriangle,
   Check,
@@ -40,7 +43,6 @@ const AUDIENCE_LABELS: Record<string, string> = {
   equipe: "Équipes & organisations",
   specialise: "Offres spécialisées",
 };
-const AUDIENCE_ORDER = Object.keys(AUDIENCE_LABELS);
 
 const DUREE_LABELS: Record<string, string> = {
   hebdomadaire: "Hebdo",
@@ -62,6 +64,8 @@ interface TierProduct {
   name: string;
   price: number;
   meta: TierProductMeta | null;
+  refundPolicy?: string | null;
+  validityDays?: number;
 }
 
 /** Une formule (ex. « Particulier Essentiel ») avec un sélecteur de durée quand plusieurs existent. */
@@ -89,16 +93,16 @@ function TierCard({
   const estActif = codesActifs.has(actuel.code);
 
   return (
-    <div data-testid="ia-tier-card" className="flex min-w-0 flex-col rounded-xl bg-white border border-[#E5E7EB] p-4">
+    <div data-testid="ia-tier-card" className="alhud-offer-card flex min-w-0 flex-col rounded-xl bg-white border border-[#E5E7EB] p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="min-w-0 break-words text-sm font-bold text-[#111]">{actuel.meta?.tier ?? actuel.name}</h3>
+        <h3 className="alhud-tier-title min-w-0 break-words text-sm font-bold text-[#111]">{actuel.meta?.tier ?? actuel.name}</h3>
         {actuel.meta?.seatBased && (
           <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">Prix / siège</span>
         )}
       </div>
 
       {durees.length > 1 && (
-        <div role="group" aria-label="Période de facturation" className={`mt-3 grid gap-1.5 ${durees.length===2?"grid-cols-2":"grid-cols-3"}`}>
+        <div role="group" aria-label="Période de facturation" className={`alhud-cadence mt-3 grid gap-1.5 ${durees.length===2?"grid-cols-2":"grid-cols-3"}`}>
           {durees.map((d) => (
             <button
               key={d}
@@ -115,16 +119,16 @@ function TierCard({
         </div>
       )}
 
-      <div className="mt-3 flex flex-wrap items-baseline gap-1">
+      <div className="alhud-tier-price mt-3 flex flex-wrap items-baseline gap-1">
         <span className="min-w-0 break-words text-xl font-black text-[#111]">{format(actuel.price)}</span>
         <span className="text-[11px] text-[#9CA3AF]">/ {DUREE_LABELS[actuel.meta?.periodiciteLabel ?? ""] ?? actuel.meta?.periodiciteLabel}</span>
       </div>
-      <p className="mt-1 text-[11px] text-[#6B7280]">
+      <p className="alhud-tier-quota mt-1 text-[11px] text-[#6B7280]">
         {actuel.meta?.creditsInclus ?? 0} unités AL-HOUDOUD·M incluses
         {actuel.meta?.overageEurParUnite != null ? ` · dépassement ${actuel.meta.overageEurParUnite.toFixed(2)} €/unité` : ""}
       </p>
 
-      <ul className="mt-3 flex-1 space-y-1.5">
+      <ul className="alhud-tier-features mt-3 flex-1 space-y-1.5">
         {(actuel.meta?.features ?? []).map((f, i) => (
           <li key={i} className="flex gap-1.5 text-[11px] text-[#374151]">
             <Check size={12} className="mt-0.5 shrink-0 text-[#D4AF37]" />
@@ -133,12 +137,13 @@ function TierCard({
         ))}
       </ul>
 
+      {(actuel.refundPolicy||!!actuel.validityDays)&&<details className="alhud-tier-conditions"><summary>Conditions de cette période</summary>{!!actuel.validityDays&&<p>Durée : {actuel.validityDays} jours.</p>}{actuel.refundPolicy&&<p>{actuel.refundPolicy}</p>}</details>}
       <button
         type="button"
         data-testid={"ia-choose-"+actuel.code}
         onClick={() => onChoisir(actuel.code)}
         disabled={readonly || checking || estActif || codePending !== null}
-        className={`mt-4 min-h-11 rounded-lg px-2 py-2 text-xs font-bold transition disabled:opacity-70 ${
+        className={`alhud-tier-action mt-4 min-h-11 rounded-lg px-2 py-2 text-xs font-bold transition disabled:opacity-70 ${
           estActif ? "bg-green-50 text-green-700" : "bg-[#111] text-white hover:bg-[#222]"
         }`}
       >
@@ -148,19 +153,29 @@ function TierCard({
   );
 }
 
-export default function OffresIA() {
+export default function OffresIA({scope="generaliste"}:{scope?:IaCatalogScope}={}) {
+  const [params]=useSearchParams();
+  // Former automobile deep links lead to the separate integrated catalogue.
+  // The dedicated IA app never displays the automotive family, even by direct URL.
+  if(isDedicatedVariant("intelligence")&&(scope==="automobile"||params.get("audience")==="automobile"))return <Navigate to={IA_GENERAL_CATALOG} replace/>;
+  if(scope==="generaliste"&&params.get("audience")==="automobile")return <Navigate to={IA_AUTOMOTIVE_CATALOG} replace/>;
+  return <OffresIACatalogue key={scope} scope={scope}/>;
+}
+function OffresIACatalogue({scope}:{scope:IaCatalogScope}) {
+  const automotive=scope==="automobile", catalogPath=iaCatalogPath(scope);
+  const audiences:readonly string[]=automotive?["automobile"]:IA_GENERAL_AUDIENCES;
   const readonly=digitalCommerceReadOnly();
   const { user,token,isSessionLoading } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { format } = useCurrency();
 
-  const catalog = trpc.iaCommerce.catalog.useQuery();
+  const catalog = trpc.iaCommerce.catalog.useQuery({scope});
   const utils=trpc.useUtils();
   const mesAbonnements=useScopedRead(!!user,"ia-subscription-periods",signal=>utils.client.iaCommerce.mine.query(undefined,{signal}));
   const [clock,setClock]=useState(Date.now);
 
-  const produits = catalog.data ?? [];
+  const produits = (catalog.data ?? []).filter(p=>iaOfferInCatalog(p,scope));
   type P = (typeof produits)[number];
 
   const chargement = catalog.isLoading;
@@ -200,17 +215,17 @@ export default function OffresIA() {
   }
 
   const audienceDemandee=params.get("audience");
-  const [tab, setTab] = useState<string>(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)?audienceDemandee:AUDIENCE_ORDER[0]);
+  const [tab, setTab] = useState<string>(audienceDemandee&&audiences.includes(audienceDemandee)?audienceDemandee:audiences[0]);
   const [tabChoisiManuellement, setTabChoisiManuellement] = useState(false);
-  useEffect(()=>{if(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)){setTab(audienceDemandee);setTabChoisiManuellement(false);}},[audienceDemandee]);
+  useEffect(()=>{if(audienceDemandee&&audiences.includes(audienceDemandee)){setTab(audienceDemandee);setTabChoisiManuellement(false);}},[audienceDemandee]);
 
   // Par défaut, ouvre la première catégorie qui a réellement des offres
   // actives plutôt qu'une catégorie vide (normal en début de déploiement,
   // le PDG activant les audiences une à une).
   useEffect(() => {
     if (tabChoisiManuellement || !catalog.data) return;
-    if(audienceDemandee&&AUDIENCE_ORDER.includes(audienceDemandee)){setTab(audienceDemandee);return;}
-    const premiereNonVide = AUDIENCE_ORDER.find((a) => (parAudience.get(a)?.size ?? 0) > 0);
+    if(audienceDemandee&&audiences.includes(audienceDemandee)){setTab(audienceDemandee);return;}
+    const premiereNonVide = audiences.find((a) => (parAudience.get(a)?.size ?? 0) > 0);
     if (premiereNonVide) setTab(premiereNonVide);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [catalog.data,audienceDemandee]);
@@ -229,12 +244,13 @@ export default function OffresIA() {
     setCheckoutErr(null);
     if(isSessionLoading)return;
     if (!user) {
-      navigate(`/connexion?next=${encodeURIComponent(AUDIENCE_ORDER.includes(tab)?"/ia/abonnements?audience="+tab:"/ia/abonnements")}`);
+      navigate(`/connexion?next=${encodeURIComponent(automotive?catalogPath:audiences.includes(tab)?catalogPath+"?audience="+tab:catalogPath)}`);
       return;
     }
     if(!token||token!==getToken()||isSessionLoading||checkout.isPending)return;
     const product=produits.find(p=>p.code===code);
-    if(product?.meta?.kind==="abonnement"&&(mesAbonnements.isLoading||codesActifs.has(code)))return;
+    if(!product)return;
+    if(product.meta?.kind==="abonnement"&&(mesAbonnements.isLoading||codesActifs.has(code)))return;
     setPendingCode(code);
     const credential=token;
     checkout.mutate({code},{
@@ -244,9 +260,10 @@ export default function OffresIA() {
   }
 
   function lancerEssai() {
+    if(automotive||!essaiProduit)return;
     setEssaiErr(null);
     if (!user) {
-      navigate(`/connexion?next=${encodeURIComponent(AUDIENCE_ORDER.includes(tab)?"/ia/abonnements?audience="+tab:"/ia/abonnements")}`);
+      navigate(`/connexion?next=${encodeURIComponent(automotive?catalogPath:audiences.includes(tab)?catalogPath+"?audience="+tab:catalogPath)}`);
       return;
     }
     if(!token||token!==getToken()||isSessionLoading||essai.isPending)return;
@@ -258,22 +275,27 @@ export default function OffresIA() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
+    <div className="alhud-offers min-h-screen pb-16" data-ia-catalog-scope={scope}>
       <MetaSEO
-        title="AL-HOUDOUD·M — Abonnements & crédits"
-        description="Découvrez AL-HOUDOUD·M gratuitement, puis choisissez l'abonnement adapté à votre profil : particulier, professionnel, développeur, automobile, marchand, équipe ou spécialisé."
-        url="https://www.mkapms.site/ia/abonnements"
+        title={automotive?"IA automobile MKA.P-MS — Abonnements et options":"AL-HUDHUD·M — Abonnements & crédits IA"}
+        description={automotive?"Découvrez les options IA automobiles intégrées à MKA.P-MS, distinctes de la plateforme IA généraliste.":"Découvrez AL-HUDHUD·M, votre assistant généraliste indépendant, puis comparez les offres réelles par profil et période."}
+        url={"https://www.mkapms.site"+catalogPath}
       />
 
-      <div className="bg-[#111] px-4 pt-6 pb-5">
-        <h1 className="flex items-center gap-2 text-xl font-black text-white">
-          <Sparkles size={20} className="text-[#D4AF37]" /> AL-HOUDOUD·M
-        </h1>
-        <p className="mt-1 text-sm text-white/60">L'IA centrale de MKA.P-MS — testez-la, puis choisissez l'abonnement adapté à votre usage.</p>
-        <Link to="/intelligence" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-white/10 px-3 text-sm font-bold text-white">Ouvrir la discussion publique sans abonnement <ChevronRight size={16}/></Link>
-        <p className="mt-1 text-xs text-white/70">Discussion générale gratuite sans compte, dans les limites du service disponible. Les projets privés et les offres payantes ont leurs propres conditions d’accès.</p>
+      <div className="alhud-offer-hero">
+        {automotive?<nav className="alhud-family-nav" aria-label="Familles d’offres IA">
+          <Link to={IA_AUTOMOTIVE_CATALOG} aria-current="page">Automobile</Link>
+          <Link to={IA_GENERAL_CATALOG}>IA généraliste</Link>
+        </nav>:null}
+        <p className="alhud-offer-eyebrow">{automotive?"MKA.P-MS · IA intégrée":"Votre assistant indépendant"}</p>
+        <h1 className="alhud-offer-title"><Sparkles size={26} aria-hidden="true"/> {automotive?"IA automobile — Abonnements":"AL-HUDHUD·M — Abonnements"}</h1>
+        {automotive?<><p>Les options IA automobiles accompagnent votre activité sur la plateforme MKA.P-MS. Elles complètent les abonnements marketplace existants sans les remplacer.</p><Link to="/intelligences" className="alhud-offer-cta">Ouvrir l’assistant de la plateforme <ChevronRight size={16}/></Link><p className="alhud-offer-note">L’accès Travail & activité professionnelle de l’assistant requiert son propre abonnement IA professionnel éligible. Consultez la famille « IA généraliste » pour ces offres distinctes. Les fonctionnalités restent soumises aux droits vérifiés : la préparation d’annonce assistée exige actuellement un abonnement Vitrine éligible et des crédits.</p></>:<>
+          <p>Choisissez l’offre adaptée à vos usages : vie quotidienne, rédaction, analyse, projets, développement et travail professionnel, selon les fonctionnalités et droits réels de votre formule. La préparation ou l’assistance ne vaut pas exécution ou publication automatique.</p>
+          <Link to="/intelligence" className="alhud-offer-cta">Ouvrir la discussion publique sans abonnement <ChevronRight size={16}/></Link>
+          <p className="alhud-offer-note">Discussion générale gratuite sans compte, dans les limites du service disponible. Les projets privés et les offres payantes ont leurs propres conditions d’accès.</p>
+        </>}
       </div>
-
+      <div className="alhud-offer-content">
       {readonly&&<p role="status" className="mx-4 mt-4 rounded-xl border bg-white p-3 text-sm">{NATIVE_DIGITAL_CONSUMPTION_ONLY}</p>}
       {!readonly&&params.get("success") === "1" && (
         <div className="mx-4 mt-4 rounded-xl border border-green-200 bg-green-50 p-3 text-xs text-green-800">
@@ -307,13 +329,13 @@ export default function OffresIA() {
           <Sparkles size={32} className="mx-auto text-[#D4AF37]" />
           <p className="mt-3 text-sm font-bold text-[#111]">Rien n'est encore disponible à l'achat.</p>
           <p className="mx-auto mt-2 max-w-sm text-xs text-[#6B7280]">
-            La grille tarifaire AL-HOUDOUD·M est en préparation et sera publiée dès validation par la Direction. Revenez bientôt.
+            {automotive?"Aucune option automobile active pour le moment.":"La grille tarifaire AL-HUDHUD·M est en préparation et sera publiée dès validation par la Direction."} Revenez bientôt.
           </p>
         </div>
       )}
 
       {!chargement && !erreur && (decouverte || essaiProduit) && (
-        <section className="mx-4 mt-4">
+        <section className="alhud-discovery mx-4 mt-4">
           <div className="rounded-xl border-2 border-dashed border-[#D4AF37] bg-[#FFFDF5] p-4">
             <p className="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wide text-[#B8960C]">
               <Gift size={14} /> Offre découverte — pas l'abonnement normal
@@ -383,11 +405,11 @@ export default function OffresIA() {
       )}
 
       {!chargement && !erreur && aDesAbonnements && (
-        <section className="mt-8 px-4">
-          <h2 className="text-center text-xs font-black uppercase tracking-[.18em] text-[#B18B08]">Abonnements par profil</h2>
+        <section className="alhud-plan-comparison mt-8 px-4">
+          <h2 className="alhud-offer-section-heading text-center">Abonnements par profil</h2><p className="alhud-offer-section-note">Comparez les offres et sélectionnez la même période pour comparer les tarifs et les unités. Chaque période se souscrit explicitement, sans reconduction automatique.</p>
           <div className="mt-3 pb-1">
             <div role="group" aria-label="Profils d’abonnement" className="flex flex-wrap justify-center gap-2">
-              {AUDIENCE_ORDER.map((a) => (
+              {audiences.map((a) => (
                 <button
                   key={a}
                   type="button"
@@ -396,7 +418,7 @@ export default function OffresIA() {
                     setTab(a);
                   }}
                   aria-pressed={tab === a}
-                  className={`min-h-11 max-w-full rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  className={`alhud-profile-tab min-h-11 max-w-full rounded-xl px-3 py-2 text-xs font-bold transition ${
                     tab === a ? "bg-[#111] text-white" : "border border-[#E5E7EB] bg-white text-[#6B7280] hover:bg-[#F0EEE8]"
                   }`}
                 >
@@ -406,7 +428,7 @@ export default function OffresIA() {
             </div>
           </div>
 
-          <div className="mx-auto mt-5 grid max-w-7xl min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="alhud-plan-grid mx-auto mt-5 grid max-w-7xl min-w-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {[...(parAudience.get(tab)?.entries() ?? [])].map(([tier, prods]) => (
               <TierCard readonly={readonly} key={tab+":"+tier} produits={prods} codesActifs={codesActifs} onChoisir={lancerCheckout} codePending={pendingCode} format={format} checking={isSessionLoading||!!user&&mesAbonnements.isLoading} />
             ))}
@@ -419,7 +441,7 @@ export default function OffresIA() {
       )}
 
       {!chargement && !erreur && !vide && (
-        <div className="mx-4 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
+        <div className="alhud-credit-card mx-4 mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
           <div className="flex items-center gap-2 text-xs text-[#6B7280]">
             <Wallet size={16} className="shrink-0 text-[#D4AF37]" />
             <span>{readonly?"Consultez vos unités existantes et leur historique.":"Besoin de recharger votre solde sans reprendre un abonnement ? Des packs de crédits sont disponibles dans votre portefeuille."}</span>
@@ -429,6 +451,7 @@ export default function OffresIA() {
           </Link>
         </div>
       )}
+      </div>
     </div>
   );
 }

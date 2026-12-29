@@ -104,7 +104,7 @@ const DOMAIN_SEO: Record<DomainKey, DomainSeoMeta> = {
       "/depannage",
       "/univers",
       "/intelligences",
-      "/ia/abonnements",
+      "/ia/abonnements", "/ia/abonnements/automobile",
       "/abonnements",
       "/confiance",
       "/aide",

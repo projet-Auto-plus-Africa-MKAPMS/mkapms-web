@@ -26,3 +26,9 @@
 .mka-native-portal a:focus-visible,.mka-native-portal button:focus-visible{outline:2px solid #a87d24;outline-offset:1px}
 .mka-native-metier-search{display:grid;gap:6px;max-width:480px;margin:12px 0;font-size:13px;font-weight:700;color:#163d61}
 .mka-native-metier-search input{min-height:44px;width:100%;border:1px solid #d6e0e8;border-radius:10px;padding:8px 12px;color:#102334;background:white;font-size:16px}
+
+/* Independent AL-HUDHUD service identity only. */
+.mka-ia-service-portal{background:#fff;color:#17364f}
+.mka-ia-service-portal .mka-native-portal-header{background:#fff;border-bottom:1px solid #e6edf2}
+.mka-ia-service-brand{display:inline-flex;align-items:center;gap:8px;min-width:0;min-height:44px;color:#153a60;letter-spacing:-.02em;font-size:clamp(16px,2.4vw,23px)}
+.mka-ia-service-brand svg{color:#2381c4;flex:none}

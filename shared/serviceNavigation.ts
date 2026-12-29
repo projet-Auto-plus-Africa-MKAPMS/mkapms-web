@@ -209,7 +209,7 @@ export const DEDICATED_ACCOUNT_RESUMES=["/compte","/compte?tab=profil","/compte?
 export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia"] as const;
 for(const target of [...DEDICATED_ACCOUNT_RESUMES,...DEDICATED_IA_RESUMES]) resume.add(target);
 // Closed IA destinations; audience values are the existing public catalogue tabs.
-for(const target of ["/intelligence","/intelligences","/intelligences?domaine=professionnel","/ia/abonnements"]) resume.add(target);
+for(const target of ["/intelligence","/intelligences","/intelligences?domaine=professionnel","/ia/abonnements","/ia/abonnements/automobile"]) resume.add(target);
 for(const audience of ["particulier","professionnel","developpeur","automobile","marchand","equipe","specialise"]) resume.add(`/ia/abonnements?audience=${audience}`);
 for(const target of ["/vendre?depot=1&famille=auto&categorie=berline&type=vente","/vendre?depot=1&famille=moto&categorie=scooter&type=vente","/vendre?depot=1&famille=auto&categorie=utilitaire&type=vente","/vendre?depot=1&famille=auto&categorie=camion&type=vente","/vendre?depot=1&famille=auto&type=location","/vendre?depot=1&famille=auto&type=location&segment=vtc_taxi"]) resume.add(target);
 resume.add("/utilisateurs/abonnements-utilisateur");

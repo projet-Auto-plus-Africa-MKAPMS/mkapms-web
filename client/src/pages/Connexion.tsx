@@ -9,6 +9,7 @@ import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
 import { departApplication,dedicatedAuthVariant,dedicatedAuthPresentation,modeForAuth } from "../lib/appVariant";
+import {isGeneralIaResume} from "@shared/ia-catalog-scope";
 import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
 import { saveGoogleResume, takeGoogleResume, resolveSessionDestination } from "../lib/continuation";
 
@@ -26,6 +27,7 @@ export default function Connexion() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const nativeVariant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation(),signupAllowed=presentation?.signup!==false;
+  const iaWeb=!nativeVariant&&isGeneralIaResume(searchParams.get("next"));
   const [mode, setMode] = useState<"login" | "register" | "forgot">(modeForAuth(searchParams.get("tab"),signupAllowed));
   const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: (presentation?.defaultProfile??"particulier") as string });
   const changeMode=(next:"login"|"register"|"forgot")=>{if(next==="register"&&!signupAllowed)return;if(presentation){const p=new URLSearchParams(searchParams);next==="login"?p.delete("tab"):p.set("tab",next);setSearchParams(p);setForm(f=>({...f,password:""}));setForgotSent(false);}setMode(next);};
@@ -192,9 +194,9 @@ export default function Connexion() {
   const err = loginM.error || registerM.error || googleM.error || googleTicketM.error;
 
   return (
-    <div className="mka-auth-page" data-native-auth={nativeVariant??undefined}>
+    <div className="mka-auth-page" data-native-auth={nativeVariant??(iaWeb?"intelligence":undefined)}>
       <div className="mka-auth-container">
-        {presentation?<DedicatedAuthBrand member={membre} title={mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}/>:<header className="mka-auth-brand">
+        {(presentation||iaWeb)?<DedicatedAuthBrand iaWeb={iaWeb} member={membre} title={mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}/>:<header className="mka-auth-brand">
           <Logo variant={membre?"closed":"open"} size={32} withWordmark data-testid="connexion-logo" />
           <img src="/brand/slogan.png" alt="PROTÉGER · RELIER · SERVIR LE MONDE ENTIER" className="mka-auth-slogan" draggable={false}/>
           <h1>{mode==="login"?"Connexion":mode==="register"?"Créer un compte":"Mot de passe oublié"}</h1>

@@ -1,0 +1,46 @@
+/* One independent IA identity, plus a separate integrated automotive catalogue.
+ * All prices, features and billing periods still come from the public registry. */
+.alhud-offers{background:#fff;color:#18354c;min-width:0;overflow-wrap:anywhere}
+.alhud-offer-hero{max-width:1180px;margin:0 auto;text-align:center;padding:clamp(24px,6vw,68px) clamp(14px,4vw,34px) 28px}
+.alhud-offer-eyebrow{font-size:12px;line-height:1.4;text-transform:uppercase;letter-spacing:.12em;font-weight:750;color:#28658c}
+.alhud-offer-title{display:flex;align-items:center;justify-content:center;gap:10px;font-size:clamp(24px,4.4vw,46px);font-weight:750;line-height:1.13;color:#142e48;letter-spacing:-.035em;margin:12px auto 16px}
+.alhud-offer-title svg{color:#2683c1;flex:none}
+.alhud-offer-hero>p:not(.alhud-offer-eyebrow){font-size:clamp(14px,2vw,17px);max-width:730px;margin:12px auto;line-height:1.6;color:#4e687e}
+.alhud-offer-hero .alhud-offer-note{font-size:13px!important;max-width:680px}
+.alhud-offer-cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;background:#153e63;color:#fff;border-radius:999px;padding:12px 20px;font-size:14px;font-weight:700;margin:5px auto;text-align:center;max-width:100%}
+.alhud-offer-cta svg{flex:none}
+.alhud-family-nav{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:6px;border:1px solid #dfe8ef;border-radius:16px;padding:4px;margin-bottom:24px}
+.alhud-family-nav a{min-height:44px;display:inline-flex;align-items:center;padding:10px 15px;border-radius:12px;font-weight:650;font-size:14px;color:#234b6b}
+.alhud-family-nav a[aria-current=page]{background:#e5f2fb;color:#113e65}
+.alhud-offer-content{max-width:1230px;margin:0 auto;padding-inline:clamp(0px,1vw,12px)}
+.alhud-offer-section-heading{font-size:clamp(22px,3vw,30px);line-height:1.2;font-weight:720;letter-spacing:-.025em;color:#142e48}
+.alhud-offer-section-note{font-size:13px;color:#526b80;text-align:center;line-height:1.5;margin:8px auto 14px;max-width:670px}
+.alhud-profile-tab{font-size:13px;border-radius:999px!important;color:#1b3d59;background:white;border:1px solid #dbe5ed}
+.alhud-profile-tab[aria-pressed=true]{background:#163e61;color:#fff;border-color:#163e61}
+.alhud-offer-card{border:1px solid #dce5ed;border-radius:22px;padding:clamp(15px,2vw,23px);box-shadow:0 6px 20px rgb(23 61 85/.055)}
+.alhud-tier-title{font-size:clamp(17px,2vw,22px);font-weight:750;letter-spacing:-.02em;color:#17364f}
+.alhud-tier-price>span:first-child{font-size:clamp(26px,3vw,38px);font-weight:750;letter-spacing:-.04em;color:#123954}
+.alhud-tier-price>span:last-child{font-size:13px;color:#546a7d}
+.alhud-tier-quota{display:block;color:#2e5573;background:#f0f7fc;border-radius:10px;padding:9px 11px;font-size:13px;line-height:1.45}
+.alhud-tier-features{margin-top:16px!important;line-height:1.55}
+.alhud-tier-features li{font-size:14px;color:#284054;gap:8px}
+.alhud-tier-features svg{width:15px;height:15px;color:#1981bd}
+.alhud-cadence button{border:1px solid #dfe8ee!important;background:white;color:#31546d;font-size:13px}
+.alhud-cadence button[aria-pressed=true]{background:#e3f2fc;color:#163f63;border-color:#a6cde9!important}
+.alhud-tier-action:not(:disabled){background:#173f62;color:#fff}
+.alhud-tier-action{font-size:14px;border-radius:13px!important}
+.alhud-tier-conditions{font-size:12px;line-height:1.5;color:#465f74;border-top:1px solid #e7edf1;margin-top:12px;padding-top:10px}
+.alhud-tier-conditions summary{cursor:pointer;font-weight:650;min-height:44px;padding-block:10px;text-decoration:underline}
+.alhud-tier-conditions p{margin:4px 0}
+.alhud-discovery>div{border:1px solid #d8e6ee!important;background:#f7fbfe!important;border-radius:22px;padding:18px}
+.alhud-discovery>div>p{color:#294c65;font-size:13px}
+.alhud-discovery button{min-height:44px}
+.alhud-credit-card{background:#f9fbfd;border-color:#dbe5ed;font-size:14px}
+.alhud-credit-card a{min-height:44px;color:#163f63}
+.alhud-offers :is(a,button,summary):focus-visible{outline:2px solid #1480c6;outline-offset:3px}
+@media(max-width:459px){.alhud-offer-hero{padding-top:24px}.alhud-offer-title{gap:7px}.alhud-offer-title svg{width:22px}.alhud-offer-card{border-radius:18px}.alhud-profile-tab{font-size:12px;padding-inline:11px}}
+.alhud-discovery .grid>div{border-color:#dbe5ed;border-radius:17px}
+.alhud-discovery h3{font-size:16px;color:#183852;line-height:1.4}
+.alhud-discovery li{font-size:14px;line-height:1.5;color:#284054}
+.alhud-discovery li svg{color:#2381c4;width:15px;height:15px}
+.alhud-discovery button:not(:disabled){background:#173f62;color:white;font-size:14px;border-radius:12px}
