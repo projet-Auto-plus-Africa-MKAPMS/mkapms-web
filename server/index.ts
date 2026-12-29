@@ -747,6 +747,15 @@ async function bootstrap() {
   void schedulerTick();
   setInterval(() => void schedulerTick(), 60 * 1000);
 
+  // Transactional acknowledgements only: a separate, bounded consumer for
+  // newly persisted request receipts (never historical notification/marketing rows).
+  async function requestReceiptTick(){
+    try{const {tickRequestReceipts}=await import("./notification-os/request-receipts.js");await tickRequestReceipts();}
+    catch{console.warn("[request-receipts] traitement indisponible");}
+  }
+  void requestReceiptTick();
+  setInterval(()=>void requestReceiptTick(),60*1000);
+
   // Supervision continue des moteurs — le registre ne se rafraîchissait qu'au
   // démarrage : un moteur rétabli restait affiché en panne jusqu'au
   // redéploiement suivant. Les moteurs vivent désormais sans intervention.

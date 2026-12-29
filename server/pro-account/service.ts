@@ -15,6 +15,7 @@ import { db } from "../db.js";
 import { getCountry } from "../country-os/index.js";
 import { requirementsFor } from "../pro-portal/contract.js";
 import { notifyEvent } from "../notification-os/index.js";
+import { safeQueueRequestReceipt,kickRequestReceipt } from "../notification-os/request-receipts.js";
 import { proAccountApplications, proAccountRules } from "./schema.js";
 import type { ProAccountDocument } from "./schema.js";
 import { COUNTRY_RULES, FIELD_LABELS } from "./rules.js";
@@ -236,7 +237,7 @@ export async function checkCompleteness(application: ApplicationRow): Promise<Co
  * Soumet le dossier à vérification. Un dossier incomplet n'est PAS soumis :
  * on retourne précisément ce qui manque plutôt qu'un faux « en cours ».
  */
-export async function submitApplication(userId: number): Promise<
+export async function submitApplication(userId: number,language?:unknown): Promise<
   { ok: true; status: string; report: CompletenessReport } | { ok: false; report: CompletenessReport }
 > {
   const application = await myApplication(userId);
@@ -245,14 +246,22 @@ export async function submitApplication(userId: number): Promise<
   const report = await checkCompleteness(application);
   if (!report.complete) return { ok: false, report };
 
-  await db
-    .update(proAccountApplications)
-    .set({ status: "en_verification", submittedAt: new Date(), updatedAt: new Date() })
-    .where(eq(proAccountApplications.id, application.id));
-
-  await notifyEvent({
+  const result=await db.transaction(async tx=>{
+    const [current]=await tx.select().from(proAccountApplications).where(and(eq(proAccountApplications.id,application.id),eq(proAccountApplications.userId,userId))).limit(1).for("update");
+    if(!current)throw new Error("Aucun dossier professionnel à soumettre.");
+    if(current.status==="en_verification"&&current.submittedAt)return {created:false,receiptId:null};
+    // Reject a concurrent draft edit: the completed report belongs to this snapshot.
+    if(current.updatedAt?.getTime()!==application.updatedAt?.getTime())throw new Error("Dossier modifié. Veuillez le vérifier et le soumettre à nouveau.");
+    const now=new Date();
+    const [updated]=await tx.update(proAccountApplications).set({status:"en_verification",submittedAt:now,updatedAt:now}).where(eq(proAccountApplications.id,current.id)).returning();
+    const receiptId=await safeQueueRequestReceipt(tx,{kind:"pro",sourceId:updated.id,reference:`PRO-${updated.id}`,userId,language,submissionVersion:now.toISOString()});
+    return {created:true,receiptId};
+  });
+  kickRequestReceipt(result.receiptId);
+  if(result.created)await notifyEvent({
     userId,
     event: "pro_dossier_recu",
+    channels:["inapp"],
     vars: { metier: application.professionCode, pays: application.countryCode },
     url: "/pro/dossier",
   }).catch(() => {});

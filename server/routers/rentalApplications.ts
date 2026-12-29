@@ -1,3 +1,4 @@
+import { safeQueueRequestReceipt, kickRequestReceipt } from "../notification-os/request-receipts.js";
 /**
  * Moteur de candidature de location flotte (tâche #56).
  *
@@ -13,7 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
@@ -88,15 +89,16 @@ export const rentalApplicationsRouter = router({
   submit: protectedProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
-      const [app] = await db.select().from(rentalApplications).where(eq(rentalApplications.id, input.id)).limit(1);
-      if (!app || app.userId !== ctx.user.uid) throw new TRPCError({ code: "NOT_FOUND" });
-      if (app.status !== "draft") throw new TRPCError({ code: "BAD_REQUEST", message: "Candidature déjà soumise." });
-      const [updated] = await db
-        .update(rentalApplications)
-        .set({ status: "submitted", updatedAt: new Date() })
-        .where(eq(rentalApplications.id, input.id))
-        .returning();
-      return updated;
+      const result=await db.transaction(async tx=>{
+        const [app]=await tx.select().from(rentalApplications).where(and(eq(rentalApplications.id,input.id),eq(rentalApplications.userId,ctx.user.uid))).limit(1).for("update");
+        if(!app)throw new TRPCError({code:"NOT_FOUND"});
+        if(app.status==="submitted")return {updated:app,receiptId:null};
+        if(app.status!=="draft")throw new TRPCError({code:"BAD_REQUEST",message:"Candidature déjà soumise."});
+        const [updated]=await tx.update(rentalApplications).set({status:"submitted",updatedAt:new Date()}).where(eq(rentalApplications.id,app.id)).returning();
+        const receiptId=await safeQueueRequestReceipt(tx,{kind:"rental_application",sourceId:updated.id,reference:`LOC-D-${updated.id}`,userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang});
+        return {updated,receiptId};
+      });
+      kickRequestReceipt(result.receiptId);return result.updated;
     }),
 
   // Règle un acompte réellement fixé par l'agent lors de l'approbation —

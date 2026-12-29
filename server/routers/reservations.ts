@@ -1,3 +1,4 @@
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { z } from "zod";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
@@ -259,7 +260,7 @@ export const reservationsRouter = router({
       if (!/^[1-9][0-9]{0,9}$/.test(input.vehiculeRef) || Number(input.vehiculeRef)>2147483647) throw new TRPCError({code:"BAD_REQUEST",message:"Une annonce de location réelle est requise."});
       const valid = (v:string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
       if ((input.dateDebut || input.dateFin) && (!input.dateDebut || !input.dateFin || !valid(input.dateDebut) || !valid(input.dateFin) || input.dateFin<=input.dateDebut)) throw new TRPCError({code:"BAD_REQUEST",message:"Période de location invalide."});
-      return db.transaction(async tx => {
+      const {row}=await persistRequestWithReceipt({kind:"rental_location",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx => {
         const [vehicle] = await tx.select({id:annonces.id,titre:annonces.titre,ownerId:annonces.ownerId}).from(annonces).where(and(eq(annonces.id,Number(input.vehiculeRef)),eq(annonces.type,"location"),eq(annonces.status,"publiee"))).limit(1);
         if (!vehicle) throw new TRPCError({code:"NOT_FOUND",message:"Annonce de location indisponible."});
         if(vehicle.ownerId===ctx.user.uid) throw new TRPCError({code:"BAD_REQUEST",message:"Vous êtes le loueur de cette annonce."});
@@ -271,8 +272,9 @@ export const reservationsRouter = router({
           {userId:ctx.user.uid,type:"reservation",title:`Demande ${reference}`,body:"Demande enregistrée. Aucun paiement ni réservation confirmée.",url:"/louer/historique"},
           {userId:vehicle.ownerId,type:"reservation",title:`Nouvelle demande ${reference}`,body:`Une demande de location concerne ${vehicle.titre}.`,url:"/louer/tableau-bord-loueur"}
         ]);
-        return {id:created.id,reference};
-      });
+        return {...created,reference};
+      },async(tx,id)=>(await tx.select().from(serviceTracking).where(and(eq(serviceTracking.id,id),eq(serviceTracking.userId,ctx.user.uid),eq(serviceTracking.serviceType,"location"))).limit(1))[0],row=>({reference:row.reference!}));
+      return {id:row.id,reference:row.reference!};
     }),
 
   myLocationRequests: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive(),offset:z.number().int().nonnegative().default(0)})).query(async ({ctx,input})=>{
@@ -488,7 +490,8 @@ export const reservationsRouter = router({
       const [a] = await db.select().from(annonces).where(eq(annonces.id, input.annonceId)).limit(1);
       if (!a) throw new TRPCError({ code: "NOT_FOUND" });
       const modeLabel = { sur_place: "Visite sur place", visio: "Visio", appel_video: "Appel vidéo" }[input.mode];
-      const [booking] = await db
+      const {row:booking}=await persistRequestWithReceipt({kind:"vehicle_visit",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [booking] = await tx
         .insert(bookings)
         .values({
           vehicleId: input.annonceId,
@@ -498,13 +501,15 @@ export const reservationsRouter = router({
           message: `${modeLabel} — créneau souhaité : ${input.creneau}`,
         })
         .returning();
-      await db.insert(notifications).values({
+      await tx.insert(notifications).values({
         userId: a.ownerId,
         type: "reservation",
         title: "Demande de visite",
         body: `Un acheteur souhaite visiter "${a.titre}" (${modeLabel}, créneau ${input.creneau}).`,
         url: "/vente/reservations",
       });
+      return booking;
+      },async(tx,id)=>(await tx.select().from(bookings).where(and(eq(bookings.id,id),eq(bookings.userId,ctx.user.uid),eq(bookings.type,"test_drive"))).limit(1))[0],row=>({reference:`VIS-${row.id}`}));
       return booking;
     }),
 });

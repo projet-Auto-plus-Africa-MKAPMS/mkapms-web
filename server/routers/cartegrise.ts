@@ -8,6 +8,7 @@ import { isAdmin, isPro } from "@shared/roles.js";
 import { cataloguePourPays } from "../modules/cartegrise-catalogue.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import {
   cgDossiers, cgDocuments, cgAgences, cgAgenceMembres, cgAbonnements,
   cgPacks, cgCredits, cgEtapes, cgAuditLog, serviceTracking, comptaEcritures,
@@ -124,7 +125,7 @@ export const carteGriseRouter = router({
       ].filter(Boolean).join("\n");
 
       const ref = genRef(demarche.type);
-      const d = await db.transaction(async tx=>{
+      const {row:d,created:createdNew}=await persistRequestWithReceipt({kind:"administrative",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
       const [d] = await tx.insert(cgDossiers).values({
         reference: ref,
         type: demarche.type,
@@ -159,13 +160,14 @@ export const carteGriseRouter = router({
       });
       await tx.insert(cgAuditLog).values({dossierId:d.id,action:"creation_dossier",detail:`Dossier ${ref} déposé (${demarche.code}, ${input.pieces.length} pièce(s))`,userId:ctx.user.uid,userEmail:ctx.user.email??undefined});
       return d;
-      });
-      await notifyEvent({
+      },async(tx,id)=>(await tx.select().from(cgDossiers).where(and(eq(cgDossiers.id,id),eq(cgDossiers.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:row.reference}));
+      if(createdNew)await notifyEvent({
         userId: ctx.user.uid,
         event: "carte_grise_statut",
+        channels:["inapp"],
         vars: { reference: ref, statut: "Dossier déposé", detail: international ? "Votre demande d’orientation a été enregistrée ; les formalités locales restent à vérifier." : `${demarche.titre} : vos ${input.pieces.length} pièce(s) sont en cours de vérification.` },
       }).catch(()=>undefined);
-      return { id: d.id, reference: ref };
+      return { id: d.id, reference: d.reference };
     }),
 
   // ── Créer un dossier ──────────────────────────────────────────────────
@@ -185,7 +187,8 @@ export const carteGriseRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const ref = genRef(input.type);
-      const [d] = await db.insert(cgDossiers).values({
+      const {row:d}=await persistRequestWithReceipt({kind:"administrative",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [d] = await tx.insert(cgDossiers).values({
         reference: ref,
         type: input.type,
         status: "documents_a_verifier",
@@ -202,17 +205,19 @@ export const carteGriseRouter = router({
         notes: input.notes,
         createdBy: ctx.user.uid,
       }).returning();
-      await db.insert(cgEtapes).values({
+      await tx.insert(cgEtapes).values({
         dossierId: d.id, status: "documents_a_verifier",
         statusLabel: "Dossier créé — Documents à fournir",
         createdBy: ctx.user.uid,
       });
-      await db.insert(serviceTracking).values({
+      await tx.insert(serviceTracking).values({
         userId: ctx.user.uid, serviceType: "carte_grise", serviceId: d.id,
         reference: ref, titre: `Carte Grise — ${ref}`,
         status: "documents_a_verifier", statusLabel: "Documents à fournir",
       });
-      await logAudit(d.id, "creation_dossier", `Dossier ${ref} créé (${input.type})`, ctx.user.uid, ctx.user.email ?? undefined);
+      await tx.insert(cgAuditLog).values({dossierId:d.id,action:"creation_dossier",detail:`Dossier ${ref} créé (${input.type})`,userId:ctx.user.uid,userEmail:ctx.user.email??undefined});
+      return d;
+      },async(tx,id)=>(await tx.select().from(cgDossiers).where(and(eq(cgDossiers.id,id),eq(cgDossiers.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:row.reference}));
       return d;
     }),
 

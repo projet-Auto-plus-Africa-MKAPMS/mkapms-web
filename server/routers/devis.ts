@@ -4,6 +4,7 @@ import { router, publicProcedure, protectedProcedure, proProcedure } from "../tr
 import { db } from "../db.js";
 import { devisGarageRequests, devisItems, serviceTracking, garagesPublics, payments, partsCatalog, partsShops, garageServiceTariffs, type GarageQuoteSnapshot } from "../schema.js";
 import { notifyEvent } from "../notification-os/triggers.js";
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
 import { getCountry, countryCountries } from "../country-os/index.js";
 import { garageServiceLabel } from "@shared/garage-services.js";
@@ -36,7 +37,8 @@ export const devisRouter = router({
       const { photos, garageId, ...rest } = input;
       const garage=garageId?await garageChoisiValide(garageId):null;
       if(garage&&rest.pays&&garage.country!==rest.pays)throw err("BAD_REQUEST","Le pays du garage ne correspond pas au pays sélectionné.");
-      const [created] = await db
+      const {row:created,created:createdNew}=await persistRequestWithReceipt({kind:"quote",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [created] = await tx
         .insert(devisGarageRequests)
         .values({
           userId: ctx.user.uid,
@@ -48,7 +50,7 @@ export const devisRouter = router({
           status: "nouveau",
         })
         .returning();
-      await db.insert(serviceTracking).values({
+      await tx.insert(serviceTracking).values({
         userId: ctx.user.uid,
         serviceType: "devis",
         serviceId: created.id,
@@ -57,9 +59,13 @@ export const devisRouter = router({
         status: "nouveau",
         statusLabel: "Demande envoyée",
       });
+      return created;
+      },async(tx,id)=>(await tx.select().from(devisGarageRequests).where(and(eq(devisGarageRequests.id,id),eq(devisGarageRequests.userId,ctx.user.uid))).limit(1))[0],row=>({reference:`DEV-${row.id}`}));
+      if(!createdNew)return created;
       await notifyEvent({
         userId: ctx.user.uid,
         event: "devis_demande_envoyee",
+        channels:["inapp"],
         vars: { reference: `DEV-${created.id}`, intervention: input.typeIntervention },
         url: "/compte",
       });

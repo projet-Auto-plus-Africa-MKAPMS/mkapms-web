@@ -1,5 +1,6 @@
+import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { z } from "zod";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { router, protectedProcedure, adminProcedure } from "../trpc.js";
 import { db } from "../db.js";
@@ -24,7 +25,8 @@ export const installmentsRouter = router({
       if (input.nbEcheances > max) {
         throw new TRPCError({ code: "BAD_REQUEST", message: `Maximum ${max} échéances pour ce profil.` });
       }
-      const [r] = await db.insert(installmentRequests).values({
+      const {row:r}=await persistRequestWithReceipt({kind:"installments",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
+      const [r] = await tx.insert(installmentRequests).values({
         clientId: ctx.user.uid,
         refType: input.refType,
         refId: input.refId,
@@ -34,6 +36,8 @@ export const installmentsRouter = router({
         isPro: input.isPro,
         status: "demande",
       }).returning();
+      return r;
+      },async(tx,id)=>(await tx.select().from(installmentRequests).where(and(eq(installmentRequests.id,id),eq(installmentRequests.clientId,ctx.user.uid))).limit(1))[0],row=>({reference:`PF-${row.id}`}));
       return r;
     }),
 

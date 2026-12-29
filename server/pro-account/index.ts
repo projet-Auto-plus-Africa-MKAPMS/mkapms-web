@@ -83,7 +83,7 @@ export const proAccountRouter = router({
   }),
 
   /** Soumission à vérification humaine (refusée si le dossier est incomplet). */
-  submit: protectedProcedure.mutation(({ ctx }) => submitApplication(ctx.user!.uid)),
+  submit: protectedProcedure.mutation(({ ctx }) => submitApplication(ctx.user!.uid,ctx.req.cookies?.mkapms_lang)),
 
   /** File de vérification (Direction / administration). */
   list: adminProcedure
