@@ -1,4 +1,5 @@
 import {digitalCommerceReadOnly} from "../lib/nativeDigitalCommerce";
+import {isDedicatedVariant} from "../lib/appVariant";
 import {NATIVE_DIGITAL_PURCHASE_UNAVAILABLE,NATIVE_DIGITAL_CONSUMPTION_ONLY} from "@shared/native-digital-commerce";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -18,12 +19,15 @@ const contactOffer=(subject:string)=>"/aide?topic=paiement&motif=question&sujet=
 const categoryNames:Partial<Record<PlanCategory,string>>={particulier:"Annonces particulières",pro_vente:"Vente professionnelle",vo:"Véhicules d’occasion",garage:"Garage+",location:"Location",vtc_taxi:"VTC / Taxi",pieces:"Pièces",encheres:"Enchères",autodata:"Données techniques",comptable_independant:"Cabinet indépendant"};
 export default function Abonnements() {
  const readonly=digitalCommerceReadOnly();
+ const nativePro=isDedicatedVariant("pro");
  const { user,token,isSessionLoading }=useAuth();
  const {format,currency}=useCurrency();
  const navigate=useNavigate();
  const [params]=useSearchParams();
- const initial=resolvePlanSelection(params.get("categorie"),params.get("offre"));
- const category=initial.category ?? defaultPlanCategory(user);
+ const selection=resolvePlanSelection(params.get("categorie"),params.get("offre"));
+ const initial=nativePro&&selection.category==="particulier"?{category:undefined,plan:undefined}:selection;
+ const defaultCategory=defaultPlanCategory(user);
+ const category=initial.category ?? (nativePro&&defaultCategory==="particulier"?"pro_vente":defaultCategory);
  const [search,setSearch]=useState("");
  const [error,setError]=useState("");
  const [expanded,setExpanded]=useState<string|null>(initial.plan?.code??null);
@@ -79,14 +83,14 @@ export default function Abonnements() {
  }
  function openPortal(){if(readonly)return;setError("");const credential=token;portal.mutate({}, {onSuccess:r=>{if(credential===getToken()&&r.url)window.location.href=r.url;}});}
  function price(amount:number){return <>{eur(amount)}{currency!=="EUR"&&<span className="block text-xs font-medium text-slate-500">≈ {format(amount)}</span>}</>;}
- const visibleGroups=PLAN_GROUPS.map(g=>({...g,categories:g.categories.filter(c=>!search||normalizePlanSearch(PLAN_CATEGORY_LABELS[c]).includes(normalizePlanSearch(search))||catalog.some(p=>p.category===c&&planSearchMatches(p,search)))})).filter(g=>g.categories.length);
+ const visibleGroups=PLAN_GROUPS.map(g=>({...g,categories:g.categories.filter(c=>(!nativePro||c!=="particulier")&&(!search||normalizePlanSearch(PLAN_CATEGORY_LABELS[c]).includes(normalizePlanSearch(search))||catalog.some(p=>p.category===c&&planSearchMatches(p,search))))})).filter(g=>g.categories.length);
  return <div className="min-h-screen bg-[#f4f3ef] text-slate-900 pb-24">
   <MetaSEO title="Offres et abonnements MKA.P-MS" description="Comparez les offres par activité, les options ponctuelles et les abonnements professionnels." url="https://www.mkapms.site/abonnements"/>
-  <div className="mx-auto max-w-6xl px-4 pt-3"><Breadcrumb items={[{name:"Accueil",url:"/"},{name:"Abonnements",url:"/abonnements"}]}/></div>
+  <div className="mx-auto max-w-6xl px-4 pt-3"><Breadcrumb items={[{name:"Accueil",url:nativePro?"/b2b":"/"},{name:"Abonnements",url:"/abonnements"}]}/></div>
   <section className="relative isolate overflow-hidden bg-[#071827] text-white px-4 py-10 md:py-16">
    <img src="/pubs/hero5-pro.jpg" alt="" className="absolute inset-0 -z-20 w-full h-full object-cover opacity-30"/>
    <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#071827] via-[#071827]/75 to-[#071827]/45"/>
-   <div className="mx-auto max-w-6xl"><p className="text-xs tracking-widest font-bold uppercase text-amber-300">MKA.P-MS · Catalogue des offres</p><h1 className="mt-2 text-3xl md:text-5xl font-black tracking-tight">Offres et abonnements</h1><p className="mt-3 max-w-2xl text-sm md:text-base leading-relaxed text-slate-200">Explorez les solutions par métier. Comparez les fonctionnalités, les tarifs et les conditions propres à votre activité.</p><div className="mt-5 flex flex-wrap gap-2 text-xs"><Link to="/utilisateurs/abonnements-utilisateur" className="inline-flex items-center gap-2 bg-white/10 border border-white/30 rounded-lg px-3 py-2"><CreditCard size={15}/> Mes abonnements</Link><Link to="/ia/abonnements/automobile" className="bg-white/10 border border-white/30 rounded-lg px-3 py-2">Options IA automobile</Link><Link to="/ia/abonnements" className="bg-white/10 border border-white/30 rounded-lg px-3 py-2">IA généraliste AL-HUDHUD·M</Link></div></div>
+   <div className="mx-auto max-w-6xl"><p className="text-xs tracking-widest font-bold uppercase text-amber-300">MKA.P-MS · Catalogue des offres</p><h1 className="mt-2 text-3xl md:text-5xl font-black tracking-tight">Offres et abonnements</h1><p className="mt-3 max-w-2xl text-sm md:text-base leading-relaxed text-slate-200">Explorez les solutions par métier. Comparez les fonctionnalités, les tarifs et les conditions propres à votre activité.</p><div className="mt-5 flex flex-wrap gap-2 text-xs"><Link to="/utilisateurs/abonnements-utilisateur" className="inline-flex items-center gap-2 bg-white/10 border border-white/30 rounded-lg px-3 py-2"><CreditCard size={15}/> Mes abonnements</Link>{!nativePro&&<><Link to="/ia/abonnements/automobile" className="bg-white/10 border border-white/30 rounded-lg px-3 py-2">Options IA automobile</Link><Link to="/ia/abonnements" className="bg-white/10 border border-white/30 rounded-lg px-3 py-2">IA généraliste AL-HUDHUD·M</Link></>}</div></div>
   </section>
   <main className="mx-auto max-w-6xl px-3 md:px-6 space-y-5 pt-4">
    <section aria-label="Choisir une activité" className="rounded-2xl bg-white border border-slate-200 p-4">

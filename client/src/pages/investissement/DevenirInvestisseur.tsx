@@ -19,6 +19,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import {isDedicatedVariant} from "../../lib/appVariant";
 import {
   ChevronLeft,
   TrendingUp,
@@ -149,14 +150,15 @@ export default function DevenirInvestisseur() {
           <p role="status" className="mt-3 break-words rounded-xl bg-[#e6edf2] p-3 text-sm font-bold">Référence {apply.data.reference}</p>
           <p className="mt-3 text-sm leading-relaxed text-slate-700">{apply.data.suite}</p>
           <p className="mt-3 text-xs leading-relaxed text-slate-600">La candidature ne constitue ni une validation du projet ni une demande de paiement. Conservez votre référence. Seules les candidatures envoyées avec un compte connecté sont associées à cet espace ; si vous avez candidaté sans compte, contactez l’assistance avec cette référence.</p>
-          <Link to="/investissement" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white">Espace investisseur <ArrowRight size={16}/></Link>
+          <Link to={isDedicatedVariant("investor")?"/investissement?onglet=dashboard":"/investissement"} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-sky-900 px-4 py-3 text-sm font-bold text-white">Espace investisseur <ArrowRight size={16}/></Link>
         </section>
       </div>
     );
   }
+  const etapesProjet=<section className="rounded-2xl bg-white p-4 shadow-sm md:p-6" aria-label="Étapes du projet"><h2 className="text-xl font-bold">Un parcours clair pour chaque projet</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">Vous pouvez présenter votre projet depuis tout pays de la liste. La disponibilité commerciale et les conditions sont étudiées séparément pour chaque territoire.</p><ol className="mt-4 grid gap-3 sm:grid-cols-2">{[["01","Présenter votre identité et votre projet"],["02","Examiner les justificatifs et le périmètre"],["03","Étudier les conditions écrites et les risques"],["04","Retrouver votre dossier et suivre les suites"]].map(([n,label])=><li key={n} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e6edf2] text-sky-900">{n}</span>{label}</li>)}</ol><p className="mt-3 text-xs text-slate-600">Toute éventuelle activation reste distincte de la candidature et soumise à vérification. Pour des précisions avant l’envoi, <Link to="/aide#contact" className="font-bold text-sky-900 underline">contactez l’assistance</Link>.</p></section>;
   return (
     <div className="min-h-screen bg-[#f3f5f7] pb-24 text-[#102334]">
-      <header className="relative isolate overflow-hidden bg-[#102334] text-white">
+      <header className={"relative isolate overflow-hidden bg-[#102334] text-white"+(isDedicatedVariant("investor")?" mka-investor-application-header":"")}>
         <img src="/b2b-pro/partenaires.webp" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover"/>
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#081b30] via-[#102334]/90 to-[#102334]/65"/>
         <div className="mx-auto max-w-5xl px-4 py-7 md:px-8 md:py-12">
@@ -165,14 +167,14 @@ export default function DevenirInvestisseur() {
             <p className="flex items-center justify-center gap-3 text-xs font-bold uppercase tracking-wide text-[#f4d181]"><span aria-hidden="true" className="h-0.5 w-7 shrink-0 bg-[#edc16c]"/><TrendingUp size={17} className="shrink-0"/> MKA.P-MS · Investisseurs<span aria-hidden="true" className="h-0.5 w-7 shrink-0 bg-[#edc16c]"/></p>
             <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight md:text-5xl">Devenir investisseur</h1>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-100 md:text-lg">Présentez votre profil et votre projet pour étude. Découvrez le cadre économique, les étapes de vérification et les conditions avant toute décision.</p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3"><a href="#candidature-investisseur" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#deb94e] px-4 py-3 text-sm font-bold text-[#102334]">Préparer ma candidature <ArrowRight size={16}/></a><Link to="/investisseurs/espace-investisseurs" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/60 px-4 py-3 text-sm font-bold">Explorer les univers</Link></div>
+            <div className="mt-6 flex flex-wrap justify-center gap-3"><a href="#candidature-investisseur" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#deb94e] px-4 py-3 text-sm font-bold text-[#102334]">Préparer ma candidature <ArrowRight size={16}/></a><Link to={isDedicatedVariant("investor")?"/investisseurs/espace-investisseurs?vue=univers":"/investisseurs/espace-investisseurs"} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-white/60 px-4 py-3 text-sm font-bold">Explorer les univers</Link></div>
             <p className="mt-4 text-xs leading-relaxed text-slate-200">À ce stade, aucun engagement ni versement n’est demandé. Aucun rendement n’est garanti.</p>
           </div>
         </div>
       </header>
       <div className="mx-auto max-w-3xl space-y-3 px-3 py-4 md:space-y-4 md:px-6 md:py-6">
         <section className="rounded-xl border border-[#d6bc75] bg-[#fffcf2] p-3"><p className="flex items-start gap-2 text-sm leading-relaxed text-slate-800"><ShieldCheck size={19} className="mt-0.5 shrink-0 text-[#9b7418]"/><span>La candidature concerne un droit économique temporaire, défini au contrat. Elle ne cède aucune part de MKA.P-MS et ne garantit aucun rendement.</span></p><details className="mt-2"><summary className="cursor-pointer text-xs font-semibold text-sky-900">Comprendre le cadre avant de candidater</summary><ul className="mt-2 space-y-2">{PRINCIPES.map(({icon:Icon,texte})=><li key={texte} className="flex items-start gap-2 text-xs leading-relaxed text-slate-700"><Icon size={15} className="mt-0.5 shrink-0 text-[#9b7418]"/>{texte}</li>)}</ul><p className="mt-2 text-xs leading-relaxed text-slate-700">La qualification juridique, comptable et fiscale du modèle doit être validée avant commercialisation.</p></details></section>
-        <section className="rounded-2xl bg-white p-4 shadow-sm md:p-6" aria-label="Étapes du projet"><h2 className="text-xl font-bold">Un parcours clair pour chaque projet</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">Vous pouvez présenter votre projet depuis tout pays de la liste. La disponibilité commerciale et les conditions sont étudiées séparément pour chaque territoire.</p><ol className="mt-4 grid gap-3 sm:grid-cols-2">{[["01","Présenter votre identité et votre projet"],["02","Examiner les justificatifs et le périmètre"],["03","Étudier les conditions écrites et les risques"],["04","Retrouver votre dossier et suivre les suites"]].map(([n,label])=><li key={n} className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#e6edf2] text-sky-900">{n}</span>{label}</li>)}</ol><p className="mt-3 text-xs text-slate-600">Toute éventuelle activation reste distincte de la candidature et soumise à vérification. Pour des précisions avant l’envoi, <Link to="/aide#contact" className="font-bold text-sky-900 underline">contactez l’assistance</Link>.</p></section>
+        {isDedicatedVariant("investor")?<details className="mka-investor-info-card"><summary>Les étapes et le cadre de votre candidature</summary>{etapesProjet}</details>:etapesProjet}
         <p id="candidature-investisseur" className="scroll-mt-24 text-xs text-slate-600">Les champs signalés * sont nécessaires à l’enregistrement de la candidature.</p>
         <section className={PANEL}>
           <StepTitle number="01" title="Votre identité et vos coordonnées" desc="Les informations de contact permettent de reprendre votre dossier. Indiquez de préférence une adresse e-mail ou un téléphone joignable."/>
@@ -251,7 +253,7 @@ export default function DevenirInvestisseur() {
           {!canSubmit&&!apply.isPending&&<p className="mt-2 text-xs text-slate-600">Renseignez le nom, le pays disponible dans la liste et votre situation de société. Vérifiez l’adresse e-mail et le montant si renseignés.</p>}
           <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-600"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-[#9b7418]"/>Aucun paiement ni contrat n’est déclenché par cette candidature. Le dossier est examiné avant toute activation.</p>
         </section>
-        <InvestorJourneyGuide candidature/>
+        {isDedicatedVariant("investor")?<details className="mka-investor-info-card"><summary>Guide de préparation et de suivi du projet</summary><InvestorJourneyGuide candidature/></details>:<InvestorJourneyGuide candidature/>}
       </div>
     </div>
   );

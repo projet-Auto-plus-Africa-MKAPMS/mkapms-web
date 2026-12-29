@@ -97,8 +97,8 @@ const normalizeSearch = (s:string) => s.normalize("NFD").replace(/[\u0300-\u036f
 export default function ControlCenter() {
   const { user,token,isSessionLoading } = useAuth();
   if (isSessionLoading || token !== getToken()) return <div className="p-5 text-sm" role="status">Vérification de la session…</div>;
-  if (!user || !token || !["super_admin","admin"].includes(user.role)) return <Navigate to="/" replace />;
-  return <ControlRoom key={`${user.id}:${user.role}`} isPdg={user.role==="super_admin"}/>;
+  if (!user || !token || user.role!=="super_admin") return <Navigate to="/" replace />;
+  return <ControlRoom key={`${user.id}:${token}`} isPdg={true}/>;
 }
 
 function ControlRoom({isPdg}:{isPdg:boolean}) {

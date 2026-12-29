@@ -2585,7 +2585,7 @@ export default function CentreIntelligences() {
                     <p className="truncate text-sm font-bold text-[#111]">{t.sujet}</p>
                     <p className="text-[11px] text-black/45">
                       {t.domaine} — priorité {t.priorite} —{" "}
-                      {t.dejaConnu ? "défaut déjà connu" : "aucune alerte interne avant"}
+                      {t.dejaConnu === null ? "alertes internes non accessibles" : t.dejaConnu ? "défaut déjà connu" : "aucune alerte interne avant"}
                     </p>
                   </button>
                   <Link to={`/admin/support/${t.ticketId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-sky-800 underline">Ouvrir dossier support →</Link>

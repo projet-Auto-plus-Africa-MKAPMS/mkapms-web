@@ -98,8 +98,7 @@ try {
   for(const c of [undefined,V1,NO]) assert.deepEqual(await smartEngineRouter.createCaller(ctx(c)).logSearch(fake),{skipped:true});
   assert.deepEqual(await smartEngineRouter.createCaller(ctx(YES,"/compte")).logSearch(fake),{skipped:true});
   const declared=await smartEngineRouter.createCaller(ctx(YES)).logSearch({...fake,qualifiedListing:true} as any);
-  assert.equal("skipped" in declared,false);
-  assert.equal("qualifiedSearch" in declared && declared.qualifiedSearch,false);
+  assert.deepEqual(declared,{accepted:true,qualifiedSearch:false});
   await waitCount(2);
   assert.equal((await getSearchStats()).total,1);
   assert.equal((await getSearchStats()).declaredTotal,1);
@@ -112,8 +111,9 @@ try {
   await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES)).kbObserve({...observation,value:RAW}),errorCode("BAD_REQUEST"));
   await assert.rejects(()=>smartEngineRouter.createCaller(ctx(YES)).kbObserve({...observation,attributes:{raw:RAW}}),errorCode("BAD_REQUEST"));
   const observed=await smartEngineRouter.createCaller(ctx(YES)).kbObserve(observation);
-  assert.equal(observed?.createdBy,null);
-  assert.equal(observed?.firstSource,"recherche_taxonomie_public_v2");
+  assert.deepEqual(observed,{accepted:true});
+  const storedObservation=(await db.select().from(smartKbEntries).where(eq(smartKbEntries.value,observation.value))).find(r=>r.firstSource==="recherche_taxonomie_public_v2");
+  assert.ok(storedObservation); assert.equal(storedObservation.createdBy,null);
 
   // Every search result is real: six unrestricted sale category searches,
   // six narrower text/ville searches, six rental category searches, and

@@ -2290,7 +2290,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "tables": [],
     "acces": [
-      "admin",
+      "pdg",
       "public"
     ],
     "textes": 0,
@@ -3886,8 +3886,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 37,
-        "mots": 207
+        "textes": 39,
+        "mots": 218
       },
       {
         "fichier": "client/src/pages/Confiance.tsx",
@@ -4083,8 +4083,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 98,
-    "mots": 632,
+    "textes": 100,
+    "mots": 643,
     "battement": "sonde",
     "manques": [
       {
@@ -6720,7 +6720,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 91,
-        "mots": 647
+        "mots": 645
       },
       {
         "fichier": "client/src/pages/GlobalCountryEngine.tsx",
@@ -7192,7 +7192,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 629,
-    "mots": 3243,
+    "mots": 3241,
     "battement": "contrat",
     "manques": [
       {
@@ -10957,11 +10957,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/utilisateurs/abonnements-utilisateur"
         ],
-        "cliquables": 4,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 9,
-        "mots": 31
+        "textes": 8,
+        "mots": 26
       },
       {
         "fichier": "client/src/pages/utilisateurs/CentreAlertesUtilisateur.tsx",
@@ -11310,8 +11310,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 588,
-    "mots": 3726,
+    "textes": 587,
+    "mots": 3721,
     "battement": "pont_os",
     "manques": [
       {
@@ -11771,8 +11771,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 31,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 79,
-        "mots": 351
+        "textes": 81,
+        "mots": 269
       }
     ],
     "ecransHotes": [
@@ -12073,8 +12073,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 110,
-    "mots": 559,
+    "textes": 112,
+    "mots": 477,
     "battement": "sonde",
     "manques": [
       {
@@ -12221,33 +12221,33 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/investissement/devenir-investisseur"
         ],
-        "cliquables": 7,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 77,
-        "mots": 564
+        "textes": 79,
+        "mots": 575
       },
       {
         "fichier": "client/src/pages/investissement/index.tsx",
         "routes": [
           "/investissement"
         ],
-        "cliquables": 3,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 19,
-        "mots": 75
+        "textes": 20,
+        "mots": 103
       },
       {
         "fichier": "client/src/pages/investisseurs/EspaceInvestisseurs.tsx",
         "routes": [
           "/investisseurs/espace-investisseurs"
         ],
-        "cliquables": 5,
+        "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 70,
-        "mots": 356
+        "textes": 100,
+        "mots": 547
       },
       {
         "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
@@ -12311,8 +12311,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 180,
-    "mots": 1102,
+    "textes": 213,
+    "mots": 1332,
     "battement": "pont_os",
     "manques": [
       {
@@ -13977,7 +13977,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/louer/tableau-bord-loueur"
         ],
-        "cliquables": 3,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 11,
@@ -15074,7 +15074,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "tables": [],
     "acces": [
       "admin",
-      "direction",
       "pdg",
       "public"
     ],
@@ -16784,8 +16783,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 217
+        "textes": 40,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/AbonnementsDefinitifs.tsx",
@@ -17099,8 +17098,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 331,
-    "mots": 1540,
+    "textes": 329,
+    "mots": 1534,
     "battement": "sonde",
     "manques": [
       {
@@ -18682,11 +18681,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/espace-pro"
         ],
-        "cliquables": 8,
+        "cliquables": 21,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 46,
-        "mots": 211
+        "textes": 89,
+        "mots": 350
       },
       {
         "fichier": "client/src/pages/HomePro.tsx",
@@ -18696,8 +18695,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 49,
-        "mots": 217
+        "textes": 74,
+        "mots": 337
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18951,8 +18950,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 227,
-    "mots": 1155,
+    "textes": 295,
+    "mots": 1414,
     "battement": "sonde",
     "manques": [
       {
@@ -22912,8 +22911,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "core": [
         "smart-engine/router.ts importe trpc.ts",
-        "smart-engine/router.ts importe db.ts",
-        "smart-engine/services/action-tasks.ts importe db.ts"
+        "smart-engine/router.ts importe schema.ts",
+        "smart-engine/router.ts importe db.ts"
       ],
       "country": [
         "smart-engine/services/action-tasks.ts importe country-os/index.ts"
@@ -23325,9 +23324,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart_user_memory"
     ],
     "acces": [
-      "admin",
       "connecte",
-      "direction",
       "pdg",
       "public"
     ],
@@ -23436,7 +23433,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart_cycle_runs"
     ],
     "acces": [
-      "admin"
+      "pdg"
     ],
     "textes": 46,
     "mots": 192,
@@ -24553,8 +24550,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 217
+        "textes": 40,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/DossierClient.tsx",
@@ -25321,8 +25318,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1207,
-    "mots": 5400,
+    "textes": 1205,
+    "mots": 5394,
     "battement": "sonde",
     "manques": [
       {

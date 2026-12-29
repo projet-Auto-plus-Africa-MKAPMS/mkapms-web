@@ -54,8 +54,8 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
 export default function CentreSystemeIntelligent() {
   const { user,token,isSessionLoading } = useAuth();
   if(isSessionLoading||token!==getToken())return <p role="status" className="p-5 text-sm">Vérification de la session…</p>;
-  if(!user||!token||!["super_admin","admin"].includes(user.role))return <Navigate to="/" replace/>;
-  return <AuditWorkspace key={`${user.id}:${user.role}`}/>;
+  if(!user||!token||user.role!=="super_admin")return <Navigate to="/" replace/>;
+  return <AuditWorkspace key={`${user.id}:${token}`}/>;
 }
 function AuditWorkspace() {
   const [message, setMessage] = useState<string | null>(null);

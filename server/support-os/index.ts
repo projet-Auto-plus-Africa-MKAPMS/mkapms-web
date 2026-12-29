@@ -145,7 +145,7 @@ export const supportOsRouter = router({
   /** Point 141 — file enrichie : domaine du ticket et défaut déjà connu. */
   fileDiagnostiquee: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(200).default(40) }).optional())
-    .query(({ input }) => fileDiagnostiquee(input?.limit ?? 40)),
+    .query(({ ctx, input }) => fileDiagnostiquee(input?.limit ?? 40, ctx.user.role === "super_admin")),
 
   /**
    * Point 141 — dossier complet d'un ticket : compte, commande, paiement,
@@ -153,7 +153,7 @@ export const supportOsRouter = router({
    */
   dossier: adminProcedure
     .input(z.object({ ticketId: z.number().int().positive() }))
-    .query(({ input }) => dossierTicket(input.ticketId)),
+    .query(({ ctx, input }) => dossierTicket(input.ticketId, ctx.user.role === "super_admin")),
 
   /** Point 141 — même dossier à partir d'un message libre, avant tout ticket. */
   dossierMessage: adminProcedure
@@ -164,5 +164,5 @@ export const supportOsRouter = router({
         userId: z.number().int().positive().optional(),
       }),
     )
-    .query(({ input }) => dossierMessage(input)),
+    .query(({ ctx, input }) => dossierMessage(input, ctx.user.role === "super_admin")),
 });

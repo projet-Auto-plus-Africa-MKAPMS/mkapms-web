@@ -22,7 +22,8 @@ import { db } from "../db.js";
 import { notifications,users } from "../schema.js";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "../trpc.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
-import { listTriggers, notifyEvent } from "./triggers.js";
+import { listTriggers, notifyEvent, SMART_PDG_REPORT_EVENT, isSmartControlLink, pdgRecipients } from "./triggers.js";
+import { TRPCError } from "@trpc/server";
 
 export { notifyEvent, notifyDirection, directionRecipients, NOTIFICATION_TRIGGERS } from "./triggers.js";
 export type { NotificationEvent, NotifyEventInput } from "./triggers.js";
@@ -119,9 +120,9 @@ export async function notifyPersonalReminderInApp(
 /** Mandatory internal governance alert: only current Direction roles, no provider,
  * no external channels. Called inside the alert transaction. */
 export async function notifyDirectionAdvisoryInApp(tx:Pick<typeof db,"select"|"insert">,input:{now:Date;alertCount:number}):Promise<number>{
- const recipients=await tx.select({id:users.id}).from(users).where(and(inArray(users.role,["super_admin","admin"]),eq(users.status,"active")));
+ const recipients=await tx.select({id:users.id}).from(users).where(and(eq(users.role,"super_admin"),eq(users.status,"active")));
  if(!recipients.length)return 0;
- const rows=await tx.insert(notifications).values(recipients.map(r=>({userId:r.id,type:"supervision_consultative",title:"Supervision : nouveaux signaux à examiner",body:`${input.alertCount} alerte(s) de Direction sont disponibles dans le Centre de contrôle. Aucune mesure automatique.`,url:"/superadmin/smart-engine?tab=alertes",createdAt:input.now}))).returning({id:notifications.id});
+ const rows=await tx.insert(notifications).values(recipients.map(r=>({userId:r.id,type:"supervision_consultative",title:"Supervision : nouveaux signaux à examiner",body:`${input.alertCount} alerte(s) sont disponibles dans le Centre de contrôle PDG. Aucune mesure automatique.`,url:"/superadmin/smart-engine?tab=alertes",createdAt:input.now}))).returning({id:notifications.id});
  return rows.length;
 }
 
@@ -324,7 +325,12 @@ export const notificationOsRouter = router({
       language: z.string().min(2).max(8).optional(),
       channels: z.array(z.enum(["email", "sms", "push", "inapp"])).optional(),
     }))
-    .mutation(({ input }) => notifyEvent(input)),
+    .mutation(async ({ctx,input})=>{
+      if(input.event===SMART_PDG_REPORT_EVENT||isSmartControlLink(input.url)){
+        if(ctx.user.role!=="super_admin"||!(await pdgRecipients()).includes(input.userId))throw new TRPCError({code:"FORBIDDEN",message:"Notification de contrôle réservée au PDG."});
+      }
+      return notifyEvent(input);
+    }),
 
   controlCenterFeed: publicProcedure.query(() => controlCenterFeed()),
   dashboard: adminProcedure.query(() => dashboard()),
@@ -357,8 +363,11 @@ export const notificationOsRouter = router({
         variables: z.array(z.string()).default([]),
         active: z.boolean().default(true),
       }))
-      .mutation(({ input }) => upsertTemplate(input)),
-    list: adminProcedure.query(async () => db.select().from(notifTemplates).orderBy(notifTemplates.key)),
+      .mutation(({ctx,input})=>{
+        if(input.key===SMART_PDG_REPORT_EVENT&&ctx.user.role!=="super_admin")throw new TRPCError({code:"FORBIDDEN",message:"Modèle de contrôle réservé au PDG."});
+        return upsertTemplate(input);
+      }),
+    list: adminProcedure.query(({ctx})=>db.select().from(notifTemplates).where(ctx.user.role==="super_admin"?undefined:sql`${notifTemplates.key} <> ${SMART_PDG_REPORT_EVENT}`).orderBy(notifTemplates.key)),
   }),
 
   dispatch: adminProcedure
@@ -370,11 +379,14 @@ export const notificationOsRouter = router({
       vars: z.record(z.union([z.string(), z.number()])).optional(),
       category: z.string().max(48).optional(),
     }))
-    .mutation(({ input }) => dispatch(input as any)),
+    .mutation(async ({ctx,input})=>{
+      if(input.templateKey===SMART_PDG_REPORT_EVENT&&(ctx.user.role!=="super_admin"||!(await pdgRecipients()).includes(input.userId)))throw new TRPCError({code:"FORBIDDEN",message:"Rapport de contrôle réservé au PDG."});
+      return dispatch(input as any);
+    }),
 
   log: adminProcedure
     .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
-    .query(({ input }) =>
-      db.select().from(notifDispatchLog).orderBy(desc(notifDispatchLog.createdAt)).limit(input?.limit ?? 100),
+    .query(({ctx,input}) =>
+      db.select().from(notifDispatchLog).where(ctx.user.role==="super_admin"?undefined:sql`coalesce(${notifDispatchLog.templateKey},'') <> ${SMART_PDG_REPORT_EVENT}`).orderBy(desc(notifDispatchLog.createdAt)).limit(input?.limit ?? 100),
     ),
 });

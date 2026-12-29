@@ -110,10 +110,26 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
   }
   if(!pdg){
    const selectMenu=async(name)=>{await page.getByRole("button",{name:"Ouvrir le menu"}).click();await menu.getByRole("button",{name,exact:true}).click();};
-   await selectMenu("Explorer");
-   const explorer=page.getByRole("region",{name:"Explorer AL-HUDHUD·M"});await explorer.waitFor();
+   // These are only shortcuts to the existing owner-scoped modules. Search covers
+   // personal tools, account links and history, but does not confer any rights.
+   await page.getByRole("button",{name:"Ouvrir le menu"}).click();
+   const personalMenu=page.getByRole("dialog",{name:"Menu personnel AL-HUDHUD·M"});await personalMenu.waitFor();
+   assert.equal(await personalMenu.getByRole("button",{name:"Code & développement",exact:true}).count(),paid?1:0);
+   assert.equal(await personalMenu.getByRole("button",{name:"Coffre de la plateforme autorisé",exact:true}).count(),0);
+   await personalMenu.getByRole("button",{name:"Pays et langue",exact:true}).click();const regional=page.getByRole("dialog",{name:"Pays et langue",exact:true});await regional.waitFor();await page.keyboard.press("Escape");await regional.waitFor({state:"hidden"});assert(await personalMenu.isVisible());
+   const filter=personalMenu.getByRole("searchbox",{name:"Rechercher",exact:true});await filter.fill("reGlages de voix");
+   assert.equal(await personalMenu.getByRole("button",{name:"Paramètres",exact:true}).count(),0);
+   assert.equal(await personalMenu.getByRole("link",{name:"Abonnements",exact:true}).count(),0);
+   await personalMenu.getByRole("button",{name:"Réglages de voix",exact:true}).click();await page.getByRole("region",{name:"Réglages de la voix"}).waitFor();
+   assert(!calls.some(([p])=>p==="intelligences.apercuVoix"));
+   await selectMenu("Personnaliser");await page.getByRole("region",{name:"Personnaliser AL-HUDHUD·M"}).waitFor();
+   await page.getByRole("button",{name:"Ouvrir le menu"}).click();await personalMenu.waitFor();await filter.fill("abonnements");
+   assert(await personalMenu.getByRole("link",{name:"Abonnements",exact:true}).isVisible());assert.equal(await personalMenu.getByRole("button",{name:"Rappels personnels",exact:true}).count(),0);
+   await filter.fill("aucun résultat fixture");await personalMenu.getByText("Aucune rubrique correspondante.",{exact:false}).waitFor();await page.keyboard.press("Escape");await personalMenu.waitFor({state:"hidden"});await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="Ouvrir le menu");
+   if(!paid){await selectMenu("Connecteurs personnels");await page.getByRole("heading",{name:"Connecter mes outils"}).waitFor();await page.getByText("Forfait développeur IA payé",{exact:false}).waitFor();assert.equal(await page.getByRole("button",{name:"Autoriser GitHub"}).count(),0);assert(!calls.some(([p])=>p==="developerConsent.beginGithub"));}
+   await selectMenu("Explorer");const explorer=page.getByRole("region",{name:"Explorer AL-HUDHUD·M"});await explorer.waitFor();
    assert(await explorer.getByText("Rappels personnels ponctuels").isVisible());
-   await explorer.getByRole("button",{name:/^Planifié/}).click();const reminderPanel=page.getByRole("region",{name:"Rappels personnels"});await reminderPanel.getByText("Aucun rappel enregistré.").waitFor();
+   await selectMenu("Rappels personnels");const reminderPanel=page.getByRole("region",{name:"Rappels personnels"});await reminderPanel.getByText("Aucun rappel enregistré.").waitFor();
    await reminderPanel.getByLabel("Titre du rappel").fill("Rappel fixture");
    const date=new Date(Date.now()+3600_000);const local=new Date(date.getTime()-date.getTimezoneOffset()*60_000).toISOString().slice(0,16);
    await reminderPanel.getByLabel("Date et heure locales").fill(local);
@@ -154,6 +170,9 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
    for(const forbidden of ["intelligences.chantierProjets","intelligences.indicateursAccueil","intelligences.lancerMission","intelligences.modelesDisponibles"])assert(!calls.some(([p])=>p===forbidden),forbidden);
   }else{
+   assert.equal(await menu.getByRole("button",{name:"Rappels personnels",exact:true}).count(),0);
+   assert.equal(await menu.getByRole("button",{name:"Personnaliser",exact:true}).count(),0);
+   assert.equal(await menu.getByRole("button",{name:"Réglages de voix",exact:true}).count(),0);
    await menu.getByRole("button",{name:"Projets",exact:true}).click();
    await page.getByRole("heading",{name:"Projets Chantier"}).waitFor();await page.getByText("Aucun projet créé pour l'instant.",{exact:false}).waitFor();
    assert(calls.some(([p])=>p==="intelligences.chantierProjets"));assert(!calls.some(([p])=>p==="intelligences.projetsPersonnels"));

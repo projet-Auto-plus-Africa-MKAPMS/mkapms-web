@@ -289,14 +289,15 @@ export const proRouter = router({
 
   locationUpdateStatus: protectedProcedure
     .input(z.object({
-      vehiculeId: z.number(),
+      vehiculeId: z.number().int().positive(),
       status: z.enum(["disponible", "reserve", "loue", "en_entretien", "bloque", "indisponible"]),
     }))
     .mutation(async ({ ctx, input }) => {
-      await db.update(locationFlotte).set({
+      const [changed]=await db.update(locationFlotte).set({
         status: input.status,
         updatedAt: new Date(),
-      }).where(and(eq(locationFlotte.id, input.vehiculeId), eq(locationFlotte.userId, ctx.user.uid)));
+      }).where(and(eq(locationFlotte.id, input.vehiculeId), eq(locationFlotte.userId, ctx.user.uid))).returning({id:locationFlotte.id});
+      if(!changed)throw new TRPCError({code:"NOT_FOUND",message:"Véhicule introuvable."});
       return { ok: true };
     }),
 
@@ -306,8 +307,8 @@ export const proRouter = router({
 
   locationCreateContrat: protectedProcedure
     .input(z.object({
-      vehiculeId: z.number(),
-      clientId: z.number(),
+      vehiculeId: z.number().int().positive(),
+      clientId: z.number().int().positive(),
       dateDebut: z.string(),
       dateFin: z.string(),
       prixTotal: z.string().optional(),
@@ -316,35 +317,31 @@ export const proRouter = router({
       etatDepartNotes: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      const [c] = await db.insert(locationContrats).values({
-        vehiculeId: input.vehiculeId,
-        loueurId: ctx.user.uid,
-        clientId: input.clientId,
-        dateDebut: new Date(input.dateDebut),
-        dateFin: new Date(input.dateFin),
-        prixTotal: input.prixTotal,
-        cautionMontant: input.cautionMontant,
-        kmDepart: input.kmDepart,
-        etatDepartNotes: input.etatDepartNotes,
-        status: "en_cours",
-      }).returning();
-      // Block the calendar
-      await db.insert(locationCalendrier).values({
-        vehiculeId: input.vehiculeId,
-        dateDebut: new Date(input.dateDebut),
-        dateFin: new Date(input.dateFin),
-        type: "reservation",
-        contratId: c.id,
+      // Legacy location_flotte has no proved relation to annonces or a
+      // reservation, and location_contrats.clientId has no defined FK. A
+      // user's arbitrary numeric input cannot identify an authorized client.
+      // Keep the registered action, but never create a contract/calendar
+      // entry or update a vehicle until a real client/vehicle link is proved.
+      // Resolve ownership inside the transaction, before returning the
+      // same generic not-found response for unknown or third-party vehicles.
+      return db.transaction(async tx=>{
+        const [owned]=await tx.select({id:locationFlotte.id}).from(locationFlotte)
+          .where(and(eq(locationFlotte.id,input.vehiculeId),eq(locationFlotte.userId,ctx.user.uid))).limit(1).for("update");
+        if(!owned)throw new TRPCError({code:"NOT_FOUND",message:"Véhicule introuvable."});
+        throw new TRPCError({code:"PRECONDITION_FAILED",message:"Client à confirmer : aucun lien vérifié entre ce client, le véhicule et la location. Aucun contrat n’a été créé."});
       });
-      // Update vehicle status
-      await db.update(locationFlotte).set({ status: "loue", updatedAt: new Date() }).where(eq(locationFlotte.id, input.vehiculeId));
-      return c;
     }),
 
   locationGetCalendrier: protectedProcedure
-    .input(z.object({ vehiculeId: z.number() }))
-    .query(async ({ input }) => {
-      return db.select().from(locationCalendrier).where(eq(locationCalendrier.vehiculeId, input.vehiculeId)).orderBy(locationCalendrier.dateDebut);
+    .input(z.object({ vehiculeId: z.number().int().positive() }))
+    .query(async ({ ctx,input }) => {
+      // One owner-filtered join, including owned vehicles with no dates.
+      // Never query calendar notes separately after an ownership check.
+      const rows=await db.select({calendar:locationCalendrier}).from(locationFlotte)
+        .leftJoin(locationCalendrier,eq(locationCalendrier.vehiculeId,locationFlotte.id))
+        .where(and(eq(locationFlotte.id,input.vehiculeId),eq(locationFlotte.userId,ctx.user.uid))).orderBy(locationCalendrier.dateDebut);
+      if(!rows.length)throw new TRPCError({code:"NOT_FOUND",message:"Véhicule introuvable."});
+      return rows.flatMap(r=>r.calendar?[r.calendar]:[]);
     }),
 
   // ─── LIVRAISON PIÈCES — vérification compatibilité ────

@@ -1,10 +1,11 @@
 import {Link} from "react-router-dom";
 import {trpc} from "../lib/trpc";
 import {useAuth} from "../lib/auth";
+import {isDedicatedVariant} from "../lib/appVariant";
 import {RentalRequests} from "../components/location/RentalRequests";
 export default function TableauBordLoueur(){
  const {user}=useAuth();
- return <main className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-4"><Link to="/louer" className="text-sm font-bold text-slate-600">← Location</Link><header className="rounded-2xl bg-slate-900 p-5 text-white"><p className="text-xs uppercase font-bold text-amber-300">Espace loueur</p><h1 className="mt-2 text-2xl font-bold">Gestion des locations</h1><p className="mt-2 text-sm text-slate-200">Annonces, demandes reçues et suivi commercial.</p></header>{user&&<Stats key={user.id} userId={user.id}/>}<RentalRequests owner/><Link to="/vendre" className="inline-block rounded-lg bg-slate-900 p-3 text-sm font-bold text-white">Publier une annonce de location</Link></main>
+ return <main className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-4"><Link to="/louer" className="text-sm font-bold text-slate-600">← Location</Link><header className="rounded-2xl bg-slate-900 p-5 text-white"><p className="text-xs uppercase font-bold text-amber-300">Espace loueur</p><h1 className="mt-2 text-2xl font-bold">Gestion des locations</h1><p className="mt-2 text-sm text-slate-200">Annonces, demandes reçues et suivi commercial.</p></header>{user&&<Stats key={user.id} userId={user.id}/>}<RentalRequests owner/><Link to={isDedicatedVariant("pro")?"/vendre?depot=1&type=location":"/vendre"} className="inline-block rounded-lg bg-slate-900 p-3 text-sm font-bold text-white">Publier une annonce de location</Link></main>
 }
 function Stats({userId}:{userId:number}){
  const q=trpc.rentalContracts.myLoueurStats.useQuery({sessionUserId:userId},{retry:false});

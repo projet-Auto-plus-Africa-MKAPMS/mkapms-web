@@ -3,7 +3,7 @@
  *
  * Accès :
  *  - Intelligence & Décision → PDG uniquement (`pdgProcedure`).
- *  - Supervision & Opérations → PDG + Directeur (`directionProcedure`).
+ *  - Supervision & Opérations → PDG uniquement (`pdgProcedure`).
  *
  * Lecture seule : aucune mutation. Les décisions sensibles restent validées
  * ailleurs (Smart Engine / optimisations) par un humain.
@@ -21,6 +21,6 @@ export const centralEnginesRouter = router({
   // Moteur 1 — Intelligence & Décision (PDG uniquement).
   intelligence: pdgProcedure.query(() => intelligenceReport()),
 
-  // Moteur 2 — Supervision & Opérations (PDG + Directeur).
-  supervision: directionProcedure.query(() => supervisionReport()),
+  // Moteur 2 — Supervision & Opérations (PDG uniquement, incluant les alertes Smart).
+  supervision: pdgProcedure.query(() => supervisionReport()),
 });

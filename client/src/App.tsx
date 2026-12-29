@@ -1296,7 +1296,7 @@ export default function App() {
             <Route path="/superadmin/admin-historique-vehicules" element={<P module="back_office" name="Super Admin"><AdminHistoriqueVehicules /></P>} />
             <Route path="/superadmin/admin-depannage" element={<P module="back_office" name="Super Admin"><AdminDepannage /></P>} />
             <Route path="/superadmin/admin-employes" element={<P module="back_office" name="Super Admin"><AdminEmployes /></P>} />
-            <Route path="/superadmin/admin-fraude" element={<P module="back_office" name="Super Admin"><AdminFraude /></P>} />
+            <Route path="/superadmin/admin-fraude" element={<P module="centre_pdg" name="Super Admin"><AdminFraude /></P>} />
             <Route path="/superadmin/garages/:garageId" element={<P module="back_office" name="Dossier du garage"><DossierGarage /></P>} />
             <Route path="/superadmin/admin-garage" element={<P module="back_office" name="Super Admin"><AdminGarage /></P>} />
             <Route path="/superadmin/admin-general" element={<P module="back_office" name="Super Admin"><AdminGeneral /></P>} />
@@ -1322,7 +1322,7 @@ export default function App() {
             <Route path="/superadmin/gestion-employes-m-k-a-p-m-s" element={<P module="back_office" name="Super Admin"><GestionEmployesMKAPMS /></P>} />
             <Route path="/superadmin" element={<P module="back_office" name="Super Admin"><SuperAdminDashboard /></P>} />
             <Route path="/superadmin/core-engine-beta" element={<P module="back_office" name="Super Admin"><CoreEngineBeta /></P>} />
-            <Route path="/superadmin/smart-engine" element={<P module="back_office" name="Système Intelligent"><SmartEngineControlCenter /></P>} />
+            <Route path="/superadmin/smart-engine" element={<P module="centre_pdg" name="Système Intelligent"><SmartEngineControlCenter /></P>} />
             <Route path="/superadmin/visibilite-croissance" element={<P module="back_office" name="Visibilité & Croissance"><VisibilityControlCenter /></P>} />
             <Route path="/superadmin/permission-engine" element={<P module="back_office" name="Moteur de Permissions"><PermissionEngineControlCenter /></P>} />
             <Route path="/superadmin/redirection-engine" element={<P module="back_office" name="Moteur de Redirection"><RedirectionEngineControlCenter /></P>} />

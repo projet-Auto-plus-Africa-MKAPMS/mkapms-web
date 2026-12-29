@@ -8,9 +8,11 @@ import HeaderBrandLogo from "./HeaderBrandLogo";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import { NativeNotificationsLink } from "./NativeNotificationsLink";
 import "./NativeAppPortals.css";
+import "./NativeInvestorPortal.css";
 
 const HOME="/investisseurs/espace-investisseurs";
 const UNIVERS=HOME+"?vue=univers";
+const INVESTOR_HELP=HOME+"?vue=assistance";
 const APPLY="/investissement/devenir-investisseur";
 const ACCOUNT="/investissement?onglet=dashboard";
 const HELP="/aide";
@@ -19,10 +21,13 @@ const HELP="/aide";
 // menus. Their real contents remain shared, but never their marketplace chrome.
 const ACCOUNT_SUPPORT_PATHS=new Set(["/compte","/parametres","/notifications","/utilisateurs","/utilisateurs/securite-utilisateur","/utilisateurs/suppression-compte","/suppression-compte","/aide","/confidentialite","/documents"]);
 function accountSupportPath(path:string){return ACCOUNT_SUPPORT_PATHS.has(path)||path.startsWith("/notifications/");}
-export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
+export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
 const COMMAND_WORK_PATHS=new Set(["/vo","/dossier-client","/journal-activite","/compta-dirigeant","/atelier-pro","/catalogue-technique","/suivi-vehicule"]);
 export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
-export const isProPortalPath=(path:string)=>accountSupportPath(path)||["/b2b","/espace-pro","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/espace-transporteur","/comptables","/aide","/partenaires","/partenaires/inscription-partenaire","/investissement","/investissement/devenir-investisseur","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/abonnements","/confidentialite","/documents","/compte","/messagerie","/garage-plus","/comptabilite","/finance","/import-africa","/vente/reservations","/vente/stock","/depot-annonce","/acheter/estimation","/espace-fournisseur"].includes(path);
+// Only the constructor of native PRO examines these continuation paths.
+// Route elements and server authorization remain exactly as registered.
+const proContinuationPath=(path:string)=>["/vendre","/pro/dossier","/pro/avis","/partenaires/mes-candidatures","/utilisateurs/abonnements-utilisateur","/vente/dossier-client","/acheter","/louer/pro","/louer/pro/candidature","/louer/tableau-bord-loueur","/louer/programme-vtc","/garages","/pieces","/demarches/carte-grise-demarche","/louer","/demande-publicite"].includes(path)||["/aide/dossier/","/acheter/professionnel/vehicule/","/louer/pro/vehicule/","/comptabilite/","/finance/"].some(prefix=>path.startsWith(prefix)&&path.length>prefix.length);
+export const isProPortalPath=(path:string)=>proContinuationPath(path)||accountSupportPath(path)||["/b2b","/espace-pro","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/espace-transporteur","/comptables","/aide","/partenaires","/partenaires/inscription-partenaire","/investissement","/investissement/devenir-investisseur","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/abonnements","/confidentialite","/documents","/compte","/messagerie","/garage-plus","/comptabilite","/finance","/import-africa","/vente/reservations","/vente/stock","/depot-annonce","/acheter/estimation","/espace-fournisseur"].includes(path);
 export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||["/ia/abonnements","/utilisateurs/portefeuille-ia"].includes(path);
 
 function PortalBrand({to,title,prefix}:{to:string;title:string;prefix:string}){
@@ -42,7 +47,7 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Accueil",to:HOME,icon:Home},
   {label:"Univers",to:UNIVERS,icon:Search},
   {label:"Candidature",to:APPLY,icon:ClipboardCheck},
-  {label:"Assistance",to:HELP,icon:LifeBuoy},
+  {label:"Assistance",to:INVESTOR_HELP,icon:LifeBuoy},
   {label:"Compte",to:privateLink(ACCOUNT),icon:UserRound},
  ];
  const personal=[
@@ -53,12 +58,12 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Vérification du profil",to:"/investissement?onglet=kyc",icon:ShieldCheck},
   {label:"Assistant investisseur",to:"/investissement?onglet=assistant",icon:Sparkles},
  ];
- const vueUnivers=new URLSearchParams(loc.search).get("vue")==="univers";
- const active=(item:string)=>item===HOME?loc.pathname===HOME&&!vueUnivers:item===UNIVERS?loc.pathname===HOME&&vueUnivers:item===HELP?loc.pathname==="/aide":item===APPLY?loc.pathname===APPLY:loc.pathname==="/investissement";
+ const vue=new URLSearchParams(loc.search).get("vue");
+ const active=(label:string)=>label==="Accueil"?loc.pathname===HOME&&vue!=="univers"&&vue!=="assistance":label==="Univers"?loc.pathname===HOME&&vue==="univers":label==="Assistance"?(loc.pathname===HOME&&vue==="assistance")||loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/")||loc.pathname==="/confidentialite":label==="Candidature"?loc.pathname===APPLY:loc.pathname==="/investissement"||(accountSupportPath(loc.pathname)&&loc.pathname!=="/aide"&&loc.pathname!=="/confidentialite");
  const go=(to:string)=>{
   setOpen(false);
   if(to===HOME&&loc.pathname===HOME)window.scrollTo(0,0);
-  if(to===UNIVERS&&loc.pathname===HOME)window.scrollTo(0,0);
+  if((to===UNIVERS||to===INVESTOR_HELP)&&loc.pathname===HOME)window.scrollTo(0,0);
  };
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
@@ -79,7 +84,8 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>
-  <nav aria-label="Navigation de l’application investisseur" className="mka-native-investor-bottom">{links.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)} aria-current={active(to)?"page":undefined}><Icon size={21}/><span>{label}</span></Link>)}</nav>
+  <footer className="mka-investor-footer" aria-label="Informations de l’application investisseur"><div><strong>MKA.P-MS · Investisseur</strong><small>Projet et suivi contractuel · Aucun rendement garanti</small></div><nav aria-label="Informations et assistance investisseur"><Link to="/aide#cgv">Conditions</Link><Link to="/confidentialite">Confidentialité</Link><Link to="/aide#mentions">Mentions légales</Link><Link to="/aide#contact">Contact</Link></nav></footer>
+  <nav aria-label="Navigation de l’application investisseur" className="mka-native-investor-bottom">{links.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)} aria-current={active(label)?"page":undefined}><Icon size={21}/><span>{label}</span></Link>)}</nav>
  </div>;
 }
 
@@ -100,16 +106,21 @@ export function NativeProPortal({children}:{children:ReactNode}){
   {label:"Compte",to:account,icon:UserRound},
  ];
  const tools=[
+  {label:"Outils professionnels",to:"/b2b?vue=services",icon:BriefcaseBusiness},
   {label:"Atelier Pro",to:"/b2b?metier=atelier",icon:BriefcaseBusiness},
   {label:"Vente automobile",to:"/b2b?metier=vente",icon:FileText},
+  {label:"Location professionnelle",to:"/louer/pro",icon:Truck},
+  {label:"Comparer les services",to:"/b2b?vue=offres",icon:Wallet},
   {label:"Transport et livraison",to:"/b2b?metier=transport",icon:Truck},
   {label:"Espace investisseurs",to:HOME,icon:Target},
   {label:"Présenter mon entreprise",to:"/partenaires/inscription-partenaire",icon:ClipboardCheck},
   {label:"Abonnements professionnels",to:"/abonnements?categorie=pro_vente",icon:Wallet},
   {label:user?.role==="supplier"&&signed?"Mon espace fournisseur":user?.role==="carrier"&&signed?"Mon espace transporteur":"Mon espace professionnel",to:account,icon:LayoutDashboard},
   {label:"Confidentialité",to:"/confidentialite",icon:ShieldCheck},
+  {label:"Informations professionnelles",to:"/b2b?vue=informations",icon:FileText},
  ];
- const active=(item:string)=>item===home?loc.pathname===home&&!new URLSearchParams(loc.search).has("metier")&&new URLSearchParams(loc.search).get("vue")!=="metiers":item===metiers?loc.pathname===home&&new URLSearchParams(loc.search).get("vue")==="metiers":item===HELP?loc.pathname==="/aide":item.includes("metier=partenaires")?loc.pathname===home&&new URLSearchParams(loc.search).get("metier")==="partenaires":loc.pathname===account||loc.pathname==="/compte";
+ const params=new URLSearchParams(loc.search),metier=params.get("metier"),vue=params.get("vue");
+ const active=(item:string)=>item===home?loc.pathname===home&&!metier&&(!vue||!["metiers","services","offres","annonces","informations"].includes(vue)):item===metiers?loc.pathname===home&&(!!metier&&metier!=="partenaires"||!!vue&&["metiers","services","offres","annonces"].includes(vue)):item===HELP?loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/"):item.includes("metier=partenaires")?loc.pathname===home&&metier==="partenaires"||loc.pathname==="/partenaires"||loc.pathname.startsWith("/partenaires/"):loc.pathname===account||["/compte","/parametres","/documents","/messagerie","/utilisateurs/abonnements-utilisateur"].includes(loc.pathname);
  const go=(to:string)=>{setOpen(false);if(to===home&&loc.pathname===home)window.scrollTo(0,0);if(to===metiers&&loc.pathname===home)window.scrollTo(0,0);};
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
@@ -121,10 +132,11 @@ export function NativeProPortal({children}:{children:ReactNode}){
     <div className="mka-native-investor-menu-heading"><span><strong>Menu professionnel</strong><small>Votre activité et les services B2B</small></span><button type="button" className="mka-native-menu-toggle" aria-label="Fermer le menu professionnel" onClick={close}><X size={23}/></button></div>
     <nav aria-label="Navigation professionnelle">{links.slice(0,4).map(({label,to,icon:Icon})=><Link key={to} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>
     <h2>Parcours et services</h2>
-    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link></nav>{externalAccount&&<nav aria-label="Accès du compte partenaire"><Link to="/messagerie" onClick={()=>setOpen(false)}>Messages</Link><NativeAppLogout variant="pro" className="text-slate-800"/></nav>}</>}
+    <nav aria-label="Services professionnels">{tools.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)}><Icon size={20}/>{label}</Link>)}</nav>{signed&&<><h2>Mon compte MKA.P-MS</h2><nav aria-label="Paramètres du compte professionnel"><Link to="/compte?tab=profil&section=infos" onClick={()=>setOpen(false)}><UserRound size={20}/>Profil du compte</Link><Link to="/parametres" onClick={()=>setOpen(false)}><Settings size={20}/>Paramètres</Link><Link to="/utilisateurs/abonnements-utilisateur" onClick={()=>setOpen(false)}><Wallet size={20}/>Mes abonnements</Link></nav>{externalAccount&&<nav aria-label="Accès du compte partenaire"><Link to="/messagerie" onClick={()=>setOpen(false)}>Messages</Link><NativeAppLogout variant="pro" className="text-slate-800"/></nav>}</>}
    </div>
   </dialog>
   <div className="mka-native-portal-content">{children}</div>
+  <footer className="mka-native-pro-footer" data-testid="native-pro-footer"><div><strong>MKA.P-MS PRO</strong><span>Votre activité, votre réseau professionnel.</span></div><nav aria-label="Informations et accès professionnels"><Link to="/abonnements?categorie=pro_vente">Offres pro</Link><Link to={signed?"/utilisateurs/abonnements-utilisateur":account}>{signed?"Mes abonnements":"Accès professionnel"}</Link><Link to="/aide">Aide et contact</Link><Link to="/aide#cgv">Conditions</Link><Link to="/confidentialite">Confidentialité</Link><Link to="/b2b?vue=informations">Toutes les informations</Link></nav></footer>
   <nav aria-label="Navigation de l’application professionnelle" className="mka-native-investor-bottom">{links.map(({label,to,icon:Icon})=><Link key={label} to={to} onClick={()=>go(to)} aria-current={active(to)?"page":undefined}><Icon size={21}/><span>{label}</span></Link>)}</nav>
  </div>;
 }

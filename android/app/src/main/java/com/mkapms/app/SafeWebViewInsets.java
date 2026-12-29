@@ -1,6 +1,8 @@
 package com.mkapms.app;
 
 import android.os.Build;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -27,18 +29,52 @@ import androidx.core.view.WindowInsetsControllerCompat;
 final class SafeWebViewInsets {
     private SafeWebViewInsets() {}
 
+    /** The standalone IA has a white web surface and therefore needs dark
+     * system indicators on a matching native background. No geometry changes. */
+    private static boolean intelligence(WebView webView) {
+        return "com.mkapms.intelligence".equals(webView.getContext().getPackageName());
+    }
+
+    static void refreshIntelligenceAppearance(Window window, WebView webView) {
+        if (!intelligence(webView)) return;
+        window.setBackgroundDrawable(new ColorDrawable(Color.WHITE));
+        webView.setBackgroundColor(Color.WHITE);
+        if (webView.getParent() instanceof ViewGroup) {
+            ((ViewGroup) webView.getParent()).setBackgroundColor(Color.WHITE);
+        }
+        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+        // Dark navigation icons are only supported on Android 8+. Keep the
+        // previous dark bar and light icons on Android 7 for contrast.
+        controller.setAppearanceLightNavigationBars(Build.VERSION.SDK_INT >= 26);
+        if (Build.VERSION.SDK_INT < 35) {
+            window.setStatusBarColor(Color.WHITE);
+            window.setNavigationBarColor(Build.VERSION.SDK_INT >= 26 ? Color.WHITE :
+                ContextCompat.getColor(webView.getContext(), R.color.mkapmsInk));
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            // With a white surface and dark icons, no opaque system contrast
+            // scrim is needed for the three-button navigation mode.
+            window.setNavigationBarContrastEnforced(false);
+        }
+    }
+
     static void install(Window window, WebView webView) {
+        refreshIntelligenceAppearance(window, webView);
         if (Build.VERSION.SDK_INT < 35 || !(webView.getParent() instanceof ViewGroup)) return;
         final ViewGroup frame = (ViewGroup) webView.getParent();
         // La fenêtre garde le mode edge-to-edge obligatoire. Seul le contenu
         // interactif est placé à l'intérieur des zones protégées.
         WindowCompat.setDecorFitsSystemWindows(window, false);
-        frame.setBackgroundColor(ContextCompat.getColor(frame.getContext(), R.color.mkapmsInk));
-        WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-        // Fond nuit déjà utilisé dans cette application : conserver un contraste
-        // correct pour l'heure, les notifications et la navigation système.
-        controller.setAppearanceLightStatusBars(false);
-        controller.setAppearanceLightNavigationBars(false);
+        if (intelligence(webView)) {
+            refreshIntelligenceAppearance(window, webView);
+        } else {
+            frame.setBackgroundColor(ContextCompat.getColor(frame.getContext(), R.color.mkapmsInk));
+            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
+            // Conserver à l'identique la charte nuit des autres applications.
+            controller.setAppearanceLightStatusBars(false);
+            controller.setAppearanceLightNavigationBars(false);
+        }
 
         final int left = frame.getPaddingLeft();
         final int top = frame.getPaddingTop();

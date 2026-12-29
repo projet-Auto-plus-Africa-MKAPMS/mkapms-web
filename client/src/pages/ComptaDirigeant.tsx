@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState,useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { imprimerFeuille, telechargerCSV } from "../lib/documents";
 import { trpc } from "../lib/trpc";
-import { useAuth } from "../lib/auth";
+import { getToken,useAuth } from "../lib/auth";
 import { useScopedRead } from "../lib/useScopedRead";
 import { isDirection, ROLE_LABELS } from "@shared/roles";
 import {
@@ -79,17 +79,19 @@ export default function ComptaDirigeant() {
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500); };
 
-  const {user}=useAuth();
+  const {user,token,isSessionLoading}=useAuth();
   const allowed=isDirection(user?.role);
+  const pdg=!!user&&user.role==="super_admin"&&!!token&&token===getToken()&&!isSessionLoading;
+  useEffect(()=>{setSelectedAlerte(null);if(!pdg)setTab(t=>t==="alertes"?"ca":t);},[user?.id,token,pdg]);
   const readUtils=trpc.useUtils();
   const dashboard=useScopedRead(allowed,"direction-dashboard",signal=>readUtils.client.admin.dashboard.query(undefined,{signal}));
   const paiementsQuery=useScopedRead(allowed,"direction-payments",signal=>readUtils.client.admin.paymentsList.query({limit:50},{signal}));
   const paiements = paiementsQuery.data ?? [];
   const staffQuery=useScopedRead(allowed,"direction-staff",signal=>readUtils.client.admin.staffList.query(undefined,{signal}));
   const staff: Employe[] = staffQuery.data ?? [];
-  const alertesQuery = trpc.smartEngine.alerts.useQuery(alerteFilter === "tous" ? {} : { category: alerteFilter });
+  const alertesQuery=useScopedRead(pdg,"pdg-accounting-alerts:"+alerteFilter,signal=>readUtils.client.smartEngine.alerts.query(alerteFilter==="tous"?{}:{category:alerteFilter},{signal}));
   const alertes: Alerte[] = (alertesQuery.data as Alerte[] | undefined) ?? [];
-  const alertStats = trpc.smartEngine.alertStats.useQuery();
+  const alertStats=useScopedRead(pdg,"pdg-accounting-alert-stats",signal=>readUtils.client.smartEngine.alertStats.query(undefined,{signal}));
   const resolveAlerte = trpc.smartEngine.resolveAlert.useMutation({
     onSuccess: () => { alertesQuery.refetch(); alertStats.refetch(); showToast("Alerte mise à jour"); },
     onError: (e) => showToast(e.message),
@@ -216,7 +218,7 @@ export default function ComptaDirigeant() {
           { id: "finances" as CompTab, label: "Suivi financier" },
           { id: "employes" as CompTab, label: `Équipe (${staff.length})` },
           { id: "alertes" as CompTab, label: `Alertes (${alertStats.data?.open ?? 0})` },
-        ]).map((t) => (
+        ]).filter(t=>t.id!=="alertes"||pdg).map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`shrink-0 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${tab === t.id ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
             {t.label}
           </button>
@@ -369,7 +371,7 @@ export default function ComptaDirigeant() {
         )}
 
         {/* ━━━━━ ALERTES — réel (Smart Engine) ━━━━━ */}
-        {tab === "alertes" && (
+        {pdg && tab === "alertes" && (
           <div className="space-y-3">
             <div className="flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
               <button onClick={() => setAlerteFilter("tous")} className={`shrink-0 rounded-full px-3 py-1.5 text-[10px] font-bold transition ${alerteFilter === "tous" ? "bg-[#111] text-[#D4AF37]" : "bg-white text-[#6B7280] border border-[#E5E7EB]"}`}>
@@ -465,7 +467,7 @@ export default function ComptaDirigeant() {
       )}
 
       {/* ━━━━━ MODAL DÉTAIL ALERTE ━━━━━ */}
-      {selectedAlerte && (
+      {pdg && selectedAlerte && (
         <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={() => setSelectedAlerte(null)}>
           <div onClick={(e) => e.stopPropagation()} className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto">
             {(() => {
