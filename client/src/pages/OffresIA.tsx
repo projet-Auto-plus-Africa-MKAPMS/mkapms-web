@@ -270,6 +270,8 @@ export default function OffresIA() {
           <Sparkles size={20} className="text-[#D4AF37]" /> AL-HOUDOUD·M
         </h1>
         <p className="mt-1 text-sm text-white/60">L'IA centrale de MKA.P-MS — testez-la, puis choisissez l'abonnement adapté à votre usage.</p>
+        <Link to="/intelligences" className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-white/10 px-3 text-sm font-bold text-white">Ouvrir la discussion publique sans abonnement <ChevronRight size={16}/></Link>
+        <p className="mt-1 text-xs text-white/70">Assistance automobile gratuite sans compte, dans les limites du service disponible. Les projets privés et les offres payantes ont leurs propres conditions d’accès.</p>
       </div>
 
       {readonly&&<p role="status" className="mx-4 mt-4 rounded-xl border bg-white p-3 text-sm">{NATIVE_DIGITAL_CONSUMPTION_ONLY}</p>}

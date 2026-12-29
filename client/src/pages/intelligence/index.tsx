@@ -10,7 +10,7 @@ import {useScopedRead} from "../../lib/useScopedRead";
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
@@ -250,11 +250,14 @@ function IntelligenceWorkspace() {
   const acces = useScopedRead(credentialValid&&estDirection,"ia-workspace-home",signal=>client.intelligences.indicateursAccueil.query(undefined,{signal}));
   const boutique: BoutiqueAcces = { url: acces.data?.boutique ?? null, chargement: acces.isLoading };
 
-  // L'APK IA déjà installé charge cette URL. Le visiteur ouvre le moteur
-  // public existant sans compte ; un compte vérifié conserve son vrai espace.
-  if (location.pathname === "/intelligence" && isDedicatedVariant("intelligence")) {
+  // Même URL historique : le visiteur confirmé ouvre le vrai portail public,
+  // sans les paramètres privés de l'espace de travail. Ne jamais traiter une
+  // session en cours de vérification ou en erreur comme une déconnexion.
+  if (/^\/intelligence\/?$/.test(location.pathname)) {
     if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
-    if (!user || !token) return <NativeAssistantConversation />;
+    if (!token && !user) return isDedicatedVariant("intelligence")
+      ? <NativeAssistantConversation />
+      : <Navigate to="/intelligences" replace />;
   }
   if (!credentialValid) {
     return <div className="mx-auto max-w-xl p-6 text-center">

@@ -78,6 +78,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 QA_WIDTHS=390 QA_VARIANTS=grandpublic,pro,intelligence,investor,command node scripts/test-parts-guest-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-regional-preferences-browser.mjs
           node scripts/test-assistant-public-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-public-ia-finance-entry-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ai-response-report-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-assistant-floating-position-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=chromium-mobile node scripts/test-assistant-portal-selection-browser.mjs

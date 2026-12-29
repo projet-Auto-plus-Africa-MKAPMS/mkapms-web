@@ -124,7 +124,17 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
       </section>}
       <section className="mt-8 grid gap-3 pb-10 md:grid-cols-2" aria-label="Fonctionnement du mini-portail">
         <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Une discussion qui vous accompagne</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">Réduisez la fenêtre en bulle, déplacez-la sur le côté de votre choix et retrouvez le fil en cours pendant votre navigation sur les pages publiques de MKA.P-MS.</p></div>
-        <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Un espace public responsable</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Espace conversationnel public.":"Accessible gratuitement sans connexion, dans la limite du service."} Les crédits IA peuvent être consommés selon votre offre et votre usage. Vos échanges sont conservés. Ne transmettez ni document personnel ni donnée bancaire. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p></div>
+        <div className="rounded-2xl border border-[#d6e0e8] bg-white/85 p-4"><h2 className="font-bold">Un espace public responsable</h2><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Espace conversationnel public.":"L’assistance automobile et l’aide à l’utilisation de MKA.P-MS sont accessibles gratuitement sans connexion, dans la limite du service disponible."} L’activité professionnelle nécessite un abonnement adapté. Les autres fonctionnalités ne sont pas toutes ouvertes au public. Les crédits IA peuvent être consommés selon votre offre et votre usage. Vos échanges sont conservés. Ne transmettez ni document personnel ni donnée bancaire. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p></div>
+      </section>
+      <section className="alhud-public-account mb-8 rounded-2xl border border-[#d6e0e8] bg-white/90 p-4" aria-label="Projets et espace personnel">
+        <h2 className="font-bold">Vous souhaitez travailler sur vos projets ?</h2>
+        <p className="mt-2 text-sm leading-relaxed text-slate-600">La discussion publique ne nécessite pas de compte. Pour enregistrer vos projets, retrouver votre bibliothèque, importer des documents privés ou utiliser les services personnels disponibles selon vos droits, utilisez votre compte.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {connecte?<Link to="/intelligence" className="inline-flex min-h-10 items-center rounded-xl bg-[#163d61] px-3 text-sm font-bold text-white">Ouvrir mon espace personnel</Link>:<>
+            <Link to="/connexion?tab=register&next=%2Fintelligence" className="inline-flex min-h-10 items-center rounded-xl bg-[#163d61] px-3 text-sm font-bold text-white">Créer un compte pour mes projets</Link>
+            <Link to="/connexion?next=%2Fintelligence" className="inline-flex min-h-10 items-center rounded-xl border border-[#d6e0e8] px-3 text-sm font-bold text-[#17456b]">Me connecter</Link>
+          </>}
+        </div>
       </section>
     </section>
   </div>;

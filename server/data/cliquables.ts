@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3527;
+export const CLIQUABLES_TOTAL = 3533;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -130,7 +130,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/Admin.tsx", total: 116, moteur: 0, liens: 34, boutonsLocaux: 77, sansAction: 0, zones: 5 },
   { fichier: "client/src/pages/Aide.tsx", total: 14, moteur: 0, liens: 5, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AssistanceSinistre.tsx", total: 4, moteur: 0, liens: 2, boutonsLocaux: 2, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/AssistantIntelligences.tsx", total: 8, moteur: 0, liens: 3, boutonsLocaux: 5, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/AssistantIntelligences.tsx", total: 11, moteur: 0, liens: 6, boutonsLocaux: 5, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/AtelierPro.tsx", total: 30, moteur: 16, liens: 6, boutonsLocaux: 4, sansAction: 0, zones: 4 },
   { fichier: "client/src/pages/AuditActivation.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/automatisations/CentreAlertesStrategiques.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -288,7 +288,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/expansion/TableauBordMondial.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/expansion/VisionFinale.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Favoris.tsx", total: 6, moteur: 0, liens: 2, boutonsLocaux: 4, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Finance.tsx", total: 6, moteur: 0, liens: 6, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/Finance.tsx", total: 8, moteur: 0, liens: 8, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/finance/AcompteFinance.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/finance/AlertesPaiements.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/finance/CentreEcheancier.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -571,7 +571,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/NotificationPreferences.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Notifications.tsx", total: 12, moteur: 0, liens: 2, boutonsLocaux: 8, sansAction: 0, zones: 2 },
   { fichier: "client/src/pages/notifications/SignaturesGlobales.tsx", total: 5, moteur: 0, liens: 3, boutonsLocaux: 2, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/OffresIA.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/OffresIA.tsx", total: 5, moteur: 0, liens: 2, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/operations/Ambassadeurs.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/operations/CentreAcquisition.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/operations/CentreAudit.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },

@@ -9,7 +9,11 @@ const fixture={
  setup(b){
   b.onResolve({filter:/^@shared\//},a=>({path:resolve(process.cwd(),"shared",a.path.slice(8).replace(/\.js$/,".ts"))}));
   b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/auth\.js|\.\.\/services\/(?:campaign-engine|newsletter-consent|marketing-consent-policy)\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
+  // The banner-only fixture must not load other request persistence or mail providers.
+  // Any use of that dependency here is an unexpected code path, not a simulated success.
+  b.onResolve({filter:/^\.\.\/notification-os\/request-receipts\.js$/},a=>({path:a.path,namespace:"fixture"}));
   b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
+    if(a.path.endsWith("request-receipts.js"))return {contents:'export const persistRequestWithReceipt=async()=>{throw new Error("Unexpected receipt request in banner-only fixture");};'};
     if(a.path.endsWith("schema.js"))return {contents:'export const banners={id:"id",titre:"titre",active:"active",emplacement:"emplacement",ordre:"ordre",createdAt:"createdAt",countryTargets:"countryTargets"}; export const qrCodes={},referralCodes={},newsletterSubscribers={},pubRequests={};'};
     if(a.path.endsWith("auth.js"))return {contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
     if(a.path.endsWith("campaign-engine.js"))return {contents:'export const prepareCampaign=async()=>{}, createCampaign=async()=>{}, listCampaigns=async()=>{}, confirmSend=async()=>{}, refreshAudience=async()=>{}, resumeCampaign=async()=>{};'};
