@@ -512,3 +512,24 @@
 .alhud-compact-entry .alhud-attachment-chips{order:-2;flex:1 0 100%}
 .alhud-compact-entry .alhud-dictee-barre{order:2;flex:1 0 100%}
 @media(max-height:450px){.alhud-entry-suggestion{display:none}.alhud-compact-shell[data-standalone-entry=true] .alhud-guest-welcome,.alhud-standalone-entry-chat .alhud-empty-state{padding:4px}}
+
+/* Refined white relief on the independent chat only: not the shared automobile header. */
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button{border:1px solid #fff;background:linear-gradient(155deg,#fff,#fafbfd);box-shadow:0 3px 11px #18365113,0 1px 2px #153d6310,inset 0 1px 0 #fff;border-radius:50%;transition:box-shadow .16s ease,transform .12s ease;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch{border:1px solid #fff;background:#f0f3f7;box-shadow:inset 0 1px 3px #253c5810,0 2px 6px #253c580b;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-platform-switch button.active{background:#fff;box-shadow:0 2px 7px #18365117,inset 0 1px 0 #fff;border:1px solid #fff;}
+.alhud-compact-entry.alhud-composer{border:1px solid #fff;box-shadow:0 4px 18px #18365113,0 1px 3px #153d6311,inset 0 1px 0 #fff;outline:1px solid #e6ebf0;}
+.alhud-compact-entry.alhud-composer:focus-within{border-color:#fff;outline:2px solid #8eaff3;box-shadow:0 4px 18px #18365116;}
+.alhud-compact-entry .alhud-composer-action,.alhud-compact-entry .alhud-composer-send{border-radius:50%;transition:box-shadow .16s ease,transform .12s ease;}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):focus-visible,.alhud-compact-entry :is(button,input,textarea):focus-visible{outline:2px solid #5274da;outline-offset:2px}
+:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button):active,.alhud-compact-entry button:active,.alhud-entry-suggestion:active{transform:scale(.97)}
+.alhud-compact-shell[data-standalone-entry=true] .alhud-compact-privacy summary{min-height:28px;padding:5px 10px;border-radius:10px;text-underline-offset:2px;color:#425c79;}
+.alhud-compact-shell[data-standalone-entry=true] .alhud-compact-privacy summary:focus-visible{outline:2px solid #5274da;outline-offset:2px;}
+.alhud-reply-actions{align-self:flex-start;text-align:left;}
+.alhud-reply-toolbar{justify-content:flex-start;}
+@media(prefers-reduced-motion:reduce){:is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) :is(.alhud-round-button,.alhud-platform-switch button),.alhud-compact-entry button,.alhud-entry-suggestion{transition:none!important;transform:none!important;}}
+/* Direction: only the existing composer presentation. No buttons, audio,
+   provider, tools, role or settings are hidden or changed. */
+.alhud-pdg-compact.alhud-composer{display:flex;flex-wrap:wrap;align-items:center!important;}
+.alhud-pdg-compact:not([data-expanded]){padding:5px!important;border-radius:25px;}
+.alhud-pdg-compact:not([data-expanded]) .alhud-composer-input{order:0;flex:1 1 190px!important;width:auto!important;min-width:100px!important;height:44px!important;min-height:44px!important;max-height:44px!important;overflow:hidden;padding:8px 6px!important;white-space:nowrap;}
+.alhud-pdg-compact[data-expanded=true] .alhud-composer-input{order:-1;flex:1 0 100%!important;width:100%;}

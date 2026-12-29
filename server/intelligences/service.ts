@@ -25,7 +25,7 @@ import {
   CONSIGNE_MODE_CHAT,
   CONSIGNE_MODE_TRAVAIL,
   CONSIGNE_PUBLIC, CONSIGNE_PUBLIC_STANDALONE,
-  NOM_MOTEUR,
+  NOM_MOTEUR, NOM_ASSISTANT_AUTONOME,
   PLAFOND_JOUR,
   REGLES,
   type Cote,
@@ -33,7 +33,7 @@ import {
 import { appeler, verifierAcces, TARIFS_TEXTE_CENTS_PAR_1000_JETONS } from "./provider.js";
 import { walletBalanceIfExists, debitWallet, coutCentsVersUnites } from "../ia-commerce/service.js";
 import { UNITE_COUT_REEL_EUR } from "../ia-commerce/catalog.js";
-import { lireRegistre, reponseCourtoisie } from "./registre.js";
+import { lireRegistre, reponseCourtoisie,reponseCourtoisieAutonome } from "./registre.js";
 import { TRPCError } from "@trpc/server";
 import { domainePublicAutorise,domainePublicPayant, type PorteeAssistantPublic } from "@shared/public-assistant-policy.js";
 import { accesPublicProfessionnel } from "./acces-public-pro.js";
@@ -717,8 +717,8 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   // Lecture du registre : comment le visiteur parle décide du ton de la réponse.
   // Une pure politesse (merci, salut, au revoir) reçoit l'honneur qu'elle mérite
   // directement du moteur, sans consommer le plafond ni dépendre du fournisseur.
-  const lecture = input.cote === "public" ? lireRegistre(question) : null;
-  const courtoisie = lecture ? reponseCourtoisie(lecture, NOM_MOTEUR, question) : null;
+  const lecture = input.cote === "public" ? lireRegistre(question,standalone) : null;
+  const courtoisie = lecture ? (standalone?reponseCourtoisieAutonome(lecture,NOM_ASSISTANT_AUTONOME,question,input.langue):reponseCourtoisie(lecture,NOM_MOTEUR,question)) : null;
   if (lecture && courtoisie) {
     const [reponseEnregistree]=await db.insert(inMessages).values({
       sessionId,
@@ -820,10 +820,11 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     .where(and(eq(inMessages.sessionId, sessionId), eq(inMessages.ok, true)))
     .orderBy(desc(inMessages.id))
     .limit(8);
+  const nomConversation=standalone||(input.cote==="direction"&&!estPdg)?NOM_ASSISTANT_AUTONOME:NOM_MOTEUR;
   const fil = historique
     .reverse()
     .filter((m) => m.contenu.trim().length > 0)
-    .map((m) => `${m.role === "moteur" ? NOM_MOTEUR : "Demande"} : ${m.contenu.slice(0, 1500)}`)
+    .map((m) => `${m.role === "moteur" ? nomConversation : "Demande"} : ${m.contenu.slice(0, 1500)}`)
     .join("\n");
 
   const message =
@@ -880,7 +881,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     const boucle = await executerAvecOutils({
       moteur: "intelligences",
       role: input.role ?? null,
-      systeme: `${estDirection ? CONSIGNE_DIRECTION : travailPersonnel ? `Tu es ${NOM_MOTEUR}, assistant personnel généraliste du titulaire de ce compte. Réponds dans sa langue. Ne consulte aucune donnée d’un autre compte, aucune mémoire d’entreprise, aucun registre ni code interne. Utilise uniquement le contexte personnel autorisé fourni ; ne révèle jamais de modèle, fournisseur ou secret. Donne des propositions claires, cite les limites et ne fabrique pas d’information.` : CONSIGNE_COMPTE}\n${estDirection ? (input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT) : travailPersonnel ? "TRAVAIL personnel : prépare, explique, analyse et rédige du code fourni ou demandé, revue et plans de tests. Tu n’as aucun accès aux dépôts, au code interne, aux outils de direction ni à des exécuteurs. N’affirme jamais avoir exécuté des tests, modifié un dépôt ou déployé. Aucun outil métier n’est disponible dans ce mode." : "CHAT personnel : aide et conseils, sans promettre des actions indisponibles."}\n${assistantLanguageInstruction(input.langue)}`,
+      systeme: `${estDirection ? CONSIGNE_DIRECTION : travailPersonnel ? `Tu es ${NOM_ASSISTANT_AUTONOME}, assistant personnel généraliste du titulaire de ce compte. Réponds dans sa langue. Ne consulte aucune donnée d’un autre compte, aucune mémoire d’entreprise, aucun registre ni code interne. Utilise uniquement le contexte personnel autorisé fourni ; ne révèle jamais de modèle, fournisseur ou secret. Donne des propositions claires, cite les limites et ne fabrique pas d’information.` : CONSIGNE_COMPTE}\n${estDirection ? (input.mode === "travail" ? CONSIGNE_MODE_TRAVAIL : CONSIGNE_MODE_CHAT) : travailPersonnel ? "TRAVAIL personnel : prépare, explique, analyse et rédige du code fourni ou demandé, revue et plans de tests. Tu n’as aucun accès aux dépôts, au code interne, aux outils de direction ni à des exécuteurs. N’affirme jamais avoir exécuté des tests, modifié un dépôt ou déployé. Aucun outil métier n’est disponible dans ce mode." : "CHAT personnel : aide et conseils, sans promettre des actions indisponibles."}\n${assistantLanguageInstruction(input.langue)}`,
       message,
       images: input.images,
       reasoningEffortPrefere: travailPersonnel ? "medium" : input.effort,

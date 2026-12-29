@@ -1,6 +1,7 @@
 package com.mkapms.app;
 
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -18,6 +19,18 @@ public class MainActivity extends BridgeActivity {
             // Android 15/16 : les barres visibles ne doivent jamais couvrir la WebView.
             SafeWebViewInsets.install(getWindow(), getBridge().getWebView());
         }
+    }
+
+    // Reapply only the IA palette after the OS returns from recents or changes
+    // configuration. The existing inset listener/initial padding is not reinstalled.
+    @Override protected void onResume() {
+        super.onResume();
+        if (getBridge() != null) SafeWebViewInsets.refreshIntelligenceAppearance(getWindow(), getBridge().getWebView());
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (getBridge() != null) SafeWebViewInsets.refreshIntelligenceAppearance(getWindow(), getBridge().getWebView());
     }
 
     /** Lien HTTPS public .fr reçu à froid (BridgeActivity.load) ou à chaud.

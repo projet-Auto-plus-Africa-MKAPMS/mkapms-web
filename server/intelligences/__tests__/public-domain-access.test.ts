@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { intelligencesRouter } from "../index.js";
 import { pool } from "../../db.js";
 import { domainesDuCote } from "../domaines.js";
-import { lireRegistre,reponseCourtoisie } from "../registre.js";
+import { lireRegistre,reponseCourtoisie,reponseCourtoisieAutonome } from "../registre.js";
 import { offreIaProValide,domainePublicAutorise } from "@shared/public-assistant-policy.js";
-import { CONSIGNE_COMPTE, CONSIGNE_PUBLIC, CONSIGNE_PUBLIC_STANDALONE, PLAFOND_JOUR } from "../regles.js";
+import { CONSIGNE_COMPTE, CONSIGNE_PUBLIC, CONSIGNE_PUBLIC_STANDALONE, NOM_ASSISTANT_AUTONOME, NOM_MOTEUR, PLAFOND_JOUR } from "../regles.js";
 
 const guestKey="4ddce60b-fdd1-4fdb-b7de-ef8d4a9d704c";
 const guest=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:null});
@@ -125,13 +125,24 @@ test("standalone visitor can enter a genuine turn using its own session before m
  const fetched=globalThis.fetch; globalThis.fetch=async()=>{throw new Error("Network forbidden in fixture");};
  let sessions=0,messagesCreated=0;
  objet.query=async (...args:unknown[])=>{const sql=typeof args[0]==="string"?args[0]:String((args[0] as {text?:string})?.text);if(sql.includes('from "in_domaines"'))return {rows:[[true]]};if(sql.includes('insert into "in_sessions"')){sessions++;return {rows:[[42]]};}if(sql.includes('insert into "in_messages"')){messagesCreated++;return {rows:[[51]]};}if(sql.includes('update "in_sessions"'))return {rows:[]};throw new Error("Unexpected database operation");};
- try{const r=await guest.assistant({question:"Bonjour",domaine:"generaliste",portee:"standalone",guestKey});assert(r.ok);assert.equal(r.sessionId,42);assert.equal(r.fournisseur,null);assert.equal(r.modele,null);assert.equal(sessions,1);assert.equal(messagesCreated,2);assert.equal(r.appelsOutils.length,0);}
+ try{
+  const signed=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:{uid:123,role:"user",email:"fixture@example.test"}});
+  for(const [caller,question,langue,expected] of [[guest,"Salut","fr","Bonjour ! Je suis AL-HUDHUD·M. Comment puis-je vous aider ?"],[guest,"Bonsoir","fr","Bonsoir ! Je suis AL-HUDHUD·M. Comment puis-je vous aider ?"],[guest,"Hello","en","Hello ! I’m AL-HUDHUD·M. How can I help you?"],[guest,"Hola","es","Hola ! Soy AL-HUDHUD·M. ¿Cómo puedo ayudarte?"],[guest,"السلام عليكم","ar","Wa alaykoum salam ! أنا AL-HUDHUD·M. كيف يمكنني مساعدتك؟"],[guest,"你好","zh","您好 ! 我是 AL-HUDHUD·M. 有什么可以帮您？"],[guest,"Hallo","nl","Goedendag ! Ik ben AL-HUDHUD·M. Hoe kan ik u helpen?"],[signed,"Bonjour","fr","Bonjour ! Je suis AL-HUDHUD·M. Comment puis-je vous aider ?"]] as const){
+   const r=await caller.assistant({question,domaine:"generaliste",portee:"standalone",guestKey,langue});assert(r.ok);assert.equal(r.reponse,expected);assert.equal(r.sessionId,42);assert.equal(r.fournisseur,null);assert.equal(r.modele,null);assert.equal(r.appelsOutils.length,0);assert.equal(r.jetons,0);assert.equal(r.dureeMs,0);
+  }
+  const auto=await guest.assistant({question:"Salut",domaine:"automobile"});assert(auto.ok);assert.match(auto.reponse,/MKA\.P-MS AI/);assert.match(auto.reponse,/véhicule, entretien, pièces/);assert.equal(auto.fournisseur,"moteur");assert.equal(auto.jetons,0);
+  assert.equal(sessions,9);assert.equal(messagesCreated,18);
+ }
  finally{objet.query=original;globalThis.fetch=fetched;}
 });
 
 
 test("personal and standalone identities are generalist without widening automobile or private rights",()=>{
- assert.match(CONSIGNE_PUBLIC_STANDALONE,/assistant généraliste/);
+ assert.equal(NOM_MOTEUR,"MKA.P-MS AI");
+ assert.equal(NOM_ASSISTANT_AUTONOME,"AL-HUDHUD·M");
+ assert.match(CONSIGNE_PUBLIC_STANDALONE,/Tu es AL-HUDHUD·M, assistant généraliste/);
+ assert.match(CONSIGNE_COMPTE,/Tu es AL-HUDHUD·M, l'assistant personnel généraliste/);
+ assert(!CONSIGNE_PUBLIC_STANDALONE.includes(NOM_MOTEUR));assert(!CONSIGNE_COMPTE.includes(NOM_MOTEUR));
  assert.match(CONSIGNE_PUBLIC_STANDALONE,/sans imposer de catégorie automobile/);
  assert.match(CONSIGNE_COMPTE,/assistant personnel généraliste/);
  assert.match(CONSIGNE_COMPTE,/Ne ramène pas une question de vie quotidienne à l'automobile/);
@@ -143,4 +154,11 @@ test("personal and standalone identities are generalist without widening automob
  assert(domainePublicAutorise("generaliste","standalone"));
  assert(!domainePublicAutorise("automobile","standalone"));
  assert(!domainePublicAutorise("generaliste","plateforme"));
+});
+
+
+test("standalone local courtesy never swallows a short substantive request, and farewell is not about a vehicle",()=>{
+ for(const q of ["Salut, prépare un résumé","Bonjour, prix Citroën C3","Merci de me rédiger un plan","Hello write a poem","Salut aide mon projet"]){assert.equal(reponseCourtoisieAutonome(lireRegistre(q,true),NOM_ASSISTANT_AUTONOME,q,"fr"),null,q);}
+ assert.equal(reponseCourtoisieAutonome(lireRegistre("Au revoir",true),NOM_ASSISTANT_AUTONOME,"Au revoir","fr"),"À bientôt, prenez soin de vous.");
+ assert.ok(reponseCourtoisieAutonome(lireRegistre("Bonsoir, merci pour les conseils",true),NOM_ASSISTANT_AUTONOME,"Bonsoir, merci pour les conseils","fr"));
 });

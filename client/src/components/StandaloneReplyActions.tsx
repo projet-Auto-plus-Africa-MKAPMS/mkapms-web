@@ -71,9 +71,9 @@ export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onB
   {playback==="starting"&&<p role="status" className="alhud-reply-notice">Ouverture de la lecture…</p>}
   <section hidden={!menu} id={menuId} role="group" aria-label="Plus d’actions" className="alhud-reply-menu">
    {time&&!Number.isNaN(time.getTime())?<p className="alhud-reply-date"><time dateTime={time.toISOString()}>{time.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</time></p>:<p className="alhud-reply-date">Date de réponse indisponible</p>}
-   {onBranch&&<button type="button" onClick={()=>act(onBranch)}><GitBranch/>Préparer une branche dans un nouveau chat <small>Extrait à relire, source conservée</small></button>}
-   {onRetry&&<button type="button" onClick={()=>act(onRetry)}><RotateCcw/>Réessayer <small>Reprendre la question sans renvoyer automatiquement</small></button>}
-   {onReflection&&<button type="button" onClick={()=>act(onReflection)}><Gauge/>Régler l’intensité de réflexion</button>}
+   {onBranch&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onBranch)}><GitBranch/>Préparer une branche dans un nouveau chat <small>Extrait à relire, source conservée</small></button>}
+   {onRetry&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onRetry)}><RotateCcw/>Réessayer <small>Reprendre la question sans renvoyer automatiquement</small></button>}
+   {onReflection&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onReflection)}><Gauge/>Régler l’intensité de réflexion</button>}
   </section>
  </div>;
 }

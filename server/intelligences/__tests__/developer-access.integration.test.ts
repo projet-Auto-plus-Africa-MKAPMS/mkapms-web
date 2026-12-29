@@ -132,13 +132,15 @@ async function main(){
  process.env.OPENAI_API_KEY="sk-test-fixture-only";
  let modelRequests=0;
  let publicRequests=0;
+ let failPersonal=false,personalRequests=0;
  globalThis.fetch=async (input,init)=>{
    const u=String(input);
    if(u.startsWith("https://api.openai.com/")&&u.endsWith("/models"))return Response.json({data:[{id:"gpt-4o-mini"}]});
    if(u==="https://api.openai.com/v1/chat/completions"){
      modelRequests++;const body=JSON.parse(String(init?.body));
      const prompt=JSON.stringify(body.messages);
-     if(prompt.includes("assistant généraliste de MKA.P-MS")){publicRequests++;assert(!body.tools?.length);assert.equal(body.max_completion_tokens,900);}
+     if(prompt.includes("assistant généraliste de MKA.P-MS")){publicRequests++;assert(prompt.includes("AL-HUDHUD·M"));assert(!body.tools?.length);assert.equal(body.max_completion_tokens,900);}
+     else if(prompt.includes("CHAT personnel")){personalRequests++;assert(prompt.includes("AL-HUDHUD·M"));assert(!prompt.includes("système intelligent privé de la plateforme"));assert.equal(body.max_completion_tokens,4000);if(failPersonal)return Response.json({error:{message:"fixture provider unavailable"}},{status:503});return Response.json({choices:[{message:{content:"Bonjour ! Je suis AL-HUDHUD·M. Comment puis-je vous aider ?"},finish_reason:"stop"}],usage:{prompt_tokens:5,completion_tokens:3}});}
      else if(prompt.includes("TRAVAIL personnel")){assert(!body.tools?.length,"Aucun outil de Direction pour le développeur personnel");assert.equal(body.max_completion_tokens,4000,"budget initial personnel limité");}
      else {assert(prompt.includes("système intelligent privé de la plateforme"));assert.equal(body.max_completion_tokens,16_000,"budget initial Travail réservé PDG");}
      assert(!prompt.includes("OTHER_PRIVATE_FIXTURE"));if(!prompt.includes("système intelligent privé de la plateforme"))assert(!prompt.includes("DIRECTION_OWN_FIXTURE"));
@@ -178,6 +180,9 @@ async function main(){
    const forced=await appeler({capacite:"ia_texte",moteur:"intelligences",tache:"raisonnement",capaciteMka:"raisonnement",systeme:"Fixture",message:"Fixture",executionOrdinaireSeulement:true,fournisseurImpose:"fixture-force"});assert.equal(forced.ok,false);assert.equal(forced.fournisseur,null);assert.equal(modelRequests,n);
    await db.delete(inShadow).where(eq(inShadow.capacite,"raisonnement"));await db.update(inCapaciteEtat).set({fournisseurImpose:null}).where(eq(inCapaciteEtat.capacite,"raisonnement"));
    console.log("PASS public standalone: shadow actif 0/100 ignoré sans même lire la configuration, une seule requête ordinaire simulée par échange, fournisseur imposé refusé avant réseau.");
+   const beforePersonal=personalRequests;const personal=await dev.demander({question:"Salut",mode:"chat",sessionId:mine.id});assert.equal(personal.ok,true);assert.equal(personal.reponse,"Bonjour ! Je suis AL-HUDHUD·M. Comment puis-je vous aider ?");assert.equal(personalRequests,beforePersonal+1);assert.equal(personal.fournisseur,null);assert.equal(personal.modele,null);
+   failPersonal=true;const unavailable=await dev.demander({question:"Bonjour",mode:"chat",sessionId:mine.id});assert.equal(unavailable.ok,false);assert.equal(unavailable.reponse,"");assert.equal(unavailable.fournisseur,null);assert.equal(unavailable.modele,null);assert(!JSON.stringify(unavailable).includes("fixture provider unavailable"));
+   console.log("PASS compte personnel : identité autonome dans la consigne effectivement transmise au modèle simulé, panne sans fausse réponse ni détail fournisseur.");
  }finally{globalThis.fetch=saveFetch;if(originalKey===undefined)delete process.env.OPENAI_API_KEY;else process.env.OPENAI_API_KEY=originalKey;}
  // Technical storage capacity is bounded even when requests arrive concurrently.
  await db.insert(inProjets).values(Array.from({length:CAPACITE_DOSSIERS_PERSONNELS-2},(_,i)=>({ownerId:a.id,nom:`Dossier capacité fixture ${i}`,typeProjet:"personnel_autre",workspacePath:`dossier-personnel:fixture-${i}`})));

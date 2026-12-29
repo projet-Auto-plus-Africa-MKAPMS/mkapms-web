@@ -369,13 +369,13 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   useEffect(() => {
     const el = zoneSaisie.current;
     if (!el) return;
-    if(compactComposer&&!composerFocus&&!question.trim()){el.style.height="44px";return;}
+    if((compactComposer||dicteeServeur)&&!composerFocus&&!question.trim()){el.style.height="44px";return;}
     el.style.setProperty("min-height", "0px", "important");
     el.style.height = "auto";
     const hauteurTexte = el.scrollHeight;
     el.style.removeProperty("min-height");
     el.style.height = `${compactComposer?Math.min(96,Math.max(40,hauteurTexte)):hauteurTexte}px`;
-  }, [question,composerFocus,compactComposer]);
+  }, [question,composerFocus,compactComposer,dicteeServeur]);
   useMenuDansEcran(carteSaisie, !dicteeServeur ? (menuPiecesOuvert ? "pieces" : intensiteMenuOuvert ? "intensite" : voiceMenuOpen ? "vocal" : modeleMenuOuvert ? "modele" : null) : menuPiecesOuvert || intensiteMenuOuvert || modeleMenuOuvert);
   useEffect(() => { questionRef.current = question; }, [question]);
   const brouillonMetierLu=useRef<string|null>(null);
@@ -1408,7 +1408,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           <button type="button" className="end" onClick={arreterConversationVocale} aria-label="Terminer la conversation vocale"><X /></button>
         </div>
       </section> : null}
-      <EtatServiceIntelligence />
+      <EtatServiceIntelligence nomAffiche={!dicteeServeur?"AL-HUDHUD·M":undefined} />
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
       {desktop ? <aside className="alhud-conversation-rail" aria-label="Conversations et outils">{sidebarContent}</aside> : null}
@@ -1559,7 +1559,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             }[etatDictee]}
             {diagVocal ? ` · ${diagVocal}` : ""}
           </p> : null}
-          <div ref={carteSaisie} data-expanded={compactComposer&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours||(standaloneChat&&(pieces.length>0||busy||menuPiecesOuvert||intensiteMenuOuvert||voiceMenuOpen)))?"true":undefined} onBlur={e=>{if(standaloneChat&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${compactComposer?" alhud-compact-pill":""}${standaloneChat?" alhud-compact-entry":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
+          <div ref={carteSaisie} data-expanded={(compactComposer||dicteeServeur)&&(composerFocus||!!question.trim()||ecoute||transcriptionEnCours||((standaloneChat||dicteeServeur)&&(pieces.length>0||busy||menuPiecesOuvert||intensiteMenuOuvert||voiceMenuOpen||modeleMenuOuvert)))?"true":undefined} onBlur={e=>{if((standaloneChat||dicteeServeur)&&!e.currentTarget.contains(e.relatedTarget as Node|null))setComposerFocus(false)}} className={`alhud-composer flex items-end gap-2${!dicteeServeur?" alhud-personal-composer":""}${compactComposer?" alhud-compact-pill":""}${standaloneChat?" alhud-compact-entry":""}${dicteeServeur?" alhud-pdg-compact":""}${ecoute || transcriptionEnCours ? " en-dictee" : ""}`}>
             {pieces.length > 0 ? <div className="alhud-attachment-chips" aria-label="Pièces jointes prêtes à envoyer">
               {pieces.map((piece) => <span key={piece.cle}>
                 {piece.type === "image" ? <ImageIcon className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
@@ -1606,8 +1606,8 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
             <textarea
               ref={zoneSaisie}
               value={question}
-              onFocus={()=>{if(compactComposer)setComposerFocus(true)}}
-              onBlur={e=>{if(compactComposer&&(!standaloneChat||!carteSaisie.current?.contains(e.relatedTarget as Node|null)))setComposerFocus(false)}}
+              onFocus={()=>{if(compactComposer||dicteeServeur)setComposerFocus(true)}}
+              onBlur={e=>{if((compactComposer||dicteeServeur)&&(!(standaloneChat||dicteeServeur)||!carteSaisie.current?.contains(e.relatedTarget as Node|null)))setComposerFocus(false)}}
               disabled={busy}
               aria-label="Votre message"
               onChange={(e) => { questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value); }}

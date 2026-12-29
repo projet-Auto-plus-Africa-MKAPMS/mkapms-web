@@ -64,6 +64,11 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await page.goto(base+"/intelligence",{waitUntil:"domcontentloaded"});
   const composer=page.getByRole("textbox",{name:isGuest?"Votre question":"Votre message",exact:true});
   await composer.waitFor();await page.waitForFunction(()=>!document.querySelector('textarea[aria-label="Votre message"],#question-assistant')?.disabled);
+  await page.getByTestId("standalone-greeting").waitFor();await page.getByTestId("standalone-suggestion").waitFor();assert.equal(await page.getByTestId("standalone-suggestion").count(),1);
+  const entry=page.locator(".alhud-compact-entry");await entry.waitFor();const resting=await entry.evaluate(el=>({height:el.getBoundingClientRect().height,field:el.querySelector("textarea").getBoundingClientRect().toJSON(),buttons:[...el.querySelectorAll("button.alhud-composer-action,button.alhud-composer-send")].map(e=>e.getBoundingClientRect().toJSON()).filter(r=>r.width>0&&r.height>0)}));assert(resting.height<=62,JSON.stringify(resting));assert(resting.field.width>=100,JSON.stringify(resting));assert.equal(resting.buttons.length,3);assert(resting.buttons.every(r=>r.width>=44&&r.height>=44&&Math.abs(r.top-resting.field.top)<8),JSON.stringify(resting));
+  if(process.env.QA_CAPTURE_DIR){await page.waitForFunction(()=>{const w=document.querySelector(".alhud-guest-welcome");return !w||Number(getComputedStyle(w).opacity)>.99;});await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-entry.png"});}
+  await composer.focus();await entry.locator(".alhud-compact-gauge").waitFor();await entry.locator(".alhud-composer-send").waitFor();assert.equal(await entry.getAttribute("data-expanded"),"true");
+
   await composer.fill("Brouillon ordinaire conservé");
   const blue=page.getByRole("button",{name:"Conversation vocale",exact:true});
   const small=page.getByRole("button",{name:isGuest?"Dicter la question":"Dicter (rester appuyé pour les paramètres voix)"});
