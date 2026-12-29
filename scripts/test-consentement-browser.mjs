@@ -12,14 +12,14 @@ for(const [name,engine,viewport] of [
  if(process.env.CONSENT_BROWSER_FILTER&&!name.includes(process.env.CONSENT_BROWSER_FILTER))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {})});
  try {
- async function fixture({ welcome = false } = {}){
+ async function fixture({ welcome = false, installDismissed = true } = {}){
   const page=await browser.newPage({viewport,locale:'fr-FR'});
-  await page.addInitScript(welcome=>{
+  await page.addInitScript(({welcome,installDismissed})=>{
    if(!welcome)sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
-   localStorage.setItem("mkapms_install_dismissed",String(Date.now()));
+   if(installDismissed)localStorage.setItem("mkapms_install_dismissed",String(Date.now()));
    localStorage.setItem("mkapms_country","FR");
    localStorage.setItem("mkapms_country_origin","manual");
-  },welcome);
+  },{welcome,installDismissed});
   const tracked=[];
   await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
   await page.route('**/api/trpc/**',async route=>{
@@ -122,6 +122,20 @@ for(const [name,engine,viewport] of [
  await cookies(page,'no','no');
  assert.equal(tracked.length,0,'welcome does not grant consent');
  await page.context().close();
- console.log(name,'PASS initial bottom panel, independent choices, reduce without consent, accept/reject, policy/settings, persistence & withdrawal');
+ ({page,tracked,initial}=await fixture({installDismissed:false}));
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ await initial.waitFor({timeout:30000});
+ const installer=page.locator('[data-install-prompt="banner"]');
+ // Installation previously appeared above the consent panel after 1.5 s.
+ // Let its real timer run; only the expanded privacy panel gets priority.
+ await installer.waitFor({state:'attached',timeout:15000});
+ assert.equal(await installer.isVisible(),false,'installer cannot cover privacy choices');
+ await initial.getByRole('button',{name:'Tout refuser'}).click();
+ await cookies(page,'no','no');
+ await initial.waitFor({state:'detached'});
+ await installer.waitFor({state:'visible',timeout:15000});
+ assert.equal(tracked.length,0,'restoring installer grants no optional consent');
+ await page.context().close();
+ console.log(name,'PASS initial bottom panel, independent choices, reduce without consent, accept/reject, policy/settings, persistence, withdrawal & install prompt priority');
  }finally{await browser.close();}
 }

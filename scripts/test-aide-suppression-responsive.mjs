@@ -14,6 +14,15 @@ for(const [name,engine,viewport,mobile] of [
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
  const page=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,locale:"fr-FR"});
+ // This journey tests help/deletion, not the first-visit overlays. Model a
+ // returning visitor who has explicitly refused both optional measurements.
+ // The dedicated consent browser test still uses a truly fresh context.
+ await page.context().addCookies([
+  {name:"mkapms_audience_v1",value:"no",url:base},
+  {name:"mkapms_search_metrics_v2",value:"no",url:base},
+ ]);
+ await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
+
  await page.route("**/api/trpc/**",async route=>{
  const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(",");
  const result=names.map(method=>{
@@ -32,6 +41,7 @@ for(const [name,engine,viewport,mobile] of [
  const sections=["Accès rapides à l’assistance","Étapes de demande"];
  await page.goto(base+"/aide",{waitUntil:"domcontentloaded"});
  await page.getByRole("heading",{name:"Votre demande, étape par étape"}).waitFor({timeout:30000});
+ assert.equal(await page.locator('[data-audience-entry="initial"]').count(),0,"returning visitor fixture retains both refusals");
  for(const label of sections){
  const grid=page.locator('[aria-label="'+label+'"]');
  assert.equal(await grid.locator(":scope > *").count(),3);

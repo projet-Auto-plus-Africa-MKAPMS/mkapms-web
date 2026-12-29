@@ -95,6 +95,7 @@ export default function InstallPrompt() {
     return (
       <button
         type="button"
+        data-install-prompt="collapsed"
         onClick={() => setCollapsed(false)}
         className="fixed bottom-20 right-4 z-[10000] flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#D4AF37] shadow-lg transition-transform hover:scale-110 active:scale-95"
         style={{ pointerEvents: "auto" }}
@@ -109,6 +110,7 @@ export default function InstallPrompt() {
     <>
       {/* ═══ Bannière bas de page ═══ */}
       <div
+        data-install-prompt="banner"
         className="fixed inset-x-0 bottom-16 z-[10000] px-3 sm:bottom-4 sm:px-0"
         style={{ pointerEvents: "auto" }}
       >

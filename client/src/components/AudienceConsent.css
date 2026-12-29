@@ -83,3 +83,7 @@
   .mka-consent-panel .mka-consent-scroll { padding-top:12px; }
   .mka-consent-panel .mka-consent-category-text strong { font-size:14px; }
 }
+
+/* La proposition PWA revient dès que le panneau de confidentialité se ferme.
+   Une autre invitation ne doit jamais recouvrir les choix de consentement. */
+body:has([data-audience-entry="initial"]) [data-install-prompt] { display:none; }
