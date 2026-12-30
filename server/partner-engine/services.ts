@@ -73,9 +73,9 @@ export const PARTNER_SERVICES: PartnerServiceDef[] = [
   },
   {
     code: "vtc_taxi",
-    label: "VTC / Taxi",
+    label: "Location de véhicules VTC / Taxi",
     professions: ["vtc_taxi"],
-    keywords: ["vtc", "taxi", "chauffeur"],
+    keywords: ["location vtc", "location taxi", "louer voiture vtc", "louer voiture taxi", "location voiture taxi", "location voiture chauffeur"],
   },
   {
     code: "transport",

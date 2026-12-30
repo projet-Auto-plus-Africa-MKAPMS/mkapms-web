@@ -36,7 +36,7 @@ export const PARTNER_JOURNEYS: PartnerJourney[] = [
     process:["Décrivez le stock et les conditions commerciales.","L’équipe examine l’activité et les justificatifs.","Si autorisé, publiez des annonces vérifiées avec disponibilité, prix et conditions réels."],local:false,
   },
   {
-    code:"loueur",profile:"location-mobilite",label:"Loueurs",photo:"/b2b-pro/auto.webp",desc:"Location courte et longue durée.",
+    code:"loueur",profile:"location-mobilite",label:"Loueurs · location classique",photo:"/b2b-pro/auto.webp",desc:"Location de véhicules aux particuliers et professionnels, courte et longue durée.",
     intro:"Présentez votre parc de location, les agences, les durées, les conditions de mise à disposition et de retour. L’offre doit distinguer les véhicules disponibles de ceux déjà réservés.",
     activities:["Courte durée","Longue durée","Location utilitaire","Location professionnelle","Livraison et reprise"],
     questions:[["parc","Composition et taille du parc","Ex. 20 citadines, 5 utilitaires"],["agences","Agences et lieux de remise","Villes, aéroports, livraison"],["conditions","Conditions de location","Caution, kilométrage, assurance, retour"]],
@@ -117,12 +117,12 @@ export const PARTNER_JOURNEYS: PartnerJourney[] = [
     process:["Présentez le catalogue et les conditions d’approvisionnement.","L’équipe vérifie les modalités commerciales et logistiques.","Les intégrations et références réellement approuvées sont configurées séparément."],local:false,
   },
   {
-    code:"vtc_taxi",profile:"vtc-taxi",label:"VTC et taxis",photo:"/categories/vtc_taxi_electrique.jpg",desc:"Transport de personnes et mobilité.",
-    intro:"Pour les chauffeurs indépendants et sociétés de transport de personnes. Précisez le type de service, les zones et la capacité réelle. Les règles applicables aux taxis et VTC dépendent du pays et de l’activité déclarée.",
-    activities:["Taxi","VTC","Transfert aéroport","Transport professionnel","Mise à disposition"],
-    questions:[["chauffeurs","Chauffeurs et véhicules","Ex. indépendant, 4 berlines"],["zones","Zones et types de trajets","Ex. agglomération, aéroport"],["disponibilites","Horaires et capacité de réservation","Ex. sur réservation, plages horaires"]],
-    documents:["Autorisations professionnelles applicables","Assurance transport de personnes"],
-    process:["Déclarez précisément votre statut et les véhicules.","Les autorisations et assurances sont examinées.","Après validation, les demandes compatibles pourront être étudiées selon les dispositifs disponibles."],local:true,
+    code:"vtc_taxi",profile:"vtc-taxi",label:"Location VTC et taxis",photo:"/categories/vtc_taxi_electrique.jpg",desc:"Location de voitures destinées aux professionnels VTC et taxis.",
+    intro:"Pour les loueurs de voitures destinées aux professionnels VTC et taxis. Présentez les véhicules, la durée de location, les lieux de remise et les conditions du parc locatif. Ce service porte sur la location de véhicules, pas sur la réservation de courses.",
+    activities:["Location de véhicules VTC","Location de voitures taxi","Location courte durée","Location longue durée","Mise à disposition de flotte locative"],
+    questions:[["chauffeurs","Parc de véhicules à louer","Ex. 4 berlines adaptées aux VTC"],["zones","Agences et lieux de remise","Ex. villes et agences de location"],["disponibilites","Durées, disponibilité et conditions de location","Ex. durée, caution, assurance, kilométrage"]],
+    documents:["Immatriculation de l’entreprise et justificatifs professionnels","Assurance adaptée à la location de véhicules VTC ou taxi"],
+    process:["Déclarez précisément le parc et les conditions de location.","Les documents, assurances et dispositions locales sont examinés.","Après validation, les demandes de location compatibles pourront être étudiées selon les dispositifs disponibles."],local:true,
   },
   {
     code:"expert_auto",profile:"expert-auto",label:"Experts automobiles",photo:"/images/services/diagnostic.jpg",desc:"Expertise, évaluation et accompagnement.",
@@ -177,4 +177,5 @@ export const ADDITIONAL_PARTNER_JOURNEYS: PartnerJourney[] = [
     process:["Décrivez les activités autorisées.","L'équipe examine le cadre territorial et professionnel.","Aucune offre n'est publiée automatiquement après candidature."],local:false,manual:true,
   },
 ];
-export const partnerJourney = (value: string) => [...PARTNER_JOURNEYS,...ADDITIONAL_PARTNER_JOURNEYS].find(j => j.profile === value || j.code === value);
+export const ALL_PARTNER_JOURNEYS = [...PARTNER_JOURNEYS,...ADDITIONAL_PARTNER_JOURNEYS];
+export const partnerJourney = (value: string) => ALL_PARTNER_JOURNEYS.find(j => j.profile === value || j.code === value);

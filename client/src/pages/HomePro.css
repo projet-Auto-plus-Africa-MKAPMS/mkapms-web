@@ -60,3 +60,19 @@
 .mka-native-pro-footer nav a:focus-visible{outline:2px solid #176a96;outline-offset:1px;}
 .mka-native-pro .mka-native-investor-bottom{box-shadow:0 -4px 16px #132f4818;}
 .mka-native-pro .mka-native-investor-bottom a[aria-current=page]{background:#e8f0f7;color:#173b5a;border-top-color:#bd9438;}
+
+/* Le pied détaillé du PRO natif contient des ul de liens, pas des ol
+   d'étapes. Ne jamais leur appliquer les pastilles numérotées B2B. */
+.bpNativePro .bp-native-detail-footer li::before{content:none;}
+.bpNativePro .bp-native-detail-footer li{display:block;padding:0;}
+.bpNativePro .bp-native-detail-footer li a{display:flex;align-items:center;gap:10px;min-height:44px;color:#f2f6fc;line-height:1.35;}
+.bpNativePro .bp-native-detail-footer .bp-native-footer-link-icon{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;border-radius:50%;background:#eef3f8;color:#173b5a;}
+.bpNativePro .bp-native-detail-footer .bp-native-footer-link-icon svg{color:inherit;stroke:currentColor;}
+.bpNativePro{overflow:visible;}
+/* Cinq colonnes à 768 px coupaient même les mots français en deux.
+   La tablette conserve des colonnes respirantes, sans tronquer les liens. */
+.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr));}
+.bpNativePro .bp-native-detail-footer li a{overflow-wrap:normal;word-break:normal;}
+@media (min-width:940px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (min-width:1280px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:repeat(5,minmax(0,1fr));}}
+@media (max-width:359px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:minmax(0,1fr);}}

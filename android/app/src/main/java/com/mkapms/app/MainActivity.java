@@ -10,7 +10,10 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        if ("com.mkapms.intelligence".equals(getPackageName())) registerPlugin(MkapmsSpeechPlugin.class);
+        if ("com.mkapms.intelligence".equals(getPackageName())) {
+            registerPlugin(MkapmsSpeechPlugin.class);
+            registerPlugin(MkapmsTtsPlugin.class);
+        }
         super.onCreate(savedInstanceState);
         // Absent quand le téléphone n'a pas de composant WebView : Capacitor affiche alors
         // son propre écran d'explication.

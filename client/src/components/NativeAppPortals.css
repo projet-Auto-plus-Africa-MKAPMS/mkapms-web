@@ -32,3 +32,17 @@
 .mka-ia-service-portal .mka-native-portal-header{background:#fff;border-bottom:1px solid #e6edf2}
 .mka-ia-service-brand{display:inline-flex;align-items:center;gap:8px;min-width:0;min-height:44px;color:#153a60;letter-spacing:-.02em;font-size:clamp(16px,2.4vw,23px)}
 .mka-ia-service-brand svg{color:#2381c4;flex:none}
+
+/* PRO et INVESTISSEUR : le document reste la seule surface de défilement
+   verticale. overflow-x:hidden sur html ET body crée implicitement deux
+   overflow-y:auto, ce qui peut perturber le chaînage des gestes dans certains
+   WebView. clip coupe l'axe horizontal sans créer de conteneur scrollable.
+   Les autres applications et le web ne sont pas concernés. */
+@supports (overflow:clip) {
+ html:has(.mka-native-portal.mka-native-investor),
+ body:has(.mka-native-portal.mka-native-investor){overflow-x:clip;overflow-y:visible;}
+}
+.mka-native-portal.mka-native-investor{height:auto;max-height:none;touch-action:pan-x pan-y pinch-zoom;}
+.mka-native-portal.mka-native-investor>.mka-native-portal-content{flex:1 0 auto;min-height:0;max-height:none;overflow:visible;}
+.mka-native-portal.mka-native-investor>header,
+.mka-native-portal.mka-native-investor>footer{flex-shrink:0;}

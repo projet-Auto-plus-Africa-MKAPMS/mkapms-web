@@ -33,6 +33,7 @@ public class NativeSpeechPermissionTest {
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
             scenario.onActivity(activity->{
                 assertNotNull(activity.getBridge());assertEquals(ia,activity.getBridge().getPlugin("MkapmsSpeech")!=null);
+                assertEquals(ia,activity.getBridge().getPlugin("MkapmsTts")!=null);
                 // The actual WebChromeClient class rejects a raw WebView mic request even if a future runtime grant exists.
                 if(!ia || android.os.Build.VERSION.SDK_INT<26)return;
                 final boolean[] denied={false},granted={false};

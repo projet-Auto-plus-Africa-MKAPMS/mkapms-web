@@ -42,3 +42,31 @@ Documentation fournisseur consultée (29/12/2026, audit seulement): [arrêt Real
 Le mode existant par tours est désormais préparé pour un fonctionnement mains libres après accord explicite (pas de formulaire de transcription, bouton Terminer ou Envoyer). La reconnaissance locale ou du navigateur doit fournir un résultat final ; le moteur conversationnel habituel reçoit ce texte dans le même fil, et une voix locale compatible lit la réponse. Après lecture terminée, l'écoute reprend, sauf arrêt, refus, erreur, mise en arrière-plan, absence de consentement ou micro coupé. L'ouverture avec une préférence explicite préexistante tente une seule reprise ; les permissions restent contrôlées par le système. Les textes partiels et les paroles annulées ne déclenchent pas une requête. Le brouillon ordinaire et le moteur PDG restent inchangés.
 
 **Ce mode demeure une compatibilité par tours, pas la voix directe du PDG ni le futur moteur autonome duplex.** Les tests navigateur utilisent des événements de reconnaissance/synthèse simulés et les appels de chat de fixture ; ils ne prouvent pas une sortie acoustique réelle ni les permissions sur appareil physique. Aucun nouvel appel fournisseur audio ou coût de modèle vocal direct n'est activé. Le véritable moteur direct reste un lot séparé avec autorisation et validation de coût/arrêt.
+
+## Langues et lecture locale Android (30/12/2026)
+
+Le registre de préférences propose les locales régionales existantes, les codes
+de langue ISO 639-1, les langues réellement signalées par l'appareil et les
+autres codes BCP-47 valides via recherche. Deux recherches indépendantes
+permettent de sélectionner la langue de reconnaissance et celle de lecture ;
+une troisième filtre les noms des voix installées. La préférence de lecture
+n'implique pas une traduction de la réponse. Les anciens réglages restent
+compatibles (lecture automatique dans la langue de conversation).
+
+La WebView Android peut signaler zéro voix même lorsque le moteur système
+possède une voix installée. Le pont MkapmsTts, exclusivement enregistré dans
+l'application dédiée et contrôlé par le garde d'origine existant, utilise les
+voix locales du service Android, exclut les voix qui exigent un réseau ou
+des données à télécharger et vérifie à nouveau la voix exacte avant lecture.
+Il ne télécharge aucun modèle, n'enregistre aucun audio et n'active aucun
+prestataire vocal de la plateforme. L'arrêt, l'arrière-plan et la destruction
+libèrent la lecture. Une voix absente reste indisponible : la liste de
+préférences n'est pas une liste de capacités de synthèse attestées.
+
+Le navigateur continue d'utiliser les voix Web Speech déclarées locales. Une
+ancienne installation Android doit être mise à jour pour disposer du pont.
+Sources Android : [TextToSpeech](https://developer.android.com/reference/android/speech/tts/TextToSpeech),
+[Voice](https://developer.android.com/reference/android/speech/tts/Voice).
+Les fixtures web vérifient le contrat du pont avec zéro voix WebView ; le test
+sur une tablette physique avec une vraie voix locale reste requis avant de
+déclarer la lecture audible opérationnelle sur cet appareil.

@@ -157,6 +157,17 @@ jobs:
             file "$RUNNER_TEMP/native-smoke/native-brand-$image.png" | grep -q 'PNG image data'
           done
 
+      - name: Vérifier la politique de voix et l’enregistrement des ponts Android
+        if: matrix.variant == 'intelligence'
+        run: |
+          set -euo pipefail
+          timeout 90 adb shell am instrument -w -r \
+            -e class 'com.mkapms.app.NativeTtsPolicyTest,com.mkapms.app.NativeSpeechPermissionTest#speechPermissionAndBridgeAreAiOnly' \
+            "$EXPECTED_PACKAGE.test/androidx.test.runner.AndroidJUnitRunner" \
+            | tee "$RUNNER_TEMP/native-smoke/native-voice-policy.txt"
+          grep -Eq '^OK \(3 tests\)' "$RUNNER_TEMP/native-smoke/native-voice-policy.txt"
+          ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' "$RUNNER_TEMP/native-smoke/native-voice-policy.txt"
+
       - name: Journaux natifs et arrêt de l'émulateur
         if: always()
         run: |

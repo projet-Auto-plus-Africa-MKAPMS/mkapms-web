@@ -45,7 +45,7 @@ const PRINCIPES = [
 /** Libellés FR des univers investissables (server/investment/schema.ts::INVESTABLE_UNIVERSES) — un univers sans libellé connu affiche son code brut plutôt que de disparaître. */
 const UNIVERS_FAMILLES = [
   {nom:"Vente et enchères",codes:["vente_particulier","vente_pro","vente_officiel","auction_engine"]},
-  {nom:"Location et mobilité",codes:["location_particulier","location_pro"]},
+  {nom:"Location de véhicules",codes:["location_particulier","location_pro"]},
   {nom:"Ateliers, entretien et pièces",codes:["garage","atelier","depannage","controle_technique","pieces"]},
   {nom:"Transport et logistique",codes:["livraison","livraison_vehicule","transport"]},
   {nom:"Services aux entreprises",codes:["assurance","comptabilite"]},
@@ -54,8 +54,8 @@ const UNIVERS_LABELS: Record<string, string> = {
   vente_particulier: "Vente — particuliers",
   vente_pro: "Vente — professionnels",
   vente_officiel: "Vente — concessionnaires officiels",
-  location_particulier: "Location — particuliers",
-  location_pro: "Location — professionnels",
+  location_particulier: "Location de véhicules — particuliers",
+  location_pro: "Location de véhicules — professionnels",
   garage: "Garage / entretien",
   atelier: "Atelier mécanique",
   depannage: "Dépannage",
