@@ -7,7 +7,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
  if(process.env.QA_ENGINE&&!process.env.QA_ENGINE.split(",").includes(name))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
- for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest","native-events"]:[])]){
+ for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest","native-events","native-tts","native-no-voice"]:[])]){
   if(process.env.QA_MODE&&process.env.QA_MODE!==mode)continue;
   const isGuest=mode!=="account",isNative=mode.startsWith("native-");
   const context=await browser.newContext({viewport,locale:"fr-FR",...(isNative?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.12 (intelligence)"}:{})}),page=await context.newPage(),requests=[],errors=[];
@@ -16,12 +16,19 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await page.addInitScript(mode=>{
     localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
     if(mode==="account")localStorage.setItem("mkapms_token","fixture-credential");
-    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null,copies:[],shares:[]};
+    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,nativeCalls:[],nativeFinish:null,ttsCalls:[],ttsEvent:null,ttsEnd:null,copies:[],shares:[]};
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{state.copies.push(text);}},configurable:true});
     Object.defineProperty(navigator,"share",{value:async data=>{state.shares.push(data);},configurable:true});
     if(mode.startsWith("native-")){
-      window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:[... ["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"})),...(mode==="native-events"?[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]:[])]},{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(plugin,method,options,callback){if(plugin==="MkapmsSpeech"&&method==="addListener")state.nativeEvent=callback;return "fixture-listener";},nativePromise(plugin,method,options){
+      window.androidBridge={};window.Capacitor={PluginHeaders:[{name:"MkapmsSpeech",methods:[... ["listen","finishListening","cancel"].map(name=>({name,rtype:"promise"})),...(mode==="native-events"?[{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]:[])]},...(mode==="native-tts"?[{name:"MkapmsTts",methods:[...["listVoices","speak","stop"].map(name=>({name,rtype:"promise"})),{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}]:[]),{name:"App",methods:[{name:"getInfo",rtype:"promise"},{name:"addListener",rtype:"callback"},{name:"removeListener",rtype:"promise"}]}],nativeCallback(plugin,method,options,callback){if(plugin==="MkapmsSpeech"&&method==="addListener")state.nativeEvent=callback;if(plugin==="MkapmsTts"&&method==="addListener")state.ttsEvent=callback;return "fixture-listener-"+plugin;},nativePromise(plugin,method,options){
         if(plugin==="App")return Promise.resolve(method==="getInfo"?{id:"com.mkapms.intelligence",name:"AL-HUDHUD·M",version:"1.7.12",build:"10712"}:{});
+        if(plugin==="MkapmsTts"){
+          state.ttsCalls.push({method,options});
+          if(method==="listVoices")return Promise.resolve({voices:[{name:"Android FR fixture",lang:"fr-FR",default:true},{name:"Android EN fixture",lang:"en-US",default:false}]});
+          if(method==="speak"){return new Promise(resolve=>{state.utterances.push({text:options.text,onstart:()=>state.ttsEvent?.({requestId:options.requestId,state:"speaking"}),onboundary:()=>state.ttsEvent?.({requestId:options.requestId,state:"boundary"}),onend:()=>{state.ttsEnd=null;resolve({status:"done"});}});state.ttsEnd=()=>resolve({status:"cancelled"});});}
+          if(method==="stop"){state.cancelled++;state.ttsEnd?.();state.ttsEnd=null;}
+          return Promise.resolve();
+        }
         if(plugin!=="MkapmsSpeech")return Promise.reject(new Error("Fixture: unavailable native plugin"));state.nativeCalls.push({method,options});
         if(method==="listen"){if(state.denied)return Promise.reject(new Error("Microphone refusé"));state.active++;if(state.nativeEvent){state.nativeEvent({requestId:options.requestId,state:"listening"});state.nativeEvent({requestId:options.requestId,state:"level",level:0.6});}return new Promise(resolve=>{state.nativeFinish=(text,status="ok")=>{state.active--;state.nativeFinish=null;resolve({status,text,onDevice:true});};});}
         if(method==="finishListening")state.nativeFinish?.("");if(method==="cancel"){state.aborted++;state.nativeFinish?.("","cancelled");}return Promise.resolve();
@@ -37,7 +44,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     const voice={name:"Voix locale fixture",lang:"fr-FR",localService:true,default:true,voiceURI:"fixture"};
     Object.defineProperty(window,"SpeechRecognition",{value:Reco,configurable:true});
     Object.defineProperty(window,"SpeechSynthesisUtterance",{value:Utterance,configurable:true});
-    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>[voice],addEventListener(){},removeEventListener(){},speak(u){state.utterances.push(u);},cancel(){state.cancelled++;}},configurable:true});
+    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>["native-tts","native-no-voice"].includes(mode)?[]:[voice],addEventListener(){},removeEventListener(){},speak(u){state.utterances.push(u);},cancel(){state.cancelled++;}},configurable:true});
   },mode);
   await page.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   let held=null;
@@ -101,14 +108,38 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await voice.waitFor();
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"opening blue never requests microphone");
   assert.equal(await voice.getByRole("checkbox").count(),0,"consent control belongs in settings only");
+  if(mode==="native-no-voice"){
+    await voice.getByText("Mettez à jour AL-HUDHUD·M pour retrouver les voix Android.",{exact:true}).waitFor();
+    assert.equal(await voice.getByRole("button",{name:"Activer la conversation vocale",exact:true}).isEnabled(),false);
+    await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
+    await voice.getByRole("searchbox",{name:"Rechercher une langue vocale"}).fill("Wolof");
+    await voice.getByLabel("Langue",{exact:true}).selectOption("wo-SN");
+    await voice.getByRole("searchbox",{name:"Rechercher une langue de lecture"}).fill("Français");
+    await voice.getByLabel("Langue de lecture",{exact:true}).selectOption("fr-FR");
+    assert.equal(await voice.getByLabel("Langue",{exact:true}).inputValue(),"wo-SN");
+    assert.equal(await voice.getByLabel("Voix locale",{exact:true}).isEnabled(),false);
+    assert.equal(requests.length,0);
+    await voice.getByRole("button",{name:"Raccrocher"}).click();await context.close();
+    console.log(name,mode,"PASS real absence of voice, independent preferences, no sending or fake playback");continue;
+  }
   await voice.locator(".alhud-turn-explainer").waitFor();assert.match(await voice.locator(".alhud-turn-explainer").innerText(),/envoyées automatiquement/);
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
   assert.equal(await voice.getByRole("checkbox").isChecked(),false);
   await voice.getByRole("searchbox",{name:"Rechercher une langue vocale"}).fill("GN");
   assert(await voice.getByLabel("Langue",{exact:true}).locator("option").count()>2);
   await voice.getByRole("searchbox",{name:"Rechercher une langue vocale"}).fill("");
+  await voice.getByRole("searchbox",{name:"Rechercher une langue de lecture"}).fill("English");
+  const reader=voice.getByLabel("Langue de lecture",{exact:true});
+  assert(await reader.locator('option[value="en-US"]').count());
+  await reader.selectOption("en-US");
+  assert.equal(await voice.getByLabel("Langue",{exact:true}).inputValue(),"auto");
+  if(mode==="native-tts"){
+    assert.equal(await voice.getByLabel("Voix locale",{exact:true}).locator('option[value="Android EN fixture"]').count(),1);
+    assert.equal(await voice.getByLabel("Voix locale",{exact:true}).locator('option[value="Android FR fixture"]').count(),0);
+  }
+  await reader.selectOption("auto");
   await voice.getByLabel("Apparence",{exact:true}).selectOption("neige");assert.equal(await voice.getAttribute("data-theme"),"neige");
-  await voice.getByLabel("Voix locale",{exact:true}).selectOption("Voix locale fixture");
+  await voice.getByLabel("Voix locale",{exact:true}).selectOption(mode==="native-tts"?"Android FR fixture":"Voix locale fixture");
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
   if(process.env.QA_CAPTURE_DIR&&isGuest)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-voice-snow.png"});
   const say=voice.getByRole("button",{name:"Activer la conversation vocale",exact:true});
@@ -125,6 +156,16 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   assert.equal(await voice.getAttribute("data-phase"),"starting");await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText("En ligne",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"no local ASR while response is speaking");
   await page.evaluate(()=>window.__voice.utterances.at(-1).onend?.());await page.waitForFunction(()=>window.__voice.active===1);
+  if(mode==="native-tts"){
+    const played=await page.evaluate(()=>window.__voice.ttsCalls.find(c=>c.method==="speak"));
+    assert.equal(played.options.name,"Android FR fixture");assert.equal(played.options.language,"fr-FR");assert.equal(played.options.text,"Réponse vocale de contrôle");
+    await page.evaluate(()=>window.__voice.nativeFinish("Deuxième tour Android"));await page.waitForFunction(()=>window.__voice.utterances.length===2);
+    await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());
+    await voice.getByRole("button",{name:"Raccrocher"}).click();await voice.waitFor({state:"detached"});
+    await page.waitForFunction(()=>window.__voice.ttsCalls.some(c=>c.method==="stop"));
+    assert.equal(await page.evaluate(()=>window.__voice.active),0);assert.deepEqual(errors,[]);
+    await context.close();console.log(name,mode,"PASS native TTS fixture with no WebView voice; separate languages, hands-free resume, stop");continue;
+  }
   await voice.getByRole("button",{name:"Couper le microphone"}).click();await page.waitForFunction(()=>window.__voice.active===0);await voice.getByRole("button",{name:"Réactiver le microphone"}).click();await page.waitForFunction(()=>window.__voice.active===1);
   let release;held=new Promise(resolve=>{release=resolve;});
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Parole finale autorisée");else{const r=v.reco.at(-1);r.emit("Parole finale autorisée",true);}});

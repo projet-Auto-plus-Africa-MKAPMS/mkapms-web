@@ -16100,7 +16100,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 24,
-        "mots": 155
+        "mots": 158
       },
       {
         "fichier": "client/src/pages/partenaires/StatistiquesPartenaires.tsx",
@@ -16204,7 +16204,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 217,
-    "mots": 1060,
+    "mots": 1063,
     "battement": "sonde",
     "manques": [
       {
@@ -18695,8 +18695,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 74,
-        "mots": 337
+        "textes": 76,
+        "mots": 351
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -18950,8 +18950,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 295,
-    "mots": 1414,
+    "textes": 297,
+    "mots": 1428,
     "battement": "sonde",
     "manques": [
       {

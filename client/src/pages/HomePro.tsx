@@ -1,4 +1,6 @@
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
+import { ALL_PARTNER_JOURNEYS } from "@shared/partner-journeys";
+import { PLAN_CATEGORY_LABELS, type PlanCategory } from "@shared/plans";
 import { B2B_METIER_SEO, getB2BMetier } from "@shared/seo-canonical";
 import { useState, useEffect, type ReactNode } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -77,6 +79,9 @@ function NativeProServices(){
   <div className="bpGrid">
   {([[FileText,"Vente professionnelle","Annonces, stock, rendez-vous et dossiers",paths.vente],[Calendar,"Location professionnelle","Catalogue et candidature location","/louer/pro"],[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",signed?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import],[Package,"Annonces professionnelles","Consulter les annonces publiées","/b2b?vue=annonces"],[Tag,"Abonnements professionnels","Catalogue des offres et conditions","/abonnements?categorie=pro_vente"]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
   </div>
+  <h2>Autres services et offres professionnelles</h2>
+  <div className="bpGrid">{(Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]).filter(category=>!["particulier","pro_vente","location","garage","atelier_pro","comptabilite"].includes(category)).map(category=><Jump key={category} to={"/abonnements?categorie="+category} kind="bpTool"><Tag/><span><b>{category==="vtc_taxi"?"Location VTC et taxis":PLAN_CATEGORY_LABELS[category]}</b>Consulter les offres et conditions</span><ChevronRight/></Jump>)}</div>
+  <Jump kind="bpLine" to="/partenaires">Tous les métiers du réseau professionnel →</Jump>
   <Jump kind="bpGold" to={account}>{signed?"Ouvrir mon tableau de bord":"Accéder à mon tableau de bord"}<ArrowRight size={19}/></Jump>
   <Jump kind="bpLine" to="/b2b?vue=offres">Comparer les services selon mon pays et mon métier →</Jump>
   <h2>En préparation</h2><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/>
@@ -91,14 +96,20 @@ function Directory({metiersOnly=false}:{metiersOnly?:boolean}={}){
  const [metierSearch,setMetierSearch]=useState("");
  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
  const synonyms={vente:"vendeur concessionnaire voiture automobile",atelier:"garage mecanicien garagiste entretien",transport:"transporteur logistique livraison",pieces:"fournisseur grossiste accessoire",import:"import export douane",partenaires:"partenaire entreprise réseau"};
- const coreEntries=entries.map(([id,name,sub])=>({id,name,sub,url:paths[id],image:id==="atelier"?"garage":id,terms:synonyms[id]}));
- const nativeEntries=[...coreEntries,{id:"location",name:"Location professionnelle",sub:"Flottes et location de véhicules",url:"/louer/pro",image:"auto",terms:"loueur société location flotte contrats"},{id:"vtc",name:"VTC et taxi",sub:"Découvrir le programme de véhicules",url:"/louer/programme-vtc",image:"auto",terms:"chauffeur vtc taxi"},{id:"comptable",name:"Cabinets comptables",sub:"Découvrir le parcours comptable",url:"/comptables",image:"offres",terms:"comptable expert cabinet factures"}];
+ const coreEntries=entries.map(([id,name,sub])=>({id:String(id),name:String(name),sub:String(sub),url:paths[id],image:photos(id==="atelier"?"garage":id),terms:String(synonyms[id])}));
+ const professions=trpc.proPortal.professions.useQuery(undefined,{enabled:native});
+ const existingCodes=new Set(["vendeur","garage","transport_livraison","pieces","import_export"]);
+ const mappedJourneys=ALL_PARTNER_JOURNEYS.filter(j=>!existingCodes.has(j.code)).map(j=>{
+  const direct=j.code==="loueur"?{name:"Location professionnelle",sub:"Location classique : courte et longue durée",url:"/louer/pro"}:j.code==="vtc_taxi"?{name:j.label,sub:j.desc,url:"/louer/programme-vtc"}:j.code==="comptabilite"?{name:"Cabinets comptables",sub:j.desc,url:"/comptables"}:{name:j.label,sub:j.desc,url:partner+"?profil="+j.profile};
+  return {id:j.code,...direct,image:j.photo,terms:[j.code,j.profile,...j.activities,j.code==="vtc_taxi"?"chauffeur loueur vtc taxi":""] .join(" ")};
+ });
+ const nativeEntries=[...coreEntries,...mappedJourneys,...(professions.data??[]).filter(p=>!ALL_PARTNER_JOURNEYS.some(j=>j.code===p.code)).map(p=>({id:p.code,name:p.label,sub:p.description,url:partner+"?metier="+encodeURIComponent(p.code),image:photos("partenaires"),terms:p.code}))];
  const visibleEntries=(native?nativeEntries:coreEntries).filter(({id,name,sub,terms})=>!native||normalize([id,name,sub,terms].join(" ")).includes(normalize(metierSearch)));
  return <>
  {!metiersOnly&&<Hero centered id="atelier" label="Portail professionnel" title="Quel est votre métier ?" desc="Trouvez les outils adaptés à votre activité automobile."><a className="bpGold" href="#metiers">Choisir mon métier ↓</a></Hero>}
  <section className="bpWrap" id="metiers"><small>Accès métiers</small>{metiersOnly?<h1>Les métiers professionnels</h1>:<h2>Que souhaitez-vous faire ?</h2>}<p>Explorez chaque service avant de vous inscrire.</p>
  {native&&<label className="mka-native-metier-search">Rechercher un métier<input type="search" value={metierSearch} onChange={event=>setMetierSearch(event.target.value)} placeholder="Garage, vente, transport…"/></label>}
- <div className="bpGrid">{visibleEntries.map(({id,name,sub,url,image})=><Jump key={id} to={url} kind="bpRow"><img loading="lazy" alt="" src={photos(image)}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
+ <div className="bpGrid">{visibleEntries.map(({id,name,sub,url,image})=><Jump key={id} to={url} kind="bpRow"><img loading="lazy" alt="" src={image}/><span><b>{name}</b>{sub}</span><ArrowRight/></Jump>)}</div>
  {native&&!visibleEntries.length&&<p role="status">Aucun métier correspondant. Modifiez la recherche.</p>}
  <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
  </section>
@@ -163,8 +174,9 @@ function Transport(){
  <div className="bpEnd"><button className="bpGold" type="submit">Proposer mes services <ArrowRight/></button><Jump kind="bpLine" to={user?"/espace-transporteur":"/connexion?next=%2Fespace-transporteur"}>{user?"Mon espace transporteur":"Se connecter"}</Jump></div></form></>
 }
 function Partners(){
+ const native=isDedicatedVariant("pro");
  return <><Hero centered id="partenaires" label="Partenaires" title="Rejoindre le réseau" desc="Présentez votre entreprise et les services que vous proposez."/>
- <section className="bpWrap"><h2>Votre activité</h2><div className="bpPartners">{[["garage","Garage","service-automobile"],["pieces","Pièces et fournitures","pieces-automobiles"],["controle","Contrôle technique","controle"],["depannage","Dépannage","depannage"]].map(([img,t,p])=><Jump key={p} to={partner+"?profil="+p}><img src={photos(img)} alt=""/><b>{t} ›</b></Jump>)}</div>
+ <section className="bpWrap"><h2>Votre activité</h2><div className="bpPartners">{(native?ALL_PARTNER_JOURNEYS.map(j=>[j.photo,j.label,j.profile]):[["garage","Garage","service-automobile"],["pieces","Pièces et fournitures","pieces-automobiles"],["controle","Contrôle technique","controle"],["depannage","Dépannage","depannage"]].map(([img,t,p])=>[photos(img),t,p])).map(([img,t,p])=><Jump key={p} to={partner+"?profil="+p}><img src={img} alt=""/><b>{t} ›</b></Jump>)}</div>
  <Jump kind="bpLine" to="/partenaires">Voir tous les métiers →</Jump></section>
  <section className="bpTint"><div className="bpWrap"><h2>Préparer votre dossier</h2><p>Les justificatifs dépendent du métier et du pays. Voici des exemples à préparer selon votre situation.</p>
  <ol><li>Identité du représentant</li><li>Immatriculation de l’entreprise</li><li>Assurances et autorisations selon l’activité</li></ol>

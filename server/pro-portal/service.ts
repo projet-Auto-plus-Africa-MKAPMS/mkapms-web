@@ -132,9 +132,9 @@ export async function listProfessions(countryCode?: string): Promise<PortalProfe
     .filter((r) => !countryCode || servesCountry(r.countries, countryCode))
     .map((r) => ({
       code: r.code,
-      label: r.label,
-      description: r.description,
-      family: r.family,
+      label: r.code==="vtc_taxi" ? "Location VTC / Taxi" : r.label,
+      description: r.code==="vtc_taxi" ? "Location de véhicules destinés aux professionnels VTC et taxis." : r.description,
+      family: r.code==="vtc_taxi" ? "vehicule" : r.family,
       defaultModules: r.defaultModules ?? [],
       requiredModules: r.requiredModules ?? [],
     }));
@@ -272,7 +272,17 @@ export async function requirementsFor(professionCode: string, countryCode: strin
   // être recopiés dans chaque métier.
   const pays = await getCountry(countryCode);
   const docsPays = pays?.requiredDocs ?? [];
-  return Array.from(new Set([...commun, ...metierPays, ...docsPays]));
+  // Les entrées historiques de ce métier décrivaient un transporteur de passagers.
+  // Corriger uniquement ces anciens libellés, sans toucher au catalogue en base,
+  // aux conditions ajoutées localement, aux modules ni aux documents du Country OS.
+  const legacyRentalDocs: Record<string,string> = {
+    "Autorisation de transport de personnes en vigueur":"Numéro d’identification d’entreprise",
+    "Assurance transport de personnes":"Assurance adaptée au parc locatif VTC et taxi",
+    "Carte professionnelle VTC ou licence de taxi":"Justificatifs propres à la location de véhicules destinés aux VTC et taxis, selon l’activité",
+    "Inscription au registre applicable":"Inscription au registre applicable selon l’activité",
+  };
+  const declared=[...commun,...metierPays].map(doc=>professionCode==="vtc_taxi"?legacyRentalDocs[doc]??doc:doc);
+  return Array.from(new Set([...declared, ...docsPays]));
 }
 
 /** Sauvegarde (ou reprend) une composition d'offre en cours. */

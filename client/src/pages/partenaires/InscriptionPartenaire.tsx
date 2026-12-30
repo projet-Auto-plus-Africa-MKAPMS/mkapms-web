@@ -7,7 +7,7 @@ import { Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Handshake, Check, Loader2, ClipboardList, MapPin } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { trpc } from "../../lib/trpc";
-import { PARTNER_JOURNEYS, partnerJourney } from "@shared/partner-journeys";
+import { ALL_PARTNER_JOURNEYS, partnerJourney } from "@shared/partner-journeys";
 import PartnerPhotoCredits from "./PartnerPhotoCredits";
 
 const fieldClass = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm text-[#07182c]";
@@ -30,8 +30,8 @@ function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
  const apply = trpc.partnerEngine.candidater.useMutation();
  const [profession,setProfession] = useState(partnerJourney(initial)?.code ?? (initial==="orientation"?"":initial));
  const journey = partnerJourney(profession);
- const validProfession = PARTNER_JOURNEYS.some(j=>j.code===profession) || !!professions.data?.some(p=>p.code===profession);
- const extraProfessions = (professions.data??[]).filter(p=>!PARTNER_JOURNEYS.some(j=>j.code===p.code));
+ const validProfession = ALL_PARTNER_JOURNEYS.some(j=>j.code===profession) || !!professions.data?.some(p=>p.code===profession);
+ const extraProfessions = (professions.data??[]).filter(p=>!ALL_PARTNER_JOURNEYS.some(j=>j.code===p.code));
  const [companyName,setCompanyName] = useState("");
  const [countryCode,setCountryCode] = useState("");
  const [city,setCity] = useState("");
@@ -85,7 +85,7 @@ function PartnerApplication({initial,trajet}:{initial:string;trajet?:string}) {
      <label className={labelClass} htmlFor="partner-profession">Métier</label>
      <select id="partner-profession" value={validProfession?profession:""} onChange={e=>changeProfession(e.target.value)} required className={fieldClass}>
       <option value="">Choisir un métier…</option>
-      <optgroup label="Métiers du réseau">{PARTNER_JOURNEYS.map(j=><option key={j.code} value={j.code}>{j.label}</option>)}</optgroup>
+      <optgroup label="Métiers du réseau">{ALL_PARTNER_JOURNEYS.map(j=><option key={j.code} value={j.code}>{j.label}</option>)}</optgroup>
       {extraProfessions.length>0&&<optgroup label="Autres métiers professionnels">{extraProfessions.map(p=><option key={p.code} value={p.code}>{p.label}</option>)}</optgroup>}
      </select>
      <label className={labelClass+" mt-4"} htmlFor="partner-company">Raison sociale / nom de l’établissement</label>

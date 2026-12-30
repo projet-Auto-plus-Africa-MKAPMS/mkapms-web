@@ -1,0 +1,49 @@
+name: Android — compilation voix locale
+
+# A new native voice bridge must compile before a web deployment can claim
+# a compatible APK is ready. This is debug compilation only, no signing,
+# connected device, Play submission, external voice or paid model.
+on:
+  pull_request:
+    paths:
+      - 'android/app/src/main/java/com/mkapms/app/MkapmsTtsPlugin.java'
+      - 'android/app/src/main/java/com/mkapms/app/MainActivity.java'
+      - 'android/app/src/intelligence/AndroidManifest.xml'
+      - 'android/app/src/androidTest/java/com/mkapms/app/NativeTtsPolicyTest.java'
+      - '.github/workflows/android-voice-compile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOBILE_APP_VARIANT: intelligence
+      MOBILE_APP_URL: https://www.mkapms.fr
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v4
+      - name: SDK Android 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Dépendances et garde des permissions
+        run: |
+          npm ci
+          npm run check:android-permissions
+          npm run check:android-appids
+          npx cap sync android
+      - name: Compilation APK et tests instrumentés du module vocal
+        run: |
+          cd android
+          ./gradlew --no-daemon :app:assembleIntelligenceDebug :app:assembleIntelligenceDebugAndroidTest

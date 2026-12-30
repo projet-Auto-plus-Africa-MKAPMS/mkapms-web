@@ -16,7 +16,7 @@ import Breadcrumb from "../components/Breadcrumb";
 
 const eur = (amount: number) => new Intl.NumberFormat("fr-FR",{style:"currency",currency:"EUR"}).format(amount);
 const contactOffer=(subject:string)=>"/aide?topic=paiement&motif=question&sujet="+encodeURIComponent(subject)+"#contact";
-const categoryNames:Partial<Record<PlanCategory,string>>={particulier:"Annonces particulières",pro_vente:"Vente professionnelle",vo:"Véhicules d’occasion",garage:"Garage+",location:"Location",vtc_taxi:"VTC / Taxi",pieces:"Pièces",encheres:"Enchères",autodata:"Données techniques",comptable_independant:"Cabinet indépendant"};
+const categoryNames:Partial<Record<PlanCategory,string>>={particulier:"Annonces particulières",pro_vente:"Vente professionnelle",vo:"Véhicules d’occasion",garage:"Garage+",location:"Location",vtc_taxi:"Location VTC / Taxi",pieces:"Pièces",encheres:"Enchères",autodata:"Données techniques",comptable_independant:"Cabinet indépendant"};
 export default function Abonnements() {
  const readonly=digitalCommerceReadOnly();
  const nativePro=isDedicatedVariant("pro");
