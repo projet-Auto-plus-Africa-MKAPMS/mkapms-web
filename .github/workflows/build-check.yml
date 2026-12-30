@@ -46,6 +46,9 @@ jobs:
       - name: Build complet (identique à railway.json)
         run: npm run build
 
+      - name: Géométrie du dock mobile (élastique et viewport)
+        run: node --import tsx --test client/src/lib/mobileDockViewport.test.ts
+
       - name: Transport tRPC du registre (serveur HTTP local fictif)
         run: node scripts/test-registry-read-transport.mjs
 
@@ -142,6 +145,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-private-teaching-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-mobile-home-header-scroll-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 QA_WIDTHS=390 node scripts/test-mobile-home-header-scroll-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-mobile-bottom-dock-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-startup-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-developer-shell-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-ia-owner-isolation-browser.mjs
