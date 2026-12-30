@@ -12,8 +12,8 @@
  * gérer la file de propositions dans la table isolée `smart_staging`.
  */
 import { db } from "../../db.js";
-import { and, desc, eq } from "drizzle-orm";
-import { smartStaging, smartActionTasks } from "../schema.js";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { smartStaging, smartActionTasks, smartActionSteps } from "../schema.js";
 import { createActionTask, validateActionTask } from "./action-tasks.js";
 
 export type StagingType = "optimisation" | "correction" | "evolution";
@@ -49,12 +49,62 @@ export async function createStagingItem(input: CreateStagingInput) {
   return row;
 }
 
-export async function listStaging(limit = 100) {
-  return db
-    .select()
-    .from(smartStaging)
-    .orderBy(desc(smartStaging.createdAt))
-    .limit(limit);
+/** Current task status is authoritative; the approval snapshot is history only. */
+async function stagingExecution(ids: number[]) {
+  if (!ids.length) return new Map<number, StagingExecution>();
+  const tasks = await db.select({
+    id: smartActionTasks.id, sourceId: smartActionTasks.sourceId,
+    status: smartActionTasks.status, failureReason: smartActionTasks.failureReason,
+    verifiedAt: smartActionTasks.verifiedAt,
+  }).from(smartActionTasks)
+    .where(and(eq(smartActionTasks.source, "staging"), inArray(smartActionTasks.sourceId, ids)))
+    .orderBy(desc(smartActionTasks.id));
+  const latest = new Map<number, typeof tasks[number]>();
+  for (const task of tasks) {
+    if (task.sourceId !== null && !latest.has(task.sourceId)) latest.set(task.sourceId, task);
+  }
+  const taskIds = [...latest.values()].filter(task => task.status === "termine").map(task => task.id);
+  const proofSteps = taskIds.length ? await db.select({
+    taskId: smartActionSteps.taskId, step: smartActionSteps.step, status: smartActionSteps.status,
+    detail: smartActionSteps.detail, evidence: smartActionSteps.evidence,
+  }).from(smartActionSteps).where(and(inArray(smartActionSteps.taskId, taskIds),
+    or(and(eq(smartActionSteps.step, "verifie"), eq(smartActionSteps.status, "ok")),
+       and(eq(smartActionSteps.step, "termine"), eq(smartActionSteps.status, "info")))))
+    .orderBy(desc(smartActionSteps.id)) : [];
+  const result = new Map<number, StagingExecution>();
+  for (const [sourceId, task] of latest) {
+    const proof = proofSteps.find(step => step.taskId === task.id);
+    // Previous manual notes could set verifiedAt without any verification.
+    // Only the explicit human declaration or automated verification step counts.
+    const manual = task.status === "termine" && proof?.step === "termine" &&
+      proof.evidence?.verification === "human_declaration";
+    const automatic = task.status === "termine" && !!task.verifiedAt && proof?.step === "verifie";
+    result.set(sourceId, {
+      taskId: task.id, status: task.status,
+      detail: manual || automatic ? proof?.detail ?? null :
+        task.status === "termine" ? "Clôture historique sans preuve de vérification identifiable." : task.failureReason,
+      verification: manual ? "manual" : automatic ? "automatic" : null,
+      canIntegrate: manual || automatic,
+    });
+  }
+  return result;
+}
+
+interface StagingExecution {
+  taskId: number;
+  status: string;
+  detail: string | null;
+  verification: "manual" | "automatic" | null;
+  canIntegrate: boolean;
+}
+
+export async function listStaging(limit = 100, status?: StagingStatus, offset = 0) {
+  const rows = await db.select().from(smartStaging)
+    .where(status ? eq(smartStaging.status, status) : undefined)
+    .orderBy(desc(smartStaging.createdAt), desc(smartStaging.id))
+    .limit(limit).offset(offset);
+  const execution = await stagingExecution(rows.map(row => row.id));
+  return rows.map(row => ({ ...row, execution: execution.get(row.id) ?? null }));
 }
 
 export async function getStagingStats() {
@@ -101,34 +151,11 @@ export async function transitionStaging(
 ) {
   if (next === "integre") {
     const [current] = await db.select().from(smartStaging).where(eq(smartStaging.id, id)).limit(1);
-    const meta = current?.metadata ?? {};
-    // La tâche traçable créée à l'approbation (Centre d'Actions) a pu être
-    // terminée DEPUIS, manuellement, par un humain (bouton « Marquer
-    // réalisée ») — contrairement à l'instantané figé dans
-    // metadata.executionStatus au moment de l'approbation. On lit donc son
-    // statut en direct : sinon une action sans exécuteur automatique
-    // (bouton cassé, page, moteur…) — la quasi-totalité des corrections
-    // réelles — resterait bloquée ici pour toujours, même après avoir été
-    // réellement close côté Centre d'Actions.
-    const [tache] = await db
-      .select({ status: smartActionTasks.status, failureReason: smartActionTasks.failureReason })
-      .from(smartActionTasks)
-      .where(and(eq(smartActionTasks.source, "staging"), eq(smartActionTasks.sourceId, id)))
-      .orderBy(desc(smartActionTasks.id))
-      .limit(1);
-    const statutReel = tache?.status ?? (typeof meta.executionStatus === "string" ? meta.executionStatus : null);
-    if (statutReel !== "termine") {
-      const detail =
-        tache?.failureReason ??
-        (typeof meta.executionDetail === "string"
-          ? meta.executionDetail
-          : "Aucune exécution automatique n'a encore réussi pour cette proposition.");
-      const suite =
-        statutReel === "manuel_requis"
-          ? "Terminez-la réellement (le code ou l'action concernée), puis cliquez « Marquer réalisée » sur sa tâche dans le Centre d'Actions"
-          : "Corrigez réellement le code (ou l'action), puis relancez l'exécution";
+    const execution = (await stagingExecution([id])).get(id);
+    if (current?.status !== "approuve" || !execution?.canIntegrate) {
+      const detail = execution?.detail ?? "Aucune preuve de réalisation liée à cette proposition.";
       throw new Error(
-        `Impossible de marquer « intégré » : ${detail} ${suite} avant de clore cette proposition — sinon rejetez-la.`,
+        `Impossible de marquer « intégré » : ${detail} Terminez réellement le travail, documentez sa vérification dans le Centre d'Actions, puis revenez ici.`,
       );
     }
   }

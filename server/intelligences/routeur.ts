@@ -16,6 +16,7 @@
  * fabriquée pour sauver l'apparence. Le repli propriétaire, quand il existe,
  * est nommé dans le motif afin que l'appelant sache quoi faire.
  */
+import type { CauseEchecEchange } from "./diagnostic-echange.js";
 import { eq } from "drizzle-orm";
 import { db } from "../db.js";
 import {
@@ -119,6 +120,7 @@ function refus(
    * doit donc fournir explicitement un motif public sans ce détail.
    */
   motifPublic: string = motif,
+  causeEchec: CauseEchecEchange = "politique",
 ): ResultatCapacite {
   /**
    * IA centrale PDG — signalement (point 1) : chaque refus de capacité est un
@@ -143,6 +145,7 @@ function refus(
     modele: null,
     motif,
     motifPublic,
+    causeEchec,
     repli,
     jetonsEntree: 0,
     jetonsSortie: 0,
@@ -246,6 +249,7 @@ export async function router(demande: DemandeCapacite): Promise<ResultatCapacite
       constate?.motif ?? "Capacité non constatée disponible.",
       s.repliInterne,
       MOTIF_PUBLIC_INDISPONIBLE,
+      "route_indisponible",
     );
   }
 

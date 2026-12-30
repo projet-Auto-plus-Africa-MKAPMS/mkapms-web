@@ -6,7 +6,10 @@ import {
   REGION_NAMES,
   regionOfCity,
   nearbyCities,
+  seoCountryListingFilter,
 } from "../seo-geo.js";
+import { knownSeoCountryCode } from "../../shared/seo-country.js";
+import { countryName } from "../../shared/countries.js";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "../trpc.js";
 import { generateProgrammaticPages } from "../seo-generator.js";
 import { submitIndexNow, pingSitemaps } from "../seo-indexing.js";
@@ -181,7 +184,8 @@ export const seoRouter = router({
   annoncesNearLocation: publicProcedure
     .input(
       z.object({
-        city: z.string().optional(),
+        city: z.string().max(128).optional(),
+        countryCode: z.string().refine(knownSeoCountryCode, "Code pays ISO inconnu").optional(),
         regionSlug: z.string().optional(),
         limit: z.number().min(1).max(48).default(12),
       }),
@@ -208,11 +212,29 @@ export const seoRouter = router({
           modele: r.modele,
           annee: r.annee,
           prix: r.prix,
+          prixJour: r.prixJour,
+          devise: r.devise,
+          pays: r.pays,
           ville: r.ville,
           type: r.type,
           photoPrincipale: map.get(r.id) ?? null,
         }));
       };
+
+      // Pays explicite : résultat exact, même si vide. Un nom de pays
+      // n'est pas une ville et aucune annonce d'un autre marché n'est injectée.
+      if (input.countryCode) {
+        const rows = await db.select().from(annonces)
+          .where(seoCountryListingFilter(input.countryCode, input.city))
+          .orderBy(desc(boostActiveSql), desc(annonces.publishedAt), desc(annonces.createdAt))
+          .limit(limit);
+        return {
+          scope: input.city ? "ville" as const : "pays" as const,
+          locationLabel: input.city ?? countryName(input.countryCode),
+          nearby: [],
+          items: await withPhotos(rows),
+        };
+      }
 
       const queryByCities = async (cities: string[]) => {
         if (!cities.length) return [];

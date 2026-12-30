@@ -21,7 +21,7 @@ export function EtatServiceIntelligence({ compact = false,nomAffiche }: { compac
   const message =
     data.etat === "unavailable"
       ? `${nomAffiche??data.nom} est temporairement indisponible. Réessayez plus tard.`
-      : `${nomAffiche??data.nom} fonctionne, mais sans redondance en ce moment : une coupure ponctuelle est possible.`;
+      : `${nomAffiche??data.nom} : service configuré, disponibilité actuelle non confirmée.`;
 
   return (
     <div

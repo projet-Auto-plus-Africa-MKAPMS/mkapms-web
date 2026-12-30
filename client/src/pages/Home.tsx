@@ -34,6 +34,7 @@ import { approximateHomePosition, homeDistanceKm, type HomeProximity } from "@sh
 import { lirePosition } from "../lib/position";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
 import { PARTNER_JOURNEYS } from "@shared/partner-journeys";
+import { SHOP_PUBLIC_ENTRY } from "@shared/legacy-public-entries";
 
 /* ══════════════════════════════════════════════════════════════════════════
    PAGE D'ACCUEIL MKA.P-MS — VERSION DÉFINITIVE V1
@@ -897,15 +898,12 @@ export default function Home() {
                 { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
                 { icon: KeyRound, label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
                 { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/devis", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
-                { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: "/boutique", pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
+                { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: SHOP_PUBLIC_ENTRY, pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
               ].map((a) => (
                 <Link
                   key={a.to}
                   to={a.to}
-                  onClick={a.pending ? (event) => {
-                    event.preventDefault();
-                    window.location.assign("https://shop.mkapms.site/");
-                  } : undefined}
+                  reloadDocument={a.pending}
                   aria-label={a.pending ? "Ouvrir MKA.P-MS SHOP" : a.label}
                   title={a.pending ? "Ouvrir la boutique MKA.P-MS" : undefined}
                   className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white p-2 md:gap-1.5 md:p-3 text-center ${a.hoverBorder} hover:shadow-md transition`}

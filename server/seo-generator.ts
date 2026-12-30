@@ -13,6 +13,7 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
+import { seoCountryCode } from "../shared/seo-country.js";
 import { db } from "./db.js";
 import { annonces, garagesPublics, seoPages } from "./schema.js";
 
@@ -255,16 +256,15 @@ function locationPage(l: { slug: string; name: string }): SeoPageInput {
 function paysPage(p: { slug: string; name: string }): SeoPageInput {
   return {
     slug: `pays/${p.slug}`,
-    title: `Automobile en ${p.name} : achat, vente, location`,
-    metaDescription: `Achat, vente, location et entretien de véhicules en ${p.name} : annonces, garages et services locaux.`,
+    title: `Catalogue automobile — ${p.name}`,
+    metaDescription: `Consultez les annonces automobiles publiées avec ${p.name} comme pays de localisation. Les offres et services dépendent de leur disponibilité réelle.`,
     h1: `Automobile en ${p.name}`,
     content:
-      `Toute l'automobile en ${p.name} : achetez, vendez ou louez un véhicule, trouvez un garage ` +
-      `ou un service automobile local, avec la langue, la devise et les règles adaptées à ${p.name}.`,
+      `Consultez les annonces automobiles publiées avec ${p.name} comme pays de localisation. Les offres affichées dépendent des publications réelles ; la disponibilité, les conditions commerciales et la livraison sont à vérifier pour chaque annonce.`,
     keywords: [`voiture ${p.name.toLowerCase()}`, `annonce auto ${p.name.toLowerCase()}`, `garage ${p.name.toLowerCase()}`],
     pageType: "geo_country",
     univers: "international",
-    country: p.slug.slice(0, 4),
+    country: seoCountryCode(p.slug),
     priority: "0.6",
   };
 }
@@ -374,16 +374,15 @@ function paysVillePage(paysSlug: string, paysName: string, city: string): SeoPag
   return {
     slug: `pays/${paysSlug}/${slugify(city)}`,
     title: `Automobile à ${city} (${paysName})`,
-    metaDescription: `Achat, vente, location et entretien de véhicules à ${city}, ${paysName} : annonces et services locaux.`,
+    metaDescription: `Consultez les annonces automobiles publiées et localisées à ${city}, ${paysName}. Les offres dépendent de leur disponibilité réelle.`,
     h1: `Automobile à ${city}, ${paysName}`,
     content:
-      `À ${city} (${paysName}) : achetez, vendez ou louez un véhicule, trouvez un garage ou un service ` +
-      `automobile local. Importation depuis l'Europe, annonces et professionnels adaptés à ${city}.`,
+      `Consultez les annonces automobiles publiées et localisées à ${city} (${paysName}). Les offres affichées dépendent des publications réelles ; la disponibilité, les conditions commerciales et la livraison sont à vérifier pour chaque annonce.`,
     keywords: [`voiture ${city.toLowerCase()}`, `voiture ${paysName.toLowerCase()}`, `importation voiture ${city.toLowerCase()}`],
     pageType: "geo_city_intl",
     univers: "international",
     city,
-    country: paysSlug.slice(0, 4),
+    country: seoCountryCode(paysSlug),
     priority: "0.5",
   };
 }

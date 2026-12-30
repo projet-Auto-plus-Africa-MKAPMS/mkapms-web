@@ -7,7 +7,7 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]});
 const close=(a,b)=>assert(Math.abs(a-b)<0.00001,`${a} vs ${b}`);
 try{
- for(const width of (process.env.QA_WIDTHS||"320,390,1440").split(",").map(Number)){
+ for(const width of (process.env.QA_WIDTHS||"320,390,768,1440").split(",").map(Number)){
   const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage(),errors=[],calls=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.addInitScript(()=>localStorage.setItem("mkapms_install_dismissed",String(Date.now())));
@@ -29,7 +29,14 @@ try{
   await page.goto(base+"/devis?estimation=1",{waitUntil:"domcontentloaded"});
   await page.getByRole("button",{name:/CHANGER MES PNEUS/}).waitFor({timeout:60000});
   await page.getByRole("button",{name:/CHANGER MES PNEUS/}).click();
-  await page.getByRole("button",{name:"DIMENSIONS",exact:true}).click();
+  await page.getByRole("button",{name:"ENTRETENIR MON VÉHICULE",exact:true}).click();
+  await page.getByText("Identifier mon véhicule",{exact:true}).waitFor();
+  await page.getByRole("button",{name:/CHANGER MES PNEUS/}).click();
+  const valider=page.getByRole("button",{name:"VALIDER",exact:true});
+  assert.equal(await valider.isEnabled(),false);
+  await page.getByRole("textbox",{name:"Immatriculation pour trouver mes pneus"}).fill("ZZ-000-ZZ");
+  assert.equal(await valider.isEnabled(),true);
+  await valider.click();
   const figure=page.getByTestId("tire-dimension-guide"),buttons=page.getByRole("group",{name:"Largeur nominale du pneu en millimètres"});
   const flank=page.getByRole("combobox",{name:"Hauteur du flanc en pourcentage de la largeur"}),rim=page.getByRole("combobox",{name:"Diamètre de jante en pouces"});
   await figure.waitFor();assert.equal(await buttons.getByRole("button",{name:"225",exact:true}).getAttribute("aria-pressed"),"true");
@@ -67,7 +74,12 @@ try{
   if(process.env.QA_SCREEN_DIR){await figure.evaluate(e=>e.scrollIntoView({block:"center"}));await figure.screenshot({path:`${process.env.QA_SCREEN_DIR}/tire-${width}-max.png`});}
   await page.getByRole("button",{name:"Afficher moins",exact:true}).click();
   assert.equal(await buttons.getByRole("button",{name:"255",exact:true}).getAttribute("aria-pressed"),"true");
-  await page.getByRole("button",{name:"Lire mes dimensions de pneus",exact:true}).click();await page.getByText(/R pour la construction radiale/).waitFor();
+  const guide=page.getByRole("button",{name:"Lire mes dimensions de pneus",exact:true});
+  assert.equal(await guide.getAttribute("aria-expanded"),"false");
+  await guide.click();await page.getByText(/R pour la construction radiale/).waitFor();
+  assert.equal(await guide.getAttribute("aria-expanded"),"true");
+  await guide.click();await page.getByText(/R pour la construction radiale/).waitFor({state:"hidden"});
+  assert.equal(await guide.getAttribute("aria-expanded"),"false");
   await page.getByRole("button",{name:"IMMATRICULATION",exact:true}).click();
   await page.getByRole("button",{name:"DIMENSIONS",exact:true}).click();
   await geom(255,65,20);assert.equal(await buttons.getByRole("button",{name:"255",exact:true}).getAttribute("aria-pressed"),"true");

@@ -16,9 +16,9 @@ export const MOTIF_PUBLIC_INDISPONIBLE =
 
 /**
  * États produit honnêtes, sans aucun détail fournisseur.
- * `available` : au moins deux fournisseurs connectés et testés utilisables (redondance réelle).
- * `degraded` : un seul fournisseur connecté et testé utilisable (aucune redondance réelle).
- * `unavailable` : aucun fournisseur connecté et testé utilisable.
+ * `available` : réservé à une disponibilité actuelle attestée, jamais sur une configuration seule.
+ * `degraded` : une route texte configurée au moins, disponibilité actuelle non attestée.
+ * `unavailable` : aucune route texte configurée et câblée.
  * `maintenance` : jamais renvoyé tant qu'aucun interrupteur de maintenance réel n'existe —
  *   présent dans le type pour ne pas devoir le rajouter plus tard, jamais fabriqué aujourd'hui.
  */

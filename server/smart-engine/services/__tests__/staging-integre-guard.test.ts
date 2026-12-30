@@ -16,11 +16,15 @@
  * Lancement : npx tsx server/smart-engine/services/__tests__/staging-integre-guard.test.ts
  */
 import assert from "node:assert/strict";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../../db.js";
-import { smartStaging, smartActionTasks } from "../../schema.js";
-import { createStagingItem, transitionStaging } from "../preproduction.js";
-import { closeActionTask } from "../action-tasks.js";
+import { smartStaging, smartActionTasks, smartActionSteps } from "../../schema.js";
+import { createStagingItem, transitionStaging, listStaging } from "../preproduction.js";
+import { closeActionTask, createActionTask } from "../action-tasks.js";
+
+const fixtureUrl = new URL(process.env.TEST_DATABASE_URL || 'postgresql://invalid/');
+assert.equal(process.env.TEST_DATABASE_URL, process.env.DATABASE_URL, "Base de test explicite requise");
+assert.ok(["localhost", "127.0.0.1"].includes(fixtureUrl.hostname) && fixtureUrl.pathname === "/test_staging_workflow", "Base PostgreSQL jetable requise");
 
 let ok = 0;
 let total = 0;
@@ -87,7 +91,19 @@ async function main() {
     .limit(1);
   verif("3. (cas 2) la tâche traçable du Centre d'Actions existe bien", typeof tache2?.id === "number");
 
-  await closeActionTask(tache2!.id, "termine", acteurTest, "Réalisée manuellement par la direction (test).");
+  const listBefore = await listStaging(200, "approuve");
+  const linkedBefore = listBefore.find(row => row.id === item2.id);
+  verif("3. la liste approuvée lie la tâche réelle et interdit l’intégration", linkedBefore?.execution?.taskId === tache2.id && !linkedBefore?.execution?.canIntegrate);
+  await assert.rejects(() => closeActionTask(tache2.id, "termine", acteurTest), /preuve/);
+  await assert.rejects(() => closeActionTask(tache2.id, "termine", acteurTest, "Réalisée manuellement par la direction (test)."), /preuve/);
+  await assert.rejects(() => closeActionTask(tache2.id, "termine", acteurTest, "Fixture : correction du lien /test sans vérification."), /preuve/);
+  await closeActionTask(tache2.id, "termine", acteurTest, "Correctif : correction du lien /test en fixture.\nVérification : contrôle HTTP 200 et navigation vérifiés, référence test-3.");
+  const listAfter = await listStaging(200, "approuve");
+  const linkedAfter = listAfter.find(row => row.id === item2.id);
+  verif("3. le statut réel après clôture manuelle remplace l'instantané périmé sans le réécrire", linkedAfter?.metadata?.executionStatus === "manuel_requis" && linkedAfter.execution?.canIntegrate === true && linkedAfter.execution.verification === "manual");
+  const [closedTask] = await db.select().from(smartActionTasks).where(eq(smartActionTasks.id, tache2.id));
+  verif("3. la déclaration ne crée pas une vérification automatique", closedTask.verifiedAt === null);
+  await assert.rejects(() => closeActionTask(tache2.id, "termine", acteurTest, "Fixture : deuxième déclaration interdite."), /déjà clôturée/);
 
   const integre2 = await transitionStaging(item2.id, "integre", acteurTest);
   verif(
@@ -98,6 +114,34 @@ async function main() {
   // Nettoyage.
   await db.delete(smartActionTasks).where(eq(smartActionTasks.sourceId, item2.id));
   await db.delete(smartStaging).where(eq(smartStaging.id, item2.id));
+
+  // Legacy snapshot and fake verifiedAt alone must not certify a correction.
+  const legacy = await createStagingItem({ type: "correction", title: "__test_staging_legacy__", metadata: { executionStatus: "termine" } });
+  await db.update(smartStaging).set({ status: "approuve" }).where(eq(smartStaging.id, legacy.id));
+  await assert.rejects(() => transitionStaging(legacy.id, "integre", acteurTest), /Impossible/);
+  const oldTask = await createActionTask({ source: "staging", sourceId: legacy.id, actionType: "manuel:correction", title: legacy.title });
+  await db.update(smartActionTasks).set({ status: "termine", verifiedAt: new Date() }).where(eq(smartActionTasks.id, oldTask.id));
+  await db.insert(smartActionSteps).values({ taskId: oldTask.id, step: "termine", status: "info", detail: "Réalisée manuellement par la direction." });
+  const historical = (await listStaging(200, "approuve")).find(row => row.id === legacy.id);
+  verif("4. ancien verifiedAt manuel sans preuve n'est pas présenté comme vérification", historical?.execution?.verification === null && historical.execution.canIntegrate === false);
+  await assert.rejects(() => transitionStaging(legacy.id, "integre", acteurTest), /Impossible/);
+  await db.delete(smartActionSteps).where(eq(smartActionSteps.taskId, oldTask.id));
+  await db.delete(smartActionTasks).where(eq(smartActionTasks.id, oldTask.id));
+  await db.delete(smartStaging).where(eq(smartStaging.id, legacy.id));
+
+  // 23 anciennes propositions approuvées parmi plus de 100 historiques intégrées.
+  const stamp = Date.now();
+  const oldRows = await db.insert(smartStaging).values(Array.from({ length: 23 }, (_, i) => ({
+    type: "correction" as const, title: `__test_staging_23_${stamp}_${i}`, status: "approuve" as const, createdAt: new Date("2001-01-01"),
+  }))).returning({ id: smartStaging.id });
+  const newRows = await db.insert(smartStaging).values(Array.from({ length: 110 }, (_, i) => ({
+    type: "correction" as const, title: `__test_staging_history_${stamp}_${i}`, status: "integre" as const, createdAt: new Date("2002-01-01"),
+  }))).returning({ id: smartStaging.id });
+  const allApproved = await listStaging(100, "approuve");
+  verif("5. le filtre serveur retrouve les 23 propositions même derrière plus de 100 intégrées", oldRows.every(row => allApproved.some(item => item.id === row.id)));
+  const firstPage=await listStaging(10, "approuve", 0), secondPage=await listStaging(10, "approuve", 10);
+  verif("5. pagination stable sans doublon", firstPage.length===10&&secondPage.length===10&&firstPage.every(row=>!secondPage.some(item=>item.id===row.id)));
+  await db.delete(smartStaging).where(inArray(smartStaging.id,[...oldRows,...newRows].map(row=>row.id)));
 
   console.log(`\n${ok}/${total} vérifications réussies.`);
   if (ok !== total) process.exitCode = 1;

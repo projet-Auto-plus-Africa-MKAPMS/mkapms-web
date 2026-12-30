@@ -110,6 +110,7 @@ function CentreActionsContent({directTaskId,initialTab}:{directTaskId:number|nul
   const [ouvert,setOuvert]=useState<number|null>(directTaskId);
   const [message,setMessage]=useState<string|null>(null);
   const [closeNotes,setCloseNotes]=useState<Record<number,string>>({});
+  const [verificationNotes,setVerificationNotes]=useState<Record<number,string>>({});
   const bucket=onglet==="a_valider"||onglet==="en_cours"||onglet==="termine"||onglet==="echecs"?onglet:null;
   const client=trpc.useUtils().client.smartEngine;
   const stats=useScopedRead(isDirection,"action-stats",signal=>client.actionTaskStats.query(undefined,{signal}));
@@ -285,7 +286,7 @@ function CentreActionsContent({directTaskId,initialTab}:{directTaskId:number|nul
                       <span className="flex items-center gap-1">
                         <Clock size={11} /> créée le {dateCourte(t.createdAt)}
                       </span>
-                      {t.verifiedAt && t.source!=="connaissance" ? (
+                      {t.verifiedAt && t.source!=="connaissance" && t.source!=="staging" ? (
                         <span className="flex items-center gap-1 text-emerald-700">
                           <CheckCircle2 size={11} /> vérifiée le {dateCourte(t.verifiedAt)}
                         </span>
@@ -314,11 +315,13 @@ function CentreActionsContent({directTaskId,initialTab}:{directTaskId:number|nul
                             Relancer
                           </button>
                         ) : null}
-                        {t.status === "manuel_requis" && t.source==="connaissance" ? (
+                        {t.status === "manuel_requis" && (t.source==="connaissance"||t.source==="staging") ? (
                           <div className="w-full space-y-2 rounded-lg bg-amber-50 p-2 text-xs">
-                            <label className="block font-bold">Travail réalisé et preuve de vérification humaine<textarea value={closeNotes[t.id]??""} maxLength={2000} onChange={e=>setCloseNotes(p=>({...p,[t.id]:e.target.value}))} className="mt-1 block w-full rounded border p-2" placeholder="Décrire le travail effectivement réalisé et sa référence vérifiable"/></label>
+                            <label className="block font-bold">{t.source==="staging"?"Correctif réellement effectué":"Travail réalisé et preuve de vérification humaine"}<textarea value={closeNotes[t.id]??""} maxLength={t.source==="staging"?950:2000} onChange={e=>setCloseNotes(p=>({...p,[t.id]:e.target.value}))} className="mt-1 block w-full rounded border p-2" placeholder="Décrire le travail effectivement réalisé et sa référence vérifiable"/></label>
+                            {t.source==="staging"&&<label className="block font-bold">Vérification du correctif<textarea value={verificationNotes[t.id]??""} maxLength={950} onChange={e=>setVerificationNotes(p=>({...p,[t.id]:e.target.value}))} className="mt-1 block w-full rounded border p-2" placeholder="Test exécuté, résultat constaté, référence de preuve"/></label>}
                             <p>Cette déclaration ne constitue pas une confirmation automatique ni une publication.</p>
-                            <button type="button" disabled={clore.isPending||(closeNotes[t.id]??"").trim().length<15} onClick={()=>{if(token===getToken())clore.mutate({id:t.id,decision:"termine",note:closeNotes[t.id]});}} className="rounded-lg bg-[#102334] px-3 py-2 text-white font-bold disabled:opacity-40">Déclarer réalisée manuellement</button>
+                            <button type="button" disabled={clore.isPending||(closeNotes[t.id]??"").trim().length<15||(t.source==="staging"&&(verificationNotes[t.id]??"").trim().length<15)} onClick={()=>{if(token===getToken())clore.mutate({id:t.id,decision:"termine",note:t.source==="staging"?`Correctif : ${closeNotes[t.id].trim()}
+Vérification : ${verificationNotes[t.id].trim()}`:closeNotes[t.id]});}} className="rounded-lg bg-[#102334] px-3 py-2 text-white font-bold disabled:opacity-40">Déclarer réalisée manuellement</button>
                           </div>
                         ) : t.status === "manuel_requis" ? (
                           <button

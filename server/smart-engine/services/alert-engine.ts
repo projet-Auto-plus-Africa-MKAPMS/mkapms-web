@@ -102,6 +102,9 @@ export async function raiseAlert(input: RaiseInput): Promise<boolean> {
     targetType: input.targetType ?? null,
     targetId: input.targetId ?? null,
     metadata: { signature: input.signature, source: "alert_engine" },
+    // Match the explicit UTC JS Date used by resolvedAt; timestamp without
+    // timezone defaults depend on the PostgreSQL session timezone.
+    createdAt: new Date(),
   });
   return true;
 }

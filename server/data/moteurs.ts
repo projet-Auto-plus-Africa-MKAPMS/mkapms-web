@@ -8964,7 +8964,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "eventBus"
     ],
-    "fichiersServeur": 6,
+    "fichiersServeur": 7,
     "dependancesDeclarees": [
       "audit",
       "core",
@@ -9011,6 +9011,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "event-bus/handlers.ts importe document-engine/service.ts"
       ],
       "intelligences": [
+        "event-bus/handlers.ts importe intelligences/diagnostic-echange.ts",
         "event-bus/handlers.ts importe intelligences/memoire.ts",
         "event-bus/handlers.ts charge intelligences/service.ts"
       ],
@@ -9079,8 +9080,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 20,
-        "mots": 127
+        "textes": 26,
+        "mots": 197
       }
     ],
     "ecransHotes": [],
@@ -9101,8 +9102,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "acces": [
       "admin"
     ],
-    "textes": 20,
-    "mots": 127,
+    "textes": 26,
+    "mots": 197,
     "battement": "sonde",
     "manques": [
       {
@@ -11542,7 +11543,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "developerConsent"
     ],
-    "fichiersServeur": 131,
+    "fichiersServeur": 132,
     "dependancesDeclarees": [
       "ai_fabric",
       "audit",
@@ -13577,8 +13578,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 46
+        "textes": 13,
+        "mots": 242
       },
       {
         "fichier": "client/src/pages/VtcTaxi.tsx",
@@ -13671,8 +13672,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "connecte"
     ],
-    "textes": 572,
-    "mots": 1874,
+    "textes": 574,
+    "mots": 2070,
     "battement": "sonde",
     "manques": [
       {
@@ -21507,7 +21508,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "redirectionEngine"
     ],
-    "fichiersServeur": 8,
+    "fichiersServeur": 9,
     "dependancesDeclarees": [
       "core",
       "identity",
@@ -22649,8 +22650,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 46
+        "textes": 13,
+        "mots": 242
       },
       {
         "fichier": "client/src/pages/garage/GaragePublicFiche.tsx",
@@ -22717,8 +22718,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 82,
-    "mots": 425,
+    "textes": 84,
+    "mots": 621,
     "battement": "sonde",
     "manques": [
       {
@@ -23140,7 +23141,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 75,
+        "textes": 76,
         "mots": 324
       },
       {
@@ -23148,11 +23149,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/superadmin/smart-engine"
         ],
-        "cliquables": 88,
+        "cliquables": 92,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 366,
-        "mots": 1871
+        "textes": 374,
+        "mots": 1863
       }
     ],
     "ecransHotes": [
@@ -23328,8 +23329,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 441,
-    "mots": 2195,
+    "textes": 450,
+    "mots": 2187,
     "battement": "contrat",
     "manques": [
       {
