@@ -49,13 +49,36 @@ jobs:
       - name: Diagnostic file, IA et chemins historiques (sans appels externes)
         run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/intelligences/__tests__/diagnostic-recent.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts server/routers/__tests__/investor-overview-projection.test.ts server/event-bus/__tests__/manual-diagnostic-access.test.ts
 
+      - name: Géométrie du dock mobile (élastique et viewport)
+        run: node --import tsx --test client/src/lib/mobileDockViewport.test.ts
+
       - name: Transport tRPC du registre (serveur HTTP local fictif)
         run: node scripts/test-registry-read-transport.mjs
 
-      - name: Choix d'audience réel dans le navigateur (API fictive)
+      - name: Installation des navigateurs de recette
+        id: playwright_setup
         run: |
           npm install --no-save --package-lock=false playwright@1.63.0
           npx playwright install --with-deps chromium webkit
+
+      # Régression ciblée exécutée avant la suite historique, dont un échec
+      # sans rapport avec le dock ne doit pas masquer son propre résultat.
+      - name: Dock mobile (Chromium et WebKit, API fictive)
+        id: dock_browser
+        run: |
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5188 --strictPort > /tmp/dock-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true; wait "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5188/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:5188/ >/dev/null
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
+          QA_BASE_URL=http://127.0.0.1:5188 QA_WEBKIT=1 node scripts/test-mobile-bottom-dock-browser.mjs
+
+      # Même si le dock échoue, exécuter la suite historique après une
+      # installation réussie. Le statut d'échec du dock reste bloquant.
+      - name: Choix d'audience réel dans le navigateur (API fictive)
+        if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
+        run: |
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5186 --strictPort > /tmp/consent-preview.log 2>&1 &
           PREVIEW_PID=$!
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT

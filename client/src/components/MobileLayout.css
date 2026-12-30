@@ -17,6 +17,14 @@
    le document, rogner les menus ni doubler la marge native. */
 .mka-shared-status-bar { display:none; }
 @media (max-width:1023px) {
+  /* La page partagée défile normalement, mais sa bordure ne rebondit plus.
+     Safari/iOS peut sinon déplacer une couche fixed avec l'effet élastique.
+     Limité aux écrans mobiles munis du dock partagé ; ne pas verrouiller le
+     scroll, son zoom ni les zones de défilement internes. */
+  html.mka-shared-scroll-root,
+  html.mka-shared-scroll-root body {
+    overscroll-behavior-y:none;
+  }
   .mka-shared-status-bar {
     display:block;
     position:fixed;
