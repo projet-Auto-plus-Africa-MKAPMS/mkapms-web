@@ -34,6 +34,9 @@ name: Android — App Bundles (5 applications)
 # variante si le besoin se présente un jour.
 
 on:
+  push:
+    branches:
+      - 'qa/android-signed-10713-intelligence'
   workflow_dispatch:
     inputs:
       variant:
@@ -108,36 +111,19 @@ jobs:
             fi
           fi
 
-      - name: Restaurer le trousseau dédié de "command" (si le secret existe)
-        env:
-          MKAPMS_KEYSTORE_BASE64_COMMAND: ${{ secrets.MKAPMS_KEYSTORE_BASE64_COMMAND }}
-        run: |
-          if [ -n "$MKAPMS_KEYSTORE_BASE64_COMMAND" ]; then
-            if printf '%s' "$MKAPMS_KEYSTORE_BASE64_COMMAND" | tr -d '[:space:]' | tr '_-' '/+' | base64 -d > "$RUNNER_TEMP/mkapms-release-command.keystore" 2>/dev/null \
-              && [ -s "$RUNNER_TEMP/mkapms-release-command.keystore" ]; then
-              echo "MKAPMS_KEYSTORE_FILE_COMMAND=$RUNNER_TEMP/mkapms-release-command.keystore" >> "$GITHUB_ENV"
-            else
-              rm -f "$RUNNER_TEMP/mkapms-release-command.keystore"
-              echo "::warning::MKAPMS_KEYSTORE_BASE64_COMMAND n'est pas du base64 valide : command retombe sur le trousseau partagé. Régénérer le secret (base64 -w0 keystore.jks)."
-            fi
-          fi
-
       - name: Construire les Android App Bundles
         env:
           MKAPMS_KEYSTORE_PASSWORD: ${{ secrets.MKAPMS_KEYSTORE_PASSWORD }}
           MKAPMS_KEY_ALIAS: ${{ secrets.MKAPMS_KEY_ALIAS }}
           MKAPMS_KEY_PASSWORD: ${{ secrets.MKAPMS_KEY_PASSWORD }}
-          MKAPMS_KEYSTORE_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEYSTORE_PASSWORD_COMMAND }}
-          MKAPMS_KEY_ALIAS_COMMAND: ${{ secrets.MKAPMS_KEY_ALIAS_COMMAND }}
-          MKAPMS_KEY_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEY_PASSWORD_COMMAND }}
-        run: npm run mobile:build -- ${{ inputs.variant }}
+        run: npm run mobile:build -- intelligence
 
       - name: Supprimer les trousseaux restaurés
         if: always()
-        run: rm -f "$RUNNER_TEMP/mkapms-release.keystore" "$RUNNER_TEMP/mkapms-release-command.keystore"
+        run: rm -f "$RUNNER_TEMP/mkapms-release.keystore"
 
       - name: Vérifier les ressources réellement incluses dans les bundles
-        run: node scripts/check-native-flavor-bundles.mjs ${{ inputs.variant }}
+        run: node scripts/check-native-flavor-bundles.mjs intelligence
 
       - name: Publier les .aab en artefact
         uses: actions/upload-artifact@v4
