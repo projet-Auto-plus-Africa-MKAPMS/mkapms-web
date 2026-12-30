@@ -19,7 +19,7 @@ name: Build (comme Railway)
 
 on:
   push:
-    branches: [main]
+    branches: [main, qa/main-dock-elastic-lot2-20261231]
   pull_request:
     branches: [main]
 
