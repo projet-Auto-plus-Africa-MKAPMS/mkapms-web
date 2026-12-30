@@ -165,7 +165,9 @@ export const piecesRouter = router({
       }).default({}),
     )
     .query(async ({ input }) => {
-      const conds = [eq(partsCatalog.active, true)];
+      // Catalogue public : aucun produit d'une boutique inactive ou absente.
+      const conds = [eq(partsCatalog.active, true),
+        sql`exists (select 1 from ${partsShops} where ${partsShops.id} = ${partsCatalog.shopId} and ${partsShops.active} = true)`];
       const maker = sql<string>`trim(${partsCatalog.marquePiece})`;
       if (input.brandsOnly) {
         const rows = await db.selectDistinct({name:maker}).from(partsCatalog)
@@ -244,8 +246,12 @@ export const piecesRouter = router({
     }),
 
   part: publicProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
-    const [p] = await db.select().from(partsCatalog).where(eq(partsCatalog.id, input.id)).limit(1);
-    if (!p) return null;
+    // Les favoris ne sont pas un droit d'accès à une fiche désactivée.
+    const [row] = await db.select({part:partsCatalog}).from(partsCatalog)
+      .innerJoin(partsShops,eq(partsShops.id,partsCatalog.shopId))
+      .where(and(eq(partsCatalog.id,input.id),eq(partsCatalog.active,true),eq(partsShops.active,true))).limit(1);
+    if (!row) return null;
+    const p=row.part;
     const compat = await db.select().from(partsCompatibility).where(eq(partsCompatibility.catalogId, input.id));
     const stocks = await db.select().from(partsStock).where(eq(partsStock.catalogId, input.id));
     const totalQte = stocks.reduce((s, st) => s + st.quantite, 0);

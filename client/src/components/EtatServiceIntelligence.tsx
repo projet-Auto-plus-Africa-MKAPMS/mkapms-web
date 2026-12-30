@@ -10,13 +10,15 @@
 import { AlertTriangle } from "lucide-react";
 import { trpc } from "../lib/trpc";
 
-export function EtatServiceIntelligence({ compact = false,nomAffiche }: { compact?: boolean;nomAffiche?:string }) {
-  const etat = trpc.intelligences.configStatus.useQuery(undefined, {
+export function EtatServiceIntelligence({ compact = false,nomAffiche,domaine }: { compact?: boolean;nomAffiche?:string;domaine?:"automobile"|"professionnel"|"generaliste" }) {
+  const etat = trpc.intelligences.configStatus.useQuery(domaine ? {domaine} : undefined, {
     refetchInterval: 60000,
     retry: 1,
   });
   const data = etat.data;
-  if (!data || data.etat === "available") return null;
+  // A recent same-domain text reply removes only the existing warning.
+  // It does not display a live guarantee or change any action/gate.
+  if (!data || data.etat === "available" || (data.etat === "degraded" && data.preuveRecente)) return null;
 
   const message =
     data.etat === "unavailable"

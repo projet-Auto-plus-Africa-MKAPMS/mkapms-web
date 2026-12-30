@@ -4,7 +4,7 @@ const base=process.env.QA_BASE_URL||"http://127.0.0.1:5211";assert(["localhost",
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
 for(const width of (process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[320,390,1440])){
- const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage();const calls=[];let role="super_admin";
+ const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"}),page=await ctx.newPage();const calls=[];let role="super_admin",savedReference=null;
  const common={domain:"modele",countryCode:"GN",sourceCode:"mkapms_interne",sourceRef:null,classification:"important",decision:"attente",createdAt:"2026-12-25",detail:"Constat de fixture local, aucun document réel.",evidence:{universes:["vente"]},actionTaskId:null,integration:{eligible:true,reason:null,authorization:"propriete_mkapms",authorizationRef:"Registre fixture"}};
  const rows=[{...common,id:1,title:"Découverte fixture A"},{...common,id:2,title:"Découverte fixture B"},{...common,id:3,title:"Découverte fixture bloquée",sourceCode:"external",integration:{eligible:false,reason:"Source absente ou autorisation non établie.",authorization:null,authorizationRef:null}}];
  const task={id:501,title:"Intégrer : Découverte fixture A",actionType:"manuel:integration_connaissance_modele",source:"connaissance",status:"manuel_requis",riskLevel:2,countryCode:"GN",description:"Revue manuelle fixture",failureReason:"Intervention humaine requise",createdAt:"2026-12-25",params:{source:"mkapms_interne",autorisation:"propriete_mkapms",preuve:{universes:["vente"]}}};
@@ -21,6 +21,10 @@ for(const width of (process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[320,390
    else if(proc==="knowledgeEngine.decouvertesStats")json={attente:rows.filter(r=>r.decision==="attente").length,critiques:0};
    else if(proc==="knowledgeEngine.decouvertes")json=rows.filter(r=>(!input.classification||r.classification===input.classification)&&(!input.decision||input.decision==="a_traiter"&&["attente","plus_tard","analyser"].includes(r.decision)||r.decision===input.decision)).slice(input.offset??0,(input.offset??0)+(input.limit??100));
    else if(proc==="knowledgeEngine.deciderDecouvertes"){assert.deepEqual(input.ids,[1,2]);rows[0].decision="oui";rows[0].actionTaskId=501;rows[0].integration={eligible:false,reason:"Décision enregistrée."};rows[1].integration={eligible:false,reason:"Source révoquée."};json={requested:2,results:[{id:1,ok:true,actionTaskId:501,statutAction:"manuel_requis"},{id:2,ok:false,raison:"Source révoquée."}]};}
+   else if(proc==="knowledgeEngine.paysReferenceMobilite"){assert.equal(role,"super_admin");json=[{code:"CA",name:"Canada"}];}
+   else if(proc==="knowledgeEngine.apercuReferenceMobilite"){assert.equal(role,"super_admin");assert.equal(input.reviewed,true);assert.equal(input.countryCode,"CA");assert.equal(input.sourceCode,"mobilite_ref_ca_fixture");json={country:{code:"CA",name:"Canada"},sourceCode:input.sourceCode,sourceLabel:input.sourceLabel,sourceRef:input.sourceRef,licenseRef:input.licenseRef,rightsNote:input.rightsNote,label:`CA — ${input.label}`,summary:input.summary,sourceExists:false,nodeExists:false,status:"propose",publiable:false,collecteurActif:false};}
+   else if(proc==="knowledgeEngine.enregistrerReferenceMobilite"){assert.equal(role,"super_admin");assert(!savedReference);savedReference=input;json={id:808,created:true,countryCode:"CA",status:"propose",publiable:false,sourceCode:input.sourceCode};}
+   else if(proc==="knowledgeEngine.memoire"&&input.nodeId===808){assert(savedReference);json={node:{countryCode:"CA",status:"propose"},publiable:false,provenance:[{countryCode:"CA",sourceCode:savedReference.sourceCode,sourceRef:savedReference.sourceRef,licenseRef:savedReference.licenseRef,license:"publique"}]};}
    else if(proc==="knowledgeEngine.veilleCouverture")json=[{countryCode:"GN",topic:"rappels",label:"Rappels",classification:"critique",status:"collecte_non_connectee",authorizedSources:1,findings:0,detail:"Aucun collecteur externe connecté",createdAt:"2026-12-25"},{countryCode:"FR",topic:"modeles",label:"Modèles",classification:"information",status:"aucun_constat",authorizedSources:1,findings:0,detail:"Contrôle interne",createdAt:"2026-12-25"}];
    else if(proc==="smartEngine.actionTaskDetail")json=input.id===501?{task,steps:[{id:1,step:"valide",status:"ok",detail:"Décision explicite du PDG",createdAt:"2026-12-25"}]}:null;
    else if(proc==="smartEngine.actionTaskStats")json={aValider:0,enCours:1,manuel:1,termine:0,echec:0,total:1};
@@ -56,7 +60,24 @@ for(const width of (process.env.QA_WIDTH?[Number(process.env.QA_WIDTH)]:[320,390
  assert.equal(await page.getByText("Modèles — FR",{exact:true}).count(),0);
  await overflow();
  assert(!calls.some(([p])=>["knowledgeEngine.lancerVeille","smartEngine.actionTaskClose","knowledgeEngine.deciderDecouverte"].includes(p)));
- if(width===390){role="admin";await page.goto(base+"/admin/connaissance?tab=decouvertes");await page.getByText("Découverte fixture B",{exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/Approuver l’intégration de la sélection/}).count(),0);assert.equal(await page.getByRole("checkbox",{name:/Sélectionner Découverte/}).count(),0);}
+ await page.getByRole("button",{name:"Sources",exact:true}).click();
+ const form=page.getByRole("region",{name:"Saisie manuelle PDG de référence mobilité"});await form.waitFor();
+ await form.getByLabel("Pays actif",{exact:true}).selectOption("CA");
+ await form.getByLabel("Code unique de source",{exact:true}).fill("mobilite_ref_ca_fixture");
+ await form.getByLabel("Organisme et titre de la source",{exact:true}).fill("Catalogue officiel fixture");
+ await form.getByLabel("URL officielle de la référence",{exact:true}).fill("https://example.invalid/catalogue");
+ await form.getByLabel("URL officielle de la licence ou base de réutilisation",{exact:true}).fill("https://example.invalid/licence");
+ await form.getByLabel("Justificatif des droits (périmètre, attribution, restrictions)",{exact:true}).fill("Fixture : autorisation de réutilisation des métadonnées publiques, attribution.");
+ await form.getByLabel("Titre de la connaissance (sans code pays)",{exact:true}).fill("Référence locale fixture");
+ await form.getByLabel("Résumé original de navigation",{exact:true}).fill("Résumé original fixture : consulter le catalogue officiel pour les démarches locales.");
+ const previewButton=form.getByRole("button",{name:"Vérifier et afficher l’aperçu",exact:true});assert(await previewButton.isDisabled());
+ await form.getByRole("checkbox",{name:/J'ai vérifié l'autorité/}).check();await previewButton.click();
+ await form.getByRole("heading",{name:"Aperçu (aucune écriture)",exact:true}).waitFor();assert.equal(calls.filter(([p])=>p==="knowledgeEngine.enregistrerReferenceMobilite").length,0);
+ await overflow();await form.getByRole("button",{name:"Confirmer la source et enregistrer une proposition",exact:true}).click();
+ await form.getByRole("status").filter({hasText:"Référence enregistrée #808, relue pour CA. Proposition interne, non publiée. Aucune tâche clôturée."}).waitFor();
+ assert.equal(calls.filter(([p])=>p==="knowledgeEngine.enregistrerReferenceMobilite").length,1);assert(calls.some(([p,i])=>p==="knowledgeEngine.memoire"&&i.nodeId===808));
+ assert(!calls.some(([p])=>["knowledgeEngine.enregistrerSynchronisation","knowledgeEngine.lancerVeille","smartEngine.actionTaskClose"].includes(p)));
+ if(width===390){role="admin";await page.goto(base+"/admin/connaissance?tab=decouvertes");await page.getByText("Découverte fixture B",{exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/Approuver l’intégration de la sélection/}).count(),0);assert.equal(await page.getByRole("checkbox",{name:/Sélectionner Découverte/}).count(),0);await page.getByRole("button",{name:"Sources",exact:true}).click();assert.equal(await page.getByRole("region",{name:"Saisie manuelle PDG de référence mobilité"}).count(),0);}
  console.log("Assertions complete");await ctx.close();console.log(`PASS ${width}px, source-gated selection, explicit partial decision, deep link #501, manual evidence required, honest watch, no production or actual signing`);
 }
 }finally{await browser.close();}

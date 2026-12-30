@@ -95,7 +95,7 @@ function PortailPublic({connecte,disponible}:{connecte:boolean;disponible:boolea
         <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#163d61] text-[#ecca76] shadow-sm"><Sparkles size={26}/></span>
         <div className="min-w-0"><h1 className="text-xl font-black tracking-tight md:text-3xl">AL-HUDHUD·M</h1><p className="text-xs font-medium text-slate-600">Assistant MKA.P-MS · Espace public</p></div>
       </header>
-      <EtatServiceIntelligence compact/>
+      <EtatServiceIntelligence compact domaine={domainePublicAutorise(code)?code:undefined}/>
       {domaines.isLoading?<p role="status" className="p-3 text-sm text-slate-600">Chargement des domaines…</p>:domaines.isError?<p role="alert" className="rounded-xl bg-white p-3 text-sm">Les domaines sont momentanément indisponibles. <button onClick={()=>void domaines.refetch()} type="button" className="font-bold underline">Réessayer</button></p>:!choisi?<p className="rounded-xl bg-white p-3 text-sm">Aucun domaine public n’est ouvert pour le moment.</p>:<>
         <div role="group" aria-label="Domaines à explorer" className="flex max-w-full gap-2 overflow-x-auto pb-2">
           {ouverts.map(d=>{

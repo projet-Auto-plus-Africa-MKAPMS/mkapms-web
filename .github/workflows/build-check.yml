@@ -47,7 +47,7 @@ jobs:
         run: npm run build
 
       - name: Diagnostic file, IA et chemins historiques (sans appels externes)
-        run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts
+        run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/intelligences/__tests__/diagnostic-recent.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts server/routers/__tests__/investor-overview-projection.test.ts server/event-bus/__tests__/manual-diagnostic-access.test.ts
 
       - name: Transport tRPC du registre (serveur HTTP local fictif)
         run: node scripts/test-registry-read-transport.mjs
@@ -74,12 +74,14 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-tire-dimension-guide-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-pdg-boutique-link-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-staging-evolution-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-country-scope-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-carrosserie-prestations-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-quote-integrity-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-guest-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-favorites-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WIDTHS=390 QA_VARIANTS=grandpublic,pro,intelligence,investor,command node scripts/test-parts-guest-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-regional-preferences-browser.mjs
           node scripts/test-assistant-public-browser.mjs
@@ -445,6 +447,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_contract_sign_owner'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_contract_sign_owner node --import tsx server/routers/__tests__/contract-sign-owner.integration.ts
+      - name: Favoris pièces — isolation, disponibilité et suppression (base isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_parts_favorites_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_parts_favorites_fixture npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_parts_favorites_fixture node --import tsx --test server/routers/__tests__/parts-favorites.integration.test.ts
       - name: Documents financiers — projection propriétaire
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_financeplus_document_owner'
@@ -488,10 +495,12 @@ jobs:
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_redirection_engine DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_redirection_engine node --import tsx server/redirection-engine/__tests__/redirection-engine.test.ts
       - name: Mémoire automobile — décisions sourcées et observations indépendantes, base isolée
         run: |
+          node --import tsx --test server/knowledge-engine/__tests__/country-coverage.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_knowledge_discovery'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/discovery-decision.integration.ts
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/graph-source-owner.integration.ts
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/manual-mobility.integration.ts
       - name: Comparables automobiles — accents normalisés avant limite SQL
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable

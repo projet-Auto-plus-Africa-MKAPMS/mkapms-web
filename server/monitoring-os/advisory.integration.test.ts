@@ -9,7 +9,10 @@ const connection=new URL(process.env.DATABASE_URL??"");
 assert(["127.0.0.1","localhost"].includes(connection.hostname)&&connection.pathname.endsWith("test_advisory_monitoring"));
 const now=new Date(),old=new Date(now.getTime()-3*3600_000);
 try{
- const before=await advisoryOverview(now);assert.equal(before.signals.find(s=>s.code==="auth_failures")?.level,"unknown");
+ const before=await advisoryOverview(now);const empty=before.signals.find(s=>s.code==="auth_failures");assert.deepEqual([empty?.readState,empty?.level,empty?.count,empty?.total],["no_records","unknown",0,0]);
+ // A missing table in the disposable fixture is NOT reported as zero.
+ await pool.query(`alter table identity_login_attempts rename to identity_login_attempts_fixture_hidden`);
+ try {const unavailable=(await advisoryOverview(now)).signals.find(s=>s.code==="auth_failures");assert.deepEqual([unavailable?.readState,unavailable?.readFailure,unavailable?.count,unavailable?.level],["unavailable","schema",null,"unknown"]);}finally{await pool.query(`alter table identity_login_attempts_fixture_hidden rename to identity_login_attempts`);}
  const ids=await pool.query(`insert into users(name,email,password_hash,role) values ('Direction','advisory-owner@example.invalid','fixture','super_admin'),('Administration','advisory-admin@example.invalid','fixture','admin'),('Public','advisory-public@example.invalid','fixture','user') returning id,role`);
  const users=ids.rows;
  await pool.query(`insert into users(name,email,password_hash,role,status) values ('Ancienne Direction','advisory-suspended@example.invalid','fixture','admin','suspended')`);
@@ -21,9 +24,9 @@ try{
  await pool.query(`insert into order_items(reference,annonce_id,supplier_profile_id,customer_id,status,updated_at,created_at) values ('FIXTURE-OBS',1,1,1,'vehicule_selectionne',$1,$1)`,[old]);
  await pool.query(`insert into payment_routing_decisions(country_code,currency,reason,created_at) select 'FR','EUR','PRIVATE_PAYMENT',$1 from generate_series(1,3)`,[now]);
  await pool.query(`insert into notif_dispatch_log(channel,status,error,payload,created_at) select 'email','failed','PRIVATE_NOTIFICATION','{"secret":"PRIVATE_CONTENT"}',$1 from generate_series(1,3)`,[now]);
- const snapshot=await advisoryOverview(now);assert.equal(snapshot.observed,9,JSON.stringify(snapshot));assert.equal(snapshot.signals.filter(s=>s.level==="important").length,9,JSON.stringify(snapshot));assert.doesNotMatch(JSON.stringify(snapshot),/PRIVATE_/);
+ const snapshot=await advisoryOverview(now);assert.equal(snapshot.observed,9,JSON.stringify(snapshot));assert.equal(snapshot.readable,9);assert.equal(snapshot.signals.filter(s=>s.level==="important").length,9,JSON.stringify(snapshot));assert.doesNotMatch(JSON.stringify(snapshot),/PRIVATE_/);
  const [first,second]=await Promise.all([runAdvisoryMonitoring(now),runAdvisoryMonitoring(now)]);
- assert.equal(first.created+second.created,9);assert.equal(first.notified+second.notified,1);
+ assert.equal(first.created+second.created,9);assert.equal(first.notified+second.notified,1);assert.equal(first.directionRecipients,1);assert.equal(second.directionRecipients,1);
  const records=await pool.query(`select category,metadata,description from smart_alerts where category='supervision_consultative'`);assert.equal(records.rows.length,9);assert.doesNotMatch(JSON.stringify(records.rows),/PRIVATE_/);
  const notices=await pool.query(`select user_id,title,body,url from notifications where title like 'Supervision :%'`);assert.equal(notices.rows.length,1);assert.ok(notices.rows.every(r=>users.some(u=>u.id===r.user_id&&u.role==='super_admin')));assert.doesNotMatch(JSON.stringify(notices.rows),/PRIVATE_/);
  assert.equal((await runAdvisoryMonitoring(now)).created,0);

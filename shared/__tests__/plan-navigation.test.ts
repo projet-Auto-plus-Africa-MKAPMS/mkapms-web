@@ -24,4 +24,7 @@ assert.equal(AD_PLACEMENTS.find(p=>p.code==="ad_produit")?.priceEur,39);
 assert(planSearchMatches(ALL_PLANS.find(p=>p.code==="vo_mod_historique")!,"historique"));
 for(const bogus of ["https://evil.example/abonnements","//evil.example","/abonnements?categorie=garage&offre=loc_start","/louer/pro/vehicule/1?next=evil","/louer/pro/vehicule/0"]) assert.equal(resumeService(bogus),undefined);
 assert.equal(resumeService("/louer/pro/vehicule/123"),"/louer/pro/vehicule/123");
+assert.equal(resumeService("/pieces/produit/123"),"/pieces/produit/123");
+assert.equal(resumeService("/favoris"),"/favoris");
+for(const invalid of ["/pieces/produit/0","/pieces/produit/01","/pieces/produit/123?next=https://evil.invalid","/pieces/produit/123#x","/pieces/produit/../admin","//evil.invalid/pieces/produit/123"])assert.equal(resumeService(invalid),undefined);
 console.log("PASS",ALL_PLANS.length,"codes uniques, catégories, prix inchangés, recherche et routes autorisées");

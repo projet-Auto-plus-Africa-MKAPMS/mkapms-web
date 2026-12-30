@@ -1887,27 +1887,30 @@ function AdminSession() {
           {/* Partie 27 — Mode Investisseurs */}
           <section className="mt-10" id="admin-mode-investisseurs" data-admin-section tabIndex={-1} hidden={!sectionVisible("admin-mode-investisseurs")}>
             <h2 className="text-lg font-bold text-slate-800">Mode Investisseurs <span className="text-xs font-normal text-gold-dark">(lecture seule)</span></h2>
-            <p className="text-xs text-slate-500">Croissance, revenus, valorisation indicative — pour partenaires financiers.</p>
+            <p className="text-xs text-slate-500">Indicateurs internes de comptes, annonces et paiements du registre, par devise. Pas une valorisation financière.</p>
             {direction&&<Link to="/comptabilite/investissement" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-lg border border-sky-800 bg-white px-3 py-2 text-xs font-bold text-sky-900">Registre des candidatures et contrats économiques <FileText size={16}/></Link>}
             {investor.data && (
               <div className="mt-3">
                 <div className="grid gap-3 md:grid-cols-4">
                   <div className="card p-3"><div className="text-xs text-slate-500">Utilisateurs</div><div className="text-xl font-extrabold text-slate-900">{investor.data.utilisateurs}</div></div>
-                  <div className="card p-3"><div className="text-xs text-slate-500">Annonces</div><div className="text-xl font-extrabold text-slate-900">{investor.data.annonces}</div></div>
-                  <div className="card p-3"><div className="text-xs text-slate-500">Revenu total</div><div className="text-xl font-extrabold text-slate-900">{Math.round(investor.data.revenuTotal)} €</div></div>
-                  <div className="card p-3"><div className="text-xs text-slate-500">Valorisation indicative</div><div className="text-xl font-extrabold text-noir">{investor.data.valorisationIndicative.toLocaleString("fr-FR")} €</div></div>
+                  <div className="card p-3"><div className="text-xs text-slate-500">Annonces enregistrées (tous statuts)</div><div className="text-xl font-extrabold text-slate-900">{investor.data.annonces}</div></div>
+                  <div className="card p-3 md:col-span-2"><div className="text-xs text-slate-500">Paiements enregistrés comme payés, par devise</div>
+                    {investor.data.paiementsParDevise.length ? investor.data.paiementsParDevise.map(row => (
+                      <div key={row.currency} className="mt-1 text-sm font-bold text-slate-900">{row.amount} {row.currency || "devise non renseignée"} <span className="font-normal text-slate-500">· {row.count} paiement(s)</span></div>
+                    )) : <p className="mt-1 text-sm text-slate-500">Aucun paiement enregistré comme payé.</p>}
+                  </div>
                 </div>
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead><tr className="text-left text-xs text-slate-500"><th className="py-1">Mois</th><th>Revenu</th><th>Nouveaux comptes</th></tr></thead>
+                    <thead><tr className="text-left text-xs text-slate-500"><th className="py-1">Mois</th><th>Montants par devise</th><th>Nouveaux comptes réels</th></tr></thead>
                     <tbody>
                       {investor.data.croissance.map((m) => (
-                        <tr key={m.mois} className="border-t border-slate-100"><td className="py-1 text-slate-700">{m.mois}</td><td className="font-semibold">{Math.round(m.revenu)} €</td><td className="font-semibold">{m.nouveauxComptes}</td></tr>
+                        <tr key={m.mois} className="border-t border-slate-100"><td className="py-1 text-slate-700">{m.mois}</td><td className="font-semibold">{m.paiementsParDevise.length ? m.paiementsParDevise.map(row => <div key={row.currency}>{row.amount} {row.currency || "devise non renseignée"}</div>) : "Aucun paiement"}</td><td className="font-semibold">{m.nouveauxComptes}</td></tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-1 text-[11px] text-slate-400">Valorisation purement indicative (revenu annualisé × 4) — à affiner avec des données réelles.</p>
+                <p className="mt-1 text-[11px] text-slate-400">Mois de création du paiement (UTC), statut actuel « payé ». Montants conservés dans leur devise enregistrée ; aucun taux de change, total consolidé, chiffre d’affaires net ou valorisation n’est déduit. Les comptes de revue identifiés sont exclus.</p>
               </div>
             )}
           </section>

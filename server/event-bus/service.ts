@@ -19,6 +19,7 @@ import { engineEvents } from "../engine-registry/schema.js";
 import { EVENT_TYPES, SUBSCRIPTIONS, type EventTypeSpec } from "./catalog.js";
 import { getHandler } from "./handlers.js";
 import { projectOutreachEvent } from "./outreach-contract.js";
+import { manualDiagnosticIssue, diagnosticSubscribers, manualDiagnosticReplayFilter, isManualDiagnosticReplay, MANUAL_DIAGNOSTIC_EVENT } from "./manual-diagnostic.js";
 import { ebDeliveries, ebDispatchRuns, ebSubscriptions } from "./schema.js";
 
 const MAX_TENTATIVES = 3;
@@ -43,10 +44,9 @@ function specDe(type: string): EventTypeSpec | null {
 /** Abonnés d'un type d'événement, joker « * » compris. */
 async function abonnes(type: string) {
   await ensureSubscriptions();
-  return db
-    .select()
-    .from(ebSubscriptions)
+  const targets = await db.select().from(ebSubscriptions)
     .where(and(eq(ebSubscriptions.actif, true), inArray(ebSubscriptions.eventType, [type, "*"])));
+  return diagnosticSubscribers(type, targets);
 }
 
 export interface EmitInput {
@@ -68,6 +68,8 @@ export interface EmitResult {
 export async function emit(input: EmitInput): Promise<EmitResult> {
   const spec = specDe(input.type);
   const original = input.payload ?? {};
+  const manualIssue = manualDiagnosticIssue(input.source, input.type, original);
+  if (manualIssue) throw new Error(manualIssue); // aucun stockage ni remise d'une publication manuelle interdite
   const outreach = projectOutreachEvent(input.type, input.source, original);
   const payload = outreach?.payload ?? original;
   const cibles = await abonnes(input.type);
@@ -109,6 +111,11 @@ async function dispatchEvent(
   payload: Record<string, unknown>,
   cibles: { engine: string; handler: string }[],
 ): Promise<EmitResult> {
+  // Défense supplémentaire après la quarantaine SQL : aucune remise et
+  // aucune réécriture de la trace d'un événement manuel historique.
+  const manualIssue = manualDiagnosticIssue(source, type, payload);
+  if (manualIssue) return { eventId, statut: "failed", remises: [] };
+  cibles = diagnosticSubscribers(type, cibles);
   // La relance d'un ancien événement ne recopie jamais les coordonnées
   // historiques dans la mémoire technique ou le journal des abonnés.
   const outreach = projectOutreachEvent(type, source, payload);
@@ -211,8 +218,11 @@ export async function dispatchPending(opts?: {
   remises: number;
   echecs: number;
   orphelins: number;
+  scope: "diagnostics_recents" | "automatique_recent";
 }> {
   const limit = opts?.limit ?? 100;
+  const manual = isManualDiagnosticReplay(opts?.trigger);
+  const scope = manual ? "diagnostics_recents" as const : "automatique_recent" as const;
   const [run] = await db
     .insert(ebDispatchRuns)
     .values({ trigger: opts?.trigger ?? "auto", requestedBy: opts?.requestedBy ?? null })
@@ -230,6 +240,7 @@ export async function dispatchPending(opts?: {
         gte(engineEvents.createdAt, depuis),
         sql`coalesce(${engineEvents.error}, '') NOT LIKE 'Événement orphelin%'`,
         sql`coalesce(${engineEvents.error}, '') NOT LIKE 'Charge incomplète%'`,
+        manualDiagnosticReplayFilter(opts?.trigger),
       ),
     )
     .orderBy(desc(engineEvents.createdAt))
@@ -241,6 +252,12 @@ export async function dispatchPending(opts?: {
   const detail: { type: string; resultat: string }[] = [];
 
   for (const event of enAttente) {
+    // Défense en profondeur : même en cas d'erreur d'appel futur, une passe
+    // humaine ne peut jamais remettre un événement métier.
+    if (manual && event.type !== MANUAL_DIAGNOSTIC_EVENT) {
+      detail.push({type:event.type, resultat:"Hors périmètre de la reprise diagnostic ; aucune remise."});
+      continue;
+    }
     const dejaTente = await db
       .select({ n: sql<number>`count(*)::int` })
       .from(ebDeliveries)
@@ -256,7 +273,10 @@ export async function dispatchPending(opts?: {
     const payload = (event.payload as Record<string, unknown> | null) ?? {};
     const cibles = await abonnes(event.type);
     const res = await dispatchEvent(event.id, event.type, event.source, payload, cibles);
-    if (res.statut === "orphelin") {
+    if (res.statut === "failed" && res.remises.length === 0) {
+      echecs += 1;
+      detail.push({ type: event.type, resultat: "Événement rejeté avant toute remise." });
+    } else if (res.statut === "orphelin") {
       orphelins += 1;
       detail.push({ type: event.type, resultat: "Orphelin : aucun moteur abonné." });
     } else {
@@ -282,7 +302,7 @@ export async function dispatchPending(opts?: {
     })
     .where(eq(ebDispatchRuns.id, run.id));
 
-  return { runId: run.id, evenements: enAttente.length, remises, echecs, orphelins };
+  return { runId: run.id, evenements: enAttente.length, remises, echecs, orphelins, scope };
 }
 
 export interface BusObservability {
@@ -376,8 +396,8 @@ export async function observability(): Promise<BusObservability> {
   });
 
   const types = EVENT_TYPES.map((t) => {
-    const listeAbonnes = subs
-      .filter((s) => s.actif && (s.eventType === t.code || s.eventType === "*"))
+    const listeAbonnes = diagnosticSubscribers(t.code, subs
+      .filter((s) => s.actif && (s.eventType === t.code || s.eventType === "*")))
       .map((s) => s.engine);
     return {
       code: t.code,

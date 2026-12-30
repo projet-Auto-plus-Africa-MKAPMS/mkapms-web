@@ -42,6 +42,11 @@ export interface EventTypeSpec {
 
 export const EVENT_TYPES: EventTypeSpec[] = [
   {
+    code: "bus.diagnostic.manuel", domaine: "moteur", label: "Diagnostic technique du bus (audit uniquement)",
+    description: "Test de remise sans donnée, sans effet métier ni assertion de santé. Remis uniquement au journal d'audit, jamais aux moteurs métier ou à la mémoire de l'assistant.",
+    champs: [], emetteurs: ["pdg", "continuous_test"],
+  },
+  {
     code: "outreach.contact_created", domaine: "service", label: "Contact prospect enregistré",
     description: "Le moteur de prospection a enregistré un contact ; seule sa référence interne circule.",
     champs: ["outreachContactId"], emetteurs: ["partner_outreach_engine"],
