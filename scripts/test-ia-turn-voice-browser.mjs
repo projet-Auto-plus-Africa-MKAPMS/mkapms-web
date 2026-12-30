@@ -10,7 +10,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
  for(const mode of ["guest","account",...(name==="chromium-390"?["native-guest","native-events","native-tts","native-no-voice"]:[])]){
   if(process.env.QA_MODE&&process.env.QA_MODE!==mode)continue;
   const isGuest=mode!=="account",isNative=mode.startsWith("native-");
-  const context=await browser.newContext({viewport,locale:"fr-FR",...(isNative?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.12 (intelligence)"}:{})}),page=await context.newPage(),requests=[],errors=[];
+  const context=await browser.newContext({viewport,locale:"fr-FR",...(isNative?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.12 (intelligence)"}:{})}),page=await context.newPage(),requests=[],errors=[],reports=[];
   page.on("pageerror",e=>errors.push(e.message));
   await context.addCookies(["mkapms_audience_v1","mkapms_search_metrics_v2"].map(n=>({name:n,value:"no",url:origin})));
   await page.addInitScript(mode=>{
@@ -61,8 +61,9 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     else if(p==="intelligences.configStatus")json={etat:"available",nom:"AL-HUDHUD·M"};
     else if(p==="intelligences.domainesPublics")json=arg.portee==="standalone"?[{code:"generaliste",libelle:"Discussion générale",effet:"Rédaction",limite:"Information uniquement."}]:[];
     else if(p==="intelligences.accesTravail")json={disponible:false,coffreAutorise:false};
-    else if(p==="intelligences.assistant"){assert(!account);assert.equal(arg.portee,"standalone");assert.equal(arg.domaine,"generaliste");assert.match(arg.guestKey,/^[0-9a-f-]{36}$/);assert(!arg.images);requests.push(arg);json={sessionId:42,reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",motif:""};}
-    else if(p==="intelligences.demander"){assert(account);assert.equal(arg.sessionUserId,42);assert.equal(arg.mode,"chat");assert(!arg.images&&!arg.fichierIds&&!arg.modele);requests.push(arg);json={sessionId:42,reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",appelsOutils:[],modele:null};}
+    else if(p==="intelligences.assistant"){assert(!account);assert.equal(arg.portee,"standalone");assert.equal(arg.domaine,"generaliste");assert.match(arg.guestKey,/^[0-9a-f-]{36}$/);assert(!arg.images);requests.push(arg);json={sessionId:42,responseId:201,reportRef:"8c98bb27-a82a-4fdb-a35e-37a719a84ed5",reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",motif:""};}
+    else if(p==="intelligences.demander"){assert(account);assert.equal(arg.sessionUserId,42);assert.equal(arg.mode,"chat");assert(!arg.images&&!arg.fichierIds&&!arg.modele);requests.push(arg);json={sessionId:42,responseId:201,reponse:"Réponse vocale de contrôle",ok:true,motifPublic:"",appelsOutils:[],modele:null};}
+    else if(p==="intelligences.signalerReponse"){reports.push(arg);json={ticketId:321,alreadyReported:false};}
     return {result:{data:{json}}};
    });
    if(held&&names.some(p=>p==="intelligences.assistant"||p==="intelligences.demander"))await held;
@@ -192,6 +193,19 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await actions.getByRole("button",{name:"Partager cette réponse"}).click();assert.deepEqual(await page.evaluate(()=>window.__voice.shares.at(-1)),{text:"Réponse vocale de contrôle"});
   const count=await page.evaluate(()=>window.__voice.utterances.length);await actions.getByRole("button",{name:"Écouter cette réponse"}).click();await page.waitForFunction(count=>window.__voice.utterances.length===count+1,count);await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());await actions.locator('button[aria-label="Arrêter la lecture"][aria-pressed="true"]').waitFor();await actions.getByRole("button",{name:"Arrêter la lecture"}).click();
   await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();assert(await page.getByRole("group",{name:"Plus d’actions",exact:true}).last().isVisible());await page.keyboard.press("Escape");
+  // The persisted spoken turn is reportable only via the compact ellipsis; no automatic transmission.
+  assert.equal(await page.getByRole("button",{name:"Signaler un contenu",exact:true}).count(),0);
+  await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();
+  const reportMenu=page.getByRole("group",{name:"Plus d’actions",exact:true}).last();
+  const reportFlag=reportMenu.getByRole("button",{name:"Signaler un contenu",exact:true});await reportFlag.click();
+  const reportGroup=reportMenu.getByRole("group",{name:"Motif du signalement"});
+  const reportSend=reportGroup.getByRole("button",{name:"Envoyer le signalement"});assert(await reportSend.isDisabled());
+  await reportGroup.getByLabel("Motif",{exact:true}).selectOption("dangereux");
+  await reportGroup.getByRole("button",{name:"Annuler"}).click();assert.equal(reports.length,0);
+  await reportFlag.click();await reportGroup.getByLabel("Motif",{exact:true}).selectOption("confidentialite");await reportSend.click();
+  await reportMenu.getByText(/Signalement enregistré · dossier n°321/).waitFor();
+  assert.equal(reports.length,1);assert.deepEqual(reports[0],{sessionId:42,responseId:201,...(isGuest?{reportRef:"8c98bb27-a82a-4fdb-a35e-37a719a84ed5",portee:"standalone",guestKey:requests[0].guestKey}:{}),reason:"confidentialite"});
+  await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();
   const requestCount=requests.length;
   await actions.getByRole("button",{name:"Plus d’actions pour cette réponse"}).click();
   const retry=page.getByRole("button",{name:/Réessayer Reprendre la question/}).last();await retry.waitFor();await retry.click();assert.equal(await composer.inputValue(),"Brouillon ordinaire conservé");

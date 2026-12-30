@@ -1552,7 +1552,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
                   )}
                 </div>
                 )}
-                {!dicteeServeur&&b.role==="moteur"&&b.ok&&productionImageBulleId.current!==b.id&&<StandaloneReplyActions text={b.texte} ownerId={user?.id} receivedAt={b.receivedAt} enabled={active&&!turnVoiceOpen&&credentialCurrent()}
+                {!dicteeServeur&&b.role==="moteur"&&b.ok&&productionImageBulleId.current!==b.id&&<StandaloneReplyActions text={b.texte} ownerId={user?.id} receivedAt={b.receivedAt} reportReference={b.reportReference} enabled={active&&!turnVoiceOpen&&credentialCurrent()}
                   onBranch={!busy&&mode==="chat"&&!!sessionId?()=>{if(drafts.current.get("new")?.trim()||pieceDrafts.current.get("new")?.length){setNotice("Un brouillon de nouveau chat existe déjà. Terminez-le avant de préparer une branche.");return;}const context="Poursuivons à partir de cette réponse (extrait) :\n"+b.texte.slice(0,LONGUEUR_MAX_MESSAGE-80);nouvelleConversation();setQuestion(context);questionRef.current=context;drafts.current.set("new",context);setNotice("Branche préparée dans un nouveau brouillon. Le fil source reste dans votre historique ; aucun message envoyé.");}:undefined}
                   onRetry={!busy&&mode==="chat"&&!b.outils.length&&!b.imageSrc&&index>0&&fil[index-1].role==="moi"?()=>{if(questionRef.current.trim()||pieces.length){setNotice("Votre brouillon est conservé. Terminez-le avant de reprendre une demande.");return;}reprendre(fil[index-1].texte);setNotice("Question reprise à relire. Aucun nouvel envoi automatique.");}:undefined}
                   onReflection={!busy&&mode==="chat"?()=>setIntensiteMenuOuvert(true):undefined}

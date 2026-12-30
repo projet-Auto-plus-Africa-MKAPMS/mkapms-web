@@ -2,12 +2,13 @@ import {useEffect,useRef,useState,useId} from "react";
 import {Check,Copy,Ellipsis,GitBranch,RotateCcw,Share2,Square,ThumbsDown,ThumbsUp,Volume2,Gauge} from "lucide-react";
 import {chooseLocalVoice,localVoiceOptions,readTurnVoicePreferences} from "../lib/standaloneVoicePreferences";
 import {preferredRecognitionLocale} from "../lib/interfaceLanguage";
+import AIResponseReport, {type AIResponseReference} from "./AIResponseReport";
 
 type Playback={utterance:SpeechSynthesisUtterance;stop:()=>void};
 let current:Playback|null=null;
 /** One active local utterance across standalone replies. No external audio service. */
-export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onBranch,onRetry,onReflection}:{
- text:string;ownerId?:number|null;enabled?:boolean;receivedAt?:string|Date;onBranch?:()=>void;onRetry?:()=>void;onReflection?:()=>void;
+export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onBranch,onRetry,onReflection,reportReference}:{
+ text:string;ownerId?:number|null;enabled?:boolean;receivedAt?:string|Date;onBranch?:()=>void;onRetry?:()=>void;onReflection?:()=>void;reportReference?:AIResponseReference;
 }){
  const [rating,setRating]=useState<"good"|"bad"|null>(null),[playback,setPlayback]=useState<"idle"|"starting"|"speaking">("idle");
  const [notice,setNotice]=useState(""),[copied,setCopied]=useState(false),[menu,setMenu]=useState(false),[ratingMenu,setRatingMenu]=useState(false),[voices,setVoices]=useState<SpeechSynthesisVoice[]>([]);
@@ -78,6 +79,7 @@ export function StandaloneReplyActions({text,ownerId,enabled=true,receivedAt,onB
    {time&&!Number.isNaN(time.getTime())?<p className="alhud-reply-date"><time dateTime={time.toISOString()}>{time.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</time></p>:<p className="alhud-reply-date">Date de réponse indisponible</p>}
    {onBranch&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onBranch)}><GitBranch/>Préparer une branche dans un nouveau chat <small>Extrait à relire, source conservée</small></button>}
    {onRetry&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onRetry)}><RotateCcw/>Réessayer <small>Reprendre la question sans renvoyer automatiquement</small></button>}
+   {reportReference&&<AIResponseReport key={`${reportReference.sessionId}:${reportReference.responseId??reportReference.reportRef}`} reference={reportReference} menu/>}
    {onReflection&&<button type="button" onPointerDown={e=>{if(e.button===0)e.preventDefault();}} onClick={()=>act(onReflection)}><Gauge/>Régler l’intensité de réflexion</button>}
   </section>
  </div>;
