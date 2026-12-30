@@ -1,0 +1,15 @@
+{
+  "native_commit": "7c1f97b8b0741b8c6c3cfc6652570d2243f32999",
+  "hosted_commit": "07417007917f7b3cf95afdd7cd88c46af93184ec",
+  "version_code": 10713,
+  "version_name": "1.7.13",
+  "artifact_id": 18274728132,
+  "artifact_zip_sha256": "d60d89f581b5b13cc750476ceed49a3ce2799fb62e5c9636797de82275fc8de9",
+  "aabs": {
+    "com.mkapms.intelligence": "a1944b1700bdb26a1a4293acc32f15565cb984829ea611f48954cf463583714f"
+  },
+  "hosted_assets": {
+    "/assets/index-Ca2OU8CX.js": "bf738f8a88377010fcc8acdfcb26014ff273cd56a25309aac58fba8f8ffeb413",
+    "/assets/index-CyoupmWF.css": "ebc99eacc048514cdc3ffb0ef3853e833c439f8fabc1371d0e1fab2e07b407c3"
+  }
+}
