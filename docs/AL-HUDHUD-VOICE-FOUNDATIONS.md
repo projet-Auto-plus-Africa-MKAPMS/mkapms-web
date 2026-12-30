@@ -36,3 +36,9 @@ Documentation fournisseur consultée (29/12/2026, audit seulement): [arrêt Real
 ## Validation hors production
 
 `node --import tsx --test server/intelligences/voix-autonome/__tests__/runtime.test.ts` — mocks, sans fournisseur ni réseau. `VOICE_LEDGER_TEST_DB=postgresql://...@127.0.0.1:.../voice_autonomous_fixture node --import tsx --test server/intelligences/voix-autonome/__tests__/ledger.integration.test.ts` — base locale jetable uniquement; migrations/CI et vraies transactions concurrentes, y compris l'intégration du runtime avec adaptateur fictif. Aucun appel ni modification de données client réelles.
+
+## Interface vocale compatible, mains libres (30/12/2026)
+
+Le mode existant par tours est désormais préparé pour un fonctionnement mains libres après accord explicite (pas de formulaire de transcription, bouton Terminer ou Envoyer). La reconnaissance locale ou du navigateur doit fournir un résultat final ; le moteur conversationnel habituel reçoit ce texte dans le même fil, et une voix locale compatible lit la réponse. Après lecture terminée, l'écoute reprend, sauf arrêt, refus, erreur, mise en arrière-plan, absence de consentement ou micro coupé. L'ouverture avec une préférence explicite préexistante tente une seule reprise ; les permissions restent contrôlées par le système. Les textes partiels et les paroles annulées ne déclenchent pas une requête. Le brouillon ordinaire et le moteur PDG restent inchangés.
+
+**Ce mode demeure une compatibilité par tours, pas la voix directe du PDG ni le futur moteur autonome duplex.** Les tests navigateur utilisent des événements de reconnaissance/synthèse simulés et les appels de chat de fixture ; ils ne prouvent pas une sortie acoustique réelle ni les permissions sur appareil physique. Aucun nouvel appel fournisseur audio ou coût de modèle vocal direct n'est activé. Le véritable moteur direct reste un lot séparé avec autorisation et validation de coût/arrêt.
