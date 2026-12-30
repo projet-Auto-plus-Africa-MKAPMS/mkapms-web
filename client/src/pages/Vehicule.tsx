@@ -1,3 +1,4 @@
+import { MobileDockActions } from "../components/MobileBottomDock";
 import { VehicleDeliveryDestination } from "../components/VehicleDeliveryDestination";
 import "./vehicle-sale-plaque.css";
 import { isBoostActive } from "@shared/boost";
@@ -1122,15 +1123,15 @@ export default function Vehicule({ univers }: { univers?: string }) {
 
         </div>
 
-        {/* Barre fixe mobile MKA.P-MS — décollée, disparaît au scroll */}
-        <div className={`fixed inset-x-0 z-30 border-t-2 border-[#D4AF37]/30 bg-white px-3 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden transition-all duration-300 ${scrollHidden ? "translate-y-full opacity-0 pointer-events-none" : "translate-y-0 opacity-100"}`} style={{ bottom: 'calc(52px + env(safe-area-inset-bottom, 0px))' }}>
+        {/* Les actions et la navigation partagent le même dock, sans masquer au scroll. */}
+        <MobileDockActions><div className="border-t-2 border-[#D4AF37]/30 bg-white px-3 py-2 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden">
           <div className="container-page xl:max-w-[1500px] 2xl:max-w-[1680px]">
             <div className="grid grid-cols-2 gap-3">
               <button className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-sm font-bold text-white" onClick={primaryAction}><ShoppingCart size={16} /> Acheter</button>
               <button className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#111] text-sm font-bold text-white" onClick={messageAction}><Mail size={16} /> Message</button>
             </div>
           </div>
-        </div>
+        </div></MobileDockActions>
 
         {/* Modal signalement */}
         {showReport && (
@@ -1846,14 +1847,14 @@ export default function Vehicule({ univers }: { univers?: string }) {
         </div>
 
         {/* ===== BARRE FIXE EN BAS : Appeler + Message — MOBILE UNIQUEMENT (desktop = boutons sous la cage) */}
-        <div className={`fixed left-0 right-0 border-t border-slate-200 bg-white px-4 py-2 flex gap-3 md:hidden transition-all duration-300 ${scrollHidden ? 'translate-y-full opacity-0 pointer-events-none' : 'translate-y-0 opacity-100'}`} style={{zIndex: 35, bottom: 'calc(52px + env(safe-area-inset-bottom, 0px))'}}>
+        <MobileDockActions><div className="border-t border-slate-200 bg-white px-4 py-2 flex gap-3 md:hidden">
           <button className="flex-1 flex h-12 items-center justify-center gap-2 rounded-xl bg-[#2d3436] text-sm font-bold text-white" onClick={() => { if (v.contactTelephone) window.location.href = `tel:${v.contactTelephone}`; }}>
             <Phone size={16} /> Appeler
           </button>
           <button className="flex-1 flex h-12 items-center justify-center gap-2 rounded-xl bg-[#111] text-sm font-bold text-white" onClick={messageAction}>
             <Mail size={16} /> Message
           </button>
-        </div>
+        </div></MobileDockActions>
 
         {/* WhatsApp est maintenant collé sur la photo principale (voir ci-dessus) */}
 
@@ -3087,7 +3088,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
       )}
 
       {/* Barre fixe mobile — adaptée au type, bien séparée de la nav bar */}
-      <div className="fixed inset-x-0 z-30 border-t-2 border-[#D4AF37]/30 bg-white p-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden" style={{ bottom: 'calc(52px + env(safe-area-inset-bottom, 0px))' }}>
+      <MobileDockActions><div className="border-t-2 border-[#D4AF37]/30 bg-white p-3 shadow-[0_-6px_20px_rgba(0,0,0,0.12)] md:hidden">
         <div className="container-page">
           {isMkapmsStock ? (
             /* MKA.P-MS Officiel : Acheter (gauche) + Contact (droite), PAS de Appeler */
@@ -3108,7 +3109,7 @@ export default function Vehicule({ univers }: { univers?: string }) {
             </div>
           )}
         </div>
-      </div>
+      </div></MobileDockActions>
 
       {/* Boutons flottants — UNIQUEMENT pour MKA.P-MS Officiel (vente ET location), milieu droit */}
       {isOfficiel && v.contactTelephone && (
