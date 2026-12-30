@@ -23,7 +23,8 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
 
 export default function CentreBusEvenements() {
   const { user } = useAuth();
-  const isDirection = user?.role === "super_admin" || user?.role === "admin";
+  const isPdg = user?.role === "super_admin";
+  const isDirection = isPdg || user?.role === "admin";
   const [message, setMessage] = useState<string | null>(null);
 
   const obs = trpc.eventBus.observabilite.useQuery(undefined, {
@@ -37,9 +38,9 @@ export default function CentreBusEvenements() {
 
   const distribuer = trpc.eventBus.distribuer.useMutation({
     onSuccess: (r) => {
-      setMessage(
-        `${r.evenements} événement(s) repris : ${r.remises} remise(s), ${r.echecs} échec(s), ${r.orphelins} orphelin(s).`,
-      );
+      setMessage(r.scope === "diagnostics_recents"
+        ? `${r.evenements} diagnostic(s) récent(s) examiné(s) : ${r.remises} remise(s), ${r.echecs} échec(s), ${r.orphelins} orphelin(s). Les événements métier et historiques ne sont pas repris par cette action.`
+        : "Résultat de reprise inattendu — vérifier le périmètre. Aucun acquittement global annoncé.");
       obs.refetch();
       passes.refetch();
     },
@@ -77,12 +78,13 @@ export default function CentreBusEvenements() {
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => distribuer.mutate({ limit: 100 })}
-            disabled={distribuer.isPending}
+            onClick={() => { if (isPdg) distribuer.mutate({ limit: 100 }); }}
+            disabled={!isPdg || distribuer.isPending}
+            title={!isPdg ? "Reprise réservée au PDG" : undefined}
             className="inline-flex items-center gap-2 rounded-xl bg-[#111] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
             <Send size={15} className={distribuer.isPending ? "animate-pulse" : ""} />
-            Reprendre les événements en souffrance
+            {isPdg ? "Reprendre les diagnostics récents" : "Reprise des diagnostics réservée au PDG"}
           </button>
           <button
             type="button"
@@ -92,6 +94,8 @@ export default function CentreBusEvenements() {
             <RefreshCw size={15} /> Actualiser
           </button>
         </div>
+
+        <p className="mt-2 text-xs text-black/60">Cette action reprend uniquement les diagnostics d’audit des 7 derniers jours, sans rejouer les événements métier ni historiques et sans vider la file globale.</p>
 
         {message ? (
           <p className="mt-3 rounded-xl border border-black/10 bg-white p-3 text-sm text-black/70">
@@ -243,7 +247,7 @@ export default function CentreBusEvenements() {
               {(passes.data ?? []).map((p) => (
                 <div key={p.id} className="rounded-2xl border border-black/5 bg-white p-3">
                   <p className="text-[12px] font-bold text-[#111]">
-                    Passe #{p.id} — {new Date(p.startedAt).toLocaleString("fr-FR")}
+                    Passe #{p.id} — {new Date(p.startedAt).toLocaleString("fr-FR")}{p.trigger === "manuel_diagnostic" ? " · Diagnostics récents uniquement" : ""}
                   </p>
                   <p className="text-[11px] text-black/50">
                     {p.evenements} événement(s) · {p.remises} remise(s) · {p.echecs} échec(s) ·{" "}

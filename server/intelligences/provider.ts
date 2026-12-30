@@ -17,7 +17,8 @@
  */
 import { causeDecision, etatConfigurationPublique, type CauseEchecEchange } from "./diagnostic-echange.js";
 import { localShadowIdentity, versionMatchesResponse, permitsObservation } from "./shadow-version.js";
-import { db } from "../db.js";
+import { db, pool } from "../db.js";
+import { creerPreuveRecente, routesTexteConfigurees, SQL_PREUVE_RECENTE, type DomainePreuvePublic } from "./diagnostic-recent.js";
 import { configuration as shadowConfiguration } from "./shadow.js";
 import { afCostEntries } from "../ai-fabric/schema.js";
 import { chooseProvider, markProviderUsed, providerStates, type Confidentiality } from "../ai-fabric/service.js";
@@ -933,7 +934,18 @@ export function etatConfiguration(): {
 export interface EtatServiceIntelligencePublic {
   etat: EtatServicePublic;
   nom: string;
+  /** Une réponse texte récente constatée dans le domaine demandé,
+   * sans aucune garantie de disponibilité actuelle ni future. */
+  preuveRecente?: boolean;
 }
+
+const preuveRecente = creerPreuveRecente(async (domaine, since, until, routes, limit) => {
+  // node-postgres supports per-query timeout; a local typed config variable
+  // avoids excess-property checks in the older @types/pg declarations.
+  const query = {text:SQL_PREUVE_RECENTE,values:[domaine,since.toISOString(),until.toISOString(),routes,limit],query_timeout:1500};
+  const result = await pool.query<{observed_ms:number|null}>(query);
+  return result.rows[0]?.observed_ms ?? null;
+});
 
 /**
  * LOT IA02A — état public, sans aucun détail fournisseur : ni label, ni
@@ -943,10 +955,12 @@ export interface EtatServiceIntelligencePublic {
  * surfaces publiques ou utilisateur ont le droit d'appeler pour connaître la
  * disponibilité du service.
  */
-export async function etatServicePublic(): Promise<EtatServiceIntelligencePublic> {
+export async function etatServicePublic(domaine?: DomainePreuvePublic): Promise<EtatServiceIntelligencePublic> {
   const etats = await providerStates();
   const etat = etatConfigurationPublique(etats);
-  return { etat, nom: NOM_PRODUIT };
+  // Ancien appel sans domaine : conserver l'état conservateur, aucun SELECT.
+  if (!domaine) return { etat, nom: NOM_PRODUIT };
+  return { etat, nom: NOM_PRODUIT, preuveRecente: await preuveRecente(domaine,routesTexteConfigurees(etats)) };
 }
 
 /** Contrôle de bout en bout : la clé configurée répond-elle vraiment ? */

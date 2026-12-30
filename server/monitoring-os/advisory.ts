@@ -1,5 +1,5 @@
 /** Existing Monitoring OS advisory extension; reads only the named aggregate columns. */
-import { and, eq, gte, lt, or, isNull, sql, desc, inArray } from "drizzle-orm";
+import { and, eq, gte, lt, or, isNull, sql, desc } from "drizzle-orm";
 import { db } from "../db.js";
 import { identityLoginAttempts } from "../identity-os/schema.js";
 import { engineEvents,engineRegistry } from "../engine-registry/schema.js";
@@ -10,7 +10,7 @@ import { docDocuments } from "../document-os/index.js";
 import { orderItems,orderStatusHistory } from "../order-engine/schema.js";
 import { paymentRoutingDecisions } from "../payment-orchestrator/schema.js";
 import { notifDispatchLog,notifyDirectionAdvisoryInApp } from "../notification-os/index.js";
-import { advisorySignal,mayRaiseAdvisory,ADVISORY_LIMITS,ADVISORY_SCAN_INTERVAL_MS,type AdvisorySignalCode,type AdvisoryMeasurement } from "./advisory-rules.js";
+import { advisorySignal,advisoryReadFailure,mayRaiseAdvisory,ADVISORY_LIMITS,ADVISORY_SCAN_INTERVAL_MS,type AdvisorySignalCode,type AdvisoryMeasurement } from "./advisory-rules.js";
 const CATEGORY="supervision_consultative";
 const SOURCE="monitoring_advisory";
 export async function advisoryOverview(now=new Date()){
@@ -22,7 +22,7 @@ export async function advisoryOverview(now=new Date()){
  const healthBad=sql`${engineRegistry.health} in ('down','degraded')`;
  const heartbeatBad=or(lt(engineRegistry.lastHeartbeat,stale),and(isNull(engineRegistry.lastHeartbeat),lt(engineRegistry.createdAt,stale)))!;
  const read=async(code:AdvisorySignalCode,query:(tx:Pick<typeof db,"select">)=>PromiseLike<AdvisoryMeasurement[]>)=>{
-  try {const [row]=await db.transaction(async tx=>{await tx.execute(sql`set local statement_timeout = '4s'`);return await query(tx);});return advisorySignal(code,row??null);}catch{return advisorySignal(code,null);}
+  try {const [row]=await db.transaction(async tx=>{await tx.execute(sql`set local statement_timeout = '4s'`);return await query(tx);},{accessMode:"read only"});return advisorySignal(code,row??null);}catch(error){return advisorySignal(code,null,advisoryReadFailure(error));}
  };
  // Never select payload/error/reason/metadata, IP, email, user/identity IDs or records.
  const tasks=[
@@ -38,7 +38,7 @@ export async function advisoryOverview(now=new Date()){
  ];
  const signals=[];
  for(let i=0;i<tasks.length;i+=3)signals.push(...await Promise.all(tasks.slice(i,i+3).map(task=>task())));
- return {checkedAt:now.toISOString(),intervalMinutes:ADVISORY_SCAN_INTERVAL_MS/60_000,signals,limits:ADVISORY_LIMITS,observed:signals.filter(s=>s.observed).length,total:signals.length};
+ return {checkedAt:now.toISOString(),intervalMinutes:ADVISORY_SCAN_INTERVAL_MS/60_000,signals,limits:ADVISORY_LIMITS,observed:signals.filter(s=>s.observed).length,readable:signals.filter(s=>s.readState!=="unavailable").length,total:signals.length};
 }
 /** Only alerts + canonical in-app notifications can be written. One transaction
  * and lock across replicas avoids duplicate alerts and half-delivered notices. */
@@ -47,7 +47,7 @@ export async function runAdvisoryMonitoring(now=new Date()){
  const result=await db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${SOURCE}))`);
   let created=0,notified=0;
-  const recipients=await tx.select({id:users.id}).from(users).where(and(inArray(users.role,["super_admin","admin"]),eq(users.status,"active")));
+  const recipients=await tx.select({id:users.id}).from(users).where(and(eq(users.role,"super_admin"),eq(users.status,"active")));
   for(const signal of overview.signals){
    if(!signal.observed||signal.level==="normal"||signal.level==="unknown")continue;
    const signature=`advisory:${signal.code}`;

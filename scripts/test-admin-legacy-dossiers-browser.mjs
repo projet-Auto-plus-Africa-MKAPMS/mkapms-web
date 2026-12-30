@@ -30,7 +30,7 @@ for(const [name,engine,width] of process.env.QA_WEBKIT==="1"?[["webkit",webkit,3
     else if(n==="admin.annoncesAll")json={total:0,items:[]};
     else if(n==="platform.status")json={maintenance:false};
     else if(n==="platform.monitoring")json={criticalOpen:0,events:[]};
-    else if(n==="investor.overview")json={annonces:0,utilisateurs:2,revenuTotal:0,valorisationIndicative:0,croissance:[]};
+    else if(n==="investor.overview")json={annonces:0,utilisateurs:2,paiementsParDevise:[],croissance:[]};
     else if(n==="admin.kycPending")json=[kyc];
     else if(n==="admin.kycDossier"){assert.equal(a.profileId,10);json={profile:{...kyc,profileType:null},userName:kyc.userName,userEmail:kyc.userEmail,accountType:kyc.accountType,documents:[],required:null,missing:null,entries:[],request:null};}
     else if(n==="admin.staffList")json=[staff,extern];

@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { router, protectedProcedure } from "../trpc.js";
 import { db } from "../db.js";
-import { favoris, annonces, annoncePhotos } from "../schema.js";
+import { favoris, annonces, annoncePhotos, partsFavorites, partsCatalog, partsShops, users } from "../schema.js";
 import { projectFavoriteAnnonce } from "./favoris-projection.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 
@@ -24,7 +24,62 @@ async function modifierFavori(userId: number, annonceId: number, desired?: boole
   });
 }
 
+/** Same engine, distinct identifier domain and table. The owner row lock
+ * serializes with account deletion; unique key + explicit desired state make
+ * retry safe. A stale public page cannot add an inactive product or seller. */
+async function modifierFavoriPiece(userId: number, catalogId: number, favori: boolean) {
+  return db.transaction(async tx => {
+    const [owner] = await tx.select({ id: users.id }).from(users)
+      .where(and(eq(users.id, userId), eq(users.status, "active"))).for("update");
+    if (!owner) throw new TRPCError({ code: "UNAUTHORIZED", message: "Connexion requise." });
+    if (favori) {
+      const [piece] = await tx.select({ id: partsCatalog.id }).from(partsCatalog)
+        .innerJoin(partsShops, eq(partsCatalog.shopId, partsShops.id))
+        .where(and(eq(partsCatalog.id, catalogId), eq(partsCatalog.active,true), eq(partsShops.active,true)))
+        .for("share");
+      if (!piece) throw new TRPCError({ code: "NOT_FOUND", message: "Cette pièce n'est plus disponible." });
+      await tx.insert(partsFavorites).values({ userId, catalogId }).onConflictDoNothing({
+        target: [partsFavorites.userId, partsFavorites.catalogId],
+      });
+    } else {
+      await tx.delete(partsFavorites).where(and(eq(partsFavorites.userId,userId),eq(partsFavorites.catalogId,catalogId)));
+    }
+    return { favori };
+  });
+}
+
 export const favorisRouter = router({
+  setPiece: protectedProcedure
+    .input(z.object({ catalogId: z.number().int().positive(), favori: z.boolean() }))
+    .mutation(({ctx,input}) => modifierFavoriPiece(ctx.user.uid,input.catalogId,input.favori)),
+
+  pieceStatus: protectedProcedure
+    .input(z.object({ catalogId: z.number().int().positive() }))
+    .query(async ({ctx,input}) => {
+      const [row] = await db.select({ id: partsFavorites.id }).from(partsFavorites)
+        .where(and(eq(partsFavorites.userId,ctx.user.uid),eq(partsFavorites.catalogId,input.catalogId))).limit(1);
+      return { favori: !!row };
+    }),
+
+  minePieces: protectedProcedure.query(async ({ctx}) => {
+    const rows = await db.select({
+      catalogId: partsFavorites.catalogId,
+      active: partsCatalog.active,
+      shopActive: partsShops.active,
+      nom: partsCatalog.nom,
+      reference: partsCatalog.referenceInterne,
+      photoUrl: partsCatalog.photoUrl,
+    }).from(partsFavorites)
+      .innerJoin(partsCatalog, eq(partsFavorites.catalogId,partsCatalog.id))
+      .leftJoin(partsShops, eq(partsCatalog.shopId,partsShops.id))
+      .where(eq(partsFavorites.userId,ctx.user.uid))
+      .orderBy(desc(partsFavorites.createdAt),desc(partsFavorites.id));
+    // Keep unavailable references removable, but never project private/deactivated
+    // names, images or seller details. An account bookmark grants no extra access.
+    return rows.map(({catalogId,active,shopActive,nom,reference,photoUrl}) =>
+      active && shopActive ? {catalogId,available:true as const,nom,reference,photoUrl} :
+        {catalogId,available:false as const});
+  }),
   toggle: protectedProcedure
     .input(z.object({ annonceId: z.number() }))
     .mutation(({ ctx, input }) => modifierFavori(ctx.user.uid, input.annonceId)),

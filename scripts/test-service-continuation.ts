@@ -42,6 +42,13 @@ test("départ natif préservé, onglet dédié autorisé seulement au même pér
  assert.equal(resolveSessionDestination("/espace-pro","/admin","/compte"),"/espace-pro");
  assert.equal(resolveSessionDestination("/espace-pro","https://site.invalid/atelier-pro","/compte"),"/espace-pro");
 });
+test("Favoris pièces MAIN : reprise exacte, aucune redirection vers MAIN depuis une application dédiée",()=>{
+ for(const target of ["/pieces/produit/4321","/favoris"]){
+   assert.equal(resolveSessionDestination(null,target,"/compte"),target);
+   for(const app of ["/espace-pro","/investissement","/intelligence","/admin"])assert.equal(resolveSessionDestination(app,target,"/compte"),app);
+ }
+ assert.equal(resolveSessionDestination(null,"/pieces/produit/4321?next=https://evil.invalid","/compte"),"/compte");
+});
 test("simulation temporaire et validation selon le profil, aucune action de paiement",()=>{
  const s=memory();saveInstallmentDraft("12500.25",10,s,1000);assert.deepEqual(readInstallmentDraft(s,1001),{amount:"12500.25",selection:10});assert.deepEqual(readInstallmentDraft(s,1001),{amount:"12500.25",selection:10});assert.equal(allowedInstallments(10,true),2);assert.equal(allowedInstallments(10,false),10);assert.equal(allowedInstallments(3.5,false),2);
  clearInstallmentDraft(s);assert.deepEqual(readInstallmentDraft(s,1001),{amount:"",selection:2});saveInstallmentDraft("Infinity",50,s,1000);assert.deepEqual(readInstallmentDraft(s,1001),{amount:"",selection:2});saveInstallmentDraft("100",4,s,1000);assert.deepEqual(readInstallmentDraft(s,1801001),{amount:"",selection:2});

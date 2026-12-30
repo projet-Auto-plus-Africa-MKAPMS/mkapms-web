@@ -23,7 +23,8 @@ import { annonces } from "../schema.js";
 import { smartSearchMetrics } from "../smart-engine/schema.js";
 import { canonicalMarketSearchSignal } from "../smart-engine/services/search-taxonomy.js";
 import { countryCountries } from "../country-os/index.js";
-import { akeNodes, akeSources, akeWatchRuns } from "./schema.js";
+import { akeNodes, akeProvenance, akeSources, akeWatchRuns } from "./schema.js";
+import { assessCountryCoverage, describeCountryCoverage } from "./country-coverage.js";
 import { recordDiscovery } from "./discoveries.js";
 
 /** Sujets du point 64, avec le type de source qui peut légitimement les nourrir. */
@@ -115,7 +116,7 @@ export interface WatchTopicResult {
   topic: string;
   label: string;
   countryCode: string;
-  statut: "observe" | "aucune_source_autorisee" | "aucun_constat" | "collecte_non_connectee" | "erreur_cycle";
+  statut: "observe" | "aucune_source_autorisee" | "aucun_constat" | "collecte_non_connectee" | "erreur_cycle" | "couverture_partielle";
   constats: number;
   sourcesAutorisees: number;
   detail: string;
@@ -285,36 +286,49 @@ async function watchConsumerTrends(
  * Univers activés pour un pays mais sans aucune connaissance rattachée : la
  * plateforme vend (ou s'apprête à vendre) un service qu'elle ne documente pas.
  */
+export async function readCountryKnowledgeCoverage(countryCode:string,database=db) {
+  // Read only the evidence metadata used for eligibility. Never use free-text
+  // content, global nodes or a historical observation count as local proof.
+  const rows = await database.select({
+    nodeId:akeNodes.id,nodeStatus:akeNodes.status,nodeDomain:akeNodes.domain,nodeKind:akeNodes.kind,nodeVerifiedAt:akeNodes.lastVerifiedAt,
+    referenceNavigation:sql<boolean>`coalesce(${akeNodes.attributes}->'referenceNavigation' = 'true'::jsonb,false)`,
+    datasetImported:sql<boolean>`coalesce(${akeNodes.attributes}->'donneesImportees' <> 'false'::jsonb,true)`,
+    ownerReview:sql<boolean>`coalesce(${akeNodes.attributes}->>'revue' = 'attestation_direction',false)`,
+    proofDate:akeProvenance.lastCheckedAt,sourceCode:akeProvenance.sourceCode,sourceRef:akeProvenance.sourceRef,
+    license:akeProvenance.license,licenseRef:akeProvenance.licenseRef,provenanceCountry:akeProvenance.countryCode,
+    authorization:akeSources.authorization,sourceStatus:akeSources.status,sourceCountry:akeSources.countryCode,
+    sourceDeclaredBy:akeSources.declaredBy,authorizationRef:akeSources.authorizationRef,
+  }).from(akeNodes).leftJoin(akeProvenance,eq(akeNodes.id,akeProvenance.nodeId)).leftJoin(akeSources,eq(akeProvenance.sourceCode,akeSources.code)).where(eq(akeNodes.countryCode,countryCode));
+  return assessCountryCoverage(rows,countryCode);
+}
+
+
 async function watchServices(
   countryCode: string,
   universes: string[],
-): Promise<{ constats: number; detail: string }> {
+): Promise<{ constats: number; detail: string; statut?: WatchTopicResult["statut"] }> {
   if (universes.length === 0) {
     return { constats: 0, detail: "Aucun univers activé pour ce pays." };
   }
-  const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(akeNodes)
-    .where(eq(akeNodes.countryCode, countryCode));
-  const connaissancesPays = row?.n ?? 0;
-  if (connaissancesPays > 0) {
-    return {
-      constats: 0,
-      detail: `${connaissancesPays} connaissance(s) rattachée(s) à ce pays.`,
-    };
+  const coverage=await readCountryKnowledgeCoverage(countryCode);
+  const {hasAccepted,detail}=describeCountryCoverage(coverage);
+  if (hasAccepted) {
+    // This is a minimal local-evidence baseline, not a certification of all
+    // services and not a signal that any historical manual task was performed.
+    return { constats:0,detail,statut:"couverture_partielle" };
   }
   await recordDiscovery({
     title: `Aucune connaissance rattachée à ce pays`,
     domain: "mobilite",
-    detail: `Univers activés : ${universes.join(", ")}. La mémoire ne contient aucune connaissance portant ce pays.`,
+    detail: `Univers activés : ${universes.join(", ")}. ${detail}`,
     interest:
-      "Les règles, pièces, garages et usages diffèrent d'un pays à l'autre : sans connaissance locale, les réponses de la plateforme reposent sur un autre pays.",
+      "Les règles, pièces, garages et usages diffèrent d'un pays à l'autre : sans connaissance locale recevable, les réponses de la plateforme reposent sur un autre pays.",
     countryCode,
     sourceCode: "mkapms_interne",
     classification: "important",
-    evidence: { universes },
+    evidence: { universes, couverture:coverage },
   });
-  return { constats: 1, detail: "Pays activé sans aucune connaissance locale." };
+  return { constats: 1,detail };
 }
 
 /**
@@ -374,13 +388,14 @@ export async function runWatchCycle(opts?: { countryCode?: string }): Promise<{
             const r = await watchServices(p.code, p.universes ?? []);
             constats = r.constats;
             detail = r.detail;
+            if(r.statut)statut=r.statut;
           } else {
             // Sujet nourri par une source externe : elle est autorisée, mais la
             // collecte réelle dépend de sa configuration et de sa synchronisation.
             statut="collecte_non_connectee";
             detail = `Source déclarée autorisée (${utilisables.map((s) => s.code).join(", ")}), mais aucun collecteur de ce sujet n'est connecté à ce cycle. Aucune surveillance externe confirmée.`;
           }
-          if(statut!=="collecte_non_connectee")statut = constats > 0 ? "observe" : "aucun_constat";
+          if(statut!=="collecte_non_connectee"&&statut!=="couverture_partielle")statut = constats > 0 ? "observe" : "aucun_constat";
         } catch (e) {
           erreurs.push(
             `${p.code}/${topic.code} : ${e instanceof Error ? e.message : "erreur inconnue"}`,
@@ -428,10 +443,10 @@ export async function watchCoverage() {
     label: WATCH_TOPICS.find((t) => t.code === r.topic)?.label ?? r.topic,
     classification:
       WATCH_TOPICS.find((t) => t.code === r.topic)?.classification ?? "information",
-    status: r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"collecte_non_connectee":r.status,
+    status: r.status==="aucun_constat"&&r.topic==="services"&&r.detail!=="Aucun univers activé pour ce pays."?"couverture_a_reverifier":r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"collecte_non_connectee":r.status,
     authorizedSources: r.authorizedSources,
     findings: r.findings,
-    detail: r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"Historique : aucune collecte externe démontrée par ce cycle.":r.detail,
+    detail: r.status==="aucun_constat"&&r.topic==="services"&&r.detail!=="Aucun univers activé pour ce pays."?"Historique : la présence de fiches ne prouve pas une couverture locale recevable. Relancer la veille ciblée pour vérifier les sources, droits et statuts.":r.status==="aucun_constat"&&WATCH_TOPICS.some(t=>t.code===r.topic&&t.sourceKinds.length>0)?"Historique : aucune collecte externe démontrée par ce cycle.":r.detail,
     createdAt: r.createdAt,
   }));
 }

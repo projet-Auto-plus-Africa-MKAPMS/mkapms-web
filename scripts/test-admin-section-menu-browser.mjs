@@ -32,7 +32,7 @@ async function setup(viewport,role){
    else if(p==="admin.kpiRegister")json={total:0,rows:[]};
    else if(p==="platform.status")json={maintenance:false};
    else if(p==="platform.monitoring")json={criticalOpen:0,events:[]};
-   else if(p==="investor.overview")json={annonces:8,utilisateurs:12,revenuTotal:0,valorisationIndicative:0,croissance:[]};
+   else if(p==="investor.overview")json={annonces:8,utilisateurs:12,paiementsParDevise:[],croissance:[]};
    else if(p==="admin.usersList")json=[{id:12,name:"Fixture compte",email:"fixture@example.invalid",role:"user"}];
    else if(p==="admin.paymentsList")json=[{id:18,type:"vehicle_purchase",amount:"1234.50",currency:"GNF",status:"pending"}];
    else if(p==="admin.reservationsList")json=[{id:23,type:"purchase_visit",status:"pending"}];

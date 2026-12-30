@@ -145,9 +145,12 @@ const SCENARIOS_PLATEFORME: Scenario[] = [
       const { emit } = await import("../event-bus/service.js");
       const res = await emit({
         source: "continuous_test",
-        type: "moteur.retabli",
-        payload: { moteur: "continuous_test" },
+        type: "bus.diagnostic.manuel",
+        payload: {},
       });
+      if (res.statut === "failed" && res.remises.length === 0) {
+        return { statut: "echec", observe: "Diagnostic rejeté avant toute remise." };
+      }
       if (res.statut === "orphelin") {
         return {
           statut: "echec",

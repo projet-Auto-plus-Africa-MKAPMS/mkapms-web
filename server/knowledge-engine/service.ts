@@ -65,7 +65,7 @@ function norm(v: string): string {
   return v.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-function signatureOf(domain: string, kind: string, label: string): string {
+export function signatureOf(domain: string, kind: string, label: string): string {
   return `${norm(domain)}|${norm(kind)}|${norm(label)}`.slice(0, 400);
 }
 

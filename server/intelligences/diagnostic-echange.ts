@@ -1,3 +1,5 @@
+import { routesTexteConfigurees } from "./diagnostic-recent.js";
+
 /** Métadonnées strictement bornées : aucune demande, aucun secret, aucun message brut. */
 export type CauseEchecEchange =
   | "configuration" | "politique" | "route_indisponible"
@@ -28,7 +30,5 @@ export function descriptionEchecEchange(cause: unknown): string {
  * Dégradé signifie ici disponibilité non confirmée (aucune sonde payante).
  */
 export function etatConfigurationPublique(etats: readonly {code:string;capability:string;status:string;wireStatus?:string}[]): "degraded" | "unavailable" {
-  const routes = new Set(etats.filter(s => s.capability === "ia_texte" &&
-    s.wireStatus === "CONNECTED_AND_TESTED" && (s.status === "actif" || s.status === "configure")).map(s => s.code));
-  return routes.size > 0 ? "degraded" : "unavailable";
+  return routesTexteConfigurees(etats).length > 0 ? "degraded" : "unavailable";
 }

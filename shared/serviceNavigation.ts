@@ -216,6 +216,7 @@ resume.add("/utilisateurs/abonnements-utilisateur");
 for (const path of ["/louer/pro/candidature","/location/mes-candidatures","/louer/historique","/louer/liste-attente","/louer/tableau-bord-loueur","/louer/renouvellement-flotte","/louer/remplacement","/louer/renouvellement"]) resume.add(path);
 for (const category of Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]) resume.add(planHref(category));
 for (const plan of ALL_PLANS) resume.add(planHref(plan.category,plan.code));
+resume.add("/favoris");
 export function resumeService(next: string | null) {
-  return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;
+  return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next) || /^\/pieces\/produit\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;
 }
