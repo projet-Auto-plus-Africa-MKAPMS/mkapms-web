@@ -409,7 +409,7 @@ export const intelligencesRouter = router({
    * aucune variable d'environnement, aucune URL — voir `configStatusDirection`
    * pour la vue détaillée, réservée à la direction.
    */
-  configStatus: publicProcedure.query(() => etatServicePublic()),
+  configStatus: publicProcedure.input(z.object({domaine:z.enum(["automobile","professionnel","generaliste"])}).optional()).query(({input}) => etatServicePublic(input?.domaine)),
 
   /**
    * Vue détaillée (fournisseur, variable d'environnement, URL d'obtention de

@@ -5,6 +5,8 @@
  * une connaissance non tranchée par le PDG ne doit pas fuiter en contenu.
  */
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { activeMobilityCountries, manualMobilityInput, previewManualMobility, registerManualMobility } from "./manual-mobility.js";
 import { directionProcedure, pdgProcedure, router } from "../trpc.js";
 import {
   AKE_DATA_CLASSES,
@@ -102,8 +104,9 @@ export const knowledgeEngineRouter = router({
         reliability: z.number().int().min(0).max(100).optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) =>
-      upsertNode({
+    .mutation(async ({ ctx, input }) => {
+        if (input.kind === "ressource_officielle" || input.sourceCode.startsWith("mobilite_ref_")) throw new TRPCError({code:"FORBIDDEN",message:"Utiliser la saisie manuelle PDG dédiée."});
+        return upsertNode({
         domain: input.domain,
         kind: input.kind,
         label: input.label,
@@ -120,8 +123,8 @@ export const knowledgeEngineRouter = router({
           reliability: input.reliability,
           learnedByEngine: `direction:${ctx.user.uid}`,
         },
-      }),
-    ),
+      });
+    }),
 
   relier: directionProcedure
     .input(
@@ -161,7 +164,10 @@ export const knowledgeEngineRouter = router({
         rateLimit: z.string().max(120).optional(),
       }),
     )
-    .mutation(async ({ ctx, input }) => declareSource({ ...input, declaredBy: ctx.user.uid })),
+    .mutation(async ({ ctx, input }) => {
+      if (input.code.startsWith("mobilite_ref_")) throw new TRPCError({code:"FORBIDDEN",message:"Utiliser la saisie manuelle PDG dédiée."});
+      return declareSource({ ...input, declaredBy: ctx.user.uid });
+    }),
 
   enregistrerSynchronisation: directionProcedure
     .input(
@@ -172,7 +178,16 @@ export const knowledgeEngineRouter = router({
         reliability: z.number().int().min(0).max(100).optional(),
       }),
     )
-    .mutation(async ({ input }) => recordSync(input)),
+    .mutation(async ({ input }) => {
+      if (input.code.startsWith("mobilite_ref_")) throw new TRPCError({code:"FORBIDDEN",message:"Référence de navigation : aucun collecteur configuré."});
+      return recordSync(input);
+    }),
+
+  // Saisie d'une référence institutionnelle, exclusivement PDG : lecture avant
+  // mutation atomique et sans effet sur la veille, la publication ou les tâches.
+  paysReferenceMobilite: pdgProcedure.query(() => activeMobilityCountries()),
+  apercuReferenceMobilite: pdgProcedure.input(manualMobilityInput).query(({ input }) => previewManualMobility(input)),
+  enregistrerReferenceMobilite: pdgProcedure.input(manualMobilityInput).mutation(({ input, ctx }) => registerManualMobility(input,ctx.user.uid)),
 
   // ── Point 61 — découvertes en attente de décision ─────────────────────
   decouvertes: directionProcedure

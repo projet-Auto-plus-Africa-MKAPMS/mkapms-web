@@ -21,6 +21,7 @@ import {
   uuid,
   varchar,
   uniqueIndex,
+  index,
   check,
 } from "drizzle-orm/pg-core";
 
@@ -777,6 +778,17 @@ export const partsCatalog = pgTable("parts_catalog", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/** Private account preference; never confuse a catalogue ID with annonceId. */
+export const partsFavorites = pgTable("parts_favorites", {
+  id: serial("id").primaryKey(),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  catalogId: integer("catalog_id").notNull().references(() => partsCatalog.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ({
+  byOwnerPart: uniqueIndex("parts_favorites_user_catalog_uidx").on(table.userId, table.catalogId),
+  byCatalog: index("parts_favorites_catalog_idx").on(table.catalogId),
+}));
 
 export const partsCompatibility = pgTable("parts_compatibility", {
   id: serial("id").primaryKey(),

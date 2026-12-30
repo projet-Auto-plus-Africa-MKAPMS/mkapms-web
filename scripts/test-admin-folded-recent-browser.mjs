@@ -30,7 +30,7 @@ async function setup(viewport,role,{reservationError=false,slow=false}={}){
    else if(p==="admin.kpis")json=kpis;
    else if(p==="platform.status")json={maintenance:false};
    else if(p==="platform.monitoring")json={criticalOpen:0,events:[]};
-   else if(p==="investor.overview")json={annonces:8,utilisateurs:12,revenuTotal:0,valorisationIndicative:0,croissance:[]};
+   else if(p==="investor.overview")json={annonces:8,utilisateurs:12,paiementsParDevise:[],croissance:[]};
    else if(p==="admin.usersList")json=fixtureUsers;
    else if(p==="admin.paymentsList")json=fixturePayments;
    else if(p==="admin.reservationsList"){

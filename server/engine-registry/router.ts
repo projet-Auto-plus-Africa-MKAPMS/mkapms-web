@@ -8,6 +8,8 @@
  * Le registre ne modifie aucune table existante : il coordonne uniquement.
  */
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { MANUAL_DIAGNOSTIC_EVENT } from "../event-bus/manual-diagnostic.js";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
 import { MEMORY_SCOPES, memorySummary, recall } from "./memory.js";
 import { MANQUES_PAR_GENRE, MANQUES_TOTAL, MOTEURS, MOTEURS_TOTAL, perimetreDe } from "../data/moteurs.js";
@@ -37,7 +39,6 @@ import {
   listEngines,
   getEngine,
   setState,
-  heartbeat,
   publishEvent,
   listEvents,
   getStats,
@@ -92,13 +93,13 @@ export const engineRegistryRouter = router({
       return getEngine(input.name);
     }),
 
-  events: directionProcedure
+  events: pdgProcedure
     .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
     .query(async ({ input }) => {
       return listEvents(input?.limit ?? 100);
     }),
 
-  healthLog: directionProcedure
+  healthLog: pdgProcedure
     .input(
       z.object({
         name: z.string().min(1).max(64),
@@ -109,7 +110,7 @@ export const engineRegistryRouter = router({
       return getHealthLog(input.name, input.limit);
     }),
 
-  adminLog: directionProcedure
+  adminLog: pdgProcedure
     .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
     .query(async ({ input }) => {
       return getAdminLog(input?.limit ?? 100);
@@ -243,48 +244,37 @@ export const engineRegistryRouter = router({
       return setState(input.name, input.state, ctx.user.uid);
     }),
 
-  // ── Interne (admin / moteurs, appelé côté serveur) ────────────────────
-  heartbeat: adminProcedure
-    .input(
-      z.object({
-        name: z.string().min(1).max(64),
-        status: engineHealth,
-        message: z.string().max(2000).optional(),
-        version: z.string().max(32).optional(),
-        metrics: z.unknown().optional(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      return heartbeat(input.name, input.status, {
-        message: input.message,
-        version: input.version,
-        metrics: input.metrics,
-      });
+  // Les moteurs internes appellent le service heartbeat directement ; un
+  // appel HTTP humain ne constitue jamais une sonde ou un battement vérifié.
+  heartbeat: pdgProcedure
+    .input(z.object({
+      name: z.string().min(1).max(64), status: engineHealth,
+      message: z.string().max(2000).optional(), version: z.string().max(32).optional(),
+      metrics: z.unknown().optional(),
+    }))
+    .mutation(() => {
+      throw new TRPCError({ code:"FORBIDDEN", message:"Un battement de cœur doit provenir d'une sonde réelle. Utilisez la relance de supervision." });
     }),
 
-  publishEvent: adminProcedure
-    .input(
-      z.object({
-        source: z.string().min(1).max(64),
-        type: z.string().min(1).max(128),
-        payload: z.unknown().optional(),
-        targets: z.array(z.string().max(64)).optional(),
-      }),
-    )
-    .mutation(async ({ input }) => {
-      return publishEvent(input);
-    }),
+  /** L'ancien point d'entrée manuel ne peut pas usurper un moteur. */
+  publishEvent: pdgProcedure
+    .input(z.object({
+      source: z.literal("pdg"), type: z.literal(MANUAL_DIAGNOSTIC_EVENT),
+      payload: z.object({}).strict().default({}),
+      targets: z.array(z.never()).max(0).optional(),
+    }).strict())
+    .mutation(() => publishEvent({ source:"pdg", type:"bus.diagnostic.manuel", payload:{} })),
 
   // ── Mémoire des moteurs (point 40) ───────────────────────────────────
   // Ce que chaque moteur a réellement retenu, rangé par domaine. Lecture
   // seule : consulter une mémoire ne déclenche aucune action.
   memoryScopes: directionProcedure.query(() => MEMORY_SCOPES),
 
-  memorySummary: directionProcedure.query(async () => {
+  memorySummary: pdgProcedure.query(async () => {
     return memorySummary();
   }),
 
-  memory: directionProcedure
+  memory: pdgProcedure
     .input(
       z.object({
         engine: z.string().min(1).max(64),

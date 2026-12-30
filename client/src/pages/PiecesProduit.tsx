@@ -1,11 +1,42 @@
 import { PartDeliveryDestination } from "../components/PartDeliveryDestination";
 import { useState } from "react";
+import { getToken, useAuth } from "../lib/auth";
+import { useOwnerResource } from "../lib/useOwnerResource";
+import { BoutonMoteur } from "../lib/boutonMoteur";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Car, CheckCircle2, ClipboardCheck, FileText, Package, ShieldCheck, ShoppingCart, Truck, Warehouse, Search, CircleHelp, Store, Plus, Minus } from "lucide-react";
+import { ArrowLeft, Car, CheckCircle2, ClipboardCheck, FileText, Package, ShieldCheck, ShoppingCart, Heart, Truck, Warehouse, Search, CircleHelp, Store, Plus, Minus } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { addPieceToCart } from "../lib/piecesCartStore";
 import { useReportNavigation } from "../lib/redirect";
 import PiecesTrustSection from "../components/editorial/PiecesTrustSection";
+
+/** Guest sees a real login continuation; private state belongs only to
+ * the active credential + exact catalogue ID, never a shared query cache. */
+function PartFavoriteButton({catalogId}:{catalogId:number}){
+  const {user,token,isSessionLoading}=useAuth();
+  if(isSessionLoading)return <p role="status" className="mt-2 text-sm text-slate-500">Vérification de la session…</p>;
+  if(!user||!token)return <Link className="btn-outline mt-2 w-full" to={"/connexion?next="+encodeURIComponent("/pieces/produit/"+catalogId)}><Heart size={16} className="mr-2 inline"/>Ajouter aux favoris</Link>;
+  return <PartFavoriteOwner key={token+":"+catalogId} catalogId={catalogId} token={token}/>;
+}
+function PartFavoriteOwner({catalogId,token}:{catalogId:number;token:string}){
+  const client=trpc.useUtils().client;
+  const status=useOwnerResource(signal=>client.favoris.pieceStatus.query({catalogId},{signal}),String(catalogId));
+  const selected=status.data?.favori===true;
+  return <>
+    <BoutonMoteur code="pieces_produit_favori" className="btn-outline mt-2 w-full"
+      desactive={status.isError?"Favoris indisponibles":status.isLoading||!status.data?"Chargement des favoris":undefined}
+      onExecuter={async()=>{
+        if(getToken()!==token||!status.data)return false;
+        await client.favoris.setPiece.mutate({catalogId,favori:!selected});
+        if(getToken()!==token)return false;
+        status.refetch();
+      }}>
+      <Heart size={16} className={"mr-2 inline "+(selected?"fill-red-500 text-red-500":"")}/>{selected?"Retirer des favoris":"Ajouter aux favoris"}
+    </BoutonMoteur>
+    {status.isError?<p role="alert" className="text-sm text-red-700">{status.error} <button type="button" className="underline" onClick={status.refetch}>Réessayer</button></p>:null}
+    <Link to="/favoris" className="mt-2 block text-center text-sm underline text-slate-600">Voir mes favoris</Link>
+  </>;
+}
 
 export default function PiecesProduit() {
   const id = Number(useParams().id);
@@ -31,7 +62,7 @@ export default function PiecesProduit() {
     <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-950">{p.nom}</h1><p className="mt-1 text-xs text-slate-500">Référence {p.referenceInterne}{p.referenceOem ? ` · OEM ${p.referenceOem}` : ''}</p>
     <div className="mt-3 grid gap-6 lg:grid-cols-[1.25fr_.75fr]">
       <section className="card overflow-hidden p-4"><div className="grid aspect-[4/3] place-items-center rounded-xl bg-slate-100 text-slate-400">{p.photoUrl ? <img src={p.photoUrl} alt={p.nom} className="h-full w-full object-contain"/> : <><Package size={72}/><span className="mt-3 text-xs">Illustration de produit indisponible</span></>}</div><p className="mt-3 text-xs text-slate-400">Les visuels et prix sont fournis par le vendeur.</p></section>
-      <aside className="card h-fit p-5"><div className="rounded-xl bg-[#fff7dd] p-4"><p className="text-3xl font-extrabold text-slate-900">{Number(p.prixTtc ?? p.prixHt).toLocaleString("fr-FR")} {p.currency} <span className="text-sm font-semibold">TTC</span></p><p className="mt-1 text-xs text-slate-500">Prix affiché à l’unité · {Number(p.prixHt).toLocaleString("fr-FR")} {p.currency} HT</p></div><p className="mt-4 flex items-center gap-2 text-sm font-semibold"><Warehouse size={17} className="text-emerald-600"/>{p.stockDisponible > 0 ? `${p.stockDisponible} en stock` : "Disponibilité à confirmer"}</p><PartDeliveryDestination id={p.id}/><div className="mt-4 flex items-center gap-3"><label className="text-sm font-semibold">Quantité</label><button aria-label="Diminuer" className="rounded border px-2" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus size={14}/></button><span>{quantity}</span><button aria-label="Augmenter" className="rounded border px-2" onClick={() => setQuantity(quantity + 1)}><Plus size={14}/></button></div><button onClick={add} className="btn-gold mt-5 w-full" disabled={p.stockDisponible <= 0}><ShoppingCart size={18} className="mr-2 inline"/>Ajouter au panier</button><button onClick={() => navigate("/livraison")} className="btn-outline mt-2 w-full"><Truck size={16} className="mr-2 inline"/>Simuler un trajet local</button><p className="mt-4 border-t pt-3 text-xs text-slate-500"><Store size={14} className="mr-1 inline"/>Vendeur : MKA.P‑MS · Informations vendeur et facture disponibles à la commande.</p></aside>
+      <aside className="card h-fit p-5"><div className="rounded-xl bg-[#fff7dd] p-4"><p className="text-3xl font-extrabold text-slate-900">{Number(p.prixTtc ?? p.prixHt).toLocaleString("fr-FR")} {p.currency} <span className="text-sm font-semibold">TTC</span></p><p className="mt-1 text-xs text-slate-500">Prix affiché à l’unité · {Number(p.prixHt).toLocaleString("fr-FR")} {p.currency} HT</p></div><p className="mt-4 flex items-center gap-2 text-sm font-semibold"><Warehouse size={17} className="text-emerald-600"/>{p.stockDisponible > 0 ? `${p.stockDisponible} en stock` : "Disponibilité à confirmer"}</p><PartDeliveryDestination id={p.id}/><div className="mt-4 flex items-center gap-3"><label className="text-sm font-semibold">Quantité</label><button aria-label="Diminuer" className="rounded border px-2" onClick={() => setQuantity(Math.max(1, quantity - 1))}><Minus size={14}/></button><span>{quantity}</span><button aria-label="Augmenter" className="rounded border px-2" onClick={() => setQuantity(quantity + 1)}><Plus size={14}/></button></div><button onClick={add} className="btn-gold mt-5 w-full" disabled={p.stockDisponible <= 0}><ShoppingCart size={18} className="mr-2 inline"/>Ajouter au panier</button><PartFavoriteButton catalogId={p.id}/><button onClick={() => navigate("/livraison")} className="btn-outline mt-2 w-full"><Truck size={16} className="mr-2 inline"/>Simuler un trajet local</button><p className="mt-4 border-t pt-3 text-xs text-slate-500"><Store size={14} className="mr-1 inline"/>Vendeur : MKA.P‑MS · Informations vendeur et facture disponibles à la commande.</p></aside>
     </div>
     <section className="mt-6 overflow-hidden rounded-xl border border-[#d4af37]/30 bg-[#fffdf7]"><div className="flex items-center gap-2 bg-[#f7f2e5] px-4 py-3"><Car className="text-[#0d7391]" size={21}/><div><h2 className="font-extrabold">Cette pièce convient-elle à votre véhicule ?</h2><p className="text-xs text-slate-500">Vérifiez la plaque ou le VIN avant montage.</p></div></div><div className="grid gap-2 p-3 sm:grid-cols-[.8fr_1fr_1fr_auto]"><select className="input !py-2" defaultValue="FR" aria-label="Pays"><option value="FR">🇫🇷 France</option></select><input className="input !py-2" value={plaque} onChange={e=>setPlaque(e.target.value.toUpperCase())} placeholder="AA-123-AA"/><input className="input !py-2" value={vin} onChange={e=>setVin(e.target.value.toUpperCase())} placeholder="VIN / châssis"/><Link to={`/pieces?plaque=${encodeURIComponent(plaque)}&vin=${encodeURIComponent(vin)}`} className="btn-gold flex items-center justify-center gap-2 !py-2"><Search size={16}/> Vérifier</Link></div></section>
     <section className="mt-6 grid gap-5 lg:grid-cols-3"><div className="card p-5 lg:col-span-2"><h2 className="text-lg font-extrabold text-noir">Description du produit</h2><p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-600">{p.description || "La description technique sera communiquée par le vendeur avant commande."}</p><h2 className="mt-7 text-lg font-extrabold text-noir">Caractéristiques techniques</h2><dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-lg border text-sm"><dt className="bg-slate-50 p-3 font-semibold">Type</dt><dd className="p-3">{p.condition}</dd><dt className="bg-slate-50 p-3 font-semibold">Référence OEM</dt><dd className="p-3">{p.referenceOem ?? "Non renseignée"}</dd><dt className="bg-slate-50 p-3 font-semibold">Dimensions</dt><dd className="p-3">{[p.longueurCm && `${p.longueurCm} cm`, p.largeurCm && `${p.largeurCm} cm`, p.hauteurCm && `${p.hauteurCm} cm`].filter(Boolean).join(" × ") || "Non renseignées"}</dd><dt className="bg-slate-50 p-3 font-semibold">Poids</dt><dd className="p-3">{p.poidsKg ? `${p.poidsKg} kg` : "Non renseigné"}</dd></dl></div><div className="space-y-4"><div className="card p-5"><h2 className="flex items-center gap-2 font-extrabold"><Car size={18} className="text-gold-dark"/> Compatibilité</h2><p className="mt-2 text-sm text-slate-600">Plaque, VIN, modèle et motorisation restent disponibles à chaque étape.</p><Link to="/pieces" className="btn-outline mt-4 w-full">Identifier un véhicule</Link></div><div className="card p-5"><h2 className="font-extrabold">Documents et services</h2><Link to="/pieces/retours-pieces" className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700"><ShieldCheck size={16}/> Garantie et retours</Link><Link to="/livraison" className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700"><Truck size={16}/> Livraison</Link><Link to="/aide" className="mt-3 flex items-center gap-2 text-sm font-semibold text-slate-700"><FileText size={16}/> Besoin d’aide</Link></div></div></section>

@@ -7,7 +7,7 @@ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||u
 const stats={users:12,annonces:8,garages:3,subscriptions:2,payments:7,devis:5};
 const finance={caJour:1234.56,caSemaine:2000,caMois:3000,caAnnee:4000,commissionsMois:20,remboursementsMois:6,abonnementsActifs:2,nouveauxComptes:4,nouveauxParticuliers:3,nouveauxPros:1,vehiculesVendus:2,reservations:4,paiementsEnAttente:1,paiementsEchoues:0,litigesOuverts:0,kycEnAttente:1,annoncesEnAttente:1};
 const kpis={vente:{vendus:2,total:8,tauxConversion:25,panierMoyen:1200},garage:{devisCrees:5,devisAcceptes:1,tauxAcceptation:20},location:{reservations:3},pieces:{commandes:0,boutiques:0,produits:0},livraison:{missions:2},afrique:{importations:0,paysActifs:[]}};
-async function setup(viewport,role){
+async function setup(viewport,role,investorShape="current"){
  const page=await browser.newPage({viewport,locale:"fr-FR"});
  const requests=[],mutations=[]; const account={id:99,name:"Compte fixture",email:"fixture@example.invalid",role,accountType:"particulier",country:"FR"};
  await page.route("**/*",route=>new URL(route.request().url()).origin===new URL(base).origin?route.continue():route.abort());
@@ -26,7 +26,12 @@ async function setup(viewport,role){
    else if(p==="admin.kpis")json=kpis;
    else if(p==="platform.status")json={maintenance:false};
    else if(p==="platform.monitoring")json={criticalOpen:0,events:[]};
-   else if(p==="investor.overview")json={annonces:8,utilisateurs:12,revenuTotal:0,valorisationIndicative:0,croissance:[]};
+   else if(p==="investor.overview"){
+     if(investorShape==="legacy")json={annonces:8,utilisateurs:12,revenuTotal:999,valorisationIndicative:12345,croissance:[]};
+     else if(investorShape==="malformed-month")json={annonces:8,utilisateurs:12,paiementsParDevise:[{currency:"EUR",amount:"12.34",count:2}],croissance:[{mois:"2026-12",nouveauxComptes:4,paiementsParDevise:null}]};
+     else if(investorShape==="malformed-rows")json={annonces:8,utilisateurs:12,paiementsParDevise:[null],croissance:[]};
+     else json={annonces:8,utilisateurs:12,paiementsParDevise:[{currency:"EUR",amount:"12.34",count:2},{currency:"GNF",amount:"9000.00",count:1}],croissance:[{mois:"2026-12",paiementsParDevise:[{currency:"EUR",amount:"12.34",count:2},{currency:"GNF",amount:"9000.00",count:1}],nouveauxComptes:4}]};
+   }
    return {result:{data:{json}}};
   });
   await route.fulfill({contentType:"application/json",body:JSON.stringify(u.searchParams.get("batch")==="1"?responses:responses[0])});
@@ -50,6 +55,21 @@ try{
   const jump=page.getByLabel("Accès direct à une rubrique");await jump.locator('option[value="admin-gestion-publicites"]').waitFor({state:"attached"});
   await jump.selectOption("admin-gestion-publicites");await page.waitForTimeout(200);
   assert(await page.locator("#admin-gestion-publicites").evaluate(e=>e.getBoundingClientRect().top<innerHeight));
+  // The actual investor overview contract is now grouped by recorded currency.
+  // Never sum, convert or label these local recorded payments as a valuation.
+  await jump.locator('option[value="admin-mode-investisseurs"]').waitFor({state:"attached"});
+  await jump.selectOption("admin-mode-investisseurs");
+  const investor=page.locator("#admin-mode-investisseurs");
+  await investor.getByText("Paiements enregistrés comme payés, par devise",{exact:true}).waitFor();
+  await investor.getByText("12.34 EUR · 2 paiement(s)",{exact:false}).waitFor();
+  await investor.getByText("9000.00 GNF · 1 paiement(s)",{exact:false}).waitFor();
+  const monthly=investor.getByRole("row").filter({hasText:"2026-12"});
+  await monthly.getByText("12.34 EUR",{exact:true}).waitFor();
+  await monthly.getByText("9000.00 GNF",{exact:true}).waitFor();
+  assert.equal(await investor.getByText("Valorisation indicative",{exact:true}).count(),0);
+  assert.equal(await investor.getByText("Revenu total",{exact:true}).count(),0);
+  await overflow(page);
+
   await page.getByRole("button",{name:"Administrateur / Directeur",exact:true}).click();
   await page.getByRole("heading",{name:"Centre de commandement",exact:true}).waitFor();
   assert.equal(await page.locator(".admin-metric-grid-finance .admin-metric").count(),16);
@@ -70,6 +90,24 @@ try{
   assert(requests.includes("admin.stats")&&requests.includes("admin.dashboard"));
   assert(!mutations.some(p=>/^(admin|rentalApplications|rentalContracts|modules|disputes|partners)\./.test(p)));
   console.log("PASS PDG dashboard",viewport.width);await page.close();
+ }
+ for(const investorShape of ["legacy","malformed-month","malformed-rows"]){
+  const {page,requests,mutations}=await setup({width:390,height:844},"super_admin",investorShape);
+  await page.goto(base+"/admin",{waitUntil:"domcontentloaded"});
+  await page.getByRole("heading",{name:"Back-office",exact:true}).waitFor({timeout:30000});
+  await page.getByRole("button",{name:"Super Admin",exact:true}).click();
+  await page.getByRole("heading",{name:/Centre de contrôle des modules/}).waitFor();
+  const jump=page.getByLabel("Accès direct à une rubrique");
+  await jump.locator('option[value="admin-mode-investisseurs"]').waitFor({state:"attached"});
+  await jump.selectOption("admin-mode-investisseurs");
+  const investor=page.locator("#admin-mode-investisseurs");
+  await investor.getByText("Projection financière indisponible : les données du registre ne sont pas confirmées. Aucun montant ni total ne peut être affiché.",{exact:true}).waitFor();
+  assert.equal(await investor.getByText("Aucun paiement enregistré comme payé.",{exact:true}).count(),0);
+  assert.equal(await investor.getByText("Valorisation indicative",{exact:true}).count(),0);
+  assert.equal(await investor.getByText("Revenu total",{exact:true}).count(),0);
+  assert.equal(await investor.getByText(/999|12345|12\.34 EUR/).count(),0);
+  assert(requests.includes("investor.overview"));assert(!mutations.some(p=>/^(admin|investor)\./.test(p)));
+  await overflow(page);console.log("PASS investor unavailable",investorShape);await page.close();
  }
  for(const role of ["employee","admin","user"]){
   const {page,requests}=await setup({width:390,height:844},role);

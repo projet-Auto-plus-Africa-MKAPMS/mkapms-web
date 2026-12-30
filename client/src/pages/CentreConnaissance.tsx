@@ -32,6 +32,7 @@ import {
 import { trpc } from "../lib/trpc";
 import { useAuth,getToken } from "../lib/auth";
 import {useScopedRead} from "../lib/useScopedRead";
+import ManualMobilityReference from "../components/ManualMobilityReference";
 import {DISCOVERY_PAGE_SIZE} from "@shared/knowledge-discovery";
 
 type Onglet = "memoire" | "veille" | "decouvertes" | "sources" | "couverture" | "verifier";
@@ -47,6 +48,8 @@ const ONGLETS: { key: Onglet; label: string }[] = [
 
 /** États d'un sujet de veille pour un pays donné (point 64). */
 const ETATS_VEILLE: Record<string, { label: string; ton: string }> = {
+  couverture_partielle:{label:"Couverture locale partielle — preuves recensées",ton:"bg-amber-50 text-amber-800"},
+  couverture_a_reverifier:{label:"Couverture historique à revérifier",ton:"bg-amber-50 text-amber-800"},
   collecte_non_connectee:{label:"Non surveillé — collecteur non connecté",ton:"bg-amber-50 text-amber-800"},
   erreur_cycle:{label:"Contrôle non abouti",ton:"bg-red-50 text-red-700"},
   observe: { label: "Constats remontés", ton: "bg-emerald-50 text-emerald-700" },
@@ -603,6 +606,7 @@ function CentreConnaissanceContent(){
         {onglet==="decouvertes"&&!decouvertes.isLoading&&!decouvertes.isError&&<nav aria-label="Pages des découvertes" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white p-3 text-xs"><span>Page {page+1} · {discoveries.length} résultat(s) affiché(s)</span><div className="flex gap-2"><button type="button" disabled={pending||page===0} onClick={()=>{setPage(p=>p-1);clearSelection();}} className="rounded border px-3 py-2 disabled:opacity-40">Précédent</button><button type="button" disabled={pending||(decouvertes.data?.length??0)<=DISCOVERY_PAGE_SIZE} onClick={()=>{setPage(p=>p+1);clearSelection();}} className="rounded border px-3 py-2 disabled:opacity-40">Suivant</button></div></nav>}
         {onglet === "sources" ? (
           <div className="space-y-3">
+            {isPdg&&<ManualMobilityReference onSaved={()=>{sources.refetch();stats.refetch();}}/>}
             {isPdg ? (
               <button
                 type="button"

@@ -2,7 +2,23 @@
 export const ADVISORY_SCAN_INTERVAL_MS=30*60_000;
 export const ADVISORY_COOLDOWN_MS=6*60*60_000;
 export type AdvisorySignalCode="auth_failures"|"event_delivery_failures"|"event_pending"|"engine_health"|"engine_heartbeat"|"document_state"|"order_history"|"payment_routing"|"notification_failures";
-export type AdvisorySignal={code:AdvisorySignalCode;label:string;source:string;observed:boolean;count:number|null;total:number|null;lastEvidenceId:string|null;lastEvidenceAt:string|null;level:"normal"|"important"|"critical"|"unknown";reason:string};
+export type AdvisoryReadState="measured"|"no_records"|"unavailable";
+export type AdvisoryReadFailure="schema"|"permission"|"timeout_or_cancelled"|"connection"|"other";
+/** Whitelisted SQLSTATE category only; never return error messages, SQL or values. */
+export function advisoryReadFailure(error:unknown):AdvisoryReadFailure {
+ let current=error;
+ for(let depth=0;depth<4&&typeof current==="object"&&current!==null;depth++){
+  const {code,cause}=current as {code?:unknown;cause?:unknown};
+  if(code==="42P01"||code==="42703")return "schema";
+  if(code==="42501")return "permission";
+  if(code==="57014")return "timeout_or_cancelled";
+  if(typeof code==="string"&&/^08[A-Z0-9]{3}$/.test(code))return "connection";
+  current=cause;
+ }
+ return "other";
+}
+const FAILURE_DETAILS:Record<AdvisoryReadFailure,string>={schema:"Table ou colonne attendue indisponible.",permission:"Autorisation de lecture insuffisante.",timeout_or_cancelled:"Lecture interrompue (délai ou annulation).",connection:"Connexion à la source indisponible.",other:"Vérification non aboutie."};
+export type AdvisorySignal={code:AdvisorySignalCode;label:string;source:string;readState:AdvisoryReadState;readFailure:AdvisoryReadFailure|null;observed:boolean;count:number|null;total:number|null;lastEvidenceId:string|null;lastEvidenceAt:string|null;level:"normal"|"important"|"critical"|"unknown";reason:string};
 export type AdvisoryMeasurement={count:number;total:number|null;lastEvidenceId:string|null;lastEvidenceAt:Date|string|null};
 const RULES:Record<AdvisorySignalCode,{label:string;source:string;evaluate:(r:AdvisoryMeasurement)=>"normal"|"important"|"critical";detail:(r:AdvisoryMeasurement)=>string}>={
  auth_failures:{label:"Échecs de connexion agrégés",source:"identity_login_attempts / 30 minutes",evaluate:r=>r.count>=50&&r.total!==null&&r.count/r.total>=.7?"critical":r.count>=20&&r.total!==null&&r.count/r.total>=.7?"important":"normal",detail:r=>`${r.count} échecs sur ${r.total??0} tentatives enregistrées. Seuil : 20 échecs et 70 % ; critique à 50. Ne désigne aucune personne.`},
@@ -15,11 +31,16 @@ const RULES:Record<AdvisorySignalCode,{label:string;source:string;evaluate:(r:Ad
  notification_failures:{label:"Notifications en échec",source:"notif_dispatch_log / 30 minutes",evaluate:r=>r.count>=10?"critical":r.count>=3?"important":"normal",detail:r=>`${r.count} échecs sur ${r.total??0} dispatchs journalisés. Seuil : 3 ; critique à 10. Aucun contenu ni destinataire lu.`},
  engine_heartbeat:{label:"Battements absents ou anciens",source:"engine_registry / signe de vie > 2 heures",evaluate:r=>r.count>=5?"critical":r.count>0?"important":"normal",detail:r=>`${r.count} moteurs actifs sans battement valable depuis plus de deux heures sur ${r.total??0} actifs. Seuil : 1 ; critique à 5. À vérifier, pas une preuve de panne.`},
 };
-export function advisorySignal(code:AdvisorySignalCode,r:AdvisoryMeasurement|null):AdvisorySignal {
+export function advisorySignal(code:AdvisorySignalCode,r:AdvisoryMeasurement|null, failure:AdvisoryReadFailure="other"):AdvisorySignal {
  const rule=RULES[code];
- const observed=r!==null&&(r.total===null||r.total>0);
- const date=r?.lastEvidenceAt?new Date(r.lastEvidenceAt):null;
- return {code,label:rule.label,source:rule.source,observed,count:observed?r.count:null,total:observed?r.total:null,lastEvidenceId:observed?r.lastEvidenceId:null,lastEvidenceAt:date&&Number.isFinite(date.getTime())?date.toISOString():null,level:observed?rule.evaluate(r):"unknown",reason:observed?rule.detail(r):"Source illisible ou sans enregistrement dans le périmètre : aucune conclusion possible."};
+ // Distinguish an empty successful aggregate from query failure. Neither is
+ // evidence of healthy operation; keep the alert gate on observed data.
+ const valid=r!==null&&Number.isSafeInteger(r.count)&&r.count>=0&&(r.total===null?code==="event_pending":Number.isSafeInteger(r.total)&&r.total>=r.count);
+ const readState:AdvisoryReadState=!valid?"unavailable":r.total===0?"no_records":"measured";
+ const observed=readState==="measured";
+ const date=observed&&r?.lastEvidenceAt?new Date(r.lastEvidenceAt):null;
+ const reason=observed&&r?rule.detail(r):readState==="no_records"?"Lecture effectuée : aucun enregistrement exploitable dans ce périmètre. Aucun incident enregistré ne prouve pas le bon fonctionnement.":`Lecture indisponible : ${FAILURE_DETAILS[failure]} Aucun résultat supposé.`;
+ return {code,label:rule.label,source:rule.source,readState,readFailure:readState==="unavailable"?failure:null,observed,count:valid?r.count:null,total:valid?r.total:null,lastEvidenceId:observed&&r?r.lastEvidenceId:null,lastEvidenceAt:date&&Number.isFinite(date.getTime())?date.toISOString():null,level:observed&&r?rule.evaluate(r):"unknown",reason};
 }
 export function mayRaiseAdvisory(signal:AdvisorySignal,last:{status:string|null;createdAt:Date|null;resolvedAt:Date|null;metadata:Record<string,unknown>|null}|undefined,now:Date):boolean {
  if(!signal.observed||!["important","critical"].includes(signal.level)||!signal.lastEvidenceId)return false;

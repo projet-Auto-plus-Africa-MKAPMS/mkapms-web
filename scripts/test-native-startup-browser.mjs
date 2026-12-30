@@ -51,7 +51,7 @@ for(const [name,engine,viewport] of contexts){
     else if(proc==='admin.kpis')json={vente:{},garage:{},location:{},pieces:{},livraison:{},afrique:{paysActifs:[]}};
     else if(proc==='platform.status')json={maintenance:false};
     else if(proc==='platform.monitoring')json={criticalOpen:0,events:[]};
-    else if(proc==='investor.overview')json={annonces:0,utilisateurs:0,revenuTotal:0,valorisationIndicative:0,croissance:[]};
+    else if(proc==='investor.overview')json={annonces:0,utilisateurs:0,paiementsParDevise:[],croissance:[]};
     return {result:{data:{json}}};
    });await r.fulfill({contentType:'application/json',body:JSON.stringify(url.searchParams.get('batch')==='1'?result:result[0])});
   });

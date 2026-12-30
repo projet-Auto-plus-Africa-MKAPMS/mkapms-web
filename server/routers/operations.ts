@@ -5,7 +5,7 @@ import { staffDirectory, staffPlanning, saveStaffProfile, addStaffTask, cancelSt
 // fidélité, coffre-fort numérique, dossier véhicule.
 // Base unique : tout est relié aux mêmes users / logs / paiements.
 import { z } from "zod";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, ne, or, sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure, directionProcedure } from "../trpc.js";
 import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
@@ -1055,29 +1055,59 @@ export const qualityRouter = router({
 });
 
 // ===================== PARTIE 27 — MODE INVESTISSEURS (lecture seule) =====================
+// Ici les paiements sont des lignes du registre. Leur statut « paid »
+// n'est pas une preuve d'encaissement bancaire, de CA net ou de valorisation.
+// On sépare les devises déclarées, sans FX ni multiplication arbitraire.
+const investorRealAccountMarker = and(
+  sql`${users.reviewScope} IS NULL`,
+  eq(users.isReviewDemoAccount, false),
+  sql`coalesce(${users.email},'') !~* '^revue-command-[a-f0-9]{8}@mkapms[.]local$'`,
+);
+const investorVisibleAccount = and(investorRealAccountMarker, ne(users.status, "deleted"));
+
+/** Lecture seule. La date utilisée reste celle de création du paiement (pas
+ * une date de règlement absente du registre). Ne pas perdre les écritures
+ * historiques d'un compte supprimé ou absent ; exclure les comptes de revue
+ * identifiés. Le résultat ne constitue pas un revenu comptable. */
+export function investorRecordedPaidByCurrency(start?: Date, end?: Date) {
+  return db.select({
+    currency: payments.currency,
+    amount: sql<string>`sum(${payments.amount})::text`.as("amount"),
+    count: sql<number>`count(*)::int`.as("count"),
+  }).from(payments)
+    .leftJoin(users, eq(payments.userId, users.id))
+    .where(and(
+      eq(payments.status, "paid"),
+      or(sql`${users.id} IS NULL`, investorRealAccountMarker),
+      start ? gte(payments.createdAt, start) : undefined,
+      end ? lt(payments.createdAt, end) : undefined,
+    ))
+    .groupBy(payments.currency)
+    .orderBy(payments.currency);
+}
+
 export const investorRouter = router({
   overview: adminProcedure.query(async () => {
     const num = (v: unknown) => Number(v ?? 0);
-    const [usersTotal] = await db.select({ c: sql<number>`count(*)::int` }).from(users);
+    const [usersTotal] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(investorVisibleAccount);
     const [annoncesTotal] = await db.select({ c: sql<number>`count(*)::int` }).from(annonces);
-    const [revenueTotal] = await db.select({ v: sql<number>`coalesce(sum(${payments.amount}),0)` }).from(payments).where(sql`${payments.status} = 'paid'`);
-    // Croissance des revenus sur 6 mois.
-    const monthly: Array<{ mois: string; revenu: number; nouveauxComptes: number }> = [];
+    const paidByCurrency = await investorRecordedPaidByCurrency();
+    const monthly: Array<{ mois: string; paiementsParDevise: typeof paidByCurrency; nouveauxComptes: number }> = [];
+    const now = new Date();
+    // Six mois civils, UTC explicite pour éviter un décalage mois/affichage.
     for (let i = 5; i >= 0; i--) {
-      const start = new Date(); start.setMonth(start.getMonth() - i, 1); start.setHours(0, 0, 0, 0);
-      const end = new Date(start); end.setMonth(end.getMonth() + 1);
-      const [rev] = await db.select({ v: sql<number>`coalesce(sum(${payments.amount}),0)` }).from(payments).where(sql`${payments.status} = 'paid' and ${payments.createdAt} >= ${start} and ${payments.createdAt} < ${end}`);
-      const [acc] = await db.select({ c: sql<number>`count(*)::int` }).from(users).where(sql`${users.createdAt} >= ${start} and ${users.createdAt} < ${end}`);
-      monthly.push({ mois: start.toISOString().slice(0, 7), revenu: num(rev?.v), nouveauxComptes: num(acc?.c) });
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+      const paid = await investorRecordedPaidByCurrency(start, end);
+      const [acc] = await db.select({ c: sql<number>`count(*)::int` }).from(users)
+        .where(and(investorVisibleAccount, gte(users.createdAt,start), lt(users.createdAt,end)));
+      monthly.push({ mois: start.toISOString().slice(0, 7), paiementsParDevise: paid, nouveauxComptes: num(acc?.c) });
     }
-    // Valorisation indicative : multiple x4 du revenu annualisé (purement informatif).
-    const annualized = monthly.reduce((s, m) => s + m.revenu, 0) * 2;
     return {
       utilisateurs: num(usersTotal?.c),
       annonces: num(annoncesTotal?.c),
-      revenuTotal: num(revenueTotal?.v),
+      paiementsParDevise: paidByCurrency,
       croissance: monthly,
-      valorisationIndicative: Math.round(annualized * 4),
     };
   }),
 });
