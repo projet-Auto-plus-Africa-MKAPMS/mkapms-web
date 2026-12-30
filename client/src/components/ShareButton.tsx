@@ -26,6 +26,8 @@ export default function ShareButton({
     e.preventDefault();
     e.stopPropagation();
     const outcome = await shareLink(link);
+    // La feuille native peut modifier le viewport de Safari avant de se fermer.
+    window.dispatchEvent(new Event("mka-share-completed"));
     if (outcome === "shared") return;
     setState(outcome === "copied" ? "copied" : "failed");
     setTimeout(() => setState("idle"), 2000);

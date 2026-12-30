@@ -38,6 +38,12 @@
   padding-left:var(--mka-layout-safe-left);
   padding-right:var(--mka-layout-safe-right);
 }
+.mka-mobile-bottom-dock {
+  bottom:var(--mka-mobile-dock-offset,0px);
+  /* Aucune animation du dock : la barre reste au bord visible. */
+  transition:none;
+}
+.mka-mobile-dock-actions { padding-inline:var(--mka-layout-safe-left) var(--mka-layout-safe-right); }
 .mka-shared-bottom-nav {
   grid-template-columns:repeat(6,minmax(0,1fr));
   padding-left:var(--mka-layout-safe-left);
@@ -55,7 +61,7 @@
   text-align:center;
   overflow-wrap:anywhere;
 }
-.mka-shared-nav-spacer { flex:none; height:calc(var(--mka-mobile-nav-content-height,72px) + var(--mka-layout-safe-bottom)); }
+.mka-shared-nav-spacer { flex:none; height:var(--mka-mobile-dock-height,calc(72px + var(--mka-layout-safe-bottom))); }
 /* Les images officielles restent intactes. Le logo cède de la largeur
    aux quatre contrôles, même si les tailles rem sont agrandies. */
 @media(max-width:1023px) {

@@ -1,6 +1,7 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
 import "./MobileLayout.css";
+import { MobileBottomDock } from "./MobileBottomDock";
 import {
   Home,
   Search,
@@ -175,20 +176,6 @@ function Footer() {
 function BottomNav() {
   const loc = useLocation();
   const t=useNavigationTranslation();
-  const navRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const nav=navRef.current, shell=nav?.closest<HTMLElement>(".mka-shared-layout");
-    if(!nav||!shell)return;
-    const mesure=()=> {
-      const safeBottom=Number.parseFloat(getComputedStyle(nav).paddingBottom)||0;
-      shell.style.setProperty("--mka-mobile-nav-content-height",`${Math.max(0,Math.ceil(nav.getBoundingClientRect().height-safeBottom))}px`);
-    };
-    mesure();
-    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(mesure):null;
-    if(observer){try{observer.observe(nav,{box:"border-box"});}catch{observer.observe(nav);}}
-    window.addEventListener("resize",mesure);
-    return()=>{observer?.disconnect();window.removeEventListener("resize",mesure);shell.style.removeProperty("--mka-mobile-nav-content-height");};
-  },[]);
   const items = [
     { to: "/", label: "Accueil", icon: Home },
     { to: "/recherche-universelle", label: "Rechercher", icon: Search },
@@ -198,7 +185,7 @@ function BottomNav() {
     { to: "/compte", label: "Compte", icon: User },
   ];
   return (
-    <nav ref={navRef} aria-label={t("Navigation principale")} className="mka-shared-bottom-nav fixed bottom-0 left-0 right-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden">
+    <nav aria-label={t("Navigation principale")} className="mka-shared-bottom-nav grid grid-cols-6 border-t border-slate-200 bg-white shadow-[0_-4px_18px_rgba(15,23,42,0.07)] lg:hidden">
       {items.map((it) => {
         const Icon = it.icon;
         const active = loc.pathname === it.to;
@@ -297,10 +284,10 @@ export default function Layout({ children }: { children: ReactNode }) {
           Sur desktop home, le header partagé est masqué → pas de spacer (Home gère le sien). */}
       <div aria-hidden="true" className={`mka-shared-header-spacer ${isHome ? "lg:hidden" : ""}`} />
       <BackButton />
-      <main className="mka-shared-layout-content flex-1 min-w-0">{children}</main>
-      <Footer />
-      <BottomNav />
-      <div aria-hidden="true" className="mka-shared-nav-spacer lg:hidden" />
+      <MobileBottomDock navigation={<BottomNav />}>
+        <main className="mka-shared-layout-content flex-1 min-w-0">{children}</main>
+        <Footer />
+      </MobileBottomDock>
     </div>
     )}
     {/* Une seule instance, hors du chrome variable : même conversation sur les pages publiques. */}
