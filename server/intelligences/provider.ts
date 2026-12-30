@@ -15,6 +15,7 @@
  *  - chaque appel réussi est comptabilisé (jetons consommés) pour que le coût
  *    reste visible avant la facture.
  */
+import { causeDecision, etatConfigurationPublique, type CauseEchecEchange } from "./diagnostic-echange.js";
 import { localShadowIdentity, versionMatchesResponse, permitsObservation } from "./shadow-version.js";
 import { db } from "../db.js";
 import { configuration as shadowConfiguration } from "./shadow.js";
@@ -160,6 +161,7 @@ export interface Tentative {
 }
 
 export interface AppelResultat {
+  causeEchec?: CauseEchecEchange;
   media?: MediaProduit;
   ok: boolean;
   /** Texte produit par le modèle. Vide quand `ok` est faux. */
@@ -477,7 +479,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
   };
 
   if (input.executionOrdinaireSeulement && (input.fournisseurImpose || (input.rang && input.rang !== "principal"))) {
-    return { ...vide, motif: "Exécution publique limitée au routage ordinaire.", dureeMs: Date.now() - debut };
+    return { ...vide, motif: "Exécution publique limitée au routage ordinaire.", causeEchec: "politique", dureeMs: Date.now() - debut };
   }
 
   const rang: Rang = input.rang ?? "principal";
@@ -493,14 +495,14 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
       countryCode:input.countryCode??null, confidentiality:input.confidentialite??"interne",
       providerCode:input.fournisseurImpose, excludeProviderCodes:input.exclure,
     });
-    if(decision.verdict!=="route"||!decision.providerCode) return {...vide,fournisseur:providerCode,motif:decision.reason,dureeMs:Date.now()-debut};
+    if(decision.verdict!=="route"||!decision.providerCode) return {...vide,fournisseur:providerCode,motif:decision.reason,causeEchec:causeDecision(decision.verdict),dureeMs:Date.now()-debut};
     providerCode=decision.providerCode;
     providerLabel=decision.providerLabel??providerCode;
     // An explicitly imposed provider is not silently overridden. Normal
     // calls reselect against fresh policy after a failure, excluding attempts.
     if(!input.fournisseurImpose) replis=decision.candidates.filter(c=>c!==providerCode);
   } catch {
-    return {...vide,fournisseur:providerCode,motif:"Politique fournisseur indisponible : aucun appel effectué.",dureeMs:Date.now()-debut};
+    return {...vide,fournisseur:providerCode,motif:"Politique fournisseur indisponible : aucun appel effectué.",causeEchec:"non_verifie",dureeMs:Date.now()-debut};
   }
 
   /**
@@ -525,6 +527,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     motifEchec: string,
     dureeEchec: number,
     modeleTente?: string,
+    causeEchec: CauseEchecEchange = "non_verifie",
   ): Promise<AppelResultat> => {
     const tentative: Tentative = {
       fournisseur: providerCode ?? "inconnu",
@@ -542,6 +545,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
         fournisseur: providerCode,
         modele: modeleTente ?? null,
         motif: motifEchec,
+        causeEchec,
         dureeMs: Date.now() - debut,
         tentatives: [tentative],
       };
@@ -586,6 +590,8 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
     return replier(
       `${providerLabel} est routable mais l'appel est impossible : ${resolu.erreur}`,
       Date.now() - debut,
+      undefined,
+      "configuration",
     );
   }
 
@@ -758,6 +764,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
         `${providerLabel} a refusé l'appel (HTTP ${reponse.status}) : ${message}`,
         Date.now() - debut,
         resolu.modele,
+        "fournisseur_refuse",
       );
     }
 
@@ -809,6 +816,7 @@ export async function appeler(input: AppelInput, fetchImpl: typeof fetch = fetch
         `${providerLabel} a répondu sans contenu utilisable${cause}.`,
         Date.now() - debut,
         resolu.modele,
+        "reponse_inutilisable",
       );
     }
 
@@ -937,14 +945,7 @@ export interface EtatServiceIntelligencePublic {
  */
 export async function etatServicePublic(): Promise<EtatServiceIntelligencePublic> {
   const etats = await providerStates();
-  const utilisables = etats.filter(
-    (s) =>
-      (s.capability === "ia_texte" || s.capability === "ia_vision") &&
-      s.wireStatus === "CONNECTED_AND_TESTED" &&
-      (s.status === "actif" || s.status === "configure"),
-  );
-  const etat: EtatServicePublic =
-    utilisables.length === 0 ? "unavailable" : utilisables.length === 1 ? "degraded" : "available";
+  const etat = etatConfigurationPublique(etats);
   return { etat, nom: NOM_PRODUIT };
 }
 

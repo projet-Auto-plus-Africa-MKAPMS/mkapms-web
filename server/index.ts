@@ -44,7 +44,8 @@ import {
 import { aiAnswersFeed } from "./visibility-os/geo-engine.js";
 import { domainMiddleware, domainHandler, domainsListHandler } from "./domain.js";
 import { NOINDEX_META } from "./seo-index-policy.js";
-import { looksLikeProbePath } from "./probe-paths-guard.js";
+import { looksLikeProbePath, isUnmatchedTechnicalPath } from "./probe-paths-guard.js";
+import { registerLegacyPublicRedirects } from "./redirection-engine/legacy-public-redirects.js";
 import { publicWriteGate } from "./resilience/gate.js";
 import { apiV1 } from "./intelligences/api-v1.js";
 import { logisticsApi } from "./logistics-engine/api.js";
@@ -320,6 +321,7 @@ app.use(
 );
 
 // Référencement Google (Partie 6) — disponibles en prod comme en dev.
+registerLegacyPublicRedirects(app);
 app.get("/robots.txt", robotsTxt);
 app.get("/sitemap.xml", sitemapXml);
 app.get("/sitemap-static.xml", sitemapStatic);
@@ -397,7 +399,7 @@ if (isProd) {
   // Fichiers du build puis fichiers publics de vérification, avant le fallback SPA.
   installFrontendStatic(app,clientDir,path.resolve(process.cwd(),"public"));
   app.get("*", async (req, res) => {
-    if (looksLikeProbePath(req.path)) {
+    if (looksLikeProbePath(req.path) || isUnmatchedTechnicalPath(req.path)) {
       return res.status(404).type("text/plain").send("Not found");
     }
     // Revalider le document d’entrée pour ne pas conserver un ancien graphe de chunks.

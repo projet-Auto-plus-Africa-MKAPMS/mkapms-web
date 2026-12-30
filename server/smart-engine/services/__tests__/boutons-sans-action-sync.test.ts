@@ -6,16 +6,17 @@
  * par gen-boutons-sans-action.mjs) n'était visible qu'en CI (`check:boutons`) :
  * jamais alerté côté direction, jamais rejoué par le Smart Engine. Ce test
  * vérifie que syncBoutonsSansAction() connecte réellement les deux, de façon
- * idempotente, et que runAlertScan() lève une vraie alerte pour un bouton
- * mort réel de la plateforme.
+ * idempotente, et que runAlertScan() lève une vraie alerte pour une
+ * fixture de bouton mort (même quand l'inventaire livré est vide).
  *
- * Lancement : `npx tsx server/smart-engine/services/__tests__/boutons-sans-action-sync.test.ts`
+ * Lancement : sur une base locale jetable migrée test_static_buttons_fixture :
+ * `node --import tsx server/smart-engine/services/__tests__/boutons-sans-action-sync.test.ts`
  */
 import assert from "node:assert/strict";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db } from "../../../db.js";
+import { db, pool } from "../../../db.js";
 import { smartAlerts, smartHealthChecks } from "../../schema.js";
-import { BOUTONS_SANS_ACTION } from "../../../data/boutons-sans-action.js";
+import { BOUTONS_SANS_ACTION, type BoutonSansAction } from "../../../data/boutons-sans-action.js";
 import { syncBoutonsSansAction } from "../health-monitor.js";
 import { runAlertScan, resolveAlertWithLearning } from "../alert-engine.js";
 
@@ -28,8 +29,28 @@ function verif(nom: string, condition: boolean) {
   assert.ok(condition, nom);
 }
 
+// Fixture uniquement : ne jamais dépendre de la présence d'un véritable bouton
+// cassé dans le code livré. La copie de l'inventaire est restaurée en fin de test.
+const inventaire = BOUTONS_SANS_ACTION as BoutonSansAction[];
+const original = [...inventaire];
+const fichierFixture = "client/src/pages/__fixture_sync_boutons__.tsx";
+const fixtures: BoutonSansAction[] = [
+  { fichier: fichierFixture, ligne: 7, libelle: "Premier bouton fictif" },
+  { fichier: fichierFixture, ligne: 7, libelle: "Second bouton fictif" },
+];
 async function main() {
-  verif("0. l'inventaire statique n'est pas vide (sinon ce test ne prouve rien)", BOUTONS_SANS_ACTION.length > 0);
+  const cible = new URL(process.env.DATABASE_URL ?? "postgresql://invalid/invalid");
+  assert.ok(["localhost", "127.0.0.1"].includes(cible.hostname) &&
+    cible.pathname === "/test_static_buttons_fixture",
+    "Exécuter exclusivement sur la base de test locale jetable test_static_buttons_fixture.");
+  // Nettoyage exclusivement des fixtures de ce test, pour pouvoir le rejouer.
+  await db.delete(smartHealthChecks).where(eq(smartHealthChecks.page, fichierFixture));
+  await db.delete(smartAlerts).where(sql`${smartAlerts.metadata}->>'signature' LIKE ${`health:${fichierFixture}:%`}`);
+  // Vérifie aussi le cas légal d'un inventaire vide : aucune alerte fantôme créée.
+  inventaire.splice(0, inventaire.length);
+  const vide = await syncBoutonsSansAction();
+  verif("0. inventaire vide : aucun bouton créé", vide.synced === 0);
+  inventaire.splice(0, inventaire.length, ...fixtures);
 
   // ── 1. Premier passage : chaque bouton mort réel devient une ligne "broken" ──
   await syncBoutonsSansAction();
@@ -41,6 +62,11 @@ async function main() {
     "1. exactement un smart_health_checks « broken » par bouton mort réel",
     brokenRows.length === BOUTONS_SANS_ACTION.length,
   );
+
+  const collision = await db.select({ element: smartHealthChecks.element }).from(smartHealthChecks)
+    .where(and(eq(smartHealthChecks.page, fichierFixture), eq(smartHealthChecks.status, "broken")));
+  verif("1. deux boutons sur la même ligne ont des identifiants distincts",
+    collision.map(r => r.element).sort().join(",") === "static_L7,static_L7_1");
 
   // ── 2. Idempotence : un second passage sans changement ne réécrit rien ──
   const second = await syncBoutonsSansAction();
@@ -130,6 +156,13 @@ async function main() {
   // la ré-ouverture réelle (étape 4) lors d'une prochaine exécution.
   await db.delete(smartAlerts).where(sql`${smartAlerts.metadata}->>'signature' = ${signaturePremier}`);
 
+  // Retrait des fixtures : archive honnête, sans faux statut ok.
+  inventaire.splice(0, inventaire.length);
+  await syncBoutonsSansAction();
+  const archives = await db.select({ status: smartHealthChecks.status }).from(smartHealthChecks)
+    .where(eq(smartHealthChecks.page, fichierFixture));
+  verif("7. retrait des deux boutons du code : deux archives historiques", archives.length === 2 && archives.every(r => r.status === "archived"));
+
   console.log(`\n${ok}/${total} vérifications réussies.`);
   if (ok !== total) process.exitCode = 1;
 }
@@ -137,4 +170,7 @@ async function main() {
 main().catch((e) => {
   console.error("ÉCHEC INATTENDU :", e);
   process.exitCode = 1;
+}).finally(async () => {
+  inventaire.splice(0, inventaire.length, ...original);
+  await pool.end();
 });

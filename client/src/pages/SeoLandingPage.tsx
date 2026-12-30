@@ -3,6 +3,7 @@ import { ChevronRight, ShoppingCart, Car, Wrench, Package, Store } from "lucide-
 import { trpc } from "../lib/trpc";
 import MetaSEO, { generateBreadcrumbSchema } from "../components/MetaSEO";
 import { SmartLink, useReportNavigation } from "../lib/redirect";
+import { seoCountryLocation, seoListingPrice } from "@shared/seo-country";
 
 /** Slug d'une ville pour l'URL /ville/:slug (même règle que le générateur SEO). */
 function villeSlug(nom: string): string {
@@ -25,20 +26,22 @@ export default function SeoLandingPage() {
   const slug = location.pathname.replace(/^\/+/, "").replace(/\/+$/, "");
   const { data, isLoading } = trpc.seo.getPageMeta.useQuery({ slug }, { enabled: !!slug });
 
-  // Page géographique (ville / région) → afficher des véhicules avec repli
-  // automatique (ville → région → national) pour ne jamais montrer une page vide.
-  const isRegion = slug.startsWith("region/") || data?.pageType === "geo_region";
+  // /pays/:slug et /pays/:slug/:ville ont une portée ISO explicite.
+  // Une ville seule et un pays ne sont jamais interchangeables.
+  const countryRoute = seoCountryLocation(slug, data?.city);
+  const country = countryRoute?.valid ? countryRoute : null;
+  const isRegion = !countryRoute && (slug.startsWith("region/") || data?.pageType === "geo_region");
   const regionSlug = isRegion ? slug.split("/").pop() : undefined;
-  // Ville : soit renseignée dans la page, soit dernier segment d'une URL /ville/x ou /pays/x/ville.
-  const cityFromSlug = slug.startsWith("ville/") || slug.startsWith("pays/")
-    ? decodeURIComponent(slug.split("/").pop() || "").replace(/-/g, " ")
-    : undefined;
-  const city = (data?.city || cityFromSlug) ?? undefined;
-  const isGeo = isRegion || !!city;
-  const { data: geo } = trpc.seo.annoncesNearLocation.useQuery(
-    { city: isRegion ? undefined : city, regionSlug, limit: 12 },
+  const cityFromSlug = !countryRoute && slug.startsWith("ville/")
+    ? slug.split("/").pop()?.replace(/-/g, " ") : undefined;
+  const city = countryRoute ? country?.city : (data?.city || cityFromSlug) ?? undefined;
+  const isGeo = countryRoute ? !!country : isRegion || !!city;
+  const { data: geo, isError: geoError, isFetching: geoFetching } = trpc.seo.annoncesNearLocation.useQuery(
+    { city: isRegion ? undefined : city, countryCode: country?.code, regionSlug, limit: 12 },
     { enabled: isGeo },
   );
+  const targetCountry = country?.code;
+  const visibleVehicles = geo?.items.filter(item => !targetCountry || item.pays === targetCountry) ?? [];
 
   if (isLoading) {
     return (
@@ -50,10 +53,17 @@ export default function SeoLandingPage() {
     );
   }
 
-  // Fallback si la page n'existe pas encore : on reste utile (liens vers les univers)
-  const title = data?.h1 || data?.title || "MKA.P-MS — Automobile";
-  const description = data?.metaDescription || "Achat, vente, location et services automobiles sur MKA.P-MS.";
-  const content = data?.content || "";
+  // Le contenu pays provient du filtre exact, même si les anciennes
+  // métadonnées n'existent pas encore ou promettaient des services non prouvés.
+  const title = countryRoute
+    ? country ? (city ? `Automobile à ${city} · ${country.name}` : `Automobile · ${country.name}`) : "Pays non reconnu"
+    : data?.h1 || data?.title || "MKA.P-MS — Automobile";
+  const description = countryRoute
+    ? country ? `Catalogue des annonces publiées dans ${country.name}${city ? " · " + city : ""}.` : "Cette adresse ne correspond pas à un pays reconnu."
+    : data?.metaDescription || "Achat, vente, location et services automobiles sur MKA.P-MS.";
+  const content = countryRoute
+    ? country ? "Les annonces affichées correspondent à cette localisation déclarée. Les offres, les conditions et la livraison restent à vérifier pour chaque annonce." : description
+    : data?.content || "";
 
   const crumbs = [
     { name: "Accueil", url: "/" },
@@ -75,7 +85,7 @@ export default function SeoLandingPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-8">
       <MetaSEO
-        title={data?.title?.replace(/\s*—\s*MKA\.P-MS.*$/, "") || title}
+        title={countryRoute ? title : data?.title?.replace(/\s*—\s*MKA\.P-MS.*$/, "") || title}
         description={description}
         url={typeof window !== "undefined" ? window.location.href : undefined}
         schema={generateBreadcrumbSchema(crumbs.map((c) => ({ name: c.name, url: c.url })))}
@@ -99,7 +109,7 @@ export default function SeoLandingPage() {
         </p>
       )}
 
-      {Array.isArray(data?.keywords) && (data!.keywords as string[]).length > 0 && (
+      {!countryRoute && Array.isArray(data?.keywords) && (data!.keywords as string[]).length > 0 && (
         <div className="flex flex-wrap gap-2 mb-8">
           {(data!.keywords as string[]).slice(0, 8).map((k) => (
             <span key={k} className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-sm">{k}</span>
@@ -108,22 +118,32 @@ export default function SeoLandingPage() {
       )}
 
       {/* Véhicules (page ville / région) — avec repli automatique */}
-      {isGeo && geo && geo.items.length > 0 && (
+      {country && (
+        <p className="mb-6">
+          <Link className="font-semibold text-blue-700 underline" to={`/acheter?pays=${country.code}${city ? "&ville=" + encodeURIComponent(city) + "&villeExacte=1" : ""}`}>Consulter le catalogue de vente pour cette localisation</Link>
+        </p>
+      )}
+      {country && geoError && <p role="status" className="mb-6 text-slate-600">Catalogue temporairement indisponible.</p>}
+      {country && geoFetching && <p role="status" className="mb-6 text-slate-600">Recherche des annonces locales…</p>}
+      {country && geo && !geoFetching && !geoError && visibleVehicles.length === 0 && <p role="status" className="mb-6 text-slate-600">Aucune annonce publiée pour cette localisation. Aucun autre pays ou autre ville ajouté automatiquement.</p>}
+      {isGeo && geo && visibleVehicles.length > 0 && (
+
         <div className="mb-10">
           <h2 className="text-lg font-semibold text-gray-900 mb-1">
             {geo.scope === "ville" && `Véhicules à ${geo.locationLabel}`}
             {geo.scope === "region" && `Véhicules en ${geo.locationLabel}`}
-            {geo.scope === "national" && "Véhicules disponibles"}
+            {geo.scope === "pays" && `Véhicules · ${geo.locationLabel}`}
+            {geo.scope === "national" && "Autres véhicules disponibles"}
           </h2>
-          {geo.scope !== "ville" && (
+          {!countryRoute && geo.scope !== "ville" && (
             <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-4">
               {geo.scope === "region"
                 ? `Aucune annonce exactement à ${city} pour le moment — voici les véhicules ${geo.locationLabel ? `en ${geo.locationLabel}` : "de la région"} et des villes voisines.`
-                : "Élargi à toute la France pour vous proposer des véhicules."}
+                : "Autres annonces disponibles hors de la zone recherchée."}
             </p>
           )}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {geo.items.map((v) => (
+            {visibleVehicles.map((v) => (
               <Link
                 key={v.id}
                 to={`/vehicule/${v.slug || v.id}`}
@@ -141,8 +161,8 @@ export default function SeoLandingPage() {
                 </div>
                 <div className="p-2">
                   <p className="text-sm font-semibold text-gray-900 truncate">{v.marque} {v.modele}</p>
-                  <p className="text-xs text-gray-500 truncate">{[v.annee, v.ville].filter(Boolean).join(" · ")}</p>
-                  {v.prix && <p className="text-sm font-bold text-blue-700 mt-0.5">{Number(v.prix).toLocaleString("fr-FR")} €</p>}
+                  <p className="text-xs text-gray-500 truncate">{[v.annee, v.ville, v.pays].filter(Boolean).join(" · ")}</p>
+                  {seoListingPrice(v.type === "location" ? v.prixJour : v.prix, v.devise) && <p className="text-sm font-bold text-blue-700 mt-0.5">{seoListingPrice(v.type === "location" ? v.prixJour : v.prix, v.devise)}{v.type === "location" ? " / jour" : ""}</p>}
                 </div>
               </Link>
             ))}

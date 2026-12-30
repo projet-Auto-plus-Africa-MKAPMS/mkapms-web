@@ -1180,12 +1180,16 @@ const EVO_TYPE_LABEL: Record<string, string> = {
 function EvolutionTab({ isPdg }: { isPdg: boolean }) {
   const utils = trpc.useUtils();
   const stats = trpc.smartEngine.evolutionStats.useQuery();
-  const list = trpc.smartEngine.evolutionProposals.useQuery({ limit: 100 });
+  const [status, setStatus] = useState<"brouillon" | "en_test" | "a_valider" | "approuve" | "integre" | "rejete" | "tous">("approuve");
+  const [offset, setOffset] = useState(0);
+  const pageSize = 100;
+  const list = trpc.smartEngine.evolutionProposals.useQuery({ limit: pageSize, status: status === "tous" ? undefined : status, offset }, { refetchOnWindowFocus: true });
+  const chooseStatus = (next: typeof status) => { setStatus(next); setOffset(0); };
   const refresh = () => {
     utils.smartEngine.evolutionStats.invalidate();
     utils.smartEngine.evolutionProposals.invalidate();
   };
-  const generate = trpc.smartEngine.generateEvolution.useMutation({ onSuccess: refresh });
+  const generate = trpc.smartEngine.generateEvolution.useMutation({ onSuccess: () => { chooseStatus("brouillon"); refresh(); } });
   const [erreur, setErreur] = useState<{ id: number; message: string } | null>(null);
   const review = trpc.smartEngine.reviewEvolution.useMutation({
     onSuccess: (_data, variables) => {
@@ -1218,10 +1222,10 @@ function EvolutionTab({ isPdg }: { isPdg: boolean }) {
       {s && (
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {(["brouillon", "en_test", "a_valider", "approuve", "integre", "rejete"] as const).map((k) => (
-            <div key={k} className="rounded-xl bg-white p-2 text-center shadow-sm">
+            <button type="button" key={k} onClick={() => chooseStatus(k)} aria-pressed={status === k} className={`rounded-xl bg-white p-2 text-center shadow-sm ${status === k ? "ring-2 ring-[#D4AF37]" : ""}`}>
               <p className="text-lg font-black text-[#111]">{s[k]}</p>
               <p className="text-[9px] text-[#6B7280]">{EVO_STATUS_LABEL[k]}</p>
-            </div>
+            </button>
           ))}
         </div>
       )}
@@ -1243,11 +1247,16 @@ function EvolutionTab({ isPdg }: { isPdg: boolean }) {
         </div>
       )}
 
-      {list.isLoading ? (
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <button type="button" onClick={() => chooseStatus("tous")} aria-pressed={status === "tous"} className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold">Toutes les propositions</button>
+        <span>{status === "tous" ? "Tous les statuts" : EVO_STATUS_LABEL[status]} · {s ? (status === "tous" ? s.total : s[status]) : items.length} proposition(s)</span>
+        <button type="button" onClick={refresh} className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold">Actualiser</button>
+      </div>
+      {list.isError ? <p role="alert" className="rounded-xl bg-white p-4 text-xs text-rose-700">Impossible de charger les propositions. Actualisez pour réessayer.</p> : list.isLoading ? (
         <p className="text-xs text-[#6B7280]">Chargement…</p>
       ) : items.length === 0 ? (
         <p className="rounded-xl bg-white p-4 text-center text-xs text-[#6B7280]">
-          Aucune proposition pour le moment. Le système en déposera automatiquement.
+          Aucune proposition avec ce filtre pour le moment.
         </p>
       ) : (
         <div className="space-y-2">
@@ -1272,18 +1281,15 @@ function EvolutionTab({ isPdg }: { isPdg: boolean }) {
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {it.riskNote}
                 </p>
               )}
-              {(() => {
-                const meta = (it.metadata ?? {}) as Record<string, unknown>;
-                const execStatus = typeof meta.executionStatus === "string" ? meta.executionStatus : null;
-                const execDetail = typeof meta.executionDetail === "string" ? meta.executionDetail : null;
-                if (!execStatus || execStatus === "termine") return null;
-                return (
-                  <p className="mt-1 flex items-start gap-1 rounded-lg bg-amber-50 p-1.5 text-[11px] text-amber-800">
-                    <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                    Non réalisé automatiquement ({execStatus}) : {execDetail ?? "aucun exécuteur pour cette action — une intervention humaine reste nécessaire."}
-                  </p>
-                );
-              })()}
+              {it.execution ? (
+                <div className={`mt-1 rounded-lg p-2 text-[11px] ${it.execution.canIntegrate ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-800"}`}>
+                  <p className="font-bold">{it.execution.verification === "manual" ? "Réalisée et vérifiée selon la déclaration humaine" : it.execution.verification === "automatic" ? "Vérification automatique enregistrée" : `Tâche : ${it.execution.status === "manuel_requis" ? "intervention humaine requise" : it.execution.status}`}</p>
+                  {it.execution.detail && <p className="mt-1">{it.execution.detail}</p>}
+                  <Link to={`/admin/actions?task=${it.execution.taskId}`} className="mt-1 inline-block font-bold underline">Ouvrir la tâche #{it.execution.taskId} et son historique</Link>
+                </div>
+              ) : it.status === "approuve" ? (
+                <p className="mt-1 rounded-lg bg-amber-50 p-2 text-[11px] text-amber-800">Aucune tâche liée : aucune preuve de réalisation disponible.</p>
+              ) : null}
               {erreur?.id === it.id && (
                 <p className="mt-1 flex items-start gap-1 rounded-lg bg-rose-50 p-1.5 text-[11px] text-rose-700">
                   <AlertTriangle size={12} className="mt-0.5 shrink-0" /> {erreur.message}
@@ -1303,7 +1309,8 @@ function EvolutionTab({ isPdg }: { isPdg: boolean }) {
                   {it.status === "approuve" && (
                     <button
                       onClick={() => review.mutate({ id: it.id, status: "integre" })}
-                      disabled={review.isPending}
+                      disabled={review.isPending || !it.execution?.canIntegrate}
+                      title={!it.execution?.canIntegrate ? "Le travail doit être réellement terminé et vérifié dans le Centre d’Actions." : undefined}
                       className="rounded-lg bg-[#D4AF37] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-40"
                     >
                       Marquer intégré
@@ -1322,6 +1329,11 @@ function EvolutionTab({ isPdg }: { isPdg: boolean }) {
           ))}
         </div>
       )}
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <button type="button" disabled={offset === 0 || list.isFetching} onClick={() => setOffset(n => Math.max(0, n-pageSize))} className="rounded-lg border bg-white px-3 py-1 disabled:opacity-40">Précédent</button>
+        <span>Page {Math.floor(offset / pageSize) + 1}</span>
+        <button type="button" disabled={list.isFetching || (s ? (status === "tous" ? s.total : s[status]) <= offset + pageSize : items.length < pageSize)} onClick={() => setOffset(n => n+pageSize)} className="rounded-lg border bg-white px-3 py-1 disabled:opacity-40">Suivant</button>
+      </div>
     </div>
   );
 }

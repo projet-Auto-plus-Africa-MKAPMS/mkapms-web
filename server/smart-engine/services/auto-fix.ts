@@ -21,7 +21,8 @@ import { smartAutoFixes } from "../schema.js";
 import { redirRules, redirLogs } from "../../redirection-engine/schema.js";
 import { createRule } from "../../redirection-engine/service.js";
 import { redirectTargetIssue } from "../../redirection-engine/target-policy.js";
-import { isKnownRoute } from "../../data/client-routes.js";
+import { isKnownRoute, isRoutablePath } from "../../data/client-routes.js";
+import { isUnmatchedTechnicalPath, looksLikeProbePath } from "../../probe-paths-guard.js";
 import { logActivity } from "./activity-log.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -247,7 +248,7 @@ export async function healSinglePath(
   opts?: { userId?: number },
 ): Promise<{ healed: boolean; target: string | null }> {
   if (!from || !from.startsWith("/") || from.startsWith("//") || from.length+5>128) return { healed: false, target: null };
-  if (isKnownRoute(from)) return { healed: false, target: null }; // la page existe déjà — rien à réparer
+  if (isRoutablePath(from) || isUnmatchedTechnicalPath(from) || looksLikeProbePath(from)) return { healed: false, target: null }; // route existante ou chemin technique — aucune devinette
 
   const to = inferPathTarget(from);
   if (!to || to === from) return { healed: false, target: null };
@@ -289,13 +290,13 @@ export async function healSinglePath(
 /** Déduit une page existante pour un chemin 404 (variantes sûres uniquement). */
 export function inferPathTarget(from: string): string | null {
   const p = from.replace(/\/+$/, "");
+  if (!p || isRoutablePath(p) || isUnmatchedTechnicalPath(p) || looksLikeProbePath(p)) return null;
   const variants = new Set<string>();
   // pluriel/singulier du dernier segment
   if (p.endsWith("s")) variants.add(p.slice(0, -1));
   else variants.add(p + "s");
-  // remonter au parent
-  const parent = p.slice(0, p.lastIndexOf("/")) || "/";
-  if (parent !== "/") variants.add(parent);
+  // Une parenté syntaxique n'établit pas l'intention ni l'identité d'une page.
+  // Une vraie fiche absente ou un endpoint inconnu doivent rester introuvables.
   for (const v of variants) {
     if (v !== p && isKnownRoute(v)) return v;
   }

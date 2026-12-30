@@ -14,6 +14,7 @@
  * Passe par server/intelligences/routeur.ts pour parler au fournisseur —
  * jamais provider.ts directement — comme tout le reste du moteur.
  */
+import type { CauseEchecEchange } from "../diagnostic-echange.js";
 import { router } from "../routeur.js";
 import type { MessageConversation, SortieStructuree } from "../provider.js";
 import type { Confidentiality } from "../../ai-fabric/service.js";
@@ -40,6 +41,7 @@ export interface AppelOutilTrace {
 }
 
 export interface ResultatBoucle {
+  causeEchec?: CauseEchecEchange;
   ok: boolean;
   texteFinal: string;
   motif: string;
@@ -168,6 +170,7 @@ export async function executerAvecOutils(
         ok: false,
         texteFinal: "",
         motif: res.motif,
+        causeEchec: res.causeEchec ?? "non_verifie",
         motifPublic: res.motifPublic,
         fournisseur,
         modele,

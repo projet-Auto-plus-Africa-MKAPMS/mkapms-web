@@ -107,10 +107,38 @@ export default function CentreBusEvenements() {
               <Carte titre="Échecs (7 j)" valeur={String(data.totaux.echecs7j)} />
               <Carte
                 titre="En souffrance"
-                valeur={String(data.totaux.enAttente)}
-                detail="publiés, jamais remis"
+                valeur={data.totaux.enAttente === null ? "Non mesuré" : data.totaux.enAttente.toLocaleString("fr-FR")}
+                detail="en attente ou en échec"
               />
             </div>
+
+            <section className="mt-6 rounded-2xl border border-black/5 bg-white p-3">
+              <h2 className="text-sm font-black text-[#111]">Diagnostic de la file</h2>
+              {data.file.available ? (
+                <>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Carte titre="Attente (7 j)" valeur={data.file.totals.recentPending.toLocaleString("fr-FR")} />
+                    <Carte titre="Échec (7 j)" valeur={data.file.totals.recentFailed.toLocaleString("fr-FR")} />
+                    <Carte titre="Attente ancienne" valeur={data.file.totals.historicPending.toLocaleString("fr-FR")} />
+                    <Carte titre="Échec ancien" valeur={data.file.totals.historicFailed.toLocaleString("fr-FR")} />
+                  </div>
+                  <p className="mt-2 text-xs text-black/60">
+                    {data.file.totals.stalePending.toLocaleString("fr-FR")} événements en attente depuis plus de 15 minutes.
+                    Au-delà de 7 jours, le bus ne tente plus de remise automatique ; aucun événement n'est déclaré traité par ce diagnostic.
+                  </p>
+                  {data.file.totals.oldest ? <p className="mt-1 text-xs text-black/60">Plus ancien : {new Date(data.file.totals.oldest).toLocaleString("fr-FR")} — plus récent : {new Date(data.file.totals.newest!).toLocaleString("fr-FR")}</p> : null}
+                  <div className="mt-3 space-y-2">
+                    {data.file.groups.map((g) => (
+                      <div key={`${g.source}:${g.type}:${g.status}`} className="rounded-lg border border-black/5 p-2 text-xs">
+                        <p className="break-words font-bold text-[#111]">{g.type} · {g.source} — {g.status === "pending" ? "attente" : "échec"}</p>
+                        <p className="text-black/60">{g.total.toLocaleString("fr-FR")} événements · {(g.recentPending + g.recentFailed).toLocaleString("fr-FR")} récents · {(g.historicPending + g.historicFailed).toLocaleString("fr-FR")} anciens</p>
+                      </div>
+                    ))}
+                  </div>
+                  {data.file.omittedEvents > 0 ? <p className="mt-2 text-xs text-black/60">{data.file.omittedEvents.toLocaleString("fr-FR")} autres événements compris dans les totaux (groupes non affichés).</p> : null}
+                </>
+              ) : <p className="mt-2 text-xs text-orange-800">Comptage indisponible : la file n'a pas été mesurée. Aucune conclusion de résolution.</p>}
+            </section>
 
             <section className="mt-6">
               <h2 className="mb-2 text-sm font-black text-[#111]">Types d&apos;événements</h2>
@@ -178,7 +206,7 @@ export default function CentreBusEvenements() {
             {data.enSouffrance.length > 0 ? (
               <section className="mt-6">
                 <h2 className="mb-2 text-sm font-black text-[#111]">
-                  Événements publiés mais non remis
+                  Événements en souffrance — échantillon de 30 maximum
                 </h2>
                 <div className="space-y-2">
                   {data.enSouffrance.map((e) => (

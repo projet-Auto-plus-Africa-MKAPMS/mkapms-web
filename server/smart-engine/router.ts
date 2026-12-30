@@ -780,9 +780,9 @@ export const smartEngineRouter = router({
   // ── 16. Évolution autonome (préproduction) ─────────────────────────
   // Visible exclusivement PDG. Le système PROPOSE, l'humain valide.
   evolutionProposals: pdgProcedure
-    .input(z.object({ limit: z.number().min(1).max(200).default(100) }).optional())
+    .input(z.object({ limit: z.number().int().min(1).max(200).default(100), status: z.enum(["brouillon", "en_test", "a_valider", "approuve", "integre", "rejete"]).optional(), offset: z.number().int().min(0).default(0) }).optional())
     .query(async ({ input }) => {
-      return listStaging(input?.limit ?? 100);
+      return listStaging(input?.limit ?? 100, input?.status, input?.offset ?? 0);
     }),
 
   evolutionStats: pdgProcedure.query(async () => {

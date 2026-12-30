@@ -600,15 +600,22 @@ export async function closeActionTask(
   note?: string,
 ) {
   const [task]=await db.select({source:smartActionTasks.source}).from(smartActionTasks).where(eq(smartActionTasks.id,id)).limit(1);
-  if(task?.source==="connaissance"){
+  if(task?.source==="connaissance"||task?.source==="staging"){
     return db.transaction(async tx=>{
       const [row]=await tx.select().from(smartActionTasks).where(eq(smartActionTasks.id,id)).for("update");
       if(!row||row.status==="termine"||row.status==="rejete")throw Error("Cette action est déjà clôturée ou indisponible.");
-      if(decision==="termine"&&(row.status!=="manuel_requis"||!note?.trim()||note.trim().length<15||note==="Réalisée manuellement par la direction."))
+      const detailNote=note?.trim()??"";
+      const generic=/^(?:r[eé]alis[eé]e? manuellement par la direction|termin[eé]e? manuellement|corrig[eé]e?|fait|ok|r[eé]solu[e]?)\s*(?:\([^)]*\))?[.! ]*$/i;
+      if(decision==="termine"&&(row.status!=="manuel_requis"||detailNote.length<15||generic.test(detailNote)))
         throw Error("Indiquez le travail réellement réalisé et sa preuve avant de déclarer cette action terminée.");
+      if(decision==="termine"&&row.source==="staging"){
+        const parts=/^Correctif : ([\s\S]+?)\nVérification : ([\s\S]+)$/.exec(detailNote);
+        if(!parts||parts[1].trim().length<15||parts[2].trim().length<15||generic.test(parts[1].trim())||generic.test(parts[2].trim()))
+          throw Error("Indiquez séparément le correctif réellement effectué et la preuve de vérification (test, résultat, référence).");
+      }
       const at=new Date(),detail=note?.trim()??"Écartée par le PDG.";
       await tx.update(smartActionTasks).set({status:decision,finishedAt:at,updatedAt:at,verifiedAt:null}).where(eq(smartActionTasks.id,id));
-      await tx.insert(smartActionSteps).values({taskId:id,step:decision==="termine"?"termine":"propose",status:"info",detail,actorId});
+      await tx.insert(smartActionSteps).values({taskId:id,step:decision==="termine"?"termine":"propose",status:"info",detail,actorId,evidence:decision==="termine"&&row.source==="staging"?{verification:"human_declaration"}:null});
       await tx.insert(smartActivityLog).values({action:`action_tache_${decision}`,userId:actorId,targetType:"smart_action_task",targetId:id,result:"info",proposedDecision:detail,humanValidation:true,validatedBy:actorId});
       return {ok:true};
     });

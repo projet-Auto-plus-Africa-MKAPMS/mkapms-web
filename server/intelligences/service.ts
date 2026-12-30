@@ -1,3 +1,4 @@
+import type { CauseEchecEchange } from "./diagnostic-echange.js";
 import { accesDeveloppeur } from "./acces-developpeur.js";
 import {assistantLanguageInstruction} from "@shared/interface-language.js";
 /**
@@ -851,6 +852,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   // fuites fournisseurs déjà vérifié.
   let appelsOutilsTrace: { toolId: string; verdictPolitique: string; statutExecution: string | null; motif: string }[] = [];
   let r: {
+    causeEchec?: CauseEchecEchange;
     ok: boolean;
     texte: string;
     fournisseur: string | null;
@@ -920,6 +922,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       fournisseur: boucle.fournisseur,
       modele: boucle.modele,
       motif: boucle.motif,
+      causeEchec: boucle.causeEchec,
       motifPublic: boucle.motifPublic,
       jetonsEntree: boucle.jetonsEntree,
       jetonsSortie: boucle.jetonsSortie,
@@ -965,6 +968,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       fournisseur: boucle.fournisseur,
       modele: boucle.modele,
       motif: boucle.motif,
+      causeEchec: boucle.causeEchec,
       motifPublic: boucle.motifPublic,
       jetonsEntree: boucle.jetonsEntree,
       jetonsSortie: boucle.jetonsSortie,
@@ -1031,7 +1035,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
   await emitSafe({
     source: "intelligences",
     type: "intelligences.echange",
-    payload: { sessionId, cote: input.cote, ok: r.ok, fournisseur: r.fournisseur },
+    payload: { sessionId, cote: input.cote, ok: r.ok, fournisseur: r.fournisseur, ...(!r.ok ? { causeEchec: r.causeEchec ?? "non_verifie" } : {}) },
   });
 
   // LOT IA02F, point 3 — résumé de conversation additif, jamais bloquant :

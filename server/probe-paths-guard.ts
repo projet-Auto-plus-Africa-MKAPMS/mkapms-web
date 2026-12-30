@@ -75,3 +75,16 @@ export function looksLikeProbePath(pathname: string): boolean {
   if (segments.some((s) => KNOWN_ATTACK_PATHS.has(s))) return true;
   return false;
 }
+
+/**
+ * Après les vrais handlers API, fichiers d'association, sitemap et statiques :
+ * un fichier technique absent ne doit pas obtenir une fausse page HTML SPA.
+ * Ne jamais convertir ces chemins en liens d'authentification ou associations.
+ */
+export function isUnmatchedTechnicalPath(pathname: string): boolean {
+  const clean = pathname.toLowerCase().replace(/\/+$/, "");
+  return clean === "/api" || clean.startsWith("/api/") ||
+    clean === "/.well-known" || clean.startsWith("/.well-known/") ||
+    clean === "/apple-app-site-association" ||
+    /^\/sitemap(?:-[a-z0-9-]+)?\.xml$/.test(clean);
+}

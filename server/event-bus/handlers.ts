@@ -6,6 +6,7 @@
  * qui échoue renvoie une erreur — elle est enregistrée sur la remise, pas
  * avalée.
  */
+import { descriptionEchecEchange } from "../intelligences/diagnostic-echange.js";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { smartAlerts } from "../smart-engine/schema.js";
@@ -127,11 +128,10 @@ const handlers: Record<string, Handler> = {
     const cote = texte(payload, "cote") || "inconnu";
     const ok = payload.ok === true;
     if (ok) return `Échange Intelligence (${cote}) abouti : rien à signaler.`;
-    const fournisseur = texte(payload, "fournisseur") || "aucun fournisseur routable";
     const cree = await raiseAlert({
       category: "moteur",
       title: `MKA.P-MS AI sans réponse (${cote})`,
-      description: `Un appel au fournisseur de modèle n'a pas abouti (${fournisseur}). Côté public, l'assistant reste muet ; côté direction, la génération de code est refusée. Vérifier la clé du fournisseur et le plafond journalier.`,
+      description: descriptionEchecEchange(payload.causeEchec),
       level: cote === "public" ? "critical" : "important",
       signature: `bus:intelligences:${cote}`,
     });

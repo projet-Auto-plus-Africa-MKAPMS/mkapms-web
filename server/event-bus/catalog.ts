@@ -132,7 +132,7 @@ export const EVENT_TYPES: EventTypeSpec[] = [
     domaine: "contenu",
     label: "Échange MKA.P-MS AI",
     description:
-      "Une question a été posée à MKA.P-MS AI (côté direction ou côté public) et une réponse a été tentée. L'événement porte le résultat réel : un appel refusé par le fournisseur est un signal, pas un silence.",
+      "Une question a été posée à MKA.P-MS AI (côté direction ou côté public) et une réponse a été tentée. L'événement porte le résultat réel et, en cas d'échec, une cause diagnostique bornée facultative (les anciens événements restent valides).",
     champs: ["sessionId", "cote", "ok"],
     emetteurs: ["intelligences"],
   },

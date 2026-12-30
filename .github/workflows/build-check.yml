@@ -46,6 +46,9 @@ jobs:
       - name: Build complet (identique à railway.json)
         run: npm run build
 
+      - name: Diagnostic file, IA et chemins historiques (sans appels externes)
+        run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts
+
       - name: Transport tRPC du registre (serveur HTTP local fictif)
         run: node scripts/test-registry-read-transport.mjs
 
@@ -69,6 +72,8 @@ jobs:
           node scripts/test-livraison-browser.mjs
           node --import tsx --test client/src/lib/tireDimensions.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-tire-dimension-guide-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-pdg-boutique-link-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-staging-evolution-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-carrosserie-prestations-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-quote-integrity-browser.mjs
@@ -450,6 +455,17 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_development_watch'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch npm run db:migrate
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_development_watch node --import tsx server/smart-engine/__tests__/development-watch.integration.ts
+      - name: Boutons historiques — horodatage et non-réouverture (base isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_static_buttons_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_static_buttons_fixture npm run db:migrate
+          PGOPTIONS='-c timezone=UTC' DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_static_buttons_fixture node --import tsx server/smart-engine/services/__tests__/boutons-sans-action-sync.test.ts
+          PGOPTIONS='-c timezone=Europe/Paris' DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_static_buttons_fixture node --import tsx server/smart-engine/services/__tests__/boutons-sans-action-sync.test.ts
+      - name: Propositions approuvées — preuve manuelle et intégration (base isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_staging_workflow'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_staging_workflow npm run db:migrate
+          TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_staging_workflow DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_staging_workflow node --import tsx server/smart-engine/services/__tests__/staging-integre-guard.test.ts
       - name: Moteurs métiers — preuves d'état et versements multi-devises (base isolée)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_dashboard'

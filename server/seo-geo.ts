@@ -1,3 +1,19 @@
+import { and, eq, sql } from "drizzle-orm";
+import { annonces } from "./schema.js";
+import { NON_PUBLIC_LISTING_REFERENCE_PATTERN } from "./seo-index-policy.js";
+
+/** Sélection réelle du catalogue SEO pays : jamais de repli sur un autre pays,
+ * exclusion des entrées test/démo et ville exacte avant toute limite. */
+export function seoCountryListingFilter(code: string, city?: string) {
+  const normalized = city?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[\s\p{P}]+/gu, " ").trim();
+  return and(
+    eq(annonces.status, "publiee"),
+    eq(annonces.pays, code),
+    sql`coalesce(btrim(${annonces.reference}), '') !~* ${NON_PUBLIC_LISTING_REFERENCE_PATTERN}`,
+    city !== undefined && !normalized ? sql`false` : normalized ? sql`btrim(regexp_replace(translate(lower(${annonces.ville}), 'àâäáãåéèêëíìîïóòôöõúùûüçñÿý', 'aaaaaaeeeeiiiiooooouuuucnyy'), '[[:space:][:punct:]]+', ' ', 'g')) = ${normalized}` : undefined,
+  );
+}
+
 /**
  * Cartographie géographique FR pour le repli des pages ville/région SEO.
  *

@@ -13,7 +13,8 @@
  *    propre code, appelé par le bus.
  */
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
-import { db } from "../db.js";
+import { db, pool } from "../db.js";
+import { DISPATCH_WINDOW_MS, inspectQueue, type QueueDiagnostics } from "./queue-diagnostics.js";
 import { engineEvents } from "../engine-registry/schema.js";
 import { EVENT_TYPES, SUBSCRIPTIONS, type EventTypeSpec } from "./catalog.js";
 import { getHandler } from "./handlers.js";
@@ -219,7 +220,7 @@ export async function dispatchPending(opts?: {
 
   // On ne rejoue que le passé récent : republier indéfiniment des événements
   // anciens ferait tourner le bus sur de l'histoire, pas sur la plateforme.
-  const depuis = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const depuis = new Date(Date.now() - DISPATCH_WINDOW_MS);
   const enAttente = await db
     .select()
     .from(engineEvents)
@@ -314,13 +315,14 @@ export interface BusObservability {
     erreur: string;
     createdAt: string;
   }[];
-  totaux: { publies7j: number; remises7j: number; echecs7j: number; enAttente: number };
+  file: QueueDiagnostics;
+  totaux: { publies7j: number; remises7j: number; echecs7j: number; enAttente: number | null };
 }
 
 /** Point 107 — l'observabilité : ce qui circule, ce qui arrive, ce qui n'arrive pas. */
 export async function observability(): Promise<BusObservability> {
   await ensureSubscriptions();
-  const depuis = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const depuis = new Date(Date.now() - DISPATCH_WINDOW_MS);
 
   const subs = await db.select().from(ebSubscriptions).orderBy(ebSubscriptions.engine);
 
@@ -345,8 +347,9 @@ export async function observability(): Promise<BusObservability> {
     .where(gte(engineEvents.createdAt, depuis))
     .groupBy(engineEvents.type);
 
+  const file = await inspectQueue(pool);
   const souffrance = await db
-    .select()
+    .select({ id: engineEvents.id, type: engineEvents.type, source: engineEvents.source, status: engineEvents.status, error: engineEvents.error, createdAt: engineEvents.createdAt })
     .from(engineEvents)
     .where(inArray(engineEvents.status, ["pending", "failed"]))
     .orderBy(desc(engineEvents.createdAt))
@@ -393,6 +396,7 @@ export async function observability(): Promise<BusObservability> {
 
   return {
     checkedAt: new Date().toISOString(),
+    file,
     abonnements,
     types,
     enSouffrance: souffrance.map((e) => ({
@@ -407,7 +411,7 @@ export async function observability(): Promise<BusObservability> {
       publies7j: parType.reduce((n, p) => n + p.n, 0),
       remises7j,
       echecs7j,
-      enAttente: souffrance.length,
+      enAttente: file.available ? file.totals.total : null,
     },
   };
 }

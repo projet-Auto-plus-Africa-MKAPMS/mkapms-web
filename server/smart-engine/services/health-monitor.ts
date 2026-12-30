@@ -191,6 +191,9 @@ export async function syncBoutonsSansAction(): Promise<{ synced: number; resolve
         element,
         elementType: "button",
         status: "broken",
+        // Same UTC JS-Date convention as the update path. A SQL defaultNow()
+        // on a timestamp without timezone would otherwise depend on the DB session.
+        lastCheckedAt: new Date(),
         errorDetails,
       });
       synced += 1;

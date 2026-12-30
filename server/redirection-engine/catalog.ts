@@ -51,6 +51,15 @@ export const PATH_ALIASES: PathAlias[] = [
   // (SeoLandingPage) — un visiteur tapant "/france" cherchait cette page,
   // pas une destination inexistante.
   { from: "/france", to: "/pays/france", label: "Chemin — France → Page pays" },
+  // Slugs exacts confirmés dans PAYS (SEO), avec portée ISO garantie par le catalogue pays.
+  { from: "/guinee", to: "/pays/guinee", label: "Chemin — Guinée → Page pays" },
+  { from: "/senegal", to: "/pays/senegal", label: "Chemin — Sénégal → Page pays" },
+  { from: "/espagne", to: "/pays/espagne", label: "Chemin — Espagne → Page pays" },
+  { from: "/belgique", to: "/pays/belgique", label: "Chemin — Belgique → Page pays" },
+  // Entrées publiques vérifiées : le portail décide lui-même du rendu site/app.
+  { from: "/investisseurs", to: "/investisseurs/espace-investisseurs", label: "Chemin — Portail investisseurs" },
+  { from: "/mentions-legales", to: "/aide#mentions", label: "Chemin — Mentions légales" },
+  { from: "/cgu", to: "/aide#cgv", label: "Chemin — Conditions générales d'utilisation" },
   { from: "/vente/factures", to: "/utilisateurs/factures-utilisateur", label: "Chemin — Factures vente → Mes factures" },
   { from: "/profil", to: "/compte", label: "Chemin — Profil → Mon compte" },
   { from: "/vente/tableau-de-bord", to: "/vente", label: "Chemin — Tableau de bord vente → Vente" },
