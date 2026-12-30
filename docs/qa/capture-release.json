@@ -1,6 +1,6 @@
 {
   "native_commit": "7c1f97b8b0741b8c6c3cfc6652570d2243f32999",
-  "hosted_commit": "07417007917f7b3cf95afdd7cd88c46af93184ec",
+  "hosted_commit": "d0f1b93e1d3119b93e7a37c57bc180f5c2f2a2c0",
   "version_code": 10713,
   "version_name": "1.7.13",
   "artifact_id": 18274728132,
@@ -9,7 +9,7 @@
     "com.mkapms.intelligence": "a1944b1700bdb26a1a4293acc32f15565cb984829ea611f48954cf463583714f"
   },
   "hosted_assets": {
-    "/assets/index-Ca2OU8CX.js": "bf738f8a88377010fcc8acdfcb26014ff273cd56a25309aac58fba8f8ffeb413",
-    "/assets/index-CyoupmWF.css": "ebc99eacc048514cdc3ffb0ef3853e833c439f8fabc1371d0e1fab2e07b407c3"
+    "/assets/index-Clig5AE6.js": "50ad042ff3178831b6b7d69c69dadb972f83d66b97f72ce2a54f85a01f72efed",
+    "/assets/index-De9e1NgB.css": "5535b3232597e8b98ce86d31601b5ebda8d0472659430d2ced000fca9efcd8ba"
   }
 }

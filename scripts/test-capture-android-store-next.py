@@ -74,6 +74,18 @@ class CaptureTests(unittest.TestCase):
             with self.assertRaises(RuntimeError): cap.rgb_screenshot(b.getvalue(),1440,2560,Path(d)/"wrong.png")
             im.putpixel((2,2),(0,0,0,0));b=io.BytesIO();im.save(b,format="PNG")
             with self.assertRaises(RuntimeError): cap.rgb_screenshot(b.getvalue(),1080,1920,Path(d)/"alpha.png")
+    def test_interactive_target_disambiguation(self):
+        import xml.etree.ElementTree as ET
+        def node(cls,txt,b,c="true"):
+            return ET.Element("node",{"class":cls,"text":txt,"bounds":b,"clickable":c,"enabled":"true"})
+        ns=[node("android.view.View","Votre question","[50,60][51,61]","false"),
+            node("android.view.View","Votre question","[0,0][1080,1800]","true"),
+            node("android.widget.EditText","Poser une question","[120,1500][900,1580]"),
+            node("android.widget.Button","Conversation vocale","[900,1500][990,1580]"),
+            node("android.view.View","Conversation vocale","[0,0][1080,1920]")]
+        self.assertIsNone(cap.match_label(ns,"Votre question",1080,1920,exact=True,editor=True))
+        self.assertEqual(cap.match_label(ns,"Poser une question",1080,1920,exact=True,editor=True),(120,1500,900,1580))
+        self.assertEqual(cap.match_label(ns,"Conversation vocale",1080,1920,exact=True,interactive=True),(900,1500,990,1580))
     def test_plans_only_public_navigation(self):
         self.assertEqual(set(cap.APPS),{"intelligence"})
         class Fake:
@@ -83,11 +95,13 @@ class CaptureTests(unittest.TestCase):
             def tap(self,*labels,**kw):self.actions.append(labels)
             def shell(self,*args):self.actions.append(args)
             def permission_audio_denied(self):return True
+            def restart_guest(self):self.actions.append(("restart_guest",))
+            def require_focused_editor(self):self.actions.append(("focused_editor",))
         for variant in cap.APPS:
             f=Fake();cap.Device.plan(f,variant,Path("/unused"))
             if variant=="intelligence":
-                self.assertEqual(sum(c for _,c,_ in f.shots),2)
-                self.assertEqual(len(f.shots),5)
+                self.assertEqual(sum(c for _,c,_ in f.shots),3)
+                self.assertEqual(len(f.shots),6)
                 for k,c,_ in f.shots:
                     if k in {"voix-hors-ecoute","reglages-voix","clavier-micro-haut"}:self.assertFalse(c)
             else:

@@ -71,16 +71,20 @@ def bounds(node, width, height):
 def labels(node):
     return [norm(node.get(a, "")) for a in ("text", "content-desc") if node.get(a)]
 
-def match_label(nodes, text, width, height, exact=False):
+def match_label(nodes, text, width, height, exact=False, interactive=False, editor=False):
     seek = norm(text)
     found = []
     for node in nodes:
         box = bounds(node, width, height)
         if box:
+            if interactive and (node.get("clickable") != "true" or box[2]-box[0] < 20 or box[3]-box[1] < 20):
+                continue
+            if editor and (not node.get("class", "").endswith("EditText") or box[2]-box[0] < 40 or box[3]-box[1] < 20):
+                continue
             for label in labels(node):
                 if (exact and label == seek) or (not exact and seek in label):
                     # Prefer exact UI names and explicit clickable nodes, not a long parent description.
-                    found.append((label != seek, node.get("clickable") != "true", len(label), box))
+                    found.append((label != seek, node.get("clickable") != "true", len(label), (box[2]-box[0])*(box[3]-box[1]), box))
     if not found:
         return None
     found.sort()
@@ -216,12 +220,12 @@ class Device:
                 last = str(e)
             time.sleep(1)
         raise RuntimeError(f"{last}; expected screen {expected!r}")
-    def tap(self, *texts, scroll=False):
+    def tap(self, *texts, scroll=False, editor=False):
         # These labels are hard-coded navigation-only actions in the plans below.
         for _ in range(4 if scroll else 2):
             nodes = self.tree()
             for text in texts:
-                point = match_label(nodes, text, self.width, self.height, exact=True)
+                point = match_label(nodes, text, self.width, self.height, exact=True, interactive=not editor, editor=editor)
                 if point:
                     x1,y1,x2,y2 = point
                     self.shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
@@ -320,6 +324,21 @@ class Device:
         m=re.findall(r"(?m)^\s*android\.permission\.RECORD_AUDIO:\s*granted=(true|false)(?:,|\s|$)",info)
         return bool(m) and set(m)=={"false"}
 
+    def restart_guest(self):
+        # A new independent screen from the same package and public guest session;
+        # no back key can accidentally return to Android's launcher.
+        self.shell("am", "force-stop", self.pkg)
+        self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
+        deadline=time.monotonic()+35
+        while time.monotonic()<deadline and not self.foreground():
+            time.sleep(1)
+        if not self.foreground() or not self.permission_audio_denied():
+            raise RuntimeError("Unable to re-open verified guest application without microphone permission")
+        self.wait_markers(["Comment puis-je vous aider"])
+    def require_focused_editor(self):
+        nodes=self.tree()
+        if not any(n.get("class","").endswith("EditText") and n.get("focused")=="true" and bounds(n,self.width,self.height) for n in nodes):
+            raise RuntimeError("Actual text editor focus not proven")
     def plan(self, variant, directory):
         def shot(slug, markers, candidate=True):
             self.shot(directory, slug, markers, candidate, False)
@@ -335,37 +354,35 @@ class Device:
                 raise RuntimeError("Initial microphone denial not independently proven")
             self.route="/intelligence"
             self.attempt("chat", lambda: shot("chat", ["Comment puis-je vous aider"]))
+            # Public navigation first. Each view is opened independently.
+            def menu():
+                self.restart_guest()
+                self.tap("Ouvrir le menu")
+                shot("menu-ia", ["Offres et abonnements"])
+            self.attempt("menu-ia", menu)
+            def work():
+                self.restart_guest()
+                self.tap("Travail")
+                shot("travail-visiteur", ["Espace Travail"])
+            self.attempt("travail-visiteur", work)
             def editor():
-                self.tap("Votre question", "Poser une question", "Votre message")
-                # No text is entered. Only native editor-focus QA, not a Play candidate.
-                try:
-                    shot("clavier-micro-haut", ["Conversation vocale"], False)
-                finally:
-                    self.shell("input", "keyevent", "KEYCODE_BACK")
+                self.restart_guest()
+                self.tap("Votre question", "Poser une question", "Votre message", editor=True)
+                self.require_focused_editor()
+                # No text is entered; editor focus must be real. QA only.
+                shot("clavier-micro-haut", ["Conversation vocale"], False)
             self.attempt("clavier-micro-haut", editor)
             def voice():
+                self.restart_guest()
                 self.tap("Conversation vocale")
-                # Visible actual dialog; do not activate audio. If the OS or app
-                # requests permission, we do not interact with its approval control.
-                shot("voix-hors-ecoute", ["Conversation vocale par tours"], False)
+                # Only open idle UI; never activate the microphone, change
+                # consent, or send a request. Match unique dialog controls.
+                shot("voix-hors-ecoute", ["Fermer la conversation vocale", "Réglages de conversation vocale"], False)
                 self.tap("Réglages de conversation vocale")
                 shot("reglages-voix", ["Rechercher une langue de lecture", "Rechercher une langue ou région", "Réglages vocaux"], False)
-            try:
-                self.attempt("voix", voice)
-            finally:
-                # Close via the visible app control, never accept a consent prompt.
-                try:
-                    self.tap("Fermer la conversation vocale")
-                except RuntimeError:
-                    pass
-                if not self.permission_audio_denied():
-                    raise RuntimeError("Microphone denial not maintained; abort IA capture")
-            # An available guest Work screen may be shown, but private/login
-            # gates are QA-only. Menu is a public feature, not a fabricated answer.
-            def menu():
-                self.tap("Ouvrir le menu")
-                shot("menu-ia", ["Offres et abonnements", "Projets et documents", "Menu AL-HUDHUD·M"])
-            self.attempt("menu-ia", menu)
+            self.attempt("voix", voice)
+            if not self.permission_audio_denied():
+                raise RuntimeError("Microphone denial not maintained; abort IA capture")
         else:
             raise RuntimeError("Unknown variant; only AL-HUDHUD M allowed")
 
