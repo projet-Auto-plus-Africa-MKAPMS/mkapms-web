@@ -13,6 +13,7 @@
   position: fixed;
   z-index: 60;
   width: min(620px, calc(100vw - 32px));
+  max-width:none;
   margin: 0;
   top: auto; right: auto;
   left: 50%;
@@ -100,5 +101,5 @@ body:has([data-audience-entry="initial"]) [data-install-prompt] { display:none; 
 @media (max-width:600px) {
   .mka-consent-panel[data-consent-details="false"] .mka-consent-scroll { padding:14px 14px 8px; }
   .mka-consent-panel[data-consent-details="false"] .mka-consent-actions { padding:10px 14px; }
-  .mka-consent-panel[data-consent-details="false"] .mka-consent-action { min-height:44px; }
+  .mka-consent-panel[data-consent-details="false"] .mka-consent-action { min-height:44px; padding:8px 5px; font-size:13px; }
 }

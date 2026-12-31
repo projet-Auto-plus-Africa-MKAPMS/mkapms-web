@@ -74,7 +74,7 @@ export function AudienceConsent({ inline = false, onSaved }: { inline?: boolean;
         </div>
 
       </header>
-      <p className="mka-consent-intro">{en ? "Essential storage keeps our services working. With your permission, we measure visits and improve search. Each optional purpose is independent. Refusing does not limit access." : "Le stockage indispensable permet nos services. Avec votre accord, nous mesurons les visites et améliorons la recherche. Chaque option est indépendante. Refuser ne limite pas votre accès."}{" "}
+      <p className="mka-consent-intro">{expanded ? (en ? "Essential storage keeps our services working. With your permission, we measure visits and improve search. Each optional purpose is independent. Refusing does not limit access." : "Le stockage indispensable permet nos services. Avec votre accord, nous mesurons les visites et améliorons la recherche. Chaque option est indépendante. Refuser ne limite pas votre accès.") : (en ? "Essential cookies keep our services working. Visits and search statistics require your permission. Refusing does not limit access." : "Les cookies indispensables permettent nos services. Mesure des visites et statistiques de recherche avec votre accord. Refuser ne limite pas l’accès.")}{" "}
         <Link to={inline ? "/confidentialite" : "/confidentialite#choix-confidentialite"}>{en ? "Privacy policy" : "Politique de confidentialité"}</Link>.
       </p>
       {expanded && <><fieldset className="mka-consent-categories">
