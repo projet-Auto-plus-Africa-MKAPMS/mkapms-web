@@ -4,12 +4,28 @@ const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright")
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5212";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const manifest=await (await fetch(base+"/manifest.webmanifest")).json();
-assert(manifest.icons.every(i=>i.src.endsWith("-open.png")));
+assert.equal(manifest.start_url,"/");assert.equal(manifest.short_name,"MKA.P-MS");assert.equal(manifest.display,"standalone");
+assert.deepEqual(manifest.icons,[
+ {src:"/icon-grandpublic-vitrine-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+ {src:"/icon-grandpublic-vitrine-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+ {src:"/icon-grandpublic-vitrine-maskable-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"},
+]);
+// Metadata served before hydration must be installable on iOS, Android and desktop.
+const sharp=(await import("sharp")).default;
+for(const [src,size] of [["/icon-grandpublic-vitrine-180.png",180],...manifest.icons.map(i=>[i.src,Number(i.sizes.split("x")[0])])]){
+ const res=await fetch(base+src);assert(res.ok);assert.match(res.headers.get("content-type")||"",/^image\/png/);
+ const meta=await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+ assert.equal(meta.width,size);assert.equal(meta.height,size);assert.equal(meta.hasAlpha,false);
+}
 const ia=await (await fetch(base+"/manifest-intelligence.webmanifest")).json();
 assert.equal(ia.start_url,"/intelligence");assert(ia.icons.every(i=>i.src.includes("intelligence")));
-const initial=await (await fetch(base+"/connexion")).text();
-assert(initial.includes('rel="apple-touch-icon" href="/icon-192-open.png"'));
-assert(!initial.includes('href="/favicon.png"'));
+for(const route of ["/","/connexion"]){
+ const initial=await (await fetch(base+route)).text();
+ assert(initial.includes('rel="apple-touch-icon" href="/icon-grandpublic-vitrine-180.png"'));
+ assert(initial.includes('rel="manifest" href="/manifest.webmanifest"'));
+ assert(initial.includes('rel="icon" type="image/png" sizes="192x192" href="/icon-192-open.png"'));
+ assert(!initial.includes('href="/favicon.png"'));
+}
 const user={id:71,role:"user",accountType:"particulier",name:"Compte fixture",email:"fixture@example.invalid",country:"FR"};
 for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,height:844}],["chromium-small",chromium,{width:320,height:700}],["chromium-desktop",chromium,{width:1440,height:900}],["webkit-mobile",webkit,{width:390,height:844}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
@@ -49,7 +65,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    await p.waitForFunction(state=>document.querySelector('[data-testid="connexion-logo"]')?.getAttribute("src")==="/logo-"+state+".png",state);
    await p.waitForFunction(state=>document.querySelector('link[rel="icon"]')?.getAttribute("href")==="/icon-192-"+state+".png",state);
    assert.equal(await p.getByTestId("header-logo-"+state).getAttribute("src"),"/logo-"+state+".png");
-   assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-192-open.png");
+   assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-grandpublic-vitrine-180.png");
    assert.equal(await p.locator('link[rel="manifest"]').getAttribute("href"),"/manifest.webmanifest");
    assert.equal(await p.locator('link[rel="icon"][sizes="32x32"]').count(),0);
   };

@@ -70,3 +70,9 @@ node scripts/test-android-public-links.mjs  # compilateur Java 17+, pas de SDK r
 ```
 
 Dans un checkout de test, `MOBILE_APP_VARIANT=<variante> npx cap copy android` permet aussi de vérifier la concordance entre `android/app/src/main/assets/capacitor.config.json` et le HTML embarqué, sans générer d'AAB. L'exécution sur véritable WebView Android reste impérative : App Links vérifiés (certificat Play), démarrage à froid/à chaud, OAuth natif et perte/retour réseau. Aucun changement de version, signature, permission, ID ni publication dans ce lot.
+
+## Icône d'installation MAIN (PWA) — vitrine approuvée
+
+Les fichiers `icon-grandpublic-vitrine-{180,192,512}.png` et `icon-grandpublic-vitrine-maskable-512.png` sont générés uniquement depuis `mobile/artwork/grandpublic-launcher.png` par `node scripts/build-main-pwa-icons.mjs`. Le manifeste MAIN conserve son identité et son adresse de lancement `/`. Le lien Apple 180px est présent dès le HTML initial ; la session garde son favicon ouvert ou fermé indépendant et la zone IA garde son propre manifeste et son icône. Les anciennes images de marque, l'interface et les enveloppes Android ne changent pas.
+
+Après publication de cette mise à jour web, sur iPhone/iPad : ouvrir `https://www.mkapms.fr/` dans Safari, Partager → Sur l'écran d'accueil → Ajouter (ouvrir comme app web si cette option est proposée). L'icône d'une installation déjà présente peut rester en cache : pour obtenir le nouveau visuel, supprimer uniquement l'ancien raccourci de l'écran d'accueil si nécessaire puis refaire l'ajout. Sur ordinateur ou autre appareil compatible, utiliser l'option d'installation du navigateur. Cela installe la PWA, pas une application native App Store : le dépôt ne contient toujours pas de projet iOS signé.
