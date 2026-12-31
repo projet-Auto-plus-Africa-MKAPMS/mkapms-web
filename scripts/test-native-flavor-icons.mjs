@@ -64,12 +64,36 @@ try{
   const res=join(temp,"res",key);
   const c=await readFile(join(res,"values/native_brand.xml"),"utf8");assert(c.includes(`<color name="mkapmsNativeLaunchBackground">${variants[key].nativeLaunchBackground}</color>`));
   const artwork=join(root,"mobile/artwork",key+"-launcher.png");
+  let maxMae=0,maxRmse=0;
   const sameCompleteArt=async(path,w,h,width,bg=null)=>{
    const input=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
    const sample=await sharp(path).extract({left:Math.floor((w-width)/2),top:Math.floor((h-width)/2),width,height:width}).ensureAlpha().raw().toBuffer();
-   assert.equal(hash(sample),hash(input),`entire approved artwork is visible and pixel faithful: ${path}`);
+   if(path.endsWith(".webp")){
+    // Compare the entire art, not a few colors: alpha is identical; quality
+    // is bounded independently of compression implementation. 8/255 is
+    // deliberately a conservative per-channel RMS limit for a glossy image.
+    let abs=0,square=0,channels=0;
+    for(let i=0;i<sample.length;i+=4){
+     assert.equal(sample[i+3],input[i+3],`alpha unchanged: ${path}`);
+     for(let c=0;c<3;c++){const e=Math.abs(sample[i+c]-input[i+c]);abs+=e;square+=e*e;channels++;}
+    }
+    const mae=abs/channels,rmse=Math.sqrt(square/channels);
+    assert(mae<=3,`mean art RGB error ${mae}: ${path}`);
+    assert(rmse<=8,`art RGB RMSE ${rmse}: ${path}`);
+    maxMae=Math.max(maxMae,mae);maxRmse=Math.max(maxRmse,rmse);
+    const full=await sharp(path).ensureAlpha().raw().toBuffer();
+    const left=Math.floor((w-width)/2),top=Math.floor((h-width)/2);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+     if(x<left||x>=left+width||y<top||y>=top+width){
+      assert.equal(full[(y*w+x)*4+3],bg?255:0,"surround alpha unchanged");
+     }
+    }
+   }else assert.equal(hash(sample),hash(input),`entire approved artwork is visible and pixel faithful: ${path}`);
    const raw=await sharp(path).extract({left:0,top:0,width:1,height:1}).ensureAlpha().raw().toBuffer();
-   if(bg)assert.deepEqual([...raw.subarray(0,4)],[...bg,255],"launch background matches launcher");
+   if(bg){
+    assert.equal(raw[3],255,"opaque launch background");
+    for(let c=0;c<3;c++)assert(Math.abs(raw[c]-bg[c])<=(path.endsWith(".webp")?3:0),`launch background matches launcher: ${path}`);
+   }
    else assert.equal(raw[3],0,"transparent system splash surround");
   };
   for(const name of ["ic_launcher","ic_launcher_round"]){
@@ -80,15 +104,18 @@ try{
    const mip=join(res,"mipmap-"+d),size=Math.round(108*s),legacy=Math.round(48*s);
    for(const name of ["ic_launcher_foreground","ic_launcher_background","ic_launcher_monochrome"])await dim(join(mip,name+".png"),size,size);
    for(const name of ["ic_launcher","ic_launcher_round"])await dim(join(mip,name+".png"),legacy,legacy);
-   const system=join(res,"drawable-"+d,"mka_native_splash_icon.png"),systemSize=Math.round(288*s),systemArt=Math.round(132*s);
+   const system=join(res,"drawable-"+d,"mka_native_splash_icon.webp"),systemSize=Math.round(288*s),systemArt=Math.round(132*s);
    await dim(system,systemSize,systemSize);
    assert(systemArt*Math.SQRT2 <=192*s+1,"entire system artwork fits safe circle");
    await sameCompleteArt(system,systemSize,systemSize,systemArt);
    const [w,h]=sizes[Object.keys(scales).indexOf(d)];
-   for(const night of ["","-night"]){
-    const port=join(res,`drawable-port${night}-${d}`,"splash.png"),land=join(res,`drawable-land${night}-${d}`,"splash.png"),art=Math.round(Math.min(w,h)*.54);
-    await dim(port,w,h);await sameCompleteArt(port,w,h,art,launcherBackground[key]);
-    await dim(land,h,w);await sameCompleteArt(land,h,w,art,launcherBackground[key]);
+   const port=join(res,`drawable-port-${d}`,"mka_native_legacy_splash.webp"),land=join(res,`drawable-land-${d}`,"mka_native_legacy_splash.webp"),art=Math.round(Math.min(w,h)*.54);
+   await dim(port,w,h);await sameCompleteArt(port,w,h,art,launcherBackground[key]);
+   await dim(land,h,w);await sameCompleteArt(land,h,w,art,launcherBackground[key]);
+   for(const night of ["","-night"])for(const orientation of ["port","land"]){
+    const folder=join(res,`drawable-${orientation}${night}-${d}`);
+    assert.match(await readFile(join(folder,"splash.xml"),"utf8"),/<bitmap[^>]*android:src="@drawable\/mka_native_legacy_splash"[^>]*android:gravity="fill"/);
+    assert(!(await readdir(folder)).some(n=>/^splash\.(png|webp)$/.test(n)),"no legacy duplicate raster");
    }
    const bg=await sharp(join(mip,"ic_launcher_background.png")).ensureAlpha().raw().toBuffer();
    for(let i=3;i<bg.length;i+=4)assert.equal(bg[i],255,"adaptive background opaque");
@@ -116,9 +143,19 @@ try{
     }
    }
   }
-  const fallback=join(res,"drawable/splash.png"),fallbackNight=join(res,"drawable-night/splash.png");
+  // Conservative raw sum (no reliance on compressing the ZIP twice). Prevent
+  // the previous multi-megabyte growth for six densities and both night modes.
+  let splashBytes=0;
+  for(const folder of await readdir(res,{withFileTypes:true}))if(folder.isDirectory()){
+   for(const name of await readdir(join(res,folder.name)))if(name.endsWith(".webp"))splashBytes+=(await readFile(join(res,folder.name,name))).length;
+  }
+  assert(splashBytes<=2_800_000,`splash budget ${key}: ${splashBytes} octets`);
+
+  const fallback=join(res,"drawable/mka_native_legacy_splash.webp"),fallbackNight=join(res,"drawable-night/mka_native_legacy_splash.webp");
+  for(const f of ["drawable","drawable-night"])assert.match(await readFile(join(res,f,"splash.xml"),"utf8"),/@drawable\/mka_native_legacy_splash/);
   await dim(fallback,320,480);await sameCompleteArt(fallback,320,480,Math.round(320*.54),launcherBackground[key]);
   await dim(fallbackNight,320,240);await sameCompleteArt(fallbackNight,320,240,Math.round(240*.54),launcherBackground[key]);
+  console.log(`[native-brand] ${key}: ${splashBytes} octets, MAE max=${maxMae.toFixed(3)}, RMSE max=${maxRmse.toFixed(3)}, alpha intégral inchangé`);
  }
  // Every role is visibly distinct in all normal, round, foreground, monochrome
  // and launch resources, even when color has been removed.
@@ -127,7 +164,7 @@ try{
    const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,"res",k,"mipmap-"+d,name+".png")).then(hash)));
    assert.equal(new Set(values).size,5,d+"/"+name);
   }
-  for(const suffix of [`drawable-${d}/mka_native_splash_icon.png`,`drawable-port-${d}/splash.png`,`drawable-land-${d}/splash.png`]){
+  for(const suffix of [`drawable-${d}/mka_native_splash_icon.webp`,`drawable-port-${d}/mka_native_legacy_splash.webp`,`drawable-land-${d}/mka_native_legacy_splash.webp`]){
    const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,"res",k,suffix)).then(hash)));
    assert.equal(new Set(values).size,5,suffix);
   }
@@ -142,5 +179,5 @@ try{
  assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/inputs.files\(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher,/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);assert.match(grad,/nativeProLauncher/);assert.match(grad,/nativeIaLauncher/);assert.match(grad,/nativeInvestorLauncher/);assert.match(grad,/nativeCommandLauncher/);
  assert.match(styles,/windowSplashScreenAnimatedIcon">@drawable\/mka_native_splash_icon/);
  assert.match(styles,/windowSplashScreenBackground">@color\/mkapmsNativeLaunchBackground/);
- console.log("PASS 5 distinct native flavors, 6 densities, full approved splash pixels, safe adaptive/monochrome, existing IDs/source intact.");
+ console.log("PASS 5 distinct native flavors, 6 densities, approved splash geometry and bounded RGB error, safe adaptive/monochrome, existing IDs/source intact.");
 }finally{await rm(temp,{recursive:true,force:true});}

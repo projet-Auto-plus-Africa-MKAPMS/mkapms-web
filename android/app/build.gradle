@@ -154,10 +154,23 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
+            // Produce a genuine R8 ReTrace mapping automatically embedded by AGP
+            // in the AAB. Start without code optimizations or resource shrinking:
+            // Capacitor discovers native bridges by names/annotations at runtime.
+            minifyEnabled true
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+        // Applies exactly the release minification rules. Debug signing and
+        // debuggable are for an isolated emulator only (run-as captures).
+        qaRelease {
+            initWith release
+            signingConfig signingConfigs.debug
+            debuggable true
+            matchingFallbacks = ['release']
+        }
     }
+    if (project.findProperty('mkapmsMinifiedQa') == 'true') testBuildType 'qaRelease'
 }
 
 repositories {

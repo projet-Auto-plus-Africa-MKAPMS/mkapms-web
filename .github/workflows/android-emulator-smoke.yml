@@ -1,9 +1,15 @@
-name: Android — smoke APK debug sur émulateur
+name: Android — smoke APK minifié sur émulateur
 
 # Manuel, sans signature de publication ni Play Console. Un échec du runner
 # (SDK, accélération KVM, démarrage) est un vrai échec, pas un test simulé.
 on:
   workflow_dispatch:
+    inputs:
+      build_type:
+        description: "APK QA : minifié (mêmes règles de publication), ou debug historique non minifié"
+        type: choice
+        options: [qaRelease, debug]
+        default: qaRelease
 
 permissions:
   contents: read
@@ -21,6 +27,7 @@ jobs:
       MOBILE_APP_VARIANT: ${{ matrix.variant }}
       MOBILE_APP_URL: https://www.mkapms.fr
       ANDROID_SERIAL: emulator-5554
+      QA_BUILD_TYPE: ${{ inputs.build_type }}
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
@@ -56,16 +63,25 @@ jobs:
           # Runner Linux GitHub éphémère, aucun accès aux appareils du client.
           sudo chmod a+rw /dev/kvm
           "$sdk/emulator/emulator" -accel-check
-      - name: Construire APK debug et APK instrumentation, sans secrets de signature
+      - name: Construire APK QA et APK instrumentation, sans secrets de signature
         run: |
           set -euo pipefail
           npx cap sync android
           flavor="${MOBILE_APP_VARIANT^}"
-          (cd android && ./gradlew --no-daemon ":app:assemble${flavor}Debug" ":app:assemble${flavor}DebugAndroidTest")
+          case "$QA_BUILD_TYPE" in qaRelease|debug) ;; *) exit 2;; esac
+          qa="${QA_BUILD_TYPE^}"
+          opts=()
+          if [ "$QA_BUILD_TYPE" = qaRelease ]; then opts+=(-PmkapmsMinifiedQa=true); fi
+          (cd android && ./gradlew --no-daemon "${opts[@]}" ":app:assemble${flavor}${qa}" ":app:assemble${flavor}${qa}AndroidTest")
           mkdir -p "$RUNNER_TEMP/native-smoke"
-          apk="$(find "android/app/build/outputs/apk/$MOBILE_APP_VARIANT/debug" -name '*.apk' -type f)"
+          if [ "$QA_BUILD_TYPE" = qaRelease ]; then
+            mapping="android/app/build/outputs/mapping/${MOBILE_APP_VARIANT}QaRelease/mapping.txt"
+            test -s "$mapping"
+            grep -q '^# compiler: R8' "$mapping"
+          fi
+          apk="$(find "android/app/build/outputs/apk/$MOBILE_APP_VARIANT/$QA_BUILD_TYPE" -name '*.apk' -type f)"
           test -f "$apk"
-          testapk="$(find "android/app/build/outputs/apk/androidTest/$MOBILE_APP_VARIANT/debug" -name '*.apk' -type f)"
+          testapk="$(find "android/app/build/outputs/apk/androidTest/$MOBILE_APP_VARIANT/$QA_BUILD_TYPE" -name '*.apk' -type f)"
           test -f "$testapk"
           expected="$(node -p 'require("./mobile/variants.json")[process.env.MOBILE_APP_VARIANT].appId')"
           start="$(node -p 'process.env.MOBILE_APP_URL + require("./mobile/variants.json")[process.env.MOBILE_APP_VARIANT].startPath')"
@@ -141,7 +157,7 @@ jobs:
           # adb peut sortir 0 même si JUnit échoue.
           grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
           ! grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|shortMsg=' "$RUNNER_TEMP/native-smoke/instrumentation.txt"
-      - name: Vérifier et rendre les ressources du vrai APK debug installé (sans compte)
+      - name: Vérifier et rendre les ressources du vrai APK QA installé (sans compte)
         run: |
           set -euo pipefail
           timeout 90 adb shell am instrument -w -r \
