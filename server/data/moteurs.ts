@@ -15011,8 +15011,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "event_bus": [
         "monitoring-os/advisory.ts importe event-bus/schema.ts",
-        "monitoring-os/domaines.ts importe event-bus/service.ts",
-        "monitoring-os/domaines.ts publie des événements"
+        "monitoring-os/advisory.ts importe event-bus/queue-diagnostics.ts",
+        "monitoring-os/domaines.ts importe event-bus/service.ts"
       ],
       "identity": [
         "monitoring-os/advisory.ts importe identity-os/schema.ts",
