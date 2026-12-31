@@ -17,6 +17,9 @@ const source=join(root,"client/public/brand/logo-open.png");
 const before=hash(await readFile(source));
 const approved=join(root,"mobile/artwork/grandpublic-launcher.png");
 const proApproved=join(root,"mobile/artwork/pro-launcher.png");
+const iaApproved=join(root,"mobile/artwork/intelligence-launcher.png");
+const iaHash="40cc8ae5e16f41e764590e8abb5aa65c46a19085c6126c70e4af420a0cbdce74";
+assert.equal(hash(await readFile(iaApproved)),iaHash,"approved IA source byte-identical");
 const proHash="54b4c113958f8e7655d79efb18d27099e59487de6d8b6d0d9d4b4a1c39e3560c";
 assert.equal(hash(await readFile(proApproved)),proHash,"approved PRO source byte-identical");
 const approvedHash="89dfc012665a932ec0b09b8f1d94f365ff957861a7e3056a71459dd347ea9307";
@@ -27,10 +30,10 @@ const scales={ldpi:.75,mdpi:1,hdpi:1.5,xhdpi:2,xxhdpi:3,xxxhdpi:4};
 const sizes=[[240,320],[320,480],[480,800],[720,1280],[960,1600],[1280,1920]];
 const dim=async(path,w,h)=>{const a=await sharp(path).metadata();assert.deepEqual([a.width,a.height],[w,h],path);};
 try{
- await dim(approved,1254,1254); await dim(proApproved,1254,1254);
+ await dim(approved,1254,1254); await dim(proApproved,1254,1254); await dim(iaApproved,1254,1254);
  const variants=JSON.parse(await readFile(join(root,"mobile/variants.json"),"utf8"));
  assert.deepEqual(Object.fromEntries(Object.entries(variants).map(([k,v])=>[k,v.appId])),expected);
- execFileSync(process.execPath,[join(root,"scripts/build-native-flavor-icons.mjs"),"--out",join(temp,"res"),"--play-icon",join(temp,"play.png"),"--main-preview",join(temp,"preview.png"),"--pro-play-icon",join(temp,"pro-play.png")],{stdio:"inherit"});
+ execFileSync(process.execPath,[join(root,"scripts/build-native-flavor-icons.mjs"),"--out",join(temp,"res"),"--play-icon",join(temp,"play.png"),"--main-preview",join(temp,"preview.png"),"--pro-play-icon",join(temp,"pro-play.png"),"--ia-play-icon",join(temp,"ia-play.png")],{stdio:"inherit"});
  assert.deepEqual((await readdir(join(temp,"res"))).sort(),Object.keys(expected).sort());
  await dim(join(temp,"play.png"),512,512);
  const play=await readFile(join(temp,"play.png"));
@@ -41,6 +44,9 @@ try{
  const proPlay=await readFile(join(temp,"pro-play.png"));assert.ok(proPlay.length<=1024*1024);
  assert.deepEqual(proPlay,await sharp(proApproved).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer());
  assert.notEqual(hash(play),hash(proPlay));
+ await dim(join(temp,"ia-play.png"),512,512);const iaPlay=await readFile(join(temp,"ia-play.png"));assert.ok(iaPlay.length<=1024*1024);
+ assert.deepEqual(iaPlay,await sharp(iaApproved).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer());
+ assert.equal(new Set([hash(play),hash(proPlay),hash(iaPlay)]).size,3);
  for(const key of Object.keys(expected)){
   const res=join(temp,"res",key);
   const c=await readFile(join(res,"values/native_brand.xml"),"utf8");assert.match(c,/<color name="mkapmsNativeLaunchBackground">#[0-9A-F]{6}<\/color>/);
@@ -62,11 +68,11 @@ try{
    for(let i=3;i<bg.length;i+=4)assert.equal(bg[i],255,"adaptive background opaque");
    const round=await sharp(join(mip,"ic_launcher_round.png")).ensureAlpha().raw().toBuffer();
    assert.equal(round[3],0,"round mask transparent at corner");
-   if(key==="grandpublic"||key==="pro"){
+   if(key==="grandpublic"||key==="pro"||key==="intelligence"){
     // The entire central horizontal band (car and golden emblem) is copied
     // directly from the resampled artwork, not regenerated or recolored.
     const artSide=Math.round(64*s),offset=Math.floor((size-artSide)/2);
-    const art=await sharp(key==="pro"?proApproved:approved).resize(artSide,artSide,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
+    const art=await sharp(key==="pro"?proApproved:key==="intelligence"?iaApproved:approved).resize(artSide,artSide,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
     const fg=await sharp(join(mip,"ic_launcher_foreground.png")).ensureAlpha().raw().toBuffer();
     for(let y=0;y<artSide;y++)for(let x=0;x<artSide;x++){
      const radius=Math.hypot(x+offset+.5-size/2,y+offset+.5-size/2);
@@ -95,8 +101,9 @@ try{
  assert.equal(hash(await readFile(source)),before,"authentic open emblem untouched");
  assert.equal(hash(await readFile(approved)),approvedHash,"approved source unchanged");
  assert.equal(hash(await readFile(proApproved)),proHash,"approved PRO source unchanged");
+ assert.equal(hash(await readFile(iaApproved)),iaHash,"approved IA source unchanged");
  const grad=await readFile(join(root,"android/app/build.gradle"),"utf8"),styles=await readFile(join(root,"android/app/src/main/res/values/styles.xml"),"utf8");
- assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/inputs.files\(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher,/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);assert.match(grad,/nativeProLauncher/);
+ assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/inputs.files\(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher,/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);assert.match(grad,/nativeProLauncher/);assert.match(grad,/nativeIaLauncher/);
  assert.match(styles,/windowSplashScreenAnimatedIcon">@drawable\/mka_native_splash_icon/);
  assert.match(styles,/windowSplashScreenBackground">@color\/mkapmsNativeLaunchBackground/);
  console.log("PASS 5 distinct native flavors, 6 densities, safe adaptive/monochrome and splash masks, existing IDs/source intact.");

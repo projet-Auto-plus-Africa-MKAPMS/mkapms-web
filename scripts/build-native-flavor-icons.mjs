@@ -17,7 +17,9 @@ const preview=arg("--preview");
 const mainPreview=arg("--main-preview"),playIcon=arg("--play-icon");
 const mainArtwork=join(root,"mobile/artwork/grandpublic-launcher.png");
 const proArtwork=join(root,"mobile/artwork/pro-launcher.png");
-const launcherArtwork={grandpublic:mainArtwork,pro:proArtwork};
+const iaArtwork=join(root,"mobile/artwork/intelligence-launcher.png");
+const launcherArtwork={grandpublic:mainArtwork,pro:proArtwork,intelligence:iaArtwork};
+const iaPlayIcon=arg("--ia-play-icon");
 const proPlayIcon=arg("--pro-play-icon");
 const variants=JSON.parse(await readFile(join(root,"mobile/variants.json"),"utf8"));
 const roleDesigns={
@@ -65,7 +67,7 @@ async function safeCircle(data,radius){
  if(max>radius+.8)throw Error(`La zone utile dépasse le cercle de sécurité (${max.toFixed(2)} > ${radius})`);
  return max;
 }
-// MAIN and PRO use their distinct approved full-color showroom artwork only for launcher layers.
+// MAIN, PRO and IA use their distinct approved full-color showroom artwork only for launcher layers.
  // Its outer glass frame may be cropped by the Android mask; the car and golden emblem
  // remain inside the central safe zone. Splash and monochrome keep the emblem.
 async function showroomAdaptive(artwork,side,scale){
@@ -165,6 +167,11 @@ if(preview){
  const bg=svg(W,H,`<rect width="${W}" height="${H}" rx="16" fill="#121A27"/><rect x="0" y="211" width="${W}" height="1" fill="#28364B"/><rect x="0" y="333" width="${W}" height="1" fill="#28364B"/><rect x="0" y="475" width="${W}" height="1" fill="#28364B"/>${text}`);
  const sheet=await sharp(bg).composite(layers).png().toBuffer();
  await put(resolve(preview),sheet);
+}
+if(iaPlayIcon){
+ const png=await sharp(iaArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
+ if(png.length>1024*1024)throw Error("Icône Play IA supérieure à 1 Mio.");
+ await put(resolve(iaPlayIcon),png);
 }
 if(proPlayIcon){
  const png=await sharp(proArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
