@@ -145,3 +145,17 @@ export const LOGISTICS_ENGINE_META = {
   label: "Logistics Engine" as const,
   contract: "server/logistics-engine/index.ts",
 };
+
+
+// Le secret d'une connexion ne peut jamais autoriser le leg d'une autre.
+// Les anciens legs sans identifiant de connexion restent rattachés au code exact.
+export function webhookLegBelongsToCarrier(
+  leg: { carrierCode: string; carrierConnectionId: number | null },
+  connection: { carrierCode: string; id: number },
+): boolean {
+  return leg.carrierCode === connection.carrierCode &&
+    (leg.carrierConnectionId === null || leg.carrierConnectionId === connection.id);
+}
+export function carrierOwnsAllLegs(legs: readonly { carrierCode: string }[], carrierCode: string): boolean {
+  return legs.length > 0 && legs.every((leg) => leg.carrierCode === carrierCode);
+}

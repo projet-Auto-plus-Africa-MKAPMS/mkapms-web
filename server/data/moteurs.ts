@@ -104,11 +104,11 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 504;
+export const MANQUES_TOTAL = 506;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 6,
-  "dependance_non_declaree": 109,
-  "dependance_sans_preuve": 52,
+  "dependance_non_declaree": 110,
+  "dependance_sans_preuve": 53,
   "sans_logique_serveur": 9,
   "sans_ecran": 8,
   "ecran_sans_contenu": 307,
@@ -6186,7 +6186,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     },
     "dependants": [
       "investment",
-      "notification"
+      "notification",
+      "supplier_engine"
     ],
     "evenementsPublies": [],
     "evenementsConsommes": [],
@@ -6494,7 +6495,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "meta"
     ],
-    "fichiersServeur": 42,
+    "fichiersServeur": 43,
     "dependancesDeclarees": [
       "ai_learning",
       "audit",
@@ -10844,7 +10845,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 1359
+        "mots": 1419
       },
       {
         "fichier": "client/src/pages/Connexion.tsx",
@@ -11327,7 +11328,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 590,
-    "mots": 3726,
+    "mots": 3786,
     "battement": "pont_os",
     "manques": [
       {
@@ -12167,7 +12168,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     ],
     "dependancesDetectees": [
       "audit",
-      "contract",
       "core",
       "country",
       "identity",
@@ -12191,13 +12191,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "audit": [
         "investment/router.ts importe audit.ts"
       ],
-      "contract": [
-        "investment/contrat.ts importe modules/contracts.ts"
-      ],
       "core": [
         "investment/assistant.ts importe db.ts",
         "investment/contrat.ts importe db.ts",
-        "investment/contrat.ts importe schema.ts"
+        "investment/health.ts importe db.ts"
       ],
       "country": [
         "investment/router.ts importe country-os/index.ts",
@@ -12331,6 +12328,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "mots": 1332,
     "battement": "pont_os",
     "manques": [
+      {
+        "genre": "dependance_sans_preuve",
+        "detail": "contract"
+      },
       {
         "genre": "dependance_sans_preuve",
         "detail": "pro_portal"
@@ -15729,8 +15730,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 30,
-        "mots": 209
+        "textes": 32,
+        "mots": 234
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/MesCommandes.tsx",
@@ -15838,8 +15839,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "role:annulee",
       "role:prix_marge_valides"
     ],
-    "textes": 210,
-    "mots": 942,
+    "textes": 212,
+    "mots": 967,
     "battement": "sonde",
     "manques": [
       {
@@ -16460,7 +16461,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "supplier_engine": [
         "parts-engine/contract.ts importe supplier-engine/contract.ts",
-        "parts-engine/service.ts importe supplier-engine/service.ts"
+        "parts-engine/service.ts importe supplier-engine/service.ts",
+        "parts-engine/service.ts importe supplier-engine/schema.ts"
       ]
     },
     "dependants": [
@@ -23493,6 +23495,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "partner_engine"
     ],
     "dependancesDetectees": [
+      "contract",
       "core",
       "country",
       "identity",
@@ -23500,6 +23503,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "workflow"
     ],
     "dependances": [
+      "contract",
       "core",
       "country",
       "identity",
@@ -23510,6 +23514,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "identity"
     ],
     "preuvesDependances": {
+      "contract": [
+        "supplier-engine/service.ts importe contract-os/index.ts",
+        "supplier-engine/service.ts importe modules/contracts.ts"
+      ],
       "core": [
         "routers/supplier-portal.ts importe trpc.ts",
         "routers/supplier-portal.ts importe db.ts",
@@ -23585,8 +23593,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 39,
-        "mots": 148
+        "textes": 40,
+        "mots": 155
       }
     ],
     "ecransHotes": [
@@ -23642,10 +23650,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 58,
-    "mots": 234,
+    "textes": 59,
+    "mots": 241,
     "battement": "sonde",
     "manques": [
+      {
+        "genre": "dependance_non_declaree",
+        "detail": "contract — supplier-engine/service.ts importe contract-os/index.ts"
+      },
       {
         "genre": "dependance_non_declaree",
         "detail": "workflow — routers/supplier-portal.ts importe modules/operations.ts"
@@ -24172,7 +24184,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "supplier_engine": [
         "vehicle-engine/contract.ts importe supplier-engine/contract.ts",
-        "vehicle-engine/service.ts importe supplier-engine/service.ts"
+        "vehicle-engine/service.ts importe supplier-engine/service.ts",
+        "vehicle-engine/service.ts importe supplier-engine/schema.ts"
       ]
     },
     "dependants": [

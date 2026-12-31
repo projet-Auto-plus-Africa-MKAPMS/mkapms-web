@@ -98,6 +98,7 @@ export const orderEngineRouter = router({
         commissionRatePct: z.number().min(0).max(100),
         pickupCity: z.string().max(120).optional(),
         pickupCountryCode: z.string().min(2).max(4).optional(),
+        availabilitySourceReference: z.string().trim().min(5).max(200).optional(),
       }),
     )
     .mutation(({ input, ctx }) => preparerPublicationAssistee({ ...input, actorId: ctx.user.uid })),

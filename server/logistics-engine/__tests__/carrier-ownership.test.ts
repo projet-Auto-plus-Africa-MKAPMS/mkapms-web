@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { carrierOwnsAllLegs, webhookLegBelongsToCarrier } from "../contract.js";
+const c = { carrierCode: "dpd", id: 12 };
+const leg = { carrierCode: "dpd", carrierConnectionId: 12 };
+assert.ok(webhookLegBelongsToCarrier(leg, c));
+assert.ok(webhookLegBelongsToCarrier({ ...leg, carrierConnectionId: null }, c));
+assert.equal(webhookLegBelongsToCarrier({ ...leg, carrierCode: "chronopost" }, c), false);
+assert.equal(webhookLegBelongsToCarrier({ ...leg, carrierConnectionId: 15 }, c), false);
+assert.ok(carrierOwnsAllLegs([leg, leg], "dpd"));
+assert.equal(carrierOwnsAllLegs([{ carrierCode: "chronopost" }], "dpd"), false);
+assert.equal(carrierOwnsAllLegs([leg, { carrierCode: "chronopost" }], "dpd"), false);
+assert.equal(carrierOwnsAllLegs([], "dpd"), false);
+console.log("Carrier ownership: 8 assertions passed.");

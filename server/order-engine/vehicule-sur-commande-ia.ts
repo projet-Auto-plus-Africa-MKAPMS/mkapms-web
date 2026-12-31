@@ -60,6 +60,7 @@ export async function preparerPublicationAssistee(input: {
   commissionRatePct: number;
   pickupCity?: string;
   pickupCountryCode?: string;
+  availabilitySourceReference?: string;
   actorId: number;
 }) {
   // Le Vehicle Pricing Engine calcule déjà prix d'achat, commission et prix
@@ -80,7 +81,7 @@ export async function preparerPublicationAssistee(input: {
     pickupCountryCode: input.pickupCountryCode,
     actorId: input.actorId,
   });
-  await vehicleEngine.assurerDisponibilite(input.vehicleItemId);
+  if (input.availabilitySourceReference) await vehicleEngine.assurerDisponibilite(input.vehicleItemId,{actorId:input.actorId,sourceReference:input.availabilitySourceReference});
   const preparation = await vehicleEngine.preparerPourPublication(input.vehicleItemId, input.actorId);
   return { ...preparation, prix };
 }

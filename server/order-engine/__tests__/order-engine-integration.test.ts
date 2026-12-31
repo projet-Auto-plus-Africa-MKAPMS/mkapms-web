@@ -25,6 +25,7 @@
  * Lancement : `npx tsx server/order-engine/__tests__/order-engine-integration.test.ts`
  */
 import assert from "node:assert/strict";
+import { signedContractFixture, cleanupSignedContractFixture } from "../../supplier-engine/__tests__/signed-contract-fixture.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../../db.js";
@@ -138,6 +139,7 @@ async function nettoyer() {
       await db.delete(supplierOnboardingSteps).where(eq(supplierOnboardingSteps.supplierProfileId, p.id));
       await db.delete(supplierConnections).where(eq(supplierConnections.supplierProfileId, p.id));
       await db.delete(supplierMappings).where(eq(supplierMappings.supplierProfileId, p.id));
+      await cleanupSignedContractFixture(p.id);
       await db.delete(supplierProfiles).where(eq(supplierProfiles.id, p.id));
     }
     await db.delete(partners).where(eq(partners.id, partenaire.id));
@@ -159,8 +161,9 @@ async function onboarderFournisseur(): Promise<number> {
   const profil = await supplier.creerFournisseur({ partnerId: partenaire.id, supplierType: "vehicules", companyLegalName: NOM_PARTENAIRE, countryCode: "FR", createdBy: ACTOR_ID });
   await supplier.verifierEntreprise({ supplierProfileId: profil.id, decision: "verifie", actorId: ACTOR_ID });
   await supplier.validerParDirection({ supplierProfileId: profil.id, actorId: ACTOR_ID });
-  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID });
-  await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", actorId: ACTOR_ID });
+  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: await signedContractFixture(profil, ACTOR_ID), actorId: ACTOR_ID });
+  const connexion = await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", environment: "production", actorId: ACTOR_ID });
+  await supplier.testerConnexion(connexion.id, ACTOR_ID);
   await supplier.activerFournisseur({ supplierProfileId: profil.id, actorId: ACTOR_ID });
   await supplier.definirMapping({
     supplierProfileId: profil.id,
@@ -204,7 +207,7 @@ async function main() {
   verif("A1. véhicule réellement ingéré via le Vehicle Engine existant", depot.vehicleItemId > 0);
   verif("A2. l'IA est honnêtement NOT_CONNECTED aujourd'hui — jamais simulée", depot.ia.status === "NOT_CONNECTED");
 
-  const prep = await ia.preparerPublicationAssistee({ vehicleItemId: depot.vehicleItemId, supplierPrice: 15000, supplierCurrency: "EUR", commissionRatePct: 10, pickupCity: "Lyon", pickupCountryCode: "FR", actorId: EMPLOYEE_ID });
+  const prep = await ia.preparerPublicationAssistee({ vehicleItemId: depot.vehicleItemId, supplierPrice: 15000, supplierCurrency: "EUR", commissionRatePct: 10, pickupCity: "Lyon", pickupCountryCode: "FR", availabilitySourceReference:"TEST SUPPLIER FIXTURE CONFIRMATION", actorId: EMPLOYEE_ID });
   verif("A3. préparation réussie MALGRÉ l'absence d'IA — l'IA ne bloque jamais la suite (règle PDG absolue)", prep.pret === true);
 
   const publication = await ia.publierEtLierVehiculeSurCommande({ vehicleItemId: depot.vehicleItemId, actorId: ACTOR_ID });
@@ -331,7 +334,7 @@ async function main() {
   const rawDataC = { marque_src: "Citroën", modele_src: "C3", carburant_src: "essence", etat_src: "occasion", annee_src: "2023", prix_src: "11000" };
   const depotC = await ia.lancerAssistantDepot({ supplierProfileId, supplierVehicleId: "SUP-OE-002", ingestMethod: "manuel", rawData: rawDataC, actorId: EMPLOYEE_ID });
   idsVehicleItems.push(depotC.vehicleItemId);
-  await ia.preparerPublicationAssistee({ vehicleItemId: depotC.vehicleItemId, supplierPrice: 9500, supplierCurrency: "EUR", commissionRatePct: 8, pickupCity: "Lyon", pickupCountryCode: "FR", actorId: EMPLOYEE_ID });
+  await ia.preparerPublicationAssistee({ vehicleItemId: depotC.vehicleItemId, supplierPrice: 9500, supplierCurrency: "EUR", commissionRatePct: 8, pickupCity: "Lyon", pickupCountryCode: "FR", availabilitySourceReference:"TEST SUPPLIER FIXTURE CONFIRMATION", actorId: EMPLOYEE_ID });
   const publicationC = await ia.publierEtLierVehiculeSurCommande({ vehicleItemId: depotC.vehicleItemId, actorId: ACTOR_ID });
   idsAnnonces.push(publicationC.annonceId);
 

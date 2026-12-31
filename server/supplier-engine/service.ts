@@ -14,10 +14,13 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { partners } from "../modules/operations.js";
+import { contractTerms } from "../contract-os/index.js";
+import { documentSignatures, generatedDocuments } from "../modules/contracts.js";
 import { getCountry } from "../country-os/index.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import {
   supplierAuditLog,
+  supplierCarrierAccounts,
   supplierConnections,
   supplierContacts,
   supplierHealthLog,
@@ -31,6 +34,9 @@ import {
   CONNECTION_METHODS,
   SUPPLIER_ENGINE_META,
   findConnectionMethod,
+  supplierContractIsBound,
+  supplierConnectionReady,
+  supplierSignerAccountMatches,
   type ConnectionAuthType,
   type ConnectionEnvironment,
   type KybStatus,
@@ -289,14 +295,42 @@ export async function validerParDirection(input: { supplierProfileId: number; ac
  * "fournisseur"/"transporteur"). Ne crée aucun document : Document OS et
  * Contract OS restent les seules sources de vérité pour le contrat lui-même.
  */
+async function verifierContratFournisseur(profil: typeof supplierProfiles.$inferSelect, contractTermsId: number) {
+  const [terms] = await db.select().from(contractTerms).where(eq(contractTerms.id, contractTermsId)).limit(1);
+  if (!terms) throw new Error("Contrat fournisseur introuvable.");
+  const [document] = await db.select().from(generatedDocuments).where(eq(generatedDocuments.id, terms.documentId)).limit(1);
+  if (!document || !supplierContractIsBound(profil, terms, document)) {
+    throw new Error("Contrat actif/signé non rattaché à ce fournisseur : contrat refusé.");
+  }
+  const [signature] = await db.select({ signedAt: documentSignatures.signedAt, account: supplierCarrierAccounts }).from(documentSignatures)
+    .innerJoin(supplierCarrierAccounts, eq(supplierCarrierAccounts.userId, documentSignatures.signerId))
+    .where(and(eq(documentSignatures.documentId, document.id), eq(documentSignatures.signed, true),
+      eq(documentSignatures.signerId, document.userId!))).limit(1);
+  if (!signature?.signedAt || !supplierSignerAccountMatches(profil, signature.account)) {
+    throw new Error("Signature datée ou compte fournisseur autorisé absent : contrat refusé.");
+  }
+}
+
+async function verifierDisponibiliteFournisseur(profil: typeof supplierProfiles.$inferSelect) {
+  if (profil.kybStatus !== "verifie" || !profil.kybVerifiedAt || !profil.kybVerifiedBy) throw new Error("KYB non vérifié : activation refusée.");
+  if (!profil.contractTermsId) throw new Error("Contrat signé non rattaché : activation refusée.");
+  await verifierContratFournisseur(profil, profil.contractTermsId);
+  const connexions = await db.select().from(supplierConnections).where(eq(supplierConnections.supplierProfileId, profil.id));
+  if (!connexions.some(supplierConnectionReady)) {
+    throw new Error("Aucune connexion de production opérationnelle testée : activation refusée.");
+  }
+}
+
 export async function enregistrerContratSigne(input: { supplierProfileId: number; contractTermsId: number; actorId: number }) {
   const profil = await obtenirProfil(input.supplierProfileId);
-  if (profil.status !== "valide_direction") {
-    throw new Error(`Statut actuel "${profil.status}" : le contrat ne peut être enregistré qu'après validation Direction.`);
+  if (!["valide_direction", "contrat_signe", "test_connexion", "suspendu"].includes(profil.status)) {
+    throw new Error(`Statut actuel "${profil.status}" : le contrat ne peut être enregistré qu'après validation Direction, hors fournisseur actif ou désactivé.`);
   }
+  const nextStatus = profil.status === "suspendu" ? "suspendu" : "contrat_signe";
+  await verifierContratFournisseur(profil, input.contractTermsId);
   const [row] = await db
     .update(supplierProfiles)
-    .set({ status: "contrat_signe", contractTermsId: input.contractTermsId, updatedAt: new Date() })
+    .set({ status: nextStatus, contractTermsId: input.contractTermsId, updatedAt: new Date() })
     .where(eq(supplierProfiles.id, input.supplierProfileId))
     .returning();
   await enregistrerEtape({ supplierProfileId: input.supplierProfileId, step: "signature_contrat", status: "valide", completedBy: input.actorId });
@@ -304,9 +338,9 @@ export async function enregistrerContratSigne(input: { supplierProfileId: number
     supplierProfileId: input.supplierProfileId,
     action: "supplier.contract_signed",
     actorId: input.actorId,
-    fromStatus: "valide_direction",
-    toStatus: "contrat_signe",
-    detail: { contractTermsId: input.contractTermsId },
+    fromStatus: profil.status,
+    toStatus: nextStatus,
+    detail: { contractTermsId: input.contractTermsId, previousContractTermsId: profil.contractTermsId },
   });
   return row;
 }
@@ -471,7 +505,9 @@ export async function testerConnexion(connectionId: number, actorId: number): Pr
   if (!methode) throw new Error(`Méthode de connexion inconnue : "${connexion.method}".`);
 
   let result: TestConnexionResult;
-  if (methode.requiresSecret && connexion.status === "not_connected") {
+  if (!connexion.active || ["suspended", "disabled"].includes(connexion.status)) {
+    result = { ok: false, motif: "Connexion suspendue ou désactivée." };
+  } else if (methode.requiresSecret && connexion.status === "not_connected") {
     result = { ok: false, motif: `NOT_CONNECTED : aucun secret réel configuré pour "${methode.label}".` };
   } else if (methode.code === "url_catalogue") {
     if (!connexion.endpointUrl) {
@@ -489,7 +525,7 @@ export async function testerConnexion(connectionId: number, actorId: number): Pr
   } else if (["manuel", "formulaire_pro", "import_manuel_secours"].includes(methode.code)) {
     result = { ok: true, motif: "Saisie manuelle : toujours disponible, sans dépendance externe." };
   } else if (["csv", "xlsx", "xml", "json", "jsonl", "import_programme"].includes(methode.code)) {
-    result = { ok: true, motif: "Connecteur fichier prêt à recevoir un import — aucun fichier réel testé pour l'instant." };
+    result = { ok: false, motif: "Connecteur fichier prêt à recevoir un import — aucun fichier réel testé pour l'instant." };
   } else {
     result = { ok: false, motif: `NOT_CONNECTED : "${methode.label}" nécessite une configuration réelle non encore fournie.` };
   }
@@ -607,12 +643,7 @@ export async function activerFournisseur(input: { supplierProfileId: number; act
   if (profil.status !== "contrat_signe" && profil.status !== "test_connexion") {
     throw new Error(`Statut actuel "${profil.status}" : l'activation exige un contrat signé.`);
   }
-  if (profil.kybStatus !== "verifie") throw new Error("KYB non vérifié : activation refusée.");
-  const [{ n: nbConnexions }] = await db
-    .select({ n: sql<number>`count(*)::int` })
-    .from(supplierConnections)
-    .where(eq(supplierConnections.supplierProfileId, input.supplierProfileId));
-  if (Number(nbConnexions) === 0) throw new Error("Aucune méthode de connexion enregistrée : activation refusée.");
+  await verifierDisponibiliteFournisseur(profil);
 
   const [row] = await db
     .update(supplierProfiles)
@@ -654,6 +685,7 @@ export async function suspendreFournisseur(input: { supplierProfileId: number; a
 export async function reactiverFournisseur(input: { supplierProfileId: number; actorId: number }) {
   const profil = await obtenirProfil(input.supplierProfileId);
   if (profil.status !== "suspendu") throw new Error(`Statut actuel "${profil.status}" : seul un fournisseur suspendu peut être réactivé.`);
+  await verifierDisponibiliteFournisseur(profil);
   const [row] = await db
     .update(supplierProfiles)
     .set({ status: "actif", suspendedAt: null, suspendedReason: null, updatedAt: new Date() })

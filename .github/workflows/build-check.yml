@@ -105,6 +105,7 @@ jobs:
           node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-guest-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-favorites-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-event-bus-session-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WIDTHS=390 QA_VARIANTS=grandpublic,pro,intelligence,investor,command node scripts/test-parts-guest-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-regional-preferences-browser.mjs
           node scripts/test-assistant-public-browser.mjs
@@ -524,6 +525,41 @@ jobs:
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/discovery-decision.integration.ts
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/graph-source-owner.integration.ts
           TEST_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_knowledge_discovery node --import tsx server/knowledge-engine/__tests__/manual-mobility.integration.ts
+      - name: Huit moteurs métier — sécurité et concurrence sur bases jetables
+        run: |
+          node --import tsx --test server/supplier-engine/__tests__/activation-readiness.test.ts server/logistics-engine/__tests__/carrier-ownership.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_supplier'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_supplier npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_supplier node --import tsx server/supplier-engine/__tests__/supplier-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_vehicle'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_vehicle npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_vehicle node --import tsx server/vehicle-engine/__tests__/vehicle-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_parts'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_parts npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_parts node --import tsx server/parts-engine/__tests__/parts-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_logistics'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_logistics npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_logistics node --import tsx server/logistics-engine/__tests__/logistics-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_document'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_document npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_document node --import tsx server/document-engine/__tests__/document-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_payout'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_payout npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_payout node --import tsx server/payout-engine/__tests__/payout-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_activation_guard'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_activation_guard npm run db:migrate
+          ENGINE_REGISTRY_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_activation_guard node --import tsx --test server/engine-registry/__tests__/business-activation-guard.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_payout_atomic'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_payout_atomic npm run db:migrate
+          PAYOUT_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_payout_atomic node --import tsx --test server/payout-engine/__tests__/payout-atomic.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_supplier_publication_atomic'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_publication_atomic npm run db:migrate
+          PUBLICATION_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_publication_atomic node --import tsx --test server/vehicle-engine/__tests__/publication-atomic.integration.test.ts
+      - name: Bus inter-moteurs — projection PostgreSQL et diagnostic indépendant en lecture
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_bus_observability'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_bus_observability npm run db:migrate
+          BUS_OBSERVABILITY_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_bus_observability node --import tsx --test server/event-bus/__tests__/observability-native.integration.test.ts
       - name: Comparables automobiles — accents normalisés avant limite SQL
         run: MARKET_COMPARABLE_SQL_TEST=1 node --import tsx --test server/routers/__tests__/market-comparables.test.ts
       - name: Vérifier les demandes de location et l’isolation des loueurs sur base jetable
