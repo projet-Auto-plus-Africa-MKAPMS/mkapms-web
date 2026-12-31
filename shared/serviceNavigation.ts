@@ -79,7 +79,7 @@ export const serviceNavigation = [
   ["recherche_depannage","/recherche-universelle","/depannage","Dépannage"],
   ["recherche_garage_centre_lavage","/recherche-universelle","/garage/centre-lavage","Lavage"],
   ["recherche_garage_demande_devis","/recherche-universelle","/garage/demande-devis","Devis"],
-  ["recherche_garage_demande_devis_service_mecanicien_domicile","/recherche-universelle","/garage/demande-devis?service=mecanicien-domicile","Mécanicien à domicile"],
+  ["recherche_garage_demande_devis_service_mecanicien_domicile","/recherche-universelle","/mecanicien-domicile","Mécanicien à domicile"],
   ["recherche_garage_prise_rendez_vous","/recherche-universelle","/garage/prise-rendez-vous","Rendez-vous"],
   ["recherche_labs_energy_recharge","/recherche-universelle","/labs/energy-recharge","Recharge"],
   ["recherche_garage_assistance_routiere","/recherche-universelle","/garage/assistance-routiere","Assistance"],
@@ -179,6 +179,8 @@ export const serviceNavigation = [
   ["b2b_atelier_pro_33","/b2b","/atelier-pro","atelier-pro"],
   ["b2b_vente_resume_vendeur_34","/b2b","/vente/resume-vendeur","vente/resume-vendeur"],
   ["b2b_pro_demarrer_35","/b2b","/pro/demarrer","pro/demarrer"],
+  ["b2b_prestations_pro","/b2b","/missions-professionnelles","Prestations Pro"],
+  ["b2b_prestations_entreprise","/b2b","/missions-professionnelles?vue=company","Prestations entreprises"],
 ] as const;
 
 export const pendingServices = new Set<string>([
@@ -198,6 +200,9 @@ export const pendingServices = new Set<string>([
 ]);
 
 const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+resume.add("/missions-professionnelles");
+resume.add("/missions-professionnelles?vue=professional");
+resume.add("/missions-professionnelles?vue=company");
 resume.add("/abonnements");
 resume.add("/acheter/reprise");
 resume.add("/wallet");
@@ -217,6 +222,7 @@ for (const path of ["/louer/pro/candidature","/location/mes-candidatures","/loue
 for (const category of Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]) resume.add(planHref(category));
 for (const plan of ALL_PLANS) resume.add(planHref(plan.category,plan.code));
 resume.add("/favoris");
+resume.add("/devis?estimation=1&service=mecanicien-domicile");
 export function resumeService(next: string | null) {
   return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next) || /^\/pieces\/produit\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;
 }

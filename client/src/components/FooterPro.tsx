@@ -33,7 +33,7 @@ const ICONE_RESEAU: Record<string, React.ElementType> = {
 // une icône sémantique indépendante des compteurs.
 const FOOTER_LINK_ICONS: Record<string, React.ElementType> = {
   "https://www.mkapms.site/": Globe2, "/b2b": BriefcaseBusiness, "/aide": LifeBuoy,
-  "/espace-pro": BadgeCheck, "/pro/demarrer": ClipboardList, "/abonnements": CreditCard,
+  "/espace-pro": BadgeCheck, "/missions-professionnelles": BriefcaseBusiness, "/pro/demarrer": ClipboardList, "/abonnements": CreditCard,
   "/b2b?metier=vente": CirclePlus, "/investissement/devenir-investisseur": ChartNoAxesCombined,
   "/investisseurs/espace-investisseurs": Wallet, "/b2b?metier=partenaires": Handshake,
   "/partenaires/inscription-partenaire": UserRoundPlus, "/b2b?metier=transport": Truck,
@@ -74,6 +74,7 @@ export default function FooterPro() {
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#D4AF37]">Professionnels</h4>
             <ul className="space-y-2 text-sm text-white/60">
               <li><Link to="/espace-pro" className="hover:text-white"><NativeFooterIcon to="/espace-pro"/>Espace Pro</Link></li>
+              <li><Link to="/missions-professionnelles" className="hover:text-white"><NativeFooterIcon to="/missions-professionnelles"/>Prestations Pro</Link></li>
               <li><Link to="/pro/demarrer" className="hover:text-white"><NativeFooterIcon to="/pro/demarrer"/>Démarrer mon offre</Link></li>
               <li><Link to="/abonnements" className="hover:text-white"><NativeFooterIcon to="/abonnements"/>Abonnements</Link></li>
               <li><Link to="/b2b?metier=vente" className="hover:text-white"><NativeFooterIcon to="/b2b?metier=vente"/>Déposer une annonce</Link></li>

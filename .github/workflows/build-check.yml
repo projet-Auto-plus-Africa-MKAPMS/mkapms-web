@@ -106,6 +106,10 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-carrosserie-prestations-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-editorial-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-quote-integrity-browser.mjs
+          node --import tsx --test shared/__tests__/home-mechanic.test.ts
+          node --import tsx --test server/professional-marketplace/validation.test.ts client/src/pages/__tests__/PrestationsPro.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-portal-navigation-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-mechanic-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-guest-browser.mjs
@@ -427,6 +431,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE garage_quote_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/garage_quote_fixture npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/garage_quote_fixture node --import tsx server/routers/__tests__/garage-quote-integrity.integration.test.ts
+      - name: Prestations Pro — cycle réel et confidentialité (base locale vierge)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_professional_marketplace'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_professional_marketplace npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_professional_marketplace node --import tsx server/professional-marketplace/workflow.integration.ts
       - name: Identité — collisions Google et vérification e-mail concurrente
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE mka_identity_link_fixture'

@@ -41,7 +41,7 @@ export function takeGoogleResume(storage = session(), now = Date.now()) {
 const NATIVE_IA_PRO_CONVERSATION = "/intelligences?domaine=professionnel";
 const NATIVE_ACCOUNT_RESUME = new Set<string>(DEDICATED_ACCOUNT_RESUMES);
 const NATIVE_IA_RESUME = new Set<string>(DEDICATED_IA_RESUMES);
-const NATIVE_PRO_RESUME = new Set(["/atelier-pro", "/vente/resume-vendeur", "/pro/demarrer", "/espace-transporteur", "/comptables"]);
+const NATIVE_PRO_RESUME = new Set(["/missions-professionnelles", "/atelier-pro", "/vente/resume-vendeur", "/pro/demarrer", "/espace-transporteur", "/comptables"]);
 /** Dedicated native apps default to their own start; resume a validated action within PRO. */
 export function resolveSessionDestination(nativeStart: string | null, next: string | null | undefined, fallback: string) {
   const target = resumeService(next ?? null);

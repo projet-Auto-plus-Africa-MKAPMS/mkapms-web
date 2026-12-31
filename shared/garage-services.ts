@@ -859,3 +859,10 @@ export const GARAGE_SERVICE_OPTIONS = [
   }
 ] as const;
 export const garageServiceLabel=(key:string):string|null=>GARAGE_SERVICE_OPTIONS.find(s=>s.key===key)?.label??null;
+
+/** A provider must declare this exact capability, not merely offer general repairs. */
+export const HOME_MECHANIC_SERVICE = "Mécanicien à domicile";
+export const HOME_MECHANIC_PATH = "/mecanicien-domicile";
+export const HOME_MECHANIC_QUOTE_PATH = "/devis?estimation=1&service=mecanicien-domicile";
+export const hasHomeMechanicService = (services: string | null | undefined) =>
+  (services ?? "").split(/[,;]/).some(s => ["mécanicien à domicile", "mecanicien-domicile"].includes(s.trim().toLowerCase()));

@@ -496,6 +496,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/marketing/programme-fidelite",
   "/marketing/programme-parrainage",
   "/marketing/publicites-pro",
+  "/mecanicien-domicile",
   "/messagerie",
   "/mission",
   "/missions-professionnelles",

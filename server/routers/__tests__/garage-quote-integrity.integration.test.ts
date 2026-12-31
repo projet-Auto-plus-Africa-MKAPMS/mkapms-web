@@ -41,6 +41,19 @@ try{
  assert.deepEqual(await publicQuote.estimerTarifs({garageIds:[g.id],keys:[rate.serviceKey],country:"GN"}),[]);
  const reviewer=devisRouter.createCaller({...actor(31002,"garage"),user:{...actor(31002,"garage").user,reviewScope:"pro"}});await assert.rejects(reviewer.garageDemandes(),/démonstration isolé/);await assert.rejects(reviewer.enregistrerTarif(rate),/démonstration isolé/);await assert.rejects(reviewer.estimerTarifs({garageIds:[g.id],keys:[rate.serviceKey],country:"FR"}),/démonstration isolé/);
  const direct=await customer.create({...input,pays:"FR",garageId:g.id});assert.equal(direct.garageId,g.id);assert.equal(direct.pays,"FR");assert.equal(direct.ville,"Fixture");const notif=(await db.select().from(notifications).where(eq(notifications.userId,31002))).filter(n=>n.url==="/atelier-pro?onglet=devis");assert.equal(notif.length,1);assert.match(notif[0].title,new RegExp(`DEV-${direct.id}`));
+ const [mobile]=await db.insert(garagesPublics).values({ownerId:31003,name:"Mobile fixture",slug:"mobile-fixture",country:"GN",city:"Conakry",status:"valide",services:"Mécanicien à domicile, Diagnostic",phone:"PRIVATE-123",email:"private@example.invalid",addressLine:"private street",website:"https://private.example.invalid"}).returning();
+ const [ordinary]=await db.insert(garagesPublics).values({ownerId:31003,name:"Atelier fixture GN",slug:"ordinary-fixture",country:"GN",city:"Conakry",status:"valide",services:"Diagnostic, Réparation"}).returning();
+ await db.insert(garagesPublics).values([{ownerId:31003,name:"Other country",slug:"other-country-fixture",country:"FR",city:"Conakry",status:"valide",services:"mecanicien-domicile"},{ownerId:31003,name:"Pending mobile",slug:"pending-mobile-fixture",country:"GN",city:"Conakry",status:"en_attente",services:"mecanicien-domicile"}]);
+ const mobileCards=await pub.domicile({country:"GN",city:"conakry"});assert.deepEqual(mobileCards,[{id:mobile.id,name:mobile.name,country:"GN",city:"Conakry"}]);
+ assert.deepEqual(await pub.domicile({country:"GN",city:"Cona"}),[]);
+ await assert.rejects(pub.domicile({country:"ZZ",city:"Conakry"}));
+ const homeInput={...input,typeIntervention:"Mécanicien à domicile",pays:"GN",ville:"Conakry",requestedServices:["revision::Révision complète"],vehiculeMarque:"Fixture",vehiculeModele:"Mobile"};
+ await assert.rejects(customer.create({...homeInput,garageId:ordinary.id}),/domicile/);
+ await assert.rejects(customer.create({...homeInput,garageId:mobile.id,ville:"Kindia"}),/domicile/);
+ await assert.rejects(customer.create({...homeInput,garageId:mobile.id,pays:undefined}),/pays/);
+ const home=await customer.create({...homeInput,garageId:mobile.id});assert.equal(home.garageId,mobile.id);assert.equal(home.pays,"GN");assert.equal(home.ville,"Conakry");assert.deepEqual(home.requestedServices,homeInput.requestedServices);
+ assert.equal((await other.garageDemandes()).some(d=>d.id===home.id),true);assert.equal((await garageOwner.garageDemandes()).some(d=>d.id===home.id),false);
+ const orphanHome=await customer.create({...homeInput,ville:"Kindia"});assert.equal(orphanHome.garageId,null);assert.equal(orphanHome.ville,"Kindia");
  const legacy=await customer.create({...input,pays:"FR"});assert.equal(legacy.garageId,null);
  assert.equal((await garageOwner.garageDemandes()).some(d=>d.id===direct.id),true);assert.equal((await garageOwner.garageDemandes()).some(d=>d.id===legacy.id),false);assert.equal((await other.garageDemandes()).some(d=>d.id===direct.id),false);
  for(const c of [other,employee,pdg]){await assert.rejects(c.garageDetail({devisId:direct.id}));await assert.rejects(c.emettreOffre({devisId:direct.id,expectedVersion:0,lignes:[{designation:"Fixture",quantite:1,prixUnitaireHt:1,type:"forfait"}]}));}

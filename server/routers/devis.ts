@@ -1,3 +1,4 @@
+import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { z } from "zod";
 import { and,desc,eq,inArray,sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, proProcedure } from "../trpc.js";
@@ -7,7 +8,7 @@ import { notifyEvent } from "../notification-os/triggers.js";
 import { persistRequestWithReceipt } from "../notification-os/request-receipts.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
 import { getCountry, countryCountries } from "../country-os/index.js";
-import { garageServiceLabel } from "@shared/garage-services.js";
+import { garageServiceLabel, HOME_MECHANIC_SERVICE, hasHomeMechanicService } from "@shared/garage-services.js";
 import { TRPCError } from "@trpc/server";
 
 // Module Devis Garage (§6) — parcours en 7 étapes côté front, persisté ici.
@@ -36,6 +37,16 @@ export const devisRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { photos, garageId, ...rest } = input;
       const garage=garageId?await garageChoisiValide(garageId):null;
+      const domicile = rest.typeIntervention === HOME_MECHANIC_SERVICE ||
+        rest.requestedServices?.some(key => key.startsWith("mecanicien-domicile::"));
+      if (domicile) {
+        if (!WORLD_COUNTRIES.some(c=>c.code===rest.pays) || !rest.ville?.trim() || rest.ville.trim().length > 128) throw err("BAD_REQUEST", "Choisissez le pays et la ville de l’intervention à domicile.");
+        if (garage && (!hasHomeMechanicService(garage.services) ||
+            garage.city?.trim().toLowerCase() !== rest.ville.trim().toLowerCase()))
+          throw err("BAD_REQUEST", "Ce prestataire n'est pas référencé pour l’intervention à domicile dans cette ville.");
+        rest.typeIntervention = HOME_MECHANIC_SERVICE;
+        rest.ville = rest.ville!.trim();
+      }
       if(garage&&rest.pays&&garage.country!==rest.pays)throw err("BAD_REQUEST","Le pays du garage ne correspond pas au pays sélectionné.");
       const {row:created,created:createdNew}=await persistRequestWithReceipt({kind:"quote",userId:ctx.user.uid,language:ctx.req.cookies?.mkapms_lang,fingerprint:input},async tx=>{
       const [created] = await tx
@@ -45,7 +56,7 @@ export const devisRouter = router({
           ...rest,
           garageId:garage?.id??null,
           pays:garage?.country??rest.pays??"FR",
-          ...(garage?{ville:garage.city,codePostal:garage.postalCode}:{}),
+          ...(garage&&!domicile?{ville:garage.city,codePostal:garage.postalCode}:{}),
           photos: photos.length ? photos.join("\n") : null,
           status: "nouveau",
         })

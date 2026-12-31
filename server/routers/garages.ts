@@ -1,3 +1,5 @@
+import { WORLD_COUNTRIES } from "@shared/countries.js";
+import { hasHomeMechanicService } from "@shared/garage-services.js";
 import { garageDossier, garageDossierId, garageCorrectionInput, correctGarage, sendGarageOwnerMessage } from "../atelier-engine/garage-dossier.js";
 import {clientMeta} from "../audit.js";
 import { listInterventionsDirection, detailInterventionDirection, actionInterventionDirection } from "../atelier-engine/administration.js";
@@ -81,6 +83,24 @@ export const garagesRouter = router({
       }
       return {...result,warnings};
     }),
+  // Dedicated mobile mechanic directory. Select only public card fields; never
+  // return addresses, phones, email, owner identifiers, URLs or free-text descriptions.
+  domicile: publicProcedure.input(z.object({
+    country: z.string().refine(code=>WORLD_COUNTRIES.some(c=>c.code===code), "Pays inconnu"),
+    city: z.string().trim().min(1).max(128),
+  })).query(async ({ input }) => {
+    const rows = await db.select({
+      id: garagesPublics.id, name: garagesPublics.name, city: garagesPublics.city,
+      country: garagesPublics.country, services: garagesPublics.services,
+    }).from(garagesPublics).where(and(
+      eq(garagesPublics.status, "valide"), eq(garagesPublics.country, input.country),
+      sql`lower(trim(${garagesPublics.city})) = lower(${input.city})`,
+      sql`${garagesPublics.ownerId} > 0`,
+    )).orderBy(garagesPublics.name);
+    return rows.filter(g => hasHomeMechanicService(g.services)).slice(0,60)
+      .map(({id, name, city, country}) => ({id, name, city, country}));
+  }),
+
   // Annuaire public des garages (§7.1)
   list: publicProcedure
     .input(

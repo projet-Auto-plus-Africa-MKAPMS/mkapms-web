@@ -103,7 +103,7 @@ const STATIC_PAGES: SearchResult[] = [
   { id: "l-utilitaire", titre: "Location utilitaire", description: "Fourgons, camions, utilitaires — pro et particulier", category: "location", to: "/louer/utilitaires", icon: Truck, priority: 5 },
   // Univers Garage
   { id: "g-garage", titre: "Trouver un garage automobile", description: "Établissements référencés selon votre localisation", category: "garage", to: "/garages", icon: Wrench, priority: 3 },
-  { id: "g-domicile", titre: "Mécanicien à domicile", description: "Demandez une intervention mécanique à domicile selon la disponibilité locale", category: "garage", to: "/garage/demande-devis?service=mecanicien-domicile", icon: Home, priority: 4 },
+  { id: "g-domicile", titre: "Mécanicien à domicile", description: "Demandez une intervention mécanique à domicile selon la disponibilité locale", category: "garage", to: "/mecanicien-domicile", icon: Home, priority: 4 },
   { id: "g-carrosserie", titre: "Carrosserie", description: "Carrossiers : peinture, debosselage, reparation tole", category: "carrosserie", to: "/garage/carrosserie-garage", icon: Paintbrush, priority: 3 },
   { id: "g-pieces", titre: "Acheter des pièces détachées", description: "Recherche par véhicule, référence ou famille de pièces", category: "pieces", to: "/pieces", icon: Settings, priority: 3 },
   { id: "g-ct", titre: "Controle technique", description: "Centres de controle technique pres de chez vous", category: "garage", to: "/garage/controle-technique", icon: Shield, priority: 3 },
