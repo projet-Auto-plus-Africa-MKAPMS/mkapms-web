@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+sharp.cache(false);
+sharp.concurrency(1);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const temp=await mkdtemp(join(tmpdir(),"mka-native-brand-"));
 const hash=b=>createHash("sha256").update(b).digest("hex");
@@ -60,7 +62,16 @@ try{
  assert.equal(new Set([hash(play),hash(proPlay),hash(iaPlay),hash(investorPlay),hash(commandPlay)]).size,5);
  for(const key of Object.keys(expected)){
   const res=join(temp,"res",key);
-  const c=await readFile(join(res,"values/native_brand.xml"),"utf8");assert.match(c,/<color name="mkapmsNativeLaunchBackground">#[0-9A-F]{6}<\/color>/);
+  const c=await readFile(join(res,"values/native_brand.xml"),"utf8");assert(c.includes(`<color name="mkapmsNativeLaunchBackground">${variants[key].nativeLaunchBackground}</color>`));
+  const artwork=join(root,"mobile/artwork",key+"-launcher.png");
+  const sameCompleteArt=async(path,w,h,width,bg=null)=>{
+   const input=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
+   const sample=await sharp(path).extract({left:Math.floor((w-width)/2),top:Math.floor((h-width)/2),width,height:width}).ensureAlpha().raw().toBuffer();
+   assert.equal(hash(sample),hash(input),`entire approved artwork is visible and pixel faithful: ${path}`);
+   const raw=await sharp(path).extract({left:0,top:0,width:1,height:1}).ensureAlpha().raw().toBuffer();
+   if(bg)assert.deepEqual([...raw.subarray(0,4)],[...bg,255],"launch background matches launcher");
+   else assert.equal(raw[3],0,"transparent system splash surround");
+  };
   for(const name of ["ic_launcher","ic_launcher_round"]){
    const a=await readFile(join(res,"mipmap-anydpi-v26",name+".xml"),"utf8"),b=await readFile(join(res,"mipmap-anydpi-v33",name+".xml"),"utf8");
    assert.match(a,/@mipmap\/ic_launcher_foreground/);assert.match(a,/@mipmap\/ic_launcher_background/);assert.doesNotMatch(a,/<inset|monochrome/);assert.match(b,/<monochrome android:drawable="@mipmap\/ic_launcher_monochrome"\/>/);
@@ -69,11 +80,15 @@ try{
    const mip=join(res,"mipmap-"+d),size=Math.round(108*s),legacy=Math.round(48*s);
    for(const name of ["ic_launcher_foreground","ic_launcher_background","ic_launcher_monochrome"])await dim(join(mip,name+".png"),size,size);
    for(const name of ["ic_launcher","ic_launcher_round"])await dim(join(mip,name+".png"),legacy,legacy);
-   await dim(join(res,"drawable-"+d,"mka_native_splash_icon.png"),Math.round(288*s),Math.round(288*s));
+   const system=join(res,"drawable-"+d,"mka_native_splash_icon.png"),systemSize=Math.round(288*s),systemArt=Math.round(132*s);
+   await dim(system,systemSize,systemSize);
+   assert(systemArt*Math.SQRT2 <=192*s+1,"entire system artwork fits safe circle");
+   await sameCompleteArt(system,systemSize,systemSize,systemArt);
    const [w,h]=sizes[Object.keys(scales).indexOf(d)];
    for(const night of ["","-night"]){
-    await dim(join(res,`drawable-port${night}-${d}`,"splash.png"),w,h);
-    await dim(join(res,`drawable-land${night}-${d}`,"splash.png"),h,w);
+    const port=join(res,`drawable-port${night}-${d}`,"splash.png"),land=join(res,`drawable-land${night}-${d}`,"splash.png"),art=Math.round(Math.min(w,h)*.54);
+    await dim(port,w,h);await sameCompleteArt(port,w,h,art,launcherBackground[key]);
+    await dim(land,h,w);await sameCompleteArt(land,h,w,art,launcherBackground[key]);
    }
    const bg=await sharp(join(mip,"ic_launcher_background.png")).ensureAlpha().raw().toBuffer();
    for(let i=3;i<bg.length;i+=4)assert.equal(bg[i],255,"adaptive background opaque");
@@ -83,7 +98,13 @@ try{
    if(key==="grandpublic"||key==="pro"||key==="intelligence"||key==="investor"||key==="command"){
     // The entire central horizontal band (car and golden emblem) is copied
     // directly from the resampled artwork, not regenerated or recolored.
-    const artSide=Math.round(64*s),offset=Math.floor((size-artSide)/2);
+    const artSide=Math.round(variants[key].launcherArtSafeWidthDp*s),offset=Math.floor((size-artSide)/2);
+    if(key!=="intelligence"){
+     assert(artSide*Math.SQRT2<=66*s+1,"entire artwork fits adaptive OEM safe circle");
+     await sameCompleteArt(join(mip,"ic_launcher_foreground.png"),size,size,artSide);
+     const legacyArt=Math.round(legacy*variants[key].launcherArtSafeWidthDp/72);
+     await sameCompleteArt(join(mip,"ic_launcher_round.png"),legacy,legacy,legacyArt);
+    }
     const art=await sharp(key==="pro"?proApproved:key==="intelligence"?iaApproved:key==="investor"?investorApproved:key==="command"?commandApproved:approved).resize(artSide,artSide,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
     const fg=await sharp(join(mip,"ic_launcher_foreground.png")).ensureAlpha().raw().toBuffer();
     for(let y=0;y<artSide;y++)for(let x=0;x<artSide;x++){
@@ -95,8 +116,9 @@ try{
     }
    }
   }
-  await dim(join(res,"drawable/splash.png"),320,480);
-  await dim(join(res,"drawable-night/splash.png"),320,240);
+  const fallback=join(res,"drawable/splash.png"),fallbackNight=join(res,"drawable-night/splash.png");
+  await dim(fallback,320,480);await sameCompleteArt(fallback,320,480,Math.round(320*.54),launcherBackground[key]);
+  await dim(fallbackNight,320,240);await sameCompleteArt(fallbackNight,320,240,Math.round(240*.54),launcherBackground[key]);
  }
  // Every role is visibly distinct in all normal, round, foreground, monochrome
  // and launch resources, even when color has been removed.
@@ -120,5 +142,5 @@ try{
  assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/inputs.files\(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher,/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);assert.match(grad,/nativeProLauncher/);assert.match(grad,/nativeIaLauncher/);assert.match(grad,/nativeInvestorLauncher/);assert.match(grad,/nativeCommandLauncher/);
  assert.match(styles,/windowSplashScreenAnimatedIcon">@drawable\/mka_native_splash_icon/);
  assert.match(styles,/windowSplashScreenBackground">@color\/mkapmsNativeLaunchBackground/);
- console.log("PASS 5 distinct native flavors, 6 densities, safe adaptive/monochrome and splash masks, existing IDs/source intact.");
+ console.log("PASS 5 distinct native flavors, 6 densities, full approved splash pixels, safe adaptive/monochrome, existing IDs/source intact.");
 }finally{await rm(temp,{recursive:true,force:true});}

@@ -1,5 +1,7 @@
 {
   "grandpublic": {
+    "nativeLaunchBackground": "#0B0B0F",
+    "launcherArtSafeWidthDp": 46,
     "appId": "com.mkapms.app",
     "appName": "MKA.P-MS",
     "startPath": "/",
@@ -14,6 +16,8 @@
     "description": "Plateforme complète : acheter, vendre, louer, réparer — particuliers et professionnels."
   },
   "pro": {
+    "nativeLaunchBackground": "#071B12",
+    "launcherArtSafeWidthDp": 46,
     "appId": "com.mkapms.pro",
     "appName": "MKA.P-MS PRO",
     "startPath": "/espace-pro",
@@ -27,6 +31,8 @@
     "description": "Espace professionnel : garages, vendeurs VO, concessionnaires, loueurs, VTC/taxi, flottes, pièces, contrôle technique, carrosserie, dépannage, transport, comptables, partenaires. Les liens du site sont ouverts par l'application grand public : une seule application capte https://www.mkapms.fr, sinon Android demanderait laquelle utiliser à chaque clic."
   },
   "command": {
+    "nativeLaunchBackground": "#121213",
+    "launcherArtSafeWidthDp": 46,
     "appId": "com.mkapms.command",
     "appName": "MKA.P-MS COMMAND",
     "startPath": "/admin",
@@ -40,6 +46,8 @@
     "description": "Application interne PDG et Direction : moteurs, alertes, pays, paiements, système intelligent. Diffusion interne uniquement — jamais en accès public. Aucun lien public n'est capté : le domaine « interne.invalid » n'existe pas et ne peut pas être vérifié, l'application n'ouvre donc jamais un lien du site."
   },
   "intelligence": {
+    "nativeLaunchBackground": "#030D1B",
+    "launcherArtSafeWidthDp": 64,
     "appId": "com.mkapms.intelligence",
     "appName": "AL-HUDHUD·M",
     "startPath": "/intelligence",
@@ -54,6 +62,8 @@
     "description": "Application dédiée au produit MKA.P-MS AI (conversation, voix, images, documents, recherche, mémoire, projets, agents, outils, code, automatisations, intégrations) — distincte de l'assistant intégré (AssistantIntelligences.tsx) qui reste dans la plateforme principale. Même moteur Intelligence derrière les deux, aucun doublon. Comme pour « pro » et « command », aucun lien public n'est capté par cette application : seule l'application grand public ouvre https://www.mkapms.fr, pour qu'Android n'ait jamais à demander laquelle utiliser."
   },
   "investor": {
+    "nativeLaunchBackground": "#160F08",
+    "launcherArtSafeWidthDp": 46,
     "appId": "com.mkapms.investor",
     "appName": "MKA.P-MS Investisseur",
     "startPath": "/investissement",

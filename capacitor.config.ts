@@ -20,6 +20,7 @@ interface Variante {
   appId: string;
   appName: string;
   startPath: string;
+  nativeLaunchBackground: string;
   distribution: string;
   description: string;
 }
@@ -86,8 +87,9 @@ const config: CapacitorConfig = {
       // doit jamais rester bloquée dessus si la plateforme répond lentement.
       launchAutoHide: true,
       launchShowDuration: 2500,
-      backgroundColor: "#0B0B0F",
-      androidScaleType: "CENTER_CROP",
+      backgroundColor: variante.nativeLaunchBackground,
+      // Preserve the complete artwork even on unusually narrow or wide devices.
+      androidScaleType: "FIT_CENTER",
       showSpinner: false,
     },
     PushNotifications: {
