@@ -26,6 +26,7 @@ import { setState, type EngineState } from "./service.js";
 import { registryOverview, type EngineReadiness } from "./readiness.js";
 import { isOptionalReadDependency } from "./catalog.js";
 import { isTechnicalIntegration } from "./technical-integrations.js";
+import { checkBusinessActivation } from "./business-activation-proof.js";
 
 export interface DependencyNode {
   name: string;
@@ -209,6 +210,8 @@ export async function validateStateChange(
 
   const blocages: string[] = [];
   const avertissements: string[] = [];
+  const blocker = await checkBusinessActivation(name, row.state, to, db);
+  if (blocker) blocages.push(blocker);
   const coupure = to === "disabled" || to === "maintenance";
   const impact = coupure ? await impactOf(name) : null;
 
@@ -352,6 +355,8 @@ export async function revertLastStateChange(
     };
   }
 
+  const blocker = await checkBusinessActivation(name, current[0]?.state ?? "absent", previous, db);
+  if (blocker) return { applied: false, engine: name, raison: blocker };
   await setState(name, previous, userId);
   await db.insert(engineAdminLog).values({
     engineName: name,

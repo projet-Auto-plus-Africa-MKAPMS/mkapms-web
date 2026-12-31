@@ -18,7 +18,16 @@ import {
   supplierProfiles,
 } from "../schema.js";
 import * as supplier from "../service.js";
+import { signedContractFixture, cleanupSignedContractFixture } from "./signed-contract-fixture.js";
 import { appRouter } from "../../router.js";
+
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_supplier") {
+  throw new Error("Dedicated disposable loopback test_business_supplier required");
+}
 
 let ok = 0;
 let total = 0;
@@ -51,6 +60,7 @@ async function nettoyer() {
       await db.delete(supplierConnections).where(eq(supplierConnections.supplierProfileId, profil.id));
       await db.delete(supplierMappings).where(eq(supplierMappings.supplierProfileId, profil.id));
       await db.delete(supplierContacts).where(eq(supplierContacts.supplierProfileId, profil.id));
+      await cleanupSignedContractFixture(profil.id);
       await db.delete(supplierProfiles).where(eq(supplierProfiles.id, profil.id));
     }
     await db.delete(partners).where(eq(partners.id, p.id));
@@ -110,7 +120,9 @@ async function main() {
   const apresValidation = await supplier.validerParDirection({ supplierProfileId: profil.id, actorId: ACTOR_ID });
   verif("2. validation Direction déplace le statut", apresValidation.status === "valide_direction");
 
-  const apresContrat = await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID });
+  await assert.rejects(() => supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID }), /introuvable/i);
+  const contractTermsId = await signedContractFixture(profil, ACTOR_ID);
+  const apresContrat = await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId, actorId: ACTOR_ID });
   verif("2. contrat signé déplace le statut", apresContrat.status === "contrat_signe");
 
   // ── 3. Territoires : code invalide rejeté sans bloquer les valides ────
@@ -137,10 +149,12 @@ async function main() {
   const connexionManuelle = await supplier.enregistrerConnexion({
     supplierProfileId: profil.id,
     method: "manuel",
+    environment: "production",
     actorId: ACTOR_ID,
   });
   verif("4. connecteur manuel configuré sans secret", connexionManuelle.status === "configured");
 
+  await assert.rejects(() => supplier.activerFournisseur({ supplierProfileId: profil.id, actorId: ACTOR_ID }), /connexion de production/i);
   const testManuel = await supplier.testerConnexion(connexionManuelle.id, ACTOR_ID);
   verif("4. connecteur manuel réellement testable sans clé externe", testManuel.ok === true);
 

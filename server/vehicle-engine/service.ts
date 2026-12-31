@@ -27,6 +27,7 @@ import { getCountry, listCurrencies } from "../country-os/index.js";
 import { evaluateAction } from "../country-policy/service.js";
 import { emitSafe } from "../event-bus/service.js";
 import { obtenirFournisseurDetail } from "../supplier-engine/service.js";
+import { supplierProfiles } from "../supplier-engine/schema.js";
 import { checkDuplicates } from "../smart-engine/services/duplicate-detection.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import {
@@ -588,12 +589,34 @@ export async function definirTerritoiresVehicule(input: DefinirTerritoiresVehicu
 
 // ───────────────────── 10. Vehicle Availability Engine ─────────────────────
 
-/** Garantit une ligne de disponibilité "available" par véhicule — jamais devinée à la publication. */
-export async function assurerDisponibilite(vehicleItemId: number) {
-  const [existant] = await db.select().from(vehicleAvailability).where(eq(vehicleAvailability.vehicleItemId, vehicleItemId)).limit(1);
-  if (existant) return existant;
-  const [row] = await db.insert(vehicleAvailability).values({ vehicleItemId, status: "available" }).returning();
-  return row;
+/**
+ * Une consultation de disponibilité n'est pas une confirmation fournisseur.
+ * Enregistre une déclaration humaine référencée uniquement si fournie par
+ * un acteur identifié. Jamais de disponibilité inventée par la préparation.
+ */
+export async function assurerDisponibilite(vehicleItemId: number, confirmation?: { actorId: number; sourceReference: string }) {
+  if (!confirmation) {
+    const [existing] = await db.select().from(vehicleAvailability).where(eq(vehicleAvailability.vehicleItemId, vehicleItemId)).limit(1);
+    return existing ?? null;
+  }
+  const sourceReference = confirmation.sourceReference.trim();
+  if (!Number.isSafeInteger(confirmation.actorId) || confirmation.actorId <= 0 || sourceReference.length < 5 || sourceReference.length > 200) throw new Error("Confirmation fournisseur et référence requises.");
+  return db.transaction(async (tx) => {
+    const [item] = await tx.select().from(vehicleItems).where(eq(vehicleItems.id, vehicleItemId)).for("update").limit(1);
+    if (!item || item.annonceId || ["RESERVED","SOLD","REMOVED"].includes(item.status)) throw new Error("Ce véhicule n'est pas éligible à une confirmation avant publication.");
+    const [supplier] = await tx.select().from(supplierProfiles).where(eq(supplierProfiles.id, item.supplierProfileId)).for("update").limit(1);
+    if (!supplier || supplier.status !== "actif" || supplier.kybStatus !== "verifie") throw new Error("Fournisseur inactif ou non vérifié.");
+    const [current] = await tx.select().from(vehicleAvailability).where(eq(vehicleAvailability.vehicleItemId, vehicleItemId)).for("update").limit(1);
+    if (current && ["reserved","sold"].includes(current.status)) throw new Error("Un véhicule réservé ou vendu ne peut être rendu disponible ici.");
+    const [row] = await tx.insert(vehicleAvailability).values({vehicleItemId,status:"available"}).onConflictDoUpdate({target:vehicleAvailability.vehicleItemId,set:{status:"available",updatedAt:new Date()}}).returning();
+    await tx.insert(vehicleAuditLog).values({vehicleItemId,action:"vehicle.availability_declared",actorId:confirmation.actorId,detail:{sourceReference, supplierProfileId:item.supplierProfileId, supplierVehicleId:item.supplierVehicleId}});
+    return row;
+  });
+}
+type VehicleTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+async function hasCurrentAvailabilityDeclaration(vehicleItemId:number, tx?:VehicleTx) {
+  const [last] = await (tx ?? db).select().from(vehicleAuditLog).where(and(eq(vehicleAuditLog.vehicleItemId, vehicleItemId),sql`${vehicleAuditLog.action} in ('vehicle.availability_declared','vehicle.resynchronized','vehicle.unavailable','vehicle.sync_error')`)).orderBy(desc(vehicleAuditLog.id)).limit(1);
+  return last?.action === "vehicle.availability_declared" && !!last.actorId && typeof last.detail?.sourceReference === "string" && last.detail.sourceReference.length >= 5;
 }
 
 // ───────────────────── 11-12. Préparation + validation ─────────────────────
@@ -629,7 +652,7 @@ export async function preparerPourPublication(vehicleItemId: number, actorId?: n
   if (!prix || !prix.publicPrice) manques.push("Prix public non calculé (Vehicle Pricing Engine).");
 
   const dispo = await assurerDisponibilite(vehicleItemId);
-  if (dispo.status !== "available") manques.push(`Disponibilité actuelle "${dispo.status}" : non publiable.`);
+  if (dispo?.status !== "available" || !await hasCurrentAvailabilityDeclaration(vehicleItemId)) manques.push("Disponibilité fournisseur non confirmée : renseignez la référence d’une confirmation réelle.");
 
   const nUnresolvedDupes = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -658,66 +681,78 @@ export async function preparerPourPublication(vehicleItemId: number, actorId?: n
  * correction humaine (`validatedData`) prioritaire sur la donnée normalisée.
  */
 export async function validerEtPublier(input: { vehicleItemId: number; actorId: number }) {
-  const item = await obtenirVehicule(input.vehicleItemId);
-  if (item.status !== "READY_TO_PUBLISH") {
-    throw new Error(`Statut actuel "${item.status}" : la publication exige READY_TO_PUBLISH (préparation complète).`);
-  }
-  const n = { ...(item.normalizedData as Record<string, unknown>), ...(item.validatedData as Record<string, unknown>) };
-  const [prix] = await db.select().from(vehiclePricing).where(eq(vehiclePricing.vehicleItemId, input.vehicleItemId)).limit(1);
-  if (!prix?.publicPrice) throw new Error("Prix public introuvable : publication refusée.");
-  const [territoires] = await db.select().from(vehicleTerritories).where(eq(vehicleTerritories.vehicleItemId, input.vehicleItemId)).limit(1);
+  const annonce = await db.transaction(async (tx) => {
+    const [item] = await tx.select().from(vehicleItems).where(eq(vehicleItems.id, input.vehicleItemId)).for("update").limit(1);
+    if (!item) throw new Error("Véhicule fournisseur introuvable.");
+    if (item.annonceId) throw new Error("Annonce déjà liée : nouvelle publication refusée.");
+    if (item.status !== "READY_TO_PUBLISH") {
+      throw new Error(`Statut actuel "${item.status}" : la publication exige READY_TO_PUBLISH (préparation complète).`);
+    }
+    const [supplier] = await tx.select().from(supplierProfiles).where(eq(supplierProfiles.id, item.supplierProfileId)).for("update").limit(1);
+    if (!supplier || supplier.status !== "actif" || supplier.kybStatus !== "verifie" || !["vehicules", "multi"].includes(supplier.supplierType)) throw new Error("Fournisseur actuellement non autorisé : publication refusée.");
+    const [availability] = await tx.select().from(vehicleAvailability).where(eq(vehicleAvailability.vehicleItemId, item.id)).for("update").limit(1);
+    if (availability?.status !== "available" || !await hasCurrentAvailabilityDeclaration(item.id, tx)) throw new Error("Disponibilité véhicule non confirmée : publication refusée.");
+    const n = { ...(item.normalizedData as Record<string, unknown>), ...(item.validatedData as Record<string, unknown>) };
+    const [prix] = await tx.select().from(vehiclePricing).where(eq(vehiclePricing.vehicleItemId, input.vehicleItemId)).for("update").limit(1);
+    if (!prix?.publicPrice || Number(prix.publicPrice) <= 0 || !prix.publicCurrency) throw new Error("Prix public introuvable : publication refusée.");
+    const [territoires] = await tx.select().from(vehicleTerritories).where(eq(vehicleTerritories.vehicleItemId, input.vehicleItemId)).for("update").limit(1);
+    if (!territoires?.pickupCountryCode || !(/^[A-Z]{2}$/).test(territoires.pickupCountryCode)) throw new Error("Pays de remise introuvable : publication refusée.");
+    const allowed = territoires.allowedSaleCountries;
+    if (allowed.some((code) => supplier.territoriesExcluded.includes(code) || (supplier.territoriesAllowed.length > 0 && !supplier.territoriesAllowed.includes(code)))) throw new Error("Territoire non autorisé par le fournisseur.");
 
-  const categorie = CATEGORIES_VALIDES.has(String(n.carrosserie)) ? (n.carrosserie as string) : undefined;
-  const etat = ETATS_VALIDES.has(String(n.etat)) ? (n.etat as string) : undefined;
-  const carburant = CARBURANTS_VALIDES.has(String(n.carburant)) ? (n.carburant as string) : undefined;
-  const boite = BOITES_VALIDES.has(String(n.transmission)) ? (n.transmission as string) : undefined;
+    const categorie = CATEGORIES_VALIDES.has(String(n.carrosserie)) ? (n.carrosserie as string) : undefined;
+    const etat = ETATS_VALIDES.has(String(n.etat)) ? (n.etat as string) : undefined;
+    const carburant = CARBURANTS_VALIDES.has(String(n.carburant)) ? (n.carburant as string) : undefined;
+    const boite = BOITES_VALIDES.has(String(n.transmission)) ? (n.transmission as string) : undefined;
 
-  const [annonce] = await db
-    .insert(annonces)
-    .values({
-      // `annonces.reference` est un varchar(24) : trop court pour porter la
-      // référence complète du véhicule fournisseur (`item.reference`), qui
-      // reste la clé de traçabilité côté vehicle_items.
-      reference: `MKA-VEH-${item.id}`,
-      ownerId: input.actorId,
-      type: "vente",
-      status: "publiee",
-      titre: `${n.marque ?? "Véhicule"} ${n.modele ?? ""}`.trim(),
-      description: typeof n.description === "string" ? n.description : null,
-      marque: String(n.marque ?? ""),
-      modele: String(n.modele ?? ""),
-      version: typeof n.version === "string" ? n.version : null,
-      ...(categorie ? { categorie: categorie as (typeof annonceCategorieEnum.enumValues)[number] } : {}),
-      ...(etat ? { etat: etat as (typeof annonceEtatEnum.enumValues)[number] } : {}),
-      ...(carburant ? { carburant: carburant as (typeof annonceCarburantEnum.enumValues)[number] } : {}),
-      ...(boite ? { boite: boite as (typeof annonceBoiteEnum.enumValues)[number] } : {}),
-      annee: Number.isFinite(Number(n.annee)) ? Number(n.annee) : null,
-      kilometrage: Number.isFinite(Number(n.kilometrage)) ? Number(n.kilometrage) : null,
-      couleur: typeof n.couleur === "string" ? n.couleur : null,
-      prix: String(prix.publicPrice),
-      devise: prix.publicCurrency ?? "EUR",
-      ville: territoires?.pickupCity ?? null,
-      pays: territoires?.pickupCountryCode ?? "FR",
-      vendeurType: "professionnel",
-      // Partie 11 — tout véhicule publié par ce moteur vient d'un
-      // fournisseur et n'est pas encore possédé par MKA.P-MS (jamais
-      // confondu avec le VO existant, "plateforme"). Catégorie
-      // "professionnelle" (et non "officielle") : "officielle" déclenche
-      // l'affichage "MKA.P-MS Officiel" (isMkapmsStock côté fiche produit,
-      // pensé pour le stock déjà possédé), ce qui mélangerait visuellement
-      // un véhicule pas encore possédé avec le VO — jamais voulu ici. Sert
-      // notamment au portail « Véhicule sur commande » (Order Engine) pour
-      // distinguer ces annonces sans second champ.
-      ownership: "partenaire",
-      categorieAnnonce: "professionnelle",
-      vin: item.vin,
-      plaque: item.plaque,
-    } as typeof annonces.$inferInsert)
-    .returning();
+    const [annonce] = await tx
+      .insert(annonces)
+      .values({
+        // `annonces.reference` est un varchar(24) : trop court pour porter la
+        // référence complète du véhicule fournisseur (`item.reference`), qui
+        // reste la clé de traçabilité côté vehicle_items.
+        reference: `MKA-VEH-${item.id}`,
+        ownerId: input.actorId,
+        type: "vente",
+        status: "publiee",
+        titre: `${n.marque ?? "Véhicule"} ${n.modele ?? ""}`.trim(),
+        description: typeof n.description === "string" ? n.description : null,
+        marque: String(n.marque ?? ""),
+        modele: String(n.modele ?? ""),
+        version: typeof n.version === "string" ? n.version : null,
+        ...(categorie ? { categorie: categorie as (typeof annonceCategorieEnum.enumValues)[number] } : {}),
+        ...(etat ? { etat: etat as (typeof annonceEtatEnum.enumValues)[number] } : {}),
+        ...(carburant ? { carburant: carburant as (typeof annonceCarburantEnum.enumValues)[number] } : {}),
+        ...(boite ? { boite: boite as (typeof annonceBoiteEnum.enumValues)[number] } : {}),
+        annee: Number.isFinite(Number(n.annee)) ? Number(n.annee) : null,
+        kilometrage: Number.isFinite(Number(n.kilometrage)) ? Number(n.kilometrage) : null,
+        couleur: typeof n.couleur === "string" ? n.couleur : null,
+        prix: String(prix.publicPrice),
+        devise: prix.publicCurrency,
+        ville: territoires?.pickupCity ?? null,
+        pays: territoires.pickupCountryCode,
+        vendeurType: "professionnel",
+        // Partie 11 — tout véhicule publié par ce moteur vient d'un
+        // fournisseur et n'est pas encore possédé par MKA.P-MS (jamais
+        // confondu avec le VO existant, "plateforme"). Catégorie
+        // "professionnelle" (et non "officielle") : "officielle" déclenche
+        // l'affichage "MKA.P-MS Officiel" (isMkapmsStock côté fiche produit,
+        // pensé pour le stock déjà possédé), ce qui mélangerait visuellement
+        // un véhicule pas encore possédé avec le VO — jamais voulu ici. Sert
+        // notamment au portail « Véhicule sur commande » (Order Engine) pour
+        // distinguer ces annonces sans second champ.
+        ownership: "partenaire",
+        categorieAnnonce: "professionnelle",
+        vin: item.vin,
+        plaque: item.plaque,
+      } as typeof annonces.$inferInsert)
+      .returning();
 
-  await db.update(vehicleItems).set({ annonceId: annonce.id, updatedAt: new Date() }).where(eq(vehicleItems.id, input.vehicleItemId));
-  await transitionner({ vehicleItemId: input.vehicleItemId, fromStatus: "READY_TO_PUBLISH", toStatus: "PUBLISHED", actorId: input.actorId });
-  await journaliser({ vehicleItemId: input.vehicleItemId, action: "vehicle.published", actorId: input.actorId, detail: { annonceId: annonce.id } });
+    await tx.update(vehicleItems).set({ annonceId: annonce.id, status: "PUBLISHED", statusReason: null, updatedAt: new Date() }).where(eq(vehicleItems.id, input.vehicleItemId));
+    await tx.insert(vehiclePublicationLog).values({ vehicleItemId: item.id, fromStatus: "READY_TO_PUBLISH", toStatus: "PUBLISHED", actorId: input.actorId });
+    await tx.insert(vehicleAuditLog).values({ vehicleItemId: item.id, action: "vehicle.published", actorId: input.actorId, detail: { annonceId: annonce.id } });
+    return annonce;
+  });
   await emitSafe({ source: "vehicle_engine", type: "vehicule.publie", payload: { vehicleItemId: input.vehicleItemId, annonceId: annonce.id } });
   checkDuplicates(annonce.id).catch(() => {});
   return { vehicleItemId: input.vehicleItemId, annonceId: annonce.id };

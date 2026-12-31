@@ -37,10 +37,13 @@ export default function DepotRapideVehiculeSurCommande() {
   const [assistantResult, setAssistantResult] = useState<any>(null);
   const [prix, setPrix] = useState({ supplierPrice: "", supplierCurrency: "EUR", commissionRatePct: "10", pickupCity: "", pickupCountryCode: "FR" });
   const [prepResult, setPrepResult] = useState<any>(null);
+  const [availabilitySourceReference,setAvailabilitySourceReference]=useState("");
 
   const assistant = trpc.orderEngine.assistantDepot.useMutation({
     onSuccess: (r) => {
       setAssistantResult(r);
+      setAvailabilitySourceReference("");
+      setPrepResult(null);
       if (prixFournisseurSaisi.trim()) setPrix((p) => ({ ...p, supplierPrice: p.supplierPrice || prixFournisseurSaisi.trim() }));
     },
   });
@@ -164,9 +167,12 @@ export default function DepotRapideVehiculeSurCommande() {
                 <input placeholder="Prix fournisseur" value={prix.supplierPrice} onChange={(e) => setPrix((p) => ({ ...p, supplierPrice: e.target.value }))} className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5" />
                 <input placeholder="Commission % (ex: 10)" value={prix.commissionRatePct} onChange={(e) => setPrix((p) => ({ ...p, commissionRatePct: e.target.value }))} className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5" />
                 <input placeholder="Ville d'enlèvement" value={prix.pickupCity} onChange={(e) => setPrix((p) => ({ ...p, pickupCity: e.target.value }))} className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5" />
+                <label className="block font-bold text-[#111]" htmlFor="availability-reference">Disponibilité confirmée par le fournisseur</label>
+                <input id="availability-reference" placeholder="Référence de mail ou document fournisseur" value={availabilitySourceReference} onChange={(e)=>{setAvailabilitySourceReference(e.target.value);setPrepResult(null);}} maxLength={200} className="w-full rounded-lg border border-[#E5E7EB] px-2 py-1.5" />
+                <p className="text-[#6B7280]">Ne renseignez cette référence qu'après confirmation effective du véhicule. Sans confirmation, la préparation reste possible mais la publication est bloquée.</p>
                 <button
-                  onClick={() => preparer.mutate({ vehicleItemId: assistantResult.vehicleItemId, supplierPrice: Number(prix.supplierPrice), supplierCurrency: prix.supplierCurrency, commissionRatePct: Number(prix.commissionRatePct), pickupCity: prix.pickupCity || undefined, pickupCountryCode: prix.pickupCountryCode || undefined })}
-                  disabled={preparer.isPending || !prix.supplierPrice}
+                  onClick={() => preparer.mutate({ vehicleItemId: assistantResult.vehicleItemId, supplierPrice: Number(prix.supplierPrice), supplierCurrency: prix.supplierCurrency, commissionRatePct: Number(prix.commissionRatePct), pickupCity: prix.pickupCity || undefined, pickupCountryCode: prix.pickupCountryCode || undefined, availabilitySourceReference: availabilitySourceReference.trim() || undefined })}
+                  disabled={preparer.isPending || !prix.supplierPrice || (availabilitySourceReference.trim().length > 0 && availabilitySourceReference.trim().length < 5)}
                   className="w-full rounded-lg bg-[#111] py-2 text-xs font-bold text-[#D4AF37] disabled:opacity-50"
                 >
                   Préparer la publication

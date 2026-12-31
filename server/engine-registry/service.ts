@@ -20,6 +20,9 @@ import {
 import { ENGINE_CONTRACTS } from "./contracts.js";
 import { ENGINE_CATALOG } from "./catalog.js";
 import { MOTEURS } from "../data/moteurs.js";
+import { businessActivationBlockReason } from "./business-capabilities.js";
+import { inspectBusinessActivation } from "./business-activation-proof.js";
+import { activationTestEvidence } from "../activation-audit/schema.js";
 
 export type EngineState =
   | "active"
@@ -94,7 +97,7 @@ export async function registerEngine(input: RegisterInput) {
       label: input.label,
       category: input.category ?? "univers",
       version: input.version ?? "0.0.0",
-      state: input.state ?? "active",
+      state: businessActivationBlockReason(input.name, "absent", input.state ?? "active") ? "staging" : input.state ?? "active",
       description: input.description ?? null,
       dependencies,
       createdAt: now,
@@ -210,21 +213,37 @@ export async function getEngine(name: string) {
 
 /** Change l'état d'un moteur (action sensible → journalisée). */
 export async function setState(name: string, state: EngineState, userId?: number) {
-  const current = await getEngine(name);
-  if (!current) throw new Error(`Moteur inconnu: ${name}`);
-  const [row] = await db
-    .update(engineRegistry)
-    .set({ state, updatedAt: new Date() })
-    .where(eq(engineRegistry.name, name))
-    .returning();
-  await db.insert(engineAdminLog).values({
-    engineName: name,
-    action: "set_state",
-    fromState: current.state,
-    toState: state,
-    userId: userId ?? null,
+  // Sérialise le contrôle et le changement avec le journal dans la même
+  // transaction ; aucune mutation directe, restauration ou relance ne peut
+  // contourner une activation métier non prouvée.
+  return db.transaction(async tx => {
+    const [current] = await tx.select().from(engineRegistry)
+      .where(eq(engineRegistry.name, name)).for("update");
+    if (!current) throw new Error(`Moteur inconnu: ${name}`);
+    const { blocker, evidence } = await inspectBusinessActivation(name, current.state, state, tx);
+    if (blocker) throw new Error(blocker);
+    if (evidence && (!userId || !Number.isSafeInteger(userId) || userId < 1)) {
+      throw new Error("Une décision explicite de la Direction est requise après vérification métier.");
+    }
+    const [row] = await tx.update(engineRegistry).set({ state, updatedAt: new Date() })
+      .where(eq(engineRegistry.name, name)).returning();
+    await tx.insert(engineAdminLog).values({
+      engineName: name, action: "set_state", fromState: current.state,
+      toState: state, userId: userId ?? null,
+    });
+    if (evidence) {
+      // Audit only: this copy never authorizes a later activation (including
+      // rollback). The server must read/verify fresh domain evidence again.
+      // No personal content or provider secrets: only opaque source references.
+      await tx.insert(activationTestEvidence).values({
+        domain: name, kind: "production_verifiee", scenario: "Décision de mise en service après vérification métier",
+        passed: evidence.references.length, total: evidence.references.length, success: true,
+        source: "business-production-verifier",
+        detail: JSON.stringify({ actorId: userId, checkedAt: evidence.checkedAt, references: evidence.references }),
+      });
+    }
+    return row;
   });
-  return row;
 }
 
 /** Heartbeat + santé envoyés par un moteur. */

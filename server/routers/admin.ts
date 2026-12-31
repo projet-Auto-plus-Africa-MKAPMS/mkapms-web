@@ -168,7 +168,7 @@ export const adminRouter = router({
 
     // Garage / Devis
     const [devisTotal] = await db.select({ c: dsql<number>`count(*)::int` }).from(devisGarageRequests);
-    const [devisAccept] = await db.select({ c: dsql<number>`count(*)::int` }).from(devisGarageRequests).where(dsql`${devisGarageRequests.status} in ('accepte','accepted','valide')`);
+    const [devisAccept] = await db.select({ c: dsql<number>`count(*)::int` }).from(devisGarageRequests).where(eq(devisGarageRequests.status, "accepte"));
 
     // Location
     const [bookingsTotal] = await db.select({ c: dsql<number>`count(*)::int` }).from(bookings);

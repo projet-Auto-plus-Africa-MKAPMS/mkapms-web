@@ -339,6 +339,9 @@ export interface BusObservability {
   totaux: { publies7j: number; remises7j: number; echecs7j: number; enAttente: number | null };
 }
 
+/** Independent bounded read-only path: no subscription synchronization, no dispatch. */
+export function queueDiagnostics() { return inspectQueue(pool); }
+
 /** Point 107 — l'observabilité : ce qui circule, ce qui arrive, ce qui n'arrive pas. */
 export async function observability(): Promise<BusObservability> {
   await ensureSubscriptions();
@@ -352,7 +355,8 @@ export async function observability(): Promise<BusObservability> {
       eventType: ebDeliveries.eventType,
       remises: sql<number>`count(*) filter (where ${ebDeliveries.statut} = 'remise')::int`,
       echecs: sql<number>`count(*) filter (where ${ebDeliveries.statut} = 'echec')::int`,
-      dernier: sql<Date | null>`max(${ebDeliveries.createdAt})`,
+      // Drizzle raw SQL aggregates need the actual timestamp decoder.
+      dernier: sql<Date | null>`max(${ebDeliveries.createdAt})`.mapWith(ebDeliveries.createdAt),
     })
     .from(ebDeliveries)
     .where(gte(ebDeliveries.createdAt, depuis))

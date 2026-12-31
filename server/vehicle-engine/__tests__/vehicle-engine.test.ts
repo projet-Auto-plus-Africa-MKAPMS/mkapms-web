@@ -9,6 +9,7 @@ import { vehicleProductDelivery } from "../../logistics-engine/product-delivery.
  * Lancement : `npx tsx server/vehicle-engine/__tests__/vehicle-engine.test.ts`
  */
 import assert from "node:assert/strict";
+import { signedContractFixture, cleanupSignedContractFixture } from "../../supplier-engine/__tests__/signed-contract-fixture.js";
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db.js";
 import { annonces } from "../../schema.js";
@@ -36,6 +37,14 @@ import {
 } from "../schema.js";
 import * as vehicle from "../service.js";
 import { appRouter } from "../../router.js";
+
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_vehicle") {
+  throw new Error("Dedicated disposable loopback test_business_vehicle required");
+}
 
 let ok = 0;
 let total = 0;
@@ -87,6 +96,7 @@ async function nettoyer() {
         await db.delete(supplierOnboardingSteps).where(eq(supplierOnboardingSteps.supplierProfileId, profil.id));
         await db.delete(supplierConnections).where(eq(supplierConnections.supplierProfileId, profil.id));
         await db.delete(supplierMappings).where(eq(supplierMappings.supplierProfileId, profil.id));
+        await cleanupSignedContractFixture(profil.id);
         await db.delete(supplierProfiles).where(eq(supplierProfiles.id, profil.id));
       }
       await db.delete(partners).where(eq(partners.id, p.id));
@@ -105,8 +115,9 @@ async function activerFournisseurDeTest(nom: string, supplierType: "vehicules" |
   });
   await supplier.verifierEntreprise({ supplierProfileId: profil.id, decision: "verifie", actorId: ACTOR_ID });
   await supplier.validerParDirection({ supplierProfileId: profil.id, actorId: ACTOR_ID });
-  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID });
-  await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", actorId: ACTOR_ID });
+  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: await signedContractFixture(profil, ACTOR_ID), actorId: ACTOR_ID });
+  const connexion = await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", environment: "production", actorId: ACTOR_ID });
+  await supplier.testerConnexion(connexion.id, ACTOR_ID);
   await supplier.activerFournisseur({ supplierProfileId: profil.id, actorId: ACTOR_ID });
   return profil;
 }
@@ -239,8 +250,10 @@ async function main() {
   verif("9. export refusé par défaut sans règle Country Policy Engine confirmée (jamais autorisé par défaut)", territoires.exportAllowed === false);
 
   // ── 10. Vehicle Availability Engine ────────────────────────────────────
-  const dispo = await vehicle.assurerDisponibilite(item1.id);
-  verif("10. disponibilité par défaut réellement posée", dispo.status === "available");
+  const unknown = await vehicle.assurerDisponibilite(item1.id);
+  verif("10. aucune disponibilité inventée", unknown===null);
+  const dispo=await vehicle.assurerDisponibilite(item1.id,{actorId:ACTOR_ID,sourceReference:"TEST SUPPLIER FIXTURE CONFIRMATION"});
+  verif("10b. disponibilité déclarée explicitement en fixture",dispo?.status==="available");
 
   // ── 11-12. Préparation : refuse tant qu'un doublon reste à trancher ────
   await vehicle.detecterDoublons(item1.id, ACTOR_ID); // recrée la relation croisée côté item1

@@ -28,6 +28,14 @@ import { payoutSchedules, payoutAuditLog } from "../../payout-engine/schema.js";
 import * as logistics from "../service.js";
 import { appRouter } from "../../router.js";
 
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_logistics") {
+  throw new Error("Dedicated disposable loopback test_business_logistics required");
+}
+
 let ok = 0;
 let total = 0;
 function verif(nom: string, condition: boolean) {
@@ -206,6 +214,10 @@ async function main() {
   const webhookInvalide = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload, signatureHeader: "signature-fausse" });
   verif("8. signature invalide réellement rejetée", webhookInvalide.ok === false && /[Ss]ignature/.test(webhookInvalide.motif));
 
+  const etranger = { legId: legs[1].id, status: "DELIVERED" };
+  const webhookEtranger = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload: etranger, signatureHeader: createHash("sha256").update(process.env[TEST_SECRET_ENV]! + JSON.stringify(etranger)).digest("hex") });
+  const [journalEtranger] = await db.select().from(logisticsWebhookLog).where(eq(logisticsWebhookLog.id, webhookEtranger.logId));
+  verif("8. signature DPD ne modifie pas un leg étranger et journalise erreur", !webhookEtranger.ok && journalEtranger.status === "erreur");
   const webhookValide = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload, signatureHeader: signatureCorrecte });
   verif("8. signature réelle acceptée et statut appliqué", webhookValide.ok === true);
   const legApresWebhook = await logistics.obtenirSuiviExpedition(shipment.id);
