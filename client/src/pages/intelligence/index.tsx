@@ -4,6 +4,7 @@ import { isDedicatedVariant } from "../../lib/appVariant";
 import { NativeAssistantConversation } from "../../components/AssistantFlottant";
 import RegionalLocaleButton from "../../components/RegionalLocaleButton";
 import {useScopedRead} from "../../lib/useScopedRead";
+import {nativeIaRefresh} from "../../components/NativeIaNotifications";
 /**
  * AL-HUDHUD·M — espace IA de la plateforme principale.
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
@@ -16,7 +17,7 @@ import {
   FolderKanban, Gauge, History, Home, Image as ImageIcon, Menu, MessageCircle,
   Mic, Plug, Search, Settings, ShieldCheck, Sparkles, Wrench, Brain as BrainIcon,
   Workflow, Database, ShoppingCart, Cloud, SlidersHorizontal, Library, Clock3,
-  Laptop, Grid2X2, ClipboardCheck, KeyRound, X, Lock, UserRound, Crown, Wallet
+  Laptop, Grid2X2, ClipboardCheck, KeyRound, X, Lock, UserRound, Crown, Wallet, Bell
 } from "lucide-react";
 import { getToken, useAuth } from "../../lib/auth";
 import { retirerBrouillonMetier, effacerBrouillonMetier, type BrouillonMetier } from "../../lib/iaMetiersDraft";
@@ -49,7 +50,7 @@ import "./workspace.css";
 type CleModule =
   | "accueil" | "conversation" | "developpeur" | "voix" | "images" | "documents" | "recherche"
   | "memoire" | "projets" | "agents" | "outils" | "code" | "automatisations"
-  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre" | "explorer" | "plugins" | "personnaliser" | "compte-ia" | "rappels-personnels" | "voix-personnelle";
+  | "integrations" | "parametres" | "permissions" | "usage" | "historique" | "coffre" | "explorer" | "plugins" | "personnaliser" | "compte-ia" | "rappels-personnels" | "voix-personnelle" | "notifications-personnelles";
 
 const MODULES: { cle: Exclude<CleModule,"accueil">; label: string; icone: typeof MessageCircle; Composant: () => JSX.Element | null }[] = [
   { cle: "conversation", label: "Conversation", icone: MessageCircle, Composant: Conversation },
@@ -180,8 +181,8 @@ function IntelligenceWorkspace() {
   const { user,token,isSessionLoading } = useAuth();
   const location=useLocation(),navigate=useNavigate();
   const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
-  const [module, setModule] = useState<CleModule>(()=>{const params=new URLSearchParams(location.search);return params.get("connecteurs")==="1"?(user?.role==="super_admin"?"parametres":"plugins"):params.get("rappels")==="1"&&user?.role!=="super_admin"?"rappels-personnels":"conversation";});
-  useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("connecteurs")==="1"){setModule(user?.role==="super_admin"?"parametres":"plugins");setWorkMode(false)}else if(params.get("rappels")==="1"&&user?.role!=="super_admin"){setModule("rappels-personnels");setWorkMode(false)}},[location.search,user?.role]);
+  const [module, setModule] = useState<CleModule>(()=>{const params=new URLSearchParams(location.search);return params.get("connecteurs")==="1"?(user?.role==="super_admin"?"parametres":"plugins"):params.get("rappels")==="1"&&user?.role!=="super_admin"?"rappels-personnels":isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"?"notifications-personnelles":"conversation";});
+  useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("connecteurs")==="1"){setModule(user?.role==="super_admin"?"parametres":"plugins");setWorkMode(false)}else if(params.get("rappels")==="1"&&user?.role!=="super_admin"){setModule("rappels-personnels");setWorkMode(false)}else if(isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"){setModule("notifications-personnelles");setWorkMode(false)}},[location.search,user?.role]);
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -229,6 +230,8 @@ function IntelligenceWorkspace() {
   },[menuOpen,estDirection]);
   const credentialValid=!!user&&!!token&&token===getToken()&&!isSessionLoading;
   const nativePersonal=credentialValid&&!estDirection&&isDedicatedVariant("intelligence");
+  const unreadIA=trpc.notifications.unreadCount.useQuery({sessionUserId:user?.id,scope:"intelligence"},{...nativeIaRefresh,enabled:nativePersonal});
+  const unreadIACount=nativePersonal&&!unreadIA.isError&&unreadIA.isFetchedAfterMount&&typeof unreadIA.data==="number"?unreadIA.data:0;
   const shellRef=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const shell=shellRef.current;
@@ -284,7 +287,7 @@ function IntelligenceWorkspace() {
   }
 
   const normalise = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
-  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire","explorer","plugins","projets","personnaliser","compte-ia","rappels-personnels","voix-personnelle"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
+  const moduleAutorise=(key:CleModule)=>estDirection||["accueil","conversation","documents","recherche","parametres","memoire","explorer","plugins","projets","personnaliser","compte-ia","rappels-personnels","voix-personnelle","notifications-personnelles"].includes(key)||(key==="developpeur"&&travailAutorise)||(key==="coffre"&&coffreAutorise);
   const moduleVisible=moduleAutorise(module)?module:"conversation";
   const actifDef = MODULES.find((m) => m.cle === moduleVisible);
   const Actif = actifDef?.Composant ?? Conversation;
@@ -355,7 +358,7 @@ function IntelligenceWorkspace() {
     {!estDirection&&(visiblePersonal.length>0||coffreVisible) ? <nav aria-label="Abonnements personnels">
       {matchMenu("Abonnements")&&<Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>}
       {matchMenu("Mon portefeuille IA")&&<Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>}
-      {matchMenu("Notifications de mon compte")&&<Link to="/notifications" onClick={()=>setMenuOpen(false)}><MessageCircle/><span>Notifications de mon compte</span><ChevronRight/></Link>}
+      {matchMenu("Notifications de mon compte")&&<Link to="/notifications" aria-label="Notifications de mon compte" onClick={()=>setMenuOpen(false)}>{nativePersonal?<Bell/>:<MessageCircle/>}<span>Notifications de mon compte{unreadIACount>0&&<small className="block text-blue-700">{unreadIACount} non lue(s)</small>}</span><ChevronRight/></Link>}
       {matchMenu("Mes connexions chiffrées")&&<Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>}
       {coffreVisible?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
     </nav> : null}
@@ -404,7 +407,7 @@ function IntelligenceWorkspace() {
 
   return <div ref={shellRef} data-native-chat={nativePersonal&&moduleVisible==="conversation"?true:undefined} className={`alhud-approved-shell${nativePersonal?" alhud-compact-shell alhud-compact-personal":""}`}>
     <header className="alhud-approved-header" data-alhud-personal={!estDirection||undefined}>
-      <button ref={menuTrigger} type="button" className="alhud-round-button" onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-haspopup={!estDirection?"dialog":undefined} aria-expanded={!estDirection?menuOpen:undefined}><Menu/></button>
+      <button ref={menuTrigger} type="button" className={nativePersonal?"alhud-round-button relative":"alhud-round-button"} onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-haspopup={!estDirection?"dialog":undefined} aria-expanded={!estDirection?menuOpen:undefined} title={unreadIACount>0?unreadIACount+" notifications non lues":undefined}><Menu/>{unreadIACount>0&&<span aria-hidden="true" className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-[#1670be] px-1 text-[10px] font-bold text-white">{unreadIACount>99?"99+":unreadIACount}</span>}</button>
       {travailAutorise ? (
       <div className="alhud-platform-switch" aria-label="Mode de travail">
         <button type="button" className={!modeTravail ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
@@ -438,7 +441,7 @@ function IntelligenceWorkspace() {
           onBrouillonMetierLu={()=>setBrouillonMetier(null)}
         >{moduleVisible === "parametres"
           ? (estDirection ? <Parametres onChooseModule={(key) => choose(key as CleModule)} niveauComplet={true} /> : <PersonalSettings onChooseModule={(key)=>choose(key as CleModule)} travailAutorise={travailAutorise} />)
-          : (moduleVisible === "personnaliser" || moduleVisible === "compte-ia" || moduleVisible === "voix-personnelle") && !estDirection ? <PersonalSettings key={moduleVisible} initialSection={moduleVisible==="personnaliser"?"personal":moduleVisible==="voix-personnelle"?"voice":"account"} onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
+          : (moduleVisible === "personnaliser" || moduleVisible === "compte-ia" || moduleVisible === "voix-personnelle" || moduleVisible === "notifications-personnelles") && !estDirection ? <PersonalSettings key={moduleVisible} initialSection={moduleVisible==="personnaliser"?"personal":moduleVisible==="voix-personnelle"?"voice":moduleVisible==="notifications-personnelles"?"notifications":"account"} onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
           : moduleVisible === "explorer" && !estDirection ? <PersonalExplorer onChooseModule={key=>choose(key as CleModule)} travailAutorise={travailAutorise} />
           : moduleVisible === "plugins" && !estDirection ? <PersonalPlugins />
           : moduleVisible === "rappels-personnels" && !estDirection ? <PersonalReminders />

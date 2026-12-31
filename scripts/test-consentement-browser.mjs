@@ -12,8 +12,9 @@ for(const [name,engine,viewport] of [
  if(process.env.CONSENT_BROWSER_FILTER&&!name.includes(process.env.CONSENT_BROWSER_FILTER))continue;
  const browser=await engine.launch({headless:true,...(engine===chromium&&process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE?{executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE}: {})});
  try {
- async function fixture({ welcome = false, installDismissed = true } = {}){
-  const page=await browser.newPage({viewport,locale:'fr-FR'});
+ async function fixture({ welcome = false, installDismissed = true, native = null } = {}){
+  const userAgent=native?'Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.200 Mobile Safari/537.36 MKAPMSApp/1.7.14 ('+native+')':undefined;
+  const page=await browser.newPage({viewport,locale:'fr-FR',...(userAgent?{userAgent}:{})});
   await page.addInitScript(({welcome,installDismissed})=>{
    if(!welcome)sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
    if(installDismissed)localStorage.setItem("mkapms_install_dismissed",String(Date.now()));
@@ -43,26 +44,36 @@ for(const [name,engine,viewport] of [
  await initial.waitFor({timeout:30000});
  await page.waitForTimeout(500);
  assert.equal(tracked.length,0,'no tracking before choice');
+ const geometry=await initial.evaluate(e=>{
+  const r=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('.mka-consent-action')];
+  return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,buttons:buttons.map(b=>({height:b.getBoundingClientRect().height,background:getComputedStyle(b).backgroundColor,color:getComputedStyle(b).color})),overflow:e.scrollWidth>e.clientWidth+1,modal:e.matches(':modal')};
+ });
+ if(process.env.CONSENT_CAPTURE_DIR)await page.screenshot({path:process.env.CONSENT_CAPTURE_DIR+'/'+name+'.png'});
+ assert(geometry.left>=-1&&geometry.right<=geometry.width+1&&geometry.top>=0&&geometry.bottom<=geometry.height+1&&geometry.bottom>geometry.height-35&&!geometry.overflow&&geometry.modal,JSON.stringify(geometry));
+ assert(geometry.bottom-geometry.top<=Math.min(geometry.height*.55,340),'compact first view '+JSON.stringify(geometry));
+ assert(geometry.buttons.every(b=>b.height>=44),'accessible action targets');
+ assert.deepEqual(geometry.buttons[1],geometry.buttons[2],'accept and refuse equal emphasis');
+ assert.equal(await initial.getByRole('link',{name:'Politique de confidentialité'}).getAttribute('href'),'/confidentialite#choix-confidentialite');
+ assert.equal(await initial.getByRole('checkbox').count(),0,'details only on demand');
+ const priorUrl=page.url();
+ const priorY=await page.evaluate(()=>scrollY);
+ await page.mouse.move(viewport.width/2,Math.max(1,geometry.top/2));
+ await page.mouse.wheel(0,600);
+ await page.waitForTimeout(100);
+ assert.equal(await page.evaluate(()=>scrollY),priorY,"backdrop does not scroll the page");
+ await page.mouse.click(viewport.width/2,Math.max(1,geometry.top/2));
+ await page.keyboard.press('Escape');
+ assert.equal(await initial.count(),1,'backdrop and Escape cannot dismiss');
+ assert.equal(page.url(),priorUrl);
+ assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_audience_v1=')),false,'no choice implied');
+ for(let i=0;i<8;i++){await page.keyboard.press('Tab');assert(await page.evaluate(()=>document.activeElement?.closest('[data-audience-entry="initial"]')!==null||document.activeElement===document.body),'focus stays inside the modal or browser chrome');}
+ await initial.getByRole('button',{name:'Gérer mes préférences'}).click();
  const essential=initial.getByRole('checkbox',{name:'Cookies et stockage indispensables'});
  assert(await essential.isChecked()); assert(await essential.isDisabled());
  const audience=initial.getByRole('checkbox',{name:'Mesure d’audience'});
  const search=initial.getByRole('checkbox',{name:'Statistiques de recherche'});
  assert.equal(await audience.isChecked(),false);assert.equal(await search.isChecked(),false);
- const geometry=await initial.evaluate(e=>{
-  const r=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('.mka-consent-action')];
-  return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight,buttons:buttons.map(b=>({height:b.getBoundingClientRect().height,background:getComputedStyle(b).backgroundColor,color:getComputedStyle(b).color})),overflow:e.scrollWidth>e.clientWidth+1,cssBottom:getComputedStyle(e).bottom,position:getComputedStyle(e).position,visualHeight:visualViewport?.height,clientHeight:document.documentElement.clientHeight,scrollY:scrollY,parent:e.parentElement?.className};
- });
- if(process.env.CONSENT_CAPTURE_DIR)await page.screenshot({path:process.env.CONSENT_CAPTURE_DIR+'/'+name+'.png'});
- assert(geometry.left>=-1&&geometry.right<=geometry.width+1&&geometry.top>=0&&geometry.bottom<=geometry.height+1&&geometry.bottom>geometry.height-35&&!geometry.overflow,JSON.stringify(geometry));
- assert(geometry.bottom-geometry.top>=geometry.height*.35,'large responsive panel');
- assert(geometry.buttons.every(b=>b.height>=44),'accessible action targets');
- assert.deepEqual(geometry.buttons[1],geometry.buttons[2],'accept and refuse equal emphasis');
- assert.equal(await initial.getByRole('link',{name:'Politique de confidentialité'}).getAttribute('href'),'/confidentialite#choix-confidentialite');
- await initial.getByRole('button',{name:'Réduire sans donner mon accord'}).click();
- assert.equal(await initial.count(),0);assert.equal(tracked.length,0);
- assert.equal(await page.evaluate(()=>document.cookie.includes('mkapms_audience_v1=')),false,'reducing does not consent');
- await page.getByRole('button',{name:'Mes choix de confidentialité'}).click();
- await initial.waitFor();
+ assert.equal(await initial.evaluate(e=>e.matches(':modal')),true,'details also modal');
  await search.check();
  assert.equal(await audience.isChecked(),false,'independent choice');
  await initial.getByRole('button',{name:'Enregistrer mes préférences'}).click();
@@ -111,6 +122,7 @@ for(const [name,engine,viewport] of [
  await page.context().addCookies([{name:'mkapms_audience_v1',value:'yes',url:base}]);
  await page.goto(base,{waitUntil:'domcontentloaded'});
  await initial.waitFor({timeout:30000});
+ await initial.getByRole('button',{name:'Gérer mes préférences'}).click();
  assert.equal(await initial.getByRole('checkbox',{name:'Mesure d’audience'}).isChecked(),true,'old consent retained');
  assert.equal(await initial.getByRole('checkbox',{name:'Statistiques de recherche'}).isChecked(),false,'old consent never grants new purpose');
  await initial.getByRole('button',{name:'Tout refuser'}).click();
@@ -141,6 +153,19 @@ for(const [name,engine,viewport] of [
  await installer.waitFor({state:'visible',timeout:15000});
  assert.equal(tracked.length,0,'restoring installer grants no optional consent');
  await page.context().close();
- console.log(name,'PASS initial bottom panel, independent choices, reduce without consent, accept/reject, policy/settings, persistence, withdrawal & install prompt priority');
+ // The same shared privacy component must retain its modal behaviour inside actual native entry variants.
+ for(const [native,path] of [['grandpublic','/'],['pro','/b2b']]){
+  ({page,tracked,initial}=await fixture({native}));
+  await page.goto(base+path,{waitUntil:'domcontentloaded'});
+  await initial.waitFor({timeout:30000});
+  assert(await initial.evaluate(e=>e.matches(':modal')&&e.getBoundingClientRect().height<=Math.min(innerHeight*.55,340)),native+' compact modal');
+  await page.keyboard.press('Escape');
+  assert.equal(await initial.count(),1);
+  await initial.getByRole('button',{name:'Tout refuser'}).click();
+  await cookies(page,'no','no');await initial.waitFor({state:'detached'});
+  assert.equal(tracked.length,0);
+  await page.context().close();
+ }
+ console.log(name,'PASS compact modal, focus/backdrop, independent choices, accept/reject, policy/settings, persistence, withdrawal & install prompt priority');
  }finally{await browser.close();}
 }

@@ -1,10 +1,22 @@
 import {ArrowUpRight,AudioLines,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine} from "lucide-react";
-import {useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
+import {useEffect,useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
 
 export type SuggestionKind="draft"|"photo"|"voice"|"resume"|"translate"|"plan";
 export type SuggestionAction={kind:SuggestionKind;onSelect:()=>void};
 export function suggestionKinds(primary:SuggestionKind,attachmentActive=false):SuggestionKind[]{return attachmentActive?[primary]:[primary,...(["draft","translate","plan"] as const).filter(k=>k!==primary)].slice(0,3);}
+/** Daily rotation varies genuine shortcuts, not invented activity or messages. Context wins. */
+export function nativeSuggestionKinds(primary:SuggestionKind,attachmentActive:boolean,now:Date):SuggestionKind[]{
+ const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86_400_000);
+ const pool:SuggestionKind[]=["draft","translate","plan"];
+ const order=pool.slice(day%pool.length).concat(pool.slice(0,day%pool.length));
+ return attachmentActive?[primary]:primary!=="draft"?[primary,...order.filter(k=>k!==primary)].slice(0,3):order;
+}
+export function useNativeSuggestionKinds(enabled:boolean,primary:SuggestionKind,attachmentActive=false){
+ const [date,setDate]=useState(()=>new Date());
+ useEffect(()=>{if(!enabled)return;const tick=()=>{const next=new Date();setDate(old=>old.toDateString()===next.toDateString()?old:next);};tick();const id=window.setInterval(tick,60_000);document.addEventListener("visibilitychange",tick);window.addEventListener("focus",tick);return()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",tick);window.removeEventListener("focus",tick);};},[enabled]);
+ return enabled?nativeSuggestionKinds(primary,attachmentActive,date):suggestionKinds(primary,attachmentActive);
+}
 export function suggestionDragProgress(startExpanded:boolean,deltaY:number):number{return Math.max(0,Math.min(1,(startExpanded?1:0)-deltaY/120));}
 export function suggestionDragResult(startExpanded:boolean,deltaY:number,elapsedMs:number):boolean{const distance=startExpanded?deltaY:-deltaY;return distance>54||(distance>24&&distance/Math.max(1,elapsedMs)>.45)?!startExpanded:startExpanded;}
 /** Only real owner-scoped recent sessions; no title/text processing, sensitive inference or analytics. */

@@ -12,6 +12,8 @@ if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_
 try{
   mkdirSync(join(root,"mobile"),{recursive:true});
   cpSync(resolve("mobile/www"),join(root,"mobile/www"),{recursive:true});
+  cpSync(resolve("mobile/artwork"),join(root,"mobile/artwork"),{recursive:true});
+  cpSync(resolve("mobile/variants.json"),join(root,"mobile/variants.json"));
   const precedente="https://offline.fixture.invalid/previous";
   for(const [engine,browserType,executablePath] of engines){
     const browser=await browserType.launch({headless:true,executablePath,...engine==="chromium"?{args:["--no-sandbox","--disable-dev-shm-usage"]}:{}});
@@ -28,6 +30,7 @@ try{
           await page.route("**/*",route=>{
             const url=route.request().url();
             if(url===pageOffline)return route.fulfill({contentType:"text/html",body:html});
+            if(url===new URL("icon.png",pageOffline).href)return route.fulfill({contentType:"image/png",body:readFileSync(join(root,dir,"icon.png"))});
             if(url===precedente)return route.fulfill({contentType:"text/html",body:"<html><body>Écran précédent</body></html>"});
             navigations.push(url);
             if(url===cible)return route.fulfill({contentType:"text/html",body:"<html><body>Reprise fixture</body></html>"});

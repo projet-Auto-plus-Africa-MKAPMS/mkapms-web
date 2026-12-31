@@ -45,6 +45,19 @@ try {
  const [secret,ordinary]=await db.insert(notifications).values([{userId:owner.id,title:"PRIVATE_REPORT",body:"Private",type:"info",url:"/superadmin/smart-engine?tab=rapport"},{userId:owner.id,title:"Normal message",body:"Normal",type:"info"}]).returning();
  const notice=notificationsRouter.createCaller(ctx("admin",owner.id)); assert.deepEqual((await notice.list()).map(n=>n.id),[ordinary.id]);assert.equal(await notice.unreadCount(),1);await notice.markAllRead();assert.equal((await db.select().from(notifications).where(eq(notifications.id,secret.id)))[0].read,false);
  const pdg=notificationsRouter.createCaller(ctx("super_admin",owner.id));assert.equal((await pdg.list()).length,2);
+ const [reminder,market,otherReminder,wrongScope]=await db.insert(notifications).values([
+  {userId:owner.id,title:"IA reminder",body:"Personal",type:"systeme",url:"/intelligence?rappels=1"},
+  {userId:owner.id,title:"Market only",body:"Normal",type:"info",url:"/annonces"},
+  {userId:other.id,title:"OTHER_IA",body:"Other",type:"systeme",url:"/intelligence?rappels=1"},
+  {userId:owner.id,title:"INVALID_IA_PREFIX",body:"Normal",type:"systeme",url:"/intelligence-other"}
+ ]).returning();
+ const iaScope={sessionUserId:owner.id,scope:"intelligence" as const};
+ assert.deepEqual((await pdg.list(iaScope)).map(n=>n.id),[reminder.id]);assert.equal(await pdg.unreadCount(iaScope),1);
+ assert.equal((await pdg.list()).length,5);assert.equal(await pdg.unreadCount(),4);
+ await pdg.markRead({...iaScope,id:market.id});await pdg.markAllRead(iaScope);
+ for(const item of [secret,market,otherReminder,wrongScope])assert.equal((await db.select().from(notifications).where(eq(notifications.id,item.id)))[0].read,false);
+ assert.equal((await db.select().from(notifications).where(eq(notifications.id,reminder.id)))[0].read,true);
+
  const businessAdmin=supportOsRouter.createCaller(ctx("admin",owner.id));const d=await businessAdmin.dossierMessage({texte:"avis client"});assert.doesNotMatch(JSON.stringify(d),/PRIVATE_CONTROL|PRIVATE_DETAILS/);assert.match(d.etapes.find(e=>e.etape==="journaux")!.constat,/non vérifiées/);assert.equal(d.etapes.find(e=>e.etape==="journaux")?.lu,false);
  const reputation=await reputationEngineRouter.createCaller(ctx("admin",owner.id)).centre();assert.equal(reputation.alertesIADisponibles,false);assert.deepEqual(reputation.alertesIA,[]);
  const pdgReputation=await reputationEngineRouter.createCaller(ctx("super_admin",owner.id)).centre();assert.equal(pdgReputation.alertesIADisponibles,true);assert.ok(pdgReputation.alertesIA.some(a=>a.titre==="PRIVATE_CONTROL avis"));

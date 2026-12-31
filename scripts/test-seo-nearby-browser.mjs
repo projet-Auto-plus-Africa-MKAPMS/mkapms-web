@@ -15,10 +15,11 @@ async function setup(context){
   const results=names.map((method,i)=>{
    const arg=inputs[i]?.json??inputs.json??{};calls.push([method,arg]);let json;
    if(method==="annonces.list"){
-    const fixture=(id,titre,latitude,longitude)=>({id,titre,marque:"TEST",modele:"QA",prix:"1000",prixJour:"20",type:arg.type,ville:"Lyon",pays:"FR",latitude,longitude,status:"publiee",vendeurType:"particulier"});
+    const fixture=(id,titre,latitude,longitude)=>({id,titre,marque:"TEST",modele:"QA",prix:"1000",prixJour:"20",type:arg.type,ville:arg.ville||"Lyon",pays:arg.pays||"FR",latitude,longitude,status:"publiee",vendeurType:"particulier"});
     const items=arg.ville ? [fixture(90001,"Fixture ville",null,null)] : [fixture(90002,"Fixture proche",45.765,4.840),fixture(90003,"Fixture lointaine",48.8566,2.3522),fixture(90004,"Fixture inconnue",null,null)];
     json={items,total:items.length};
-   } else if(method==="auth.me")json=null;
+   } else if(method==="annonces.facettes")json={villes:arg.pays==="GN"?[{valeur:"Conakry",n:1}]:arg.pays==="FR"?[{valeur:"Lyon",n:1}]:[]};
+   else if(method==="auth.me")json=null;
    else if(method==="resilience.acces")json={open:true};
    else if(method==="currency.rates")json={rates:{EUR:1},live:false};
    else if(method==="buttonEngine.resoudre")json={genre:"navigation",cible:"/services",cibleCassee:false};
@@ -87,4 +88,30 @@ try{
  assert.equal(await g.locator('link[rel="canonical"]').getAttribute("href"),origin+"/b2b?metier=transport");
  console.log("GPS + city-only listings & B2B canonical PASS");
  await gps.close();
+ // Actual proximity page on phone, tablet and desktop: no inferred/default country,
+ // real country-specific published city options, strict filters, useful footer routes.
+ for(const width of [320,390,768,1440]){
+  const context=await browser.newContext({viewport:{width,height:width<600?750:900},locale:"fr-FR"});
+  const local=await setup(context);
+  await local.goto(base+"/recherche?type=vente",{waitUntil:"domcontentloaded"});
+  const country=local.getByLabel("Pays des annonces");
+  await country.waitFor();assert.equal(await country.inputValue(),"","neutral country despite device language");
+  const form=local.getByRole("region",{name:"Recherche locale internationale"});
+  await local.getByTestId("nearby-hero").waitFor();
+  const geometry=await local.getByTestId("nearby-hero").evaluate(e=>({height:e.getBoundingClientRect().height,viewport:innerWidth,title:getComputedStyle(e.querySelector("h1")).fontSize,subtitle:getComputedStyle(e.querySelector("p")).fontSize,padding:getComputedStyle(e).padding,titleHeight:e.querySelector("h1").getBoundingClientRect().height}));\n  assert(geometry.height<330,"compact hero at "+width+" "+JSON.stringify(geometry));
+  assert.equal(await form.getByLabel("Villes des annonces").count(),0,"no country has no inferred cities");
+  const footer=local.getByTestId("nearby-services-footer");
+  for(const [name,href] of [["Acheter","/acheter"],["Louer","/louer"],["Garages","/garages"],["Pièces automobiles","/pieces"],["Carte mondiale","/carte"],["Tous les services","/services"]]) assert.equal(await footer.getByRole("link",{name,exact:true}).getAttribute("href"),href);
+  await country.selectOption("FR");await form.getByLabel("Villes des annonces").selectOption("Lyon");
+  await form.getByRole("button",{name:"Rechercher",exact:true}).click();await local.getByText("Fixture ville",{exact:true}).waitFor();
+  assert(calls.some(([m,a])=>m==="annonces.list"&&a.ville==="Lyon"&&a.pays==="FR"&&a.villeExacte));
+  await country.selectOption("GN");assert.equal(await form.getByLabel("Ville des annonces",{exact:true}).inputValue(),"");
+  await form.getByLabel("Villes des annonces").selectOption("Conakry");
+  const start=calls.length;await form.getByRole("button",{name:"Rechercher",exact:true}).click();
+  await local.getByText("Fixture ville",{exact:true}).waitFor();
+  const deadline=Date.now()+10000;while(!calls.slice(start).some(([m,a])=>m==="annonces.list"&&a.ville==="Conakry"&&a.pays==="GN")&&Date.now()<deadline)await new Promise(r=>setTimeout(r,50));
+  assert(calls.slice(start).some(([m,a])=>m==="annonces.list"&&a.ville==="Conakry"&&a.pays==="GN"&&a.villeExacte));
+  assert(!(await local.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2)),"horizontal overflow "+width);
+  console.log(width,"PASS neutral country, real city selection, scoped search, compact hero, no overflow and useful footer");await context.close();
+ }
 }finally{await browser.close();}

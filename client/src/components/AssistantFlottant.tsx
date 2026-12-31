@@ -24,7 +24,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "./NativeVoiceOptions";
 import { TurnVoiceScreen } from "./TurnVoiceScreen";
 import StandaloneGreeting from "./StandaloneGreeting";
-import StandaloneSuggestion, {suggestionDraft,suggestionKinds,type SuggestionKind} from "./StandaloneSuggestion";
+import StandaloneSuggestion, {suggestionDraft,useNativeSuggestionKinds,type SuggestionKind} from "./StandaloneSuggestion";
 import {useStandaloneComposerKeyboard} from "../lib/useStandaloneComposerKeyboard";
 import { StandaloneReplyActions } from "./StandaloneReplyActions";
 import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
@@ -199,7 +199,8 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const [menuVisiteur,setMenuVisiteur]=useState(false);
   const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
   const [railReplie,setRailReplie]=useState(false);
-  const webStandalone=standalone&&!isDedicatedVariant("intelligence");
+  const nativeStandalone=standalone&&isDedicatedVariant("intelligence");
+  const webStandalone=standalone&&!nativeStandalone;
   const webDesktop=webStandalone&&fenetre.width>=1024;
   const [travailVisiteur,setTravailVisiteur]=useState(false);
   const [composerMenu,setComposerMenu]=useState<"pieces"|"reflexion"|"modele"|"vocal"|null>(null);
@@ -208,6 +209,8 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const [composerFocus,setComposerFocus]=useState(false);
   const [headerEditing,setHeaderEditing]=useState(false);
   const [recentUse,setRecentUse]=useState<{kind:SuggestionKind;at:number}|null>(null);
+  const [dernierEchange,setDernierEchange]=useState<{ok:boolean;at:number}|null>(null);
+  const statusUtils=trpc.useUtils();
   const photosNatives=useRef<HTMLInputElement>(null);
   const cameraNative=useRef<HTMLInputElement>(null);
   const basculerMenu=(menu: NonNullable<typeof composerMenu>)=>setComposerMenu(m=>m===menu?null:menu);
@@ -279,6 +282,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     onSuccess: (r, v) => {
       const cle = v.domaine ?? "automobile";
       if(domainePublicPayant(cle))pro.refresh();
+      if(nativeStandalone){setDernierEchange({ok:r.ok,at:Date.now()});void statusUtils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
       if(standalone && r.ok)setRecentUse({kind:v.images?.length?"photo":"draft",at:Date.now()});
       setFils((f) => ({
         ...f, [cle]: { sessionId: r.sessionId, messages: [
@@ -288,6 +292,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       }));
     },
     onError: (_e, v) => {
+      if(nativeStandalone){setDernierEchange({ok:false,at:Date.now()});void statusUtils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
       const cle = v.domaine ?? "automobile";
       if(domainePublicPayant(cle))pro.refresh();
       setFils((f) => ({ ...f, [cle]: { ...f[cle] ?? FIL_VIDE, messages: [
@@ -297,7 +302,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   });
   const bloque = assistant.isPending || lecturePhotos || dictee;
   const primarySuggestion:SuggestionKind=photos.length?"photo":previousBranch?"resume":recentUse&&Date.now()-recentUse.at<30*60_000?recentUse.kind:"draft";
-  const entrySuggestions=suggestionKinds(primarySuggestion,photos.length>0).map(kind=>({kind,onSelect:()=>{
+  const entrySuggestions=useNativeSuggestionKinds(nativeStandalone,primarySuggestion,photos.length>0).map(kind=>({kind,onSelect:()=>{
     if(question.trim()||bloque)return;
     if(kind==="resume"&&previousBranch){swapBranch();return;}
     if(kind==="photo"&&!photos.length){photosNatives.current?.click();return;}
@@ -441,11 +446,12 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   }
   function swapBranch(){
     if(!standalone||bloque||!previousBranch)return;
-    const source=previousBranch;setPreviousBranch({fil,question,photos});
+    const source=previousBranch;setPreviousBranch({fil,question,photos});setDernierEchange(null);
     setFils(f=>({...f,[code]:source.fil}));setQuestion(source.question);setPhotos(source.photos);setNote("Fil précédent restauré.");
   }
   function nouvelleConversation() {
     if (bloque) return;
+    setDernierEchange(null);
     setFils((f) => ({ ...f, [code]: FIL_VIDE }));
     setQuestion(""); setPhotos([]); setErreurPhoto(""); setNote("");
     entree.current?.focus({ preventScroll:true });
@@ -594,6 +600,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <Link to="/connexion?tab=register&next=%2Fintelligence" className="flex items-center gap-3 p-3"><UserRound/><span>Créer un compte</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><FileText/><span>Projets et documents <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><MessageCircle/><span>Historique personnel <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
+          {nativeStandalone&&<Link to="/notifications" className="flex items-center gap-3 p-3"><MessageCircle/><span>Notifications <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>}
           <Link to="/ia/abonnements" className="flex items-center gap-3 p-3"><Sparkles/><span>Offres et abonnements</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
@@ -643,7 +650,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
     </div>}
 
     <div ref={boite} data-chat-transcript={standalone||undefined} onScroll={e=>{const el=e.currentTarget;suivreFil.current=el.scrollHeight-el.scrollTop-el.clientHeight<48;}} aria-live="polite" aria-label="Conversation" className={`min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 ${standalone?"bg-white w-full max-w-4xl self-center":"bg-[#f3f7fa]"}`}>
-      <EtatServiceIntelligence compact nomAffiche={standalone?"AL-HUDHUD·M":undefined} domaine={domainePublicAutorise(code,portee)?code:undefined}/>
+      {(!nativeStandalone||!travailVisiteur)&&<EtatServiceIntelligence compact nativeIA={nativeStandalone} dernierEchange={dernierEchange} nomAffiche={standalone?"AL-HUDHUD·M":undefined} domaine={domainePublicAutorise(code,portee)?code:undefined}/>}
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
       {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><Link to="/connexion?tab=register&next=%2Fintelligence" className="ml-2 mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 font-semibold">Créer un compte</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
       {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<><StandaloneGreeting/>{!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&<StandaloneSuggestion key={entrySuggestions.map(a=>a.kind).join(":")} actions={entrySuggestions}/>}</>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}

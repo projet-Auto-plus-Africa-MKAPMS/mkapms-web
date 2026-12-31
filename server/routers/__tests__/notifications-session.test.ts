@@ -15,6 +15,11 @@ test("notification identity mismatch is rejected before any database read/write"
   await assert.rejects(account2.unreadCount({ sessionUserId: 1 }), refus);
   await assert.rejects(account2.markRead({ id: 1, sessionUserId: 1 }), refus);
   await assert.rejects(account2.markAllRead({ sessionUserId: 1 }), refus);
+  const scope={sessionUserId:1,scope:"intelligence" as const};
+  await assert.rejects(account2.list(scope),refus);
+  await assert.rejects(account2.unreadCount(scope),refus);
+  await assert.rejects(account2.markRead({...scope,id:1}),refus);
+  await assert.rejects(account2.markAllRead(scope),refus);
 });
 test("guest cannot obtain or change notifications by submitting a user id", async () => {
   const guest = caller(null);

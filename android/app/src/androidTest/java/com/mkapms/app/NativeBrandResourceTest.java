@@ -38,10 +38,10 @@ public class NativeBrandResourceTest {
     private static int expectedBackground(String pkg) {
         switch (pkg) {
             case "com.mkapms.app": return 0xFF0B0B0F;
-            case "com.mkapms.pro": return 0xFF143653;
-            case "com.mkapms.intelligence": return 0xFF302449;
-            case "com.mkapms.investor": return 0xFF143B32;
-            case "com.mkapms.command": return 0xFF492730;
+            case "com.mkapms.pro": return 0xFF071B12;
+            case "com.mkapms.intelligence": return 0xFF030D1B;
+            case "com.mkapms.investor": return 0xFF160F08;
+            case "com.mkapms.command": return 0xFF121213;
             default: throw new AssertionError("Unexpected package");
         }
     }

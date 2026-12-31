@@ -151,14 +151,13 @@ for(const [name,engine,executablePath] of engines){
   for(const c of cases.slice(0,3)){
     // Set up the expectation before navigation, then wait for the real
     // fixture response/body, not an arbitrary sleep or ignored error.
-    const estimation=page.waitForResponse(r=>new URL(r.url()).pathname.split("/api/trpc/")[1]?.split(",").includes("annonces.estimate"));
+    const estimation=page.waitForResponse(r=>new URL(r.url()).pathname.split("/api/trpc/")[1]?.split(",").includes("annonces.estimate")).then(async response=>({response,body:await response.json()}));
     await page.goto(base+c.path,{waitUntil:"domcontentloaded"});
     await page.getByRole("heading",{name:c.name,exact:true}).waitFor({timeout:60000});
-    const reponseEstimation=await estimation;
+    const {response:reponseEstimation,body:corpsEstimation}=await estimation;
     assert(reponseEstimation.ok(),"estimate fixture responds successfully");
     const estimationUrl=new URL(reponseEstimation.url());
     const indexEstimation=estimationUrl.pathname.split("/api/trpc/")[1].split(",").indexOf("annonces.estimate");
-    const corpsEstimation=await reponseEstimation.json();
     const estimationResult=Array.isArray(corpsEstimation)?corpsEstimation[indexEstimation]:corpsEstimation;
     assert.equal(estimationResult?.result?.data?.json?.method,"estimation_marche","estimate fixture is consumed without an error/retry");
     const navigation=page.locator(nav);

@@ -1,6 +1,7 @@
 /** Vérifie la génération par variante et le script de reprise exact, sans réseau. */
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, cpSync, mkdirSync, rmSync } from "node:fs";
+import sharp from "sharp";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { runInNewContext } from "node:vm";
@@ -12,6 +13,8 @@ const root = mkdtempSync(join(tmpdir(),"mkapms-offline-test-"));
 try {
   mkdirSync(join(root,"mobile"),{recursive:true});
   cpSync(resolve("mobile/www"),join(root,"mobile/www"),{recursive:true});
+  cpSync(resolve("mobile/artwork"),join(root,"mobile/artwork"),{recursive:true});
+  cpSync(resolve("mobile/variants.json"),join(root,"mobile/variants.json"));
   let cases = 0;
   for (const base of [undefined, "https://staging.example.test/preview/"]) {
     for (const [variant,v] of Object.entries(variantes)) {
@@ -22,7 +25,10 @@ try {
       const html = readFileSync(join(root,path,"index.html"),"utf8");
       const url = html.match(/data-mkapms-resume-url="([^"]+)"/)[1];
       assert.equal(url,expected,variant);
-      assert.deepEqual(readFileSync(join(root,path,"icon.png")),readFileSync("mobile/www/icon.png"));
+      assert(html.includes(`<title>${v.appName}</title>`)&&html.includes(`alt="${v.appName}"`)&&html.includes(`background: ${v.nativeLaunchBackground};`));
+      const icon=readFileSync(join(root,path,"icon.png"));
+      assert.deepEqual(icon,await sharp(`mobile/artwork/${variant}-launcher.png`).resize(192,192,{kernel:"lanczos3"}).png({compressionLevel:9}).toBuffer());
+      assert(icon.length<100000,"offline asset stays small");
       const js = html.match(/<script>([\s\S]+?)<\/script>/)[1];
       // On exécute le même script embarqué, pas une réimplémentation du clic.
       for (const historyLength of [1,2]) {

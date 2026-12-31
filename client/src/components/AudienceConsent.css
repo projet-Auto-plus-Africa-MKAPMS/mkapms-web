@@ -1,4 +1,4 @@
-/* Centre de confidentialité : panneau de bas de page, lisible sans bloquer la navigation. */
+/* Centre de confidentialité : fenêtre compacte en bas, sans interaction d’arrière-plan avant le choix. */
 .mka-consent {
   box-sizing: border-box;
   color: #142d46;
@@ -12,16 +12,27 @@
 .mka-consent-panel {
   position: fixed;
   z-index: 60;
-  width: min(1050px, calc(100vw - 32px));
+  width: min(620px, calc(100vw - 32px));
+  max-width:none;
+  margin: 0;
+  top: auto; right: auto;
   left: 50%;
   bottom: max(14px, env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  display: flex;
   flex-direction: column;
-  max-height: min(86vh, 760px);
-  max-height: min(86dvh, 760px);
+  max-height: min(85vh, 650px);
+  max-height: min(85dvh, 650px);
   box-shadow: 0 16px 70px rgba(13, 43, 76, .35), 0 0 0 1px rgba(255,255,255,.55);
 }
+.mka-consent-panel[open] { display:flex; }
+.mka-consent-panel::backdrop { background:rgba(15, 23, 42, .42); }
+html:has(.mka-consent-panel[open]), body:has(.mka-consent-panel[open]) { overflow:hidden; overscroll-behavior:none; }
+.mka-consent-panel[data-consent-details="false"] .mka-consent-scroll { padding:18px 20px 10px; }
+.mka-consent-panel[data-consent-details="false"] .mka-consent-icon { width:38px; height:38px; border-radius:12px; }
+.mka-consent-panel[data-consent-details="false"] h2 { font-size:clamp(20px, 2.5vw, 25px); }
+.mka-consent-panel[data-consent-details="false"] .mka-consent-kicker { display:none; }
+.mka-consent-panel[data-consent-details="false"] .mka-consent-intro { margin:10px 0 0; font-size:14px; line-height:1.45; }
+.mka-consent-panel[data-consent-details="false"] .mka-consent-actions { padding:12px 20px; gap:8px; }
 .mka-consent-inline { margin: 20px 0; }
 .mka-consent-scroll {
   min-height: 0;
@@ -34,7 +45,6 @@
 .mka-consent-heading { flex:1; min-width:0; }
 .mka-consent-kicker { color:#1b5083; font-weight:700; font-size:12px; letter-spacing:.075em; text-transform:uppercase; }
 .mka-consent h2 { color:#102f50; font-size:clamp(23px,3vw,34px); font-weight:800; letter-spacing:-.025em; line-height:1.13; margin:4px 0 0; }
-.mka-consent-minimize { flex:none; display:grid; place-items:center; color:#19436a; background:#eef4fa; border:1px solid #d5e0ec; width:44px; height:44px; border-radius:14px; }
 .mka-consent-intro { margin:15px 0; color:#304c63; line-height:1.6; }
 .mka-consent-intro a { color:#174c89; font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .mka-consent-categories { min-width:0; display:grid; gap:10px; }
@@ -58,7 +68,7 @@
 .mka-consent-reopen { position:fixed; z-index:60; bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 64px); left:max(12px,env(safe-area-inset-left,0px)); display:flex; align-items:center; gap:8px; padding:10px 14px; min-height:44px; max-width:calc(100vw - 24px); border:1px solid #245d93; border-radius:14px; color:white; background:#174b81; font-size:13px; font-weight:700; box-shadow:0 6px 24px #172f4966; }
 .mka-consent :is(a,button,input):focus-visible,.mka-consent-reopen:focus-visible { outline:3px solid #ac750e; outline-offset:3px; }
 @media (max-width:600px) {
-  .mka-consent-panel { width:100%; bottom:0; max-height: min(88vh, 760px); max-height:min(88dvh,760px); border-radius:22px 22px 0 0; }
+  .mka-consent-panel { width:calc(100% - 20px); bottom:max(10px,env(safe-area-inset-bottom,0px)); max-height: min(85vh, 650px); max-height:min(85dvh,650px); border-radius:20px; }
   .mka-consent-panel .mka-consent-scroll { padding-left:max(15px,env(safe-area-inset-left,0px)); padding-right:max(15px,env(safe-area-inset-right,0px)); }
   .mka-consent-panel .mka-consent-actions { padding:12px max(15px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(15px,env(safe-area-inset-left,0px)); }
   .mka-consent-category { padding:11px 9px; gap:9px; }
@@ -87,3 +97,9 @@
 /* La proposition PWA revient dès que le panneau de confidentialité se ferme.
    Une autre invitation ne doit jamais recouvrir les choix de consentement. */
 body:has([data-audience-entry="initial"]) [data-install-prompt] { display:none; }
+
+@media (max-width:600px) {
+  .mka-consent-panel[data-consent-details="false"] .mka-consent-scroll { padding:14px 14px 8px; }
+  .mka-consent-panel[data-consent-details="false"] .mka-consent-actions { padding:10px 14px; }
+  .mka-consent-panel[data-consent-details="false"] .mka-consent-action { min-height:44px; padding:8px 5px; font-size:13px; }
+}

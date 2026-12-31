@@ -11597,6 +11597,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "identity",
       "livraison",
       "livraison_vehicule",
+      "notification",
       "payment",
       "product_engine",
       "resilience",
@@ -11604,6 +11605,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "shop_link",
       "smart",
       "vo_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "notification"
     ],
     "dependances": [
       "achat",
@@ -11623,6 +11627,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison",
       "livraison_vehicule",
       "monitoring",
+      "notification",
       "payment",
       "product_engine",
       "resilience",
@@ -11699,6 +11704,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "livraison_vehicule": [
         "estimate-gateway/gateway.ts importe vehicle-delivery/service.ts",
         "estimate-gateway/gateway.ts importe vehicle-delivery/schema.ts"
+      ],
+      "notification": [
+        "client/src/pages/intelligence/index.tsx appelle trpc.notifications",
+        "client/src/pages/intelligence/index.tsx embarque components/NativeIaNotifications.tsx (trpc.notifications)"
       ],
       "payment": [
         "connectors/developer-consent/index.ts importe ia-commerce/catalog.ts",
@@ -11788,11 +11797,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/admin/intelligences",
           "/intelligence"
         ],
-        "cliquables": 31,
+        "cliquables": 30,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 82,
-        "mots": 272
+        "mots": 274
       }
     ],
     "ecransHotes": [
@@ -12094,7 +12103,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 113,
-    "mots": 480,
+    "mots": 482,
     "battement": "sonde",
     "manques": [
       {
@@ -15175,6 +15184,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "financial_intelligence",
       "garage",
       "identity",
+      "intelligences",
       "livraison",
       "location",
       "marketing",
@@ -15243,8 +15253,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15257,8 +15267,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15341,8 +15351,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15355,8 +15365,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15369,8 +15379,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15383,8 +15393,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15397,8 +15407,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15411,8 +15421,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15425,8 +15435,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15439,8 +15449,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15453,8 +15463,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15495,8 +15505,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 51,
-        "mots": 150,
+        "textes": 52,
+        "mots": 152,
         "composantsRendus": [
           "client/src/pages/Notifications.tsx"
         ]
@@ -15533,6 +15543,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "route": "/parametres",
         "composants": [
           "trpc.notificationOs"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/intelligence/index.tsx",
+        "route": "/admin/intelligences",
+        "composants": [
+          "components/NativeIaNotifications.tsx",
+          "trpc.notifications"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/intelligence/index.tsx",
+        "route": "/intelligence",
+        "composants": [
+          "components/NativeIaNotifications.tsx",
+          "trpc.notifications"
         ]
       },
       {
@@ -15575,8 +15601,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "public"
     ],
-    "textes": 687,
-    "mots": 2045,
+    "textes": 699,
+    "mots": 2069,
     "battement": "pont_os",
     "manques": []
   },
@@ -22428,11 +22454,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/recherche"
         ],
-        "cliquables": 6,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 28,
-        "mots": 199
+        "textes": 37,
+        "mots": 247
       },
       {
         "fichier": "client/src/pages/RechercheUniverselle.tsx",
@@ -22493,8 +22519,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 204,
-    "mots": 1109,
+    "textes": 213,
+    "mots": 1157,
     "battement": "pont_os",
     "manques": [
       {
