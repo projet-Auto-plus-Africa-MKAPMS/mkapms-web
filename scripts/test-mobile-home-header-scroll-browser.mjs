@@ -8,6 +8,8 @@ const engines=[["chromium",chromium,process.env.CHROMIUM_PATH||undefined]];
 if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_PATH||undefined]);
 async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false,installed=null}={}){
  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024,...(native?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 (grandpublic)"}:{})});
+ // Explicitly refuse optional analytics in these navigation fixtures; no consent overlay blocks the controls.
+ await ctx.addCookies([{name:"mkapms_audience_v1",value:"no",url:origin},{name:"mkapms_search_metrics_v2",value:"no",url:origin}]);
  await ctx.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
 
  // Browser API signals only: these are not physical Android/iPhone tests.
@@ -67,10 +69,13 @@ async function assertPresentation(p,width,application=false){
   const rect=await intro.boundingBox(),heroRect=await hero.boundingBox();
   assert(rect.x>=-1&&rect.x+rect.width<=width+1&&rect.height>0,"responsive web panel");
   near(rect.y+rect.height,heroRect.y,"new presentation flows directly into existing hero");
-  const cta=intro.getByRole("link",{name:"Explorer les services"});
-  assert.equal(await cta.getAttribute("href"),"/services","web presentation links existing service directory");
-  const bounds=await cta.boundingBox();
-  assert(bounds.height>=44&&bounds.x>=0&&bounds.x+bounds.width<=width+1,"web link fits and is touchable");
+  assert.equal(await intro.locator("a,button,[role=button],[role=link]").count(),0,"presentation is text only, no duplicate CTA");
+  const paragraphs=await intro.locator("p").evaluateAll(els=>els.map(el=>({align:getComputedStyle(el).textAlign,rect:el.getBoundingClientRect().toJSON()})));
+  assert.equal(paragraphs.length,3,"all introduction copy retained");
+  for(const {align,rect:pRect} of paragraphs){
+   assert.equal(align,"center","presentation text centered");
+   near(pRect.x+pRect.width/2,rect.x+rect.width/2,"presentation text centered horizontally");
+  }
  }else assert(!(await intro.isVisible()),"desktop appearance unchanged");
 }
 function assertStatusBand(m,safe,label,fullyVisible=false){
@@ -157,7 +162,7 @@ for(const [kind,browserType,executablePath] of engines){
     near((await measure(p)).headerTop,0,"header restored on return to home");
     assertStatusBand(await measure(p),safe,"home after navigation",true);
     if(width===390){
-     await p.getByTestId("main-web-home-intro").getByRole("link",{name:"Explorer les services"}).click();
+     await p.getByTestId("home-premium-services").getByRole("link",{name:"Tout voir",exact:true}).click();
      await p.waitForURL(/\/services$/);
      await p.locator(".mka-shared-bottom-nav").getByRole("link",{name:"Accueil"}).click();
      await p.getByTestId("main-web-home-intro").waitFor();
