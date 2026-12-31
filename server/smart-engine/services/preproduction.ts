@@ -25,6 +25,8 @@ export type StagingStatus =
   | "integre"
   | "rejete";
 
+type StagingQuery = Pick<typeof db, "select" | "insert">;
+
 interface CreateStagingInput {
   type: StagingType;
   title: string;
@@ -33,8 +35,8 @@ interface CreateStagingInput {
   metadata?: Record<string, unknown>;
 }
 
-export async function createStagingItem(input: CreateStagingInput) {
-  const [row] = await db
+export async function createStagingItem(input: CreateStagingInput, executor: StagingQuery = db) {
+  const [row] = await executor
     .insert(smartStaging)
     .values({
       type: input.type,
@@ -44,15 +46,16 @@ export async function createStagingItem(input: CreateStagingInput) {
       metadata: input.metadata ?? null,
       status: "brouillon",
       origin: "evolution_autonome",
+      createdAt: new Date(),
     })
     .returning();
   return row;
 }
 
 /** Current task status is authoritative; the approval snapshot is history only. */
-async function stagingExecution(ids: number[]) {
+export async function stagingExecution(ids: number[], executor: StagingQuery = db) {
   if (!ids.length) return new Map<number, StagingExecution>();
-  const tasks = await db.select({
+  const tasks = await executor.select({
     id: smartActionTasks.id, sourceId: smartActionTasks.sourceId,
     status: smartActionTasks.status, failureReason: smartActionTasks.failureReason,
     verifiedAt: smartActionTasks.verifiedAt,
@@ -64,7 +67,7 @@ async function stagingExecution(ids: number[]) {
     if (task.sourceId !== null && !latest.has(task.sourceId)) latest.set(task.sourceId, task);
   }
   const taskIds = [...latest.values()].filter(task => task.status === "termine").map(task => task.id);
-  const proofSteps = taskIds.length ? await db.select({
+  const proofSteps = taskIds.length ? await executor.select({
     taskId: smartActionSteps.taskId, step: smartActionSteps.step, status: smartActionSteps.status,
     detail: smartActionSteps.detail, evidence: smartActionSteps.evidence,
   }).from(smartActionSteps).where(and(inArray(smartActionSteps.taskId, taskIds),
