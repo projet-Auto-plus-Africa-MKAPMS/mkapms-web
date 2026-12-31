@@ -306,6 +306,7 @@ const ContratsFlottes = lazy(() => import("./pages/garage/ContratsFlottes"));
 const ControleQualiteGarage = lazy(() => import("./pages/garage/ControleQualiteGarage"));
 const ControleQualitePremium = lazy(() => import("./pages/garage/ControleQualitePremium"));
 const ControleTechnique = lazy(() => import("./pages/garage/ControleTechnique"));
+const MecanicienDomicile = lazy(() => import("./pages/garage/MecanicienDomicile"));
 const DemandeDevis = lazy(() => import("./pages/garage/DemandeDevis"));
 const DepannageAvance = lazy(() => import("./pages/garage/DepannageAvance"));
 const DepannageGarage = lazy(() => import("./pages/garage/DepannageGarage"));
@@ -1165,6 +1166,7 @@ export default function App() {
             <Route path="/garage/controle-qualite-garage" element={<U name="Garage"><ControleQualiteGarage /></U>} />
             <Route path="/garage/controle-qualite-premium" element={<U name="Garage"><ControleQualitePremium /></U>} />
             <Route path="/garage/controle-technique" element={<U name="Garage"><ControleTechnique /></U>} />
+            <Route path="/mecanicien-domicile" element={<U name="Garage"><MecanicienDomicile /></U>} />
             <Route path="/garage/demande-devis" element={<U name="Garage"><DemandeDevis /></U>} />
             <Route path="/garage/depannage-avance" element={<U name="Garage"><DepannageAvance /></U>} />
             <Route path="/garage/depannage-garage" element={<U name="Garage"><DepannageGarage /></U>} />

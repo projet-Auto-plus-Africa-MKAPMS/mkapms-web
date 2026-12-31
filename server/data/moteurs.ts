@@ -528,6 +528,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/annonces.ts importe audit.ts"
       ],
       "avis_reputation": [
+        "client/src/pages/Devis.tsx embarque components/HomeMechanicSelection.tsx (trpc.reputationEngine)",
         "client/src/pages/Vehicule.tsx appelle trpc.reviews"
       ],
       "boutons": [
@@ -552,7 +553,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/annonces.ts publie des événements"
       ],
       "garage": [
-        "client/src/pages/Devis.tsx appelle trpc.garages"
+        "client/src/pages/Devis.tsx appelle trpc.garages",
+        "client/src/pages/Devis.tsx embarque components/HomeMechanicSelection.tsx (trpc.garages)"
       ],
       "identity": [
         "routers/annonces.ts importe identity-os/identite-officielle.ts",
@@ -711,8 +713,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 45,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 258,
-        "mots": 1062
+        "textes": 262,
+        "mots": 1073
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1389,8 +1391,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 1869,
-    "mots": 7144,
+    "textes": 1873,
+    "mots": 7155,
     "battement": "sonde",
     "manques": [
       {
@@ -3975,6 +3977,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "route": "/vehicule/:id",
         "composants": [
           "trpc.reviews"
+        ]
+      },
+      {
+        "fichier": "client/src/pages/Devis.tsx",
+        "route": "/devis",
+        "composants": [
+          "components/HomeMechanicSelection.tsx"
         ]
       },
       {
@@ -9943,6 +9952,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/garage/transfert-dossiers",
       "/garage/vehicules-attente",
       "/garages",
+      "/mecanicien-domicile",
       "/reparer",
       "/superadmin/admin-garage",
       "/superadmin/garages/:garageId"
@@ -9953,11 +9963,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage-auto"
         ],
-        "cliquables": 0,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 8,
-        "mots": 19
+        "textes": 10,
+        "mots": 32
       },
       {
         "fichier": "client/src/pages/GaragePlus.tsx",
@@ -9967,8 +9977,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 17,
-        "mots": 83
+        "textes": 18,
+        "mots": 95
       },
       {
         "fichier": "client/src/pages/Garages.tsx",
@@ -9979,7 +9989,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 169,
-        "mots": 686
+        "mots": 692
       },
       {
         "fichier": "client/src/pages/garage/AssistanceRoutiere.tsx",
@@ -10069,8 +10079,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 13,
-        "mots": 90
+        "textes": 14,
+        "mots": 93
       },
       {
         "fichier": "client/src/pages/garage/DepannageAvance.tsx",
@@ -10182,11 +10192,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage"
         ],
-        "cliquables": 2,
+        "cliquables": 0,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 36,
-        "mots": 147
+        "textes": 5,
+        "mots": 45
       },
       {
         "fichier": "client/src/pages/garage/GarageParticulier.tsx",
@@ -10245,6 +10255,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "composantsRendus": [
           "client/src/components/editorial/EsthetiqueLavageTrustSection.tsx"
         ]
+      },
+      {
+        "fichier": "client/src/pages/garage/MecanicienDomicile.tsx",
+        "routes": [
+          "/mecanicien-domicile"
+        ],
+        "cliquables": 1,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 12,
+        "mots": 99
       },
       {
         "fichier": "client/src/pages/garage/MultiGarages.tsx",
@@ -10479,6 +10500,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "fichier": "client/src/pages/Devis.tsx",
         "route": "/devis",
         "composants": [
+          "components/HomeMechanicSelection.tsx",
           "trpc.garages"
         ]
       },
@@ -10526,6 +10548,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "adminInterventions",
       "adminMessageOwner",
       "atelierSynthese",
+      "domicile",
       "get",
       "getBySlug",
       "list",
@@ -10542,8 +10565,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 958,
-    "mots": 4299,
+    "textes": 943,
+    "mots": 4330,
     "battement": "sonde",
     "manques": [
       {
@@ -18655,7 +18678,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "api",
       "formation"
     ],
-    "fichiersServeur": 14,
+    "fichiersServeur": 17,
     "dependancesDeclarees": [
       "audit",
       "core",
@@ -18705,6 +18728,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "pro_account": [
         "professional-marketplace/index.ts importe pro-account/schema.ts",
+        "professional-marketplace/workflow.integration.ts importe pro-account/schema.ts",
         "client/src/pages/pro/DossierPro.tsx appelle trpc.proAccount"
       ],
       "visibility": [
@@ -18758,19 +18782,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 76,
-        "mots": 351
+        "textes": 79,
+        "mots": 365
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
         "routes": [
           "/missions-professionnelles"
         ],
-        "cliquables": 7,
+        "cliquables": 14,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 64,
-        "mots": 371
+        "textes": 78,
+        "mots": 411
       },
       {
         "fichier": "client/src/pages/SectionAccueil.tsx",
@@ -18921,10 +18945,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "adminProfiles",
       "adminReviewProfile",
       "adminShareApplication",
+      "applicationsMine",
       "applyToMission",
       "checkPieceCompatibility",
       "companyApplications",
       "companyDecision",
+      "companyStatus",
       "countries",
       "createProfile",
       "dashboard",
@@ -18977,7 +19003,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "vtcGetSociete",
       "vtcListChauffeurs",
       "vtcListVehicules",
-      "vtcUpdateChauffeurStatus"
+      "vtcUpdateChauffeurStatus",
+      "workOrdersMine"
     ],
     "tables": [
       "gps_devices",
@@ -19013,8 +19040,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 297,
-    "mots": 1428,
+    "textes": 314,
+    "mots": 1482,
     "battement": "sonde",
     "manques": [
       {

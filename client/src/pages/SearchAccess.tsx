@@ -26,7 +26,7 @@ const personal: Group[] = [
     ["Contrôle technique", "/garage/controle-technique", 5], ["Pneus", "/garage/pneumatiques", 27],
     ["Garage près de moi", "/garages", 12], ["Pièces", "/pieces", 13], ["Dépannage", "/depannage", 14],
     ["Lavage et esthétique", "/garage/centre-lavage", 28], ["Devis", "/garage/demande-devis", 22],
-    ["Mécanicien à domicile", "/garage/demande-devis?service=mecanicien-domicile", 29],
+    ["Mécanicien à domicile", "/mecanicien-domicile", 29],
     ["Entretien", "/garage/entretiens-preventifs", 21], ["Rendez-vous", "/garage/prise-rendez-vous", 20],
     ["Suivi atelier", "/garage/suivi-temps-reel", 7], ["Recharge", "/labs/energy-recharge", 9],
     ["Assistance", "/garage/assistance-routiere", 17], ["Esthétique", "/garage/esthetique-auto", 28],

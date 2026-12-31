@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Search, Check, Send } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useCurrency } from "../../lib/currency";
@@ -64,6 +64,8 @@ export default function DemandeDevis() {
     });
   }
 
+  if (searchParams.get("service") === "mecanicien-domicile") return <Navigate to="/mecanicien-domicile" replace />;
+
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Demande de devis</h1><p className="mt-1 text-sm text-white/60">Demande de devis à chiffrer par un garage</p></div>
@@ -85,7 +87,7 @@ export default function DemandeDevis() {
           <label className="text-xs text-[#6B7280]">Intervention souhaitée</label>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {INTERVENTIONS.map(i => (
-              <button key={i} onClick={() => setIntervention(i)} className={`flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold transition ${intervention === i ? "bg-[#111] text-[#D4AF37]" : "bg-[#F5F3EF] text-[#111]"}`}>
+              <button key={i} onClick={() => i === "Mécanicien à domicile" ? navigate("/mecanicien-domicile") : setIntervention(i)} className={`flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold transition ${intervention === i ? "bg-[#111] text-[#D4AF37]" : "bg-[#F5F3EF] text-[#111]"}`}>
                 {intervention === i && <Check size={10} />} {i}
               </button>
             ))}

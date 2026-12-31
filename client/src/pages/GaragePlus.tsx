@@ -34,6 +34,7 @@ export default function GaragePlus() {
   const {country:marketCountry}=useCurrency();
   const [country,setCountry]=useState(WORLD_COUNTRIES.some(c=>c.code===marketCountry)?marketCountry??"": "");
   const [form, setForm] = useState({ name: "", city: "", phone: "", description: "" });
+  const [domicile,setDomicile]=useState(false);
   const register = trpc.garages.register.useMutation({ onSuccess: () => navigate("/compte") });
 
   if (!user) {
@@ -61,10 +62,11 @@ export default function GaragePlus() {
         <div><label className="label">Ville</label><input className="input" value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} /></div>
         <div><label className="label">Téléphone</label><input className="input" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} /></div>
         <div><label className="label">Description des services</label><textarea className="input min-h-24" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} /></div>
+        <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={domicile} onChange={e=>setDomicile(e.target.checked)} className="mt-1"/> Je propose la mécanique à domicile dans cette ville (soumis à validation).</label>
         <button
           className="btn-primary w-full"
           disabled={register.isPending || !form.name || !country}
-          onClick={() => register.mutate({ name: form.name, city: form.city, phone: form.phone, description: form.description, country })}
+          onClick={() => register.mutate({ name: form.name, city: form.city, phone: form.phone, description: form.description, country, services: domicile ? ["Mécanicien à domicile"] : [] })}
         >
           {register.isPending ? "Envoi…" : "Soumettre mon garage"}
         </button>

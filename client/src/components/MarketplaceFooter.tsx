@@ -70,6 +70,7 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
         </Group>
         <Group title="Entretien & mobilité">
           <li><SmartLink redirKey="nav_garages" fallback="/garages">Trouver un garage</SmartLink></li>
+          <li><Link to="/mecanicien-domicile">Mécanicien à domicile</Link></li>
           <li><SmartLink redirKey="nav_devis" fallback="/devis">Demander un devis</SmartLink></li>
           <li><Link to="/depannage">Dépannage & assistance</Link></li>
           <li><Link to="/garage/controle-technique">Contrôle technique</Link></li>
@@ -83,7 +84,7 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
           <li><SmartLink redirKey="nav_univers" fallback="/univers">Tous les univers</SmartLink></li>
           <li><Link to="/b2b">Portail professionnel</Link></li>
           <li><Link to="/partenaires">Devenir partenaire</Link></li>
-          <li><Link to="/missions-professionnelles">Missions professionnelles</Link></li>
+          <li><Link to="/missions-professionnelles">Prestations Pro</Link></li>
           <li><SmartLink redirKey="bouton_abonnements" fallback="/abonnements">Abonnements</SmartLink></li>
           <li><Link to="/demande-publicite">Publicité professionnelle</Link></li>
         </Group>

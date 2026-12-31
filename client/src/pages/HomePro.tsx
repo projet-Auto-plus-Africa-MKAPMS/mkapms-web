@@ -22,7 +22,7 @@ const photos = (id:string) => "/b2b-pro/"+id+".webp";
 const partner = "/partenaires/inscription-partenaire";
 const paths = {
   atelier:"/b2b?metier=atelier", vente:"/b2b?metier=vente", transport:"/b2b?metier=transport",
-  partenaires:"/b2b?metier=partenaires", pieces:partner+"?profil=pieces-automobiles", import:"/import-africa"
+  partenaires:"/b2b?metier=partenaires", prestations:"/missions-professionnelles", pieces:partner+"?profil=pieces-automobiles", import:"/import-africa"
 };
 const entries = [
  ["vente","Publier mes véhicules","Préparer une annonce et gérer mon stock."],
@@ -30,7 +30,8 @@ const entries = [
  ["transport","Proposer mes services de transport","Définir mes trajets et mes capacités."],
  ["pieces","Ouvrir ma boutique de pièces","Présenter mon activité de vendeur de pièces."],
  ["import","Importer des véhicules","Choisir le transport et préparer le dossier."],
- ["partenaires","Rejoindre le réseau de partenaires","Découvrir les conditions et les justificatifs."]
+ ["partenaires","Rejoindre le réseau de partenaires","Découvrir les conditions et les justificatifs."],
+ ["prestations","Prestations Pro","Renfort, contrats par lot, devis et recrutement."]
 ] as const;
 function Jump({to,children,kind=""}:{to:string;children:ReactNode;kind?:string}){
  const {follow}=useServiceNavigation("/b2b");
@@ -66,6 +67,7 @@ function NativeProHome(){
   </section>
   <section aria-label="Accès rapides professionnels" className="bpNativeQuick">
    <Jump to="/b2b?vue=metiers" kind="bpNativeAction"><span className="bpNativeIcon"><Briefcase size={23}/></span><span><b>Mon métier</b>Choisir une activité</span><ChevronRight size={18}/></Jump>
+   <Jump to="/missions-professionnelles" kind="bpNativeAction"><span className="bpNativeIcon"><Briefcase size={23}/></span><span><b>Prestations Pro</b>Renfort, lots, devis et missions</span><ChevronRight size={18}/></Jump>
    <Jump to="/b2b?vue=services" kind="bpNativeAction"><span className="bpNativeIcon"><Wrench size={23}/></span><span><b>Mes outils</b>Vente, location, atelier et gestion</span><ChevronRight size={18}/></Jump>
   </section>
   <p className="bpNativeHint">Les services sont accessibles selon votre profil et vos conditions d’accès. Vous pouvez découvrir les métiers avant de créer un compte.</p>
@@ -77,7 +79,7 @@ function NativeProServices(){
  return <section className="bpWrap bpNativeSection" data-testid="native-pro-services">
   <small>Votre activité</small><h1>Outils professionnels</h1><p>Les services et tableaux de bord restent soumis aux droits de votre compte.</p>
   <div className="bpGrid">
-  {([[FileText,"Vente professionnelle","Annonces, stock, rendez-vous et dossiers",paths.vente],[Calendar,"Location professionnelle","Catalogue et candidature location","/louer/pro"],[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",signed?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import],[Package,"Annonces professionnelles","Consulter les annonces publiées","/b2b?vue=annonces"],[Tag,"Abonnements professionnels","Catalogue des offres et conditions","/abonnements?categorie=pro_vente"]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
+  {([[FileText,"Vente professionnelle","Annonces, stock, rendez-vous et dossiers",paths.vente],[Calendar,"Location professionnelle","Catalogue et candidature location","/louer/pro"],[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Briefcase,"Prestations Pro","Renfort, lots, devis et missions",paths.prestations],[Calculator,"Comptabilité","Factures et TVA",signed?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import],[Package,"Annonces professionnelles","Consulter les annonces publiées","/b2b?vue=annonces"],[Tag,"Abonnements professionnels","Catalogue des offres et conditions","/abonnements?categorie=pro_vente"]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
   </div>
   <h2>Autres services et offres professionnelles</h2>
   <div className="bpGrid">{(Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]).filter(category=>!["particulier","pro_vente","location","garage","atelier_pro","comptabilite"].includes(category)).map(category=><Jump key={category} to={"/abonnements?categorie="+category} kind="bpTool"><Tag/><span><b>{category==="vtc_taxi"?"Location VTC et taxis":PLAN_CATEGORY_LABELS[category]}</b>Consulter les offres et conditions</span><ChevronRight/></Jump>)}</div>
@@ -95,8 +97,8 @@ function Directory({metiersOnly=false}:{metiersOnly?:boolean}={}){
  const native=isDedicatedVariant("pro");
  const [metierSearch,setMetierSearch]=useState("");
  const normalize=(text:string)=>text.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
- const synonyms={vente:"vendeur concessionnaire voiture automobile",atelier:"garage mecanicien garagiste entretien",transport:"transporteur logistique livraison",pieces:"fournisseur grossiste accessoire",import:"import export douane",partenaires:"partenaire entreprise réseau"};
- const coreEntries=entries.map(([id,name,sub])=>({id:String(id),name:String(name),sub:String(sub),url:paths[id],image:photos(id==="atelier"?"garage":id),terms:String(synonyms[id])}));
+ const synonyms={vente:"vendeur concessionnaire voiture automobile",atelier:"garage mecanicien garagiste entretien",transport:"transporteur logistique livraison",pieces:"fournisseur grossiste accessoire",import:"import export douane",partenaires:"partenaire entreprise réseau",prestations:"renfort mecanicien garage fabricant industrie prestations recrutement devis lot"};
+ const coreEntries=entries.map(([id,name,sub])=>({id:String(id),name:String(name),sub:String(sub),url:paths[id],image:photos(id==="atelier"||id==="prestations"?"garage":id),terms:String(synonyms[id])}));
  const professions=trpc.proPortal.professions.useQuery(undefined,{enabled:native});
  const existingCodes=new Set(["vendeur","garage","transport_livraison","pieces","import_export"]);
  const mappedJourneys=ALL_PARTNER_JOURNEYS.filter(j=>!existingCodes.has(j.code)).map(j=>{
@@ -114,7 +116,7 @@ function Directory({metiersOnly=false}:{metiersOnly?:boolean}={}){
  <Jump kind="bpLine" to="/pro/demarrer"><Briefcase/> M’orienter selon mon métier →</Jump>
  </section>
  {!metiersOnly&&<><div className="bpTint"><section className="bpWrap"><small>Outils professionnels</small><h2>Les services B2B</h2><div className="bpGrid">
- {([[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Calculator,"Comptabilité","Factures et TVA",user?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
+ {([[Warehouse,"Garage+","Planning, clients et stocks","/garage-plus"],[Wrench,"Atelier Pro","Devis et ordres de réparation",paths.atelier],[Briefcase,"Prestations Pro","Renfort, lots, devis et missions",paths.prestations],[Calculator,"Comptabilité","Factures et TVA",user?"/comptabilite":"/pro/demarrer"],[Wallet,"Finance+","Solutions de financement","/finance"],[Ship,"Import Afrique","Véhicules et pièces",paths.import]] as const).map(([Icon,name,sub,url])=><Jump key={name} to={url} kind="bpTool"><Icon/><span><b>{name}</b>{sub}</span><ChevronRight/></Jump>)}
  </div><h3>En préparation</h3><FAQ rows={[["Gestion de flotte","Suivi prévu des véhicules, des conducteurs et des échéances du parc."],["Marketplace B2B","Un espace consacré aux achats et aux ventes en gros entre professionnels."],["API MKA.P-MS","Une interface pour relier votre logiciel au portail, par exemple pour synchroniser un stock. L’accès public est en préparation."]]}/></section></div>
  <section className="bpWrap bpSplit"><img loading="lazy" src={photos("port")} alt="Terminal de transport automobile"/><div><small>Réseau international</small><h2>Investisseurs et partenaires</h2><p>Découvrez les conditions de candidature selon votre activité et votre pays.</p><Jump kind="bpLine" to="/investisseurs/espace-investisseurs">Découvrir l’espace investisseurs →</Jump><Jump kind="bpLine" to="/investissement/devenir-investisseur">Devenir investisseur →</Jump><Jump kind="bpLine" to={paths.partenaires}>Découvrir les partenariats →</Jump></div></section>
  <Listings/>
@@ -177,7 +179,7 @@ function Partners(){
  const native=isDedicatedVariant("pro");
  return <><Hero centered id="partenaires" label="Partenaires" title="Rejoindre le réseau" desc="Présentez votre entreprise et les services que vous proposez."/>
  <section className="bpWrap"><h2>Votre activité</h2><div className="bpPartners">{(native?ALL_PARTNER_JOURNEYS.map(j=>[j.photo,j.label,j.profile]):[["garage","Garage","service-automobile"],["pieces","Pièces et fournitures","pieces-automobiles"],["controle","Contrôle technique","controle"],["depannage","Dépannage","depannage"]].map(([img,t,p])=>[photos(img),t,p])).map(([img,t,p])=><Jump key={p} to={partner+"?profil="+p}><img src={img} alt=""/><b>{t} ›</b></Jump>)}</div>
- <Jump kind="bpLine" to="/partenaires">Voir tous les métiers →</Jump></section>
+ <Jump kind="bpLine" to="/partenaires">Voir tous les métiers →</Jump><Jump kind="bpLine" to="/missions-professionnelles?vue=company"><Briefcase/>Prestations Pro · garages et fabricants →</Jump></section>
  <section className="bpTint"><div className="bpWrap"><h2>Préparer votre dossier</h2><p>Les justificatifs dépendent du métier et du pays. Voici des exemples à préparer selon votre situation.</p>
  <ol><li>Identité du représentant</li><li>Immatriculation de l’entreprise</li><li>Assurances et autorisations selon l’activité</li></ol>
  <FAQ rows={[["Que se passe-t-il après l’envoi ?","La candidature est soumise à examen. L’inscription ne vaut pas validation du partenariat."],["Comment décrire ma zone d’intervention ?","Précisez votre pays, votre ville et le rayon que vous pouvez couvrir. Ajoutez vos contraintes dans le message."]]}/></div></section>

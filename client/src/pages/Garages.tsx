@@ -743,18 +743,18 @@ function GaragesMain() {
             <Wrench size={12} /> Réparation & Entretien
           </span>
           <h1 className="text-[26px] md:text-4xl font-black text-white leading-tight">
-            Trouver un garage automobile <span className="text-[#D4AF37]">près de chez vous</span>
+            Réseau de garages <span className="text-[#D4AF37]">MKA.P-MS</span>
           </h1>
           <p className="mt-2 text-sm text-white/70 max-w-sm">
-            Recherchez les établissements référencés selon votre localisation et les prestations recherchées.
+            Trouvez les établissements référencés dans votre zone, explorez les prestations et préparez votre demande de devis.
           </p>
           <div className="mt-4 flex items-center justify-center gap-3 flex-wrap">
             {[
-              { val: list.data ? `${list.data.total}` : "...", label: "garages certifiés" },
-              { val: "4,8/5", label: "satisfaction client" },
-              { val: "2 min", label: "devis instantané" },
+              { val: list.data ? `${list.data.total}` : "—", label: "établissements référencés" },
+              { val: "Avis", label: "sur les fiches du réseau" },
+              { val: "Devis", label: "selon les travaux choisis" },
             ].map((s) => (
-              <div key={s.val} className="flex flex-col items-center rounded-xl bg-white/10 backdrop-blur px-4 py-2 border border-white/10">
+              <div key={s.label} className="flex flex-col items-center rounded-xl bg-white/10 backdrop-blur px-4 py-2 border border-white/10">
                 <span className="text-base font-black text-[#D4AF37]">{s.val}</span>
                 <span className="text-[9px] text-white/60 mt-0.5">{s.label}</span>
               </div>

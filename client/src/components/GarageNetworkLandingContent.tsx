@@ -1,10 +1,12 @@
-import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Calendar, CheckCircle, FileText, Headphones, MapPin, Search, Settings, Shield, Wrench } from "lucide-react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { ArrowRight, Calendar, CheckCircle, FileText, Headphones, MapPin, Search, Settings, Shield, Wrench, Home, AlertTriangle, Circle, Droplets, Sparkles, Package, Users, ClipboardList, Clock, Paintbrush } from "lucide-react";
 import ReparationTrustSection from "./editorial/ReparationTrustSection";
 
 /** Portail Réseau de réparation approuvé : partagé sous les deux médias vidéo d’origine. */
 export default function GarageNetworkLandingContent() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const garageHome = pathname === "/garages";
   return <>
         {/* CONTENU SOUS LE MÉDIA — média/hero conservé intact */}
         <div data-testid="garage-network-portal" className="px-4 md:px-8 max-w-6xl mx-auto mt-6 space-y-5 md:space-y-7">
@@ -30,7 +32,7 @@ export default function GarageNetworkLandingContent() {
           <section>
             <button
               type="button"
-              className="group w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#063B5C] via-[#075985] to-[#0B6B8F] p-5 text-left text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
+              className="group w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#063B5C] via-[#075985] to-[#0B6B8F] p-5 text-center text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
               onClick={() => {
                 navigate("/devis?estimation=1");
               }}
@@ -50,12 +52,15 @@ export default function GarageNetworkLandingContent() {
             </button>
           </section>
 
-          <section className="mx-auto grid max-w-[900px] grid-cols-3 gap-2 md:gap-3" aria-label="Services de réparation">
+          <section className="mx-auto max-w-[1100px]" aria-label="Services de réparation">
+            <h2 className="mb-1 text-center text-xl font-black text-[#102A43]">Tous les services du réseau</h2>
+            <p className="mb-4 text-center text-sm text-[#64748B]">Choisissez une prestation ou consultez les établissements. La disponibilité varie selon votre zone et le professionnel.</p>
+            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
             {[
               {
-                title: "Garage",
-                desc: "Mécanique et réparation",
-                to: "/garage",
+                title: garageHome ? "Garages du réseau" : "Garage",
+                desc: garageHome ? "Consulter les établissements et leurs avis" : "Accueil du réseau de garages",
+                to: garageHome ? "/garages?annuaire=1" : "/garages",
                 image: "/images/services/garage.jpg",
                 icon: Wrench,
               },
@@ -68,23 +73,40 @@ export default function GarageNetworkLandingContent() {
               },
               {
                 title: "Diagnostic",
-                desc: "Contrôle et entretien",
+                desc: "Identifier l’origine d’une panne",
                 to: "/garage/diagnostic-garage",
                 image: "/images/services/diagnostic.jpg",
                 icon: Search,
               },
+              { title: "Mécanicien à domicile", desc: "Intervention mécanique sur place", to: "/mecanicien-domicile", icon: Home },
+              { title: "Entretien", desc: "Révisions et maintenance courante", to: "/garage/garage-particulier", icon: Wrench },
+              { title: "Réparation", desc: "Préparer un ordre de réparation", to: "/garage/ordre-reparation", icon: ClipboardList },
+              { title: "Contrôle technique", desc: "Préparer et vérifier votre véhicule", to: "/garage/controle-technique", icon: Shield },
+              { title: "Pneus", desc: "Montage, crevaison et géométrie", to: "/garage/pneumatiques", icon: Circle },
+              { title: "Dépannage", desc: "Parcours de dépannage", to: "/garage/depannage-garage", icon: AlertTriangle },
+              { title: "Assistance routière", desc: "Demander une assistance", to: "/garage/assistance-routiere", icon: Headphones },
+              { title: "Prendre rendez-vous", desc: "Rechercher un créneau disponible", to: "/garage/prise-rendez-vous", icon: Calendar },
+              { title: "Demander un devis", desc: "Décrire les interventions souhaitées", to: "/garage/demande-devis", icon: FileText },
+              { title: "Lavage", desc: "Nettoyage intérieur et extérieur", to: "/garage/centre-lavage", icon: Droplets },
+              { title: "Esthétique automobile", desc: "Présentation et finition", to: "/garage/esthetique-auto", icon: Sparkles },
+              { title: "Pièces automobiles", desc: "Rechercher des pièces compatibles", to: "/pieces", icon: Package },
+              { title: "Prestations Pro", desc: "Renfort, lots et devis entre professionnels", to: "/missions-professionnelles", icon: Users },
+              { title: "Flottes professionnelles", desc: "Suivi de véhicules d’entreprise", to: "/garage/garage-professionnel", icon: Users },
+              { title: "Entretiens préventifs", desc: "Préparer les prochaines interventions", to: "/garage/entretiens-preventifs", icon: Clock },
+              { title: "Préparation à la vente", desc: "Vérifier et préparer le véhicule", to: "/garage/preparation-vente-vo", icon: Paintbrush },
+              { title: "Réclamations", desc: "Déposer ou suivre une réclamation", to: "/garage/centre-reclamations", icon: Headphones },
             ].map((service) => (
               <Link
                 key={service.title}
                 to={service.to}
-                className="group overflow-hidden rounded-xl border border-[#DCE6EE] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-[#DCE6EE] bg-white text-center shadow-sm transition hover:border-[#0B6B8F] hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B6B8F]"
               >
-                <div className="relative aspect-[1.12] overflow-hidden bg-[#EAF2F7]">
+                {service.image ? <div className="relative aspect-[1.75] overflow-hidden bg-[#EAF2F7]">
                   <img
                     src={service.image}
                     alt={service.title}
                     className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-105"
-                    loading="eager"
+                    loading="lazy"
                     decoding="async"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#062B40]/85 via-transparent to-transparent" />
@@ -92,19 +114,21 @@ export default function GarageNetworkLandingContent() {
                     <service.icon size={14} />
                   </div>
                   <ArrowRight size={14} className="absolute right-1.5 top-1.5 text-white" />
-                </div>
-                <div className="p-2 md:p-2.5">
-                  <h3 className="text-xs md:text-sm font-black text-[#102A43]">{service.title}</h3>
-                  <p className="mt-0.5 text-[9px] md:text-[10px] leading-snug text-[#64748B]">{service.desc}</p>
+                </div> : <div className="flex items-center justify-center bg-[#EAF2F7] p-3 text-[#0B6B8F]"><service.icon size={25} /></div>}
+                <div className="flex flex-1 flex-col items-center p-3">
+                  <h3 className="break-words text-sm font-black leading-snug text-[#102A43]">{service.title}</h3>
+                  <p className="mt-1 break-words text-xs leading-snug text-[#64748B]">{service.desc}</p>
+                  <ArrowRight size={16} className="mt-auto pt-1.5 box-content text-[#0B6B8F]" />
                 </div>
               </Link>
             ))}
+            </div>
           </section>
 
           <section>
             <button
               type="button"
-              className="group flex w-full items-center gap-4 rounded-2xl border border-[#D6D0F2] bg-gradient-to-r from-[#20233A] via-[#2D3150] to-[#3F4670] p-5 text-left text-white shadow-lg shadow-[#20233A]/15 transition hover:-translate-y-0.5 hover:shadow-xl"
+              className="group flex w-full items-center gap-4 rounded-2xl border border-[#D6D0F2] bg-gradient-to-r from-[#20233A] via-[#2D3150] to-[#3F4670] p-5 text-center text-white shadow-lg shadow-[#20233A]/15 transition hover:-translate-y-0.5 hover:shadow-xl"
               onClick={() => {
                 navigate("/garages?devis=1");
               }}
@@ -120,6 +144,17 @@ export default function GarageNetworkLandingContent() {
               </div>
               <ArrowRight size={24} className="shrink-0 text-[#DCD8FF] transition group-hover:translate-x-1" />
             </button>
+          </section>
+
+          <section className="rounded-2xl border border-[#DCE6EE] bg-white p-5 text-center">
+            <h2 className="text-xl font-black text-[#102A43]">Préparer votre entretien ou réparation</h2>
+            <p className="mx-auto mt-2 max-w-xl text-sm text-[#64748B]">Vérifiez les pièces prévues, les délais de réalisation, les conditions de paiement et de garantie dans votre devis. Retrouvez vos demandes et documents dans votre compte.</p>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Link to="/garage/demande-devis" className="rounded-xl bg-[#102A43] px-4 py-3 text-sm font-bold text-white">Demander un devis</Link>
+              <Link to="/compte" className="rounded-xl border border-[#BBD5DE] px-4 py-3 text-sm font-bold text-[#102A43]">Mon compte et suivi</Link>
+              <Link to="/aide#contact" className="rounded-xl border border-[#BBD5DE] px-4 py-3 text-sm font-bold text-[#102A43]">Contacter l’assistance</Link>
+              <Link to="/services" className="rounded-xl border border-[#BBD5DE] px-4 py-3 text-sm font-bold text-[#102A43]">Tous les services MKA.P-MS</Link>
+            </div>
           </section>
 
           <section className="grid grid-cols-2 gap-4 pb-10 md:grid-cols-4">

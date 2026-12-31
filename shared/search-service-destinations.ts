@@ -18,6 +18,7 @@ export function localServiceDestination(code: string | null | undefined): string
 // Les anciennes URLs restent accessibles hors recherche. Dans la recherche, une seule fiche par service.
 const ALIASES: Record<string, string> = {
   "/garages": LOCAL_SERVICE_DESTINATIONS.garage,
+  "/garage/demande-devis?service=mecanicien-domicile": "/mecanicien-domicile",
   "/garage/controle-technique": LOCAL_SERVICE_DESTINATIONS.controle_technique,
   "/comptables": LOCAL_SERVICE_DESTINATIONS.comptable,
   "/services": "/demarches",

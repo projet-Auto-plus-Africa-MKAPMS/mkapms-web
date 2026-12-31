@@ -19,6 +19,7 @@ import {getB2BMetier} from "@shared/seo-canonical";
 
 const B2B_NAV = [
   { to: "/b2b", label: "Tous les métiers", icon: Building2 },
+  { to: "/missions-professionnelles", label: "Prestations Pro", icon: Handshake },
   { to: "/investisseurs/espace-investisseurs", label: "Investisseurs", icon: Star },
   { to: "/b2b?metier=partenaires", label: "Partenaires", icon: Handshake },
   { to: "/b2b?metier=transport", label: "Transport & Livraison", icon: Truck },
