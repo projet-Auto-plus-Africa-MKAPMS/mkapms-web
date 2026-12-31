@@ -40,6 +40,10 @@ on:
         description: "Variante seule à construire (grandpublic, pro, command, intelligence, investor) — vide = les 5"
         required: false
         type: string
+      private_recipient_b64:
+        description: "Certificat X.509 PUBLIC base64 du destinataire; chiffre les APK/AAB avant tout artefact (vide = mode historique AAB)."
+        required: false
+        type: string
 
 jobs:
   build:
@@ -47,6 +51,17 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
+
+      - name: Valider le destinataire privé (clé publique uniquement)
+        if: inputs.private_recipient_b64 != ''
+        env:
+          PRIVATE_RECIPIENT_B64: ${{ inputs.private_recipient_b64 }}
+        run: |
+          set -euo pipefail
+          [ "${#PRIVATE_RECIPIENT_B64}" -le 16384 ]
+          printf '%s' "$PRIVATE_RECIPIENT_B64" | base64 -d > "$RUNNER_TEMP/mkapms-recipient.pem"
+          openssl x509 -in "$RUNNER_TEMP/mkapms-recipient.pem" -noout -checkend 0
+          openssl x509 -in "$RUNNER_TEMP/mkapms-recipient.pem" -pubkey -noout | openssl pkey -pubin -noout -check
 
       - name: Node.js
         uses: actions/setup-node@v4
@@ -130,16 +145,37 @@ jobs:
           MKAPMS_KEYSTORE_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEYSTORE_PASSWORD_COMMAND }}
           MKAPMS_KEY_ALIAS_COMMAND: ${{ secrets.MKAPMS_KEY_ALIAS_COMMAND }}
           MKAPMS_KEY_PASSWORD_COMMAND: ${{ secrets.MKAPMS_KEY_PASSWORD_COMMAND }}
-        run: npm run mobile:build -- ${{ inputs.variant }}
+          REQUESTED_VARIANT: ${{ inputs.variant }}
+        run: |
+          if [ -n "$REQUESTED_VARIANT" ]; then npm run mobile:build -- "$REQUESTED_VARIANT"; else npm run mobile:build; fi
 
       - name: Supprimer les trousseaux restaurés
         if: always()
         run: rm -f "$RUNNER_TEMP/mkapms-release.keystore" "$RUNNER_TEMP/mkapms-release-command.keystore"
 
       - name: Vérifier les ressources réellement incluses dans les bundles
-        run: node scripts/check-native-flavor-bundles.mjs ${{ inputs.variant }}
+        env:
+          REQUESTED_VARIANT: ${{ inputs.variant }}
+        run: |
+          if [ -n "$REQUESTED_VARIANT" ]; then node scripts/check-native-flavor-bundles.mjs "$REQUESTED_VARIANT"; else node scripts/check-native-flavor-bundles.mjs; fi
+
+      - name: Créer une archive privée authentifiée (APK et AAB)
+        if: inputs.private_recipient_b64 != ''
+        env:
+          REQUESTED_VARIANT: ${{ inputs.variant }}
+        run: bash scripts/package-private-android.sh "$RUNNER_TEMP/mkapms-recipient.pem" "$RUNNER_TEMP/mkapms-private-android.cms" "$REQUESTED_VARIANT"
+
+      - name: Publier exclusivement l’archive chiffrée
+        if: inputs.private_recipient_b64 != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: mkapms-android-private-encrypted
+          path: ${{ runner.temp }}/mkapms-private-android.cms
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Publier les .aab en artefact
+        if: inputs.private_recipient_b64 == ''
         uses: actions/upload-artifact@v4
         with:
           name: mkapms-android-bundles
