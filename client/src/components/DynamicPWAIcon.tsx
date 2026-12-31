@@ -10,9 +10,10 @@
  * - Visiteur non connecté  → /icon-192-open.png   (Version 2 – Lune / Expansion)
  * - Utilisateur connecté   → /icon-192-closed.png (Version 1 – Terre / Unité)
  *
- * Le manifeste MAIN conserve ses icônes ouvertes statiques à l'installation.
+ * Le manifeste MAIN conserve son identité et son URL de lancement ; seules
+ * ses icônes d’installation utilisent le visuel vitrine approuvé.
  * Les favicons du document suivent la session vérifiée ; apple-touch-icon
- * représente l’icône ouverte de première installation MAIN. Le système d'exploitation peut garder son icône installée en
+ * représente l’icône vitrine de première installation MAIN. Le système d'exploitation peut garder son icône installée en
  * cache : aucune modification dynamique d'un raccourci iOS/Android installé
  * ou d'une icône de l'application native n'est promise par ce composant.
  */
@@ -38,6 +39,7 @@ const MANIFEST_DEFAUT = "/manifest.webmanifest";
 const MANIFEST_INTELLIGENCE = "/manifest-intelligence.webmanifest";
 const TITRE_APPLE_DEFAUT = "MKA.P-MS";
 const TITRE_APPLE_INTELLIGENCE = "AL-HUDHUD·M";
+const ICONE_APPLE_DEFAUT = "/icon-grandpublic-vitrine-180.png";
 const ICONE_APPLE_INTELLIGENCE = "/icon-intelligence-192.png";
 
 export function DynamicPWAIcon() {
@@ -52,7 +54,7 @@ export function DynamicPWAIcon() {
     // le favicon 192px ouvert. Le navigateur réduit l'asset officiel 192px.
     document.head.querySelectorAll("link[rel='icon'][sizes='32x32']").forEach(el=>el.remove());
     setIconHref("icon", `/icon-192-${suffix}.png`, "192x192");
-    setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : "/icon-192-open.png");
+    setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : ICONE_APPLE_DEFAUT);
 
     const manifestEl = document.head.querySelector<HTMLLinkElement>("link[rel='manifest']");
     if (manifestEl) manifestEl.href = espaceIA ? MANIFEST_INTELLIGENCE : MANIFEST_DEFAUT;
