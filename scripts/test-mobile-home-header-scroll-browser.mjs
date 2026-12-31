@@ -6,9 +6,16 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const rows=[1,2,3,4].map(id=>({id,titre:"Fixture "+id,type:"vente",famille:"auto",prix:1200,categorieAnnonce:"particulier",pays:"GN",ville:"Conakry"}));
 const engines=[["chromium",chromium,process.env.CHROMIUM_PATH||undefined]];
 if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_PATH||undefined]);
-async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false}={}){
+async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false,installed=null}={}){
  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024,...(native?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 (grandpublic)"}:{})});
  await ctx.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
+
+ // Browser API signals only: these are not physical Android/iPhone tests.
+ if(installed==="ios")await ctx.addInitScript(()=>Object.defineProperty(navigator,"standalone",{value:true}));
+ if(installed==="pwa")await ctx.addInitScript(()=>{
+  const original=window.matchMedia.bind(window);
+  window.matchMedia=query=>query==="(display-mode: standalone)"?{matches:true,media:query}:original(query);
+ });
  const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
  await p.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
  await p.route("**/*",route=>route.request().url().startsWith(origin+"/")?route.continue():route.abort());
@@ -47,6 +54,25 @@ const measure=p=>p.evaluate(()=>{
  return {band:{top:br.top,bottom:br.bottom,left:br.left,right:br.right,height:br.height,display:bs.display,position:bs.position,background:bs.backgroundColor,z:Number(bs.zIndex),pointerEvents:bs.pointerEvents,ariaHidden:band.getAttribute("aria-hidden")},headerZ:Number(getComputedStyle(document.querySelector(".mka-shared-header")).zIndex),searchZ:Number(getComputedStyle(document.querySelector(".mka-home-search-sticky")).zIndex),controlTops:controls.map(r=>r.top),headerTop:h.top,headerBottom:h.bottom,headerHeight:h.height,searchTop:s.top,anchor:a.top,documentY:a.top+scrollY,spacer:spacer.height,y:scrollY,docHeight:document.documentElement.scrollHeight,scrollWidth:document.documentElement.scrollWidth,width:innerWidth,buttons:buttons.length,nav:document.querySelectorAll(".mka-shared-bottom-nav a").length};
 });
 const near=(a,b,message)=>assert(Math.abs(a-b)<=2,message+" "+a+" vs "+b);
+async function assertPresentation(p,width,application=false){
+ const intro=p.getByTestId("main-web-home-intro");
+ const hero=p.getByTestId("home-video-hero");
+ assert(await hero.isVisible(),"retained video hero");
+ for(const key of ["home-intelligent-search","home-univers-rail","ad_accueil_haut","ad_accueil_milieu","ad_accueil_bas","home-premium-services"]){
+  assert.equal(await p.getByTestId(key).count(),1,key+" still mounts on every surface");
+ }
+ if(application)assert.equal(await intro.count(),0,"installed application keeps original homepage, no web intro");
+ else if(width<1024){
+  assert(await intro.isVisible(),"ordinary mobile browser has website introduction");
+  const rect=await intro.boundingBox(),heroRect=await hero.boundingBox();
+  assert(rect.x>=-1&&rect.x+rect.width<=width+1&&rect.height>0,"responsive web panel");
+  near(rect.y+rect.height,heroRect.y,"new presentation flows directly into existing hero");
+  const cta=intro.getByRole("link",{name:"Explorer les services"});
+  assert.equal(await cta.getAttribute("href"),"/services","web presentation links existing service directory");
+  const bounds=await cta.boundingBox();
+  assert(bounds.height>=44&&bounds.x>=0&&bounds.x+bounds.width<=width+1,"web link fits and is touchable");
+ }else assert(!(await intro.isVisible()),"desktop appearance unchanged");
+}
 function assertStatusBand(m,safe,label,fullyVisible=false){
  const b=m.band;
  assert.equal(b.ariaHidden,"true",label+" inert decoration");
@@ -67,6 +93,7 @@ for(const [kind,browserType,executablePath] of engines){
    const safe=width===390?59:width<1024?24:0;
    const {ctx,p,errors}=await setup(browser,width,{safe});
    const initial=await measure(p);
+   await assertPresentation(p,width);
    if(width>=1024){
     assert(await p.locator(".mka-home-desktop-header").isVisible());
     assertStatusBand(initial,0,"desktop initial");
@@ -129,6 +156,14 @@ for(const [kind,browserType,executablePath] of engines){
     await p.getByTestId("home-intelligent-search").waitFor();await scroll(p,0);
     near((await measure(p)).headerTop,0,"header restored on return to home");
     assertStatusBand(await measure(p),safe,"home after navigation",true);
+    if(width===390){
+     await p.getByTestId("main-web-home-intro").getByRole("link",{name:"Explorer les services"}).click();
+     await p.waitForURL(/\/services$/);
+     await p.locator(".mka-shared-bottom-nav").getByRole("link",{name:"Accueil"}).click();
+     await p.getByTestId("main-web-home-intro").waitFor();
+     await scroll(p,0);
+     await assertPresentation(p,width);
+    }
    }
    assert.deepEqual(errors,[]);await ctx.close();
    console.log(kind+" "+width+"px PASS real Home/Layout hand-off, stable spacer, focus/menu, nav and route restoration");
@@ -142,10 +177,11 @@ for(const [kind,browserType,executablePath] of engines){
   }
   // Existing no-inset mobile cases remain covered, including a real MAIN UA
   // signature without simulating an Android bridge or claiming a physical device.
-  for(const [width,native] of [[320,false],[768,false],[390,true]]){
-   const {ctx,p,errors}=await setup(browser,width,{native,safe:0});
+  for(const [width,native,installed] of [[320,false,null],[768,false,null],[390,true,null],[768,true,null],[390,false,"ios"],[768,false,"pwa"]]){
+   const {ctx,p,errors}=await setup(browser,width,{native,installed,safe:0});
    await p.waitForFunction(()=>document.querySelector(".mka-shared-layout").style.getPropertyValue("--mka-home-search-top")!=="");
    const initial=await measure(p);
+   await assertPresentation(p,width,native||!!installed);
    near(initial.headerHeight,73,"zero inset adds no header padding or native double padding");
    assertStatusBand(initial,0,"zero inset initial",true);
    await scroll(p,initial.documentY+220);await waitEdge(p);
@@ -156,7 +192,7 @@ for(const [kind,browserType,executablePath] of engines){
    near((await measure(p)).headerTop,0,"zero inset header restored");
    assertStatusBand(await measure(p),0,"zero inset restored",true);
    assert.deepEqual(errors,[]);await ctx.close();
-   console.log(kind+" "+width+"px "+(native?"MAIN UA":"web")+" zero-inset PASS");
+   console.log(kind+" "+width+"px "+(native?"MAIN UA":installed||"web")+" zero-inset PASS");
   }
  }finally{await browser.close();}
 }

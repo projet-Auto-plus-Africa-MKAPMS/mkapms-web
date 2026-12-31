@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3595;
+export const CLIQUABLES_TOTAL = 3596;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -377,7 +377,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/HistoriqueConsultations.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/HistoriqueLocation.tsx", total: 4, moteur: 0, liens: 3, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/HistoriqueVehiculeVente.tsx", total: 7, moteur: 0, liens: 3, boutonsLocaux: 4, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Home.tsx", total: 18, moteur: 0, liens: 10, boutonsLocaux: 8, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/Home.tsx", total: 19, moteur: 0, liens: 11, boutonsLocaux: 8, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/HomePro.tsx", total: 4, moteur: 0, liens: 0, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/HomeSite.tsx", total: 13, moteur: 0, liens: 5, boutonsLocaux: 8, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/ia/IAAideDevis.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
