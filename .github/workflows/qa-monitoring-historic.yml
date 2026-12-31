@@ -32,6 +32,18 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_advisory_monitoring'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/migrate.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/monitoring-os/advisory.integration.test.ts
+      - name: Régénérer l'inventaire moteur déterministe
+        run: |
+          npm run gen:moteurs
+          git diff --name-only
+          test "$(git diff --name-only)" = server/data/moteurs.ts
+          sha256sum server/data/moteurs.ts > monitoring-inventory.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monitoring-inventory-exact
+          path: |
+            server/data/moteurs.ts
+            monitoring-inventory.sha256
       - name: Contrats TypeScript complets
         run: npm run typecheck
       - name: Build complet identique Railway
