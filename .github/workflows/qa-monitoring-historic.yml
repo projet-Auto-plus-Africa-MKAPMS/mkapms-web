@@ -1,0 +1,38 @@
+name: QA isolée — supervision historique
+on:
+  push:
+    branches: [qa/main-monitoring-historic-20261231]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: univers_test
+          POSTGRES_USER: univers_test
+          POSTGRES_PASSWORD: disposable_ci_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U univers_test -d univers_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://univers_test:disposable_ci_fixture@localhost:5432/univers_test
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Règles de supervision exactes
+        run: node --import tsx --test server/monitoring-os/advisory-rules.test.ts
+      - name: Supervision PostgreSQL migrée — fenêtre exacte et historique conservé
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_advisory_monitoring'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/migrate.ts
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@127.0.0.1:5432/test_advisory_monitoring node --import tsx server/monitoring-os/advisory.integration.test.ts
+      - name: Contrats TypeScript complets
+        run: npm run typecheck
+      - name: Build complet identique Railway
+        run: npm run build
