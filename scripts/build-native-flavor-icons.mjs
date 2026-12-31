@@ -14,6 +14,8 @@ const args=process.argv.slice(2);
 const arg=(key)=>{const index=args.indexOf(key);return index>=0?args[index+1]:null;};
 const out=resolve(arg("--out")||join(root,"android/app/build/generated/mkapmsNativeRes"));
 const preview=arg("--preview");
+const mainPreview=arg("--main-preview"),playIcon=arg("--play-icon");
+const mainArtwork=join(root,"mobile/artwork/grandpublic-launcher.png");
 const variants=JSON.parse(await readFile(join(root,"mobile/variants.json"),"utf8"));
 const roleDesigns={
  grandpublic:{label:"MKA.P-MS",role:"Principal",bg:"#0B0B0F",accent:"#F6CF75",glyph:null},
@@ -60,6 +62,23 @@ async function safeCircle(data,radius){
  if(max>radius+.8)throw Error(`La zone utile dépasse le cercle de sécurité (${max.toFixed(2)} > ${radius})`);
  return max;
 }
+// MAIN uses the approved full-color showroom artwork only for launcher layers.
+ // Its outer glass frame may be cropped by the Android mask; the car and wordmark
+ // remain inside the central safe zone. Splash and monochrome keep the emblem.
+async function mainAdaptive(side,scale){
+ const width=Math.round(64*scale);
+ const art=await sharp(mainArtwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
+ const layer=await canvas(side,side).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
+ const mask=svg(side,side,`<circle cx="${side/2}" cy="${side/2}" r="${33*scale}" fill="white"/>`);
+ return sharp(layer).composite([{input:mask,blend:"dest-in"}]).png().toBuffer();
+}
+async function mainLegacy(side,round){
+ const width=round?Math.round(side*64/72):side;
+ const art=await sharp(mainArtwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
+ const layer=await canvas(side,side,roleDesigns.grandpublic.bg).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
+ const r=round?side/2:side*.19;
+ return sharp(layer).composite([{input:svg(side,side,`<rect width="${side}" height="${side}" rx="${r}" fill="white"/>`),blend:"dest-in"}]).png().toBuffer();
+}
 async function legacy(role,side,round){
  // Match the adaptive icon's visible 72dp viewport, rendered directly from the source.
  const k=side/72;
@@ -85,14 +104,14 @@ for(const [key,role] of Object.entries(roleDesigns)){
   const side=Math.round(108*scale),legacySide=Math.round(48*scale);
   const fgPath=join(res,"mipmap-"+density);
   const artOptions={logoWidth:Math.round((role.glyph?60:62)*scale),logoY:(role.glyph?48:54)*scale,glyphSize:Math.round(17*scale),glyphY:67*scale};
-  const foreground=await composition(role,side,side,artOptions);
+  const foreground=key==="grandpublic"?await mainAdaptive(side,scale):await composition(role,side,side,artOptions);
   const mono=await composition(role,side,side,{...artOptions,mono:true});
   await safeCircle(foreground,33*scale);await safeCircle(mono,33*scale);
   await put(join(fgPath,"ic_launcher_foreground.png"),foreground);
   await put(join(fgPath,"ic_launcher_monochrome.png"),mono);
   await put(join(fgPath,"ic_launcher_background.png"),await canvas(side,side,role.bg).png().toBuffer());
-  await put(join(fgPath,"ic_launcher.png"),await legacy(role,legacySide,false));
-  await put(join(fgPath,"ic_launcher_round.png"),await legacy(role,legacySide,true));
+  await put(join(fgPath,"ic_launcher.png"),key==="grandpublic"?await mainLegacy(legacySide,false):await legacy(role,legacySide,false));
+  await put(join(fgPath,"ic_launcher_round.png"),key==="grandpublic"?await mainLegacy(legacySide,true):await legacy(role,legacySide,true));
   // Android 12+ theme uses a dedicated 288dp canvas, not a 48dp launcher PNG.
   const splashSide=Math.round(288*scale);
   const systemMark=await composition(role,splashSide,splashSide,{logoWidth:Math.round((role.glyph?156:160)*scale),logoY:(role.glyph?126:144)*scale,glyphSize:Math.round(42*scale),glyphY:177*scale});
@@ -120,7 +139,7 @@ if(preview){
  const W=1180,H=830;
  const layers=[];
  const font=(x,y,label,size=22,fill="#E7EBF0",weight=600)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${fill}" font-family="DejaVu Sans,sans-serif" font-size="${size}" font-weight="${weight}">${label}</text>`;
- let text=font(590,38,"MKA.P-MS · Cinq applications Android",27,"#F5D284",700)+font(590,70,"Blason ouvert authentique • pictogrammes de rôle • ressources natives",15,"#C5CDDB",400);
+ let text=font(590,38,"MKA.P-MS · Cinq applications Android",27,"#F5D284",700)+font(590,70,"Icône vitrine MAIN • blason ouvert • ressources natives",15,"#C5CDDB",400);
  text+=font(110,125,"Icônes",15)+font(110,146,"normales / rondes",15)+font(110,310,"48 dp réel",15)+font(110,425,"Thème",15)+font(110,445,"monochrome",15)+font(110,585,"Splash",15)+font(110,607,"portrait",15);
  let i=0;
  for(const [key,role] of Object.entries(roleDesigns)){
@@ -143,5 +162,27 @@ if(preview){
  const bg=svg(W,H,`<rect width="${W}" height="${H}" rx="16" fill="#121A27"/><rect x="0" y="211" width="${W}" height="1" fill="#28364B"/><rect x="0" y="333" width="${W}" height="1" fill="#28364B"/><rect x="0" y="475" width="${W}" height="1" fill="#28364B"/>${text}`);
  const sheet=await sharp(bg).composite(layers).png().toBuffer();
  await put(resolve(preview),sheet);
+}
+if(playIcon){
+ const png=await sharp(mainArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
+ if(png.length>1024*1024)throw Error("Icône Play Store supérieure à 1 Mio");
+ await put(resolve(playIcon),png);
+}
+if(mainPreview){
+ const W=900,H=480, layers=[];
+ const mip=join(out,"grandpublic","mipmap-xxxhdpi");
+ const fg=await sharp(join(mip,"ic_launcher_foreground.png")).extract({left:72,top:72,width:288,height:288}).png().toBuffer();
+ const layer=await canvas(288,288,roleDesigns.grandpublic.bg).composite([{input:fg}]).png().toBuffer();
+ const masked=async(r)=>sharp(layer).composite([{input:svg(288,288,`<rect width="288" height="288" rx="${r}" fill="white"/>`),blend:"dest-in"}]).png().toBuffer();
+ const samples=[["Carré historique",join(mip,"ic_launcher.png")],["Rond historique",join(mip,"ic_launcher_round.png")],["Adaptatif arrondi",await masked(54)],["Adaptatif rond",await masked(144)]];
+ let captions="";
+ for(let i=0;i<samples.length;i++){
+  const [label,input]=samples[i], x=115+i*220;
+  layers.push({input:await sharp(input).resize(144,144).png().toBuffer(),left:x-72,top:92});
+  layers.push({input:await sharp(input).resize(48,48).png().toBuffer(),left:x-24,top:310});
+  captions+=`<text x="${x}" y="270" text-anchor="middle" fill="#fff" font-size="17">${label}</text>`;
+ }
+ const bg=svg(W,H,`<rect width="${W}" height="${H}" rx="16" fill="#121A27"/><g font-family="DejaVu Sans,sans-serif"><text x="450" y="46" text-anchor="middle" fill="#F5D284" font-size="26" font-weight="bold">MKA.P-MS · Icône vitrine Android</text>${captions}<text x="450" y="392" text-anchor="middle" fill="#fff" font-size="18">48 dp à taille réelle (mdpi, 1×)</text><text x="450" y="445" text-anchor="middle" fill="#BCC6D3" font-size="15">Aperçu des ressources générées ; aucun appareil ni APK signé.</text></g>`);
+ await put(resolve(mainPreview),await sharp(bg).composite(layers).png().toBuffer());
 }
 console.log("MKA.P-MS : cinq ressources natives distinctes, emblème d'origine préservé.");

@@ -862,15 +862,10 @@ export default function Home() {
               toutes ses sections, publicités et actions restent inchangés. */}
           {vitrineWeb && (
             <section aria-label="Présentation du site internet MKA.P-MS" data-testid="main-web-home-intro" className="lg:hidden border-b border-[#e5d6ae] bg-[#fffdf8] px-4 py-4">
-              <div className="mx-auto flex max-w-2xl min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#775b22]">MKA.P-MS · Site internet</p>
-                  <p className="mt-1 text-[19px] font-extrabold leading-tight text-[#183B56]">Découvrez notre univers automobile</p>
-                  <p className="mt-1 text-xs leading-relaxed text-slate-700">Présentation de nos services et accès aux annonces, selon votre destination.</p>
-                </div>
-                <Link to="/services" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-[#183B56] bg-[#183B56] px-3 py-2 text-center text-xs font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#775b22]">
-                  Explorer les services <ArrowRight size={15} aria-hidden="true" />
-                </Link>
+              <div className="mx-auto max-w-2xl min-w-0 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#775b22]">MKA.P-MS · Site internet</p>
+                <p className="mt-1 text-[19px] font-extrabold leading-tight text-[#183B56]">Découvrez notre univers automobile</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-700">Présentation de nos services et accès aux annonces, selon votre destination.</p>
               </div>
             </section>
           )}

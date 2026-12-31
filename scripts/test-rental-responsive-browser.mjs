@@ -12,6 +12,8 @@ for(const [engine,browserType,executablePath] of engines){
  try{
  for(const width of (process.env.QA_WIDTHS||"320,390,1440").split(",").map(Number)){
    const ctx=await browser.newContext({viewport:{width,height:844},locale:"fr-FR",reducedMotion:"reduce"});
+   // Refuse optional analytics in this catalogue fixture so the consent panel cannot intercept navigation.
+   await ctx.addCookies([{name:"mkapms_audience_v1",value:"no",url:base},{name:"mkapms_search_metrics_v2",value:"no",url:base}]);
    const p=await ctx.newPage(),errors=[],calls=[];
    p.on("pageerror",e=>errors.push(e.message));
    await p.route("**/*",route=>route.request().url().startsWith(base+"/")?route.continue():route.abort());
