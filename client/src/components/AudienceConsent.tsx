@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, CheckCircle2, LockKeyhole, Search, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { BarChart3, CheckCircle2, LockKeyhole, Search, ShieldCheck, ChevronUp } from "lucide-react";
 import { choixAudience, choixMesureRecherche, COOKIE_CONSENT_EVENT, ecrireConsentement, ecrireConsentementRecherche } from "../lib/consentementCookies";
 import { useInterfaceLanguage } from "../lib/interfaceLanguage";
 import "./AudienceConsent.css";
@@ -18,6 +18,16 @@ export function AudienceConsent({ inline = false, onSaved }: { inline?: boolean;
   const [stored, setStored] = useState(lecture);
   const [draft, setDraft] = useState<Choix>(() => ({ analytics: stored.analytics === true, search: stored.search === true }));
   const [reduced, setReduced] = useState(false);
+  const [details, setDetails] = useState(inline);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const initialOpen = !inline && !reduced && (stored.analytics === null || stored.search === null);
+  useLayoutEffect(() => {
+    if (!initialOpen) return;
+    const el = dialog.current;
+    if (!el) return;
+    if (!el.open) el.showModal();
+    return () => { if (el.open) el.close(); };
+  }, [initialOpen]);
   const [status, setStatus] = useState<"saved" | "unavailable" | null>(null);
   useEffect(() => {
     const refresh = () => {
@@ -53,20 +63,21 @@ export function AudienceConsent({ inline = false, onSaved }: { inline?: boolean;
     { key: "search", icon: Search, title: en ? "Search statistics" : "Statistiques de recherche", description: en ? "Count catalogue categories, markets and results. No free text, city or account ID retained." : "Comptage des catégories du catalogue, marchés et résultats, sans texte libre, ville ni identifiant de compte." },
   ] as const;
 
-  return <aside id={inline ? "choix-confidentialite" : undefined} data-audience-entry={inline ? "inline" : "initial"} aria-label={en ? "Privacy preferences" : "Préférences de confidentialité"} className={`mka-consent ${inline ? "mka-consent-inline" : "mka-consent-panel"}`}>
+  const expanded = inline || details;
+  const content = <>
     <div className="mka-consent-scroll">
       <header className="mka-consent-header">
         <div className="mka-consent-icon"><ShieldCheck size={27} aria-hidden="true"/></div>
         <div className="mka-consent-heading">
           <p className="mka-consent-kicker">MKA.P-MS · {en ? "Privacy centre" : "Centre de confidentialité"}</p>
-          <h2>{en ? "Your privacy, your choice" : "Votre vie privée, votre choix"}</h2>
+          <h2 id={id+"-title"}>{en ? "Your privacy, your choice" : "Votre vie privée, votre choix"}</h2>
         </div>
-        {!inline && <button type="button" className="mka-consent-minimize" aria-label={en ? "Minimise without deciding" : "Réduire sans donner mon accord"} onClick={() => setReduced(true)}><ChevronDown size={22} aria-hidden="true"/></button>}
+
       </header>
       <p className="mka-consent-intro">{en ? "Essential storage keeps our services working. With your permission, we measure visits and improve search. Each optional purpose is independent. Refusing does not limit access." : "Le stockage indispensable permet nos services. Avec votre accord, nous mesurons les visites et améliorons la recherche. Chaque option est indépendante. Refuser ne limite pas votre accès."}{" "}
         <Link to={inline ? "/confidentialite" : "/confidentialite#choix-confidentialite"}>{en ? "Privacy policy" : "Politique de confidentialité"}</Link>.
       </p>
-      <fieldset className="mka-consent-categories">
+      {expanded && <><fieldset className="mka-consent-categories">
         <legend className="mka-consent-legend">{en ? "Your 2 optional choices" : "Vos 2 choix facultatifs"}</legend>
         {categories.map(({ key, icon: Icon, title, description }) => {
           const essential = key === "essential";
@@ -88,12 +99,15 @@ export function AudienceConsent({ inline = false, onSaved }: { inline?: boolean;
         })}
       </fieldset>
       <p className="mka-consent-note"><CheckCircle2 size={16} aria-hidden="true"/>{en ? "No advertising tracking cookies are in use. Your choices are retained on this browser for 180 days and can be changed at any time in the privacy policy." : "Aucun cookie publicitaire n’est utilisé. Vos choix sont conservés dans ce navigateur pendant 180 jours, modifiables à tout moment depuis la politique de confidentialité."}</p>
+      </>}
     </div>
     <div className="mka-consent-actions">
-      <button type="button" className="mka-consent-action mka-consent-save" onClick={() => save(draft)}>{en ? "Save preferences" : "Enregistrer mes préférences"}</button>
+      {expanded ? <button type="button" className="mka-consent-action mka-consent-save" onClick={() => save(draft)}>{en ? "Save preferences" : "Enregistrer mes préférences"}</button> : <button type="button" className="mka-consent-action mka-consent-save" aria-expanded={false} onClick={() => setDetails(true)}>{en ? "Manage preferences" : "Gérer mes préférences"}</button>}
       <button type="button" className="mka-consent-action" onClick={() => save(toutRefuser)}>{en ? "Reject all optional cookies" : "Tout refuser"}</button>
       <button type="button" className="mka-consent-action" onClick={() => save(toutAccepter)}>{en ? "Accept all" : "Tout accepter"}</button>
       {inline && status && <p role="status" className="mka-consent-status">{status === "saved" ? (en ? "Your choices have been saved on this browser." : "Vos choix ont été enregistrés sur ce navigateur.") : (en ? "This browser did not save all your choices. Check your browser settings." : "Ce navigateur n’a pas enregistré tous vos choix. Vérifiez ses paramètres.")}</p>}
     </div>
-  </aside>;
+  </>;
+  if (inline) return <aside id="choix-confidentialite" data-audience-entry="inline" aria-labelledby={id+"-title"} className="mka-consent mka-consent-inline">{content}</aside>;
+  return <dialog ref={dialog} onCancel={e=>e.preventDefault()} data-audience-entry="initial" data-consent-details={expanded ? "true" : "false"} aria-labelledby={id+"-title"} className="mka-consent mka-consent-panel">{content}</dialog>;
 }

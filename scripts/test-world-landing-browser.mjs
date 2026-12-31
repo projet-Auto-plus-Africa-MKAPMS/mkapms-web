@@ -91,7 +91,7 @@ try{
  await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});
  const profileZone=t.p.getByTestId("world-market-zone");
  await t.p.locator('[data-world-annonce="703"]').waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===4);
- await profileZone.getByRole("button",{name:/^France/}).click();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===1);
+ await profileZone.getByLabel("Pays des annonces").selectOption("FR");await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===1);
  assert.equal(await profileZone.getByLabel("Ville des annonces").inputValue(),"");
  assert.equal(await profileZone.getByLabel("Ville des annonces").getAttribute("placeholder"),"Ville");
  assert(!calls.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.ville==="Belloy-en-France"));
