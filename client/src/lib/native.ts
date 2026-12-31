@@ -19,6 +19,18 @@ export const nativePlatform = (): string => Capacitor.getPlatform();
 export const estApplicationMkapms = (): boolean =>
   typeof navigator !== "undefined" && navigator.userAgent.includes("MKAPMSApp");
 
+/** Présentation uniquement : un site ouvert dans un navigateur ordinaire
+ * n'est pas l'application installée. Les enveloppes Android (y compris les
+ * anciens UA), la PWA et l'icône iOS conservent leur accueil actuel.
+ * Aucun rôle, accès ou abonnement ne dépend de ce signal. */
+export function estNavigateurAccueilOrdinaire(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") return false;
+  if (isNativeApp() || estApplicationMkapms()) return false;
+  if ((navigator as Navigator & { standalone?: boolean }).standalone === true) return false;
+  const installedModes = ["standalone", "minimal-ui", "fullscreen", "window-controls-overlay"];
+  return !installedModes.some(mode => window.matchMedia(`(display-mode: ${mode})`).matches);
+}
+
 /**
  * Retour matériel Android : remonter dans l'historique de la plateforme, et
  * quitter l'application seulement quand il n'y a plus rien derrière.
