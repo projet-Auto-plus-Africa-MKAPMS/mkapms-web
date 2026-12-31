@@ -19,7 +19,7 @@ name: Build (comme Railway)
 
 on:
   push:
-    branches: [main]
+    branches: [qa/main-business-bus-20261231]
   pull_request:
     branches: [main]
 
@@ -37,6 +37,34 @@ jobs:
 
       - name: Dépendances npm
         run: npm ci
+
+      - name: Régénérer les inventaires déterministes de la recette
+        run: |
+          npm run gen:routes
+          npm run gen:boutons
+          npm run gen:cliquables
+          npm run gen:sections
+          npm run gen:moteurs
+          git diff --name-only | while IFS= read -r path; do
+            case "$path" in
+              server/data/client-routes.ts|server/data/boutons-sans-action.ts|server/data/cliquables.ts|server/data/moteurs.ts|shared/sections.ts) ;;
+              *) echo "Unexpected tracked change: $path"; exit 1 ;;
+            esac
+          done
+          sha256sum server/data/client-routes.ts server/data/boutons-sans-action.ts server/data/cliquables.ts server/data/moteurs.ts shared/sections.ts > qa-inventory-sha256.txt
+          cat qa-inventory-sha256.txt
+      - name: Conserver les inventaires exacts testés
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventory-lot3-exact
+          path: |
+            server/data/client-routes.ts
+            server/data/boutons-sans-action.ts
+            server/data/cliquables.ts
+            server/data/moteurs.ts
+            shared/sections.ts
+            qa-inventory-sha256.txt
+          if-no-files-found: error
 
       - name: Contrats TypeScript complets
         run: npm run typecheck
@@ -281,6 +309,21 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Régénérer les inventaires déterministes de la recette
+        run: |
+          npm run gen:routes
+          npm run gen:boutons
+          npm run gen:cliquables
+          npm run gen:sections
+          npm run gen:moteurs
+          git diff --name-only | while IFS= read -r path; do
+            case "$path" in
+              server/data/client-routes.ts|server/data/boutons-sans-action.ts|server/data/cliquables.ts|server/data/moteurs.ts|shared/sections.ts) ;;
+              *) echo "Unexpected tracked change: $path"; exit 1 ;;
+            esac
+          done
+          sha256sum server/data/client-routes.ts server/data/boutons-sans-action.ts server/data/cliquables.ts server/data/moteurs.ts shared/sections.ts > qa-inventory-sha256.txt
+          cat qa-inventory-sha256.txt
       - run: npm run db:migrate
       # Un statut ou une colonne ajoutés dans le code sans migration passent le build
       # et échouent en production : commandes de pièces payées jamais confirmées,
@@ -625,6 +668,21 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
+      - name: Régénérer les inventaires déterministes de la recette
+        run: |
+          npm run gen:routes
+          npm run gen:boutons
+          npm run gen:cliquables
+          npm run gen:sections
+          npm run gen:moteurs
+          git diff --name-only | while IFS= read -r path; do
+            case "$path" in
+              server/data/client-routes.ts|server/data/boutons-sans-action.ts|server/data/cliquables.ts|server/data/moteurs.ts|shared/sections.ts) ;;
+              *) echo "Unexpected tracked change: $path"; exit 1 ;;
+            esac
+          done
+          sha256sum server/data/client-routes.ts server/data/boutons-sans-action.ts server/data/cliquables.ts server/data/moteurs.ts shared/sections.ts > qa-inventory-sha256.txt
+          cat qa-inventory-sha256.txt
       - run: node --import tsx --test server/__tests__/auth-google.test.ts
       - run: node --import tsx --test server/intelligences/__tests__/shop-knowledge.test.ts server/intelligences/__tests__/shop-knowledge.integration.test.ts
         env:
