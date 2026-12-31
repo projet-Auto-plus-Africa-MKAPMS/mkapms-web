@@ -90,7 +90,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import StandaloneGreeting from "../../../components/StandaloneGreeting";
-import StandaloneSuggestion,{recentConversationId,suggestionDraft,suggestionKinds} from "../../../components/StandaloneSuggestion";
+import StandaloneSuggestion,{recentConversationId,suggestionDraft,useNativeSuggestionKinds} from "../../../components/StandaloneSuggestion";
 import {useStandaloneComposerKeyboard} from "../../../lib/useStandaloneComposerKeyboard";
 import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
@@ -239,6 +239,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const [voiceMenuOpen,setVoiceMenuOpen]=useState(false);
   const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
   const [sessionId, setSessionId] = useState<number | null>(null);
+  const [dernierEchange,setDernierEchange]=useState<{ok:boolean;at:number}|null>(null);
   const [fil, setFil] = useState<Bulle[]>([]);
   const [question, setQuestion] = useState("");
   const questionRef = useRef("");
@@ -421,7 +422,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const utils = trpc.useUtils();
   const conversations = useScopedRead(true,"ia-conversations",signal=>utils.client.intelligences.conversations.query({cote:"direction"},{signal}));
   const recentConversation = !conversations.isLoading&&!conversations.isError ? recentConversationId(conversations.data??[]) : null;
-  const personalSuggestions=suggestionKinds(recentConversation?"resume":"draft").map(kind=>({kind,onSelect:()=>{
+  const personalSuggestions=useNativeSuggestionKinds(nativeNonDirection,recentConversation?"resume":"draft").map(kind=>({kind,onSelect:()=>{
     if(questionRef.current.trim()||pieces.length||!credentialCurrent())return;
     if(kind==="resume"&&recentConversation){ouvrirConversation(recentConversation);return;}
     const draft=suggestionDraft(kind,selectedInterfaceLanguage());setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus();
@@ -516,12 +517,14 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           etapes: etapesOutils(r.appelsOutils),
         },
       ]);
+      if(nativeNonDirection&&mode==="chat"){setDernierEchange({ok:r.ok,at:Date.now()});void utils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
       void conversations.refetch();
       // Le titre de sujet est généré juste après la réponse : on relit la liste un peu plus tard.
       window.setTimeout(() => { if (mounted.current) void conversations.refetch(); }, 5000);
     },
     onError: (_error, _variables, submitted) => {
       if (!mounted.current || !credentialCurrent() || !submitted || sent.current !== submitted) return;
+      if(nativeNonDirection&&mode==="chat"){setDernierEchange({ok:false,at:Date.now()});void utils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
       if (submitted.consumesDraft) {
         drafts.current.set(submitted.key, submitted.text);
         setQuestion(current => current || submitted.text);
@@ -606,6 +609,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   useEffect(() => { envoiImpossible.current = busy || historyUnavailable; });
   function nouvelleConversation() {
     if (busy) return;
+    setDernierEchange(null);
     arreterConversationVocale();
     saveDraft();
     suitLeFil.current = true; setRetourAuBas(false);
@@ -625,7 +629,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     suitLeFil.current = true; setRetourAuBas(false);
     setQuestion(drafts.current.get(String(id)) ?? "");
     setPieces(pieceDrafts.current.get(String(id))??[]);
-    if (sessionId !== id) { sessionChargee.current = null; missionActiveRef.current = null; setFil([]); setDerniereQuestion(""); }
+    if (sessionId !== id) { setDernierEchange(null); sessionChargee.current = null; missionActiveRef.current = null; setFil([]); setDerniereQuestion(""); }
     setNotice(""); onActivate?.();
     setSessionId(id);
     setPanneauOuvert(false);
@@ -1438,7 +1442,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           <button type="button" className="end" onClick={arreterConversationVocale} aria-label="Terminer la conversation vocale"><X /></button>
         </div>
       </section> : null}
-      <EtatServiceIntelligence nomAffiche={!dicteeServeur?"AL-HUDHUD·M":undefined} />
+      {(!nativeNonDirection||(active&&mode==="chat"))&&<EtatServiceIntelligence nativeIA={nativeNonDirection} domaine={nativeNonDirection?"generaliste":undefined} dernierEchange={dernierEchange} nomAffiche={!dicteeServeur?"AL-HUDHUD·M":undefined} />}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
       {desktop ? <aside className="alhud-conversation-rail" aria-label="Conversations et outils">{sidebarContent}</aside> : null}

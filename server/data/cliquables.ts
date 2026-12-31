@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3596;
+export const CLIQUABLES_TOTAL = 3605;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -52,7 +52,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AdvisoryMonitoringPanel.tsx", total: 3, moteur: 0, liens: 1, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AIResponseReport.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AnnonceAssisteeIA.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
-  { fichier: "client/src/components/AssistantFlottant.tsx", total: 47, moteur: 0, liens: 16, boutonsLocaux: 30, sansAction: 0, zones: 1 },
+  { fichier: "client/src/components/AssistantFlottant.tsx", total: 48, moteur: 0, liens: 17, boutonsLocaux: 30, sansAction: 0, zones: 1 },
   { fichier: "client/src/components/AssistantMetierLayout.tsx", total: 5, moteur: 0, liens: 2, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/AudienceConsent.tsx", total: 5, moteur: 0, liens: 0, boutonsLocaux: 5, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/avis/BlocAvis.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
@@ -69,6 +69,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/DocumentPDF.tsx", total: 7, moteur: 0, liens: 0, boutonsLocaux: 5, sansAction: 0, zones: 2 },
   { fichier: "client/src/components/DomainSelector.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/editorial/GarageServiceGuide.tsx", total: 6, moteur: 0, liens: 6, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/EtatServiceIntelligence.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/FileUpload.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 0, sansAction: 0, zones: 1 },
   { fichier: "client/src/components/FooterPro.tsx", total: 18, moteur: 0, liens: 18, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/GarageNetworkLandingContent.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -91,6 +92,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/MicroVocal.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeAppLogout.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeAppPortals.tsx", total: 22, moteur: 0, liens: 18, boutonsLocaux: 4, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/NativeIaNotifications.tsx", total: 8, moteur: 0, liens: 2, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeNotificationsLink.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeSessionStatus.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeSubscriptionCancellation.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
@@ -387,7 +389,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/InscriptionProVente.tsx", total: 8, moteur: 0, liens: 4, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/InscriptionProVO.tsx", total: 7, moteur: 0, liens: 3, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/InspectionNumerique.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/intelligence/index.tsx", total: 31, moteur: 0, liens: 6, boutonsLocaux: 24, sansAction: 0, zones: 1 },
+  { fichier: "client/src/pages/intelligence/index.tsx", total: 30, moteur: 0, liens: 6, boutonsLocaux: 23, sansAction: 0, zones: 1 },
   { fichier: "client/src/pages/intelligence/modules/AgentDeveloppeur.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/intelligence/modules/Agents.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/intelligence/modules/Automatisations.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },

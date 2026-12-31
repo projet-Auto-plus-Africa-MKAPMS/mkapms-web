@@ -1,4 +1,4 @@
-import { dedicatedAppReturnPath } from "../lib/appVariant";
+import { dedicatedAppReturnPath, isDedicatedVariant } from "../lib/appVariant";
 import { partnerNotificationDestination } from "../lib/partnerNotificationDestination";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useNotificationIdentity } from "../lib/notificationIdentity";
+import NativeIaNotifications from "../components/NativeIaNotifications";
 
 /* ══════════════════════════════════════════════════════════════════════════
    CENTRE DE NOTIFICATIONS UNIFIÉ MKA.P-MS
@@ -75,6 +76,7 @@ interface NotificationsProps {
 
 export default function Notifications(props: NotificationsProps) {
   const identity = useNotificationIdentity();
+  if(isDedicatedVariant("intelligence"))return <NativeIaNotifications key={identity.sessionUserId??"guest"} {...identity}/>;
   return <NotificationsContent key={identity.sessionUserId ?? "guest"} {...props} {...identity}/>;
 }
 function NotificationsContent({ filtreTypes, titre = "Notifications", sousTitre, retourUrl = dedicatedAppReturnPath()??"/compte", sessionUserId, isSessionLoading }: NotificationsProps & { sessionUserId: number | null; isSessionLoading: boolean }) {

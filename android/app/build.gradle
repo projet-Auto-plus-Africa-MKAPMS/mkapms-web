@@ -71,7 +71,7 @@ def pkgVersion = new groovy.json.JsonSlurper().parseText(pkgFile.getText("UTF-8"
 def pkgParts = pkgVersion.tokenize(".").collect { it.toInteger() }
 def pkgVersionCode = pkgParts[0] * 10000 + pkgParts[1] * 100 + pkgParts[2]
 
-// Toutes les applications sont générées depuis le même blason ouvert d'origine.
+// Toutes les applications utilisent leur propre visuel de vitrine au démarrage.
 // Répertoire isolé du build : aucune modification des ressources historiques
 // src/main, des logos de comptes connectés, ni des fichiers de signature.
 def nativeBrandRes = layout.buildDirectory.dir("generated/mkapmsNativeRes")

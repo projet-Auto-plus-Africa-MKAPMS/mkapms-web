@@ -26,7 +26,7 @@
         padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
         text-align: center;
       }
-      svg { width: clamp(72px, 24vmin, 132px); height: auto; flex: 0 0 auto; }
+      .app-identity { width: clamp(72px, 24vmin, 132px); height: auto; flex: 0 0 auto; object-fit: contain; border-radius: 20%; }
       h1 { font-size: 19px; margin: 0; letter-spacing: 0.02em; }
       p { font-size: 14px; line-height: 1.5; color: #a1a1aa; margin: 0; max-width: 320px; }
       button {
@@ -46,7 +46,7 @@
          entière. Le texte peut grandir librement et défiler si nécessaire. */
       @media (max-height: 420px) {
         main { gap: 8px; padding: 12px; padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-        svg { width: clamp(64px, 19vmin, 104px); }
+        .app-identity { width: clamp(64px, 19vmin, 104px); }
         h1 { line-height: 1.2; }
         p { line-height: 1.4; overflow-wrap: anywhere; }
         button { margin-top: 0; padding-block: 9px; }
@@ -62,7 +62,7 @@
           align-items: center;
           text-align: left;
         }
-        svg { grid-area: logo; justify-self: center; }
+        .app-identity { grid-area: logo; justify-self: center; }
         h1 { grid-area: titre; }
         p { grid-area: texte; max-width: none; }
         button { grid-area: bouton; justify-self: start; max-width: 100%; }
@@ -71,10 +71,7 @@
   </head>
   <body>
     <main data-mkapms-resume-url="https://www.mkapms.fr/">
-      <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="MKA.P-MS">
-        <circle cx="66" cy="66" r="62" fill="#0b0b0f" stroke="#ffd700" stroke-width="4" />
-        <text x="66" y="80" text-anchor="middle" font-family="-apple-system, Roboto, sans-serif" font-size="40" font-weight="700" fill="#ffd700">M</text>
-      </svg>
+      <img class="app-identity" src="icon.png" width="132" height="132" alt="MKA.P-MS" />
       <h1>Connexion indisponible</h1>
       <p>
         L'application n'a pas pu joindre la plateforme MKA.P-MS. Vérifiez votre
