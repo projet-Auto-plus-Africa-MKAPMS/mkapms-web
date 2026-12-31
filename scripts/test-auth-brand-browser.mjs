@@ -6,22 +6,26 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const manifest=await (await fetch(base+"/manifest.webmanifest")).json();
 assert.equal(manifest.start_url,"/");assert.equal(manifest.short_name,"MKA.P-MS");assert.equal(manifest.display,"standalone");
 assert.deepEqual(manifest.icons,[
- {src:"/icon-grandpublic-vitrine-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
- {src:"/icon-grandpublic-vitrine-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
- {src:"/icon-grandpublic-vitrine-maskable-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"},
+ {src:"/icon-grandpublic-vitrine-v2-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+ {src:"/icon-grandpublic-vitrine-v2-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+ {src:"/icon-grandpublic-vitrine-v2-maskable-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"},
 ]);
 // Metadata served before hydration must be installable on iOS, Android and desktop.
 const sharp=(await import("sharp")).default;
-for(const [src,size] of [["/icon-grandpublic-vitrine-180.png",180],...manifest.icons.map(i=>[i.src,Number(i.sizes.split("x")[0])])]){
+for(const [src,size] of [["/icon-grandpublic-vitrine-v2-180.png",180],...manifest.icons.map(i=>[i.src,Number(i.sizes.split("x")[0])])]){
  const res=await fetch(base+src);assert(res.ok);assert.match(res.headers.get("content-type")||"",/^image\/png/);
  const meta=await sharp(Buffer.from(await res.arrayBuffer())).metadata();
  assert.equal(meta.width,size);assert.equal(meta.height,size);assert.equal(meta.hasAlpha,false);
 }
 const ia=await (await fetch(base+"/manifest-intelligence.webmanifest")).json();
-assert.equal(ia.start_url,"/intelligence");assert(ia.icons.every(i=>i.src.includes("intelligence")));
+assert.equal(ia.start_url,"/intelligence");assert.deepEqual(ia.icons.map(i=>i.src),["/icon-intelligence-vitrine-v2-192.png","/icon-intelligence-vitrine-v2-512.png","/icon-intelligence-vitrine-v2-maskable-512.png"]);
+for(const [src,size] of [["/icon-intelligence-vitrine-v2-180.png",180],...ia.icons.map(i=>[i.src,Number(i.sizes.split("x")[0])])]){
+ const res=await fetch(base+src);assert(res.ok);assert.match(res.headers.get("content-type")||"",/^image\/png/);
+ const meta=await sharp(Buffer.from(await res.arrayBuffer())).metadata();assert.equal(meta.width,size);assert.equal(meta.height,size);assert.equal(meta.hasAlpha,false);
+}
 for(const route of ["/","/connexion"]){
  const initial=await (await fetch(base+route)).text();
- assert(initial.includes('rel="apple-touch-icon" href="/icon-grandpublic-vitrine-180.png"'));
+ assert(initial.includes('rel="apple-touch-icon" href="/icon-grandpublic-vitrine-v2-180.png"'));
  assert(initial.includes('rel="manifest" href="/manifest.webmanifest"'));
  assert(initial.includes('rel="icon" type="image/png" sizes="192x192" href="/icon-192-open.png"'));
  assert(!initial.includes('href="/favicon.png"'));
@@ -65,7 +69,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
    await p.waitForFunction(state=>document.querySelector('[data-testid="connexion-logo"]')?.getAttribute("src")==="/logo-"+state+".png",state);
    await p.waitForFunction(state=>document.querySelector('link[rel="icon"]')?.getAttribute("href")==="/icon-192-"+state+".png",state);
    assert.equal(await p.getByTestId("header-logo-"+state).getAttribute("src"),"/logo-"+state+".png");
-   assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-grandpublic-vitrine-180.png");
+   assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-grandpublic-vitrine-v2-180.png");
    assert.equal(await p.locator('link[rel="manifest"]').getAttribute("href"),"/manifest.webmanifest");
    assert.equal(await p.locator('link[rel="icon"][sizes="32x32"]').count(),0);
   };
@@ -105,7 +109,7 @@ for(const [name,engine,viewport] of [["chromium-mobile",chromium,{width:390,heig
   await p.goto(base+"/connexion");await logo.waitFor();await checkLogo("closed");
   await p.goto(base+"/intelligences");
   await p.waitForFunction(()=>document.querySelector('link[rel="manifest"]')?.getAttribute("href")==="/manifest-intelligence.webmanifest");
-  assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-intelligence-192.png");
+  assert.equal(await p.locator('link[rel="apple-touch-icon"]').getAttribute("href"),"/icon-intelligence-vitrine-v2-180.png");
   // Logout: desktop header or mobile account profile, no real networking.
   await p.goto(base+"/compte?tab=profil");const logout=p.getByRole("button",{name:"Déconnexion",exact:true});await logout.waitFor();await logout.click();
   await p.goto(base+"/connexion");await logo.waitFor();await checkLogo("open");
