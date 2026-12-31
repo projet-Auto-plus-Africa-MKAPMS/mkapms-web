@@ -28,6 +28,14 @@ import { SUPPLIER_DOCUMENT_TYPES, VEHICLE_DOCUMENT_TYPES } from "../contract.js"
 import { getHandler } from "../../event-bus/handlers.js";
 import { appRouter } from "../../router.js";
 
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_document") {
+  throw new Error("Dedicated disposable loopback test_business_document required");
+}
+
 let ok = 0;
 let total = 0;
 function verif(nom: string, condition: boolean) {
@@ -181,9 +189,9 @@ async function main() {
   // Réception RÉELLE de la pièce exigée pour CE versement précis.
   const custodyVersement = await docEngine.receiveCustody({ entityType: "payout_schedule", entityId: schedule.id, docType: "facture_fournisseur", currentHolder: "MKA.P-MS", actorId: ACTOR_ID });
   idsCustody.push(custodyVersement!.id);
-  await handlerTrigger({ entityType: "payout_schedule", entityId: schedule.id, docType: "facture_fournisseur" }, { type: "document.custody.received", source: "document_engine" });
+  await assert.rejects(() => handlerTrigger({ entityType: "payout_schedule", entityId: schedule.id, docType: "facture_fournisseur" }, { type: "document.custody.received", source: "document_engine" }), /Financement non rapproché/);
   const scheduleDeclenchee = await payout.getSchedule(schedule.id);
-  verif("6d. la réception réelle de la pièce déclenche l'étape 'documents' du versement (libération immédiate, sans validation humaine)", (scheduleDeclenchee!.stages as any[])[0].status === "released" && scheduleDeclenchee!.status === "completed");
+  verif("6d. la réception réelle de la pièce ne peut pas libérer des fonds sans rapprochement", (scheduleDeclenchee!.stages as any[])[0].status === "pending" && scheduleDeclenchee!.status === "pending");
 
   // ── 7. Journal d'audit ───────────────────────────────────────────────
   const journal = await docEngine.auditLog("supplier_profile", SUPPLIER_ID);

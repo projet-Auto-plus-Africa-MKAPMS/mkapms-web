@@ -6,6 +6,8 @@
  * directement les tables `supplier_*`.
  */
 
+import { isStoredDocumentReference } from "@shared/document-files.js";
+
 export const SUPPLIER_TYPES = ["vehicules", "pieces", "transport", "multi"] as const;
 export type SupplierType = (typeof SUPPLIER_TYPES)[number];
 
@@ -174,3 +176,47 @@ export const SUPPLIER_ENGINE_META = {
   label: "Supplier Engine" as const,
   contract: "server/supplier-engine/index.ts",
 };
+
+
+// Liaison explicite au profil (pas au seul nom d'entreprise, ni à un autre
+// document). Le contrôle de signature/compte est effectué par le service.
+export function supplierContractIsBound(
+  profile: { id: number; supplierType: string; companyLegalName: string },
+  terms: { party: string; counterpartyName: string | null; status: string; startAt: Date | null; endAt: Date | null; terminatedAt: Date | null },
+  document: { type: string; status: string; refType: string | null; refId: number | null; userId: number | null; contenu: string | null; pdfUrl: string | null },
+  now: Date = new Date(),
+): boolean {
+  const expectedParty = profile.supplierType === "transport" ? "transporteur" : "fournisseur";
+  const validName = terms.counterpartyName?.trim() === profile.companyLegalName.trim();
+  return terms.party === expectedParty && validName && ["actif", "renouvele"].includes(terms.status) &&
+    !terms.terminatedAt && (!terms.startAt || terms.startAt <= now) && (!terms.endAt || terms.endAt > now) &&
+    document.type === "partenariat_fournisseur" && document.status === "signe" &&
+    document.refType === "supplier_profile" && document.refId === profile.id &&
+    !!document.userId && (!!document.contenu?.trim() || isStoredDocumentReference(document.pdfUrl));
+}
+
+// Une saisie manuelle de production vérifiée est un canal local opérationnel,
+// pas une preuve d'import externe. Les connecteurs fichiers/API ne sont pas
+// qualifiés par un simple test de disponibilité, même s'il est vert.
+export function supplierConnectionReady(connection: {
+  active: boolean; environment: string; status: string; method: string;
+  lastHealthStatus: string; lastHealthCheckAt: Date | null;
+}): boolean {
+  return connection.active && connection.environment === "production" &&
+    ["configured", "active"].includes(connection.status) &&
+    ["manuel", "formulaire_pro", "import_manuel_secours"].includes(connection.method) &&
+    connection.lastHealthStatus === "ok" && !!connection.lastHealthCheckAt;
+}
+
+
+// Respecte les deux liaisons existantes : fournisseur -> profil,
+// transporteur -> partenaire (la seconde colonne est facultative).
+export function supplierSignerAccountMatches(
+  profile: { id: number; partnerId: number; supplierType: string },
+  account: { accountType: string; supplierProfileId: number | null; partnerId: number | null; status: string; revokedAt: Date | null },
+): boolean {
+  if (!["active", "ready_for_onboarding"].includes(account.status) || account.revokedAt) return false;
+  return profile.supplierType === "transport"
+    ? account.accountType === "carrier" && account.partnerId === profile.partnerId && (account.supplierProfileId === null || account.supplierProfileId === profile.id)
+    : account.accountType === "supplier" && account.supplierProfileId === profile.id && (account.partnerId === null || account.partnerId === profile.partnerId);
+}

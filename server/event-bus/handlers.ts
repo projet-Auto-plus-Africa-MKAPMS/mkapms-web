@@ -16,8 +16,10 @@ import { raiseAlert } from "../smart-engine/services/alert-engine.js";
 import { record as auditRecord } from "../audit-os/index.js";
 import { APPELANT_SYSTEME, ecrire as memoriser, retenir } from "../intelligences/memoire.js";
 import { vehicleItems, vehiclePricing } from "../vehicle-engine/schema.js";
-import { logisticsLegs } from "../logistics-engine/schema.js";
+import { logisticsLegs, logisticsTrackingEvents } from "../logistics-engine/schema.js";
+import { TRACKING_PROGRESSION, type TrackingStatus } from "../logistics-engine/contract.js";
 import { findScheduleBySource, openPayoutSchedule, triggerStage } from "../payout-engine/service.js";
+import { requireVerifiedPayoutFunding } from "../payout-engine/funding-boundary.js";
 import { checkStepBlocking } from "../document-engine/service.js";
 
 export type Charge = Record<string, unknown>;
@@ -631,15 +633,18 @@ const handlers: Record<string, Handler> = {
    * (`vehicle_pricing`), la vente ne peut pas être chiffrée : l'échec est
    * remonté à la remise, jamais avalé en silence.
    */
-  async payout_vehicule_vendu(payload) {
+  async payout_vehicule_vendu(payload, ctx) {
+    if (ctx.source !== "vehicle_engine" || ctx.type !== "vehicule.vendu") throw new Error("Événement vente non autorisé");
     const vehicleItemId = nombre(payload, "vehicleItemId");
     if (vehicleItemId === null) throw new Error("Charge invalide : « vehicleItemId » absent ou non numérique.");
     const existing = await findScheduleBySource("vehicle_sale", vehicleItemId);
     if (existing) return `Versement déjà planifié pour le véhicule ${vehicleItemId} (#${existing.id}) : remise ignorée (idempotence).`;
     const [item] = await db.select().from(vehicleItems).where(eq(vehicleItems.id, vehicleItemId)).limit(1);
     if (!item) throw new Error(`Véhicule fournisseur ${vehicleItemId} introuvable.`);
+    if (item.status !== "SOLD") throw new Error("Événement vente sans état SOLD correspondant");
     const [pricing] = await db.select().from(vehiclePricing).where(eq(vehiclePricing.vehicleItemId, vehicleItemId)).limit(1);
     if (!pricing) throw new Error(`Véhicule ${vehicleItemId} vendu sans prix calculé (vehicle_pricing) : versement impossible à planifier.`);
+    requireVerifiedPayoutFunding("vehicle_sale", vehicleItemId);
     const schedule = await openPayoutSchedule({
       sourceType: "vehicle_sale",
       sourceId: vehicleItemId,
@@ -658,13 +663,29 @@ const handlers: Record<string, Handler> = {
    * elle-même) n'a pas de transporteur externe à payer : aucun versement.
    */
   async payout_logistics_leg_stage(payload, ctx) {
+    if (ctx.source !== "logistics_engine" || !["pickup.completed","delivery.completed"].includes(ctx.type)) throw new Error("Événement livraison non autorisé");
+    const shipmentId = nombre(payload, "shipmentId");
     const legId = nombre(payload, "legId");
     if (legId === null) throw new Error("Charge invalide : « legId » absent ou non numérique.");
     const [leg] = await db.select().from(logisticsLegs).where(eq(logisticsLegs.id, legId)).limit(1);
     if (!leg) throw new Error(`Leg logistique ${legId} introuvable.`);
+    if (shipmentId !== leg.shipmentId) throw new Error("Expédition et leg incompatibles");
     if (leg.carrierCode === "interne") return `Leg ${legId} interne : aucun versement transporteur à planifier.`;
     if (!leg.tarif || Number(leg.tarif) <= 0) return `Leg ${legId} sans tarif connu : aucun versement à planifier.`;
+    const expected = ctx.type === "pickup.completed" ? "PICKED_UP" : "DELIVERED";
+    const currentRank = TRACKING_PROGRESSION[leg.status as TrackingStatus];
+    if (ctx.type === "delivery.completed" ? leg.status !== "DELIVERED" :
+      !(currentRank >= TRACKING_PROGRESSION.PICKED_UP && currentRank <= TRACKING_PROGRESSION.DELIVERED)) {
+      throw new Error("État réel du leg incompatible avec le déclencheur");
+    }
+    const [trace] = await db.select().from(logisticsTrackingEvents).where(and(
+      eq(logisticsTrackingEvents.shipmentId, leg.shipmentId),
+      eq(logisticsTrackingEvents.legId, leg.id),
+      eq(logisticsTrackingEvents.status, expected)
+    )).limit(1);
+    if (!trace) throw new Error("Trace de suivi correspondant au leg introuvable");
 
+    requireVerifiedPayoutFunding("logistics_leg", legId);
     let schedule = await findScheduleBySource("logistics_leg", legId);
     if (!schedule) {
       schedule = await openPayoutSchedule({
@@ -678,7 +699,7 @@ const handlers: Record<string, Handler> = {
       });
     }
     const trigger = ctx.type === "pickup.completed" ? "enlevement" : "livraison";
-    await triggerStage(schedule.id, trigger);
+    await triggerStage(schedule.id, trigger, {forceHumanValidation:true, evidenceReference:`logistics_tracking_events:${trace.id}`});
     return `Étape "${trigger}" déclenchée sur le versement transporteur #${schedule.id} (leg ${legId}).`;
   },
 
@@ -689,7 +710,8 @@ const handlers: Record<string, Handler> = {
    * rattachées à un versement (entityType "payout_schedule") : la réception
    * d'un document fournisseur ou véhicule ordinaire n'a aucun effet ici.
    */
-  async payout_document_trigger(payload) {
+  async payout_document_trigger(payload, ctx) {
+    if (ctx.source !== "document_engine" || ctx.type !== "document.custody.received") throw new Error("Événement document non autorisé");
     const entityType = texte(payload, "entityType");
     const entityId = nombre(payload, "entityId");
     if (entityType !== "payout_schedule" || entityId === null) {
@@ -699,7 +721,11 @@ const handlers: Record<string, Handler> = {
     if (check.blocked) {
       return `Versement #${entityId} : encore ${check.missing.length} document(s) manquant(s), étape "documents" non déclenchée.`;
     }
-    await triggerStage(entityId, "documents");
+    if (check.satisfied.length === 0) {
+      return `Versement #${entityId} : aucune exigence documentaire obligatoire déclarée, étape "documents" non déclenchée.`;
+    }
+    requireVerifiedPayoutFunding("payout_schedule", entityId);
+    await triggerStage(entityId, "documents", { forceHumanValidation: true });
     return `Versement #${entityId} : toutes les pièces exigées sont en possession, étape "documents" déclenchée.`;
   },
 

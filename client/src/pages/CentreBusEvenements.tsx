@@ -10,6 +10,7 @@ import { Link, Navigate } from "react-router-dom";
 import { AlertTriangle, ChevronLeft, Radio, RefreshCw, Send } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
+import type { QueueDiagnostics } from "../../../server/event-bus/queue-diagnostics";
 
 function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detail?: string }) {
   return (
@@ -21,8 +22,41 @@ function Carte({ titre, valeur, detail }: { titre: string; valeur: string; detai
   );
 }
 
+function DiagnosticFile({file}:{file:QueueDiagnostics}) {
+  return (
+            <section className="mt-6 rounded-2xl border border-black/5 bg-white p-3">
+              <h2 className="text-sm font-black text-[#111]">Diagnostic de la file</h2>
+              {file.available ? (
+                <>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Carte titre="Attente (7 j)" valeur={file.totals.recentPending.toLocaleString("fr-FR")} />
+                    <Carte titre="Échec (7 j)" valeur={file.totals.recentFailed.toLocaleString("fr-FR")} />
+                    <Carte titre="Attente ancienne" valeur={file.totals.historicPending.toLocaleString("fr-FR")} />
+                    <Carte titre="Échec ancien" valeur={file.totals.historicFailed.toLocaleString("fr-FR")} />
+                  </div>
+                  <p className="mt-2 text-xs text-black/60">
+                    {file.totals.stalePending.toLocaleString("fr-FR")} événements en attente depuis plus de 15 minutes.
+                    Au-delà de 7 jours, le bus ne tente plus de remise automatique ; aucun événement n'est déclaré traité par ce diagnostic.
+                  </p>
+                  {file.totals.oldest ? <p className="mt-1 text-xs text-black/60">Plus ancien : {new Date(file.totals.oldest).toLocaleString("fr-FR")} — plus récent : {new Date(file.totals.newest!).toLocaleString("fr-FR")}</p> : null}
+                  <div className="mt-3 space-y-2">
+                    {file.groups.map((g) => (
+                      <div key={`${g.source}:${g.type}:${g.status}`} className="rounded-lg border border-black/5 p-2 text-xs">
+                        <p className="break-words font-bold text-[#111]">{g.type} · {g.source} — {g.status === "pending" ? "attente" : "échec"}</p>
+                        <p className="text-black/60">{g.total.toLocaleString("fr-FR")} événements · {(g.recentPending + g.recentFailed).toLocaleString("fr-FR")} récents · {(g.historicPending + g.historicFailed).toLocaleString("fr-FR")} anciens</p>
+                      </div>
+                    ))}
+                  </div>
+                  {file.omittedEvents > 0 ? <p className="mt-2 text-xs text-black/60">{file.omittedEvents.toLocaleString("fr-FR")} autres événements compris dans les totaux (groupes non affichés).</p> : null}
+                </>
+              ) : <p className="mt-2 text-xs text-orange-800">Comptage indisponible : la file n'a pas été mesurée. Aucune conclusion de résolution.</p>}
+            </section>
+
+  );
+}
+
 export default function CentreBusEvenements() {
-  const { user } = useAuth();
+  const { user, isSessionLoading } = useAuth();
   const isPdg = user?.role === "super_admin";
   const isDirection = isPdg || user?.role === "admin";
   const [message, setMessage] = useState<string | null>(null);
@@ -30,6 +64,11 @@ export default function CentreBusEvenements() {
   const obs = trpc.eventBus.observabilite.useQuery(undefined, {
     enabled: !!isDirection,
     refetchOnWindowFocus: false,
+  });
+  // No extra scan on a healthy status query. PDG can still inspect the file
+  // if the broader projection fails. Never manufacture a zero count.
+  const diagnostic = trpc.eventBus.diagnosticFile.useQuery(undefined, {
+    enabled: isPdg && !isSessionLoading && obs.isError, refetchOnWindowFocus: false, retry: 0,
   });
   const passes = trpc.eventBus.passes.useQuery(
     { limit: 5 },
@@ -52,9 +91,10 @@ export default function CentreBusEvenements() {
     onError: (e) => setMessage(`Échec : ${e.message}`),
   });
 
+  if (isSessionLoading) return <p role="status" className="p-6 text-sm text-black/60">Vérification de la session…</p>;
   if (!user || !isDirection) return <Navigate to="/" replace />;
 
-  const data = obs.data ?? null;
+  const data = obs.isError ? null : obs.data ?? null;
 
   return (
     <div className="min-h-screen bg-[#f6f6f7] pb-20">
@@ -88,7 +128,7 @@ export default function CentreBusEvenements() {
           </button>
           <button
             type="button"
-            onClick={() => obs.refetch()}
+            onClick={() => { void obs.refetch(); if (isPdg && obs.isError) void diagnostic.refetch(); }}
             className="inline-flex items-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2 text-sm font-bold text-[#111]"
           >
             <RefreshCw size={15} /> Actualiser
@@ -116,33 +156,7 @@ export default function CentreBusEvenements() {
               />
             </div>
 
-            <section className="mt-6 rounded-2xl border border-black/5 bg-white p-3">
-              <h2 className="text-sm font-black text-[#111]">Diagnostic de la file</h2>
-              {data.file.available ? (
-                <>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    <Carte titre="Attente (7 j)" valeur={data.file.totals.recentPending.toLocaleString("fr-FR")} />
-                    <Carte titre="Échec (7 j)" valeur={data.file.totals.recentFailed.toLocaleString("fr-FR")} />
-                    <Carte titre="Attente ancienne" valeur={data.file.totals.historicPending.toLocaleString("fr-FR")} />
-                    <Carte titre="Échec ancien" valeur={data.file.totals.historicFailed.toLocaleString("fr-FR")} />
-                  </div>
-                  <p className="mt-2 text-xs text-black/60">
-                    {data.file.totals.stalePending.toLocaleString("fr-FR")} événements en attente depuis plus de 15 minutes.
-                    Au-delà de 7 jours, le bus ne tente plus de remise automatique ; aucun événement n'est déclaré traité par ce diagnostic.
-                  </p>
-                  {data.file.totals.oldest ? <p className="mt-1 text-xs text-black/60">Plus ancien : {new Date(data.file.totals.oldest).toLocaleString("fr-FR")} — plus récent : {new Date(data.file.totals.newest!).toLocaleString("fr-FR")}</p> : null}
-                  <div className="mt-3 space-y-2">
-                    {data.file.groups.map((g) => (
-                      <div key={`${g.source}:${g.type}:${g.status}`} className="rounded-lg border border-black/5 p-2 text-xs">
-                        <p className="break-words font-bold text-[#111]">{g.type} · {g.source} — {g.status === "pending" ? "attente" : "échec"}</p>
-                        <p className="text-black/60">{g.total.toLocaleString("fr-FR")} événements · {(g.recentPending + g.recentFailed).toLocaleString("fr-FR")} récents · {(g.historicPending + g.historicFailed).toLocaleString("fr-FR")} anciens</p>
-                      </div>
-                    ))}
-                  </div>
-                  {data.file.omittedEvents > 0 ? <p className="mt-2 text-xs text-black/60">{data.file.omittedEvents.toLocaleString("fr-FR")} autres événements compris dans les totaux (groupes non affichés).</p> : null}
-                </>
-              ) : <p className="mt-2 text-xs text-orange-800">Comptage indisponible : la file n'a pas été mesurée. Aucune conclusion de résolution.</p>}
-            </section>
+            <DiagnosticFile file={data.file} />
 
             <section className="mt-6">
               <h2 className="mb-2 text-sm font-black text-[#111]">Types d&apos;événements</h2>
@@ -229,6 +243,15 @@ export default function CentreBusEvenements() {
                 </div>
               </section>
             ) : null}
+          </>
+        ) : obs.isError ? (
+          <>
+            <p role="alert" className="mt-4 rounded-xl border border-orange-200 bg-white p-4 text-sm text-orange-800">
+              État général du bus indisponible : aucune conclusion de remise ni de résolution. 
+            </p>
+            {isPdg && !diagnostic.isError && diagnostic.data ? <DiagnosticFile file={diagnostic.data}/>
+              : isPdg && diagnostic.isFetching ? <p role="status" className="mt-2 text-sm text-black/60">Lecture indépendante de la file…</p>
+              : <p className="mt-2 text-sm text-orange-800">Comptage de la file indisponible.</p>}
           </>
         ) : (
           <p className="mt-4 rounded-xl border border-black/10 bg-white p-4 text-sm text-black/60">

@@ -30,6 +30,7 @@ import { getCountry, listCurrencies } from "../country-os/index.js";
 import { evaluateAction } from "../country-policy/service.js";
 import { emitSafe } from "../event-bus/service.js";
 import { obtenirFournisseurDetail } from "../supplier-engine/service.js";
+import { supplierProfiles } from "../supplier-engine/schema.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import {
   partsAuditLog,
@@ -747,31 +748,38 @@ export async function preparerPourPublication(supplierItemId: number, actorId?: 
 // ───────────────────── 13. Publication ─────────────────────
 
 export async function validerEtPublier(input: { supplierItemId: number; actorId: number }) {
-  const item = await obtenirPiece(input.supplierItemId);
-  if (item.status !== "READY_TO_PUBLISH") throw new Error(`Statut actuel "${item.status}" : la publication exige READY_TO_PUBLISH (préparation complète).`);
-  if (!item.canonicalPartId) throw new Error("Pièce canonique non identifiée : publication refusée.");
-
-  const n = { ...(item.normalizedData as Record<string, unknown>), ...(item.validatedData as Record<string, unknown>) };
-  const [prix] = await db.select().from(partsPricing).where(eq(partsPricing.supplierItemId, input.supplierItemId)).limit(1);
-  if (!prix?.retailPriceTtc) throw new Error("Prix public introuvable : publication refusée.");
-  const [stock] = await db.select().from(partsStockLedger).where(eq(partsStockLedger.supplierItemId, input.supplierItemId)).limit(1);
-  if (!stock) throw new Error("Stock introuvable : publication refusée.");
-
-  const condition = CONDITIONS_VALIDES.has(String(n.etatPiece)) ? (n.etatPiece as string) : "neuf";
-
-  // Une pièce publiée ne doit jamais laisser une ligne parts_catalog/parts_stock
-  // orpheline si une étape échoue en cours de route (ex. entrepôt introuvable) :
-  // tout le côté écriture de la publication est atomique.
   const catalog = await db.transaction(async (tx) => {
+    const [item] = await tx.select().from(partsSupplierItems).where(eq(partsSupplierItems.id, input.supplierItemId)).for("update").limit(1);
+    if (!item) throw new Error("Pièce fournisseur introuvable.");
+    if (item.catalogId) throw new Error("Catalogue déjà lié : nouvelle publication refusée.");
+    if (item.status !== "READY_TO_PUBLISH") throw new Error(`Statut actuel "${item.status}" : la publication exige READY_TO_PUBLISH (préparation complète).`);
+    if (!item.canonicalPartId) throw new Error("Pièce canonique non identifiée : publication refusée.");
+
+    const [supplier] = await tx.select().from(supplierProfiles).where(eq(supplierProfiles.id, item.supplierProfileId)).for("update").limit(1);
+    // Le verrou fournisseur sérialise également la création de sa boutique technique.
+    if (!supplier || supplier.status !== "actif" || supplier.kybStatus !== "verifie" || !["pieces", "multi"].includes(supplier.supplierType)) throw new Error("Fournisseur actuellement non autorisé : publication refusée.");
+    const n = { ...(item.normalizedData as Record<string, unknown>), ...(item.validatedData as Record<string, unknown>) };
+    const [prix] = await tx.select().from(partsPricing).where(eq(partsPricing.supplierItemId, input.supplierItemId)).for("update").limit(1);
+    if (!prix?.retailPriceTtc || Number(prix.retailPriceTtc) <= 0 || !prix.retailCurrency) throw new Error("Prix public introuvable : publication refusée.");
+    const [stock] = await tx.select().from(partsStockLedger).where(eq(partsStockLedger.supplierItemId, input.supplierItemId)).for("update").limit(1);
+    if (!stock || !["IN_STOCK", "LOW_STOCK"].includes(stock.stockStatus) || stock.physicalQuantity - stock.reservedQuantity <= 0) throw new Error("Stock disponible non confirmé : publication refusée.");
+    const [territoires] = await tx.select().from(partsTerritories).where(eq(partsTerritories.supplierItemId, item.id)).for("update").limit(1);
+    if (!territoires) throw new Error("Territoires introuvables : publication refusée.");
+    if (territoires.allowedSaleCountries.some((code) => supplier.territoriesExcluded.includes(code) || (supplier.territoriesAllowed.length > 0 && !supplier.territoriesAllowed.includes(code)))) throw new Error("Territoire non autorisé par le fournisseur.");
+
+    const condition = CONDITIONS_VALIDES.has(String(n.etatPiece)) ? (n.etatPiece as string) : "neuf";
+
+    // Une pièce publiée ne doit jamais laisser une ligne parts_catalog/parts_stock
+    // orpheline si une étape échoue en cours de route (ex. entrepôt introuvable) :
+    // tout le côté écriture de la publication est atomique.
     const [lienExistant] = await tx.select().from(partsSupplierShopLinks).where(eq(partsSupplierShopLinks.supplierProfileId, item.supplierProfileId)).limit(1);
     let shopId: number;
     if (lienExistant) {
       shopId = lienExistant.shopId;
     } else {
-      const detailFournisseur = await obtenirFournisseurDetail(item.supplierProfileId);
       const [shop] = await tx
         .insert(partsShops)
-        .values({ ownerId: input.actorId, type: "grossiste", nom: `Fournisseur ${detailFournisseur.profil.reference} (${detailFournisseur.profil.companyLegalName})`, countryCode: detailFournisseur.profil.countryCode, active: true })
+        .values({ ownerId: input.actorId, type: "grossiste", nom: `Fournisseur ${supplier.reference} (${supplier.companyLegalName})`, countryCode: supplier.countryCode, active: true })
         .returning();
       await tx.insert(partsSupplierShopLinks).values({ supplierProfileId: item.supplierProfileId, shopId: shop.id, technique: true });
       shopId = shop.id;
@@ -796,7 +804,7 @@ export async function validerEtPublier(input: { supplierItemId: number; actorId:
         prixHt: String(prix.retailPriceHt ?? prix.retailPriceTtc),
         prixTtc: String(prix.retailPriceTtc),
         tvaRate: prix.vatRatePct,
-        currency: prix.retailCurrency ?? "EUR",
+        currency: prix.retailCurrency,
         poidsKg: n.poids != null && Number.isFinite(Number(n.poids)) ? String(n.poids) : null,
         photoUrl: Array.isArray(n.photos) && typeof n.photos[0] === "string" ? (n.photos[0] as string) : null,
         photos: Array.isArray(n.photos) ? JSON.stringify(n.photos) : null,
@@ -817,7 +825,7 @@ export async function validerEtPublier(input: { supplierItemId: number; actorId:
     const compatibilitesConfirmees = await tx
       .select()
       .from(partsCompatibilityChecks)
-      .where(and(eq(partsCompatibilityChecks.supplierItemId, input.supplierItemId), sql`${partsCompatibilityChecks.matchLevel} in ('VERIFIED_COMPATIBLE','LIKELY_COMPATIBLE')`));
+      .where(and(eq(partsCompatibilityChecks.supplierItemId, input.supplierItemId), eq(partsCompatibilityChecks.matchLevel, "VERIFIED_COMPATIBLE")));
     if (compatibilitesConfirmees.length > 0) {
       await tx.insert(partsCompatibility).values(
         compatibilitesConfirmees.map((c) => ({
@@ -831,12 +839,12 @@ export async function validerEtPublier(input: { supplierItemId: number; actorId:
       );
     }
 
-    await tx.update(partsSupplierItems).set({ catalogId: catalog.id, status: "PUBLISHED", updatedAt: new Date() }).where(eq(partsSupplierItems.id, input.supplierItemId));
+    await tx.update(partsSupplierItems).set({ catalogId: catalog.id, status: "PUBLISHED", statusReason: null, updatedAt: new Date() }).where(eq(partsSupplierItems.id, input.supplierItemId));
     await tx.insert(partsPublicationLog).values({ supplierItemId: input.supplierItemId, fromStatus: "READY_TO_PUBLISH", toStatus: "PUBLISHED", actorId: input.actorId });
+    await tx.insert(partsAuditLog).values({ supplierItemId: item.id, action: "part.published", actorId: input.actorId, detail: { catalogId: catalog.id } });
     return catalog;
   });
 
-  await journaliser({ supplierItemId: input.supplierItemId, action: "part.published", actorId: input.actorId, detail: { catalogId: catalog.id } });
   await emitSafe({ source: "parts_engine", type: "part.published", payload: { supplierItemId: input.supplierItemId, catalogId: catalog.id } });
   return { supplierItemId: input.supplierItemId, catalogId: catalog.id };
 }

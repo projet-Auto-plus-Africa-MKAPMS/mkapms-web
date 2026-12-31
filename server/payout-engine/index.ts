@@ -19,6 +19,7 @@ import {
   triggerStage,
   validateStage,
 } from "./service.js";
+import { requireVerifiedPayoutFunding } from "./funding-boundary.js";
 import { PAYOUT_ENGINE_META, PAYOUT_SPLIT_PRESETS, PAYOUT_TARGET_TYPES, PAYOUT_TRIGGERS } from "./contract.js";
 
 export const payoutEngineRouter = router({
@@ -57,12 +58,15 @@ export const payoutEngineRouter = router({
 
   // ── Déclenchement / validation (l'argent bouge ici) ────────────────
   triggerStage: adminProcedure
-    .input(z.object({ scheduleId: z.number().int().positive(), trigger: z.enum(PAYOUT_TRIGGERS) }))
-    .mutation(({ ctx, input }) => triggerStage(input.scheduleId, input.trigger, { actorId: ctx.user.uid })),
+    .input(z.object({ scheduleId: z.number().int().positive(), trigger: z.enum(PAYOUT_TRIGGERS), evidenceReference: z.string().trim().min(8).max(500) }))
+    .mutation(({ ctx, input }) => triggerStage(input.scheduleId, input.trigger, { actorId: ctx.user.uid, evidenceReference: input.evidenceReference })),
 
   validateStage: directionProcedure
     .input(z.object({ scheduleId: z.number().int().positive(), trigger: z.enum(PAYOUT_TRIGGERS) }))
-    .mutation(({ ctx, input }) => validateStage(input.scheduleId, input.trigger, ctx.user.uid)),
+    .mutation(({ ctx, input }) => {
+      requireVerifiedPayoutFunding("payout_schedule", input.scheduleId);
+      return validateStage(input.scheduleId, input.trigger, ctx.user.uid);
+    }),
 });
 
 export * as payoutEngineSchema from "./schema.js";
