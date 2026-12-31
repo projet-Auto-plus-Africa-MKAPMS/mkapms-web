@@ -77,8 +77,9 @@ def pkgVersionCode = pkgParts[0] * 10000 + pkgParts[1] * 100 + pkgParts[2]
 def nativeBrandRes = layout.buildDirectory.dir("generated/mkapmsNativeRes")
 def nativeBrandScript = rootProject.file("../scripts/build-native-flavor-icons.mjs")
 def nativeBrandEmblem = rootProject.file("../client/public/brand/logo-open.png")
+def nativeMainLauncher = rootProject.file("../mobile/artwork/grandpublic-launcher.png")
 def nativeBrandTask = tasks.register("generateMkapmsNativeAssets", Exec) {
-    inputs.files(nativeBrandScript, nativeBrandEmblem, variantsFile, rootProject.file("../package-lock.json"))
+    inputs.files(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher, variantsFile, rootProject.file("../package-lock.json"))
     outputs.dir(nativeBrandRes)
     workingDir rootProject.file("..")
     commandLine "node", nativeBrandScript.absolutePath, "--out", nativeBrandRes.get().asFile.absolutePath
