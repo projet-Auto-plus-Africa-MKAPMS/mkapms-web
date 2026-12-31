@@ -3,6 +3,8 @@ import { ArrowRight, BadgeCheck, BriefcaseBusiness, FileText, Factory, Globe2, M
 import { Link, useSearchParams } from "react-router-dom";
 import { countryName } from "@shared/countries";
 import { trpc } from "../lib/trpc";
+import type { inferRouterOutputs } from "@trpc/server";
+import type { AppRouter } from "@server/router.js";
 import { getToken, useAuth } from "../lib/auth";
 import { isDedicatedVariant } from "../lib/appVariant";
 import MetaSEO from "../components/MetaSEO";
@@ -81,7 +83,7 @@ export function ProfessionalDesk({userId}:{userId:number}){
  if(profile.data && profile.data.userId!==userId)return <Info>Le dossier ne correspond pas à la session actuelle.</Info>;
  return <ProfessionalProfile key={userId} profileData={profile.data??null}/>;
 }
-type ProfileData=NonNullable<ReturnType<typeof trpc.professionalMarketplace.profileMine.useQuery>["data"]>;
+type ProfileData=NonNullable<inferRouterOutputs<AppRouter>["professionalMarketplace"]["profileMine"]>;
 function ProfessionalProfile({profileData}:{profileData:ProfileData|null}){
    const [profession, setProfession] = useState(profileData?.professionCode??"mechanic");
   const [sector, setSector] = useState(profileData?.sectorCodes[0]??"automotive");
