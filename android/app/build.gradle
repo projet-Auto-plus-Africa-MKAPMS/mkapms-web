@@ -81,8 +81,9 @@ def nativeMainLauncher = rootProject.file("../mobile/artwork/grandpublic-launche
 def nativeProLauncher = rootProject.file("../mobile/artwork/pro-launcher.png")
 def nativeIaLauncher = rootProject.file("../mobile/artwork/intelligence-launcher.png")
 def nativeInvestorLauncher = rootProject.file("../mobile/artwork/investor-launcher.png")
+def nativeCommandLauncher = rootProject.file("../mobile/artwork/command-launcher.png")
 def nativeBrandTask = tasks.register("generateMkapmsNativeAssets", Exec) {
-    inputs.files(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher, nativeProLauncher, nativeIaLauncher, nativeInvestorLauncher, variantsFile, rootProject.file("../package-lock.json"))
+    inputs.files(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher, nativeProLauncher, nativeIaLauncher, nativeInvestorLauncher, nativeCommandLauncher, variantsFile, rootProject.file("../package-lock.json"))
     outputs.dir(nativeBrandRes)
     workingDir rootProject.file("..")
     commandLine "node", nativeBrandScript.absolutePath, "--out", nativeBrandRes.get().asFile.absolutePath

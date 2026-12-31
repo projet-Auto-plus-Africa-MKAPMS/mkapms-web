@@ -19,7 +19,11 @@ const mainArtwork=join(root,"mobile/artwork/grandpublic-launcher.png");
 const proArtwork=join(root,"mobile/artwork/pro-launcher.png");
 const iaArtwork=join(root,"mobile/artwork/intelligence-launcher.png");
 const investorArtwork=join(root,"mobile/artwork/investor-launcher.png");
-const launcherArtwork={grandpublic:mainArtwork,pro:proArtwork,intelligence:iaArtwork,investor:investorArtwork};
+const commandArtwork=join(root,"mobile/artwork/command-launcher.png");
+const launcherArtwork={grandpublic:mainArtwork,pro:proArtwork,intelligence:iaArtwork,investor:investorArtwork,command:commandArtwork};
+// Dark matching pads prevent the former role colors bleeding into the circular launcher mask.
+const launcherBackground={grandpublic:"#0B0B0F",pro:"#071B12",intelligence:"#030D1B",investor:"#160F08",command:"#121213"};
+const commandPlayIcon=arg("--command-play-icon");
 const investorPlayIcon=arg("--investor-play-icon");
 const iaPlayIcon=arg("--ia-play-icon");
 const proPlayIcon=arg("--pro-play-icon");
@@ -69,7 +73,7 @@ async function safeCircle(data,radius){
  if(max>radius+.8)throw Error(`La zone utile dépasse le cercle de sécurité (${max.toFixed(2)} > ${radius})`);
  return max;
 }
-// MAIN, PRO, IA and Investor use their distinct approved full-color showroom artwork only for launcher layers.
+// All five variants use their distinct approved full-color showroom artwork only for launcher layers.
  // Its outer glass frame may be cropped by the Android mask; the car and golden emblem
  // remain inside the central safe zone. Splash and monochrome keep the emblem.
 async function showroomAdaptive(artwork,side,scale){
@@ -79,10 +83,10 @@ async function showroomAdaptive(artwork,side,scale){
  const mask=svg(side,side,`<circle cx="${side/2}" cy="${side/2}" r="${33*scale}" fill="white"/>`);
  return sharp(layer).composite([{input:mask,blend:"dest-in"}]).png().toBuffer();
 }
-async function showroomLegacy(artwork,role,side,round){
+async function showroomLegacy(artwork,background,side,round){
  const width=round?Math.round(side*64/72):side;
  const art=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
- const layer=await canvas(side,side,role.bg).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
+ const layer=await canvas(side,side,background).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
  const r=round?side/2:side*.19;
  return sharp(layer).composite([{input:svg(side,side,`<rect width="${side}" height="${side}" rx="${r}" fill="white"/>`),blend:"dest-in"}]).png().toBuffer();
 }
@@ -116,9 +120,9 @@ for(const [key,role] of Object.entries(roleDesigns)){
   await safeCircle(foreground,33*scale);await safeCircle(mono,33*scale);
   await put(join(fgPath,"ic_launcher_foreground.png"),foreground);
   await put(join(fgPath,"ic_launcher_monochrome.png"),mono);
-  await put(join(fgPath,"ic_launcher_background.png"),await canvas(side,side,role.bg).png().toBuffer());
-  await put(join(fgPath,"ic_launcher.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],role,legacySide,false):await legacy(role,legacySide,false));
-  await put(join(fgPath,"ic_launcher_round.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],role,legacySide,true):await legacy(role,legacySide,true));
+  await put(join(fgPath,"ic_launcher_background.png"),await canvas(side,side,launcherBackground[key]??role.bg).png().toBuffer());
+  await put(join(fgPath,"ic_launcher.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],launcherBackground[key],legacySide,false):await legacy(role,legacySide,false));
+  await put(join(fgPath,"ic_launcher_round.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],launcherBackground[key],legacySide,true):await legacy(role,legacySide,true));
   // Android 12+ theme uses a dedicated 288dp canvas, not a 48dp launcher PNG.
   const splashSide=Math.round(288*scale);
   const systemMark=await composition(role,splashSide,splashSide,{logoWidth:Math.round((role.glyph?156:160)*scale),logoY:(role.glyph?126:144)*scale,glyphSize:Math.round(42*scale),glyphY:177*scale});
@@ -146,7 +150,7 @@ if(preview){
  const W=1180,H=830;
  const layers=[];
  const font=(x,y,label,size=22,fill="#E7EBF0",weight=600)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${fill}" font-family="DejaVu Sans,sans-serif" font-size="${size}" font-weight="${weight}">${label}</text>`;
- let text=font(590,38,"MKA.P-MS · Cinq applications Android",27,"#F5D284",700)+font(590,70,"Icône vitrine MAIN • blason ouvert • ressources natives",15,"#C5CDDB",400);
+ let text=font(590,38,"MKA.P-MS · Cinq applications Android",27,"#F5D284",700)+font(590,70,"Cinq icônes vitrine • identité native • blason de démarrage conservé",15,"#C5CDDB",400);
  text+=font(110,125,"Icônes",15)+font(110,146,"normales / rondes",15)+font(110,310,"48 dp réel",15)+font(110,425,"Thème",15)+font(110,445,"monochrome",15)+font(110,585,"Splash",15)+font(110,607,"portrait",15);
  let i=0;
  for(const [key,role] of Object.entries(roleDesigns)){
@@ -169,6 +173,11 @@ if(preview){
  const bg=svg(W,H,`<rect width="${W}" height="${H}" rx="16" fill="#121A27"/><rect x="0" y="211" width="${W}" height="1" fill="#28364B"/><rect x="0" y="333" width="${W}" height="1" fill="#28364B"/><rect x="0" y="475" width="${W}" height="1" fill="#28364B"/>${text}`);
  const sheet=await sharp(bg).composite(layers).png().toBuffer();
  await put(resolve(preview),sheet);
+}
+if(commandPlayIcon){
+ const png=await sharp(commandArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
+ if(png.length>1024*1024)throw Error("Icône Play COMMAND supérieure à 1 Mio.");
+ await put(resolve(commandPlayIcon),png);
 }
 if(investorPlayIcon){
  const png=await sharp(investorArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
