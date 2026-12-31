@@ -43,6 +43,7 @@ async function pageFor(width,{geo="prompt",manual=false,profile=null}={}){
     // Include stale/cross-country entries as a hostile fixture to verify defensive filter.
     json={items:a.proximite?rows:(a.pays==="GN"&&a.ville==="Conakry"&&!a.codePostal?[...items,rows[1],rows[3]]:items),total:items.length};
    }
+   else if(m==="annonces.facettes")json={villes:[...new Set(rows.filter(r=>!a.pays||r.pays===a.pays).map(r=>r.ville))].map(valeur=>({valeur,n:1})),pays:[],marques:[],couleurs:[],categories:[]};
    else if(m==="meta.legal")json=null;
    else return {error:{json:{message:"fixture unavailable",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:m}}}};
    return {result:{data:{json}}};
@@ -59,13 +60,18 @@ try{
   await p.locator('[data-world-annonce="703"]').waitFor();assert.equal(await p.locator("[data-world-annonce]").count(),4);
   assert(await zone.getByText("Toutes les destinations",{exact:true}).first().isVisible());
   assert.equal(await p.evaluate(()=>window.fixtureGeoCalls),0);
+  assert(await zone.getByLabel("Ville des annonces").isEnabled());assert(await zone.getByLabel("Code postal des annonces").isEnabled());
+  assert.equal(await zone.getByLabel("Pays des annonces").inputValue(),"");
+  await zone.getByLabel("Ville des annonces").fill("Conakry");await zone.getByRole("button",{name:"Afficher les annonces"}).click();await p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===2);
+  assert(calls.some(([m,a])=>m==="annonces.list"&&!a.pays&&a.ville==="Conakry"&&a.villeExacte));
+  await zone.getByRole("button",{name:"Toutes les destinations",exact:true}).click();await p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===4);
   assert(!/\+120 000|47 pays|18 devises|6 langues|100% Sécurisé/.test(await p.locator("body").innerText()));
   assert.equal(await p.locator('[data-world-annonce="702"]').getAttribute("href"),"/louer/pro/vehicule/702");
   assert.equal(await p.locator('[data-world-annonce="700"]').getAttribute("href"),"/acheter/mkapms-officiel/vehicule/700");
-  await zone.getByRole("button",{name:"Guinée GNF"}).click();
+  await zone.getByLabel("Pays des annonces").selectOption("GN");
   await p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===3);
   assert.equal(await zone.getByRole("link",{name:"Catalogue de la sélection"}).getAttribute("href"),"/acheter?resultats=1&type=vente&pays=GN");
-  await zone.getByLabel("Ville des annonces").fill("Conakry");await zone.getByRole("button",{name:"Afficher les annonces"}).click();
+  await zone.getByLabel("Villes des annonces").selectOption("Conakry");await zone.getByRole("button",{name:"Afficher les annonces"}).click();
   await p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===2);
   assert.equal(await p.locator('[data-world-annonce="701"],[data-world-annonce="703"]').count(),0);
   assert(calls.some(([m,a])=>m==="annonces.list"&&a.pays==="GN"&&a.ville==="Conakry"&&a.villeExacte));
@@ -84,7 +90,8 @@ try{
  let t=await pageFor(1440,{profile:{id:809,name:"Fixture",email:"test@fixture.invalid",role:"user",accountType:"particulier",country:"FR",city:"Belloy-en-France"}});
  await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});
  const profileZone=t.p.getByTestId("world-market-zone");
- await t.p.locator('[data-world-annonce="703"]').waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===1);
+ await t.p.locator('[data-world-annonce="703"]').waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===4);
+ await profileZone.getByRole("button",{name:/^France/}).click();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===1);
  assert.equal(await profileZone.getByLabel("Ville des annonces").inputValue(),"");
  assert.equal(await profileZone.getByLabel("Ville des annonces").getAttribute("placeholder"),"Ville");
  assert(!calls.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.ville==="Belloy-en-France"));
@@ -94,7 +101,7 @@ try{
  await profileZone.getByRole("button",{name:"Afficher les annonces"}).click();
  await t.p.getByTestId("world-listings").getByText("Aucune annonce pour cette destination",{exact:true}).waitFor();
  assert(calls.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.pays==="FR"&&a.ville==="Belloy-en-France"&&a.villeExacte));
- await t.ctx.close();console.log("WORLD profile country retained, town only on explicit application PASS");
+ await t.ctx.close();console.log("WORLD profile country and town only after explicit application PASS");
  t=await pageFor(1440,{geo:"granted"});await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});await t.p.getByTestId("world-market-zone").waitFor();assert.equal(await t.p.evaluate(()=>window.fixtureGeoCalls),0);await t.p.getByTestId("world-market-zone").getByRole("button",{name:"Me localiser"}).click();await t.p.getByTestId("world-market-zone").getByText("Position approximative (coordonnées arrondies)",{exact:false}).waitFor();await t.p.waitForFunction(()=>document.querySelectorAll("[data-world-annonce]").length===2);assert.equal(await t.p.evaluate(()=>window.fixtureGeoCalls),1);await t.ctx.close();console.log("WORLD existing GPS permission still requires affirmative tap PASS");
  failRegistry=true;
  t=await pageFor(1440,{geo:"denied"});await t.p.goto("https://www.mkapms.site/",{waitUntil:"domcontentloaded"});const zone=t.p.getByTestId("world-market-zone");await zone.getByText("Registre des pays momentanément indisponible",{exact:false}).waitFor();await zone.getByLabel("Rechercher un pays").fill("Japon");await zone.getByRole("button",{name:"Japon Destination"}).click();await t.p.getByTestId("world-listings").getByText("Aucune annonce pour cette destination",{exact:true}).waitFor();assert.equal(await t.p.locator("[data-world-annonce]").count(),0);await zone.getByRole("button",{name:"Me localiser"}).click();await zone.getByText("Position refusée ou indisponible.",{exact:false}).waitFor();await t.ctx.close();console.log("WORLD registry unavailable and permission denied: usable manual filter, no fake countries/stock PASS");

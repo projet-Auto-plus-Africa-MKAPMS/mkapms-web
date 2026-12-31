@@ -1,3 +1,4 @@
+import { MarketCityField } from "../components/MarketCityField";
 import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 /**
@@ -67,9 +68,8 @@ export default function HomeSite() {
   const {user}=useAuth();
   const profileCountry=validCountry(user?.country);
   const profileCity=(user?.city||"").trim();
-  const paysChoisi=selectedCountry===null?profileCountry:validCountry(selectedCountry);
-  // Comme sur l'accueil principal, une ville du profil n'est pas appliquée à
-  // la recherche sans choix explicite. Le pays sélectionné reste conservé.
+  const paysChoisi=validCountry(selectedCountry);
+  // Comme sur l’accueil principal, seul le choix explicite détermine le pays.
   const fallback:Zone={pays:paysChoisi,ville:"",postal:""};
   const [manualZone,setManualZone]=useState<Zone|null>(null);
   const zone=manualZone??fallback;
@@ -97,7 +97,7 @@ export default function HomeSite() {
     // Le choix mondial est explicite aussi : il ne doit pas retomber sur la France.
     setCountry(pays);
   }
-  function appliquerVille(){if(!zone.pays)return;requestId.current++;setLocating(false);setGpsMessage("");setManualZone({pays:zone.pays,ville:ville.trim(),postal:postal.trim()});}
+  function appliquerVille(){requestId.current++;setLocating(false);setGpsMessage("");setManualZone({pays:zone.pays,ville:ville.trim(),postal:postal.trim()});}
   function modeManuel(){requestId.current++;setLocating(false);setGpsMessage("");setManualZone({pays:zone.pays,ville:"",postal:""});}
   async function meLocaliser(){
     const token=++requestId.current;setLocating(true);setGpsMessage("");
@@ -119,6 +119,7 @@ export default function HomeSite() {
   const filteredCountries=search
     ? allCountries.filter(c=>normalise(c.name).includes(search)||normalise(c.code)===search)
     : showAll ? allCountries : FEATURED_COUNTRIES.flatMap(code=>allCountries.filter(c=>c.code===code));
+  const villesZone=trpc.annonces.facettes.useQuery({pays:zone.pays||undefined},{enabled:Boolean(zone.pays),staleTime:5*60*1000});
   const annonces=trpc.annonces.list.useQuery({pays:zone.pays||undefined,ville:zone.ville||undefined,villeExacte:!!zone.ville,codePostal:zone.postal||undefined,proximite:zone.proximite,limit:8},{retry:false});
   const listings=(annonces.data?.items||[]).filter(a=>(!zone.pays||a.pays===zone.pays)&&(!zone.ville||normalise(a.ville)===normalise(zone.ville))&&(!zone.postal||(a.codePostal||"").toLowerCase().startsWith(zone.postal.toLowerCase()))&&(!zone.proximite||(homeDistanceKm(zone.proximite,a.latitude,a.longitude)??Infinity)<=zone.proximite.radiusKm));
   const stats=[
@@ -211,10 +212,11 @@ export default function HomeSite() {
               <button type="button" onClick={()=>void meLocaliser()} disabled={locating} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold disabled:opacity-50"><Navigation size={14}/>{locating?"Localisation…":"Me localiser"}</button>
               <button type="button" onClick={()=>choisirPays("")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold">Toutes les destinations</button>
             </div>
-            <form onSubmit={e=>{e.preventDefault();appliquerVille();}} className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
-              <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input aria-label="Ville des annonces" placeholder="Ville" value={ville} disabled={!zone.pays} onChange={e=>setVille(e.target.value)} maxLength={120} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
-              <label className="text-xs font-semibold text-slate-700">Code postal / secteur<input aria-label="Code postal des annonces" value={postal} disabled={!zone.pays} onChange={e=>setPostal(e.target.value)} maxLength={16} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
-              <button type="submit" disabled={!zone.pays} className="rounded-lg bg-[#183B56] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">Afficher les annonces</button>
+            <form onSubmit={e=>{e.preventDefault();appliquerVille();}} className="mt-3 grid gap-2 md:grid-cols-[1fr_1fr_1fr_auto] items-end">
+              <label className="text-xs font-semibold text-slate-700">Pays<select aria-label="Pays des annonces" value={zone.pays} onChange={e=>choisirPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+              <MarketCityField country={zone.pays} value={ville} onChange={setVille} cities={villesZone.data?.villes??[]} loading={villesZone.isLoading} error={villesZone.isError}/>
+              <label className="text-xs font-semibold text-slate-700">Code postal / secteur (facultatif)<input aria-label="Code postal des annonces" value={postal} placeholder="Non obligatoire" onChange={e=>setPostal(e.target.value)} maxLength={16} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+              <button type="submit" className="rounded-lg bg-[#183B56] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50">Afficher les annonces</button>
             </form>
             {profileCity && zone.pays && zone.pays === profileCountry && <button type="button" onClick={()=>setVille(profileCity)} className="mt-2 min-h-8 rounded-md px-1 text-xs font-semibold text-slate-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800">Utiliser la ville de mon profil</button>}
             {gpsMessage&&<p role="status" className="mt-2 text-xs leading-5 text-slate-700">{gpsMessage}</p>}
@@ -306,7 +308,7 @@ export default function HomeSite() {
               <div className="p-2.5"><p className="text-sm font-bold text-slate-900 line-clamp-2 min-h-10">{a.titre}</p><p className="text-xs text-slate-600">{[a.annee,a.kilometrage!=null?`${Number(a.kilometrage).toLocaleString("fr-FR")} km`:null].filter(Boolean).join(" · ")}</p><p className="mt-2 text-sm font-black text-slate-900 break-words">{montant}{canShowPrice&&a.type==="location"?"/jour":""}</p><p className="mt-1 flex items-start gap-1 text-[11px] leading-4 text-slate-600">{(a.ville||a.pays)&&<MapPin size={11} className="mt-0.5 shrink-0"/>}<span>{[a.ville,countryName(a.pays)].filter(Boolean).join(" · ")}</span></p></div>
             </Link>;
           })}
-        </div>:<div role="status" className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-bold">{annonces.isLoading?"Recherche des annonces…":annonces.isError?"Catalogue momentanément indisponible":zone.proximite?"Aucune annonce géolocalisée dans ce rayon":zone.pays?"Aucune annonce pour cette destination":"Aucune annonce publiée actuellement"}</h3><p className="mt-1 text-xs leading-5 text-slate-600">Aucun véhicule fictif ni résultat provenant d’un autre marché n’est ajouté. Vous pouvez élargir votre recherche.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/acheter?resultats=1&pays=monde" className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">Catalogue mondial</Link><Link to="/vendre" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Déposer une annonce</Link>{zone.proximite&&<button onClick={modeManuel} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Recherche par ville</button>}</div></div>}
+        </div>:<div role="status" className="rounded-xl border border-slate-200 bg-white p-4"><h3 className="text-sm font-bold">{annonces.isLoading?"Recherche des annonces…":annonces.isError?"Catalogue momentanément indisponible":zone.proximite?"Aucune annonce géolocalisée dans ce rayon":(zone.pays||zone.ville||zone.postal)?"Aucune annonce pour cette destination":"Aucune annonce publiée actuellement"}</h3><p className="mt-1 text-xs leading-5 text-slate-600">Aucun véhicule fictif ni résultat provenant d’un autre marché n’est ajouté. Vous pouvez élargir votre recherche.</p><div className="mt-3 flex flex-wrap gap-2"><Link to="/acheter?resultats=1&pays=monde" className="rounded-lg bg-[#183B56] px-3 py-2 text-xs font-bold text-white">Catalogue mondial</Link><Link to="/vendre" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Déposer une annonce</Link>{zone.proximite&&<button onClick={modeManuel} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold">Recherche par ville</button>}</div></div>}
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════

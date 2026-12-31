@@ -39,7 +39,7 @@ async function setup(width, profile=null, chosen=null, geo="prompt", origin="man
      const items=rows.filter(r=>(!a.pays||r.pays===a.pays)&&(!a.ville||r.ville===a.ville)&&(!a.codePostal||(r.codePostal||"").startsWith(a.codePostal))&&(!a.type||r.type===a.type)&&(!a.famille||r.famille===a.famille)&&(!a.categorieAnnonce||r.categorieAnnonce===a.categorieAnnonce)&&(!a.boosted||r.boosted)&&(!a.selectionMka||r.selectionMka));
      json={items:a.proximite?[...items,rows[2],rows[3],rows[4]]:a.pays==="GN"&&a.ville==="Conakry"&&!a.codePostal?[...items,rows[3],rows[4]]:items,total:items.length};
    }
-   else if(m==="annonces.facettes")json={pays:[{valeur:"GN",n:6},{valeur:"FR",n:1}],villes:[{valeur:"Conakry",n:5},{valeur:"Kankan",n:1}],couleurs:[],marques:[],categories:[]};
+   else if(m==="annonces.facettes")json={pays:[{valeur:"GN",n:6},{valeur:"FR",n:1}],villes:[...new Set(rows.filter(r=>!a.pays||r.pays===a.pays).map(r=>r.ville))].map(valeur=>({valeur,n:1})),couleurs:[],marques:[],categories:[]};
    else if(m==="meta.legal")json=null;
    else return {error:{json:{message:"fixture unavailable",code:-32603,data:{code:"INTERNAL_SERVER_ERROR",httpStatus:500,path:m}}}};
    return {result:{data:{json}}};
@@ -72,6 +72,11 @@ try{
   assert.equal(await scope.getByLabel("Pays des annonces").inputValue(),"");
   assert.equal(await scope.getByLabel("Ville des annonces").inputValue(),"");
   assert.equal(await scope.getByLabel("Ville des annonces").getAttribute("placeholder"),"Ville");
+  assert(await scope.getByLabel("Ville des annonces").isEnabled());assert(await scope.getByLabel("Code postal des annonces").isEnabled());
+  await scope.getByLabel("Ville des annonces").fill("Paris");await apply();
+  await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===1);
+  assert(queries.some(([m,a])=>m==="annonces.list"&&!a.pays&&a.ville==="Paris"&&a.villeExacte));
+  await open();await scope.getByLabel("Ville des annonces").fill("");await apply();await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===7);await open();
   assert.equal(await p.evaluate(()=>window.fixtureGeoCalls),0);
   assert.equal(await p.locator("[data-home-annonce]").count(),7);
   assert.equal(await p.locator("[data-home-annonce='100']").getAttribute("href"),"/acheter/mkapms-officiel/vehicule/100");
@@ -84,7 +89,7 @@ try{
   await apply();
   await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===6);
   assert.equal(await badge.textContent(),"Ville"); // country stays applied but isn't repeated on the chip
-  await open();await scope.getByLabel("Ville des annonces").fill("Conakry");assert.equal(await scope.getByLabel("Code postal des annonces").inputValue(),"");await apply();
+  await open();await scope.getByLabel("Villes des annonces").selectOption("Conakry");assert.equal(await scope.getByLabel("Code postal des annonces").inputValue(),"");await apply();
   await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===5);
   assert.equal(await badge.textContent(),"Conakry");
   assert.equal(await p.locator('[data-home-annonce="104"], [data-home-annonce="103"]').count(),0);
@@ -122,24 +127,24 @@ try{
  }
  browser=await launch();const profileStart=queries.length;
  const {ctx,p}=await setup(390,{id:808,name:"Profile fixture",email:"test@fixture.invalid",role:"user",accountType:"particulier",country:"GN",city:"Kankan",emailVerified:true});
- await p.locator('[data-home-annonce="103"]').waitFor();await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===6);
+ await p.locator('[data-home-annonce="103"]').waitFor();await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===7);
  const profileScope=p.getByTestId("home-market-zone"),profileBadge=profileScope.getByRole("button",{name:/Zone d’annonces :/});
  assert.equal(await profileBadge.textContent(),"Ville");
- await profileBadge.click();assert.equal(await profileScope.getByLabel("Pays des annonces").inputValue(),"GN");
+ await profileBadge.click();assert.equal(await profileScope.getByLabel("Pays des annonces").inputValue(),"");await profileScope.getByLabel("Pays des annonces").selectOption("GN");
  assert.equal(await profileScope.getByLabel("Ville des annonces").inputValue(),"");
  assert(!queries.slice(profileStart).some(([m,a])=>m==="annonces.list"&&a.ville==="Kankan"),"profile town must not scope the homepage automatically");
  await profileScope.getByRole("button",{name:"Utiliser la ville de mon profil"}).click();
  assert.equal(await profileScope.getByLabel("Ville des annonces").inputValue(),"Kankan");
- assert.equal(await p.locator("[data-home-annonce]").count(),6);
+ assert.equal(await p.locator("[data-home-annonce]").count(),7);
  await profileScope.getByRole("button",{name:"Afficher les annonces"}).click();await p.waitForFunction(()=>document.querySelectorAll("[data-home-annonce]").length===1);
  assert.equal(await profileBadge.textContent(),"Kankan");
- await ctx.close();console.log("PASS account country retained, city only after explicit selection");
+ await ctx.close();console.log("PASS account country and town only after explicit selection");
  const belloyStart=queries.length;
  const belloy=await setup(390,{id:809,name:"Belloy fixture",email:"test@fixture.invalid",role:"user",accountType:"particulier",country:"FR",city:"Belloy-en-France"});
  await belloy.p.locator('[data-home-annonce="104"]').waitFor();
  const belloyScope=belloy.p.getByTestId("home-market-zone"),belloyBadge=belloyScope.getByRole("button",{name:/Zone d’annonces :/});
  assert.equal(await belloyBadge.textContent(),"Ville");
- await belloyBadge.click();assert.equal(await belloyScope.getByLabel("Pays des annonces").inputValue(),"FR");
+ await belloyBadge.click();assert.equal(await belloyScope.getByLabel("Pays des annonces").inputValue(),"");await belloyScope.getByLabel("Pays des annonces").selectOption("FR");
  assert.equal(await belloyScope.getByLabel("Ville des annonces").inputValue(),"");
  assert(!queries.slice(belloyStart).some(([m,a])=>m==="annonces.list"&&a.ville==="Belloy-en-France"));
  await belloyScope.getByRole("button",{name:"Utiliser la ville de mon profil"}).click();
@@ -147,7 +152,7 @@ try{
  await belloyScope.getByRole("button",{name:"Afficher les annonces"}).click();
  await belloy.p.getByTestId("home-listings-sale").getByText("Aucune annonce dans cette zone",{exact:true}).waitFor();
  assert.equal(await belloyBadge.textContent(),"Belloy-en-France");
- await belloy.ctx.close();console.log("PASS Belloy visible only if explicitly chosen; profile country unchanged");
+ await belloy.ctx.close();console.log("PASS Belloy and profile country only if explicitly chosen");
  const granted=await setup(390,null,null,"granted");
  assert.equal(await granted.p.getByTestId("home-market-zone").getByRole("dialog").count(),0);
  assert.equal(await granted.p.evaluate(()=>window.fixtureGeoCalls),0,"even previously granted GPS must be explicitly requested");

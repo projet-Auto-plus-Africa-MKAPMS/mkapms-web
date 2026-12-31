@@ -1,3 +1,4 @@
+import { MarketCityField } from "../components/MarketCityField";
 import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
 import {PublicPartnerInvitation,PARTNER_APPLICATION} from "../components/PublicPartnerInvitation";
 import {useNavigationTranslation} from "../lib/interfaceLanguage";
@@ -235,9 +236,9 @@ function HomeListingRail({ title, listings, zone, type, family, loading, error, 
     {listings.length > 0 ? <div className="mka-home-listings-grid">{listings.map(a => <AnnonceCard key={a.id} a={a}/>)}</div> :
       <div role="status" className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
         <MapPin className="mt-1 shrink-0 text-slate-600" size={20}/>
-        <div className="min-w-0"><p className="text-sm font-bold text-slate-800">{loading ? "Recherche des annonces…" : error ? "Consultation indisponible pour le moment" : zone.proximite ? "Aucune annonce géolocalisée dans ce rayon" : zone.pays ? "Aucune annonce dans cette zone" : "Aucune annonce disponible actuellement"}</p>
-        <p className="mt-1 text-xs leading-5 text-slate-600">{loading ? "La liste se met à jour selon votre sélection." : error ? "Réessayez plus tard, sans afficher de résultats inventés." : zone.proximite ? "Certaines annonces ne disposent que d’une ville ou d’un code postal. Vous pouvez les rechercher manuellement." : (zone.ville || zone.codePostal) ? "Consultez les annonces du pays entier si vous souhaitez élargir la recherche." : zone.pays ? "Choisissez une autre destination ou déposez une annonce." : "Choisissez une destination ou déposez une annonce."}</p>
-        {!loading && !error && <div className="mt-2 flex flex-wrap gap-2">{(zone.proximite || zone.pays) && <button type="button" onClick={onBroaden} className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800">{zone.proximite ? "Recherche manuelle" : (zone.ville || zone.codePostal) ? `Tout le pays : ${countryName(zone.pays)}` : "Toutes les destinations"}</button>}<Link className="rounded-lg bg-[#111827] px-2.5 py-2 text-xs font-bold text-white" to="/vendre">Déposer une annonce</Link></div>}</div>
+        <div className="min-w-0"><p className="text-sm font-bold text-slate-800">{loading ? "Recherche des annonces…" : error ? "Consultation indisponible pour le moment" : zone.proximite ? "Aucune annonce géolocalisée dans ce rayon" : (zone.pays || zone.ville || zone.codePostal) ? "Aucune annonce dans cette zone" : "Aucune annonce disponible actuellement"}</p>
+        <p className="mt-1 text-xs leading-5 text-slate-600">{loading ? "La liste se met à jour selon votre sélection." : error ? "Réessayez plus tard, sans afficher de résultats inventés." : zone.proximite ? "Certaines annonces ne disposent que d’une ville ou d’un code postal. Vous pouvez les rechercher manuellement." : (zone.ville || zone.codePostal) ? zone.pays ? "Consultez les annonces du pays entier si vous souhaitez élargir la recherche." : "Retirez le filtre de ville ou secteur pour consulter le catalogue mondial." : zone.pays ? "Choisissez une autre destination ou déposez une annonce." : "Choisissez une destination ou déposez une annonce."}</p>
+        {!loading && !error && <div className="mt-2 flex flex-wrap gap-2">{(zone.proximite || zone.pays || zone.ville || zone.codePostal) && <button type="button" onClick={onBroaden} className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800">{zone.proximite ? "Recherche manuelle" : (zone.ville || zone.codePostal) && zone.pays ? `Tout le pays : ${countryName(zone.pays)}` : "Toutes les destinations"}</button>}<Link className="rounded-lg bg-[#111827] px-2.5 py-2 text-xs font-bold text-white" to="/vendre">Déposer une annonce</Link></div>}</div>
       </div>}
   </section>;
 }
@@ -627,14 +628,13 @@ export default function Home() {
   const [sLecture, setSLecture] = useState("");
 
   // La locale du navigateur est une préférence linguistique, pas une position.
-  // Le pays mémorisé ou celui du compte reste disponible, mais la ville du
-  // profil n'est pas une destination de recherche : aucun filtre ville imposé.
+  // Seul un pays choisi explicitement est appliqué ; le profil n’impose aucune destination.
   // La ville est choisie dans ce panneau, le GPS nécessite une permission acquise ou un clic.
   const { country, selectedCountry, setCountry } = useCurrency();
   const comptePays = validCountry(user?.country);
   const compteVille = (user?.city || "").trim();
   const choisiPays = validCountry(selectedCountry);
-  const zoneInitiale: HomeZone = {pays: choisiPays || comptePays, ville: ""};
+  const zoneInitiale: HomeZone = {pays: choisiPays, ville: ""};
   const [zoneManuelle,setZoneManuelle] = useState<HomeZone|null>(null);
   const zone = zoneManuelle ?? zoneInitiale;
   const [zoneOuverte,setZoneOuverte]=useState(false);
@@ -680,13 +680,13 @@ export default function Home() {
   function changerPays(pays:string) {
     // Une nouvelle destination annule un GPS encore en attente, sans appliquer le brouillon.
     gpsRequest.current++;setLocating(false);setGpsMessage("");
-    setPaysSaisi(pays);setVilleSaisie("");setPostalSaisi("");
+    setPaysSaisi(pays);if(paysSaisi){setVilleSaisie("");setPostalSaisi("");}
   }
   function appliquerVille() {
     gpsRequest.current++;setLocating(false);setGpsMessage("");
-    setZoneManuelle({pays:paysSaisi,ville:paysSaisi?villeSaisie.trim():"",codePostal:paysSaisi?postalSaisi.trim():""});
-    // Le choix mondial concerne cette recherche, sans imposer de changement de devise.
-    if(paysSaisi&&paysSaisi!==choisiPays)setCountry(paysSaisi);
+    setZoneManuelle({pays:paysSaisi,ville:villeSaisie.trim(),codePostal:postalSaisi.trim()});
+    // Mémoriser le choix manuel, y compris le retour explicite au monde.
+    if(paysSaisi!==choisiPays)setCountry(paysSaisi);
     fermerZone();
   }
   function elargirZone() {
@@ -980,9 +980,9 @@ export default function Home() {
                   </div>
                   <form className="mt-2 grid grid-cols-1 gap-2" onSubmit={e=>{e.preventDefault();appliquerVille();}}>
                     <label className="text-xs font-semibold text-slate-700">Pays<select aria-label="Pays des annonces" value={paysSaisi} onChange={e=>changerPays(e.target.value)} className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"><option value="">Toutes les destinations</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
-                    <label className="text-xs font-semibold text-slate-700">Ville (facultatif)<input list="home-zone-villes" aria-label="Ville des annonces" maxLength={120} disabled={!paysSaisi} value={villeSaisie} onChange={e=>setVilleSaisie(e.target.value)} placeholder="Ville" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/><datalist id="home-zone-villes">{(villesZone.data?.villes??[]).map(v=><option value={v.valeur} key={v.valeur}/>)}</datalist></label>
+                    <MarketCityField country={paysSaisi} value={villeSaisie} onChange={setVilleSaisie} cities={villesZone.data?.villes??[]} loading={villesZone.isLoading} error={villesZone.isError}/>
                     {compteVille && comptePays && paysSaisi === comptePays && <button type="button" onClick={()=>setVilleSaisie(compteVille)} className="w-fit min-h-8 rounded-md px-1 py-1 text-left text-xs font-semibold text-slate-700 underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-800">Utiliser la ville de mon profil</button>}
-                    <label className="text-xs font-semibold text-slate-700">Code postal / secteur (facultatif)<input aria-label="Code postal des annonces" disabled={!paysSaisi} value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Non obligatoire" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm disabled:bg-slate-100"/></label>
+                    <label className="text-xs font-semibold text-slate-700">Code postal / secteur (facultatif)<input aria-label="Code postal des annonces" value={postalSaisi} maxLength={16} onChange={e=>setPostalSaisi(e.target.value)} placeholder="Non obligatoire" className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
                     <button type="submit" className="rounded-lg bg-[#172f3e] px-3 py-2.5 text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#b88b23]">Afficher les annonces</button>
                   </form>
                   <div className="mt-3 border-t border-slate-200 pt-2">
