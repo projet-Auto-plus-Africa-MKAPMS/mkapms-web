@@ -40,7 +40,8 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
     else if(proc==="intelligences.projetsPersonnels"){assert(!pdg);assert.equal(input.sessionUserId,42);json=projects;}
     else if(proc==="intelligences.projetPersonnelCreer"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);assert.equal(input.type,"construction");const dossier={id:81,nom:input.nom,description:input.description,type:input.type,plan:"Préparation documentaire fixture",updatedAt:"2026-12-28T00:00:00Z"};projects.push(dossier);json=dossier;}
     else if(proc==="intelligences.projetPersonnelPlan"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);const dossier=projects.find(p=>p.id===input.id);assert(dossier);dossier.plan=input.plan;json=dossier;}
-    else if(proc==="intelligences.projetPersonnelPreparer"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);assert.equal(projects.find(p=>p.id===input.id)?.plan,"Cahier des charges fixture");json={ok:true,reponse:"Préparation IA synthétique",sessionId:321};}
+    else if(proc==="intelligences.projetPersonnelPreparer"){assert(paid&&!pdg);assert.equal(input.sessionUserId,42);assert.equal(projects.find(p=>p.id===input.id)?.plan,"Cahier des charges fixture");json={ok:true,reponse:"Préparation IA synthétique",sessionId:321,responseId:322};}
+    else if(proc==="intelligences.signalerReponse"){assert(paid&&!pdg);assert.deepEqual(input,{sessionId:321,responseId:322,reason:"offensant"});json={ticketId:323,alreadyReported:false};}
     else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
     return {result:{data:{json}}};
    });await r.fulfill({contentType:"application/json",body:JSON.stringify(url.searchParams.get("batch")==="1"?result:result[0])});
@@ -159,6 +160,15 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
     await page.getByRole("button",{name:"Enregistrer le plan"}).click();await page.getByText("Plan enregistré.",{exact:true}).waitFor();
     await page.getByRole("button",{name:"Préparer avec l’IA (crédits)"}).click();await page.getByText("Préparation IA synthétique",{exact:true}).waitFor();
     assert.equal(calls.filter(([p])=>p==="intelligences.projetPersonnelPreparer").length,1);
+    const result=page.getByRole("article").filter({hasText:"Préparation IA synthétique"});
+    await result.getByRole("button",{name:"Signaler un contenu"}).click();
+    await result.getByRole("button",{name:"Annuler"}).click();
+    assert.equal(calls.filter(([p])=>p==="intelligences.signalerReponse").length,0);
+    await result.getByRole("button",{name:"Signaler un contenu"}).click();
+    await result.getByLabel("Motif",{exact:true}).selectOption("offensant");
+    await result.getByRole("button",{name:"Envoyer le signalement"}).click();
+    await result.getByText("Signalement enregistré · dossier n°323.").waitFor();
+    assert.equal(calls.filter(([p])=>p==="intelligences.signalerReponse").length,1);
    }else{assert.equal(await page.getByRole("button",{name:"Nouveau projet"}).count(),0);assert(!calls.some(([p])=>p==="intelligences.projetPersonnelCreer"));}
    await selectMenu("Paramètres");const settings=page.getByRole("region",{name:"Paramètres AL-HUDHUD·M"});await settings.waitFor();
    await settings.getByRole("button",{name:"Notifications",exact:true}).click();

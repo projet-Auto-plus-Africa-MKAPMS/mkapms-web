@@ -601,6 +601,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Reviews & Reputation Engine",
     category: "service",
     dependencies: ["core","notification","connecteur_google_business","depannage","livraison","pieces","smart","workflow","identity"],
+    optionalReadDependencies: ["parts_engine"], // Public reputation directory filters technical shops, independent of supplier ingestion readiness.
     description:
       "Avis multi-univers par pays, expériences vérifiées après transaction réelle, réponses professionnelles et officielles, réputation consolidée.",
     state: "active",

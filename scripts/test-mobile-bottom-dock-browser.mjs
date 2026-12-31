@@ -149,12 +149,22 @@ for(const [name,engine,executablePath] of engines){
   await page.addInitScript(()=>{if(window.top!==window||!/^https?:/.test(location.protocol))return;if(!localStorage.getItem("mkapms_currency"))localStorage.setItem("mkapms_currency","EUR");localStorage.setItem("mkapms_country","FR");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");document.cookie="mkapms_audience_v1=no; Path=/";document.cookie="mkapms_search_metrics_v2=no; Path=/";});
 
   for(const c of cases.slice(0,3)){
-    // Set up the expectation before navigation, then wait for the real
-    // fixture response/body, not an arbitrary sleep or ignored error.
-    const estimation=page.waitForResponse(r=>new URL(r.url()).pathname.split("/api/trpc/")[1]?.split(",").includes("annonces.estimate")).then(async response=>({response,body:await response.json()}));
-    await page.goto(base+c.path,{waitUntil:"domcontentloaded"});
+    // The previous case ends after browser history navigation, which can
+    // issue another estimate asynchronously. End that document *before*
+    // listening so a late response from it cannot be mistaken for this case.
+    // Wait for the new request to finish and read its actual body before any
+    // click/history navigation; keep the HTTP and payload assertions below.
+    await page.goto("about:blank",{waitUntil:"load"});
+    const estimation=page.waitForEvent("requestfinished",{predicate:r=>new URL(r.url()).pathname.split("/api/trpc/")[1]?.split(",").includes("annonces.estimate"),timeout:60000}).then(async request=>{
+      const response=await request.response();
+      assert(response,"estimate has a completed HTTP response");
+      return {response,body:await response.json()};
+    });
+    const [, {response:reponseEstimation,body:corpsEstimation}]=await Promise.all([
+      page.goto(base+c.path,{waitUntil:"domcontentloaded"}),
+      estimation,
+    ]);
     await page.getByRole("heading",{name:c.name,exact:true}).waitFor({timeout:60000});
-    const {response:reponseEstimation,body:corpsEstimation}=await estimation;
     assert(reponseEstimation.ok(),"estimate fixture responds successfully");
     const estimationUrl=new URL(reponseEstimation.url());
     const indexEstimation=estimationUrl.pathname.split("/api/trpc/")[1].split(",").indexOf("annonces.estimate");

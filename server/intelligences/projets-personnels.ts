@@ -51,5 +51,5 @@ export async function preparerDossier(ownerId:number,role:string,id:number){
   const p=await ouvrir(ownerId,id);
   await verifierAcces(ownerId);
   const r=await demander({question:questionProjetPersonnel(p.type,p.nom,p.description,p.plan),cote:"direction",userId:ownerId,role,mode:"travail",titreFixe:`Projet : ${p.nom}`});
-  return {ok:r.ok,reponse:r.reponse,motif:r.motifPublic,sessionId:r.sessionId};
+  return {ok:r.ok,reponse:r.reponse,motif:r.motifPublic,sessionId:r.sessionId,responseId:r.ok?r.responseId:undefined};
 }

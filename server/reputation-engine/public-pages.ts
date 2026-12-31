@@ -1,3 +1,4 @@
+import {partsShopHref} from "@shared/parts-shop-public.js";
 /**
  * Point 57 — pages publiques de réputation, exploitables par les moteurs de
  * recherche et les assistants conversationnels autorisés.
@@ -10,9 +11,10 @@
  * Précision honnête : rendre la page compréhensible n'oblige aucun assistant Intelligence
  * à citer MKA.P-MS. On améliore la qualité de la source, rien de plus.
  */
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { reviewsV2 } from "../modules/reviews.js";
+import { partsSupplierShopLinks } from "../parts-engine/schema.js";
 import { garagesPublics, partsShops } from "../schema.js";
 import { REPUTATION_UNIVERS } from "./service.js";
 
@@ -82,9 +84,9 @@ async function nomsDesCibles(
         pays: partsShops.countryCode,
       })
       .from(partsShops)
-      .where(sql`${partsShops.id} = any(${ids})`);
+      .where(and(eq(partsShops.active,true),inArray(partsShops.id,ids),sql`not exists (select 1 from ${partsSupplierShopLinks} where ${partsSupplierShopLinks.shopId} = ${partsShops.id} and ${partsSupplierShopLinks.technique} = true)`));
     for (const r of rows) {
-      out.set(r.id, { nom: r.nom, ville: r.ville, pays: r.pays, url: "/pieces" });
+      out.set(r.id, { nom: r.nom, ville: r.ville, pays: r.pays, url: partsShopHref(r.id) });
     }
     return out;
   }

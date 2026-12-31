@@ -44,6 +44,9 @@ try{
  const [mobile]=await db.insert(garagesPublics).values({ownerId:31003,name:"Mobile fixture",slug:"mobile-fixture",country:"GN",city:"Conakry",status:"valide",services:"Mécanicien à domicile, Diagnostic",phone:"PRIVATE-123",email:"private@example.invalid",addressLine:"private street",website:"https://private.example.invalid"}).returning();
  const [ordinary]=await db.insert(garagesPublics).values({ownerId:31003,name:"Atelier fixture GN",slug:"ordinary-fixture",country:"GN",city:"Conakry",status:"valide",services:"Diagnostic, Réparation"}).returning();
  await db.insert(garagesPublics).values([{ownerId:31003,name:"Other country",slug:"other-country-fixture",country:"FR",city:"Conakry",status:"valide",services:"mecanicien-domicile"},{ownerId:31003,name:"Pending mobile",slug:"pending-mobile-fixture",country:"GN",city:"Conakry",status:"en_attente",services:"mecanicien-domicile"}]);
+ await db.update(garagesPublics).set({description:"Diagnostic. * Vidange. Contact private@example.invalid 06 12 34 56 78",hours:"09h–17h, private@example.invalid"}).where(eq(garagesPublics.id,mobile.id));
+ const publicProfiles=[await pub.get({id:mobile.id}),await pub.getBySlug({slug:mobile.slug!}),(await pub.list({q:mobile.name})).items.find(g=>g.id===mobile.id)!];
+ for(const row of publicProfiles){assert.ok(row);assert.equal(row.id,mobile.id);for(const field of ["ownerId","phone","email","website"])assert.equal(Object.hasOwn(row,field),false);assert.doesNotMatch(JSON.stringify(row),/private@example\.invalid|12 34 56 78|PRIVATE-123/);assert.match(row.description??"",/Vidange/);}
  const mobileCards=await pub.domicile({country:"GN",city:"conakry"});assert.deepEqual(mobileCards,[{id:mobile.id,name:mobile.name,country:"GN",city:"Conakry"}]);
  assert.deepEqual(await pub.domicile({country:"GN",city:"Cona"}),[]);
  await assert.rejects(pub.domicile({country:"ZZ",city:"Conakry"}));

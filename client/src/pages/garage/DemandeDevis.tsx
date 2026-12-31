@@ -18,6 +18,9 @@ export default function DemandeDevis() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {country}=useCurrency();
+  const garageParam = searchParams.get("garage");
+  const ciblage = garageParam !== null;
+  const garageCible = trpc.garages.getBySlug.useQuery({slug:garageParam || ""},{enabled:ciblage && !!garageParam,retry:false});
   const draft=(useLocation().state as {diagnosticDescription?:string}|null)?.diagnosticDescription;
   const [method, setMethod] = useState<"plaque" | "vin" | "manuelle">("plaque");
   const [immat, setImmat] = useState("");
@@ -40,9 +43,10 @@ export default function DemandeDevis() {
   function envoyer() {
     setErreur(null);
     if (!user) {
-      navigate("/connexion?retour=/garage/demande-devis");
+      navigate(`/connexion?retour=${encodeURIComponent(`/garage/demande-devis${ciblage ? `?garage=${encodeURIComponent(garageParam || "")}` : ""}`)}`);
       return;
     }
+    if (ciblage && !garageCible.data) { setErreur("Ce garage n’est pas disponible. Revenez au réseau pour en choisir un autre."); return; }
     if (!intervention) {
       setErreur("Choisissez l'intervention souhaitée.");
       return;
@@ -60,7 +64,8 @@ export default function DemandeDevis() {
         .filter(Boolean)
         .join("\n"),
       photos,
-      pays:country||undefined,
+      garageId:garageCible.data?.id,
+      pays:garageCible.data?.country || (!ciblage ? country : undefined) || undefined,
     });
   }
 
@@ -69,6 +74,7 @@ export default function DemandeDevis() {
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Demande de devis</h1><p className="mt-1 text-sm text-white/60">Demande de devis à chiffrer par un garage</p></div>
+      {ciblage && <section className="mx-4 mt-4 rounded-xl border border-[#DCE6EE] bg-white p-3 text-center text-sm"><strong>Garage sélectionné</strong><p className="mt-1">{garageCible.isLoading?"Chargement…":garageCible.data?`${garageCible.data.name}${garageCible.data.city?` · ${garageCible.data.city}`:""}`:"Ce garage n’est pas disponible."}</p><Link to="/garages?annuaire=1" className="mt-2 inline-block font-bold text-[#0B6B8F]">Choisir un autre garage</Link></section>}
       <div className="px-4 mt-4 flex gap-2">{(["plaque", "vin", "manuelle"] as const).map(m => (<button key={m} onClick={() => setMethod(m)} className={`flex-1 rounded-lg py-2 text-xs font-bold ${method === m ? "bg-[#D4AF37] text-white" : "bg-white border border-[#E5E7EB] text-[#6B7280]"}`}>{m === "plaque" ? "Plaque" : m === "vin" ? "VIN" : "Manuelle"}</button>))}</div>
       <div className="mx-4 mt-3 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
         {method === "plaque" && <><label className="text-xs text-[#6B7280]">Plaque d'immatriculation</label><div className="flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2.5"><Search size={14} className="text-[#6B7280]" /><input type="text" value={immat} onChange={(e) => setImmat(e.target.value.toUpperCase())} placeholder="AB-123-CD" className="w-full bg-transparent text-sm outline-none" /></div></>}
@@ -107,7 +113,7 @@ export default function DemandeDevis() {
           <button key={u} onClick={() => setUrgence(u)} className={`flex-1 rounded-lg py-2 text-xs font-bold border ${urgence === u ? "ring-2 ring-[#111] " : ""}${u === "Normal" ? "bg-green-50 text-green-600 border-green-200" : u === "Urgent" ? "bg-amber-50 text-amber-600 border-amber-200" : "bg-red-50 text-red-600 border-red-200"}`}>{u}</button>
         ))}</div>
         {erreur && <p className="rounded-lg bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-600">{erreur}</p>}
-        <button onClick={envoyer} disabled={creer.isPending} className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60">
+        <button onClick={envoyer} disabled={creer.isPending || (ciblage && !garageCible.data)} className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60">
           <Send size={14} /> {creer.isPending ? "Envoi en cours…" : "Envoyer ma demande"}
         </button>
       </div>

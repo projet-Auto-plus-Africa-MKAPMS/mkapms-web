@@ -710,11 +710,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/devis"
         ],
-        "cliquables": 45,
+        "cliquables": 46,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 262,
-        "mots": 1073
+        "textes": 261,
+        "mots": 1070
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1391,8 +1391,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 1873,
-    "mots": 7155,
+    "textes": 1872,
+    "mots": 7152,
     "battement": "sonde",
     "manques": [
       {
@@ -3785,8 +3785,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "livraison",
       "notification",
+      "parts_engine",
       "smart",
       "workflow"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "parts_engine"
     ],
     "dependances": [
       "connecteur_google_business",
@@ -3796,6 +3800,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "intelligences",
       "livraison",
       "notification",
+      "parts_engine",
       "pieces",
       "smart",
       "workflow"
@@ -3832,6 +3837,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "reputation-engine/service.ts importe notification-os/triggers.ts",
         "reputation-engine/service.ts déclenche notifyEvent",
         "routers/reviewsV2.ts importe notification-os/triggers.ts"
+      ],
+      "parts_engine": [
+        "reputation-engine/public-pages.ts importe parts-engine/schema.ts"
       ],
       "smart": [
         "reputation-engine/audience.ts importe smart-engine/schema.ts",
@@ -10021,7 +10029,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/carrosserie-garage"
         ],
-        "cliquables": 35,
+        "cliquables": 36,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 217,
@@ -10076,11 +10084,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/demande-devis"
         ],
-        "cliquables": 5,
+        "cliquables": 6,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 93
+        "textes": 16,
+        "mots": 99
       },
       {
         "fichier": "client/src/pages/garage/DepannageAvance.tsx",
@@ -10378,11 +10386,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/prise-rendez-vous"
         ],
-        "cliquables": 4,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 62
+        "textes": 16,
+        "mots": 70
       },
       {
         "fichier": "client/src/pages/garage/RecherchePieces.tsx",
@@ -10565,8 +10573,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 943,
-    "mots": 4330,
+    "textes": 947,
+    "mots": 4344,
     "battement": "sonde",
     "manques": [
       {
@@ -16445,7 +16453,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "partsEngine"
     ],
-    "fichiersServeur": 8,
+    "fichiersServeur": 9,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -16518,6 +16526,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ]
     },
     "dependants": [
+      "avis_reputation",
       "logistics_engine",
       "payment",
       "pieces"
@@ -17727,8 +17736,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/pieces.ts déclenche notifyEvent"
       ],
       "parts_engine": [
-        "routers/pieces.ts importe parts-engine/guest-checkout.ts",
-        "routers/pieces.ts importe parts-engine/guest-quote.ts"
+        "routers/pieces.ts importe parts-engine/public-shop.ts",
+        "routers/pieces.ts importe parts-engine/schema.ts",
+        "routers/pieces.ts importe parts-engine/guest-checkout.ts"
       ],
       "payment": [
         "routers/pieces.ts importe payment-engine/checkout.ts"
@@ -17767,7 +17777,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "genre": "formulaire",
         "ecran": "/pieces/produit/:id",
         "fichier": "client/src/pages/PiecesProduit.tsx",
-        "ligne": 26
+        "ligne": 28
       }
     ],
     "routes": [
@@ -17814,11 +17824,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/produit/:id"
         ],
-        "cliquables": 22,
+        "cliquables": 23,
         "parMoteur": 1,
         "sansAction": 0,
-        "textes": 52,
-        "mots": 207
+        "textes": 55,
+        "mots": 211
       },
       {
         "fichier": "client/src/pages/pieces/AbonnementsProPieces.tsx",
@@ -17847,11 +17857,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/fournisseurs-pieces"
         ],
-        "cliquables": 1,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 7,
-        "mots": 9
+        "textes": 5,
+        "mots": 33
       },
       {
         "fichier": "client/src/pages/pieces/LogistiquePieces.tsx",
@@ -18034,11 +18044,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/vendeurs-pieces"
         ],
-        "cliquables": 1,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 6,
-        "mots": 11
+        "textes": 5,
+        "mots": 35
       },
       {
         "fichier": "client/src/pages/pieces/VerificationCompatibilite.tsx",
@@ -18133,7 +18143,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 178,
-    "mots": 546,
+    "mots": 598,
     "battement": "sonde",
     "manques": [
       {
@@ -18186,7 +18196,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "dependance_non_declaree",
-        "detail": "parts_engine — routers/pieces.ts importe parts-engine/guest-checkout.ts"
+        "detail": "parts_engine — routers/pieces.ts importe parts-engine/public-shop.ts"
       },
       {
         "genre": "dependance_non_declaree",
@@ -22747,11 +22757,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garages/:slug"
         ],
-        "cliquables": 5,
+        "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 11,
-        "mots": 26
+        "textes": 30,
+        "mots": 132
       },
       {
         "fichier": "client/src/pages/superadmin/AdminSEO.tsx",
@@ -22807,8 +22817,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 84,
-    "mots": 621,
+    "textes": 103,
+    "mots": 727,
     "battement": "sonde",
     "manques": [
       {

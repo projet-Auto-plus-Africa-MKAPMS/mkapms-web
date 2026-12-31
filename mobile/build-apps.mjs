@@ -86,6 +86,20 @@ for (const nom of aConstruire) {
   // Un paquet qui embarque une autorisation non déclarée n'est jamais livré dans mobile/dist/.
   lancer("node", ["scripts/check-android-permissions.mjs", "--fusionnes", nom]);
 
+  // Keep the genuine R8 output paired to the exact AAB. AGP automatically puts
+  // this ReTrace mapping in BUNDLE-METADATA; never fabricate one for old builds.
+  const bundle = join(racine, `android/app/build/outputs/bundle/${nom}Release/app-${nom}-release.aab`);
+  const mapping = readFileSync(join(racine, `android/app/build/outputs/mapping/${nom}Release/mapping.txt`));
+  const embedded = execFileSync("unzip", ["-p", bundle, "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"], {maxBuffer: 64*1024*1024});
+  if (!mapping.equals(embedded) || !/^# compiler: R8\r?$/m.test(mapping.toString("utf8"))) {
+    throw new Error(`${v.appId}: fichier de désobscurcissement R8 absent ou différent du bundle.`);
+  }
+  const classes = mapping.toString("utf8").split(/\r?\n/).filter(line=>/^[^#\s].+ -> .+:$/.test(line));
+  if(!classes.some(line=>{const [from,to]=line.slice(0,-1).split(" -> ");return from!==to;})) {
+    throw new Error(`${v.appId}: aucune classe réellement renommée dans la carte R8.`);
+  }
+  console.log(`[mkapms] ${v.appId}: carte ReTrace R8 vérifiée dans le bundle (${mapping.length} octets)`);
+
   for (const [source, cible] of [
     [`android/app/build/outputs/bundle/${nom}Release/app-${nom}-release.aab`, `${v.appId}.aab`],
     [`android/app/build/outputs/apk/${nom}/release/app-${nom}-release.apk`, `${v.appId}.apk`],

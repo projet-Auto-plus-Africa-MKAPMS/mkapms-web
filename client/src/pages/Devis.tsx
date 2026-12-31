@@ -1240,13 +1240,9 @@ export default function Devis() {
                   <Calendar size={16} /> Réserver un rendez-vous
                 </button>
                 <div className="grid grid-cols-2 gap-2">
-                  {selectedGarage.phone ? (
-                    <a href={`tel:${selectedGarage.phone}`} className="rounded-xl border border-[#DCE6EE] py-2.5 text-sm font-semibold text-[#111] flex items-center justify-center gap-2">
-                      <Phone size={14} className="text-red-500" /> Appeler
-                    </a>
-                  ) : (
-                    <span className="rounded-xl border border-[#DCE6EE] py-2.5 text-xs text-[#9CA3AF] flex items-center justify-center">Pas de téléphone renseigné</span>
-                  )}
+                  <Link to="/aide#contact" className="rounded-xl border border-[#DCE6EE] py-2.5 text-sm font-semibold text-[#111] flex items-center justify-center gap-2">
+                    Assistance MKA.P-MS
+                  </Link>
                   <button className="rounded-xl border border-[#DCE6EE] py-2.5 text-sm font-semibold text-[#111] flex items-center justify-center gap-2" onClick={() => navigate("/messages")}>
                     <MessageSquare size={14} className="text-red-500" /> Message
                   </button>

@@ -1,3 +1,5 @@
+import { publicPartsShopFields } from "../parts-engine/public-shop.js";
+import { partsSupplierShopLinks } from "../parts-engine/schema.js";
 import { partProductDelivery } from "../logistics-engine/product-delivery.js";
 import { guestCheckout,guestEnabled,getGuestQuote,claimGuestOrder,updateGuestOrderStatus,resendGuestLink,claimGuestByReference } from "../parts-engine/guest-checkout.js";
 import { guestQuoteInput,guestOrderInput } from "../parts-engine/guest-quote.js";
@@ -37,6 +39,60 @@ async function assertAccesCommandePieces(user: { uid: number; role: string }, or
   if (!o || (o.buyerId !== user.uid && o.ownerId !== user.uid)) throw new TRPCError({ code: "FORBIDDEN", message: "Commande inaccessible" });
 }
 
+/** Catalogue global et commandes fournisseur conservés : ce filtre ne
+ * concerne que le choix explicite d'un vrai magasin dans l'annuaire. */
+function notTechnicalShop(shopId: typeof partsShops.id | typeof partsCatalog.shopId) {
+  return sql`not exists (select 1 from ${partsSupplierShopLinks} where ${partsSupplierShopLinks.shopId} = ${shopId} and ${partsSupplierShopLinks.technique} = true)`;
+}
+
+type PartsActor = { uid: number; role: string };
+const inaccessible = () => new TRPCError({ code: "FORBIDDEN", message: "Ressource professionnelle inaccessible." });
+
+// La procédure pro vérifie le rôle, pas l'appartenance à un magasin. Les
+// références ci-dessous ne sont pas des autorisations, même si elles sont
+// visibles dans le catalogue. Le back-office conserve son droit existant.
+async function assertShopOwner(user: PartsActor, shopId: number) {
+  const [shop] = await db.select({ id: partsShops.id, ownerId: partsShops.ownerId })
+    .from(partsShops).where(eq(partsShops.id, shopId)).limit(1);
+  if (!shop || (!isAdmin(user.role) && shop.ownerId !== user.uid)) throw inaccessible();
+}
+async function assertCatalogOwner(user: PartsActor, catalogId: number) {
+  const [part] = await db.select({ shopId: partsCatalog.shopId }).from(partsCatalog)
+    .where(eq(partsCatalog.id, catalogId)).limit(1);
+  if (!part) throw inaccessible();
+  await assertShopOwner(user, part.shopId);
+}
+async function assertStockOwner(user: PartsActor, stockId: number) {
+  const [stock] = await db.select({ catalogId: partsStock.catalogId }).from(partsStock)
+    .where(eq(partsStock.id, stockId)).limit(1);
+  if (!stock) throw inaccessible();
+  await assertCatalogOwner(user, stock.catalogId);
+}
+async function assertCompatibilityOwner(user: PartsActor, compatibilityId: number) {
+  const [compat] = await db.select({ catalogId: partsCompatibility.catalogId }).from(partsCompatibility)
+    .where(eq(partsCompatibility.id, compatibilityId)).limit(1);
+  if (!compat) throw inaccessible();
+  await assertCatalogOwner(user, compat.catalogId);
+}
+async function assertSellerOrderOwner(user: PartsActor, orderId: number) {
+  const [order] = await db.select({shopId: partsOrders.shopId, buyerId: partsOrders.buyerId})
+    .from(partsOrders).where(eq(partsOrders.id, orderId)).limit(1);
+  if (!order) throw inaccessible();
+  await assertShopOwner(user, order.shopId);
+  return order;
+}
+async function assertInvoiceOwner(user: PartsActor, invoiceId: number) {
+  const [invoice] = await db.select({shopId: partsInvoices.shopId}).from(partsInvoices)
+    .where(eq(partsInvoices.id, invoiceId)).limit(1);
+  if (!invoice) throw inaccessible();
+  await assertShopOwner(user, invoice.shopId);
+}
+async function assertSiteOfShop(siteId: number, shopId: number) {
+  const [site] = await db.select({id:partsSites.id}).from(partsSites)
+    .where(and(eq(partsSites.id,siteId),eq(partsSites.shopId,shopId))).limit(1);
+  if(!site)throw inaccessible();
+}
+
 export const piecesRouter = router({
   destinationLivraison: publicProcedure.input(z.object({id:z.number().int().positive(),destination:z.string().regex(/^[A-Z]{2}$/)}).strict()).query(({input})=>partProductDelivery(input.id,input.destination)),
   guestAvailability: publicProcedure.query(()=>({available:guestEnabled()})),
@@ -62,25 +118,29 @@ export const piecesRouter = router({
   shops: publicProcedure
     .input(
       z.object({
-        q: z.string().optional(),
-        country: z.string().optional(),
-        limit: z.number().min(1).max(100).default(30),
-        offset: z.number().min(0).default(0),
+        q: z.string().trim().max(120).optional(),
+        country: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).optional(),
+        city: z.string().trim().max(120).optional(),
+        types: z.array(z.enum(["magasin_pieces", "casse_auto", "grossiste", "distributeur", "centre_auto", "garage_vendeur"])).min(1).max(6).optional(),
+        limit: z.number().int().min(1).max(100).default(30),
+        offset: z.number().int().min(0).default(0),
       }).default({}),
     )
     .query(async ({ input }) => {
-      const conds = [eq(partsShops.active, true)];
-      if (input.country) conds.push(or(eq(partsShops.countryCode, input.country), isNull(partsShops.countryCode))!);
+      const conds = [eq(partsShops.active, true),notTechnicalShop(partsShops.id)];
+      if (input.country) conds.push(eq(partsShops.countryCode, input.country));
+      if (input.city) conds.push(sql`lower(trim(${partsShops.ville})) = lower(${input.city})`);
+      if (input.types?.length) conds.push(inArray(partsShops.type,input.types));
       if (input.q) conds.push(ilike(partsShops.nom, `%${input.q}%`));
       const where = and(...conds);
-      const items = await db.select().from(partsShops).where(where)
+      const items = await db.select(publicPartsShopFields).from(partsShops).where(where)
         .orderBy(desc(partsShops.createdAt)).limit(input.limit).offset(input.offset);
       const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(partsShops).where(where);
       return { total: count, items };
     }),
 
-  shop: publicProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
-    const [s] = await db.select().from(partsShops).where(eq(partsShops.id, input.id)).limit(1);
+  shop: publicProcedure.input(z.object({ id: z.number().int().positive().max(2147483647) })).query(async ({ input }) => {
+    const [s] = await db.select(publicPartsShopFields).from(partsShops).where(and(eq(partsShops.id, input.id),eq(partsShops.active,true),notTechnicalShop(partsShops.id))).limit(1);
     return s ?? null;
   }),
 
@@ -115,16 +175,19 @@ export const piecesRouter = router({
       email: z.string().optional(),
       active: z.boolean().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
       const { id, ...data } = input;
-      const [s] = await db.update(partsShops).set({ ...data, updatedAt: new Date() }).where(eq(partsShops.id, id)).returning();
+      const [s] = await db.update(partsShops).set({ ...data, updatedAt: new Date() })
+        .where(and(eq(partsShops.id, id),isAdmin(ctx.user.role)?undefined:eq(partsShops.ownerId,ctx.user.uid))).returning();
+      if(!s)throw inaccessible();
       return s;
     }),
 
   // ── MULTI-SITES (magasins / entrepôts) ──
   sites: proProcedure
     .input(z.object({ shopId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       return db.select().from(partsSites).where(eq(partsSites.shopId, input.shopId)).orderBy(desc(partsSites.createdAt));
     }),
 
@@ -138,7 +201,8 @@ export const piecesRouter = router({
       codePostal: z.string().optional(),
       countryCode: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       const [s] = await db.insert(partsSites).values(input).returning();
       return s;
     }),
@@ -168,6 +232,7 @@ export const piecesRouter = router({
       // Catalogue public : aucun produit d'une boutique inactive ou absente.
       const conds = [eq(partsCatalog.active, true),
         sql`exists (select 1 from ${partsShops} where ${partsShops.id} = ${partsCatalog.shopId} and ${partsShops.active} = true)`];
+      if (input.shopId !== undefined) conds.push(eq(partsCatalog.shopId, input.shopId),notTechnicalShop(partsCatalog.shopId));
       const maker = sql<string>`trim(${partsCatalog.marquePiece})`;
       if (input.brandsOnly) {
         const rows = await db.selectDistinct({name:maker}).from(partsCatalog)
@@ -187,7 +252,7 @@ export const piecesRouter = router({
         if (shopIds.length === 0) return { total: 0, items: [] };
         conds.push(inArray(partsCatalog.shopId, shopIds));
       }
-      if (input.shopId) conds.push(eq(partsCatalog.shopId, input.shopId));
+
       if (input.categorie) conds.push(eq(partsCatalog.categorie, input.categorie));
       if (input.sousCategorie) conds.push(eq(partsCatalog.sousCategorie, input.sousCategorie));
       if (input.condition) conds.push(eq(partsCatalog.condition, input.condition));
@@ -304,7 +369,9 @@ export const piecesRouter = router({
         })).optional(),
       }),
     )
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
+      if(input.siteId!==undefined)await assertSiteOfShop(input.siteId,input.shopId);
       const prixTtc = String(Number((input.prixHt * (1 + input.tvaRate / 100)).toFixed(2)));
       const [p] = await db.insert(partsCatalog).values({
         shopId: input.shopId,
@@ -386,7 +453,8 @@ export const piecesRouter = router({
       hauteurCm: z.number().optional(),
       active: z.boolean().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertCatalogOwner(ctx.user,input.id);
       const { id, prixHt, tvaRate, poidsKg, longueurCm, largeurCm, hauteurCm, ...rest } = input;
       const upd: Record<string, unknown> = { ...rest, updatedAt: new Date() };
       if (prixHt !== undefined) upd.prixHt = String(prixHt);
@@ -420,14 +488,16 @@ export const piecesRouter = router({
       anneeDebut: z.number().optional(),
       anneeFin: z.number().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertCatalogOwner(ctx.user,input.catalogId);
       const [c] = await db.insert(partsCompatibility).values(input).returning();
       return c;
     }),
 
   removeCompatibility: proProcedure
     .input(z.object({ id: z.number() }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertCompatibilityOwner(ctx.user,input.id);
       await db.delete(partsCompatibility).where(eq(partsCompatibility.id, input.id));
       return { ok: true };
     }),
@@ -441,7 +511,8 @@ export const piecesRouter = router({
   // ── GESTION DE STOCK ──
   stockByCatalog: proProcedure
     .input(z.object({ catalogId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertCatalogOwner(ctx.user,input.catalogId);
       const stocks = await db.select().from(partsStock).where(eq(partsStock.catalogId, input.catalogId));
       const totalQte = stocks.reduce((s, st) => s + st.quantite, 0);
       const totalReserve = stocks.reduce((s, st) => s + st.quantiteReservee, 0);
@@ -457,7 +528,8 @@ export const piecesRouter = router({
       rayon: z.string().optional(),
       etagere: z.string().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertStockOwner(ctx.user,input.id);
       const { id, ...data } = input;
       const [s] = await db.update(partsStock).set({ ...data, updatedAt: new Date() }).where(eq(partsStock.id, id)).returning();
       return s;
@@ -465,7 +537,8 @@ export const piecesRouter = router({
 
   stockAlerts: proProcedure
     .input(z.object({ shopId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       const catalogIds = await db.select({ id: partsCatalog.id }).from(partsCatalog).where(eq(partsCatalog.shopId, input.shopId));
       if (catalogIds.length === 0) return { faible: [], rupture: [], surstock: [] };
       const ids = catalogIds.map(c => c.id);
@@ -673,6 +746,7 @@ export const piecesRouter = router({
   confirmOrder: proProcedure
     .input(z.object({ orderId: z.number() }))
     .mutation(async ({ input,ctx }) => {
+      await assertSellerOrderOwner(ctx.user,input.orderId);
       const guestOrder=await updateGuestOrderStatus(ctx.user,input.orderId,"confirme");
       if(guestOrder)return guestOrder;
       const [order] = await db.update(partsOrders)
@@ -694,6 +768,7 @@ export const piecesRouter = router({
       trackingUrl: z.string().optional(),
     }))
     .mutation(async ({ input,ctx }) => {
+      await assertSellerOrderOwner(ctx.user,input.orderId);
       const guestOrder=await updateGuestOrderStatus(ctx.user,input.orderId,input.status);
       if(guestOrder)return guestOrder;
       const statusLabels: Record<string, string> = {
@@ -850,7 +925,8 @@ export const piecesRouter = router({
 
   shopOrders: proProcedure
     .input(z.object({ shopId: z.number(), status: z.string().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       const conds = [eq(partsOrders.shopId, input.shopId)];
       if (input.status) conds.push(eq(partsOrders.status, input.status as "panier"));
       return db.select().from(partsOrders).where(and(...conds)).orderBy(desc(partsOrders.createdAt));
@@ -963,7 +1039,12 @@ export const piecesRouter = router({
       totalTva: z.number().optional(),
       totalTtc: z.number().optional(),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
+      if(input.orderId!==undefined){
+        const order=await assertSellerOrderOwner(ctx.user,input.orderId);
+        if(order.shopId!==input.shopId || (input.buyerId!==undefined&&input.buyerId!==order.buyerId))throw inaccessible();
+      }
       const ref = `MKA-${input.type.toUpperCase().replace("_", "")}-${String(Date.now()).slice(-6)}`;
       const [inv] = await db.insert(partsInvoices).values({
         orderId: input.orderId,
@@ -981,7 +1062,8 @@ export const piecesRouter = router({
 
   invoices: proProcedure
     .input(z.object({ shopId: z.number(), type: z.string().optional() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       const conds = [eq(partsInvoices.shopId, input.shopId)];
       if (input.type) conds.push(eq(partsInvoices.type, input.type as "facture"));
       return db.select().from(partsInvoices).where(and(...conds)).orderBy(desc(partsInvoices.createdAt));
@@ -992,7 +1074,8 @@ export const piecesRouter = router({
       id: z.number(),
       status: z.enum(["brouillon", "emis", "paye", "annule"]),
     }))
-    .mutation(async ({ input }) => {
+    .mutation(async ({ ctx, input }) => {
+      await assertInvoiceOwner(ctx.user,input.id);
       const [inv] = await db.update(partsInvoices).set({ status: input.status }).where(eq(partsInvoices.id, input.id)).returning();
       return inv;
     }),
@@ -1005,7 +1088,8 @@ export const piecesRouter = router({
   // ── TABLEAU DE BORD BOUTIQUE ──
   dashboard: proProcedure
     .input(z.object({ shopId: z.number() }))
-    .query(async ({ input }) => {
+    .query(async ({ ctx, input }) => {
+      await assertShopOwner(ctx.user,input.shopId);
       const now = new Date();
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -1023,7 +1107,7 @@ export const piecesRouter = router({
       const ids = catalogIds.map(c => c.id);
       let stockFaible = 0;
       if (ids.length > 0) {
-        const allStock = await db.select().from(partsStock).where(sql`${partsStock.catalogId} = ANY(${ids})`);
+        const allStock = await db.select().from(partsStock).where(inArray(partsStock.catalogId, ids));
         stockFaible = allStock.filter(s => (s.quantite - s.quantiteReservee) <= s.seuilMin && (s.quantite - s.quantiteReservee) > 0).length;
       }
 

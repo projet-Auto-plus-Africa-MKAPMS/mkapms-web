@@ -1,3 +1,4 @@
+import { publicGarageText } from "../../shared/garage-public-profile.js";
 import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { hasHomeMechanicService } from "@shared/garage-services.js";
 import { garageDossier, garageDossierId, garageCorrectionInput, correctGarage, sendGarageOwnerMessage } from "../atelier-engine/garage-dossier.js";
@@ -59,6 +60,21 @@ async function rdvDeMesGarages(userId: number, rdvId: number) {
     });
   }
   return ligne.rdv;
+}
+
+// Public garage reads do not disclose the owner, direct contact channels or internal timestamps.
+const publicGarageFields = {
+  id: garagesPublics.id, name: garagesPublics.name, slug: garagesPublics.slug,
+  description: garagesPublics.description, logoUrl: garagesPublics.logoUrl, coverUrl: garagesPublics.coverUrl,
+  addressLine: garagesPublics.addressLine, city: garagesPublics.city, postalCode: garagesPublics.postalCode,
+  country: garagesPublics.country, latitude: garagesPublics.latitude, longitude: garagesPublics.longitude,
+  hours: garagesPublics.hours, services: garagesPublics.services, specialites: garagesPublics.specialites,
+  status: garagesPublics.status, rating: garagesPublics.rating, reviewCount: garagesPublics.reviewCount,
+  featured: garagesPublics.featured,
+};
+function cleanPublicGarage<T extends {description: string|null; hours: string|null; services: string|null; specialites: string|null}>(row:T): T {
+  return {...row, description: publicGarageText(row.description) || null, hours: publicGarageText(row.hours) || null,
+    services: publicGarageText(row.services) || null, specialites: publicGarageText(row.specialites) || null};
 }
 
 export const garagesRouter = router({
@@ -123,7 +139,7 @@ export const garagesRouter = router({
       if (input.q) conds.push(ilike(garagesPublics.name, `%${input.q}%`));
       const where = and(...conds);
       const items = await db
-        .select()
+        .select(publicGarageFields)
         .from(garagesPublics)
         .where(where)
         .orderBy(desc(garagesPublics.featured), desc(garagesPublics.rating))
@@ -133,19 +149,19 @@ export const garagesRouter = router({
         .select({ count: sql<number>`count(*)::int` })
         .from(garagesPublics)
         .where(where);
-      return { total: count, items };
+      return { total: count, items: items.map(cleanPublicGarage) };
     }),
 
   get: publicProcedure
     .input(z.object({ id: z.number() }))
     .query(async ({ input }) => {
       const [g] = await db
-        .select()
+        .select(publicGarageFields)
         .from(garagesPublics)
         .where(and(eq(garagesPublics.id, input.id),eq(garagesPublics.status,"valide")))
         .limit(1);
       if (!g) throw new TRPCError({ code: "NOT_FOUND" });
-      return g;
+      return cleanPublicGarage(g);
     }),
 
   // Fiche publique par slug (ou id numérique) — pages SEO indexées /garages/:slug
@@ -154,7 +170,7 @@ export const garagesRouter = router({
     .query(async ({ input }) => {
       const isNumeric = /^\d+$/.test(input.slug);
       const [g] = await db
-        .select()
+        .select(publicGarageFields)
         .from(garagesPublics)
         .where(
           and(
@@ -164,7 +180,7 @@ export const garagesRouter = router({
         )
         .limit(1);
       if (!g) throw new TRPCError({ code: "NOT_FOUND" });
-      return g;
+      return cleanPublicGarage(g);
     }),
 
   // Inscription d'un garage (§7.3) — création de la fiche en attente de validation

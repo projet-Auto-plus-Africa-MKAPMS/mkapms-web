@@ -21,7 +21,7 @@ const generated=resolve(option("--generated")||join(root,"android/app/build/gene
 const originalSigner="C2:7E:90:14:A5:B7:AD:EF:4D:9C:30:49:03:FE:33:F7:8D:DF:EF:26:F8:B4:BF:E8:0C:04:8F:62:D3:25:D3:1A";
 async function paths(directory){
  const result=[];for(const e of await readdir(directory,{withFileTypes:true})){
-  const p=join(directory,e.name);if(e.isDirectory())result.push(...await paths(p));else if(e.name.endsWith(".png"))result.push(p);
+  const p=join(directory,e.name);if(e.isDirectory())result.push(...await paths(p));else if(/\.(png|webp)$/.test(e.name))result.push(p);
  }return result;
 }
 const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -30,13 +30,25 @@ for(const [role,v] of Object.entries(variants)){
  if(selected&&role!==selected)continue;
  const aab=join(aabs,v.appId+".aab");
  const entries=zipList(aab),res=join(generated,role),images=await paths(res);
- assert.equal(images.length,62,`Génération incomplète : ${role}`);
+ const mappingEntry="BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map";
+ assert.equal(entries.filter(n=>n===mappingEntry).length,1,`${role}: fichier R8 de désobscurcissement absent ou ambigu`);
+ const mapping=execFileSync("unzip",["-p",aab,mappingEntry],{encoding:"utf8",maxBuffer:64*1024*1024});
+ assert.match(mapping,/^# compiler: R8\r?$/m,`${role}: trace R8 attendue`);
+ assert(mapping.split(/\r?\n/).some(line=>/^[^#\s].+ -> .+:$/.test(line)&&line.slice(0,-1).split(" -> ")[0]!==line.slice(0,-1).split(" -> ")[1]),`${role}: aucune classe réellement renommée`);
+ assert.equal(images.length,50,`Génération incomplète : ${role}`);
+ const splashImages=images.filter(p=>p.endsWith(".webp"));
+ assert.equal(splashImages.length,20,`Encodage splash incomplet : ${role}`);
+ let splashBytes=0;
+ const aliases=entries.filter(n=>/^base\/res\/drawable(?:-[a-z0-9]+)*\/splash\.xml$/.test(n));
+ assert.equal(aliases.length,26,`${role}: aliases splash jour/nuit incomplets`);
+ assert.equal(entries.filter(n=>/^base\/res\/drawable(?:-[a-z0-9]+)*\/splash\.(?:png|webp)$/.test(n)).length,0,`${role}: anciens doublons splash conservés`);
  for(const p of images){
   const [folder,name]=relative(res,p).split("/");
   // AAPT2 may add the API qualifier to a density folder.
   const matcher=new RegExp("^base/res/"+escape(folder)+"(?:-v[0-9]+)?/"+escape(name)+"$");
   const found=entries.filter(n=>matcher.test(n));assert.equal(found.length,1,`${role}: ressource absente/ambiguë ${folder}/${name}`);
   const native=execFileSync("unzip",["-p",aab,found[0]],{maxBuffer:20*1024*1024});
+  if(p.endsWith(".webp"))splashBytes+=native.length;
   const a=await sharp(p).ensureAlpha().raw().toBuffer({resolveWithObject:true}),b=await sharp(native).ensureAlpha().raw().toBuffer({resolveWithObject:true});
   assert.deepEqual([a.info.width,a.info.height],[b.info.width,b.info.height],found[0]);
   for(let i=0;i<a.data.length;i+=4){
@@ -46,6 +58,7 @@ for(const [role,v] of Object.entries(variants)){
    for(let c=0;c<3;c++)if(Math.round(a.data[i+c]*alpha/255)!==Math.round(b.data[i+c]*alpha/255))throw Error("Pixel visible modifié "+role+" "+found[0]);
   }
  }
+ assert(splashBytes<=2_800_000,`${role}: splash trop lourd (${splashBytes} octets)`);
  for(const api of [26,33])for(const icon of ["ic_launcher","ic_launcher_round"])assert.ok(entries.includes(`base/res/mipmap-anydpi-v${api}/${icon}.xml`),`${role}: adaptive XML manquant ${api}/${icon}`);
  let fp=null;
  try{
@@ -54,5 +67,5 @@ for(const [role,v] of Object.entries(variants)){
  }catch{/* An unsigned diagnostic build remains clearly distinguished. */}
  if(fp)assert.equal(fp,originalSigner,`Certificat public différent pour ${v.appId}`);
  if(args.includes("--require-original-signer"))assert.equal(fp,originalSigner,`Signature du bundle de test absente/différente pour ${v.appId}`);
- console.log(`PASS ${v.appId}: 62 ressources PNG conformes, adaptive normal/rond v26/v33 ; ${fp?"certificat d'origine":"NON SIGNÉ — pas publiable"}.`);
+ console.log(`PASS ${v.appId}: 50 ressources PNG/WebP conformes, 26 aliases de démarrage, carte R8 authentique, adaptive normal/rond v26/v33 ; ${fp?"certificat d'origine":"NON SIGNÉ — pas publiable"}.`);
 }

@@ -101,8 +101,9 @@ export const LOCAL_SERVICES: LocalService[] = [
       // reste possible par ville, mais aucune distance n'est affichée.
       latColumn: null,
       lngColumn: null,
-      visibleWhere: "active = true",
-      phoneColumn: "telephone",
+      // Les boutiques techniques fournisseur alimentent le catalogue, pas un annuaire physique.
+      visibleWhere: "active = true AND NOT EXISTS (SELECT 1 FROM parts_supplier_shop_links l WHERE l.shop_id = parts_shops.id AND l.technique = true)",
+      // Les contacts directs du propriétaire ne font pas partie de la fiche publique.
       addressColumn: "adresse",
     },
     reviewTargetType: "boutique_pieces",
