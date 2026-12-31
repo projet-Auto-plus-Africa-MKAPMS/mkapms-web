@@ -86,30 +86,49 @@ class CaptureTests(unittest.TestCase):
         self.assertIsNone(cap.match_label(ns,"Votre question",1080,1920,exact=True,editor=True))
         self.assertEqual(cap.match_label(ns,"Poser une question",1080,1920,exact=True,editor=True),(120,1500,900,1580))
         self.assertEqual(cap.match_label(ns,"Conversation vocale",1080,1920,exact=True,interactive=True),(900,1500,990,1580))
+    def test_audio_denial_evidence(self):
+        requested = "requested permissions:\n  android.permission.RECORD_AUDIO\n"
+        ignore = "RECORD_AUDIO: ignore"
+        # Lazy Android permission records after a clear are accepted only
+        # after a successful explicit revoke AND an independent AppOps deny.
+        self.assertTrue(cap.audio_denial_evidence(requested,ignore,True)["denied"])
+        self.assertTrue(cap.audio_denial_evidence(requested+" android.permission.RECORD_AUDIO: granted=false, flags=[]",ignore,True)["denied"])
+        for pkg,ops,revoked in (
+            (requested,ignore,False),
+            ("requested permissions:\n android.permission.CAMERA\n",ignore,True),
+            (requested,"No operations.",True),
+            (requested,"RECORD_AUDIO: allow",True),
+            (requested,"RECORD_AUDIO: ignore\nRECORD_AUDIO: allow",True),
+            (requested+" android.permission.RECORD_AUDIO: granted=true, flags=[]",ignore,True),
+            (requested+" android.permission.RECORD_AUDIO: granted=false, flags=[]\n android.permission.RECORD_AUDIO: granted=true",ignore,True),
+        ):
+            with self.subTest(pkg=pkg,ops=ops,revoked=revoked):
+                self.assertFalse(cap.audio_denial_evidence(pkg,ops,revoked)["denied"])
+
     def test_plans_only_public_navigation(self):
         self.assertEqual(set(cap.APPS),{"intelligence"})
         class Fake:
             def __init__(self):self.actions=[];self.shots=[];self.route=None
-            def shot(self,d,slug,markers,candidate,visual):self.shots.append((slug,candidate,markers))
+            def shot(self,d,slug,markers,candidate,visual,all_required=False):
+                self.shots.append((slug,candidate,markers,all_required))
             def attempt(self,name,fn):fn()
             def tap(self,*labels,**kw):self.actions.append(labels)
             def shell(self,*args):self.actions.append(args)
             def permission_audio_denied(self):return True
             def restart_guest(self):self.actions.append(("restart_guest",))
             def require_focused_editor(self):self.actions.append(("focused_editor",))
-        for variant in cap.APPS:
-            f=Fake();cap.Device.plan(f,variant,Path("/unused"))
-            if variant=="intelligence":
-                self.assertEqual(sum(c for _,c,_ in f.shots),3)
-                self.assertEqual(len(f.shots),6)
-                for k,c,_ in f.shots:
-                    if k in {"voix-hors-ecoute","reglages-voix","clavier-micro-haut"}:self.assertFalse(c)
-            else:
-                self.assertEqual(len(f.shots),4)
-                self.assertTrue(all(c for _,c,_ in f.shots))
-            flat=" ".join(" ".join(a) for a in f.actions).casefold()
-            for forbidden in ("autoriser","activer la conversation","envoyer","se connecter","publier","démarrer la dictée"):
-                self.assertNotIn(forbidden,flat)
+        f=Fake();cap.Device.plan(f,"intelligence",Path("/unused"))
+        self.assertEqual([x[0] for x in f.shots],
+                         ["chat","menu-ia","travail-visiteur","suggestions-ouvertes","brouillon-local"])
+        self.assertEqual(sum(c for _,c,_,_ in f.shots),5)
+        self.assertEqual(f.shots[2][-1],True)
+        self.assertEqual(f.shots[3][-1],True)
+        self.assertIn(("Préparer un message",),f.actions)
+        self.assertIn(("Voir les autres suggestions",),f.actions)
+        flat=" ".join(" ".join(a) for a in f.actions).casefold()
+        for forbidden in ("autoriser","activer la conversation","envoyer","se connecter",
+                          "publier","démarrer la dictée","conversation vocale","grant"):
+            self.assertNotIn(forbidden,flat)
         with self.assertRaises(RuntimeError):cap.Device.plan(Fake(),"grandpublic",Path("/unused"))
         blocked=Fake();blocked.permission_audio_denied=lambda:False
         with self.assertRaises(RuntimeError):cap.Device.plan(blocked,"intelligence",Path("/unused"))

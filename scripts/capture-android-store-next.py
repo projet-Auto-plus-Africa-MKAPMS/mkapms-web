@@ -6,7 +6,8 @@ below are attempted. A listing candidate requires expected visible WebView text
 in the foreground package. If native accessibility cannot settle, a genuine
 foreground screenshot may be saved solely for manual visual QA, never automatically
 as a listing candidate. Private screens remain unavailable without an authorized
-account. Login/gate shots are QA evidence, not suitable for a Play listing.
+account. Credential-entry and private-access gates are QA evidence, not listing candidates;
+the actual public Travail overview is explicitly labeled as visitor-only.
 """
 import argparse
 import hashlib
@@ -90,6 +91,25 @@ def match_label(nodes, text, width, height, exact=False, interactive=False, edit
     found.sort()
     return found[0][-1]
 
+AUDIO_PERMISSION = "android.permission.RECORD_AUDIO"
+AUDIO_APPOP = "RECORD_AUDIO"
+HOME_MARKERS = ("Comment puis-je vous aider", "Voir les autres suggestions",
+                "Préparer un message", "Traduire un texte", "Organiser vos idées")
+DRAFT_MARKER = "Aide-moi à rédiger un message"
+
+def audio_denial_evidence(package_dump, appops_dump, revoke_succeeded):
+    """Treat omitted lazy runtime records as unknown except after an explicit
+    successful revoke and confirmed AppOps ignore in this disposable emulator.
+    A granted record is always rejected, regardless of appops."""
+    requested = bool(re.search(r"(?m)^\s*android\.permission\.RECORD_AUDIO\s*$", package_dump))
+    grant_states = re.findall(r"(?m)^\s*android\.permission\.RECORD_AUDIO:\s*granted=(true|false)(?:,|\s|$)", package_dump)
+    op_lines = re.findall(r"(?m)^\s*RECORD_AUDIO:\s*([a-z_]+)(?:[;\s]|$)", appops_dump)
+    ignored = bool(op_lines) and set(op_lines) == {"ignore"}
+    denied = bool(revoke_succeeded and requested and ignored and "true" not in grant_states)
+    return {"requested":requested, "runtime_states":grant_states,
+            "appops_ignore":ignored, "revoke_succeeded":bool(revoke_succeeded),
+            "denied":denied}
+
 def optional_measurement_refusal(nodes, width, height):
     """Only the disposable emulator's optional measurement banner; do not consent."""
     title = any(match_label(nodes, name, width, height) for name in
@@ -133,6 +153,7 @@ class Device:
         self.route = None
         self.failure = []
         self.log = []
+        self._audio_revoke_done = False
     def adb(self, *args, timeout=30, binary=False):
         return cmd("adb", "-s", self.serial, *args, timeout=timeout, binary=binary)
     def shell(self, *args, timeout=30):
@@ -187,7 +208,7 @@ class Device:
                 err = e
                 time.sleep(1)
         raise RuntimeError(f"UI hierarchy unavailable: {type(err).__name__}")
-    def wait_markers(self, expected, timeout=45):
+    def wait_markers(self, expected, timeout=45, all_required=False):
         deadline = time.monotonic() + timeout
         last = None
         refused = False
@@ -212,9 +233,10 @@ class Device:
                         "ERR_CONNECTION", "Page Web non disponible", "L’univers est momentanément indisponible")):
                     last = "Online screen unavailable"
                 else:
-                    for marker in expected:
-                        if match_label(nodes, marker, self.width, self.height):
-                            return nodes, marker
+                    matched = [marker for marker in expected
+                               if match_label(nodes, marker, self.width, self.height)]
+                    if matched and (not all_required or len(matched) == len(expected)):
+                        return nodes, matched[0]
                     last = "Expected visible text not yet found"
             except RuntimeError as e:
                 last = str(e)
@@ -253,7 +275,9 @@ class Device:
         if not re.search(rf"(?m)\bversionCode={self.release['version_code']}(?:\s|$)", package_info):
             raise RuntimeError("Installed package version mismatch")
         # Only the dedicated, freshly created emulator. No owner account exists.
-        self.shell("pm", "clear", self.pkg)
+        if self.shell("pm", "clear", self.pkg) != "Success":
+            raise RuntimeError("Disposable guest package data reset not confirmed")
+        self.configure_audio_denial()
         self.shell("am", "start", "-W", "-n", f"{self.pkg}/com.mkapms.app.MainActivity", timeout=40)
         deadline = time.monotonic()+35
         while time.monotonic()<deadline and not self.foreground():
@@ -267,13 +291,14 @@ class Device:
         self.metadata["version_name"] = self.release["version_name"]
         self.metadata["web_origin"] = "https://www.mkapms.fr"
         self.route = "/intelligence"
-    def shot(self, directory, slug, markers, candidate=True, visual_qa=False):
+    def shot(self, directory, slug, markers, candidate=True, visual_qa=False, all_required=False):
         if len(self.shots) >= 8:
             raise RuntimeError("Play maximum eight screenshots")
         try:
-            _, marker = self.wait_markers(markers)
+            _, marker = self.wait_markers(markers, all_required=all_required)
             time.sleep(1.0) # allow visible fonts/images to paint, then check exact screen again
-            _, marker = self.wait_markers([marker], timeout=15)
+            _, marker = self.wait_markers(markers if all_required else [marker], timeout=15,
+                                          all_required=all_required)
         except RuntimeError as exc:
             # A busy native accessibility hierarchy is not a failed rendering.
             # The actual screenshot stays QA-only, awaiting visual validation.
@@ -289,6 +314,8 @@ class Device:
     def save_screen(self, directory, slug, marker, candidate, markers, manual_reason=None):
         if not self.foreground():
             raise RuntimeError("Wrong foreground package")
+        if not self.permission_audio_denied():
+            raise RuntimeError("Microphone denial not maintained before screencap")
         raw = self.adb("exec-out", "screencap", "-p", timeout=15, binary=True)
         target = directory / f"{len(self.shots)+1:02d}-{slug}.png"
         rgb_screenshot(raw, self.width, self.height, target)
@@ -318,11 +345,34 @@ class Device:
             print(f"{self.pkg} {self.profile} {name} NOT CAPTURED: {str(exc)[:300]}", flush=True)
 
 
+    def configure_audio_denial(self):
+        # Dedicated wiped emulator user0 only; explicitly *revoke*, never grant.
+        if self.pkg != APPS["intelligence"] or not self.serial.startswith("emulator-"):
+            raise RuntimeError("Audio denial fixture may only touch disposable IA emulator")
+        if self.shell("am", "get-current-user") != "0":
+            raise RuntimeError("Dedicated emulator user0 not independently proven")
+        self._audio_revoke_done = False
+        self.shell("pm", "revoke", "--user", "0", self.pkg, AUDIO_PERMISSION)
+        self._audio_revoke_done = True
+        self.shell("cmd", "appops", "set", "--user", "0", self.pkg, AUDIO_APPOP, "ignore")
+        if not self.permission_audio_denied():
+            raise RuntimeError("Initial microphone denial not independently proven")
+
     def permission_audio_denied(self):
-        # No microphone permission may be granted during the signed-AAB QA.
-        info=self.shell("dumpsys","package",self.pkg,timeout=15)
-        m=re.findall(r"(?m)^\s*android\.permission\.RECORD_AUDIO:\s*granted=(true|false)(?:,|\s|$)",info)
-        return bool(m) and set(m)=={"false"}
+        # Android can lazily omit runtime records after a fresh pm clear.
+        # Require explicit revoke + appops ignore + package manifest declaration.
+        # Do not accept ANY observed runtime AUDIO grant or unknown app-op.
+        for _ in range(3):
+            info = self.shell("dumpsys","package",self.pkg,timeout=15)
+            ops = self.shell("cmd","appops","get","--user","0",self.pkg,AUDIO_APPOP,timeout=15)
+            evidence = audio_denial_evidence(info, ops, self._audio_revoke_done)
+            self.metadata["audio_denial"] = evidence
+            if evidence["denied"]:
+                return True
+            if "true" in evidence["runtime_states"]:
+                return False
+            time.sleep(.8)
+        return False
 
     def restart_guest(self):
         # A new independent screen from the same package and public guest session;
@@ -334,57 +384,59 @@ class Device:
             time.sleep(1)
         if not self.foreground() or not self.permission_audio_denied():
             raise RuntimeError("Unable to re-open verified guest application without microphone permission")
-        self.wait_markers(["Comment puis-je vous aider"])
+        self.wait_markers(HOME_MARKERS)
     def require_focused_editor(self):
-        nodes=self.tree()
-        if not any(n.get("class","").endswith("EditText") and n.get("focused")=="true" and bounds(n,self.width,self.height) for n in nodes):
-            raise RuntimeError("Actual text editor focus not proven")
+        # Use the actual public suggestion to focus/populate the editor; do not
+        # tap the off-screen sr-only label, never enter or submit a prompt.
+        nodes,_=self.wait_markers([DRAFT_MARKER],timeout=20)
+        if not any(n.get("class","").endswith("EditText") and n.get("focused")=="true"
+                   and bounds(n,self.width,self.height) and
+                   any(norm(DRAFT_MARKER) in label for label in labels(n)) for n in nodes):
+            raise RuntimeError("Actual populated text editor focus not proven")
     def plan(self, variant, directory):
-        def shot(slug, markers, candidate=True):
-            self.shot(directory, slug, markers, candidate, False)
-        def page(label, slug, markers, route):
-            # Tap exactly an existing public navigation label; no forms or submits.
-            self.tap(label, scroll=False)
-            self.route = route
-            shot(slug, markers)
-        if variant == "intelligence":
-            # Never grant microphone, activate listening, send a chat, change
-            # direct/automatic voice preferences or show a simulated response.
-            if not self.permission_audio_denied():
-                raise RuntimeError("Initial microphone denial not independently proven")
-            self.route="/intelligence"
-            self.attempt("chat", lambda: shot("chat", ["Comment puis-je vous aider"]))
-            # Public navigation first. Each view is opened independently.
-            def menu():
-                self.restart_guest()
-                self.tap("Ouvrir le menu")
-                shot("menu-ia", ["Offres et abonnements"])
-            self.attempt("menu-ia", menu)
-            def work():
-                self.restart_guest()
-                self.tap("Travail")
-                shot("travail-visiteur", ["Espace Travail"])
-            self.attempt("travail-visiteur", work)
-            def editor():
-                self.restart_guest()
-                self.tap("Votre question", "Poser une question", "Votre message", editor=True)
-                self.require_focused_editor()
-                # No text is entered; editor focus must be real. QA only.
-                shot("clavier-micro-haut", ["Conversation vocale"], False)
-            self.attempt("clavier-micro-haut", editor)
-            def voice():
-                self.restart_guest()
-                self.tap("Conversation vocale")
-                # Only open idle UI; never activate the microphone, change
-                # consent, or send a request. Match unique dialog controls.
-                shot("voix-hors-ecoute", ["Fermer la conversation vocale", "Réglages de conversation vocale"], False)
-                self.tap("Réglages de conversation vocale")
-                shot("reglages-voix", ["Rechercher une langue de lecture", "Rechercher une langue ou région", "Réglages vocaux"], False)
-            self.attempt("voix", voice)
-            if not self.permission_audio_denied():
-                raise RuntimeError("Microphone denial not maintained; abort IA capture")
-        else:
+        def shot(slug, markers, candidate=True, all_required=False):
+            self.shot(directory, slug, markers, candidate, False, all_required)
+        if variant != "intelligence":
             raise RuntimeError("Unknown variant; only AL-HUDHUD M allowed")
+        if not self.permission_audio_denied():
+            raise RuntimeError("Initial microphone denial not independently proven")
+        self.route="/intelligence"
+        # Independent authentic public screens only; no simulated response.
+        # A true expanded suggestion panel is a distinct product feature, not a
+        # screenshot of a voice control we cannot exercise safely.
+        def home():
+            self.restart_guest()
+            shot("chat", HOME_MARKERS)
+        self.attempt("chat", home)
+        def menu():
+            self.restart_guest()
+            self.tap("Ouvrir le menu")
+            shot("menu-ia", ["Offres et abonnements"])
+        self.attempt("menu-ia", menu)
+        def work():
+            self.restart_guest()
+            self.tap("Travail")
+            shot("travail-visiteur", ["Espace Travail", "Se connecter"], all_required=True)
+        self.attempt("travail-visiteur", work)
+        def suggestions():
+            self.restart_guest()
+            self.tap("Voir les autres suggestions")
+            shot("suggestions-ouvertes",
+                 ["Replier les suggestions", "Traduire un texte", "Organiser vos idées"],
+                 all_required=True)
+        self.attempt("suggestions-ouvertes", suggestions)
+        def editor():
+            self.restart_guest()
+            # This exact visible source-grounded suggestion sets a local draft
+            # and focuses the textarea, without a model call or network send.
+            self.tap("Préparer un message")
+            self.require_focused_editor()
+            shot("brouillon-local", [DRAFT_MARKER])
+        self.attempt("brouillon-local", editor)
+        if not self.permission_audio_denied():
+            for screen in self.shots:
+                screen["listing_candidate"] = False
+            raise RuntimeError("Microphone denial not maintained; abort IA capture")
 
     def capture_all(self, variants=None):
         self.check_device()
@@ -396,10 +448,13 @@ class Device:
             directory = self.output / variant / self.profile
             directory.mkdir(parents=True, exist_ok=True)
             self.shots, self.failure = [], []
+            self._audio_revoke_done = False
             try:
                 self.install(variant, self.apks / f"{pkg}.apk")
                 self.plan(variant, directory)
             except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
+                for screen in self.shots:
+                    screen["listing_candidate"] = False
                 self.failure.append({"screen": "package", "reason": str(exc)[:300]})
                 print(f"{pkg} {self.profile} PACKAGE NOT CAPTURED: {str(exc)[:300]}", flush=True)
             finally:
@@ -411,7 +466,7 @@ class Device:
                     "listing_candidates": candidates,
                     "private_screens_blocked": variant in ("pro","intelligence","investor","command"),
                     "status": "captured" if len(self.shots)>=2 else "incomplete",
-                    "listing_status": ("manual-review-required" if candidates >= 2
+                    "listing_status": ("manual-review-required" if candidates >= 4
                                        else "insufficient-verified-listing-candidates"),
                     "publication_status": "manual-review-required"}
             # Ensure no stale metadata from a failed previous variant.
@@ -421,7 +476,8 @@ class Device:
         (self.output/f"summary-{self.profile}.json").write_text(json.dumps(final, ensure_ascii=False, indent=2))
         for d in final:
             print(f"{d['variant']}/{self.profile}: {d['capture_count']} native shots; {d['listing_candidates']} candidate(s); {d['status']}")
-        return all(d["listing_candidates"] >= 2 and not d["failures"] for d in final)
+        return all(d["listing_candidates"] >= 4 and
+                   not any(f["screen"]=="package" for f in d["failures"]) for d in final)
 
 def main():
     parser = argparse.ArgumentParser()
