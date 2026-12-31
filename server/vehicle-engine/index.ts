@@ -132,8 +132,8 @@ export const vehicleEngineRouter = router({
 
   // ── 10. Vehicle Availability Engine ─────────────────────────────────
   assurerDisponibilite: adminProcedure
-    .input(z.object({ vehicleItemId: z.number().int().positive() }))
-    .mutation(({ input }) => assurerDisponibilite(input.vehicleItemId)),
+    .input(z.object({ vehicleItemId: z.number().int().positive(), sourceReference: z.string().trim().min(5).max(200).optional() }))
+    .mutation(({ ctx, input }) => assurerDisponibilite(input.vehicleItemId, input.sourceReference ? {actorId:ctx.user.uid, sourceReference:input.sourceReference} : undefined)),
 
   // ── 11-12. Préparation + validation ─────────────────────────────────
   preparerPourPublication: adminProcedure

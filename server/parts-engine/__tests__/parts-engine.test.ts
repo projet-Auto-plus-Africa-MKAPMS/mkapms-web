@@ -11,6 +11,7 @@ import { partProductDelivery } from "../../logistics-engine/product-delivery.js"
  * Lancement : `npx tsx server/parts-engine/__tests__/parts-engine.test.ts`
  */
 import assert from "node:assert/strict";
+import { signedContractFixture, cleanupSignedContractFixture } from "../../supplier-engine/__tests__/signed-contract-fixture.js";
 import { eq } from "drizzle-orm";
 import { db } from "../../db.js";
 import { partsCatalog, partsCompatibility, partsShops, partsStock } from "../../schema.js";
@@ -33,6 +34,14 @@ import {
 } from "../schema.js";
 import * as parts from "../service.js";
 import { appRouter } from "../../router.js";
+
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_parts") {
+  throw new Error("Dedicated disposable loopback test_business_parts required");
+}
 
 let ok = 0;
 let total = 0;
@@ -81,6 +90,7 @@ async function nettoyer() {
         await db.delete(supplierOnboardingSteps).where(eq(supplierOnboardingSteps.supplierProfileId, profil.id));
         await db.delete(supplierConnections).where(eq(supplierConnections.supplierProfileId, profil.id));
         await db.delete(supplierMappings).where(eq(supplierMappings.supplierProfileId, profil.id));
+        await cleanupSignedContractFixture(profil.id);
         await db.delete(supplierProfiles).where(eq(supplierProfiles.id, profil.id));
       }
       await db.delete(partners).where(eq(partners.id, p.id));
@@ -95,8 +105,9 @@ async function activerFournisseurDeTest(nom: string, supplierType: "pieces" | "v
   const profil = await supplier.creerFournisseur({ partnerId: partenaire.id, supplierType, companyLegalName: nom, countryCode: "FR", createdBy: ACTOR_ID });
   await supplier.verifierEntreprise({ supplierProfileId: profil.id, decision: "verifie", actorId: ACTOR_ID });
   await supplier.validerParDirection({ supplierProfileId: profil.id, actorId: ACTOR_ID });
-  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID });
-  await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", actorId: ACTOR_ID });
+  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: await signedContractFixture(profil, ACTOR_ID), actorId: ACTOR_ID });
+  const connexion = await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", environment: "production", actorId: ACTOR_ID });
+  await supplier.testerConnexion(connexion.id, ACTOR_ID);
   await supplier.activerFournisseur({ supplierProfileId: profil.id, actorId: ACTOR_ID });
   return profil;
 }

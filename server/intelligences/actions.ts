@@ -23,6 +23,7 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "../db.js";
 import { listCommands, listDevRequests } from "../command-center/service.js";
 import { getEngine, listEngines, setState } from "../engine-registry/service.js";
+import { checkBusinessActivation } from "../engine-registry/business-activation-proof.js";
 import {
   classifyRisk,
   confirmCritical,
@@ -536,6 +537,8 @@ async function reactiverMoteur(nom: string, motif: string, actorId: number): Pro
   if (!moteur) {
     return { code: "reactiver_moteur", resultat: "refuse", detail: `Moteur « ${nom} » absent du registre central.` };
   }
+  const blocker = await checkBusinessActivation(nom, moteur.state, "active", db);
+  if (blocker) return { code: "reactiver_moteur", resultat: "refuse", detail: blocker };
   await setState(nom, "active", actorId);
   const etats = await providerStates();
   if (etats.some((e) => e.code === nom)) {

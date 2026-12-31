@@ -8,6 +8,7 @@
  * Le registre ne modifie aucune table existante : il coordonne uniquement.
  */
 import { z } from "zod";
+import { db } from "../db.js";
 import { TRPCError } from "@trpc/server";
 import { MANUAL_DIAGNOSTIC_EVENT } from "../event-bus/manual-diagnostic.js";
 import { router, adminProcedure, directionProcedure, pdgProcedure } from "../trpc.js";
@@ -72,8 +73,11 @@ export const engineRegistryRouter = router({
   // Fiches de préparation internes : lecture seule strictement PDG.
   businessCapabilities: pdgProcedure.query(async () => {
     const { collectRouterSurface } = await import("../activation-audit/inventory.js");
-    const { capabilityProjection } = await import("./business-capabilities.js");
-    return capabilityProjection(await collectRouterSurface());
+    const { BUSINESS_CAPABILITIES, capabilityProjection } = await import("./business-capabilities.js");
+    const { readBusinessActivationProof } = await import("./business-activation-proof.js");
+    const evidence = new Map(await Promise.all(BUSINESS_CAPABILITIES.map(async card =>
+      [card.engine, await readBusinessActivationProof(card.engine, db)] as const)));
+    return capabilityProjection(await collectRouterSurface(), evidence);
   }),
 
   stats: directionProcedure.query(async () => {

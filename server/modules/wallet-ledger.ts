@@ -7,9 +7,11 @@
  * les futurs écrans Direction/Comptabilité (LOT 7) les consomment sans
  * dupliquer la logique de recherche/création de wallet.
  */
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { wallets } from "./wallet.js";
+
+export type LedgerTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type LedgerOwnerType = "supplier" | "carrier";
 
@@ -20,14 +22,22 @@ export interface LedgerOwnerRef {
 }
 
 /** Trouve ou crée le wallet d'un fournisseur/transporteur. Jamais deux wallets pour le même porteur. */
-export async function findOrCreateWallet(owner: LedgerOwnerRef, currency = "EUR") {
+export async function findOrCreateWallet(owner: LedgerOwnerRef, currency = "EUR", tx?: LedgerTx): Promise<typeof wallets.$inferSelect> {
+  if (!tx) return db.transaction((transaction) => findOrCreateWallet(owner, currency, transaction));
+  if (owner.ownerType === "supplier" ? !Number.isSafeInteger(owner.supplierProfileId) || owner.supplierProfileId! <= 0 : !owner.carrierCode?.trim()) throw new Error("Porteur du wallet invalide");
+  const key = owner.ownerType === "supplier" ? owner.supplierProfileId : owner.carrierCode;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"wallet:" + owner.ownerType + ":" + key}))`);
   const conditions =
     owner.ownerType === "supplier"
       ? and(eq(wallets.ownerType, "supplier"), eq(wallets.supplierProfileId, owner.supplierProfileId!))
       : and(eq(wallets.ownerType, "carrier"), eq(wallets.carrierCode, owner.carrierCode!));
-  const [existing] = await db.select().from(wallets).where(conditions).limit(1);
-  if (existing) return existing;
-  const [created] = await db
+  const rows = await tx.select().from(wallets).where(conditions).limit(2).for("update");
+  if (rows.length > 1) throw new Error("Wallets partenaires dupliqués : rapprochement nécessaire");
+  if (rows[0]) {
+    if (rows[0].currency !== currency) throw new Error("Devise du wallet incompatible : aucun mouvement");
+    return rows[0];
+  }
+  const [created] = await tx
     .insert(wallets)
     .values({
       ownerType: owner.ownerType,
@@ -40,10 +50,16 @@ export async function findOrCreateWallet(owner: LedgerOwnerRef, currency = "EUR"
 }
 
 /** Wallet plateforme unique (solde MKA.P-MS, §29) — créé au premier besoin. */
-export async function findOrCreatePlatformWallet(currency = "EUR") {
-  const [existing] = await db.select().from(wallets).where(eq(wallets.ownerType, "platform")).limit(1);
-  if (existing) return existing;
-  const [created] = await db.insert(wallets).values({ ownerType: "platform", currency }).returning();
+export async function findOrCreatePlatformWallet(currency = "EUR", tx?: LedgerTx): Promise<typeof wallets.$inferSelect> {
+  if (!tx) return db.transaction((transaction) => findOrCreatePlatformWallet(currency, transaction));
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('wallet:platform'))`);
+  const rows = await tx.select().from(wallets).where(eq(wallets.ownerType, "platform")).limit(2).for("update");
+  if (rows.length > 1) throw new Error("Wallets plateforme dupliqués : rapprochement nécessaire");
+  if (rows[0]) {
+    if (rows[0].currency !== currency) throw new Error("Devise du wallet plateforme incompatible : aucun mouvement");
+    return rows[0];
+  }
+  const [created] = await tx.insert(wallets).values({ ownerType: "platform", currency }).returning();
   return created;
 }
 

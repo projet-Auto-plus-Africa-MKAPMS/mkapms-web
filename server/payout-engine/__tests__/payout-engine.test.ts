@@ -13,11 +13,19 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "../../db.js";
 import { wallets, walletTransactions } from "../../modules/wallet.js";
 import { vehicleItems, vehiclePricing } from "../../vehicle-engine/schema.js";
-import { logisticsShipments, logisticsLegs } from "../../logistics-engine/schema.js";
+import { logisticsShipments, logisticsLegs, logisticsTrackingEvents } from "../../logistics-engine/schema.js";
 import { payoutPolicies, payoutSchedules, payoutAuditLog } from "../schema.js";
 import * as payout from "../service.js";
 import { getHandler } from "../../event-bus/handlers.js";
 import { appRouter } from "../../router.js";
+
+const fixtureDatabase = new URL(process.env.DATABASE_URL || "postgresql://invalid/invalid");
+if (process.env.BUSINESS_ENGINE_TEST_DB !== "disposable" ||
+    !["localhost", "127.0.0.1", "[::1]"].includes(fixtureDatabase.hostname) ||
+    !["postgresql:", "postgres:"].includes(fixtureDatabase.protocol) ||
+    fixtureDatabase.pathname !== "/test_business_payout") {
+  throw new Error("Dedicated disposable loopback test_business_payout required");
+}
 
 let ok = 0;
 let total = 0;
@@ -59,6 +67,7 @@ async function nettoyer() {
   }
   idsPolicies = [];
   for (const id of idsLegs) {
+    await db.delete(logisticsTrackingEvents).where(eq(logisticsTrackingEvents.legId,id));
     await db.delete(logisticsLegs).where(eq(logisticsLegs.id, id));
   }
   idsLegs = [];
@@ -186,16 +195,16 @@ async function main() {
   });
   const handlerVendu = getHandler("payout_vehicule_vendu")!;
   verif("7. le traitement 'payout_vehicule_vendu' est branché", handlerVendu !== null);
-  await handlerVendu({ vehicleItemId: item.id }, { type: "vehicule.vendu", source: "vehicle_engine" });
-  const scheduleVehicule = await payout.findScheduleBySource("vehicle_sale", item.id);
-  idsSchedules.push(scheduleVehicule!.id);
-  verif("7b. un versement fournisseur a bien été planifié à la vente", scheduleVehicule !== null && scheduleVehicule!.targetType === "supplier" && scheduleVehicule!.supplierProfileId === SUPPLIER_B);
-  verif("7c. montant net dérivé du prix public et de la commission (9450/1.05 = 9000)", Math.abs(Number(scheduleVehicule!.netAmount) - 9000) < 0.01);
-
-  // Idempotence de la remise (rejouer l'événement ne double pas le versement).
-  await handlerVendu({ vehicleItemId: item.id }, { type: "vehicule.vendu", source: "vehicle_engine" });
-  const doublons = await db.select().from(payoutSchedules).where(eq(payoutSchedules.sourceId, item.id));
-  verif("7d. rejouer l'événement de vente ne crée pas un second versement", doublons.filter((s) => s.sourceType === "vehicle_sale").length === 1);
+  await db.update(vehicleItems).set({status:"PUBLISHED"}).where(eq(vehicleItems.id,item.id));
+  await assert.rejects(()=>handlerVendu({vehicleItemId:item.id},{type:"vehicule.vendu",source:"vehicle_engine"}),/sans état SOLD/);
+  assert.equal(await payout.findScheduleBySource("vehicle_sale",item.id),null);
+  await db.update(vehicleItems).set({status:"SOLD"}).where(eq(vehicleItems.id,item.id));
+  await assert.rejects(()=>handlerVendu({vehicleItemId:item.id},{type:"vehicule.vendu",source:"fixture_non_autorisee"}),/non autorisé/);
+  const walletBeforeSale = await db.select().from(walletTransactions);
+  await assert.rejects(() => handlerVendu({ vehicleItemId: item.id }, { type: "vehicule.vendu", source: "vehicle_engine" }), /Financement non rapproché/);
+  await assert.rejects(() => handlerVendu({ vehicleItemId: item.id }, { type: "vehicule.vendu", source: "vehicle_engine" }), /Financement non rapproché/);
+  verif("7b. vente SOLD seule : aucun versement fournisseur sans financement vérifié", await payout.findScheduleBySource("vehicle_sale", item.id) === null);
+  verif("7c. aucun mouvement Ledger non financé, même après redélivrance", (await db.select().from(walletTransactions)).length === walletBeforeSale.length);
 
   // ── 8. Branchement Event Bus — leg logistique livré ────────────────────
   const [shipment] = await db
@@ -210,10 +219,16 @@ async function main() {
   idsLegs.push(leg.id);
   const handlerLeg = getHandler("payout_logistics_leg_stage")!;
   verif("8. le traitement 'payout_logistics_leg_stage' est branché", handlerLeg !== null);
-  await handlerLeg({ shipmentId: shipment.id, legId: leg.id }, { type: "delivery.completed", source: "logistics_engine" });
-  const scheduleLeg = await payout.findScheduleBySource("logistics_leg", leg.id);
-  idsSchedules.push(scheduleLeg!.id);
-  verif("8b. un versement transporteur a bien été planifié à la livraison du leg", scheduleLeg !== null && scheduleLeg!.targetType === "carrier" && scheduleLeg!.carrierCode === CARRIER_CODE);
+  await assert.rejects(()=>handlerLeg({ shipmentId: shipment.id, legId: leg.id }, { type: "delivery.completed", source: "logistics_engine" }),/État réel/);
+  assert.equal(await payout.findScheduleBySource("logistics_leg",leg.id),null);
+  await db.update(logisticsLegs).set({status:"DELIVERED"}).where(eq(logisticsLegs.id,leg.id));
+  await assert.rejects(()=>handlerLeg({ shipmentId: shipment.id, legId: leg.id }, { type: "delivery.completed", source: "logistics_engine" }),/Trace de suivi/);
+  await db.insert(logisticsTrackingEvents).values({shipmentId:shipment.id,legId:leg.id,status:"DELIVERED",source:"manuel"});
+  await assert.rejects(()=>handlerLeg({ shipmentId: shipment.id+1, legId: leg.id }, { type: "delivery.completed", source: "logistics_engine" }),/incompatibles/);
+  const walletBeforeLeg = await db.select().from(walletTransactions);
+  await assert.rejects(() => handlerLeg({ shipmentId: shipment.id, legId: leg.id }, { type: "delivery.completed", source: "logistics_engine" }), /Financement non rapproché/);
+  verif("8b. livraison tracée seule : aucun versement transporteur sans financement vérifié", await payout.findScheduleBySource("logistics_leg", leg.id) === null);
+  verif("8b bis. livraison non financée : aucun mouvement Ledger", (await db.select().from(walletTransactions)).length === walletBeforeLeg.length);
 
   // Leg interne (convoyage MKA.P-MS) : jamais de versement transporteur.
   const [legInterne] = await db
@@ -230,8 +245,8 @@ async function main() {
   verif("dashboard() rapporte le health/statut MOS standard", board.engine === "payout_engine" && ["ok", "degraded", "down"].includes(board.health));
   verif("dashboard() rapporte des métriques métier réelles (jamais vides)", Object.keys(board.businessMetrics).length > 0);
   verif(
-    "dashboard() compte au moins le versement transporteur créé au test 8b",
-    Number(board.businessMetrics[`versements_${scheduleLeg!.status}`] ?? 0) >= 1,
+    "dashboard() compte au moins le versement transporteur de la fixture contrôlée du test 5",
+    Number(board.businessMetrics[`versements_${valide!.status}`] ?? 0) >= 1,
   );
 
   // ── 9. Exposition du router ──────────────────────────────────────────

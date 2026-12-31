@@ -10,6 +10,7 @@ import {
   dispatchPending,
   emit,
   observability,
+  queueDiagnostics,
   recentDeliveries,
   setSubscriptionActive,
 } from "./service.js";
@@ -24,6 +25,9 @@ export const eventBusRouter = router({
     if (ctx.user.role === "super_admin") return data;
     return { ...data, enSouffrance: data.enSouffrance.map(event => ({ ...event, erreur: event.erreur ? "Détail technique réservé au PDG." : "" })) };
   }),
+
+  /** File agrégée, lecture indépendante même si la projection des abonnements échoue. */
+  diagnosticFile: pdgProcedure.query(() => queueDiagnostics()),
 
   remises: pdgProcedure
     .input(z.object({ limit: z.number().int().min(1).max(200).default(50) }).optional())

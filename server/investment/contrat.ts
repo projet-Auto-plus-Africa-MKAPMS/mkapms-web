@@ -10,10 +10,8 @@
  * d'un écran — ce module vérifie lui-même, côté serveur, la signature et le
  * paiement confirmé avant d'activer quoi que ce soit.
  */
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "../db.js";
-import { documentSignatures } from "../modules/contracts.js";
-import { payments } from "../schema.js";
 import {
   investments,
   investmentStatusHistory,
@@ -60,6 +58,9 @@ export async function transitionner(
   const [investissement] = await db.select().from(investments).where(eq(investments.id, investmentId)).limit(1);
   if (!investissement) return { ok: false, motif: `Investissement #${investmentId} introuvable.` };
 
+  if (vers === "ACTIVATING" || vers === "ACTIVE") {
+    return { ok: false, motif: activationProofUnavailable };
+  }
   const autorisees = TRANSITIONS_AUTORISEES[investissement.status as StatutInvestissement];
   if (!autorisees?.includes(vers)) {
     return {
@@ -94,59 +95,22 @@ export async function transitionner(
 }
 
 /**
- * Injectables uniquement pour les tests (aucun accès base de données dans cet
- * environnement de travail) : la production utilise toujours les vraies
- * requêtes ci-dessus.
+ * Activation bloquée jusqu'à une vraie preuve de paiement d'investissement,
+ * liée au contrat, à l'investisseur et au montant/devise. Le schéma payments
+ * actuel ne porte ni type investissement ni investmentId : un paiement de
+ * véhicule ou d'abonnement ne peut conférer des droits économiques.
+ * Aucune donnée ni aucun contrat existant n'est modifié par ce refus.
  */
-export type VerifierSignature = (documentId: number) => Promise<boolean>;
-export type VerifierPaiement = (paymentId: number) => Promise<boolean>;
+export const activationProofUnavailable = "Activation refusée : aucun paiement d'investissement rattaché au contrat, au titulaire et au montant/devise ne peut être vérifié dans le moteur de paiement actuel. Validation juridique et comptable puis intégration dédiée requises.";
 
-async function signatureReelleConfirmee(documentId: number): Promise<boolean> {
-  const [sig] = await db
-    .select()
-    .from(documentSignatures)
-    .where(and(eq(documentSignatures.documentId, documentId), eq(documentSignatures.signed, true)))
-    .limit(1);
-  return !!sig;
-}
-
-async function paiementReelConfirme(paymentId: number): Promise<boolean> {
-  const [p] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
-  return !!p && p.status === "paid";
-}
-
-/**
- * Seule voie vers ACTIVE. Exige, vérifiés côté serveur — jamais sur la
- * confiance d'un écran :
- *  1) un document contractuel réellement signé (document_signatures.signed) ;
- *  2) un paiement réellement confirmé (payments.status = "paid").
- * Aucune des deux preuves n'est facultative, quel que soit le rôle appelant.
- */
 export async function activer(
   investmentId: number,
-  paymentId: number,
-  changedBy: number | null = null,
-  verifierSignature: VerifierSignature = signatureReelleConfirmee,
-  verifierPaiement: VerifierPaiement = paiementReelConfirme,
+  _paymentId: number,
+  _changedBy: number | null = null,
 ): Promise<ResultatTransition> {
   const [investissement] = await db.select().from(investments).where(eq(investments.id, investmentId)).limit(1);
   if (!investissement) return { ok: false, motif: `Investissement #${investmentId} introuvable.` };
-
-  if (!investissement.contractDocumentId) {
-    return { ok: false, motif: "Aucun document contractuel rattaché : activation refusée." };
-  }
-  const signe = await verifierSignature(investissement.contractDocumentId);
-  if (!signe) {
-    return { ok: false, motif: "Document contractuel non signé (document_signatures) : activation refusée." };
-  }
-  const paye = await verifierPaiement(paymentId);
-  if (!paye) {
-    return { ok: false, motif: `Paiement #${paymentId} non confirmé côté serveur (payments.status ≠ "paid") : activation refusée.` };
-  }
-
-  const versActivating = await transitionner(investmentId, "ACTIVATING", "Signature et paiement vérifiés côté serveur.", changedBy);
-  if (!versActivating.ok) return versActivating;
-  return transitionner(investmentId, "ACTIVE", `Activation confirmée (document signé, paiement #${paymentId} confirmé).`, changedBy);
+  return { ok: false, motif: activationProofUnavailable };
 }
 
 /**

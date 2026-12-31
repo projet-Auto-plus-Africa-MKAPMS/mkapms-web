@@ -217,7 +217,8 @@ export default function Confidentialite() {
               Dans l’application IA Android, la dictée utilise le service de reconnaissance local de l’appareil
               lorsqu’il est disponible, ou, après votre autorisation explicite, le fournisseur de dictée du système
               qui peut traiter votre voix à distance. Le pont de dictée Android de MKA.P-MS n’enregistre pas le son :
-              il remet uniquement le texte à relire, qui n’est transmis à l’assistant que si vous choisissez de l’envoyer.
+              il remet uniquement le texte reconnu. En dictée dans la zone de saisie, ce texte n’est transmis à l’assistant que si vous choisissez de l’envoyer.
+              En conversation vocale mains libres par tours, après activation de ce mode, le texte final reconnu est envoyé automatiquement à l’assistant et la réponse est lue à voix haute par une voix compatible. Vous pouvez couper le microphone ou raccrocher ; l’écoute et la lecture s’arrêtent lorsque cet écran quitte le premier plan.
               Les règles de traitement du fournisseur système s’appliquent à sa propre reconnaissance.
               La dictée du navigateur peut également convertir la voix en texte. Les autres parcours de transcription
               de fichiers ou du microphone et la conversation vocale en temps réel, lorsqu’ils sont disponibles et

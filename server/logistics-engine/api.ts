@@ -11,7 +11,6 @@
 import { Router, type Request, type Response } from "express";
 import {
   ajouterPreuveLeg,
-  choisirOptionDevis,
   creerExpedition,
   genererDevis,
   mettreAJourStatutLeg,
@@ -21,7 +20,7 @@ import {
   traiterWebhookTransporteur,
   verifierCleApiTransporteur,
 } from "./service.js";
-import { CARRIER_CATEGORIES, TRACKING_STATUSES } from "./contract.js";
+import { CARRIER_CATEGORIES, TRACKING_STATUSES, carrierOwnsAllLegs } from "./contract.js";
 
 export const logisticsApi = Router();
 
@@ -78,7 +77,7 @@ logisticsApi.post("/shipments", async (req, res) => {
       poidsKg: body.poidsKg,
       valeurDeclaree: body.valeurDeclaree,
       devise: body.devise,
-      legs: [{ carrierCode: auth.carrierCode, mode: body.mode ?? "route", ...body.leg }],
+      legs: [{ ...body.leg, carrierCode: auth.carrierCode, mode: body.leg?.mode ?? body.mode ?? "route" }],
       actorId: null,
     });
     res.status(201).json({ shipment, legs });
@@ -92,7 +91,14 @@ logisticsApi.get("/shipments/:id", async (req, res) => {
   const auth = await authentifierTransporteur(req, res);
   if (!auth) return;
   try {
-    const suivi = await obtenirSuiviExpedition(Number(req.params.id));
+    const shipmentId = Number(req.params.id);
+    await obtenirLegDuTransporteur(shipmentId, auth.carrierCode);
+    const suivi = await obtenirSuiviExpedition(shipmentId);
+    // Le contrat REST historique expose toutes les données d'expédition.
+    // Ne jamais divulguer les prix, preuves ou événements d'un autre transporteur.
+    if (!carrierOwnsAllLegs(suivi.legs, auth.carrierCode)) {
+      return void res.status(403).json({ error: "Suivi multi-transporteurs réservé à la Direction." });
+    }
     res.json(suivi);
   } catch (e) {
     erreur(res, e);
@@ -183,7 +189,13 @@ logisticsApi.post("/shipments/:id/reserve", async (req, res) => {
   const auth = await authentifierTransporteur(req, res);
   if (!auth) return;
   try {
-    const result = await reserverExpedition({ shipmentId: Number(req.params.id), actorId: null });
+    const shipmentId = Number(req.params.id);
+    await obtenirLegDuTransporteur(shipmentId, auth.carrierCode);
+    const suivi = await obtenirSuiviExpedition(shipmentId);
+    if (!carrierOwnsAllLegs(suivi.legs, auth.carrierCode)) {
+      return void res.status(403).json({ error: "Réservation multi-transporteurs réservée à la Direction." });
+    }
+    const result = await reserverExpedition({ shipmentId, actorId: null, carrierCode: auth.carrierCode });
     res.json(result);
   } catch (e) {
     erreur(res, e);
@@ -193,10 +205,7 @@ logisticsApi.post("/shipments/:id/reserve", async (req, res) => {
 logisticsApi.post("/quotes/:id/choose", async (req, res) => {
   const auth = await authentifierTransporteur(req, res);
   if (!auth) return;
-  try {
-    const result = await choisirOptionDevis({ quoteId: Number(req.params.id), tier: req.body?.tier, actorId: null });
-    res.json(result);
-  } catch (e) {
-    erreur(res, e);
-  }
+  // Aucun propriétaire transporteur n'est stocké sur le devis. La sélection
+  // reste disponible dans le processus Direction autorisé (tRPC).
+  res.status(403).json({ error: "Sélection de devis réservée à la Direction : rattachement transporteur non vérifiable." });
 });

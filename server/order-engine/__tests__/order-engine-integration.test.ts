@@ -16,8 +16,8 @@
  *    et remis en stock ;
  *  - génération et visibilité correcte des documents ;
  *  - séparation stricte client / employé / fournisseur / comptabilité ;
- *  - branchement réel sur le ledger existant (Payout Engine, via
- *    `vehicule.vendu` pour le chemin IA, jamais un second versement) ;
+ *  - branchement vers le Payout Engine via `vehicule.vendu`, refus explicite
+ *    de créditer le ledger à partir de paiements de recette non rapprochés ;
  *  - fonctionnement complet même lorsque l'IA est indisponible (c'est le cas
  *    réel aujourd'hui : aucune brique MKA.P-MS AI dédiée au véhicule n'est
  *    branchée — jamais simulée).
@@ -25,6 +25,7 @@
  * Lancement : `npx tsx server/order-engine/__tests__/order-engine-integration.test.ts`
  */
 import assert from "node:assert/strict";
+import { signedContractFixture, cleanupSignedContractFixture } from "../../supplier-engine/__tests__/signed-contract-fixture.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { db } from "../../db.js";
@@ -32,6 +33,8 @@ import { annonces, users } from "../../schema.js";
 import { partners } from "../../modules/operations.js";
 import { wallets, walletTransactions } from "../../modules/wallet.js";
 import { payoutAuditLog, payoutSchedules } from "../../payout-engine/schema.js";
+import { engineEvents } from "../../engine-registry/schema.js";
+import { ebDeliveries } from "../../event-bus/schema.js";
 import {
   supplierAuditLog,
   supplierConnections,
@@ -138,6 +141,7 @@ async function nettoyer() {
       await db.delete(supplierOnboardingSteps).where(eq(supplierOnboardingSteps.supplierProfileId, p.id));
       await db.delete(supplierConnections).where(eq(supplierConnections.supplierProfileId, p.id));
       await db.delete(supplierMappings).where(eq(supplierMappings.supplierProfileId, p.id));
+      await cleanupSignedContractFixture(p.id);
       await db.delete(supplierProfiles).where(eq(supplierProfiles.id, p.id));
     }
     await db.delete(partners).where(eq(partners.id, partenaire.id));
@@ -159,8 +163,9 @@ async function onboarderFournisseur(): Promise<number> {
   const profil = await supplier.creerFournisseur({ partnerId: partenaire.id, supplierType: "vehicules", companyLegalName: NOM_PARTENAIRE, countryCode: "FR", createdBy: ACTOR_ID });
   await supplier.verifierEntreprise({ supplierProfileId: profil.id, decision: "verifie", actorId: ACTOR_ID });
   await supplier.validerParDirection({ supplierProfileId: profil.id, actorId: ACTOR_ID });
-  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: 999999, actorId: ACTOR_ID });
-  await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", actorId: ACTOR_ID });
+  await supplier.enregistrerContratSigne({ supplierProfileId: profil.id, contractTermsId: await signedContractFixture(profil, ACTOR_ID), actorId: ACTOR_ID });
+  const connexion = await supplier.enregistrerConnexion({ supplierProfileId: profil.id, method: "manuel", environment: "production", actorId: ACTOR_ID });
+  await supplier.testerConnexion(connexion.id, ACTOR_ID);
   await supplier.activerFournisseur({ supplierProfileId: profil.id, actorId: ACTOR_ID });
   await supplier.definirMapping({
     supplierProfileId: profil.id,
@@ -204,7 +209,7 @@ async function main() {
   verif("A1. véhicule réellement ingéré via le Vehicle Engine existant", depot.vehicleItemId > 0);
   verif("A2. l'IA est honnêtement NOT_CONNECTED aujourd'hui — jamais simulée", depot.ia.status === "NOT_CONNECTED");
 
-  const prep = await ia.preparerPublicationAssistee({ vehicleItemId: depot.vehicleItemId, supplierPrice: 15000, supplierCurrency: "EUR", commissionRatePct: 10, pickupCity: "Lyon", pickupCountryCode: "FR", actorId: EMPLOYEE_ID });
+  const prep = await ia.preparerPublicationAssistee({ vehicleItemId: depot.vehicleItemId, supplierPrice: 15000, supplierCurrency: "EUR", commissionRatePct: 10, pickupCity: "Lyon", pickupCountryCode: "FR", availabilitySourceReference:"TEST SUPPLIER FIXTURE CONFIRMATION", actorId: EMPLOYEE_ID });
   verif("A3. préparation réussie MALGRÉ l'absence d'IA — l'IA ne bloque jamais la suite (règle PDG absolue)", prep.pret === true);
 
   const publication = await ia.publierEtLierVehiculeSurCommande({ vehicleItemId: depot.vehicleItemId, actorId: ACTOR_ID });
@@ -270,10 +275,17 @@ async function main() {
   const [annonceVendue] = await db.select({ status: annonces.status }).from(annonces).where(eq(annonces.id, publication.annonceId)).limit(1);
   verif("A17. annonce réellement passée 'vendue'", annonceVendue?.status === "vendue");
 
-  // ── Ledger : UN SEUL versement réel, déclenché par le Vehicle Engine ──
+  // The above payment IDs are deliberate webhook simulation, not captured
+  // funds on a reconciled Stripe transaction. The sale and document workflow
+  // must still succeed, but it must not mint a payout ledger balance.
   const versementsVentes = await db.select().from(payoutSchedules).where(and(eq(payoutSchedules.sourceType, "vehicle_sale"), eq(payoutSchedules.sourceId, depot.vehicleItemId)));
-  verif("A18. un seul versement fournisseur ouvert dans le ledger existant (jamais un double versement Order Engine + Vehicle Engine)", versementsVentes.length === 1);
-  verif("A19. le versement utilise le prix réellement calculé par le Vehicle Pricing Engine (net = prix fournisseur exact, 15000 — la commission 10% reste la marge MKA.P-MS)", Number(versementsVentes[0]?.netAmount) === 15000);
+  verif("A18. vente de recette : aucun échéancier ni fonds fournisseur sans rapprochement des encaissements", versementsVentes.length === 0);
+  const [prixVente] = await db.select().from(vehiclePricing).where(eq(vehiclePricing.vehicleItemId,depot.vehicleItemId)).limit(1);
+  verif("A19. le prix calculé du fournisseur est conservé (15000 EUR) sans en déduire un encaissement", Number(prixVente?.supplierPrice) === 15000);
+  const traces = await db.select({statut:ebDeliveries.statut,erreur:ebDeliveries.erreur}).from(ebDeliveries)
+    .innerJoin(engineEvents,eq(ebDeliveries.eventId,engineEvents.id))
+    .where(and(eq(engineEvents.type,"vehicule.vendu"),sql`${engineEvents.payload}->>'vehicleItemId' = ${String(depot.vehicleItemId)}`,eq(ebDeliveries.handler,"payout_vehicule_vendu")));
+  verif("A19b. la remise Payout existe et signale le financement non rapproché sans masquer le refus",traces.some(t=>t.statut==="echec"&&t.erreur.includes("Financement non rapproché")));
   const versementsOrderEngine = await db.select().from(payoutSchedules).where(and(eq(payoutSchedules.sourceType, "vehicle_sale"), eq(payoutSchedules.sourceId, commandeA.id)));
   verif("A20. l'Order Engine n'a lui-même ouvert aucun versement pour ce chemin (délégué entièrement au Vehicle Engine)", versementsOrderEngine.length === 0);
 
@@ -331,7 +343,7 @@ async function main() {
   const rawDataC = { marque_src: "Citroën", modele_src: "C3", carburant_src: "essence", etat_src: "occasion", annee_src: "2023", prix_src: "11000" };
   const depotC = await ia.lancerAssistantDepot({ supplierProfileId, supplierVehicleId: "SUP-OE-002", ingestMethod: "manuel", rawData: rawDataC, actorId: EMPLOYEE_ID });
   idsVehicleItems.push(depotC.vehicleItemId);
-  await ia.preparerPublicationAssistee({ vehicleItemId: depotC.vehicleItemId, supplierPrice: 9500, supplierCurrency: "EUR", commissionRatePct: 8, pickupCity: "Lyon", pickupCountryCode: "FR", actorId: EMPLOYEE_ID });
+  await ia.preparerPublicationAssistee({ vehicleItemId: depotC.vehicleItemId, supplierPrice: 9500, supplierCurrency: "EUR", commissionRatePct: 8, pickupCity: "Lyon", pickupCountryCode: "FR", availabilitySourceReference:"TEST SUPPLIER FIXTURE CONFIRMATION", actorId: EMPLOYEE_ID });
   const publicationC = await ia.publierEtLierVehiculeSurCommande({ vehicleItemId: depotC.vehicleItemId, actorId: ACTOR_ID });
   idsAnnonces.push(publicationC.annonceId);
 

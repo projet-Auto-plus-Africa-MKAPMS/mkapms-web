@@ -34,6 +34,7 @@ import {
   TRACKING_PROGRESSION,
   TRACKING_STATUSES,
   carriersForCategory,
+  webhookLegBelongsToCarrier,
   findCarrier,
   type CarrierCategory,
   type TrackingStatus,
@@ -396,11 +397,12 @@ export async function creerExpedition(input: CreerExpeditionInput) {
 }
 
 /** Réserve le premier leg (booking progressif) — jamais tous les legs d'un coup sans confirmation transporteur réelle. */
-export async function reserverExpedition(input: { shipmentId: number; actorId: number | null }) {
+export async function reserverExpedition(input: { shipmentId: number; actorId: number | null; carrierCode?: string }) {
   const expedition = await obtenirExpedition(input.shipmentId);
   if (expedition.status !== "CREATED") throw new Error(`Statut actuel "${expedition.status}" : réservation impossible.`);
   const [premierLeg] = await db.select().from(logisticsLegs).where(and(eq(logisticsLegs.shipmentId, input.shipmentId), eq(logisticsLegs.legIndex, 1))).limit(1);
   if (!premierLeg) throw new Error("Aucun leg trouvé pour cette expédition.");
+  if (input.carrierCode && premierLeg.carrierCode !== input.carrierCode) throw new Error("Réservation hors périmètre transporteur.");
 
   await db.update(logisticsLegs).set({ status: "BOOKED", updatedAt: new Date() }).where(eq(logisticsLegs.id, premierLeg.id));
   await db.update(logisticsShipments).set({ status: "BOOKED", updatedAt: new Date() }).where(eq(logisticsShipments.id, input.shipmentId));
@@ -526,7 +528,7 @@ export async function traiterWebhookTransporteur(input: { carrierCode: string; p
     if (!signatureValid) error = "Signature invalide.";
   }
 
-  const statut = !secretEnv || !input.signatureHeader ? "signature_invalide" : signatureValid ? "traite" : "signature_invalide";
+  const statut = signatureValid ? "recu" : "signature_invalide";
   const [log] = await db
     .insert(logisticsWebhookLog)
     .values({ carrierCode: input.carrierCode, payload: input.payload, signatureValid, status: statut, error })
@@ -541,8 +543,19 @@ export async function traiterWebhookTransporteur(input: { carrierCode: string; p
     return { ok: false, motif: "legId/status absent ou statut non reconnu — rien appliqué sans donnée fiable.", logId: log.id };
   }
 
-  await mettreAJourStatutLeg({ legId, status: statutBrut as TrackingStatus, source: "carrier_webhook", rawCarrierStatus: statutBrut });
-  return { ok: true, motif: "Webhook traité et statut appliqué.", logId: log.id };
+  try {
+    const leg = await obtenirLeg(legId);
+    if (!connexion || !webhookLegBelongsToCarrier(leg, connexion)) {
+      throw new Error("Leg non rattaché à cette connexion transporteur.");
+    }
+    await mettreAJourStatutLeg({ legId, status: statutBrut as TrackingStatus, source: "carrier_webhook", rawCarrierStatus: statutBrut });
+    await db.update(logisticsWebhookLog).set({ status: "traite" }).where(eq(logisticsWebhookLog.id, log.id));
+    return { ok: true, motif: "Webhook traité et statut appliqué.", logId: log.id };
+  } catch {
+    const motif = "Webhook non confirmé : leg hors périmètre ou erreur de traitement.";
+    await db.update(logisticsWebhookLog).set({ status: "erreur", error: motif }).where(eq(logisticsWebhookLog.id, log.id));
+    return { ok: false, motif, logId: log.id };
+  }
 }
 
 // ───────────────────── API MKA.P-MS pour transporteurs (§74) ─────────────────────

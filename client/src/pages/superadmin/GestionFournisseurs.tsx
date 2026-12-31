@@ -210,7 +210,9 @@ function FournisseurCard({ fournisseur, direction }: { fournisseur: any; directi
   const verifier = trpc.supplierEngine.verifierEntreprise.useMutation({ onSuccess: invalidate });
   const validerDirection = trpc.supplierEngine.validerParDirection.useMutation({ onSuccess: invalidate });
   const enregistrerContrat = trpc.supplierEngine.enregistrerContratSigne.useMutation({ onSuccess: invalidate });
-  const enregistrerConnexion = trpc.supplierEngine.enregistrerConnexion.useMutation({ onSuccess: invalidate });
+  const testerConnexion = trpc.supplierEngine.testerConnexion.useMutation({ onSuccess: invalidate });
+  const detail = trpc.supplierEngine.detail.useQuery({ supplierProfileId: fournisseur.id }, { enabled: ouvert });
+  const enregistrerConnexion = trpc.supplierEngine.enregistrerConnexion.useMutation({ onSuccess: () => { invalidate(); detail.refetch(); } });
   const activer = trpc.supplierEngine.activer.useMutation({ onSuccess: invalidate });
   const suspendre = trpc.supplierEngine.suspendre.useMutation({ onSuccess: invalidate });
   const reactiver = trpc.supplierEngine.reactiver.useMutation({ onSuccess: invalidate });
@@ -230,7 +232,7 @@ function FournisseurCard({ fournisseur, direction }: { fournisseur: any; directi
   const [returnRefundPolicy, setReturnRefundPolicy] = useState(fournisseur.returnRefundPolicy ?? "");
   const definirPolitiqueRetour = trpc.supplierEngine.definirPolitiqueRetour.useMutation({ onSuccess: invalidate });
 
-  const erreur = verifier.error || validerDirection.error || enregistrerContrat.error || enregistrerConnexion.error || activer.error || suspendre.error || reactiver.error || desactiver.error || ajouterContact.error;
+  const erreur = verifier.error || validerDirection.error || enregistrerContrat.error || enregistrerConnexion.error || testerConnexion.error || activer.error || suspendre.error || reactiver.error || desactiver.error || ajouterContact.error;
 
   return (
     <div className="rounded-2xl bg-white/5 border border-white/10 overflow-hidden">
@@ -261,7 +263,7 @@ function FournisseurCard({ fournisseur, direction }: { fournisseur: any; directi
           {direction && (
             <div className="flex items-center gap-2">
               <input className="flex-1 rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-xs text-white placeholder-white/30" placeholder="N° de contrat" inputMode="numeric" value={contratId} onChange={(e) => setContratId(e.target.value)} />
-              <button onClick={() => contratId && enregistrerContrat.mutate({ supplierProfileId: fournisseur.id, contractTermsId: Number(contratId) })} disabled={enregistrerContrat.isPending || fournisseur.status !== "valide_direction" || !contratId} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 shrink-0">
+              <button onClick={() => contratId && enregistrerContrat.mutate({ supplierProfileId: fournisseur.id, contractTermsId: Number(contratId) })} disabled={enregistrerContrat.isPending || !["valide_direction", "contrat_signe", "test_connexion", "suspendu"].includes(fournisseur.status) || !contratId} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 shrink-0">
                 <FileSignature size={13} /> Contrat signé
               </button>
             </div>
@@ -269,12 +271,17 @@ function FournisseurCard({ fournisseur, direction }: { fournisseur: any; directi
 
           <div className="flex items-center gap-2">
             <input className="flex-1 rounded-lg bg-white/10 border border-white/20 px-3 py-2 text-xs text-white placeholder-white/30" placeholder="Méthode de connexion (ex: manuel)" value={methode} onChange={(e) => setMethode(e.target.value)} />
-            <button onClick={() => methode.trim() && enregistrerConnexion.mutate({ supplierProfileId: fournisseur.id, method: methode.trim(), authType: "none" })} disabled={enregistrerConnexion.isPending || !methode.trim()} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 shrink-0">
+            <button onClick={() => methode.trim() && enregistrerConnexion.mutate({ supplierProfileId: fournisseur.id, method: methode.trim(), authType: "none", environment: ["manuel", "formulaire_pro", "import_manuel_secours"].includes(methode.trim()) ? "production" : "sandbox" })} disabled={enregistrerConnexion.isPending || !methode.trim()} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-2 text-xs font-bold text-white disabled:opacity-40 shrink-0">
               <Plug size={13} /> Enregistrer
             </button>
           </div>
-          <p className="text-[10px] text-white/30">Aucune API n'est requise ici : « manuel » suffit pour autoriser l'activation. Le branchement d'un vrai connecteur se fait plus tard, sans tout recommencer.</p>
+          <p className="text-[10px] text-white/30">Le canal manuel peut être utilisé sans API après vérification KYB, contrat signé rattaché au profil et test local en production. Ce test ne prouve pas une connexion externe.</p>
 
+          {(detail.data?.connexions ?? []).filter((c: any) => ["manuel", "formulaire_pro", "import_manuel_secours"].includes(c.method)).map((c: any) => (
+            <button key={c.id} onClick={() => testerConnexion.mutate({ connectionId: c.id }, { onSuccess: () => detail.refetch() })} disabled={testerConnexion.isPending} className="rounded-lg bg-white/10 px-3 py-2 text-xs text-white">
+              Tester {c.method} · {c.environment} · {c.lastHealthStatus}
+            </button>
+          ))}
           {direction && (
             <div className="flex flex-wrap gap-2 pt-1 border-t border-white/10">
               {fournisseur.status !== "actif" && fournisseur.status !== "suspendu" && fournisseur.status !== "desactive" && (

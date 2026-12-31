@@ -10,7 +10,7 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { wallets, walletTransactions, payouts as ledgerPayouts } from "../modules/wallet.js";
-import { findOrCreateWallet as findOrCreateLedgerWallet, findOrCreatePlatformWallet } from "../modules/wallet-ledger.js";
+import { findOrCreateWallet as findOrCreateLedgerWallet, findOrCreatePlatformWallet, type LedgerTx } from "../modules/wallet-ledger.js";
 import { emitSafe } from "../event-bus/service.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import {
@@ -42,18 +42,19 @@ export interface WalletOwnerRef {
   carrierCode?: string | null;
 }
 
-async function findOrCreateWallet(owner: WalletOwnerRef, currency = "EUR") {
+async function findOrCreateWallet(owner: WalletOwnerRef, currency: string, tx: LedgerTx) {
   return findOrCreateLedgerWallet(
     { ownerType: owner.targetType, supplierProfileId: owner.supplierProfileId, carrierCode: owner.carrierCode },
-    currency,
+    currency, tx,
   );
 }
 
 export { findOrCreatePlatformWallet };
 
-async function blockOnWallet(walletId: number, amount: number, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
-  await db.insert(walletTransactions).values({
+async function blockOnWallet(tx: LedgerTx, walletId: number, amount: number, currency: string, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
+  await tx.insert(walletTransactions).values({
     walletId,
+    currency,
     type: "blocage",
     montant: String(amount),
     reference: opts.reference,
@@ -61,15 +62,16 @@ async function blockOnWallet(walletId: number, amount: number, opts: { reference
     sourceType: opts.sourceType,
     sourceId: opts.sourceId,
   });
-  await db
+  await tx
     .update(wallets)
     .set({ soldeBloque: sql`${wallets.soldeBloque} + ${amount}`, totalEncaisse: sql`${wallets.totalEncaisse} + ${amount}`, updatedAt: new Date() })
     .where(eq(wallets.id, walletId));
 }
 
-async function creditOnWallet(walletId: number, amount: number, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
-  await db.insert(walletTransactions).values({
+async function creditOnWallet(tx: LedgerTx, walletId: number, amount: number, currency: string, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
+  await tx.insert(walletTransactions).values({
     walletId,
+    currency,
     type: "credit",
     montant: String(amount),
     reference: opts.reference,
@@ -77,16 +79,17 @@ async function creditOnWallet(walletId: number, amount: number, opts: { referenc
     sourceType: opts.sourceType,
     sourceId: opts.sourceId,
   });
-  await db
+  await tx
     .update(wallets)
     .set({ soldeDisponible: sql`${wallets.soldeDisponible} + ${amount}`, totalEncaisse: sql`${wallets.totalEncaisse} + ${amount}`, updatedAt: new Date() })
     .where(eq(wallets.id, walletId));
 }
 
 /** Débloque (soldeBloque → soldeDisponible) : c'est ici qu'un versement devient réellement retirable. */
-async function releaseOnWallet(walletId: number, amount: number, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
-  await db.insert(walletTransactions).values({
+async function releaseOnWallet(tx: LedgerTx, walletId: number, amount: number, currency: string, opts: { reference: string; description: string; sourceType: string; sourceId: number }) {
+  await tx.insert(walletTransactions).values({
     walletId,
+    currency,
     type: "deblocage",
     montant: String(amount),
     reference: opts.reference,
@@ -94,14 +97,15 @@ async function releaseOnWallet(walletId: number, amount: number, opts: { referen
     sourceType: opts.sourceType,
     sourceId: opts.sourceId,
   });
-  await db
+  const moved = await tx
     .update(wallets)
     .set({
       soldeBloque: sql`${wallets.soldeBloque} - ${amount}`,
       soldeDisponible: sql`${wallets.soldeDisponible} + ${amount}`,
       updatedAt: new Date(),
     })
-    .where(eq(wallets.id, walletId));
+    .where(and(eq(wallets.id, walletId), eq(wallets.currency, currency), sql`${wallets.soldeBloque} >= ${amount}`)).returning({ id: wallets.id });
+  if (moved.length !== 1) throw new Error("Solde bloqué ou devise invalide : aucune libération");
 }
 
 // ── Politiques ──────────────────────────────────────────────────────────
@@ -137,12 +141,12 @@ export async function createPolicy(input: CreatePolicyInput) {
 }
 
 /** Résout la politique la plus spécifique : contrat > partenaire > défaut honnête. */
-export async function resolvePolicy(owner: WalletOwnerRef): Promise<{ policyId: number | null; splitCode: string; stages: { trigger: string; pct: number }[]; requiresHumanValidation: boolean }> {
+export async function resolvePolicy(owner: WalletOwnerRef, tx?: LedgerTx): Promise<{ policyId: number | null; splitCode: string; stages: { trigger: string; pct: number }[]; requiresHumanValidation: boolean }> {
   const conditions =
     owner.targetType === "supplier"
       ? and(eq(payoutPolicies.targetType, "supplier"), eq(payoutPolicies.supplierProfileId, owner.supplierProfileId!), eq(payoutPolicies.active, true))
       : and(eq(payoutPolicies.targetType, "carrier"), eq(payoutPolicies.carrierCode, owner.carrierCode!), eq(payoutPolicies.active, true));
-  const rows = await db.select().from(payoutPolicies).where(conditions).orderBy(desc(payoutPolicies.createdAt));
+  const rows = await (tx ?? db).select().from(payoutPolicies).where(conditions).orderBy(desc(payoutPolicies.createdAt));
   const specific = rows.find((r) => r.contractRef) ?? rows[0];
   if (specific) {
     return {
@@ -167,11 +171,6 @@ export async function setPolicyActive(id: number, active: boolean) {
 }
 
 // ── Schedules ───────────────────────────────────────────────────────────
-async function nextScheduleReference(): Promise<string> {
-  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(payoutSchedules);
-  return `MKA-PAYOUT-${String((row?.count ?? 0) + 1).padStart(6, "0")}`;
-}
-
 export interface OpenScheduleInput {
   sourceType: PayoutSourceType;
   sourceId: number;
@@ -183,8 +182,8 @@ export interface OpenScheduleInput {
   currency: string;
 }
 
-async function audit(scheduleId: number | null, action: string, actorId: number | null, detail: Record<string, unknown>) {
-  await db.insert(payoutAuditLog).values({ scheduleId, action, actorId, detail });
+async function audit(tx: LedgerTx, scheduleId: number | null, action: string, actorId: number | null, detail: Record<string, unknown>) {
+  await tx.insert(payoutAuditLog).values({ scheduleId, action, actorId, detail });
 }
 
 /**
@@ -194,80 +193,99 @@ async function audit(scheduleId: number | null, action: string, actorId: number 
  * vente, indépendamment du calendrier de versement au partenaire).
  */
 export async function openPayoutSchedule(input: OpenScheduleInput) {
-  // Garde directe, autonome : n'ouvre jamais un second versement pour la
-  // même source (sourceType + sourceId), même si l'appelant ne passe pas
-  // par le chemin déjà protégé indirectement (orderDecisions.orderItemId
-  // unique) — un versement fournisseur ne doit jamais pouvoir être doublé.
-  const existant = await findScheduleBySource(input.sourceType, input.sourceId);
-  if (existant) return existant;
-
-  const owner: WalletOwnerRef = {
-    targetType: input.targetType,
-    supplierProfileId: input.supplierProfileId ?? null,
-    carrierCode: input.carrierCode ?? null,
-  };
-  const wallet = await findOrCreateWallet(owner, input.currency);
-  const policy = await resolvePolicy(owner);
-
+  const currency = input.currency.trim().toUpperCase();
   const commissionRatePct = input.commissionRatePct ?? 0;
-  const netAmount = Math.round((input.grossAmount / (1 + commissionRatePct / 100)) * 100) / 100;
-  const commissionAmount = Math.round((input.grossAmount - netAmount) * 100) / 100;
+  if (!/^[A-Z]{3}$/.test(currency) || !new Set(Intl.supportedValuesOf("currency")).has(currency)) throw new Error("Devise invalide");
+  if (!Number.isSafeInteger(input.sourceId) || input.sourceId <= 0 || !Number.isFinite(input.grossAmount) || input.grossAmount <= 0 || Math.abs(input.grossAmount * 100 - Math.round(input.grossAmount * 100)) > 1e-5 || input.grossAmount >= 1e12 || !Number.isFinite(commissionRatePct) || commissionRatePct < 0 || commissionRatePct >= 1000 || Math.abs(commissionRatePct * 1000 - Math.round(commissionRatePct * 1000)) > 1e-5) throw new Error("Montant, source ou commission invalide");
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"payout:" + input.sourceType + ":" + input.sourceId}))`);
+    // Garde directe, autonome : n'ouvre jamais un second versement pour la
+    // même source (sourceType + sourceId), même si l'appelant ne passe pas
+    // par le chemin déjà protégé indirectement (orderDecisions.orderItemId
+    // unique) — un versement fournisseur ne doit jamais pouvoir être doublé.
+    const existing = await tx.select().from(payoutSchedules)
+      .where(and(eq(payoutSchedules.sourceType, input.sourceType), eq(payoutSchedules.sourceId, input.sourceId))).limit(2);
+    if (existing.length > 1) throw new Error("Versements dupliqués : rapprochement nécessaire");
+    const existant = existing[0];
+    if (existant) {
+      if (existant.targetType !== input.targetType || existant.supplierProfileId !== (input.supplierProfileId ?? null) || existant.carrierCode !== (input.carrierCode ?? null) || existant.currency !== currency || Number(existant.grossAmount) !== input.grossAmount || Number(existant.commissionRatePct) !== commissionRatePct) throw new Error("Source de versement incompatible : aucun mouvement");
+      return existant;
+    }
 
-  const stages: PayoutStageState[] = policy.stages.map((s) => ({
-    trigger: s.trigger as PayoutTrigger,
-    pct: s.pct,
-    amount: Math.round(netAmount * (s.pct / 100) * 100) / 100,
-    status: "pending",
-  }));
-
-  const reference = await nextScheduleReference();
-  const [row] = await db
-    .insert(payoutSchedules)
-    .values({
-      policyId: policy.policyId,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId,
+    const owner: WalletOwnerRef = {
       targetType: input.targetType,
-      supplierProfileId: owner.supplierProfileId,
-      carrierCode: owner.carrierCode,
-      targetWalletId: wallet.id,
-      grossAmount: String(input.grossAmount),
-      commissionRatePct: String(commissionRatePct),
-      commissionAmount: String(commissionAmount),
-      netAmount: String(netAmount),
-      currency: input.currency.toUpperCase(),
-      stages,
-    })
-    .returning();
+      supplierProfileId: input.supplierProfileId ?? null,
+      carrierCode: input.carrierCode ?? null,
+    };
+    const wallet = await findOrCreateWallet(owner, currency, tx);
+    const policy = await resolvePolicy(owner, tx);
+    const invalidPolicy = validateStages(policy.stages as {trigger: PayoutTrigger; pct: number}[]);
+    if (invalidPolicy) throw new Error(invalidPolicy);
 
-  await blockOnWallet(wallet.id, netAmount, {
-    reference,
-    description: `Versement planifié #${row.id} (${input.sourceType} #${input.sourceId})`,
-    sourceType: input.sourceType,
-    sourceId: input.sourceId,
+    const netAmount = Math.round((input.grossAmount / (1 + commissionRatePct / 100)) * 100) / 100;
+    const commissionAmount = Math.round((input.grossAmount - netAmount) * 100) / 100;
+
+    let remaining = Math.round(netAmount * 100);
+    const stages: PayoutStageState[] = policy.stages.map((s, i) => {
+      const cents = i === policy.stages.length - 1 ? remaining : Math.round(netAmount * s.pct);
+      remaining -= cents;
+      return ({
+      trigger: s.trigger as PayoutTrigger,
+      pct: s.pct,
+      amount: cents / 100,
+      status: "pending",
+      });
+    });
+    const [row] = await tx
+      .insert(payoutSchedules)
+      .values({
+        policyId: policy.policyId,
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+        targetType: input.targetType,
+        supplierProfileId: owner.supplierProfileId,
+        carrierCode: owner.carrierCode,
+        targetWalletId: wallet.id,
+        grossAmount: String(input.grossAmount),
+        commissionRatePct: String(commissionRatePct),
+        commissionAmount: String(commissionAmount),
+        netAmount: String(netAmount),
+        currency,
+        stages,
+      })
+      .returning();
+
+    const reference = `MKA-PAYOUT-${row.id}`;
+    await blockOnWallet(tx, wallet.id, netAmount, currency, {
+      reference,
+      description: `Versement planifié #${row.id} (${input.sourceType} #${input.sourceId})`,
+      sourceType: input.sourceType,
+      sourceId: input.sourceId,
+    });
+
+    if (commissionAmount > 0) {
+      const platformWallet = await findOrCreatePlatformWallet(currency, tx);
+      await creditOnWallet(tx, platformWallet.id, commissionAmount, currency, {
+        reference,
+        description: `Commission MKA.P-MS — versement #${row.id}`,
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+      });
+      await tx.insert(walletTransactions).values({
+        walletId: platformWallet.id,
+        type: "commission",
+        currency,
+        montant: "0",
+        reference,
+        description: `Commission enregistrée pour versement #${row.id}`,
+        sourceType: input.sourceType,
+        sourceId: input.sourceId,
+      });
+    }
+
+    await audit(tx, row.id, "schedule_opened", null, { sourceType: input.sourceType, sourceId: input.sourceId, netAmount, commissionAmount });
+    return row;
   });
-
-  if (commissionAmount > 0) {
-    const platformWallet = await findOrCreatePlatformWallet(input.currency);
-    await creditOnWallet(platformWallet.id, commissionAmount, {
-      reference,
-      description: `Commission MKA.P-MS — versement #${row.id}`,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId,
-    });
-    await db.insert(walletTransactions).values({
-      walletId: platformWallet.id,
-      type: "commission",
-      montant: "0",
-      reference,
-      description: `Commission enregistrée pour versement #${row.id}`,
-      sourceType: input.sourceType,
-      sourceId: input.sourceId,
-    });
-  }
-
-  await audit(row.id, "schedule_opened", null, { sourceType: input.sourceType, sourceId: input.sourceId, netAmount, commissionAmount });
-  return row;
 }
 
 export async function getSchedule(id: number) {
@@ -277,12 +295,13 @@ export async function getSchedule(id: number) {
 
 /** Idempotence pour les abonnés Event Bus : une remise rejouée ne doit jamais ouvrir un second versement pour la même source. */
 export async function findScheduleBySource(sourceType: PayoutSourceType, sourceId: number) {
-  const [row] = await db
+  const rows = await db
     .select()
     .from(payoutSchedules)
     .where(and(eq(payoutSchedules.sourceType, sourceType), eq(payoutSchedules.sourceId, sourceId)))
-    .limit(1);
-  return row ?? null;
+    .limit(2);
+  if (rows.length > 1) throw new Error("Versements dupliqués : rapprochement nécessaire");
+  return rows[0] ?? null;
 }
 
 export async function listSchedules(opts?: { targetType?: PayoutTargetType; status?: string; limit?: number }) {
@@ -308,91 +327,72 @@ function recomputeOverallStatus(stages: PayoutStageState[]): "pending" | "partia
  * humaine requise, l'étape se libère immédiatement ; sinon elle reste
  * "eligible" jusqu'à `validateStage`.
  */
-export async function triggerStage(scheduleId: number, trigger: PayoutTrigger, opts?: { actorId?: number | null }) {
-  const schedule = await getSchedule(scheduleId);
-  if (!schedule) throw new Error(`Versement planifié inconnu : ${scheduleId}`);
-  const stages = schedule.stages as PayoutStageState[];
-  const stage = stages.find((s) => s.trigger === trigger && s.status === "pending");
-  if (!stage) return schedule; // déjà déclenché, ou étape absente de cette politique — idempotent.
+async function lockedSchedule(tx: LedgerTx, id: number) {
+  const [row] = await tx.select().from(payoutSchedules).where(eq(payoutSchedules.id, id)).for("update").limit(1);
+  if (!row) throw new Error(`Versement planifié inconnu : ${id}`);
+  if (row.status === "blocked") throw new Error("Versement bloqué : rapprochement nécessaire");
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"payout:" + row.sourceType + ":" + row.sourceId}))`);
+  const siblings = await tx.select({id:payoutSchedules.id}).from(payoutSchedules)
+    .where(and(eq(payoutSchedules.sourceType,row.sourceType),eq(payoutSchedules.sourceId,row.sourceId))).limit(2);
+  if (siblings.length !== 1 || siblings[0].id !== row.id) throw new Error("Versements dupliqués : rapprochement nécessaire");
+  return row;
+}
 
-  const [policyRow] = schedule.policyId
-    ? await db.select().from(payoutPolicies).where(eq(payoutPolicies.id, schedule.policyId)).limit(1)
-    : [null];
-  const requiresValidation = policyRow ? policyRow.requiresHumanValidation : true;
-
-  const now = new Date().toISOString();
-  if (requiresValidation) {
-    stage.status = "eligible";
-    stage.eligibleAt = now;
-  } else {
-    stage.status = "validated";
-    stage.validatedAt = now;
-  }
-
-  const [updated] = await db
-    .update(payoutSchedules)
-    .set({ stages, status: recomputeOverallStatus(stages), updatedAt: new Date() })
-    .where(eq(payoutSchedules.id, scheduleId))
-    .returning();
-
-  await audit(scheduleId, requiresValidation ? "stage_eligible" : "stage_auto_validated", opts?.actorId ?? null, { trigger, amount: stage.amount });
-  await emitSafe({
-    source: "payout_engine",
-    type: "payout.eligible",
-    payload: { scheduleId, targetType: schedule.targetType, trigger, amount: stage.amount, currency: schedule.currency },
+export async function triggerStage(scheduleId: number, trigger: PayoutTrigger, opts?: { actorId?: number | null; evidenceReference?: string; forceHumanValidation?: boolean }) {
+  const reference = opts?.evidenceReference?.trim();
+  if (opts?.actorId != null && (!reference || reference.length < 8 || reference.length > 500)) throw new Error("Référence de preuve manuelle requise");
+  const result = await db.transaction(async (tx) => {
+    const schedule = await lockedSchedule(tx, scheduleId);
+    const stages = schedule.stages as PayoutStageState[];
+    const stage = stages.find((s) => s.trigger === trigger && s.status === "pending");
+    if (!stage) return { updated: schedule, changed: false, released: false, amount: 0 };
+    const [policyRow] = schedule.policyId ? await tx.select().from(payoutPolicies).where(eq(payoutPolicies.id, schedule.policyId)).limit(1) : [null];
+    const requiresValidation = opts?.actorId != null || opts?.forceHumanValidation === true || (policyRow ? policyRow.requiresHumanValidation : true);
+    const now = new Date().toISOString();
+    stage.status = requiresValidation ? "eligible" : "validated";
+    if (requiresValidation) stage.eligibleAt = now;
+    else stage.validatedAt = now;
+    await audit(tx, scheduleId, requiresValidation ? "stage_eligible" : "stage_auto_validated", opts?.actorId ?? null, { trigger, amount: stage.amount, ...(reference ? {evidenceReference:reference, nature:opts?.actorId != null ? "declaration_a_verifier" : "trace_interne_a_verifier"} : {}) });
+    if (!requiresValidation) await releaseLocked(tx, schedule, stage, opts?.actorId ?? null);
+    const [updated] = await tx.update(payoutSchedules).set({ stages, status: recomputeOverallStatus(stages), updatedAt: new Date() }).where(eq(payoutSchedules.id, scheduleId)).returning();
+    return { updated, changed: true, released: !requiresValidation, amount: Number(stage.amount) };
   });
+  const payload = { scheduleId, targetType: result.updated.targetType, trigger, amount: result.amount, currency: result.updated.currency };
+  if (result.changed) await emitSafe({ source: "payout_engine", type: "payout.eligible", payload });
+  if (result.released) await emitSafe({ source: "payout_engine", type: "payout.released", payload });
+  return result.updated;
+}
 
-  if (!requiresValidation) {
-    return releaseStage(scheduleId, trigger, opts);
-  }
+/** Direction validation and ledger release commit together or not at all. */
+export async function validateStage(scheduleId: number, trigger: PayoutTrigger, actorId: number) {
+  const { updated, amount } = await db.transaction(async (tx) => {
+    const schedule = await lockedSchedule(tx, scheduleId);
+    const stages = schedule.stages as PayoutStageState[];
+    const stage = stages.find((s) => s.trigger === trigger);
+    if (!stage || stage.status !== "eligible") throw new Error(`Étape "${trigger}" : rien à valider.`);
+    stage.status = "validated";
+    stage.validatedAt = new Date().toISOString();
+    stage.validatedBy = actorId;
+    await audit(tx, scheduleId, "stage_validated", actorId, { trigger, amount: stage.amount });
+    await releaseLocked(tx, schedule, stage, actorId);
+    const [updated] = await tx.update(payoutSchedules).set({ stages, status: recomputeOverallStatus(stages), updatedAt: new Date() }).where(eq(payoutSchedules.id, scheduleId)).returning();
+    return { updated, amount: Number(stage.amount) };
+  });
+  await emitSafe({ source: "payout_engine", type: "payout.released", payload: { scheduleId, targetType: updated.targetType, trigger, amount, currency: updated.currency } });
   return updated;
 }
 
-/** Décision humaine explicite (§32 "Validation humaine possible") : libère les fonds bloqués vers le disponible. */
-export async function validateStage(scheduleId: number, trigger: PayoutTrigger, actorId: number) {
-  const schedule = await getSchedule(scheduleId);
-  if (!schedule) throw new Error(`Versement planifié inconnu : ${scheduleId}`);
-  const stages = schedule.stages as PayoutStageState[];
-  const stage = stages.find((s) => s.trigger === trigger);
-  if (!stage) throw new Error(`Étape "${trigger}" absente de ce versement.`);
-  if (stage.status !== "eligible") throw new Error(`Étape "${trigger}" au statut "${stage.status}" : rien à valider.`);
-  stage.status = "validated";
-  stage.validatedAt = new Date().toISOString();
-  stage.validatedBy = actorId;
-  await db.update(payoutSchedules).set({ stages, updatedAt: new Date() }).where(eq(payoutSchedules.id, scheduleId));
-  await audit(scheduleId, "stage_validated", actorId, { trigger, amount: stage.amount });
-  return releaseStage(scheduleId, trigger, { actorId });
-}
-
-async function releaseStage(scheduleId: number, trigger: PayoutTrigger, opts?: { actorId?: number | null }) {
-  const schedule = await getSchedule(scheduleId);
-  if (!schedule) throw new Error(`Versement planifié inconnu : ${scheduleId}`);
-  const stages = schedule.stages as PayoutStageState[];
-  const stage = stages.find((s) => s.trigger === trigger);
-  if (!stage || stage.status !== "validated") throw new Error(`Étape "${trigger}" non prête à être libérée.`);
-
-  await releaseOnWallet(schedule.targetWalletId, Number(stage.amount), {
-    reference: `MKA-PAYOUT-${scheduleId}-${trigger}`,
-    description: `Libération versement #${scheduleId} — étape ${trigger}`,
-    sourceType: schedule.sourceType,
-    sourceId: schedule.sourceId,
+async function releaseLocked(tx: LedgerTx, schedule: typeof payoutSchedules.$inferSelect, stage: PayoutStageState, actorId: number | null) {
+  const amount = Number(stage.amount);
+  if (stage.status !== "validated" || !Number.isFinite(amount) || amount < 0) throw new Error("Étape non prête à être libérée");
+  await releaseOnWallet(tx, schedule.targetWalletId, amount, schedule.currency, {
+    reference: `MKA-PAYOUT-${schedule.id}-${stage.trigger}`,
+    description: `Libération versement #${schedule.id} — étape ${stage.trigger}`,
+    sourceType: schedule.sourceType, sourceId: schedule.sourceId,
   });
-
   stage.status = "released";
   stage.releasedAt = new Date().toISOString();
-  const [updated] = await db
-    .update(payoutSchedules)
-    .set({ stages, status: recomputeOverallStatus(stages), updatedAt: new Date() })
-    .where(eq(payoutSchedules.id, scheduleId))
-    .returning();
-
-  await audit(scheduleId, "stage_released", opts?.actorId ?? null, { trigger, amount: stage.amount });
-  await emitSafe({
-    source: "payout_engine",
-    type: "payout.released",
-    payload: { scheduleId, targetType: schedule.targetType, trigger, amount: Number(stage.amount), currency: schedule.currency },
-  });
-  return updated;
+  await audit(tx, schedule.id, "stage_released", actorId, { trigger: stage.trigger, amount });
 }
 
 export async function auditLog(scheduleId?: number, limit = 200) {
