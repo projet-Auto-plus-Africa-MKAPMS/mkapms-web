@@ -16,6 +16,9 @@ const out=resolve(arg("--out")||join(root,"android/app/build/generated/mkapmsNat
 const preview=arg("--preview");
 const mainPreview=arg("--main-preview"),playIcon=arg("--play-icon");
 const mainArtwork=join(root,"mobile/artwork/grandpublic-launcher.png");
+const proArtwork=join(root,"mobile/artwork/pro-launcher.png");
+const launcherArtwork={grandpublic:mainArtwork,pro:proArtwork};
+const proPlayIcon=arg("--pro-play-icon");
 const variants=JSON.parse(await readFile(join(root,"mobile/variants.json"),"utf8"));
 const roleDesigns={
  grandpublic:{label:"MKA.P-MS",role:"Principal",bg:"#0B0B0F",accent:"#F6CF75",glyph:null},
@@ -62,20 +65,20 @@ async function safeCircle(data,radius){
  if(max>radius+.8)throw Error(`La zone utile dépasse le cercle de sécurité (${max.toFixed(2)} > ${radius})`);
  return max;
 }
-// MAIN uses the approved full-color showroom artwork only for launcher layers.
- // Its outer glass frame may be cropped by the Android mask; the car and wordmark
+// MAIN and PRO use their distinct approved full-color showroom artwork only for launcher layers.
+ // Its outer glass frame may be cropped by the Android mask; the car and golden emblem
  // remain inside the central safe zone. Splash and monochrome keep the emblem.
-async function mainAdaptive(side,scale){
+async function showroomAdaptive(artwork,side,scale){
  const width=Math.round(64*scale);
- const art=await sharp(mainArtwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
+ const art=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
  const layer=await canvas(side,side).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
  const mask=svg(side,side,`<circle cx="${side/2}" cy="${side/2}" r="${33*scale}" fill="white"/>`);
  return sharp(layer).composite([{input:mask,blend:"dest-in"}]).png().toBuffer();
 }
-async function mainLegacy(side,round){
+async function showroomLegacy(artwork,role,side,round){
  const width=round?Math.round(side*64/72):side;
- const art=await sharp(mainArtwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
- const layer=await canvas(side,side,roleDesigns.grandpublic.bg).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
+ const art=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
+ const layer=await canvas(side,side,role.bg).composite([{input:art,left:Math.floor((side-width)/2),top:Math.floor((side-width)/2)}]).png().toBuffer();
  const r=round?side/2:side*.19;
  return sharp(layer).composite([{input:svg(side,side,`<rect width="${side}" height="${side}" rx="${r}" fill="white"/>`),blend:"dest-in"}]).png().toBuffer();
 }
@@ -104,14 +107,14 @@ for(const [key,role] of Object.entries(roleDesigns)){
   const side=Math.round(108*scale),legacySide=Math.round(48*scale);
   const fgPath=join(res,"mipmap-"+density);
   const artOptions={logoWidth:Math.round((role.glyph?60:62)*scale),logoY:(role.glyph?48:54)*scale,glyphSize:Math.round(17*scale),glyphY:67*scale};
-  const foreground=key==="grandpublic"?await mainAdaptive(side,scale):await composition(role,side,side,artOptions);
+  const foreground=launcherArtwork[key]?await showroomAdaptive(launcherArtwork[key],side,scale):await composition(role,side,side,artOptions);
   const mono=await composition(role,side,side,{...artOptions,mono:true});
   await safeCircle(foreground,33*scale);await safeCircle(mono,33*scale);
   await put(join(fgPath,"ic_launcher_foreground.png"),foreground);
   await put(join(fgPath,"ic_launcher_monochrome.png"),mono);
   await put(join(fgPath,"ic_launcher_background.png"),await canvas(side,side,role.bg).png().toBuffer());
-  await put(join(fgPath,"ic_launcher.png"),key==="grandpublic"?await mainLegacy(legacySide,false):await legacy(role,legacySide,false));
-  await put(join(fgPath,"ic_launcher_round.png"),key==="grandpublic"?await mainLegacy(legacySide,true):await legacy(role,legacySide,true));
+  await put(join(fgPath,"ic_launcher.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],role,legacySide,false):await legacy(role,legacySide,false));
+  await put(join(fgPath,"ic_launcher_round.png"),launcherArtwork[key]?await showroomLegacy(launcherArtwork[key],role,legacySide,true):await legacy(role,legacySide,true));
   // Android 12+ theme uses a dedicated 288dp canvas, not a 48dp launcher PNG.
   const splashSide=Math.round(288*scale);
   const systemMark=await composition(role,splashSide,splashSide,{logoWidth:Math.round((role.glyph?156:160)*scale),logoY:(role.glyph?126:144)*scale,glyphSize:Math.round(42*scale),glyphY:177*scale});
@@ -162,6 +165,11 @@ if(preview){
  const bg=svg(W,H,`<rect width="${W}" height="${H}" rx="16" fill="#121A27"/><rect x="0" y="211" width="${W}" height="1" fill="#28364B"/><rect x="0" y="333" width="${W}" height="1" fill="#28364B"/><rect x="0" y="475" width="${W}" height="1" fill="#28364B"/>${text}`);
  const sheet=await sharp(bg).composite(layers).png().toBuffer();
  await put(resolve(preview),sheet);
+}
+if(proPlayIcon){
+ const png=await sharp(proArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();
+ if(png.length>1024*1024)throw Error("Icône Play PRO supérieure à 1 Mio.");
+ await put(resolve(proPlayIcon),png);
 }
 if(playIcon){
  const png=await sharp(mainArtwork).resize(512,512,{kernel:"lanczos3"}).ensureAlpha().png({compressionLevel:9}).toBuffer();

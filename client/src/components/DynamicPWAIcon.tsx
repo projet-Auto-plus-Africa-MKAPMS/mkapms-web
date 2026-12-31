@@ -39,7 +39,7 @@ const MANIFEST_DEFAUT = "/manifest.webmanifest";
 const MANIFEST_INTELLIGENCE = "/manifest-intelligence.webmanifest";
 const TITRE_APPLE_DEFAUT = "MKA.P-MS";
 const TITRE_APPLE_INTELLIGENCE = "AL-HUDHUD·M";
-const ICONE_APPLE_DEFAUT = "/icon-grandpublic-vitrine-180.png";
+const ICONE_APPLE_DEFAUT = "/icon-grandpublic-vitrine-v2-180.png";
 const ICONE_APPLE_INTELLIGENCE = "/icon-intelligence-192.png";
 
 export function DynamicPWAIcon() {
