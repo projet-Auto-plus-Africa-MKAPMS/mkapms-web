@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3595;
+export const CLIQUABLES_TOTAL = 3596;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -649,7 +649,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/ProfessionalMarketplace.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/PubliciteDetail.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/PubliciteInterne.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/RechercheGeolocalisee.tsx", total: 6, moteur: 0, liens: 1, boutonsLocaux: 5, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/RechercheGeolocalisee.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/RechercheLocale.tsx", total: 13, moteur: 0, liens: 4, boutonsLocaux: 8, sansAction: 1, zones: 0 },
   { fichier: "client/src/pages/Rechercher.tsx", total: 18, moteur: 0, liens: 0, boutonsLocaux: 18, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/RechercheUniverselle.tsx", total: 11, moteur: 0, liens: 0, boutonsLocaux: 9, sansAction: 0, zones: 2 },
