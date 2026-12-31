@@ -113,13 +113,13 @@ export default function RechercheGeolocalisee() {
     <div className="min-h-screen bg-[#F6F4EF] pb-8 text-[#0A1630]" data-testid="nearby-page">
       <MetaSEO title={title} description="Recherchez les annonces publiées par ville, pays ou selon votre position autorisée." url="/recherche" />
 
-      <section className="relative isolate overflow-hidden bg-[#07111F] px-4 pb-12 pt-6 text-white sm:px-8 sm:pb-16 sm:pt-10" data-testid="nearby-hero">
+      <section className="relative isolate overflow-hidden bg-[#07111F] px-4 pb-12 pt-6 text-white sm:px-8 sm:pb-16 sm:pt-10" data-testid="nearby-hero" style={{paddingTop:"clamp(16px,3vw,40px)",paddingBottom:"clamp(30px,5vw,64px)",paddingInline:"clamp(12px,3vw,32px)",minHeight:0}}>
         <img src="/hero/car_hero_2.jpg" alt="" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-35" />
         <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050B14] via-[#07111F]/90 to-[#07111F]/45" />
         <div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur"><Navigation className="h-4 w-4 text-[#E2B82D]" /> Recherche locale mondiale</span>
-          <h1 className="mt-3 max-w-3xl font-black leading-tight tracking-tight" style={{fontSize:"clamp(1.65rem, 5vw, 3.25rem)"}}>{title}</h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">Choisissez un pays et une ville ou utilisez votre position pour retrouver les annonces publiées près de vous.</p>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold backdrop-blur" style={{fontSize:"11px",lineHeight:1.3,padding:"5px 10px"}}><Navigation className="h-4 w-4 text-[#E2B82D]" style={{width:14,height:14}} /> Recherche locale mondiale</span>
+          <h1 className="mt-3 max-w-3xl font-black leading-tight tracking-tight" style={{fontSize:"clamp(22px,4.5vw,48px)",lineHeight:1.16,marginTop:8,maxWidth:720}}>{title}</h1>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base" style={{fontSize:"clamp(13px,1.2vw,16px)",lineHeight:1.4,marginTop:8,maxWidth:560}}>Choisissez un pays et une ville ou utilisez votre position pour retrouver les annonces publiées près de vous.</p>
         </div>
       </section>
 

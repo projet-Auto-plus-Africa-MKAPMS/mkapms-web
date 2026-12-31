@@ -98,7 +98,7 @@ try{
   await country.waitFor();assert.equal(await country.inputValue(),"","neutral country despite device language");
   const form=local.getByRole("region",{name:"Recherche locale internationale"});
   await local.getByTestId("nearby-hero").waitFor();
-  assert(await local.getByTestId("nearby-hero").evaluate(e=>e.getBoundingClientRect().height<330),"compact hero at "+width);
+  const geometry=await local.getByTestId("nearby-hero").evaluate(e=>({height:e.getBoundingClientRect().height,viewport:innerWidth,title:getComputedStyle(e.querySelector("h1")).fontSize,subtitle:getComputedStyle(e.querySelector("p")).fontSize,padding:getComputedStyle(e).padding,titleHeight:e.querySelector("h1").getBoundingClientRect().height}));\n  assert(geometry.height<330,"compact hero at "+width+" "+JSON.stringify(geometry));
   assert.equal(await form.getByLabel("Villes des annonces").count(),0,"no country has no inferred cities");
   const footer=local.getByTestId("nearby-services-footer");
   for(const [name,href] of [["Acheter","/acheter"],["Louer","/louer"],["Garages","/garages"],["Pièces automobiles","/pieces"],["Carte mondiale","/carte"],["Tous les services","/services"]]) assert.equal(await footer.getByRole("link",{name,exact:true}).getAttribute("href"),href);
