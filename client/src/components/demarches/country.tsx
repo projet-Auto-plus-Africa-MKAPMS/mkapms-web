@@ -1,11 +1,12 @@
+import {isMainInstalledPresentation} from "../../lib/appVariant";
 import {useSearchParams} from "react-router-dom";
 import {useCurrency} from "../../lib/currency";
 import {trpc} from "../../lib/trpc";
 export function useDemarcheCountry(){
  const [params,setParams]=useSearchParams();
- const {country}=useCurrency();
+ const {country,selectedCountry}=useCurrency();
  const pays=trpc.carteGrise.catalogue.useQuery(undefined,{staleTime:300000});
- const raw=params.get("pays")??country??"";
+ const raw=params.get("pays")??(isMainInstalledPresentation()?selectedCountry:country)??"";
  const countryCode=pays.data?.countries.some(c=>c.code===raw)?raw:"";
  function setCountryCode(code:string){setParams(prev=>{const p=new URLSearchParams(prev);if(code)p.set("pays",code);else p.set("pays","");return p;},{replace:true});}
  return {countryCode,setCountryCode,countries:pays.data?.countries??[],isLoading:pays.isLoading,isError:pays.isError};

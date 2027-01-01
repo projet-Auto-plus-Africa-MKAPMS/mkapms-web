@@ -146,6 +146,7 @@ function audienceStaticPages(pro:boolean):SearchResult[]{
  return STATIC_PAGES.filter(p=>pro?PRO_STATIC_IDS.has(p.id):!PRO_STATIC_IDS.has(p.id)).map(p=>{
   if(pro)return p.id==="s-comptable"||p.id==="s-pres-comptable"?{...p,titre:"Cabinets comptables pour entreprises",description:"Cabinets référencés selon votre activité, pays et ville"}:p;
   if(p.id==="l-voiture")return {...p,to:"/louer/particulier",description:"Offres de location pour votre usage personnel"};
+  if(p.id==="s-devis")return {...p,titre:"Simuler le prix",description:"Choisir plusieurs prestations et consulter les tarifs des garages",to:"/devis?estimation=1"};
   if(p.id==="s-depot")return {...p,titre:"Vendre ma voiture",description:"Préparer une annonce de vente pour particulier"};
   if(p.id==="a-abonnement")return {...p,titre:"Offres particuliers",description:"Options de visibilité des annonces particulières",to:"/abonnements?categorie=particulier"};
   return p;

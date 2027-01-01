@@ -80,6 +80,9 @@ export const serviceNavigation = [
   ["recherche_depannage","/recherche-universelle","/depannage","Dépannage"],
   ["recherche_garage_centre_lavage","/recherche-universelle","/garage/centre-lavage","Lavage"],
   ["recherche_garage_demande_devis","/recherche-universelle","/garage/demande-devis","Devis"],
+  ["recherche_simuler_prix_app","/recherche-universelle","/devis?estimation=1","Simuler le prix"],
+  ["recherche_pneus_app","/recherche-universelle","/devis?estimation=1&service=pneus","Pneus"],
+  ["recherche_lavage_app","/recherche-universelle","/devis?estimation=1&service=lavage-esthetique","Lavage et esthétique"],
   ["recherche_garage_demande_devis_service_mecanicien_domicile","/recherche-universelle","/mecanicien-domicile","Mécanicien à domicile"],
   ["recherche_garage_prise_rendez_vous","/recherche-universelle","/garage/prise-rendez-vous","Rendez-vous"],
   ["recherche_labs_energy_recharge","/recherche-universelle","/labs/energy-recharge","Recharge"],
@@ -254,6 +257,8 @@ for (const category of Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]) resu
 for (const plan of ALL_PLANS) resume.add(planHref(plan.category,plan.code));
 resume.add("/favoris");
 resume.add("/devis?estimation=1&service=mecanicien-domicile");
+resume.add("/devis?estimation=1&reprise=1");
+resume.add("/garage/demande-devis?service=diagnostic");
 
 export function resumeService(next: string | null) {
   return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next) || /^\/pieces\/produit\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;

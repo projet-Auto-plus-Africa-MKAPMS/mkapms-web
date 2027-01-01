@@ -711,11 +711,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/devis"
         ],
-        "cliquables": 48,
+        "cliquables": 50,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 266,
-        "mots": 1084
+        "textes": 277,
+        "mots": 1162
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1213,6 +1213,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         ]
       },
       {
+        "fichier": "client/src/pages/garage/DiagnosticGarage.tsx",
+        "route": "/garage/diagnostic-garage",
+        "composants": [
+          "components/DiagnosticSelection.tsx"
+        ]
+      },
+      {
         "fichier": "client/src/pages/garage/PanierPieces.tsx",
         "route": "/garage/panier-pieces",
         "composants": [
@@ -1392,8 +1399,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 1877,
-    "mots": 7166,
+    "textes": 1888,
+    "mots": 7244,
     "battement": "sonde",
     "manques": [
       {
@@ -10097,11 +10104,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/demande-devis"
         ],
-        "cliquables": 6,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 16,
-        "mots": 99
+        "textes": 22,
+        "mots": 117
       },
       {
         "fichier": "client/src/pages/garage/DepannageAvance.tsx",
@@ -10586,8 +10593,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 956,
-    "mots": 4450,
+    "textes": 962,
+    "mots": 4468,
     "battement": "sonde",
     "manques": [
       {
@@ -16883,8 +16890,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 40,
-        "mots": 211
+        "textes": 38,
+        "mots": 191
       },
       {
         "fichier": "client/src/pages/AbonnementsDefinitifs.tsx",
@@ -17198,8 +17205,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 329,
-    "mots": 1534,
+    "textes": 327,
+    "mots": 1514,
     "battement": "sonde",
     "manques": [
       {
@@ -22545,8 +22552,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 146,
-        "mots": 675
+        "textes": 148,
+        "mots": 687
       },
       {
         "fichier": "client/src/pages/Rechercher.tsx",
@@ -22596,8 +22603,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 228,
-    "mots": 1203,
+    "textes": 230,
+    "mots": 1215,
     "battement": "pont_os",
     "manques": [
       {
@@ -24703,8 +24710,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 12,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 40,
-        "mots": 211
+        "textes": 38,
+        "mots": 191
       },
       {
         "fichier": "client/src/pages/DossierClient.tsx",
@@ -25471,8 +25478,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1209,
-    "mots": 5391,
+    "textes": 1207,
+    "mots": 5371,
     "battement": "sonde",
     "manques": [
       {

@@ -40,7 +40,80 @@ export const ESTIMATION_SERVICE_CATALOG = [
   { id: "recherche-pannes", label: "Recherche de pannes", description: "Identifier l'origine d'un problème", repairId: "diagnostic", segment: "mecanique" },
   { id: "rdv-autre", label: "Prise de RDV (autre problème)", description: "Décrire une demande qui n'est pas listée", repairId: "autre", segment: "mecanique", manual: true },
 ] as const;
-export const GARAGE_SERVICE_OPTIONS = [
+/** Exact diagnostic operations for the installed customer portal. Existing
+ * tariff keys remain valid; new entries are precise requests, never prices. */
+export const DIAGNOSTIC_QUOTE_GROUPS = [
+ {id:"electronique",title:"Diagnostic électronique et recherche de panne",detail:"Codes défauts, calculateurs et symptômes",options:[
+  {key:"diagnostic-electronique::Diagnostic électronique complet",label:"Diagnostic électronique complet"},
+  {key:"diagnostic-electronique::Lecture des codes défauts",label:"Lecture des codes défauts"},
+  {key:"recherche-pannes::Diagnostic moteur",label:"Recherche de panne moteur"},
+  {key:"recherche-pannes::Diagnostic boîte de vitesse",label:"Recherche de panne boîte de vitesse"},
+ ]},
+ {id:"prevention",title:"Contrôles préventifs",detail:"État général du véhicule et préparation au contrôle",options:[
+  {key:"pre-controle-technique::Pré-contrôle technique",label:"Pré-contrôle technique"},
+  {key:"controle-etat-complet::Contrôle état complet du véhicule",label:"État complet du véhicule"},
+  {key:"diagnostics::Contrôle pré-achat",label:"Contrôle avant achat"},
+ ]},
+ {id:"securite",title:"Éclairage, freinage et pneumatiques",detail:"Contrôles des éléments essentiels à la sécurité",options:[
+  {key:"controle-ampoules::Contrôle ampoules et éclairage",label:"Ampoules et éclairage"},
+  {key:"controle-plaquettes::Contrôle plaquettes et freinage",label:"Freinage et plaquettes"},
+  {key:"controle-pneus::Contrôle pneus et sécurité",label:"Pneus et sécurité routière"},
+ ]},
+] as const;
+export const DIAGNOSTIC_QUOTE_OPTIONS=DIAGNOSTIC_QUOTE_GROUPS.flatMap(g=>g.options.map(x=>({key:x.key,label:x.label})));
+
+/** Installed simulator presents the precise work under its own heading.
+ * Old tariff keys remain readable for existing quotes; new keys carry no invented price. */
+export const INSTALLED_PRICE_SUBTYPES: Readonly<Record<string, readonly string[]>> = {
+  revision:["Révision complète","Vidange + filtre à huile","Entretien constructeur","Révision intermédiaire"],
+  freinage:["Plaquettes avant","Plaquettes arrière","Disques + plaquettes avant","Disques + plaquettes arrière","Liquide de frein","Freinage complet (avant + arrière)"],
+  distribution:["Kit courroie de distribution","Courroie d'accessoires","Chaîne de distribution","Pompe à eau"],
+  "pieces-moteur":["Joint de culasse","Pompe à eau","Thermostat","Turbo (échange standard)","Vanne EGR","Remplacement moteur"],
+  embrayage:["Embrayage complet","Volant moteur","Commande d’embrayage"],
+  suspension:["Suspension (amortisseurs)","Ressorts de suspension","Coupelles et silentblocs"],
+  geometrie:["Géométrie + parallélisme","Contrôle de géométrie"],
+  "demarrage-charge":["Remplacement batterie","Remplacement alternateur","Remplacement démarreur","Contrôle circuit de charge"],
+  "echappement-fap":["Pot d'échappement","Diagnostic FAP","Remplacement filtre à particules"],
+  climatisation:["Recharge de climatisation","Diagnostic clim complet","Remplacement compresseur","Remplacement condenseur","Nettoyage circuit"],
+  pneumatiques:["Montage 4 pneus + équilibrage","Montage 2 pneus + équilibrage","Réparation crevaison","Équilibrage pneus","Contrôle pression et usure"],
+  direction:["Contrôle de la direction","Remplacement crémaillère","Rotules de direction","Assistance de direction"],
+  transmission:["Vidange boîte de vitesses","Cardan","Arbre de transmission","Diagnostic transmission"],
+  "carrosserie-esthetique":["Réparation élément carrosserie","Rénovation esthétique","Retouche peinture"],
+  "vision-parebrise":["Réparation impact pare-brise","Contrôle visibilité","Remplacement pare-brise"],
+  "pare-brise":["Remplacement pare-brise","Réparation impact pare-brise","Recalibrage caméra après remplacement"],
+  "vitres-laterales":["Remplacement vitre latérale","Réparation lève-vitre"],
+  "lunette-arriere":["Remplacement lunette arrière","Contrôle dégivrage arrière"],
+  "pare-chocs":["Réparation pare-chocs","Remplacement pare-chocs","Peinture pare-chocs"],
+  ailes:["Réparation aile","Remplacement aile","Peinture aile"],
+  portes:["Réparation portière","Remplacement portière","Réparation serrure ou charnière"],
+  "capot-coffre":["Réparation capot","Réparation coffre","Remplacement capot ou hayon"],
+  peinture:["Peinture complète","Peinture d’un élément","Retouche peinture"],
+  debosselage:["Débosselage sans peinture","Réparation impacts de grêle"],
+  tolerie:["Redressage tôlerie","Réparation tôle","Contrôle structure"],
+  retroviseurs:["Remplacement rétroviseur","Remplacement miroir","Réparation clignotant rétroviseur"],
+  "phares-feux":["Remplacement optique avant","Remplacement feu arrière","Rénovation phares"],
+  "jantes-esthetique":["Rénovation jante","Rénovation plastiques extérieurs","Rénovation finitions extérieures"],
+  diagnostics:["Diagnostic électronique complet","Contrôle pré-achat","Diagnostic moteur"],
+  "diagnostic-electronique":["Diagnostic électronique complet","Lecture des codes défauts"],
+  "pre-controle-technique":["Pré-contrôle technique"],
+  "controle-ampoules":["Contrôle ampoules et éclairage"],
+  "controle-etat-complet":["Contrôle état complet du véhicule"],
+  "controle-plaquettes":["Contrôle plaquettes et freinage"],
+  "controle-pneus":["Contrôle pneus et sécurité"],
+  "recherche-pannes":["Diagnostic moteur","Diagnostic boîte de vitesse","Recherche de panne électrique"],
+  "lavage-interieur":["Aspiration complète","Nettoyage sièges et tissus","Nettoyage plastiques et vitres","Nettoyage intérieur complet"],
+  "lavage-exterieur":["Lavage extérieur","Nettoyage jantes","Lavage intérieur et extérieur"],
+  "detailing":["Polissage","Lustrage","Rénovation phares","Traitement céramique","Entretien cuir"],
+};
+export const INSTALLED_WASH_SERVICES=[
+ {id:"lavage-interieur",label:"Lavage intérieur",description:"Habitacle, sièges, vitres et plastiques",repairId:"autre",segment:"carrosserie"},
+ {id:"lavage-exterieur",label:"Lavage extérieur",description:"Carrosserie, jantes et finitions",repairId:"autre",segment:"carrosserie"},
+ {id:"detailing",label:"Esthétique et protection",description:"Polissage, lustrage et protection",repairId:"autre",segment:"carrosserie"},
+] as const;
+export const INSTALLED_PRICE_SERVICES=[...ESTIMATION_SERVICE_CATALOG,...INSTALLED_WASH_SERVICES];
+const preciseTariffOptions=INSTALLED_PRICE_SERVICES.flatMap(service=>(INSTALLED_PRICE_SUBTYPES[service.id]??[]).map(label=>({key:`${service.id}::${label}`,label:`${service.label} — ${label}`})));
+
+const LEGACY_GARAGE_SERVICE_OPTIONS = [
   {
     "key": "revision::Révision complète",
     "label": "Révisions et vidange — Révision complète"
@@ -856,8 +929,14 @@ export const GARAGE_SERVICE_OPTIONS = [
   {
     "key": "recherche-pannes::Contrôle pré-achat",
     "label": "Recherche de pannes — Contrôle pré-achat"
-  }
+  },
+  {key:"pre-controle-technique::Pré-contrôle technique",label:"Pré-contrôle technique"},
+  {key:"controle-etat-complet::Contrôle état complet du véhicule",label:"Contrôle état complet du véhicule"},
+  {key:"controle-ampoules::Contrôle ampoules et éclairage",label:"Contrôle ampoules et éclairage"},
+  {key:"controle-plaquettes::Contrôle plaquettes et freinage",label:"Contrôle plaquettes et freinage"},
+  {key:"controle-pneus::Contrôle pneus et sécurité",label:"Contrôle pneus et sécurité"}
 ] as const;
+export const GARAGE_SERVICE_OPTIONS=[...LEGACY_GARAGE_SERVICE_OPTIONS,...preciseTariffOptions.filter(o=>!LEGACY_GARAGE_SERVICE_OPTIONS.some(old=>old.key===o.key))];
 export const garageServiceLabel=(key:string):string|null=>GARAGE_SERVICE_OPTIONS.find(s=>s.key===key)?.label??null;
 
 /** A provider must declare this exact capability, not merely offer general repairs. */

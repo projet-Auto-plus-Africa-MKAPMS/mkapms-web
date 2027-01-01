@@ -74,8 +74,8 @@ for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{widt
  [name.endsWith("-app")?"Cabinets pour entreprises":"Comptables","/comptables#annuaire-comptable","#annuaire-comptable"],
  ["Historique","/historique",null],
  ["Carte grise","/demarches/carte-grise-demarche",null],
- ["Pneus","/garage/demande-devis?service=pneus",null],
- ["Lavage et esthétique","/garage/demande-devis?service=lavage-esthetique",null],
+ ["Pneus",name.endsWith("-app")?"/devis?estimation=1&service=pneus":"/garage/demande-devis?service=pneus",name.endsWith("-app")?"[data-testid=installed-price-simulator]":null],
+ ["Lavage et esthétique",name.endsWith("-app")?"/devis?estimation=1&service=lavage-esthetique":"/garage/demande-devis?service=lavage-esthetique",name.endsWith("-app")?"[data-testid=installed-price-simulator]":null],
  ]){
  await openSearch();await page.getByRole("button",{name:label==="Cabinets pour entreprises"?"Accès pro":"Particuliers",exact:true}).click();await page.getByRole("button",{name:"Tous les services",exact:true}).click();
  const tile=page.locator(".ms-tile").filter({hasText:new RegExp("^"+label+"$")});assert.equal(await tile.getAttribute("href"),dest);
