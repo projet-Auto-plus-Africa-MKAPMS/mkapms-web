@@ -1,3 +1,4 @@
+import { ShopDirectoryView } from "./pieces/ShopDirectory";
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import { useServiceNavigation } from "../lib/serviceNavigation";
@@ -491,7 +492,7 @@ function PiecesMain() {
         <>
           <h1 className="pc-title">Catalogue de pièces</h1>
           <div className="pc-front">
-            <PartsFinder photo={photo} setPhoto={setPhoto} key={revision} country={country ?? ""} plate={revision ? "" : searchParams.get("plaque") || ""}
+            <PartsFinder photo={photo} setPhoto={setPhoto} key={revision} country={WORLD_COUNTRIES.some(c=>c.code===searchParams.get("paysPlaque"))?searchParams.get("paysPlaque")!:country??""} plate={revision ? "" : searchParams.get("plaque") || ""}
               vin={revision ? "" : searchParams.get("vin") || ""} query={q}
               initial={{make:marqueVehicule,model:modeleVehicule,year:anneeVehicule,engine}}
               kind={typeVehicule} changeKind={setTypeVehicule}
@@ -581,19 +582,7 @@ function PiecesMain() {
         </>
       )}
 
-      {tab === "boutiques" && (
-        <section aria-labelledby="pieces-stores" className="mx-auto my-6 max-w-2xl rounded-2xl bg-slate-950 px-5 py-9 text-center text-white sm:my-10 sm:py-14">
-          <Store aria-hidden="true" size={40} className="mx-auto text-[#edca70]" />
-          <h1 id="pieces-stores" className="mt-4 text-2xl font-bold text-white sm:text-3xl">Boutiques de pièces</h1>
-          <p id="pieces-pro-info" className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-200">
-            Vous vendez des pièces ? Commencez votre dossier dans l’espace Pro.
-          </p>
-          <a href="/pro/demarrer" onClick={event => follow(event, "/pro/demarrer")} aria-describedby="pieces-pro-info"
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#edca70] px-2 py-3 text-sm font-bold text-slate-950 hover:bg-[#ffdc83] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto sm:px-8">
-            <Plus aria-hidden="true" size={20} /> Ajouter ma boutique
-          </a>
-        </section>
-      )}
+      {tab === "boutiques" && <ShopDirectoryView rawId={searchParams.get("magasin")}/>}
 
       {privateTab && !user && <p role="status" className="p-6">Vérification de la connexion…</p>}
       {/* MES COMMANDES TAB */}

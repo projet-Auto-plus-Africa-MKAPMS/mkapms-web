@@ -1,17 +1,15 @@
 import { Link } from "react-router-dom";
-import { ChevronLeft, Truck, ChevronRight } from "lucide-react";
-const FOURNISSEURS = [
-  { nom: "Bosch", type: "Équipementier", produits: 2500 },
-  { nom: "Valeo", type: "Équipementier", produits: 1800 },
-  { nom: "ADNAuto", type: "Grossiste", produits: 5000 },
-  { nom: "Oscaro Pro", type: "Distributeur", produits: 8000 },
-];
-export default function FournisseursPieces() {
-  return (
-    <div className="min-h-screen bg-[#F5F3EF] pb-24">
-      <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/pieces" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Pièces</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><Truck size={20} className="text-[#D4AF37]" /> Fournisseurs</h1></div>
-      <div className="px-4 mt-4 space-y-2">{FOURNISSEURS.map(f => (
-        <div key={f.nom} className="rounded-xl bg-white border border-[#E5E7EB] p-3 flex items-center gap-3"><div className="flex-1"><h3 className="text-sm font-bold text-[#111]">{f.nom}</h3><p className="text-[9px] text-[#6B7280]">{f.type} · {f.produits} réf.</p></div><ChevronRight size={14} className="text-red-500" /></div>))}</div>
-    </div>
-  );
+import { ArrowLeft } from "lucide-react";
+import { ShopDirectory } from "./ShopDirectory";
+export default function FournisseursPieces(){
+ return <div className="container-page max-w-7xl bg-white py-4">
+  <Link to="/pieces" className="inline-flex items-center gap-2 text-sm font-bold text-sky-800"><ArrowLeft size={17}/>Pièces</Link>
+  <ShopDirectory fournisseursOnly/>
+  <section className="mx-auto my-6 max-w-3xl rounded-2xl bg-slate-50 p-5 text-center">
+   <h2 className="text-lg font-black">Préparer un approvisionnement professionnel</h2>
+   <p className="mt-2 text-sm text-slate-600">Consultez les références effectivement publiées par les distributeurs et grossistes.</p>
+   <p className="mt-2 text-sm text-slate-600">Les conditions de quantité, de disponibilité et de livraison doivent être confirmées pour chaque demande.</p>
+   <Link to="/espace-fournisseur" className="mt-3 inline-block font-bold text-sky-800 underline">Espace professionnel fournisseur</Link>
+  </section>
+ </div>;
 }

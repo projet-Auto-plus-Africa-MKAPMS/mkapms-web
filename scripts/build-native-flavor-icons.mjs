@@ -6,10 +6,13 @@
  * Output is build-only: source brand assets and connected-account icons
  * remain untouched. Android Gradle merges the flavor-specific directory.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import sharp from "sharp";
+sharp.cache(false);
+sharp.concurrency(1);
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const args=process.argv.slice(2);
 const arg=(key)=>{const index=args.indexOf(key);return index>=0?args[index+1]:null;};
@@ -107,6 +110,47 @@ async function showroomSplash(artwork,w,h,width,bg="#00000000") {
  const art=await sharp(artwork).resize(width,width,{kernel:"lanczos3"}).png().toBuffer();
  return canvas(w,h,bg).composite([{input:art,left:Math.floor((w-width)/2),top:Math.floor((h-width)/2)}]).png().toBuffer();
 }
+// Only startup bitmaps are compressed; neither the approved originals nor the
+// launcher PNGs/Play listing are re-encoded. Alpha is kept lossless. The legacy
+// background is flat and the system mark transparent. CI checks the decoded
+// geometry, alpha and bounded RGB error against the approved source.
+const encodedSplash=new Map();
+async function putSplash(pngPath, data, artWidth){
+ const webpPath=pngPath.replace(/\.png$/,".webp");
+ const digest=createHash("sha256").update(data).digest("hex");
+ let encoded=encodedSplash.get(digest);
+ if(!encoded){
+  const {width:w,height:h}=await sharp(data).metadata();
+  const region={left:Math.floor((w-artWidth)/2),top:Math.floor((h-artWidth)/2),width:artWidth,height:artWidth};
+  const art=await sharp(data).extract(region).ensureAlpha().raw().toBuffer();
+  const corner=await sharp(data).extract({left:0,top:0,width:1,height:1}).ensureAlpha().raw().toBuffer();
+  for(const quality of [96,99]){
+   const candidate=await sharp(data).webp({quality,alphaQuality:100,smartSubsample:true,effort:6}).toBuffer();
+   const sample=await sharp(candidate).extract(region).ensureAlpha().raw().toBuffer();
+   const edge=await sharp(candidate).extract({left:0,top:0,width:1,height:1}).ensureAlpha().raw().toBuffer();
+   let abs=0,square=0,channels=0,alpha=true;
+   for(let i=0;i<art.length;i+=4){
+    alpha&&=art[i+3]===sample[i+3];
+    for(let c=0;c<3;c++){const e=Math.abs(art[i+c]-sample[i+c]);abs+=e;square+=e*e;channels++;}
+   }
+   const edgeOk=edge[3]===corner[3] && (corner[3]===0||[0,1,2].every(c=>Math.abs(edge[c]-corner[c])<=3));
+   if(alpha&&edgeOk&&abs/channels<=3&&Math.sqrt(square/channels)<=8){encoded=candidate;break;}
+  }
+  if(!encoded)encoded=await sharp(data).webp({lossless:true,effort:6}).toBuffer();
+  encodedSplash.set(digest,encoded);
+ }
+ await put(webpPath,encoded);
+ // Gradle incremental builds may contain the older PNG with this same resource
+ // key. Remove only that exact generated file, never src/main or brand originals.
+ await rm(pngPath,{force:true});
+}
+// Day and night deliberately use the same validated palette. Keep one raster
+// for each orientation/density; both resource qualifiers refer to it through
+// a BitmapDrawable (same intrinsic density/aspect, no layout change).
+async function putLegacyAlias(dir){
+ await put(join(dir,"splash.xml"),`<?xml version="1.0" encoding="utf-8"?>\n<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/mka_native_legacy_splash" android:gravity="fill"/>\n`);
+ for(const ext of ["png","webp"])await rm(join(dir,`splash.${ext}`),{force:true});
+}
 const adaptiveXML=(mono=false)=>`<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
   <background android:drawable="@mipmap/ic_launcher_background"/>
@@ -136,19 +180,21 @@ for(const [key,role] of Object.entries(roleDesigns)){
   const splashSide=Math.round(288*scale);
   const systemMark=await showroomSplash(launcherArtwork[key],splashSide,splashSide,Math.round(132*scale));
   await safeCircle(systemMark,96*scale);
-  await put(join(res,"drawable-"+density,"mka_native_splash_icon.png"),systemMark);
+  await putSplash(join(res,"drawable-"+density,"mka_native_splash_icon.png"),systemMark,Math.round(132*scale));
   const [ww,hh]=legacySize[dirs.indexOf(density)];
-  for(const night of ["","-night"])for(const orientation of ["port","land"]){
+  for(const orientation of ["port","land"]){
    const [w,h]=orientation==="port"?[ww,hh]:[hh,ww];
    const lw=Math.round(Math.min(w,h)*.54);
    const full=await showroomSplash(launcherArtwork[key],w,h,lw,launcherBackground[key]);
-   await put(join(res,`drawable-${orientation}${night}-${density}`,"splash.png"),full);
+   await putSplash(join(res,`drawable-${orientation}-${density}`,"mka_native_legacy_splash.png"),full,lw);
+   for(const night of ["","-night"])await putLegacyAlias(join(res,`drawable-${orientation}${night}-${density}`));
   }
  }
  // Match the original unqualified fallback sizes, with a centered composition.
  for(const [folder,w,h] of [["drawable",320,480],["drawable-night",320,240]]){
   const lw=Math.round(Math.min(w,h)*.54);
-  await put(join(res,folder,"splash.png"),await showroomSplash(launcherArtwork[key],w,h,lw,launcherBackground[key]));
+  await putSplash(join(res,folder,"mka_native_legacy_splash.png"),await showroomSplash(launcherArtwork[key],w,h,lw,launcherBackground[key]),lw);
+  await putLegacyAlias(join(res,folder));
  }
  console.log(`[native-brand] ${key}: 6 densités, normal/rond/adaptatif/monochrome + splash portrait/paysage.`);
 }
@@ -173,7 +219,7 @@ if(preview){
   const themed=await canvas(72,72,"#424E70").composite([{input:mono}]).png().toBuffer();
   const circle=svg(72,72,'<circle cx="36" cy="36" r="36" fill="white"/>');
   await add(await sharp(themed).composite([{input:circle,blend:"dest-in"}]).png().toBuffer(),cx-36,367,72);
-  await add(join(out,key,"drawable-port-xxxhdpi/splash.png"),cx-52,497,104,156);
+  await add(join(out,key,"drawable-port-xxxhdpi/mka_native_legacy_splash.webp"),cx-52,497,104,156);
   text+=font(cx,681,key==="grandpublic"?"MAIN":key==="intelligence"?"AI":key.toUpperCase(),15,role.accent,700);
  }
  text+=font(590,742,"Aperçu généré à partir des ressources proposées. Aucun APK signé ou publié.",16,"#BCC6D3",400);

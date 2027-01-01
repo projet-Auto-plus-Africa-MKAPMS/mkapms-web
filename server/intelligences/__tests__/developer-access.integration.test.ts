@@ -159,6 +159,11 @@ async function main(){
    const preparation=await dev.projetPersonnelPreparer({sessionUserId:a.id,id:dossier.id});
    assert.equal(preparation.ok,true);assert.match(preparation.reponse,/synthétiques/);assert.equal(modelRequests,3);
    assert((await dev.fil({sessionId:preparation.sessionId})).some(m=>m.contenu.includes("Bâtiment fixture")));
+   assert(preparation.responseId,"Réponse persistée requise pour le signalement direct du projet");
+   const projectReport={sessionId:preparation.sessionId,responseId:preparation.responseId,reason:"offensant" as const};
+   await assert.rejects(other.signalerReponse(projectReport),{code:"NOT_FOUND"});
+   const reported=await dev.signalerReponse(projectReport);assert(reported.ticketId>0);
+   assert.equal((await dev.signalerReponse(projectReport)).ticketId,reported.ticketId);
    const [sessionProjet]=await db.select().from(inSessions).where(eq(inSessions.id,preparation.sessionId));
    assert.equal(sessionProjet.titre,"Projet : Bâtiment fixture","Titre déterministe, aucun appel de nommage supplémentaire.");
    // Public generalist must never read shadow configuration or forward to a forced candidate, even with live-like flags in this disposable DB.

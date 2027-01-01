@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import { getToken, useAuth } from "../../../lib/auth";
 import { CAPACITE_DOSSIERS_PERSONNELS, MODELES_PROJETS_PERSONNELS, TYPES_PROJETS_PERSONNELS, LIMITE_CONSTRUCTION, type TypeProjetPersonnel } from "@shared/projets-personnels";
 import { trpc } from "../../../lib/trpc";
+import AIResponseReport, { type AIResponseReference } from "../../../components/AIResponseReport";
 
 const LABEL_STATUT: Record<string, string> = {
   cree: "Créé",
@@ -82,7 +83,7 @@ function ProjetsPersonnels({uid}:{uid:number}){
   const [nom,setNom]=useState("");
   const [description,setDescription]=useState("");
   const [plan,setPlan]=useState("");
-  const [reponse,setReponse]=useState("");
+  const [reponse,setReponse]=useState<{texte:string;reference?:AIResponseReference}|null>(null);
   const [erreur,setErreur]=useState("");
   const [confirmation,setConfirmation]=useState("");
   const creer=trpc.intelligences.projetPersonnelCreer.useMutation({onSuccess:p=>{
@@ -93,17 +94,17 @@ function ProjetsPersonnels({uid}:{uid:number}){
     void utils.intelligences.projetsPersonnels.invalidate(cle);setConfirmation("Plan enregistré.");setErreur("");
   },onError:()=>setErreur("Le plan n’a pas été enregistré. Réessayez.")});
   const preparer=trpc.intelligences.projetPersonnelPreparer.useMutation({onSuccess:r=>{
-    if(r.ok){setReponse(r.reponse);setConfirmation("Préparation IA disponible et conservée dans vos conversations.");setErreur("");}
+    if(r.ok){setReponse({texte:r.reponse,reference:r.responseId?{sessionId:r.sessionId,responseId:r.responseId}:undefined});setConfirmation("Préparation IA disponible et conservée dans vos conversations.");setErreur("");}
     else setErreur(r.motif||"Aucune préparation obtenue.");
   },onError:()=>setErreur("La préparation n’a pas abouti. Vérifiez votre accès Travail et réessayez.")});
   const occupe=creer.isPending||enregistrer.isPending||preparer.isPending;
   const dossier=dossiers.data?.find(p=>p.id===detail);
   const capaciteAtteinte=!!dossiers.data&&dossiers.data.length>=CAPACITE_DOSSIERS_PERSONNELS;
-  const ouvrir=(id:number,p:string)=>{setDetail(id);setPlan(p);setReponse("");setErreur("");setConfirmation("");};
+  const ouvrir=(id:number,p:string)=>{setDetail(id);setPlan(p);setReponse(null);setErreur("");setConfirmation("");};
   return <section className="mx-auto max-w-3xl space-y-4 rounded-2xl bg-white p-3 text-slate-900 sm:p-5">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-xl font-semibold">Mes projets</h2><p className="text-sm text-slate-500">Préparez vos développements et dossiers, dans tous les domaines.</p></div>
-      {detail!==null||creation?<button type="button" className="min-h-11 inline-flex items-center gap-1 text-sm font-medium" disabled={occupe} onClick={()=>{setDetail(null);setCreation(false);setErreur("");setConfirmation("");setReponse("");}}><ChevronLeft className="h-4 w-4"/>Mes projets</button>:autorise?<button type="button" className={bouton} disabled={capaciteAtteinte||!dossiers.data} onClick={()=>setCreation(true)}><Plus className="h-4 w-4"/>Nouveau projet</button>:null}
+      {detail!==null||creation?<button type="button" className="min-h-11 inline-flex items-center gap-1 text-sm font-medium" disabled={occupe} onClick={()=>{setDetail(null);setCreation(false);setErreur("");setConfirmation("");setReponse(null);}}><ChevronLeft className="h-4 w-4"/>Mes projets</button>:autorise?<button type="button" className={bouton} disabled={capaciteAtteinte||!dossiers.data} onClick={()=>setCreation(true)}><Plus className="h-4 w-4"/>Nouveau projet</button>:null}
     </header>
     {!autorise&&!acces.isLoading&&<div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">L’accès Travail permet de créer et préparer un projet avec l’IA. Vos dossiers existants restent consultables. <Link className="font-semibold underline" to="/ia/abonnements?audience=developpeur">Voir les offres développeur</Link></div>}
     <p className="text-xs text-slate-500">Capacité technique : {dossiers.data?.length??"—"}/{CAPACITE_DOSSIERS_PERSONNELS} dossiers. Dossiers privés. Préparation et analyse uniquement : aucun dépôt modifié, aucun test exécuté, aucun déploiement.</p>
@@ -127,9 +128,9 @@ function ProjetsPersonnels({uid}:{uid:number}){
       {(dossier.type==="construction"||dossier.type==="industrie")&&<p className="rounded-lg bg-amber-50 p-3 text-xs text-slate-700">{LIMITE_CONSTRUCTION}</p>}
       <label className="block text-sm font-medium">Plan de travail<textarea className={champ+" mt-1"} maxLength={4000} rows={9} value={plan} onChange={e=>{setPlan(e.target.value);setConfirmation("");}} disabled={occupe}/></label>
       <div className="flex flex-wrap gap-2"><button type="button" className={bouton} disabled={occupe||plan===dossier.plan} onClick={()=>enregistrer.mutate({...cle,id:dossier.id,plan})}>{enregistrer.isPending?"Enregistrement…":"Enregistrer le plan"}</button>
-      {autorise&&<button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50" disabled={occupe||plan!==dossier.plan} onClick={()=>{setErreur("");setConfirmation("");setReponse("");preparer.mutate({...cle,id:dossier.id});}}><Sparkles className="h-4 w-4"/>{preparer.isPending?"Préparation…":"Préparer avec l’IA (crédits)"}</button>}</div>
+      {autorise&&<button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 disabled:opacity-50" disabled={occupe||plan!==dossier.plan} onClick={()=>{setErreur("");setConfirmation("");setReponse(null);preparer.mutate({...cle,id:dossier.id});}}><Sparkles className="h-4 w-4"/>{preparer.isPending?"Préparation…":"Préparer avec l’IA (crédits)"}</button>}</div>
       {plan!==dossier.plan&&<p className="text-xs text-slate-500">Enregistrez le plan avant de le soumettre à l’IA.</p>}
-      {reponse&&<article className="rounded-xl bg-slate-50 p-4"><h4 className="mb-2 text-sm font-semibold">Proposition de l’IA</h4><p className="whitespace-pre-wrap break-words text-sm">{reponse}</p></article>}
+      {reponse&&<article className="rounded-xl bg-slate-50 p-4"><h4 className="mb-2 text-sm font-semibold">Proposition de l’IA</h4><p className="whitespace-pre-wrap break-words text-sm">{reponse.texte}</p>{reponse.reference&&<AIResponseReport key={`${reponse.reference.sessionId}:${reponse.reference.responseId}`} reference={reponse.reference} menu/>}</article>}
     </div>}
   </section>;
 }

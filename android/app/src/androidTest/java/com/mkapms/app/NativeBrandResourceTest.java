@@ -3,6 +3,7 @@ package com.mkapms.app;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
@@ -83,6 +84,7 @@ public class NativeBrandResourceTest {
         render(context, monochrome, 432, 432, "native-brand-monochrome.png");
         render(context, splash, 1152, 1152, "native-brand-splash-mark.png");
         for (int orientation : new int[]{Configuration.ORIENTATION_PORTRAIT, Configuration.ORIENTATION_LANDSCAPE}) {
+            Bitmap renderedDay = null;
             for (int night : new int[]{Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES}) {
                 Configuration config = new Configuration(context.getResources().getConfiguration());
                 config.orientation = orientation;
@@ -94,7 +96,17 @@ public class NativeBrandResourceTest {
                 assertTrue("Wrong splash aspect", orientation == Configuration.ORIENTATION_PORTRAIT ? h > w : w > h);
                 String suffix = (orientation == Configuration.ORIENTATION_PORTRAIT ? "portrait" : "landscape") + (night == Configuration.UI_MODE_NIGHT_YES ? "-night" : "-day");
                 // Render with intrinsic aspect; never stretch the logo.
-                render(context, image, w, h, "native-brand-splash-" + suffix + ".png");
+                String capture = "native-brand-splash-" + suffix + ".png";
+                render(context, image, w, h, capture);
+                Bitmap rendered = BitmapFactory.decodeFile(new File(context.getFilesDir(), capture).getAbsolutePath());
+                assertNotNull("Unable to decode installed splash", rendered);
+                if (renderedDay == null) {
+                    renderedDay = rendered;
+                } else {
+                    assertTrue("Day/night alias altered installed pixels or dimensions", renderedDay.sameAs(rendered));
+                    renderedDay.recycle();
+                    rendered.recycle();
+                }
             }
         }
         System.out.println("PASS launcher, round, themed layer, Android 12 splash and four portrait/landscape resources from installed package " + pkg);

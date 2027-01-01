@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ChevronLeft, ChevronRight, ChevronDown, Paintbrush, Camera, FileText,
   Check, Clock, Star, MapPin, Phone, MessageSquare, Shield, Lock,
@@ -948,7 +948,7 @@ export default function CarrosserieGarage() {
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   <button disabled={!destinationCountry} className="rounded-lg bg-[#D4AF37] py-2 text-[10px] font-bold text-white disabled:opacity-40" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Devis</button>
                   <button disabled={!destinationCountry} className="rounded-lg bg-gradient-to-br from-[#102A43] via-[#123E56] to-[#0B6B8F] py-2 text-[10px] font-bold text-white disabled:opacity-40" onClick={(e) => { e.stopPropagation(); setSelectedCarrossierId(c.id); setStep(7); }}>Réserver</button>
-                  {c.phone && <a href={`tel:${c.phone}`} className="rounded-lg border border-[#DCE6EE] py-2 text-[10px] font-semibold text-[#111] text-center" onClick={(e) => e.stopPropagation()}>Appeler</a>}
+                  <Link to="/aide#contact" className="rounded-lg border border-[#DCE6EE] py-2 text-[10px] font-semibold text-[#111] text-center" onClick={(e) => e.stopPropagation()}>Assistance</Link>
                   <button className="rounded-lg border border-[#DCE6EE] py-2 text-[10px] font-semibold text-[#111]" onClick={(e) => { e.stopPropagation(); navigate("/messages"); }}>Message</button>
                 </div>
               </div>

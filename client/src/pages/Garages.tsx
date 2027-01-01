@@ -2,7 +2,7 @@ import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
-import { MapPin, Phone, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
+import { MapPin, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { useAuth } from "../lib/auth";
 import { useCurrency } from "../lib/currency";
@@ -179,7 +179,6 @@ function GaragesMain() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const estimationSource = searchParams.get("source") === "estimation";
   const draft=(useLocation().state as {garageDraft?:{marque?:string;modele?:string;annee?:string;kilometrage?:string;ville?:string;description?:string;keys?:string[]}}|null)?.garageDraft;
   const [q, setQ] = useState("");
   const [city, setCity] = useState("");
@@ -554,7 +553,7 @@ function GaragesMain() {
                       <div>
                         <h4 className="font-bold text-[#111]">{g.name}</h4>
                         <p className="text-xs text-[#6B7280] flex items-center gap-1 mt-0.5"><MapPin size={10} /> {[g.addressLine, g.postalCode, g.city].filter(Boolean).join(", ")}</p>
-                        {g.phone && !estimationSource && <p className="text-xs text-[#6B7280] flex items-center gap-1 mt-0.5"><Phone size={10} /> {g.phone}</p>}
+
                       </div>
                       <div className="text-right">
                         <div className="flex items-center gap-1"><Star size={12} className="text-[#D4AF37]" fill="#D4AF37" /><span className="text-sm font-bold">{Number(g.rating || 0).toFixed(1)}</span></div>
@@ -832,7 +831,7 @@ function GaragesMain() {
               {(g.city || g.addressLine) && (
                 <p className="flex items-center gap-1.5"><MapPin size={14} /> {[g.addressLine, g.postalCode, g.city].filter(Boolean).join(", ")}</p>
               )}
-              {g.phone && !estimationSource && <p className="flex items-center gap-1.5"><Phone size={14} /> {g.phone}</p>}
+
               <p className="flex items-center gap-1.5">
                 <Star size={14} className="fill-amber-400 text-amber-400" />
                 {(g.reviewCount || 0) > 0 ? `${Number(g.rating || 0).toFixed(1)} (${g.reviewCount} avis)` : "Pas encore d’avis"}

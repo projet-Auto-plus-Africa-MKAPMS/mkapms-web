@@ -1,3 +1,4 @@
+import { publicGarageText, declaredGarageServices } from "../shared/garage-public-profile.js";
 /**
  * MKA.P-MS — SEO indépendant par domaine (Règle 6)
  *
@@ -456,11 +457,11 @@ async function garageSeoHead(path: string, baseUrl: string, domainKey: DomainKey
 
   const url = `${baseUrl}/garages/${g.slug || g.id}`;
   const ville = g.city ? ` à ${g.city}` : "";
-  const specialites = (g.specialites || g.services || "").replace(/\s+/g, " ").trim();
+  const specialites = declaredGarageServices(g.specialites, g.services).join(", ");
   const title = `${g.name}${ville} — garage automobile | ${meta.siteName}`;
   const description = (
-    g.description?.replace(/\s+/g, " ").trim().slice(0, 200) ||
-    `${g.name}${ville} : garage automobile vérifié sur MKA.P-MS.` +
+    publicGarageText(g.description).replace(/\s+/g, " ").trim().slice(0, 200) ||
+    `${g.name}${ville} : garage automobile référencé sur MKA.P-MS.` +
       (specialites ? ` Spécialités : ${specialites.slice(0, 120)}.` : "") +
       " Avis, horaires et prise de rendez-vous en ligne."
   );
@@ -482,7 +483,7 @@ async function garageSeoHead(path: string, baseUrl: string, domainKey: DomainKey
   if (g.addressLine) address.streetAddress = g.addressLine;
   if (g.city) address.addressLocality = g.city;
   if (g.postalCode) address.postalCode = g.postalCode;
-  address.addressCountry = g.country || "FR";
+  if (g.country) address.addressCountry = g.country;
 
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -491,13 +492,12 @@ async function garageSeoHead(path: string, baseUrl: string, domainKey: DomainKey
     description,
     url,
     address,
-    ...(g.phone ? { telephone: g.phone } : {}),
     ...(g.logoUrl ? { logo: g.logoUrl, image: g.logoUrl } : {}),
     ...(g.coverUrl ? { image: g.coverUrl } : {}),
     ...(g.latitude && g.longitude
       ? { geo: { "@type": "GeoCoordinates", latitude: Number(g.latitude), longitude: Number(g.longitude) } }
       : {}),
-    ...(g.hours ? { openingHours: g.hours } : {}),
+    ...(g.hours ? { openingHours: publicGarageText(g.hours) } : {}),
     ...(specialites ? { knowsAbout: specialites.split(/[,;]/).map((s) => s.trim()).filter(Boolean).slice(0, 12) } : {}),
     ...reputation,
   };

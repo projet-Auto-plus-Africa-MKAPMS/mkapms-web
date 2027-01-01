@@ -1,3 +1,4 @@
+import { publicGarageText } from "../../shared/garage-public-profile.js";
 import { boostActiveSql } from "../modules/boost-active.js";
 import { z } from "zod";
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
@@ -124,8 +125,7 @@ function localBusinessSchemaMarkup(garage: {
   address?: string | null;
   city?: string | null;
   postalCode?: string | null;
-  phone?: string | null;
-  email?: string | null;
+  country?: string | null;
   rating?: string | null;
   reviewCount?: number;
 }) {
@@ -133,18 +133,16 @@ function localBusinessSchemaMarkup(garage: {
     "@context": "https://schema.org",
     "@type": "AutoRepair",
     name: garage.name,
-    description: garage.description,
+    description: publicGarageText(garage.description),
     address: garage.city
       ? {
           "@type": "PostalAddress",
           streetAddress: garage.address,
           addressLocality: garage.city,
           postalCode: garage.postalCode,
-          addressCountry: "FR",
+          ...(garage.country ? { addressCountry: garage.country } : {}),
         }
       : undefined,
-    telephone: garage.phone,
-    email: garage.email,
     aggregateRating:
       garage.reviewCount && garage.reviewCount > 0
         ? {
@@ -408,7 +406,7 @@ export const seoRouter = router({
       const [garage] = await db
         .select()
         .from(garagesPublics)
-        .where(eq(garagesPublics.id, input.garageId))
+        .where(and(eq(garagesPublics.id, input.garageId), eq(garagesPublics.status, "valide")))
         .limit(1);
       if (!garage) return null;
       // Point 51 — même source que la page visible : les avis publiés.
@@ -423,8 +421,7 @@ export const seoRouter = router({
         address: garage.addressLine,
         city: garage.city,
         postalCode: garage.postalCode,
-        phone: garage.phone,
-        email: garage.email,
+        country: garage.country,
         rating: reputation ? String(reputation.average) : null,
         reviewCount: reputation?.total ?? 0,
       });

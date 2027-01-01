@@ -22,6 +22,9 @@ function RendezVousAtelier() {
   const { country } = useCurrency();
   const [searchParams] = useSearchParams();
   const typeIntervention = searchParams.get("type")?.trim() || "Rendez-vous atelier";
+  const garageParam = searchParams.get("garage");
+  const ciblage = garageParam !== null;
+  const garageCible = trpc.garages.getBySlug.useQuery({slug:garageParam||""},{enabled:ciblage&&!!garageParam,retry:false});
   const [garageId, setGarageId] = useState<number | null>(null);
   const [date, setDate] = useState("");
   const [creneau, setCreneau] = useState<string | null>(null);
@@ -29,8 +32,8 @@ function RendezVousAtelier() {
   const [reference, setReference] = useState("");
 
   // Garages réels et validés (server/routers/garages.ts::list) — jamais une liste inventée.
-  const garages = trpc.garages.list.useQuery({ country: country || undefined, limit: 20 });
-  const garageChoisi = garages.data?.items.find(g => g.id === garageId);
+  const garages = trpc.garages.list.useQuery({ country: country || undefined, limit: 20 },{enabled:!ciblage});
+  const garageChoisi = ciblage ? garageCible.data : garages.data?.items.find(g => g.id === garageId);
 
   const demander = trpc.devis.create.useMutation({
     onSuccess: (d) => {
@@ -82,7 +85,7 @@ function RendezVousAtelier() {
       ) : (
         <div className="mx-4 mt-4 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
           <h3 className="text-sm font-bold text-[#111]">Choisir un garage</h3>
-          {garages.isLoading ? (
+          {ciblage ? <div className="rounded-xl border border-[#DCE6EE] bg-[#F5F8FA] p-3 text-center text-sm"><p className="font-bold">{garageCible.isLoading ? "Chargement…" : garageCible.data ? `${garageCible.data.name}${garageCible.data.city?` · ${garageCible.data.city}`:""}` : "Ce garage n’est pas disponible."}</p><Link to="/garage/prise-rendez-vous" className="mt-2 inline-block text-xs font-bold text-[#0B6B8F]">Choisir un autre garage</Link></div> : garages.isLoading ? (
             <p className="text-sm text-[#6B7280]">Chargement des garages…</p>
           ) : (garages.data?.items.length ?? 0) === 0 ? (
             <p className="text-sm text-[#6B7280]">Aucun garage validé disponible pour l'instant.</p>
@@ -102,7 +105,7 @@ function RendezVousAtelier() {
           {erreur && <p className="text-xs text-red-600">{erreur}</p>}
           <button
             onClick={confirmer}
-            disabled={demander.isPending}
+            disabled={demander.isPending || (ciblage && !garageCible.data)}
             className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-bold text-white flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60"
           >
             {demander.isPending && <Loader2 size={14} className="animate-spin" />}
