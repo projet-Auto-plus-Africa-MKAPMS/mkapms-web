@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Car, Home, MapPin, ShieldCheck, Wrench, ArrowRight } from "lucide-react";
 import { useAuth } from "../../lib/auth";
 import { estNavigateurAccueilOrdinaire } from "../../lib/native";
+import { HOME_MECHANIC_PROVIDER_PATH } from "@shared/partner-journeys";
 import { HOME_MECHANIC_QUOTE_PATH } from "@shared/garage-services";
 
 export default function MecanicienDomicile() {
@@ -20,6 +21,7 @@ export default function MecanicienDomicile() {
       <p className="mx-auto mt-4 max-w-xl text-sm md:text-base leading-relaxed text-white/85">Préparez votre demande de devis pour une réparation ou un entretien sur place. La faisabilité et le prix sont confirmés par le professionnel.</p>
       <Link to={user?HOME_MECHANIC_QUOTE_PATH:`/connexion?next=${encodeURIComponent(HOME_MECHANIC_QUOTE_PATH)}`} className="mt-6 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#F4D35E] px-6 py-3 font-black text-[#102A43]">Préparer mon devis <ArrowRight size={18}/></Link>
       {!user&&<p className="mt-2 text-xs text-white/75">Connectez-vous pour enregistrer et suivre votre demande.</p>}
+      <Link to={HOME_MECHANIC_PROVIDER_PATH} className="mx-auto mt-3 flex w-fit min-h-11 items-center gap-2 rounded-xl border border-white/60 px-4 py-2 text-sm font-bold text-white">Je suis mécanicien à domicile · Espace prestataire <ArrowRight size={16}/></Link>
     </header>
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
       <section><h2 className="mb-4 text-center text-xl font-black">Comment ça marche ?</h2>

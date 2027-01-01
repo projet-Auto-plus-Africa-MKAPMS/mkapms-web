@@ -1,3 +1,4 @@
+import { ALL_PARTNER_JOURNEYS, partnerApplicationPath } from "./partner-journeys.js";
 import { ALL_PLANS, PLAN_CATEGORY_LABELS, type PlanCategory } from "./plans.js";
 import { planHref } from "./plan-navigation.js";
 // Public, fixed targets only. Never include a customer identifier or a search term.
@@ -212,7 +213,8 @@ resume.add("/compte?tab=abonnements");
 // Exact account/settings paths shared by dedicated apps. No arbitrary search, user ID, or external URL.
 export const DEDICATED_ACCOUNT_RESUMES=["/compte","/compte?tab=profil","/compte?tab=profil&section=infos","/compte?tab=abonnements","/notifications","/parametres","/utilisateurs/securite-utilisateur","/utilisateurs/securite-utilisateur?section=password","/utilisateurs/securite-utilisateur?section=mfa","/utilisateurs/securite-utilisateur?section=sessions"] as const;
 // Exact PRO continuations; presentation only. All target procedures keep existing permissions.
-export const DEDICATED_PRO_RESUMES=["/vendre?depot=1","/vente/reservations","/vente/stock","/vente/resume-vendeur","/compte?tab=annonces","/atelier-pro?onglet=ordres","/atelier-pro?onglet=planning","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/partenaires/mes-candidatures","/messagerie","/documents","/pro/avis"] as const;
+export const PARTNER_PROFESSION_RESUMES=ALL_PARTNER_JOURNEYS.map(journey=>partnerApplicationPath(journey.profile));
+export const DEDICATED_PRO_RESUMES=[...PARTNER_PROFESSION_RESUMES,"/vendre?depot=1","/vente/reservations","/vente/stock","/vente/resume-vendeur","/compte?tab=annonces","/atelier-pro?onglet=ordres","/atelier-pro?onglet=planning","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/partenaires/mes-candidatures","/messagerie","/documents","/pro/avis"] as const;
 for(const target of DEDICATED_PRO_RESUMES) resume.add(target);
 export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia"] as const;
 for(const target of [...DEDICATED_ACCOUNT_RESUMES,...DEDICATED_IA_RESUMES]) resume.add(target);
@@ -226,6 +228,7 @@ for (const category of Object.keys(PLAN_CATEGORY_LABELS) as PlanCategory[]) resu
 for (const plan of ALL_PLANS) resume.add(planHref(plan.category,plan.code));
 resume.add("/favoris");
 resume.add("/devis?estimation=1&service=mecanicien-domicile");
+
 export function resumeService(next: string | null) {
   return next && (resume.has(next) || /^\/louer\/(?:particulier|pro|vtc-taxi|utilitaires|camions|minibus|mkapms)\/vehicule\/[1-9][0-9]{0,9}$/.test(next) || /^\/pieces\/produit\/[1-9][0-9]{0,9}$/.test(next)) ? next : undefined;
 }

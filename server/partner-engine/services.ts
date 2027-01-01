@@ -48,6 +48,26 @@ export const PARTNER_SERVICES: PartnerServiceDef[] = [
     keywords: ["garage", "entretien", "revision", "révision", "reparation", "réparation", "vidange", "embrayage"],
   },
   {
+    code: "mecanicien_domicile", label: "Mécanicien à domicile", professions: ["mecanicien_domicile"],
+    keywords: ["mecanicien a domicile", "mécanicien à domicile", "mecanicien mobile", "mécanicien mobile"],
+  },
+  {
+    code: "pneumatiques", label: "Pneumatiques et montage", professions: ["pneumatiques"],
+    keywords: ["montage pneus", "equilibrage pneus", "équilibrage pneus", "crevaison", "géométrie pneus"],
+  },
+  {
+    code: "diagnostic_auto", label: "Diagnostic automobile", professions: ["diagnostic_auto"],
+    keywords: ["diagnostic automobile", "diagnostic electronique", "diagnostic électronique", "recherche de panne"],
+  },
+  {
+    code: "fabrication_auto", label: "Fabrication automobile et équipementiers", professions: ["fabricant"],
+    keywords: ["fabricant automobile", "fabricant pieces", "fabricant pièces", "fabrication automobile"],
+  },
+  {
+    code: "comptable_independant", label: "Comptabilité indépendante", professions: ["comptable_independant"],
+    keywords: ["comptable independant", "comptable indépendant"],
+  },
+  {
     code: "carrosserie",
     label: "Carrosserie",
     professions: ["carrosserie"],

@@ -16,7 +16,7 @@ import { and, count, desc, eq, gte, ilike, inArray, isNull, ne, or, sql } from "
 import { db } from "../db.js";
 import { requireOpenCountry } from "../country-os/index.js";
 import { isKnownCountryCode } from "./world-countries.js";
-import { newsletterSubscribers, partners, seoPages } from "../schema.js";
+import { newsletterSubscribers, partners, seoPages, garagesPublics, users } from "../schema.js";
 import {consentedAudience} from "../services/marketing-consent-policy.js";
 import { smartSearchMetrics } from "../smart-engine/schema.js";
 import { observedMarketSearchScope, canonicalSearchMarket } from "../smart-engine/services/search-taxonomy.js";
@@ -34,11 +34,20 @@ import {
 import { PARTNER_SERVICES, findPartnerService } from "./services.js";
 import {assertNoOpenCorrection} from "./dossier.js";
 import {partnerDetailUrl,partnerOwnerUrl} from "../../shared/partner-application-fields.js";
-import { partnerJourney } from "../../shared/partner-journeys.js";
+import { partnerJourney, HOME_MECHANIC_PROFESSION } from "../../shared/partner-journeys.js";
+import { HOME_MECHANIC_SERVICE, hasHomeMechanicService } from "../../shared/garage-services.js";
+import { TRPCError } from "@trpc/server";
+import { randomUUID } from "node:crypto";
+import { publicGarageText } from "../../shared/garage-public-profile.js";
 
 /** Type de partenaire de la table historique `partners`, déduit du métier. */
 const PROFESSION_TO_PARTNER_TYPE: Record<string, string> = {
   garage: "garage",
+  mecanicien_domicile: "garage",
+  pneumatiques: "garage",
+  diagnostic_auto: "garage",
+  fabricant: "autre",
+  comptable_independant: "autre",
   carrosserie: "garage",
   controle_technique: "garage",
   depannage: "depanneur",
@@ -77,6 +86,7 @@ export interface ApplyInput {
   message?: string | null;
   details?: Record<string, unknown> | null;
   opportunityId?: number | null;
+  requestHomeMechanicListing?: boolean;
 }
 
 export interface ApplyResult {
@@ -85,6 +95,7 @@ export interface ApplyResult {
   status: string;
   /** Ce que le candidat doit comprendre : rien n'est accordé automatiquement. */
   suite: string;
+  homeMechanicListingSubmitted?: boolean;
 }
 
 /** « Devenir partenaire MKA.P-MS » — entrée commerciale publique du portail Pro. */
@@ -99,10 +110,17 @@ export async function applyAsPartner(input: ApplyInput, receiptContext: {languag
       throw new Error("Sélectionnez au moins une prestation correspondant à votre activité.");
     }
   }
+  // This is a private provider application; a public directory record is
+  // created only on explicit request, under the authenticated professional.
+  const requestListing=input.requestHomeMechanicListing===true;
+  if(requestListing&&(input.profession!==HOME_MECHANIC_PROFESSION||!parcours||!input.userId||input.companyName.trim().length<2||!input.city||input.city.trim().length<2||!input.zoneRadiusKm)){
+    throw new TRPCError({code:"BAD_REQUEST",message:"La fiche de mécanicien à domicile exige un compte professionnel, une ville et un rayon d’intervention."});
+  }
   const services = input.services.filter((s) => {
     const service = findPartnerService(s);
     return service !== undefined && (!parcours || service.professions.includes(parcours.code));
   });
+  if(input.profession===HOME_MECHANIC_PROFESSION&&parcours&&!services.includes(HOME_MECHANIC_PROFESSION))services.push(HOME_MECHANIC_PROFESSION);
   // Un investisseur candidate pour n'importe quel pays du monde, y compris un
   // pays où MKA.P-MS n'opère pas encore : c'est le signal recherché, pas un
   // cas à rejeter. Les autres métiers (garage, dépannage…) exigent une
@@ -116,6 +134,24 @@ export async function applyAsPartner(input: ApplyInput, receiptContext: {languag
     await requireOpenCountry(input.countryCode);
   }
   const {row:app,created}=await persistRequestWithReceipt({kind:input.profession==="investisseur"?"investor":"partner",userId:input.userId??null,guestEmail:input.contactEmail,...receiptContext,fingerprint:input},async tx=>{
+  let details=input.details;
+  if(input.profession===HOME_MECHANIC_PROFESSION){
+    details={...details}; delete details.homeMechanicGarageId;
+    if(requestListing&&input.userId){
+      const [owner]=await tx.select({role:users.role,status:users.status,accountType:users.accountType}).from(users).where(eq(users.id,input.userId)).for("update");
+      if(!owner||owner.status!=="active"||owner.accountType!=="professionnel"||!(owner.role==="garage"||owner.role==="pro"))throw new TRPCError({code:"FORBIDDEN",message:"Connectez-vous avec votre compte professionnel de mécanique pour déposer une fiche."});
+      const city=input.city!.trim();const name=input.companyName.trim();
+      if(publicGarageText(name)!==name||publicGarageText(city)!==city)throw new TRPCError({code:"BAD_REQUEST",message:"Le nom professionnel et la ville ne doivent contenir ni téléphone, ni e-mail, ni lien de contact."});
+      // Do not overwrite or duplicate an existing validated or pending profile.
+      const previous=await tx.select({id:garagesPublics.id,services:garagesPublics.services,status:garagesPublics.status}).from(garagesPublics).where(and(eq(garagesPublics.ownerId,input.userId),eq(garagesPublics.country,input.countryCode.toUpperCase()),sql`lower(trim(${garagesPublics.city}))=lower(${city})`,sql`lower(trim(${garagesPublics.name}))=lower(${name})`));
+      const listing=previous.find(p=>hasHomeMechanicService(p.services));
+      if(listing){details.homeMechanicGarageId=listing.id;}
+      else{
+        const [created]=await tx.insert(garagesPublics).values({ownerId:input.userId,name,slug:`mecanicien-domicile-${randomUUID()}`,city,country:input.countryCode.toUpperCase(),services:HOME_MECHANIC_SERVICE,description:(details.activitesDeclarees as string[]).join(" · "),status:"en_attente"}).returning({id:garagesPublics.id});
+        details.homeMechanicGarageId=created.id;
+      }
+    }
+  }
   const [app] = await tx
     .insert(partnerApplications)
     .values({
@@ -131,7 +167,7 @@ export async function applyAsPartner(input: ApplyInput, receiptContext: {languag
       contactEmail: input.contactEmail ?? null,
       contactPhone: input.contactPhone ?? null,
       message: input.message ?? null,
-      details: input.details ?? null,
+      details: details ?? null,
       opportunityId: input.opportunityId ?? null,
       status: "recue",
     })
@@ -169,6 +205,7 @@ export async function applyAsPartner(input: ApplyInput, receiptContext: {languag
     id: app.id,
     reference: app.reference,
     status: app.status,
+    ...(app.profession===HOME_MECHANIC_PROFESSION&&typeof app.details?.homeMechanicGarageId==="number"?{homeMechanicListingSubmitted:true}:{}),
     suite:
       "Candidature enregistrée. Elle est examinée par l'équipe MKA.P-MS : aucun partenariat n'est accordé automatiquement.",
   };

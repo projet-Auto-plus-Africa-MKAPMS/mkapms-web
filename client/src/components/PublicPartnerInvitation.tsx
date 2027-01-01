@@ -1,14 +1,11 @@
 import {Link,useLocation} from "react-router-dom";
 import {ArrowRight,Handshake} from "lucide-react";
-import {partnerJourney} from "@shared/partner-journeys";
+import {partnerJourney,partnerApplicationPath,PARTNER_APPLICATION_PATH} from "@shared/partner-journeys";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
 import "./PublicPartnerInvitation.css";
 
-export const PARTNER_APPLICATION="/partenaires/inscription-partenaire";
-export function partnerApplication(profile?:string){
- const journey=profile?partnerJourney(profile):undefined;
- return journey?PARTNER_APPLICATION+"?profil="+encodeURIComponent(journey.profile):PARTNER_APPLICATION;
-}
+export const PARTNER_APPLICATION=PARTNER_APPLICATION_PATH;
+export const partnerApplication=partnerApplicationPath;
 
 /** Public entry only. No account creation, claim, payment or provider activation. */
 export function PublicPartnerInvitation({profile,compact=false}:{profile?:string;compact?:boolean}){
@@ -55,7 +52,11 @@ export const SERVICE_PARTNER_PROFILES:Readonly<Record<string,string>>={
  "/garage/controle-technique":"controle",
  "/garage/centre-lavage":"lavage",
  "/garage/esthetique-auto":"preparateur",
- "/garage/pneumatiques":"service-automobile",
+ "/garage/pneumatiques":"pneumatiques",
+ "/garage/pneumatiques-avance":"pneumatiques",
+ "/garage/diagnostic-garage":"diagnostic-auto",
+ "/garage/diagnostic-avance":"diagnostic-auto",
+ "/garage/depannage-garage":"depannage",
  "/garage/lavage-preparation":"lavage",
  "/livraison":"transporteur",
  "/livraison-vehicule":"transporteur",

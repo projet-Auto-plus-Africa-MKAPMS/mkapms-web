@@ -176,6 +176,48 @@ export const ADDITIONAL_PARTNER_JOURNEYS: PartnerJourney[] = [
     documents:["Immatriculation","Habilitations et justificatifs réglementaires applicables"],
     process:["Décrivez les activités autorisées.","L'équipe examine le cadre territorial et professionnel.","Aucune offre n'est publiée automatiquement après candidature."],local:false,manual:true,
   },
+  {
+    code:"mecanicien_domicile",profile:"mecanicien-domicile",label:"Mécanicien à domicile",photo:"/images/services/garage.jpg",desc:"Interventions mécaniques mobiles chez le client.",
+    intro:"Présentez votre activité de mécanicien mobile, les interventions que vous réalisez sur place, vos équipements transportables, vos horaires et votre zone de déplacement. Votre fiche prestataire est examinée avant d'être visible dans le parcours Mécanicien à domicile.",
+    activities:["Diagnostic automobile","Vidange et filtres","Freinage","Batterie et démarrage","Entretien courant","Petite mécanique","Contrôles préventifs"],
+    questions:[["vehicules","Véhicules pris en charge","Types de véhicules et motorisations"],["equipements","Équipements mobiles et limites d'intervention","Matériel transportable, travaux nécessitant un atelier"],["disponibilites","Créneaux et déplacements","Horaires, frais de déplacement et secteurs desservis"]],
+    documents:["Justificatifs d’activité indépendante ou d’entreprise","Assurance professionnelle et qualifications adaptées aux interventions"],
+    process:["Présentez vos prestations et votre zone de déplacement.","L’équipe vérifie votre dossier et votre fiche professionnelle.","Après validation, votre fiche pourra être visible dans le portail Mécanicien à domicile, et les devis resteront gérés sur MKA.P-MS."],local:true,
+  },
+  {
+    code:"pneumatiques",profile:"pneumatiques",label:"Centres et spécialistes pneumatiques",photo:"/b2b-pro/frein.webp",desc:"Montage, équilibrage, géométrie et réparation de pneus.",
+    intro:"Présentez votre centre ou service mobile spécialisé en pneumatiques, les dimensions traitées, le matériel et les interventions réellement proposées. Précisez les limites de prise en charge selon le véhicule.",
+    activities:["Montage de pneus","Équilibrage","Réparation de crevaison","Géométrie","Pneumatiques professionnels"],
+    questions:[["dimensions","Dimensions et véhicules acceptés","Tourisme, utilitaires, poids lourds"],["materiel","Matériel et installations","Démonte-pneu, équilibreuse, géométrie"],["creneaux","Disponibilité et délais","Sur rendez-vous ou visite au centre"]],
+    documents:["Justificatifs d’activité professionnelle","Assurances et qualifications selon les travaux"],process:["Décrivez les opérations et les véhicules pris en charge.","Le dossier et les moyens techniques sont examinés.","Les demandes compatibles sont étudiées après validation."],local:true,
+  },
+  {
+    code:"diagnostic_auto",profile:"diagnostic-auto",label:"Spécialistes du diagnostic automobile",photo:"/images/services/diagnostic.jpg",desc:"Recherche de pannes et contrôles techniques non réglementaires.",
+    intro:"Présentez vos méthodes d’identification de pannes, les systèmes et véhicules compatibles et votre matériel de diagnostic. Distinguez les contrôles réellement mesurés des simples conseils ; ce métier ne remplace pas un centre de contrôle technique réglementaire.",
+    activities:["Diagnostic électronique","Recherche de pannes","Contrôles électriques","Analyse de symptômes","Rapport de diagnostic"],
+    questions:[["systemes","Systèmes et véhicules compatibles","Électronique, électrique, motorisations"],["materiel","Outils et méthodes","Valises et tests réellement disponibles"],["rapports","Modalités et délais du diagnostic","Sur site ou en atelier, rapport écrit"]],
+    documents:["Justificatifs d’activité professionnelle","Assurances et qualifications adaptées"],process:["Déclarez les compétences et l’équipement.","L’équipe examine les conditions d’intervention.","Les demandes sont orientées après validation et selon les moyens disponibles."],local:true,
+  },
+  {
+    code:"fabricant",profile:"fabricant",label:"Fabricants automobiles et équipementiers",photo:"/b2b-pro/pieces.webp",desc:"Production de véhicules, pièces et équipements.",
+    intro:"Présentez votre capacité de fabrication, les produits et références fabriqués, les marchés desservis et les possibilités de collaboration avec les professionnels. Le dossier distingue la fabrication, la distribution et l'approvisionnement.",
+    activities:["Fabrication véhicules","Fabrication pièces","Équipements automobiles","Production sur cahier des charges","Approvisionnement en lots"],
+    questions:[["production","Capacités et spécialités de fabrication","Produits, références, quantités"],["qualite","Qualité et conformité documentées","Certifications applicables, traçabilité"],["logistique","Marchés et modalités de livraison","Pays desservis, délais, conditions"]],
+    documents:["Immatriculation professionnelle","Justificatifs de production et conformité applicables"],process:["Déclarez les produits et capacités de fabrication.","L’équipe vérifie les références et conditions.","Toute collaboration commerciale nécessite un accord distinct."],local:false,
+  },
+  {
+    code:"comptable_independant",profile:"comptable-independant",label:"Comptables indépendants",photo:"/b2b-pro/offres.webp",desc:"Accompagnement comptable indépendant des professionnels.",
+    intro:"Présentez votre activité indépendante, vos missions, vos qualifications et les territoires où vous pouvez exercer. Précisez le type d'entreprises accompagnées sans communiquer d'informations confidentielles de clients.",
+    activities:["Suivi comptable","Facturation","Préparation administrative","Accompagnement des entreprises","Reporting"],
+    questions:[["clientele","Entreprises accompagnées","Indépendants, garages, entreprises"],["perimetre","Qualifications et périmètre","Pays, habilitations, spécialités"],["modalites","Délais et mode d’intervention","À distance, sur place, forfait"]],
+    documents:["Justificatifs d’activité professionnelle","Habilitation ou inscription professionnelle si applicable"],process:["Décrivez votre périmètre d’exercice.","Les qualifications et conditions sont examinées.","La mise en relation reste soumise à un accord distinct."],local:false,
+  },
 ];
 export const ALL_PARTNER_JOURNEYS = [...PARTNER_JOURNEYS,...ADDITIONAL_PARTNER_JOURNEYS];
 export const partnerJourney = (value: string) => ALL_PARTNER_JOURNEYS.find(j => j.profile === value || j.code === value);
+
+/** URLs métiers dédiées ; l'entrée sans profil reste le formulaire général. */
+export const PARTNER_APPLICATION_PATH="/partenaires/inscription-partenaire";
+export const HOME_MECHANIC_PROFESSION="mecanicien_domicile";
+export const partnerApplicationPath=(profile?:string)=>{const j=profile?partnerJourney(profile):undefined;return j?PARTNER_APPLICATION_PATH+"?profil="+encodeURIComponent(j.profile):PARTNER_APPLICATION_PATH;};
+export const HOME_MECHANIC_PROVIDER_PATH=PARTNER_APPLICATION_PATH+"?profil=mecanicien-domicile";

@@ -1,3 +1,4 @@
+import { HOME_MECHANIC_PROVIDER_PATH } from "@shared/partner-journeys";
 import { resumeService } from "@shared/serviceNavigation";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -29,7 +30,7 @@ export default function Connexion() {
   const nativeVariant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation(),signupAllowed=presentation?.signup!==false;
   const iaWeb=!nativeVariant&&isGeneralIaResume(searchParams.get("next"));
   const [mode, setMode] = useState<"login" | "register" | "forgot">(modeForAuth(searchParams.get("tab"),signupAllowed));
-  const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: (presentation?.defaultProfile??"particulier") as string });
+  const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: (searchParams.get("next")===HOME_MECHANIC_PROVIDER_PATH&&signupAllowed&&(!nativeVariant||nativeVariant==="pro")?"garage":presentation?.defaultProfile??"particulier") as string });
   const changeMode=(next:"login"|"register"|"forgot")=>{if(next==="register"&&!signupAllowed)return;if(presentation){const p=new URLSearchParams(searchParams);next==="login"?p.delete("tab"):p.set("tab",next);setSearchParams(p);setForm(f=>({...f,password:""}));setForgotSent(false);}setMode(next);};
   useEffect(()=>{if(presentation)setMode(modeForAuth(searchParams.get("tab"),signupAllowed));},[presentation,searchParams,signupAllowed]);
   const [forgotSent, setForgotSent] = useState(false);

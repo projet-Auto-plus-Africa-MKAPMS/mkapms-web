@@ -1,4 +1,4 @@
-import { resumeService, DEDICATED_ACCOUNT_RESUMES, DEDICATED_IA_RESUMES, DEDICATED_PRO_RESUMES } from "@shared/serviceNavigation";
+import { resumeService, DEDICATED_ACCOUNT_RESUMES, DEDICATED_IA_RESUMES, DEDICATED_PRO_RESUMES, PARTNER_PROFESSION_RESUMES } from "@shared/serviceNavigation";
 
 type TabStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 const GOOGLE_KEY = "mkapms_google_resume_v1";
@@ -42,13 +42,14 @@ const NATIVE_IA_PRO_CONVERSATION = "/intelligences?domaine=professionnel";
 const NATIVE_ACCOUNT_RESUME = new Set<string>(DEDICATED_ACCOUNT_RESUMES);
 const NATIVE_IA_RESUME = new Set<string>(DEDICATED_IA_RESUMES);
 const EXACT_NATIVE_PRO_RESUME=new Set<string>(DEDICATED_PRO_RESUMES);
+const EXACT_PARTNER_PROFESSION_RESUME=new Set<string>(PARTNER_PROFESSION_RESUMES);
 const NATIVE_PRO_RESUME = new Set(["/missions-professionnelles", "/atelier-pro", "/vente/resume-vendeur", "/pro/demarrer", "/espace-transporteur", "/comptables"]);
 /** Dedicated native apps default to their own start; resume a validated action within PRO. */
 export function resolveSessionDestination(nativeStart: string | null, next: string | null | undefined, fallback: string) {
   const target = resumeService(next ?? null);
   if (nativeStart) {
     const path = target?.split("?")[0];
-    if (target && (path === nativeStart || (["/espace-pro","/investissement","/intelligence"].includes(nativeStart)&&NATIVE_ACCOUNT_RESUME.has(target)) || (nativeStart==="/intelligence"&&NATIVE_IA_RESUME.has(target)) || (nativeStart === "/" && target === "/acheter/reprise") || (nativeStart === "/espace-pro" && (EXACT_NATIVE_PRO_RESUME.has(target)||path&&NATIVE_PRO_RESUME.has(path))) ||
+    if (target && (path === nativeStart || (["/espace-pro","/investissement","/intelligence"].includes(nativeStart)&&NATIVE_ACCOUNT_RESUME.has(target)) || (nativeStart==="/intelligence"&&NATIVE_IA_RESUME.has(target)) || (nativeStart === "/" && (target === "/acheter/reprise"||EXACT_PARTNER_PROFESSION_RESUME.has(target))) || (nativeStart === "/espace-pro" && (EXACT_NATIVE_PRO_RESUME.has(target)||path&&NATIVE_PRO_RESUME.has(path))) ||
       (nativeStart === "/intelligence" && (target === NATIVE_IA_PRO_CONVERSATION || path === "/ia/abonnements")))) return target;
     return nativeStart;
   }
