@@ -1,6 +1,6 @@
 import {and,desc,eq,gte,inArray,sql} from 'drizzle-orm';
 import {db} from '../db.js';
-import {payments,partsOrders,partsOrderItems,partsCatalog,annonces,bookings} from '../schema.js';
+import {payments,partsOrders,partsOrderItems,partsCatalog,annonces,bookings,users} from '../schema.js';
 import {notifications} from '../modules/core.js';
 import {orderItems} from '../order-engine/schema.js';
 import {TERMINAL_INTERNAL_STATUSES,type InternalOrderStatus} from '../order-engine/contract.js';
@@ -31,6 +31,10 @@ export async function notifyOrderPaymentPending(kind:Kind,id:number,owner:number
  const target=await payable(kind,id,owner);if(!target)return false;
  return db.transaction(async tx=>{
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`mkapms-reminder:${owner}:${kind}:${id}`}))`);
+  // Account deletion takes this same user row lock before erasing notices and
+  // reminder claims. Never recreate either for a closed or suspended account.
+  const [account]=await tx.select({status:users.status}).from(users).where(eq(users.id,owner)).for('update');
+  if(account?.status!=='active')return false;
   // Recheck local provider confirmation inside the transaction before creating a notice.
   const settled=await tx.select({id:payments.id}).from(payments).where(and(q,inArray(payments.status,['paid','refunded']))).limit(1);if(settled.length)return false;
   const prior=await tx.execute(sql`select 1 from order_checkout_reminders where buyer_id=${owner} and payment_kind=${kind} and target_id=${id} and created_at>${new Date(now.getTime()-20*3600000)} limit 1`);if(prior.rows.length)return false;
