@@ -39,6 +39,7 @@ for(const [name,engine,width,account,installed] of variants){
   await p.getByRole('button',{name:'Ouvrir le menu'}).click();
   const privacy=p.getByRole('dialog',{name:account?'Menu personnel AL-HUDHUD·M':'Menu AL-HUDHUD·M'});
   assert.equal(await privacy.getByRole('link',{name:'Confidentialité et usage',exact:true}).getAttribute('href'),'/confidentialite');
+  if(!account){assert.equal(await p.locator('header').getByRole('button',{name:'Nouveau fil',exact:true}).count(),0);await privacy.getByRole('button',{name:'Nouvelle conversation',exact:true}).waitFor();}
   await privacy.getByRole('button',{name:'Fermer',exact:true}).click();assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'home');
   await composer.fill('Brouillon conservé fixture');await composer.blur();
   await dock.locator('[data-tab=assistant]').click();await p.getByRole('heading',{name:'Mon assistant',exact:true}).waitFor();assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'assistant');assert(!(await composer.isVisible()));

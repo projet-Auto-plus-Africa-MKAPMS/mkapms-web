@@ -638,7 +638,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>{if(installedStandalone)setMobileTab("home");setTravailVisiteur(true);}} disabled={bloque}>Travail</button>
         </div>
         <div className="alhud-header-actions">
-          {voiceInHeader?renderVoiceButton(true):<button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);if(installedStandalone)setMobileTab("home");}}><Plus/></button>}
+          {voiceInHeader?renderVoiceButton(true):installedStandalone?<span aria-hidden="true" className="alhud-round-button alhud-empty-voice-slot"/>:<button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);if(installedStandalone)setMobileTab("home");}}><Plus/></button>}
           <Link to={iaScopedAuthLink("/connexion?next=%2Fintelligence")} className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>

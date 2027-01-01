@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Mic, MicOff, Settings2, X } from "lucide-react";
 import { type VoiceLanguage } from "../lib/voicePreferences";
 import { chooseLocalVoice, searchableLocaleChoices, matchesVoiceSearch, compatibleLocalVoices, localVoiceOptions, readTurnVoicePreferences, writeTurnVoicePreferences, type TurnVoicePreferences } from "../lib/standaloneVoicePreferences";
+import { isIntelligenceInstalledPresentation } from "../lib/appVariant";
 import { useInterfaceLanguage } from "../lib/interfaceLanguage";
 import { nativeSpeechAvailable, nativeSpeechExpected, startNativeSpeech, resetNativeSpeechConsent } from "../lib/nativeSpeech";
 import { nativeTtsAvailable, nativeTtsVoices, isNativeTtsVoice, startNativeTts } from "../lib/nativeTts";
@@ -14,8 +15,8 @@ type Reply = { ok: boolean; reponse: string; motifPublic?: string };
 type Phase = "ready" | "permission" | "listening" | "waiting" | "starting" | "speaking";
 type Session = { stop: () => void; cancel?: () => void };
 const stateText: Record<Phase, string> = {
-  ready: "", permission: "Connexion…",
-  listening: "En ligne", waiting: "En ligne", starting: "En ligne", speaking: "En ligne",
+  ready: "", permission: "Autorisation du micro…",
+  listening: "Je vous écoute…", waiting: "Je réfléchis…", starting: "Préparation de la voix…", speaking: "Je vous réponds…",
 };
 
 /** Mode mains libres par tours et synthèse locale : le moteur conversationnel du parent
@@ -24,6 +25,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   initialLanguage: VoiceLanguage; ownerId?:number|null; blocked: boolean; onTurn: (text: string) => Promise<Reply | undefined>;
   onClose: () => void; onVoiceSettings?: () => void;
 }) {
+  const installed=isIntelligenceInstalledPresentation();
   const [preferences,setPreferences]=useState(()=>readTurnVoicePreferences(initialLanguage,ownerId));
   const {language,voiceLanguage,theme,voiceName,rate,pitch,volume,autoSend}=preferences;
   const change=<K extends keyof TurnVoicePreferences>(key:K,value:TurnVoicePreferences[K])=>{if(settings){const next={...preferences,[key]:value};preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);}};
@@ -156,12 +158,18 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       else {textRef.current="";pauseSession();setPhase("ready");}
     };
     const handlers={
-      onText:(value:string,final=true)=>{if(current()){finalReceived=final;textRef.current=value.slice(0,4000);setPulse(n=>n+1);}},
-      onListening:()=>{if(current())setPhase("listening");},
+      onText:(value:string,final=true)=>{if(current()){finalReceived=final;textRef.current=value.slice(0,4000);setPulse(n=>n+1);if(!final)watchRecognition(25000,"La reconnaissance n’a pas finalisé vos paroles. Réessayez.");}},
+      onListening:()=>{if(current()){setPhase("listening");watchRecognition(30000,"Aucune parole finale détectée. Réactivez le micro.");}},
       onLevel:(v:number)=>{if(current())setLevel(v);},
       onError:(message:string)=>{if(current()){setNotice(message);const failed=recognition.current;finish(false);try{if(failed?.cancel)failed.cancel();else failed?.stop();}catch{/* already ended */}}},
-      onEnd:()=>finish(),
+      onEnd:()=>{if(current()&&!finalReceived&&running.current&&!mutedRef.current)setNotice("Aucune parole finale détectée. Réactivez le micro.");finish();},
     };
+    // Some mobile browsers expose recognition but never fire onstart/onend.
+    // Avoid a permanent false listening state or an orphaned microphone.
+    function watchRecognition(ms:number,message:string) {
+      stopTimer();deadline.current=window.setTimeout(()=>{if(current())handlers.onError(message);},ms);
+    }
+    watchRecognition(45000,"Le microphone n’a pas confirmé le démarrage. Vérifiez son autorisation et réessayez.");
     try {
       let session:Session|null=null;
       if(native)session=startNativeSpeech(locale,handlers);
@@ -169,7 +177,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
         const Ctor=speechRecognitionConstructor();
         if(Ctor){
           const reco=new Ctor();reco.lang=locale;reco.continuous=false;reco.interimResults=true;
-          reco.onstart=()=>{if(current())setPhase("listening");};
+          reco.onstart=handlers.onListening;
           reco.onresult=e=>{
             let transcript="",allFinal=e.results.length>0;
             for(let i=0;i<e.results.length;i++){transcript+=e.results[i][0].transcript;allFinal=allFinal&&e.results[i].isFinal;}
@@ -237,14 +245,14 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   }
   const listening=phase==="listening"||phase==="permission";
   const busy=phase==="waiting"||blocked;
-  return createPortal(<section ref={dialog} className="alhud-turn-voice" data-theme={theme} data-phase={phase}
+  return createPortal(<section ref={dialog} className="alhud-turn-voice" data-theme={theme} data-phase={phase} data-installed={installed||undefined}
     role="dialog" aria-modal="true" aria-label="Conversation vocale par tours" onKeyDown={e=>{
       if(e.key==="Escape"){e.preventDefault();close();}
       if(e.key==="Tab"){const all=Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href]")??[]).filter(el=>el.getClientRects().length);if(!all.length)return;const first=all[0],last=all.at(-1)!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
     }}>
     <header className="alhud-turn-head">
       <button ref={closeButton} type="button" aria-label="Fermer la conversation vocale" onClick={close}><X/></button>
-      <div><small>Conversation vocale par tours</small></div>
+      <div><small>{installed?"Conversation vocale":"Conversation vocale par tours"}</small></div>
       <button type="button" aria-label="Réglages de conversation vocale" aria-expanded={settings} onClick={()=>setSettings(v=>!v)}><Settings2/></button>
     </header>
     {settings&&<section className="alhud-turn-settings" aria-label="Réglages vocaux">
@@ -259,20 +267,20 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       {!canSpeak&&<p role="status">{voiceUnavailable}</p>}
       <p>Conversation par tours mains libres (pas de duplex temps réel). Après autorisation, seul le texte final est envoyé automatiquement et la réponse est lue à voix haute. La réponse utilise uniquement une voix locale compatible de votre appareil. Les langues de conversation et de lecture sont indépendantes ; seules les voix réellement installées sont proposées. Le choix de voix change la prononciation, pas la traduction. La reconnaissance du navigateur peut utiliser son propre service distant ; Android demande l’accord natif adapté. MKA.P-MS reçoit le texte de vos paroles, pas le flux audio.</p>
       <label className="alhud-turn-auto"><input type="checkbox" checked={autoSend} disabled={listening||busy} onChange={e=>{change("autoSend",e.target.checked);if(!e.target.checked){pauseSession();if(recognition.current)cancelListening();}}}/> Autoriser l’envoi automatique du texte final de mes paroles (désactivé par défaut)</label>
-      <p>Le choix est mémorisé pour cet espace. Désactivez-le à tout moment. Le micro ne démarre que sur votre action ; les autorisations du système restent sous votre contrôle. Les mouvements réagissent aux événements vocaux disponibles, pas à un niveau sonore inventé.</p>
+      <p>Le choix est mémorisé pour cet espace. Désactivez-le à tout moment. Le micro ne démarre que sur votre action ; les autorisations du système restent sous votre contrôle. La respiration visuelle est décorative. Les pulsations réagissent aux événements vocaux disponibles, pas à un niveau sonore inventé.</p>
       {native&&<button type="button" disabled={listening||busy} onClick={async()=>{try{await resetNativeSpeechConsent();setNotice("Choix de dictée Android réinitialisé.");}catch{setNotice("La réinitialisation native n’est pas disponible dans cette version. Vous pouvez révoquer le micro dans les réglages Android.");}}}>Réinitialiser mes choix de dictée Android</button>}
       {onVoiceSettings&&<button type="button" onClick={()=>{close();onVoiceSettings();}}>Autres réglages du compte</button>}
     </section>}
     <main className="alhud-turn-stage">
       <div className="alhud-turn-orb" style={{"--alhud-local-level":phase==="listening"?level:0} as CSSProperties} aria-hidden="true"><span key={pulse} data-pulse={pulse>0}/><i/><b/></div>
-      <p className="alhud-turn-status" role="status">{stateText[phase]}</p>
+      <p className="alhud-turn-status" role="status">{installed?(phase==="ready"&&canListen&&canSpeak&&!sessionStarted&&!notice?"Activer le micro":stateText[phase]):phase==="ready"?"":phase==="permission"?"Connexion…":"En ligne"}</p>
       {!canListen&&<p role="alert">{nativeMissing?"Le module microphone Android n’est pas disponible dans cette version. Ouvrez AL-HUDHUD·M dans le navigateur ou continuez à écrire.":"La reconnaissance vocale n’est pas disponible sur ce navigateur."}</p>}
       {notice&&<p role="alert" className="alhud-turn-notice">{notice}</p>}
-      {!sessionStarted&&!autoSend&&canListen&&canSpeak&&<p className="alhud-turn-explainer">En activant le micro, vos paroles finales seront envoyées automatiquement et les réponses seront lues à voix haute.</p>}
+      {!sessionStarted&&!autoSend&&canListen&&canSpeak&&<p id="alhud-turn-consent" className={installed?"alhud-turn-consent":"alhud-turn-explainer"}>{installed?"Envoi automatique des paroles · réponse vocale":"En activant le micro, vos paroles finales seront envoyées automatiquement et les réponses seront lues à voix haute."}</p>}
       {!settings&&!canSpeak&&canListen&&phase==="ready"&&<p role="status">{voiceUnavailable}</p>}
     </main>
     <footer className="alhud-turn-controls">
-      <button type="button" aria-pressed={muted} aria-label={!sessionStarted?(muted?"Réactiver le microphone":"Activer la conversation vocale"):muted?"Réactiver le microphone":"Couper le microphone"} disabled={!sessionStarted&&(!canListen||busy||!canSpeak)} onClick={toggleMic}>{muted?<MicOff/>:<Mic/>}</button>
+      <button type="button" aria-pressed={muted} aria-describedby={!sessionStarted&&!autoSend&&canListen&&canSpeak?"alhud-turn-consent":undefined} aria-label={!sessionStarted?(muted?"Réactiver le microphone":"Activer la conversation vocale"):muted?"Réactiver le microphone":"Couper le microphone"} disabled={!sessionStarted&&(!canListen||busy||!canSpeak)} onClick={toggleMic}>{muted?<MicOff/>:<Mic/>}</button>
       <button type="button" className="alhud-turn-end" aria-label="Raccrocher" onClick={close}><X/></button>
     </footer>
   </section>, document.body);
