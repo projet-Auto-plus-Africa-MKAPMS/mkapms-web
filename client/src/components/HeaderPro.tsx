@@ -10,7 +10,9 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowLeftRight, Building2, Handshake, Truck, Star, HelpCircle } from "lucide-react";
 import { Logo } from "./Logo";
 import { useAuth } from "../lib/auth";
-import { isDedicatedVariant } from "../lib/appVariant";
+import { isDedicatedVariant, nativeVariantCurrent } from "../lib/appVariant";
+import { estNavigateurAccueilOrdinaire } from "../lib/native";
+import { useDomain } from "../lib/domain";
 import { useCurrency } from "../lib/currency";
 import { CurrencySelect, NotificationsBell } from "./Layout";
 import RegionalLocaleButton from "./RegionalLocaleButton";
@@ -41,17 +43,22 @@ export default function HeaderPro() {
   const t=useNavigationTranslation();
   const { user, logout } = useAuth();
   const { country } = useCurrency();
+  const domain=useDomain();
+  const variant=nativeVariantCurrent();
+  const mainApp=variant==="grandpublic"||(!variant&&!domain.isPro&&!estNavigateurAccueilOrdinaire());
+  const localMainReturn=mainApp&&!domain.isPro;
+  const returnLabel=mainApp?"Retour à l’application":"Plateforme principale";
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0A0A0A]/95 backdrop-blur text-white">
+    <header data-main-app={mainApp?"true":undefined} className="mka-b2b-header sticky top-0 z-40 border-b border-white/10 bg-[#0A0A0A]/95 backdrop-blur text-white">
       {/* Ligne 1 : identité + compte */}
       <div className="border-b border-white/5">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
+        <div className="mka-b2b-header-row mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4">
           <Link to="/b2b" className="flex items-center gap-2" aria-label="MKA.P-MS Pro — Accueil">
             <Logo variant={user ? "closed" : "open"} size={26} withWordmark className="shrink-0" />
             <span className="hidden text-[10px] font-bold uppercase tracking-widest text-[#D4AF37] sm:inline">Pro</span>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="mka-b2b-account-actions flex items-center gap-2">
             {country && <span className="hidden text-xs text-white/50 md:inline">{country}</span>}
             <div className="hidden sm:block [&_select]:bg-white/5 [&_select]:text-white/80 [&_select]:border-white/15">
               <CurrencySelect />
@@ -69,19 +76,25 @@ export default function HeaderPro() {
                 {t("Connexion")}
               </Link>
             )}
-            <Link
+            {localMainReturn ? <Link
+              to="/"
+              className="hidden items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 lg:flex"
+            >
+              <ArrowLeftRight size={13} />
+              {t(returnLabel)}
+            </Link> : <Link
               to="https://www.mkapms.site/"
               className="hidden items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10 lg:flex"
             >
               <ArrowLeftRight size={13} />
-              {t("Plateforme principale")}
-            </Link>
+              {t(returnLabel)}
+            </Link>}
           </div>
         </div>
       </div>
 
       {/* Ligne 2 : navigation B2B */}
-      <nav className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 scrollbar-hide" aria-label={t("Navigation B2B")}>
+      <nav className="mka-b2b-nav mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 py-2 scrollbar-hide" aria-label={t("Navigation B2B")}>
         <RegionalLocaleButton className="text-white/80"/>
         {B2B_NAV.map((item) => (
           <Link
@@ -98,13 +111,19 @@ export default function HeaderPro() {
             {t(item.label)}
           </Link>
         ))}
-        <Link
-          to="https://www.mkapms.site/"
-          className="ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10 lg:hidden"
+        {localMainReturn ? <Link
+          to="/"
+          className={`mka-b2b-return flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10 lg:hidden ${mainApp?"order-first":"ml-auto"}`}
         >
           <ArrowLeftRight size={13} />
-          {t("Plateforme principale")}
-        </Link>
+          {t(returnLabel)}
+        </Link> : <Link
+          to="https://www.mkapms.site/"
+          className={`mka-b2b-return flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/70 hover:bg-white/10 lg:hidden ${mainApp?"order-first":"ml-auto"}`}
+        >
+          <ArrowLeftRight size={13} />
+          {t(returnLabel)}
+        </Link>}
       </nav>
     </header>
   );

@@ -6,13 +6,14 @@ assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
 const rows=[1,2,3,4].map(id=>({id,titre:"Fixture "+id,type:"vente",famille:"auto",prix:1200,categorieAnnonce:"particulier",pays:"GN",ville:"Conakry"}));
 const engines=[["chromium",chromium,process.env.CHROMIUM_PATH||undefined]];
 if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_PATH||undefined]);
-async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false,installed=null}={}){
+async function setup(browser,width,{reducedMotion="no-preference",classic=false,safe=0,native=false,installed=null,signed=false}={}){
  const ctx=await browser.newContext({viewport:{width,height:844},reducedMotion,locale:"fr-FR",hasTouch:width<1024,isMobile:width<1024,...(native?{userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.11 (grandpublic)"}:{})});
  // Explicitly refuse optional analytics in these navigation fixtures; no consent overlay blocks the controls.
  await ctx.addCookies([{name:"mkapms_audience_v1",value:"no",url:origin},{name:"mkapms_search_metrics_v2",value:"no",url:origin}]);
  await ctx.addInitScript(()=>{localStorage.setItem("mkapms_country","GN");localStorage.setItem("mkapms_country_origin","manual");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});});
 
  // Browser API signals only: these are not physical Android/iPhone tests.
+ if(signed)await ctx.addInitScript(()=>localStorage.setItem("mkapms_token","fixture-local-credentials"));
  if(installed==="ios")await ctx.addInitScript(()=>Object.defineProperty(navigator,"standalone",{value:true}));
  if(installed==="pwa")await ctx.addInitScript(()=>{
   const original=window.matchMedia.bind(window);
@@ -25,7 +26,9 @@ async function setup(browser,width,{reducedMotion="no-preference",classic=false,
   const u=new URL(route.request().url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
   const res=ns.map((m,i)=>{
    const a=inputs[i]?.json??inputs.json??{};let json;
-   if(m==="auth.me")json=null;
+   if(m==="auth.me")json=signed?{id:42,uid:42,name:"Compte fixture",email:"fixture@example.invalid",role:"user",accountType:"particulier",country:"GN"}:null;
+   else if(m==="notifications.unreadCount")json=0;
+   else if(m==="notifications.list")json=[];
    else if(m==="currency.rates")json={rates:{EUR:1,GNF:10000},live:false};
    else if(m==="resilience.acces")json={open:true};
    else if(m==="annonces.list"){const items=rows.filter(r=>(!a.type||r.type===a.type)&&(!a.famille||r.famille===a.famille)&&(!a.pays||r.pays===a.pays)&&(!a.categorieAnnonce||r.categorieAnnonce===a.categorieAnnonce));json={items,total:items.length};}
@@ -216,6 +219,18 @@ for(const [kind,browserType,executablePath] of engines){
    assertStatusBand(await measure(p),0,"zero inset restored",true);
    assert.deepEqual(errors,[]);await ctx.close();
    console.log(kind+" "+width+"px "+(native?"MAIN UA":installed||"web")+" zero-inset PASS");
+  }
+  // MAIN installed app entering the separate B2B portal. Simulate the real iOS
+  // notch 59px and zero-inset Android WebView; test only this route's chrome.
+  for(const [width,native,installed,safe,signed] of [[320,true,null,0,true],[390,true,null,0,false],[390,false,"ios",59,true],[768,false,"ios",24,false],[1024,false,"pwa",0,true]]){
+   const {ctx,p,errors}=await setup(browser,width,{native,installed,safe:0,signed});
+   await p.goto(origin+"/b2b?metier=partenaires",{waitUntil:"domcontentloaded"});
+   const header=p.locator(".mka-b2b-header");await header.waitFor();await p.getByRole("heading",{name:"Rejoindre le réseau",exact:true}).waitFor();
+   await header.evaluate((e,n)=>e.style.setProperty("--mka-b2b-safe-top",n+"px"),safe);
+   const check=async()=>{const r=await header.evaluate(e=>({top:e.getBoundingClientRect().top,row:e.querySelector(".mka-b2b-header-row").getBoundingClientRect().top,padding:parseFloat(getComputedStyle(e).paddingTop),overflow:document.documentElement.scrollWidth>innerWidth+2}));near(r.padding,safe,"B2B exact inset");near(r.top,0,"B2B sticky top");near(r.row,safe,"B2B controls clear OS bar");assert(!r.overflow,JSON.stringify(r));};
+   await check();await scroll(p,600);await check();await scroll(p,0);await check();
+   if(signed)await header.getByRole("button",{name:"Quitter",exact:true}).waitFor();
+   const ret=header.getByRole("link",{name:"Retour à l’application",exact:true});assert.equal(await ret.count(),1);assert.equal(await ret.getAttribute("href"),"/");await ret.click();await p.waitForURL(origin+"/");await p.getByTestId("home-intelligent-search").waitFor();assert.equal(await p.locator(".mka-b2b-header").count(),0);assert.deepEqual(errors,[]);await ctx.close();console.log(kind+" "+width+"px B2B safe area and MAIN return PASS");
   }
  }finally{await browser.close();}
 }

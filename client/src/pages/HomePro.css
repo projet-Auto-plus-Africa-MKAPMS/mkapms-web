@@ -136,3 +136,17 @@
 .mka-native-pro .mka-pro-account-header h1,.mka-native-pro .mka-pro-account h2{text-align:center}
 .mka-native-pro .mka-pro-account-header p{overflow-wrap:anywhere}
 .mka-native-pro .mka-pro-account-header>button{min-height:44px;background:#1f4937;color:#fff}
+
+/* B2B uses its own chrome, not Layout's shared safe-area spacer. Apply only
+   the inset reported by the OS; the 0px WebView and regular web stay unchanged. */
+.mka-b2b-header{padding-top:var(--mka-b2b-safe-top,env(safe-area-inset-top,0px));}
+html:has(.mka-b2b-header[data-main-app="true"]),html:has(.mka-b2b-header[data-main-app="true"]) body{overscroll-behavior-y:none;}
+.mka-b2b-header[data-main-app="true"] .mka-b2b-header-row,.mka-b2b-header[data-main-app="true"] .mka-b2b-nav{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px));}
+.mka-b2b-header[data-main-app="true"] .mka-b2b-return{min-height:44px;white-space:nowrap;}
+/* Preserve the document as the only scroll surface (same pattern as the
+   dedicated PRO/Investor shell, limited here to MAIN's B2B visit). */
+@supports (overflow:clip){
+ html:has(.mka-b2b-header[data-main-app="true"]):not(:has(.mka-consent-panel[open])),
+ body:has(.mka-b2b-header[data-main-app="true"]):not(:has(.mka-consent-panel[open])){overflow-x:clip;overflow-y:visible;}
+}
+.bpSite:has(.mka-b2b-header[data-main-app="true"]) .bp :is(section,div[id]){scroll-margin-top:calc(125px + env(safe-area-inset-top,0px));}
