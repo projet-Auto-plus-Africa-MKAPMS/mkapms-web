@@ -48,6 +48,17 @@ export function isMainInstalledPresentation(): boolean {
     || window.matchMedia("(display-mode: minimal-ui)").matches;
 }
 
+/** Dedicated IA installed presentation only; never grants account rights. */
+export function isIntelligenceInstalledPresentation():boolean {
+  if(typeof window==="undefined"||typeof navigator==="undefined")return false;
+  const variant=nativeVariantFromUserAgent(navigator.userAgent);
+  if(variant)return variant==="intelligence";
+  if(window.location.pathname.replace(/\/+$/,"")!=="/intelligence")return false;
+  return (navigator as Navigator & {standalone?:boolean}).standalone===true
+    || window.matchMedia("(display-mode: standalone)").matches
+    || window.matchMedia("(display-mode: minimal-ui)").matches;
+}
+
 /** UI/navigation only. Native identity never authorizes API calls or modifies roles. */
 export function nativeVariantCurrent(): NativeVariant|null {
   return typeof navigator === "undefined" ? null : nativeVariantFromUserAgent(navigator.userAgent);

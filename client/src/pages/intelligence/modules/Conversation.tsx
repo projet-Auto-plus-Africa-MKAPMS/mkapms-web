@@ -78,7 +78,7 @@ import {
 import { trpc } from "../../../lib/trpc";
 import {getToken,useAuth} from "../../../lib/auth";
 import {useScopedRead} from "../../../lib/useScopedRead";
-import { isDedicatedVariant } from "../../../lib/appVariant";
+import { isDedicatedVariant, isIntelligenceInstalledPresentation } from "../../../lib/appVariant";
 import { EtatServiceIntelligence } from "../../../components/EtatServiceIntelligence";
 import type { AIResponseReference } from "../../../components/AIResponseReport";
 import { type Intensite, NIVEAUX_INTENSITE, intensiteValide, CLE_INTENSITE_STOCKAGE } from "../../../lib/intensite";
@@ -90,7 +90,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, NATIVE_SPEECH_UNAVAILABLE,
 import { NativeVoiceOptions } from "../../../components/NativeVoiceOptions";
 import { TurnVoiceScreen } from "../../../components/TurnVoiceScreen";
 import StandaloneGreeting from "../../../components/StandaloneGreeting";
-import StandaloneSuggestion,{recentConversationId,suggestionDraft,useNativeSuggestionKinds} from "../../../components/StandaloneSuggestion";
+import StandaloneSuggestion,{recentConversationId,suggestionDraft,useNativeSuggestionKinds,type SuggestionAction} from "../../../components/StandaloneSuggestion";
 import {useStandaloneComposerKeyboard} from "../../../lib/useStandaloneComposerKeyboard";
 import { StandaloneReplyActions } from "../../../components/StandaloneReplyActions";
 import { demarrerEnregistrementDictee, dicteeEnregistreePossible, type AudioDictee, type EnregistrementDictee } from "../../../lib/enregistrementDictee";
@@ -213,7 +213,9 @@ function causeVocale(erreur: unknown): CauseVocale {
   return { type: "autre", texte: "La session vocale n’a pas pu démarrer." };
 }
 
-export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, headerChatSlot = null, onHistoryAction, dicteeServeur = false, travailAutorise=false, coffreAutorise=false, brouillonMetier = null, onBrouillonMetierLu }: {
+export function Conversation({ navigation, active = true, mode = "chat", onActivate, onChooseModule, children, searchQuery = "", historySlot = null, headerChatSlot = null, onHistoryAction, dicteeServeur = false, travailAutorise=false, coffreAutorise=false, brouillonMetier = null, onBrouillonMetierLu, iaUnreadCount=0, onOpenIaNotifications }: {
+  iaUnreadCount?:number;
+  onOpenIaNotifications?:()=>void;
   brouillonMetier?: BrouillonMetier | null;
   onBrouillonMetierLu?: () => void;
   navigation?: ReactNode; active?: boolean; mode?: "chat" | "travail"; onActivate?: () => void; onChooseModule?: (key: string) => void; children?: ReactNode; searchQuery?: string;
@@ -232,6 +234,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const credentialCurrent=()=>!!user&&!!token&&token===getToken();
   const nativeNonDirection = isDedicatedVariant("intelligence") && !dicteeServeur;
   const standaloneChat = !dicteeServeur && mode==="chat";
+  const installedChat=standaloneChat&&isIntelligenceInstalledPresentation();
   const compactComposer = nativeNonDirection || standaloneChat;
   const [composerFocus,setComposerFocus]=useState(false);
   const [headerEditing,setHeaderEditing]=useState(false);
@@ -422,11 +425,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
   const utils = trpc.useUtils();
   const conversations = useScopedRead(true,"ia-conversations",signal=>utils.client.intelligences.conversations.query({cote:"direction"},{signal}));
   const recentConversation = !conversations.isLoading&&!conversations.isError ? recentConversationId(conversations.data??[]) : null;
-  const personalSuggestions=useNativeSuggestionKinds(nativeNonDirection,recentConversation?"resume":"draft").map(kind=>({kind,onSelect:()=>{
+  const personalSuggestions:SuggestionAction[]=useNativeSuggestionKinds(installedChat,recentConversation?"resume":"draft").map(kind=>({kind,onSelect:()=>{
     if(questionRef.current.trim()||pieces.length||!credentialCurrent())return;
     if(kind==="resume"&&recentConversation){ouvrirConversation(recentConversation);return;}
-    const draft=suggestionDraft(kind,selectedInterfaceLanguage());setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus();
+    const draft=suggestionDraft(kind,selectedInterfaceLanguage());setQuestion(draft);questionRef.current=draft;drafts.current.set("new",draft);zoneSaisie.current?.focus(installedChat?{preventScroll:true}:undefined);
   }}));
+  if(installedChat&&iaUnreadCount>0&&onOpenIaNotifications&&credentialCurrent())personalSuggestions.unshift({kind:"notifications",onSelect:onOpenIaNotifications,count:iaUnreadCount});
   const filServeur = useScopedRead(!!sessionId,"ia-fil:"+sessionId,signal=>utils.client.intelligences.fil.query({sessionId:sessionId!},{signal}));
 
   const deposerFichier = trpc.intelligences.fichierDeposer.useMutation();
@@ -1463,7 +1467,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
         }}>
           {fil.length === 0 ? (
             <div className="alhud-empty-state flex h-full flex-col items-center justify-center gap-2 text-center text-black/40">
-              {standaloneChat?<><StandaloneGreeting/>{!sessionId&&!busy&&!question.trim()&&pieces.length===0&&!composerFocus&&<StandaloneSuggestion key={personalSuggestions.map(a=>a.kind).join(":")} actions={personalSuggestions}/>}</>:<><Sparkles className="h-6 w-6" />
+              {standaloneChat?<><StandaloneGreeting/>{!sessionId&&!busy&&!question.trim()&&pieces.length===0&&!composerFocus&&<StandaloneSuggestion key={installedChat?"installed":personalSuggestions.map(a=>a.kind).join(":")} actions={personalSuggestions} full={installedChat}/>}</>:<><Sparkles className="h-6 w-6" />
               <h2>{mode === "travail" ? "À quel projet travaillons-nous ?" : "Comment puis-je vous aider ?"}</h2>
               <p className="text-sm">{mode === "travail" ? (dicteeServeur?"Agent développeur — décris le travail, ajoute tes captures ou tes documents.":"Préparez vos développements, revues de code et plans de tests. Aucun dépôt n’est modifié ni test exécuté ici.") : "Écris ta demande — même moteur que le Centre Intelligence direction."}</p></>}
             </div>
