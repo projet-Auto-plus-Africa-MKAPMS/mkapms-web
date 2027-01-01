@@ -11844,7 +11844,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 33,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 87,
+        "textes": 86,
         "mots": 293
       }
     ],
@@ -12147,7 +12147,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 118,
+    "textes": 117,
     "mots": 501,
     "battement": "sonde",
     "manques": [

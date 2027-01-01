@@ -12,7 +12,8 @@ import NativeIaNotifications,{nativeIaRefresh} from "../../components/NativeIaNo
  * Façade mobile/desktop approuvée : Accueil, Menu, Conversation, Paramètres.
  * Les moteurs, permissions, conversations et données existants sont conservés.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {useInstalledIaViewport} from "../../lib/useInstalledIaViewport";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   BarChart3, Bot, ChevronLeft, ChevronRight, Code2, Download, FileCheck2, FileText,
@@ -236,35 +237,7 @@ function IntelligenceWorkspace() {
   const unreadIA=trpc.notifications.unreadCount.useQuery({sessionUserId:user?.id,scope:"intelligence"},{...nativeIaRefresh,enabled:installedPersonal});
   const unreadIACount=installedPersonal&&!unreadIA.isError&&unreadIA.isFetchedAfterMount&&typeof unreadIA.data==="number"?unreadIA.data:0;
   const shellRef=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>{
-    const shell=shellRef.current;
-    if(!installedPersonal||!shell)return;
-    const viewport=window.visualViewport;
-    const mesurer=()=>{
-      // A WebView keyboard can reduce the visual viewport without changing
-      // 100dvh. Anchor the personal workspace to the actual visible rectangle.
-      const hauteur=viewport?.height??window.innerHeight;
-      shell.style.setProperty("--alhud-visible-height",`${hauteur}px`);
-      shell.style.setProperty("--alhud-visible-width",`${viewport?.width??window.innerWidth}px`);
-      shell.style.setProperty("--alhud-visible-top",`${window.innerHeight-hauteur>110?Math.max(0,viewport?.offsetTop??0):0}px`);
-      shell.style.setProperty("--alhud-visible-left",`${viewport?.offsetLeft??0}px`);
-      shell.toggleAttribute("data-native-short",hauteur<=420);
-      shell.toggleAttribute("data-alhud-keyboard",window.innerHeight-hauteur>110);
-      shell.toggleAttribute("data-native-very-short",hauteur<=280);
-    };
-    mesurer();
-    window.addEventListener("resize",mesurer);
-    viewport?.addEventListener("resize",mesurer);
-    viewport?.addEventListener("scroll",mesurer);
-    return()=>{
-      window.removeEventListener("resize",mesurer);
-      viewport?.removeEventListener("resize",mesurer);
-      viewport?.removeEventListener("scroll",mesurer);
-      for(const nom of ["height","width","top","left"])shell.style.removeProperty(`--alhud-visible-${nom}`);
-      shell.removeAttribute("data-native-short");shell.removeAttribute("data-alhud-keyboard");
-      shell.removeAttribute("data-native-very-short");
-    };
-  },[installedPersonal]);
+  useInstalledIaViewport(installedPersonal,shellRef);
 
   const accesTravail=trpc.intelligences.accesTravail.useQuery({sessionUserId:Number(user?.id ?? 0)},{enabled:credentialValid&&!estDirection,staleTime:0,gcTime:0,refetchOnWindowFocus:true,refetchInterval:30_000});
   const travailAutorise=credentialValid&&(estDirection||(!accesTravail.isError&&accesTravail.isFetchedAfterMount&&accesTravail.data?.disponible===true));
@@ -340,7 +313,7 @@ function IntelligenceWorkspace() {
   const matchMenu=(label:string)=>normalise(label).includes(normalise(moduleSearch.trim()));
   const visibleTop=topItems.filter(([label])=>estDirection?normalise(label).includes(normalise(moduleSearch)):matchMenu(label));
   const visibleWork=workItems.filter(([label])=>(!nativePersonal||label!=="Documents"&&label!=="Accueil")&&(estDirection||matchMenu(label)));
-  const visiblePersonal=["Abonnements","Mon portefeuille IA","Notifications de mon compte","Mes connexions chiffrées",...(nativePersonal?["Aide et assistance","Confidentialité"]:[])].filter(matchMenu);
+  const visiblePersonal=["Abonnements","Mon portefeuille IA","Notifications de mon compte","Mes connexions chiffrées",...(nativePersonal?["Aide et assistance"]:[]),...(installedPersonal?["Confidentialité et usage"]:[])].filter(matchMenu);
   const coffreVisible=coffreAutorise&&matchMenu("Coffre de la plateforme autorisé");
   const visibleTeasers=fonctionsTeasees.filter(({label,detail})=>matchMenu(label+" "+detail));
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
@@ -369,7 +342,7 @@ function IntelligenceWorkspace() {
       {matchMenu("Notifications de mon compte")&&<Link to="/notifications" aria-label="Notifications de mon compte" onClick={()=>setMenuOpen(false)}>{nativePersonal?<Bell/>:<MessageCircle/>}<span>Notifications de mon compte{unreadIACount>0&&<small className="block text-blue-700">{unreadIACount} non lue(s)</small>}</span><ChevronRight/></Link>}
       {matchMenu("Mes connexions chiffrées")&&<Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>}
       {nativePersonal&&matchMenu("Aide et assistance")&&<Link to="/aide" onClick={()=>setMenuOpen(false)}><ShieldCheck/><span>Aide et assistance</span><ChevronRight/></Link>}
-      {nativePersonal&&matchMenu("Confidentialité")&&<Link to="/confidentialite" onClick={()=>setMenuOpen(false)}><ShieldCheck/><span>Confidentialité</span><ChevronRight/></Link>}
+      {installedPersonal&&matchMenu("Confidentialité et usage")&&<Link to="/confidentialite" onClick={()=>setMenuOpen(false)}><ShieldCheck/><span>Confidentialité et usage</span><ChevronRight/></Link>}
       {coffreVisible?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
     </nav></> : null}
 
