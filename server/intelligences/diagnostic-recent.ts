@@ -25,17 +25,17 @@ export function routesTexteConfigurees(etats: readonly EtatRoute[]): string[] {
  * Existing columns are UTC timestamps without timezone: normalize incoming
  * instants to UTC explicitly, independent of PostgreSQL session timezone.
  */
-export const SQL_PREUVE_RECENTE = `
+const sqlPreuveRecente = (scope:"public"|"compte") => `
 WITH recent_sessions AS MATERIALIZED (
   SELECT id FROM in_sessions
-  WHERE cote='public' AND domaine=$1 AND dernier_at >= ($2::timestamptz AT TIME ZONE 'UTC')
+  WHERE ${scope==='public'?"cote='public' AND domaine=$1":"cote='direction' AND user_id=$1::integer"} AND dernier_at >= ($2::timestamptz AT TIME ZONE 'UTC')
   ORDER BY dernier_at DESC LIMIT $5::integer
 ), latest AS (
   SELECT m.* FROM recent_sessions s
   CROSS JOIN LATERAL (
     SELECT id, created_at, ok, fournisseur, modele, jetons_sortie
     FROM in_messages m
-    WHERE m.session_id=s.id AND m.cote='public' AND m.role='moteur'
+    WHERE m.session_id=s.id AND m.cote='${scope==='public'?'public':'direction'}' AND m.role='moteur'
       AND m.created_at >= ($2::timestamptz AT TIME ZONE 'UTC') AND m.created_at <= ($3::timestamptz AT TIME ZONE 'UTC')
       AND (NOT m.ok OR (m.fournisseur IS NOT NULL AND m.fournisseur <> 'moteur'))
     ORDER BY m.created_at DESC, m.id DESC LIMIT 1
@@ -47,6 +47,15 @@ SELECT CASE WHEN (SELECT count(*) FROM recent_sessions) < $5::integer
  THEN (extract(epoch from created_at AT TIME ZONE 'UTC')*1000)::float8 ELSE NULL END AS observed_ms
 FROM latest
 `;
+export const SQL_PREUVE_RECENTE = sqlPreuveRecente("public");
+/** Protected callers supply only their own authenticated ID. Never reuse
+ * a public aggregation as evidence about a direction/private conversation. */
+export const SQL_PREUVE_RECENTE_COMPTE = sqlPreuveRecente("compte");
+export function estPreuveRecente(observed:number|null|undefined,now=Date.now()):boolean {
+  const age=now-(observed??NaN);
+  return Number.isFinite(age) && age>=0 && age<FENETRE_PREUVE_MS;
+}
+
 
 export type ChargePreuve = (domaine:DomainePreuvePublic, since:Date, until:Date, routes:string[], limit:number)=>Promise<number|null>;
 
@@ -56,8 +65,8 @@ export type ChargePreuve = (domaine:DomainePreuvePublic, since:Date, until:Date,
  * missing, future or stale metadata all fail closed to unconfirmed.
  */
 export function creerPreuveRecente(charger: ChargePreuve, horloge:()=>number=Date.now) {
-  const cache = new Map<string,{expires:number; value:Promise<number|null>}>();
-  return async (domaine:DomainePreuvePublic|undefined, routes:string[]):Promise<boolean> => {
+  const cache = new Map<string,{domaine:DomainePreuvePublic;expires:number; value:Promise<number|null>}>();
+  const verifier = async (domaine:DomainePreuvePublic|undefined, routes:string[]):Promise<boolean> => {
     if (!domaine || routes.length===0) return false;
     const codes=[...new Set(routes)].sort();
     const key=JSON.stringify([domaine,codes]);
@@ -67,11 +76,13 @@ export function creerPreuveRecente(charger: ChargePreuve, horloge:()=>number=Dat
       // Only a few known domain/provider combinations; discard expired ones.
       for (const [k,v] of cache) if(v.expires<=now) cache.delete(k);
       const value=Promise.resolve().then(()=>charger(domaine,new Date(now-FENETRE_PREUVE_MS),new Date(now),codes,PLAFOND_SESSIONS+1)).catch(()=>null);
-      entry={expires:now+CACHE_MS,value};
+      entry={domaine,expires:now+CACHE_MS,value};
       cache.set(key,entry);
     }
     const observed=await entry.value;
-    const age=horloge()-(observed??NaN);
-    return Number.isFinite(age) && age>=0 && age<FENETRE_PREUVE_MS;
+    return estPreuveRecente(observed,horloge());
   };
+  return Object.assign(verifier,{invalider(domaine:DomainePreuvePublic){
+    for(const [key,value] of cache)if(value.domaine===domaine)cache.delete(key);
+  }});
 }

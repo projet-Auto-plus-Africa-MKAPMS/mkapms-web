@@ -36,6 +36,7 @@ for(const [name,engine,viewport] of contexts){
     else if(proc==='meta.legal')json=null;
     else if(proc==='intelligences.domainesPublics')json=input.portee==='standalone'?[{code:'generaliste',libelle:'Discussion générale',effet:'Rédaction',limite:'Information uniquement.'},...domains]:domains;
     else if(proc==='intelligences.configStatus')json={etat:provider,nom:'AL-HUDHUD·M'};
+    else if(proc==='intelligences.configStatusCompte'){assert(signed);assert.equal(input.sessionUserId,42);json={etat:provider,nom:'AL-HUDHUD·M'};}
     else if(proc==='intelligences.accesPublicPro'){assert(signed);json={disponible:granted,raison:granted?'accorde':'abonnement'};}
     else if(proc==='intelligences.assistant'){if(input.domaine==='professionnel')assert(signed&&granted);else assert.equal(input.domaine,input.portee==='standalone'?'generaliste':'automobile');messages.push(input);json=provider==='available'?{sessionId:input.sessionId||123,reponse:'Réponse synthétique de contrôle UI',ok:true,motif:'',motifPublic:''}:{sessionId:123,reponse:'',ok:false,motifPublic:'Service temporairement indisponible',motif:'Service temporairement indisponible'};}
     else if(proc==='intelligences.conversations'){assert(signed);json=[];}

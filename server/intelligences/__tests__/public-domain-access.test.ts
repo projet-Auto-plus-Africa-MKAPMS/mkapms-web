@@ -162,3 +162,14 @@ test("standalone local courtesy never swallows a short substantive request, and 
  assert.equal(reponseCourtoisieAutonome(lireRegistre("Au revoir",true),NOM_ASSISTANT_AUTONOME,"Au revoir","fr"),"À bientôt, prenez soin de vous.");
  assert.ok(reponseCourtoisieAutonome(lireRegistre("Bonsoir, merci pour les conseils",true),NOM_ASSISTANT_AUTONOME,"Bonsoir, merci pour les conseils","fr"));
 });
+
+test("configStatusCompte inaccessible à un invité et à un autre compte, avant lecture",async()=>{
+ const compte=intelligencesRouter.createCaller({req:{ip:"fixture-ip"} as never,res:{} as never,user:{uid:123,role:"user",email:"fixture@example.test"}});
+ const objet=pool as unknown as {query:(...args:unknown[])=>Promise<unknown>}; const original=objet.query;
+ let reads=0;objet.query=async()=>{reads++;throw new Error("Une lecture non autorisée est interdite")};
+ try{
+  await assert.rejects(guest.configStatusCompte({sessionUserId:123}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="UNAUTHORIZED");
+  await assert.rejects(compte.configStatusCompte({sessionUserId:999}),e=>!!e&&typeof e==="object"&&"code" in e&&e.code==="FORBIDDEN");
+  assert.equal(reads,0);
+ }finally{objet.query=original;}
+});

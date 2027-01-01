@@ -23,6 +23,7 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
     else if(proc==="resilience.acces")json={open:true};
     else if(proc==="intelligences.accesTravail")json={disponible:paid,raison:paid?"accorde":"abonnement",coffreAutorise:false};
     else if(proc==="intelligences.configStatus")json={etat:"available",nom:"AL-HUDHUD·M"};
+    else if(proc==="intelligences.configStatusCompte"){assert.equal(input.sessionUserId,42);json={etat:"available",nom:"AL-HUDHUD·M"};}
     else if(proc==="intelligences.indicateursAccueil")json={boutique:null};
     else if(proc==="intelligences.demander"){assert.equal(input.mode,"travail");assert(!input.suiviId);assert(!input.modele);json={sessionId:123,ok:true,reponse:"Réponse de revue synthétique",motif:"",motifPublic:"",appelsOutils:[],modele:null};}
     else if(proc==="intelligences.lancerMission"){assert(pdg);json={id:123,sessionId:123,statut:"accomplie",rapport:"Fixture mission interne",resume:"Fixture mission interne",motif:"",etapes:[]};}

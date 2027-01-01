@@ -18,7 +18,7 @@
 import { causeDecision, etatConfigurationPublique, type CauseEchecEchange } from "./diagnostic-echange.js";
 import { localShadowIdentity, versionMatchesResponse, permitsObservation } from "./shadow-version.js";
 import { db, pool } from "../db.js";
-import { creerPreuveRecente, routesTexteConfigurees, SQL_PREUVE_RECENTE, type DomainePreuvePublic } from "./diagnostic-recent.js";
+import { creerPreuveRecente, routesTexteConfigurees, SQL_PREUVE_RECENTE, SQL_PREUVE_RECENTE_COMPTE, FENETRE_PREUVE_MS, estPreuveRecente, type DomainePreuvePublic } from "./diagnostic-recent.js";
 import { configuration as shadowConfiguration } from "./shadow.js";
 import { afCostEntries } from "../ai-fabric/schema.js";
 import { chooseProvider, markProviderUsed, providerStates, type Confidentiality } from "../ai-fabric/service.js";
@@ -947,6 +947,9 @@ const preuveRecente = creerPreuveRecente(async (domaine, since, until, routes, l
   return result.rows[0]?.observed_ms ?? null;
 });
 
+/** Invalidate only the public domain of a newly persisted real exchange. No provider probe. */
+export function invaliderPreuvePublique(domaine:DomainePreuvePublic){preuveRecente.invalider(domaine);}
+
 /**
  * LOT IA02A — état public, sans aucun détail fournisseur : ni label, ni
  * variable d'environnement, ni URL. Calculé uniquement à partir de
@@ -961,6 +964,20 @@ export async function etatServicePublic(domaine?: DomainePreuvePublic): Promise<
   // Ancien appel sans domaine : conserver l'état conservateur, aucun SELECT.
   if (!domaine) return { etat, nom: NOM_PRODUIT };
   return { etat, nom: NOM_PRODUIT, preuveRecente: await preuveRecente(domaine,routesTexteConfigurees(etats)) };
+}
+
+/** Generic status for the authenticated owner's own direction-side exchanges.
+ * No external probe, no message content, no details or cache shared between accounts. */
+export async function etatServiceCompte(userId:number):Promise<EtatServiceIntelligencePublic> {
+  const etats=await providerStates();
+  const etat=etatConfigurationPublique(etats), routes=routesTexteConfigurees(etats);
+  if(!Number.isSafeInteger(userId)||userId<=0||!routes.length)return {etat,nom:NOM_PRODUIT,preuveRecente:false};
+  const now=Date.now();
+  const query={text:SQL_PREUVE_RECENTE_COMPTE,values:[userId,new Date(now-FENETRE_PREUVE_MS).toISOString(),new Date(now).toISOString(),routes,129],query_timeout:1500};
+  try{
+    const result=await pool.query<{observed_ms:number|null}>(query);
+    return {etat,nom:NOM_PRODUIT,preuveRecente:estPreuveRecente(result.rows[0]?.observed_ms)};
+  }catch{return {etat,nom:NOM_PRODUIT,preuveRecente:false};}
 }
 
 /** Contrôle de bout en bout : la clé configurée répond-elle vraiment ? */

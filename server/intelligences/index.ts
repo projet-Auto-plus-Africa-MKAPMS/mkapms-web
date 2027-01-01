@@ -28,7 +28,7 @@ import {
   type CodeCapacite,
 } from "./capacites.js";
 import { router as routerCapacite } from "./routeur.js";
-import { VOIX_TEMPS_REEL, consigneTranscription, creerApercuVoix, creerAppelVocalTempsReel, etatConfiguration, etatServicePublic, MODELES_SELECTIONNABLES } from "./provider.js";
+import { VOIX_TEMPS_REEL, consigneTranscription, creerApercuVoix, creerAppelVocalTempsReel, etatConfiguration, etatServicePublic, etatServiceCompte, MODELES_SELECTIONNABLES } from "./provider.js";
 import {
   NIVEAUX_AUTONOMIE,
   PORTEE_NIVEAU,
@@ -410,12 +410,19 @@ export const intelligencesRouter = router({
    * pour la vue détaillée, réservée à la direction.
    */
   configStatus: publicProcedure.input(z.object({domaine:z.enum(["automobile","professionnel","generaliste"])}).optional()).query(({input}) => etatServicePublic(input?.domaine)),
+  // The protected workspace has direction-side conversations even for ordinary
+  // accounts. Its status must not depend on public aggregate evidence.
+  configStatusCompte: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).strict()).query(({ctx,input})=>{
+    if(ctx.user.uid!==input.sessionUserId)throw new TRPCError({code:"FORBIDDEN",message:"Session différente."});
+    return etatServiceCompte(ctx.user.uid);
+  }),
+
 
   /**
    * Vue détaillée (fournisseur, variable d'environnement, URL d'obtention de
    * clé) — réservée à la direction (Centre Commandes, Centre Intelligence &
-   * Coûts). Distincte de `configStatus`, qui reste la seule procédure que les
-   * écrans publics ou utilisateur ont le droit d'appeler.
+   * Coûts). Les écrans de conversation ne reçoivent que les états génériques
+   * via configStatus ou configStatusCompte.
    */
   configStatusDirection: pdgProcedure.query(() => etatConfiguration()),
 
