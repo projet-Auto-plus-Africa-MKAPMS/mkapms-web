@@ -1,3 +1,4 @@
+import { isMainInstalledPresentation } from "../lib/appVariant";
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import { pendingServices } from "@shared/serviceNavigation";
 import { canonicalSearchDestination } from "@shared/search-service-destinations";
@@ -73,10 +74,29 @@ const business: Group[] = [
   ]],
 ];
 
-export function serviceGroups(pro: boolean) {
+// Installed MAIN: frequently used actions first, then related services.
+// Sort only AFTER canonicalization, so no label/path disappears and the
+// existing website order and professional/individual separation are intact.
+const personalOrder: Record<string,string[]> = {
+  "Achat et mobilité":["Acheter un véhicule","Vendre ma voiture","Louer un véhicule","Véhicule à acheter près de moi","Véhicule à louer près de moi","Motos","Camions","Minibus","Utilitaires","VTC et taxis","Livraison","Transport véhicule","Reprise","Comparateur","Particuliers","Vendeurs pro","MKA.P-MS","Location pro"],
+  "Entretien et assistance":["Garage près de moi","Devis","Mécanicien à domicile","Entretien","Diagnostic","Carrosserie","Pneus","Contrôle technique","Pièces","Dépannage","Rendez-vous","Suivi atelier","Lavage et esthétique","Esthétique","Recharge","Assistance"],
+  "Services et démarches":["Démarches administratives","Carte grise","Historique","Estimation","Financement","Assurance","Enchères","Mes annonces","Abonnements","Comptables","Messagerie","Confiance","Aide"],
+};
+const businessOrder: Record<string,string[]> = {
+  "Vente et location pro":["Espace pro","Déposer une annonce pro","Mes annonces","Stock","Parc auto","Loueur","Réservations","Calendrier","Clients","Véhicule à acheter près de moi","Véhicule à louer près de moi","VTC et taxis","Enchères","Financement","Statistiques","Documents","Abonnements"],
+  "Atelier et pièces":["Garage pro","Atelier pro","Devis","Ordre de réparation","Réception","Planning","Diagnostic","Carrosserie","Pneus","Pièces","Stock pièces","Fournisseurs","Techniciens","Contrôle qualité","Restitution","Multi-garages"],
+  "Flottes et transport":["Flottes","Conducteurs","Transport","Livraison","Contrats","Géolocalisation","Carburant","Historique","Rapports","Dépannage","Comptables","Aide"],
+};
+export function serviceGroups(pro: boolean, mainInstalled=false) {
   const seen = new Set<string>();
-  return (pro ? business : personal).map(([title, tiles]): Group =>
+  const groups=(pro ? business : personal).map(([title, tiles]): Group =>
     [title, tiles.filter(([, path]) => !pendingServices.has(path)).map(([label, path, image]):Tile => [label, canonicalSearchDestination(path), image]).filter(([,path])=>{if(seen.has(path))return false;seen.add(path);return true;})]);
+  if(!mainInstalled)return groups;
+  const order=pro?businessOrder:personalOrder;
+  return groups.map(([title,tiles]):Group=>{
+    const rank=new Map((order[title]??[]).map((label,index)=>[label,index]));
+    return [title,[...tiles].sort((a,b)=>(rank.get(a[0])??999)-(rank.get(b[0])??999))];
+  });
 }
 
 export function ProfileSwitch({ pro, select }: { pro: boolean; select: (next: boolean) => void }) {
@@ -129,7 +149,7 @@ export function SearchAccess({ pro }: { pro: boolean }) {
         <LayoutGrid size={15}/>{expanded ? "Réduire" : "Tous les services"}
       </button>
     </div>
-    {serviceGroups(pro).map(group => <ServiceRow key={group[0]} group={group} expanded={expanded}/>)}
+    {serviceGroups(pro,isMainInstalledPresentation()).map(group => <ServiceRow key={group[0]} group={group} expanded={expanded}/>)}
     {expanded && unavailable.length > 0 && <p className="px-4 py-3 text-sm text-slate-600">
       En préparation — {unavailable.join(", ")}
     </p>}

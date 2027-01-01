@@ -305,3 +305,42 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
 .mka-home-hero-copy { min-height: 245px; }
 [data-home-presentation="site"] .mka-home-hero-copy { min-height: clamp(245px, 42vw, 460px); }
 [data-home-presentation="site"] .mka-home-premium-heading { justify-content:center; align-items:center; text-align:center; }
+
+/* MAIN installed only. The original site and historic section order stay put. */
+[data-main-installed=true] .mka-main-app-hero-copy{min-height:184px;}
+@media(min-width:768px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:286px;}}
+@media(min-width:1024px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:356px;}}
+@media(min-width:1440px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:500px;}}
+@media(min-width:1920px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:570px;}}
+[data-main-installed=true] [data-app-shortcut]{
+ --shortcut-color:#1b5378;--shortcut-soft:#eaf1f7;
+ padding:8px 3px;gap:4px;min-height:82px;
+ border:1px solid #dfe7ed;border-radius:13px;
+ background:linear-gradient(180deg,#fff,#fbfcfe);
+ box-shadow:0 2px 6px #19344a0b;
+}
+[data-main-installed=true] [data-app-shortcut=sale]{--shortcut-color:#19694d;--shortcut-soft:#e5f4ed;}
+[data-main-installed=true] [data-app-shortcut=rental]{--shortcut-color:#624a99;--shortcut-soft:#efeaf9;}
+[data-main-installed=true] [data-app-shortcut=repair]{--shortcut-color:#a14d20;--shortcut-soft:#fcf0e5;}
+[data-main-installed=true] [data-app-shortcut=shop]{--shortcut-color:#866418;--shortcut-soft:#f9f0d9;}
+[data-main-installed=true] [data-app-shortcut]>div{
+ border-radius:12px;background:var(--shortcut-soft);color:var(--shortcut-color);
+ border:0;width:36px;height:36px;
+}
+[data-main-installed=true] [data-app-shortcut]>span{
+ white-space:normal;overflow-wrap:normal;line-height:1.15;overflow:visible;
+}
+[data-main-installed=true] [data-app-shortcut]>span:first-of-type{font-size:clamp(8px,2.4vw,12px);letter-spacing:0;}
+[data-main-installed=true] [data-app-shortcut]>span:last-child{font-size:clamp(8px,2vw,11px);color:#4b6172;}
+[data-main-installed=true] [data-app-shortcut]:focus-visible{outline:2px solid #185a80;outline-offset:2px;}
+[data-main-installed=true] .mka-home-search-panel{
+ outline:1.5px solid #b79542;outline-offset:0;
+ box-shadow:0 0 0 2px #dbbd6a20,0 3px 12px #163c561c;
+ animation:mka-main-search-breathe 4s ease-in-out infinite;
+}
+@keyframes mka-main-search-breathe{
+ 0%,100%{outline-color:#b79542;box-shadow:0 0 0 2px #c39c3c24,0 3px 12px #163c561c;}
+ 50%{outline-color:#e4bf56;box-shadow:0 0 0 2px #e2bd5e65,0 0 16px #f4c96885,0 3px 12px #1a5d802b;}
+}
+@media(prefers-reduced-motion:reduce){[data-main-installed=true] .mka-home-search-panel{animation:none;}}
+@media(min-width:768px){[data-main-installed=true] [data-app-shortcut]{min-height:105px;padding:12px 5px;}[data-main-installed=true] [data-app-shortcut]>div{width:46px;height:46px;}}

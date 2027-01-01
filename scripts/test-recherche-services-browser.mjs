@@ -1,14 +1,16 @@
 /** Search service navigation QA, synthetic API, no production writes. */
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const declaredRoutes=new Set([...readFileSync(new URL("../server/data/client-routes.ts",import.meta.url),"utf8").matchAll(/"(\/[^"\n]*)"/g)].map(m=>m[1]));
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186";
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
-for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],["chromium-desktop",chromium,{viewport:{width:1440,height:900}}],["webkit-mobile",webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}]]){
+for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],["chromium-desktop",chromium,{viewport:{width:1440,height:900}}],["webkit-mobile",webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],["chromium-app",chromium,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.32 (grandpublic)"}],["webkit-app",webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1"}]]){
  if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
  const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]}:{})});
  try{
  const page=await browser.newPage({...settings,locale:"fr-FR"});
- await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
+ await page.addInitScript(pwa=>{sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");if(pwa)Object.defineProperty(navigator,"standalone",{value:true,configurable:true});},name==="webkit-app");
  let localQuery;
  await page.route("**/api/trpc/**",async route=>{
  const u=new URL(route.request().url()),names=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
@@ -31,6 +33,11 @@ for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{widt
  await page.getByRole("button",{name:"Tous les services",exact:true}).click();
  const tiles=await page.locator(".ms-tile").evaluateAll(els=>els.map(e=>({label:e.textContent.trim(),href:e.getAttribute("href")})));
  assert(tiles.length>20);
+ for(const tile of tiles)assert(declaredRoutes.has(tile.href.split(/[?#]/)[0]),"Registered direct destination: "+JSON.stringify(tile));
+ if(name.endsWith("-app")){
+  const expected=profile==="Particuliers"?["Acheter un véhicule","Vendre ma voiture","Louer un véhicule"]:["Espace pro","Déposer une annonce pro","Mes annonces"];
+  assert.deepEqual(tiles.slice(0,3).map(x=>x.label),expected,profile+" service order");
+ }else if(profile==="Particuliers")assert.equal(tiles[0].label,"Motos","ordinary website order preserved");
  assert.equal(new Set(tiles.map(x=>x.href)).size,tiles.length,profile+" duplicate destination");
  assert.equal(new Set(tiles.map(x=>x.label)).size,tiles.length,profile+" duplicate label");
  assert(!tiles.some(x=>["/services","/pres-de-moi"].includes(x.href.split("?")[0])));
