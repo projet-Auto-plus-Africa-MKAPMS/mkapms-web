@@ -1,3 +1,6 @@
+import {isMainInstalledPresentation} from "../../lib/appVariant";
+import {DIAGNOSTIC_QUOTE_PATH,readDiagnosticDraft,normalizeDiagnosticDraft,diagnosticDescription,clearDiagnosticDraft,saveDiagnosticDraft} from "../../lib/diagnosticDraft";
+import {WORLD_COUNTRIES} from "@shared/countries";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Search, Check, Send } from "lucide-react";
@@ -17,11 +20,20 @@ export default function DemandeDevis() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const {country}=useCurrency();
-  const garageParam = searchParams.get("garage");
+  const {country,selectedCountry}=useCurrency();
+  const location=useLocation();
+  const diagnosticApp=isMainInstalledPresentation()&&searchParams.get("service")==="diagnostic";
+  const [diagnosticDraft]=useState(()=>{
+    if(!diagnosticApp)return null;
+    const state=location.state as {diagnosticDraft?:unknown;diagnosticDescription?:string}|null;
+    return normalizeDiagnosticDraft(state?.diagnosticDraft)??(state?.diagnosticDescription?null:readDiagnosticDraft());
+  });
+  const [diagnosticCountry,setDiagnosticCountry]=useState(diagnosticDraft?.country||selectedCountry||"");
+  const [diagnosticCity,setDiagnosticCity]=useState(diagnosticDraft?.city||"");
+  const garageParam = searchParams.get("garage")??(diagnosticApp?diagnosticDraft?.garageSlug??null:null);
   const ciblage = garageParam !== null;
   const garageCible = trpc.garages.getBySlug.useQuery({slug:garageParam || ""},{enabled:ciblage && !!garageParam,retry:false});
-  const draft=(useLocation().state as {diagnosticDescription?:string}|null)?.diagnosticDescription;
+  const draft=(location.state as {diagnosticDescription?:string}|null)?.diagnosticDescription??(diagnosticDraft?diagnosticDescription(diagnosticDraft.keys):undefined);
   const [method, setMethod] = useState<"plaque" | "vin" | "manuelle">("plaque");
   const [immat, setImmat] = useState("");
   const [vin, setVin] = useState("");
@@ -36,16 +48,22 @@ export default function DemandeDevis() {
   const [erreur, setErreur] = useState<string | null>(null);
 
   const creer = trpc.devis.create.useMutation({
-    onSuccess: (d) => navigate(`/compte?devis=DEV-${d.id}`),
+    onSuccess: (d) => {if(diagnosticApp)clearDiagnosticDraft();navigate(`/compte?devis=DEV-${d.id}`);},
     onError: (e) => setErreur(e.message),
   });
 
   function envoyer() {
     setErreur(null);
     if (!user) {
+      if(diagnosticApp){
+        if(diagnosticDraft)saveDiagnosticDraft({...diagnosticDraft,country:diagnosticCountry,city:diagnosticCity});
+        navigate("/connexion?next="+encodeURIComponent(DIAGNOSTIC_QUOTE_PATH));return;
+      }
       navigate(`/connexion?retour=${encodeURIComponent(`/garage/demande-devis${ciblage ? `?garage=${encodeURIComponent(garageParam || "")}` : ""}`)}`);
       return;
     }
+    if(diagnosticApp&&(!WORLD_COUNTRIES.some(c=>c.code===diagnosticCountry)||!diagnosticCity.trim())){setErreur("Choisissez le pays et la ville de l’intervention.");return;}
+    if(diagnosticApp&&garageCible.data&&(garageCible.data.country!==diagnosticCountry||garageCible.data.city?.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase()!==diagnosticCity.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase())){setErreur("Le garage choisi ne se trouve pas dans la zone renseignée. Revenez au diagnostic pour choisir un autre garage.");return;}
     if (ciblage && !garageCible.data) { setErreur("Ce garage n’est pas disponible. Revenez au réseau pour en choisir un autre."); return; }
     if (!intervention) {
       setErreur("Choisissez l'intervention souhaitée.");
@@ -65,7 +83,8 @@ export default function DemandeDevis() {
         .join("\n"),
       photos,
       garageId:garageCible.data?.id,
-      pays:garageCible.data?.country || (!ciblage ? country : undefined) || undefined,
+      pays:diagnosticApp?diagnosticCountry:garageCible.data?.country || (!ciblage ? country : undefined) || undefined,
+      ...(diagnosticApp?{ville:diagnosticCity.trim(),requestedServices:intervention==="Diagnostic"?diagnosticDraft?.keys:undefined}:{}),
     });
   }
 
@@ -74,6 +93,14 @@ export default function DemandeDevis() {
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-[#111] px-4 pt-6 pb-5"><Link to="/garage" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Garage</Link><h1 className="text-xl font-black text-white flex items-center gap-2"><FileText size={20} className="text-[#D4AF37]" /> Demande de devis</h1><p className="mt-1 text-sm text-white/60">Demande de devis à chiffrer par un garage</p></div>
+      {diagnosticApp&&<section className="mx-4 mt-4 rounded-xl border border-[#B7E3E8] bg-white p-3 space-y-3" data-testid="diagnostic-quote-summary">
+        <h2 className="font-black text-[#102A43]">Votre demande de diagnostic</h2>
+        {diagnosticDraft&&<p className="text-sm text-slate-600">{diagnosticDraft.keys.length} contrôle(s) sélectionné(s) :</p>}
+        {diagnosticDraft&&<p className="text-sm font-bold break-words">{diagnosticDescription(diagnosticDraft.keys)}</p>}
+        <label className="block text-sm font-bold">Pays de l’intervention<select value={diagnosticCountry} onChange={e=>setDiagnosticCountry(e.target.value)} className="mt-1 w-full min-h-11 rounded-lg border p-2 text-base"><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+        <label className="block text-sm font-bold">Ville<input value={diagnosticCity} onChange={e=>setDiagnosticCity(e.target.value)} maxLength={128} className="mt-1 w-full min-h-11 rounded-lg border p-2 text-base"/></label>
+        <Link to="/garage/diagnostic-garage" className="block text-sm font-bold underline text-[#0B6B8F]">Modifier les contrôles sélectionnés</Link>
+      </section>}
       {ciblage && <section className="mx-4 mt-4 rounded-xl border border-[#DCE6EE] bg-white p-3 text-center text-sm"><strong>Garage sélectionné</strong><p className="mt-1">{garageCible.isLoading?"Chargement…":garageCible.data?`${garageCible.data.name}${garageCible.data.city?` · ${garageCible.data.city}`:""}`:"Ce garage n’est pas disponible."}</p><Link to="/garages?annuaire=1" className="mt-2 inline-block font-bold text-[#0B6B8F]">Choisir un autre garage</Link></section>}
       <div className="px-4 mt-4 flex gap-2">{(["plaque", "vin", "manuelle"] as const).map(m => (<button key={m} onClick={() => setMethod(m)} className={`flex-1 rounded-lg py-2 text-xs font-bold ${method === m ? "bg-[#D4AF37] text-white" : "bg-white border border-[#E5E7EB] text-[#6B7280]"}`}>{m === "plaque" ? "Plaque" : m === "vin" ? "VIN" : "Manuelle"}</button>))}</div>
       <div className="mx-4 mt-3 rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">

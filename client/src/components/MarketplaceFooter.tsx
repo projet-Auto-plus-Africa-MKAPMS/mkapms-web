@@ -1,3 +1,4 @@
+import {isMainInstalledPresentation} from "../lib/appVariant";
 import { estNavigateurAccueilOrdinaire } from "../lib/native";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, Facebook, Instagram, Youtube, Linkedin, Globe2, Headphones, ShieldCheck, FileText, Smartphone, Mail, Phone, MapPin, ChevronDown, ExternalLink, History } from "lucide-react";
@@ -34,6 +35,42 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
   const professionalGarage=pathname==="/garage/garage-professionnel";
   const compactGarage=pathname==="/garages"||pathname==="/mecanicien-domicile"||professionalGarage||pathname==="/garage/carrosserie-garage"||pathname==="/devis";
   const app=!estNavigateurAccueilOrdinaire();
+  const diagnosticContext=isMainInstalledPresentation()&&pathname==="/garage/diagnostic-garage";
+  const demarchesContext=isMainInstalledPresentation()&&pathname==="/demarches";
+  // Contexts are the individually visited installed customer portals, never
+  // the public website or the distinct professional/IA/Direction apps.
+  const query=new URLSearchParams(search);
+  type LocalFooter={title:string;description:string;links:readonly (readonly [string,string])[]};
+  const contextual:Record<string,LocalFooter>={
+    "/acheter":{title:"Votre prochain véhicule",description:"Comparez les annonces et vérifiez les documents avant de vous engager.",links:[["Comparer les véhicules","/comparateur"],["Vérifier un historique","/historique"]]},
+    "/vendre":{title:"Préparez votre vente",description:"Estimez votre véhicule et retrouvez vos annonces personnelles.",links:[["Estimer mon véhicule","/acheter/estimation"],["Mes annonces","/acheter/mes-annonces?audience=particulier"]]},
+    "/louer/particulier":{title:"Préparez votre location",description:"Vérifiez les conditions de location et la disponibilité du véhicule.",links:[["Mes locations","/utilisateurs/historique-locations"],["Assistance routière","/depannage"]]},
+    "/recherche":{title:query.get("type")==="location"?"Vos locations à proximité":"Vos véhicules à proximité",description:"Les résultats dépendent du pays, de la ville et de la disponibilité réelle.",links:[["Mes favoris","/favoris"],["Recherche intelligente","/recherche-universelle"]]},
+    "/moto-occasion":{title:"Avant d’acheter une moto",description:"Vérifiez l’état, l’identification et les documents du véhicule.",links:[["Historique du véhicule","/historique"],["Centre de confiance","/confiance"]]},
+    "/acheter/minibus":{title:"Choisir votre minibus",description:"Vérifiez capacité, documents, état et conditions de livraison.",links:[["Comparer les annonces","/comparateur"],["Transport du véhicule","/livraison-vehicule"]]},
+    "/louer/utilitaires":{title:"Votre utilitaire de location",description:"Vérifiez les dimensions, le contrat et le lieu de remise.",links:[["Mes locations","/utilisateurs/historique-locations"],["Aide à la location","/aide?topic=location#guides"]]},
+    "/livraison":{title:"Suivez votre livraison",description:"Retrouvez votre demande de transport et les conditions du devis.",links:[["Mes dossiers","/compte"],["Assistance transport","/aide#contact"]]},
+    "/livraison-vehicule":{title:"Transport de votre véhicule",description:"Conservez le devis et les justificatifs de prise en charge.",links:[["Mes demandes de transport","/compte"],["Assistance transport","/aide#contact"]]},
+    "/acheter/reprise":{title:"Votre demande de reprise",description:"Une estimation ne remplace pas l’offre ferme après inspection.",links:[["Estimer mon véhicule","/acheter/estimation"],["Vendre mon véhicule","/vendre"]]},
+    "/comparateur":{title:"Après votre comparaison",description:"Vérifiez les documents et les conditions de chaque annonce.",links:[["Mes favoris","/favoris"],["Historique véhicule","/historique"]]},
+    "/acheter/particulier":{title:"Acheter entre particuliers",description:"Vérifiez le véhicule et les documents du vendeur.",links:[["Centre de confiance","/confiance"],["Comparer les véhicules","/comparateur"]]},
+    "/acheter/professionnel":{title:"Acheter auprès d’un professionnel",description:"Comparez les annonces, les garanties et les conditions de livraison.",links:[["Comparer les véhicules","/comparateur"],["Transport du véhicule","/livraison-vehicule"]]},
+    "/acheter/mkapms-officiel":{title:"Votre achat MKA.P-MS",description:"Retrouvez le stock officiel, les conditions et le suivi de votre achat.",links:[["Solutions Finance+","/finance"],["Transport du véhicule","/livraison-vehicule"]]},
+    "/garage/prise-rendez-vous":{title:"Votre rendez-vous atelier",description:"Le garage doit confirmer le créneau souhaité avant votre déplacement.",links:[["Mes devis","/garage/validation-client"],["Annuaire des garages","/garages?annuaire=1"]]},
+    "/labs/energy-recharge":{title:"Avant votre recharge",description:"Vérifiez la prise, la puissance et la disponibilité de la borne.",links:[["Assistance routière","/depannage"],["Signaler une information","/aide#contact"]]},
+    "/demarches/carte-grise-demarche":{title:"Votre certificat d’immatriculation",description:"Conservez votre référence et les justificatifs nécessaires.",links:[["Suivre mon dossier","/demarches/suivi-dossier"],["Toutes les formalités","/demarches"]]},
+    "/historique":{title:"Votre rapport véhicule",description:"La disponibilité d’un rapport dépend des sources réelles et du pays.",links:[["Mes demandes","/compte"],["Estimer un véhicule","/acheter/estimation"]]},
+    "/acheter/estimation":{title:"Après votre estimation",description:"Affinez le prix de marché avant toute vente ou reprise.",links:[["Vendre mon véhicule","/vendre"],["Demander une reprise","/acheter/reprise"]]},
+    "/finance":{title:"Mes documents et échéances",description:"Retrouvez uniquement les opérations et demandes enregistrées.",links:[["Mes échéances","/finance/centre-echeancier"],["Mes contrats","/finance/contrats-financiers"],["Assistance Finance+","/aide?topic=paiement#contact"]]},
+    "/finance/paiement-fractionne":{title:"Votre demande de paiement échelonné",description:"La simulation ne déclenche aucun paiement ni contrat.",links:[["Demander une étude","/finance/paiement-fractionne#fractionne-simulation"],["Consulter mes échéances","/finance/centre-echeancier"]]},
+    "/operations/m-k-a-p-m-s-assurance":{title:"Votre demande d’assurance",description:"Seul un assureur peut confirmer les garanties et le tarif.",links:[["Mes demandes","/compte"],["Assistance assurance","/aide#contact"]]},
+    "/acheter/mes-annonces":{title:"Gérez vos annonces",description:"Retrouvez les annonces de votre compte et leurs échanges.",links:[["Publier une annonce","/vendre"],["Mes conversations","/messagerie"]]},
+    "/abonnements":{title:"Vos offres particuliers",description:"Vérifiez les conditions et retrouvez les abonnements souscrits.",links:[["Mes abonnements","/compte?tab=abonnements"],["Assistance","/aide#contact"]]},
+    "/messagerie":{title:"Vos échanges protégés",description:"Conservez vos conversations et documents dans la plateforme.",links:[["Mes notifications","/notifications"],["Signaler un problème","/aide#contact"]]},
+    "/confiance":{title:"Besoin d’aide sur une transaction ?",description:"Vérifiez les documents et signalez un incident via le support.",links:[["Signaler une fraude","/aide?topic=securite&motif=securite#contact"],["Vos données","/confidentialite"]]},
+    "/aide":{title:"Suivez votre demande d’assistance",description:"Gardez votre numéro de dossier pour retrouver les réponses.",links:[["Mes demandes d’assistance","/aide#mes-demandes"],["Confidentialité","/confidentialite"]]},
+  };
+  const localContext=isMainInstalledPresentation()?contextual[pathname]:undefined;
   const fullContent=<>
       <section className="market-footer-intro">
         <div className="market-footer-brand">
@@ -155,9 +192,18 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
       </section>}
 
   </>;
-  return <footer id="pied-de-page" data-testid={home?"market-footer-home":"market-footer-inner"} data-footer-presentation={compactGarage?"garage-context":"general"} className={`market-footer ${home?"market-footer-dark":"market-footer-light"}`} aria-label="Pied de page MKA.P-MS">
+  return <footer id="pied-de-page" data-testid={home?"market-footer-home":"market-footer-inner"} data-footer-presentation={diagnosticContext?"diagnostic-context":demarchesContext?"demarches-context":localContext?"service-context":compactGarage?"garage-context":"general"} className={`market-footer ${home?"market-footer-dark":"market-footer-light"}`} aria-label="Pied de page MKA.P-MS">
     <div className="market-footer-container">
-      {compactGarage?<>
+      {localContext?<><section className="rounded-2xl border border-[#CBD5E1] bg-white p-3" aria-label="Suite de votre parcours"><h2 className="text-lg font-black text-[#102A43]">{localContext.title}</h2><p className="mt-2 text-sm text-slate-600">{localContext.description}</p><div className="mt-3 grid gap-2 text-sm font-bold text-[#0B6B8F]">{localContext.links.map(([label,route])=><Link className="rounded-lg border p-3" key={route} to={route}>{label}</Link>)}</div></section><details className="mt-3 rounded-xl border border-slate-300 bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-center text-sm font-black text-[#102A43]">Tous les services et informations MKA.P-MS <ChevronDown size={18}/></summary><div className="pt-4">{fullContent}</div></details></>:diagnosticContext||demarchesContext?<>
+        {diagnosticContext?<section className="rounded-2xl border border-[#BBD5DE] bg-[#F0F7F9] p-4" aria-label="Après vos contrôles">
+          <h2 className="text-lg font-black text-[#102A43]">Après le diagnostic</h2><p className="mt-2 text-sm text-slate-600">Conservez le rapport réel du professionnel, comparez le devis et faites confirmer les réparations nécessaires.</p>
+          <div className="mt-3 grid gap-2 text-sm font-bold text-[#0B6B8F]"><Link className="rounded-lg bg-white border p-3" to="/garage/validation-client">Mes devis en cours</Link><Link className="rounded-lg bg-white border p-3" to="/garage/diagnostic-avance">Lecture OBD-II · équipement requis</Link><Link className="rounded-lg bg-white border p-3" to="/garages?annuaire=1">Trouver un professionnel du réseau</Link></div>
+        </section>:<section className="rounded-2xl border border-[#D6C596] bg-[#FBF8EE] p-4" aria-label="Après votre formalité">
+          <h2 className="text-lg font-black text-[#102538]">Suivez votre démarche</h2><p className="mt-2 text-sm text-slate-600">Gardez la référence du dossier et vérifiez les pièces auprès de l’organisme compétent.</p>
+          <div className="mt-3 grid gap-2 text-sm font-bold text-[#80601F]"><Link className="rounded-lg bg-white border p-3" to="/demarches/suivi-dossier">Mes dossiers administratifs</Link><Link className="rounded-lg bg-white border p-3" to="/aide#contact">Aide pour une formalité</Link><Link className="rounded-lg bg-white border p-3" to="/confidentialite">Vos données et vos documents</Link></div>
+        </section>}
+        <details className="mt-3 rounded-xl border border-slate-300 bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-center text-sm font-black text-[#102A43]">Tous les services et informations MKA.P-MS <ChevronDown size={18}/></summary><div className="pt-4">{fullContent}</div></details>
+      </>:compactGarage?<>
         <section className={`rounded-2xl border border-[#CBD5E1] bg-white p-3 text-center ${app?"":"md:p-6"}`} aria-label="Informations de fin de parcours">
           <h2 className="text-lg font-black text-[#102A43]">{professionalGarage?"Services aux professionnels":homeQuote||pathname==="/mecanicien-domicile"?"Votre intervention, votre suivi":"Votre parcours garage"}</h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">{professionalGarage?"Retrouvez vos demandes, les conditions de vos prestations et les informations de la plateforme.":homeQuote||pathname==="/mecanicien-domicile"?"Retrouvez vos demandes de devis et les étapes de l’intervention. Les conditions sont confirmées par le professionnel.":"Les prestations et la disponibilité dépendent de votre zone et des établissements réellement référencés."}</p>

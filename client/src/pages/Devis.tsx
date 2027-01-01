@@ -1,10 +1,13 @@
+import {PRICE_SIMULATION_RESUME,readPriceSimulationDraft,savePriceSimulationDraft,clearPriceSimulationDraft} from "../lib/priceSimulationDraft";
+import FileUpload from "../components/FileUpload";
+import {isMainInstalledPresentation} from "../lib/appVariant";
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import HomeMechanicSelection from "../components/HomeMechanicSelection";
 import HomeMechanicQuoteEditorial from "../components/editorial/HomeMechanicQuoteEditorial";
 import { HOME_MECHANIC_EDITORIAL_CATALOGUE } from "@shared/home-mechanic-editorial";
 import {WORLD_COUNTRIES} from "@shared/countries";
 import {strictVehicleLookup} from "@shared/vehicle-identity-input";
-import {ESTIMATION_SERVICE_CATALOG, HOME_MECHANIC_PATH, HOME_MECHANIC_QUOTE_PATH} from "@shared/garage-services";
+import {ESTIMATION_SERVICE_CATALOG, INSTALLED_PRICE_SERVICES, INSTALLED_PRICE_SUBTYPES, INSTALLED_WASH_SERVICES, HOME_MECHANIC_PATH, HOME_MECHANIC_QUOTE_PATH} from "@shared/garage-services";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -199,23 +202,32 @@ export default function Devis() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const domicile = searchParams.get("service") === "mecanicien-domicile";
+  const appEstimate=isMainInstalledPresentation()&&!domicile;
+  const [resumeDraft]=useState(()=>appEstimate&&searchParams.get("reprise")==="1"?readPriceSimulationDraft():null);
+  const washOnly=appEstimate&&(searchParams.get("service")==="lavage-esthetique"||resumeDraft?.keys.every(k=>INSTALLED_WASH_SERVICES.some(g=>k.startsWith(g.id+"::"))));
+  const tireEntry=appEstimate&&searchParams.get("service")==="pneus";
+  const installedServices=appEstimate?INSTALLED_PRICE_SERVICES:ESTIMATION_SERVICE_CATALOG;
+  const [quoteGarageId,setQuoteGarageId]=useState<number|null>(resumeDraft?.garageId??null);
+  const [quotePhotos,setQuotePhotos]=useState<string[]>([]);
+  const [quoteReference,setQuoteReference]=useState<number|null>(null);
   const [domicileCountry,setDomicileCountry]=useState("");
   const [registrationCountry,setRegistrationCountry]=useState("");
   const [identityFeedback,setIdentityFeedback]=useState("");
   const utils = trpc.useUtils();
-  const { country } = useCurrency();
+  const { country, selectedCountry } = useCurrency();
+  const [interventionCountry,setInterventionCountry]=useState(resumeDraft?.country||selectedCountry||"");
 
   /* Mode : landing vs flow (7 steps) */
   const [mode, setMode] = useState<"landing" | "flow" | "estimation">(() => domicile || searchParams.get("estimation") === "1" ? "estimation" : "landing");
   const [step, setStep] = useState(1);
-  const [estimationStep, setEstimationStep] = useState(1);
+  const [estimationStep, setEstimationStep] = useState(resumeDraft?2:1);
   const [entryPoint, setEntryPoint] = useState<"devis" | "garage">("devis");
-  const [estimationCategory, setEstimationCategory] = useState<"mecanique" | "carrosserie">("mecanique");
-  const [estimationExpanded, setEstimationExpanded] = useState<string | null>(() => domicile ? "vehicle" : null);
-  const [estimationSelections, setEstimationSelections] = useState<string[]>([]);
-  const [estimationVehicleIdentified, setEstimationVehicleIdentified] = useState(false);
-  const [estimationMode, setEstimationMode] = useState<"repair" | "tires">("repair");
-  const [tireSection, setTireSection] = useState<"registration" | "dimensions">("registration");
+  const [estimationCategory, setEstimationCategory] = useState<"mecanique" | "carrosserie">(washOnly?"carrosserie":"mecanique");
+  const [estimationExpanded, setEstimationExpanded] = useState<string | null>(() => domicile || appEstimate ? "vehicle" : null);
+  const [estimationSelections, setEstimationSelections] = useState<string[]>(resumeDraft?.keys??[]);
+  const [estimationVehicleIdentified, setEstimationVehicleIdentified] = useState(!!resumeDraft);
+  const [estimationMode, setEstimationMode] = useState<"repair" | "tires">(tireEntry?"tires":"repair");
+  const [tireSection, setTireSection] = useState<"registration" | "dimensions">(tireEntry?"dimensions":"registration");
   const [tirePlate, setTirePlate] = useState("");
   const [tireWidth, setTireWidth] = useState(String(DEFAULT_TIRE_WIDTH));
   const [tireAspect, setTireAspect] = useState("45");
@@ -239,7 +251,7 @@ export default function Devis() {
   const [saisieManuelle, setSaisieManuelle] = useState(domicile);
   const [flowManualOpen, setFlowManualOpen] = useState(false);
   const [vehicule, setVehicule] = useState({
-    marque: "", modele: "", version: "", annee: "",
+    marque: resumeDraft?.marque??"", modele: resumeDraft?.modele??"", version: "", annee: resumeDraft?.annee??"",
     carburant: "", boite: "", puissance: "", portes: "", kilometrage: "",
   });
 
@@ -249,7 +261,7 @@ export default function Devis() {
   const [descriptionLibre, setDescriptionLibre] = useState("");
 
   /* Garage */
-  const [positionSearch, setPositionSearch] = useState("");
+  const [positionSearch, setPositionSearch] = useState(resumeDraft?.city??"");
   const [rayonKm, setRayonKm] = useState("10");
   const [selectedGarageId, setSelectedGarageId] = useState<number | null>(null);
 
@@ -311,13 +323,17 @@ export default function Devis() {
   const selectedRepair = REPAIR_TYPES.find((r) => r.id === selectedRepairId);
 
   /* Garages partenaires réels (server/routers/garages.ts) — jamais une liste inventée. */
+  const scopedEstimate=appEstimate&&mode==="estimation";
+  const estimateCountry=scopedEstimate?interventionCountry:country;
   const garagesQuery = trpc.garages.list.useQuery(
-    { city: positionSearch || undefined, country: country || undefined, limit: 20 },
-    { enabled: !domicile && (mode === "landing" || mode === "estimation" || step >= 5) },
+    { city: positionSearch.trim() || undefined, country: estimateCountry || undefined, limit: 20, ...(scopedEstimate?{publicDirectory:true}:{}) },
+    { enabled: !domicile && (scopedEstimate ? estimationStep===2&&!!estimateCountry&&!!positionSearch.trim() : mode === "landing" || mode === "estimation" || step >= 5) },
   );
-  const garages = garagesQuery.data?.items ?? [];
+  const normCity=(v:string)=>v.normalize("NFD").replace(/\p{M}/gu,"").trim().toLowerCase();
+  const garages = (garagesQuery.data?.items ?? []).filter(g=>!scopedEstimate||(g.country===estimateCountry&&normCity(g.city??"")===normCity(positionSearch)));
+  if(scopedEstimate)garages.sort((a,b)=>Number(b.rating??0)-Number(a.rating??0));
   const selectedGarage = garages.find((g) => g.id === selectedGarageId);
-  const tarifs=trpc.devis.estimerTarifs.useQuery({garageIds:garages.slice(0,20).map(g=>g.id),keys:estimationSelections,country:country??""},{enabled:!domicile&&mode==="estimation"&&estimationStep===2&&!!country&&garages.length>0&&estimationSelections.length>0,retry:false});
+  const tarifs=trpc.devis.estimerTarifs.useQuery({garageIds:garages.slice(0,20).map(g=>g.id),keys:estimationSelections,country:estimateCountry??""},{enabled:!domicile&&mode==="estimation"&&estimationStep===2&&!!estimateCountry&&garages.length>0&&estimationSelections.length>0,retry:false});
 
   /* Estimation */
   const estimation = useMemo(() => {
@@ -361,6 +377,8 @@ export default function Devis() {
   const create = trpc.devis.create.useMutation({
     onSuccess: () => setStep(8),
   });
+
+  const installedQuote=trpc.devis.create.useMutation({onSuccess:d=>{clearPriceSimulationDraft();setQuoteReference(d.id);}});
 
   /* Identification par plaque/VIN */
   async function identifierVehicule() {
@@ -446,21 +464,21 @@ export default function Devis() {
      ESTIMATION — détail rapide, sélection multiple et comparaison
      ════════════════════════════════════════════════════════════ */
   if (mode === "estimation") {
-    const estimateServices = ESTIMATION_SERVICE_CATALOG.filter((service) => service.segment === estimationCategory && (!domicile || service.id !== "mecanicien-domicile"));
-    const normalizeEstimateSearch = (value: string) => value.toLocaleLowerCase("fr-FR").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+    const estimateServices = installedServices.filter((service) => washOnly?INSTALLED_WASH_SERVICES.some(g=>g.id===service.id):service.segment === estimationCategory && (!domicile || service.id !== "mecanicien-domicile"));
+    const normalizeEstimateSearch = (value: string) => value.toLocaleLowerCase("fr-FR").normalize("NFD").replace(appEstimate?/\p{M}/gu:/[\\u0300-\\u036f]/g, "");
     const visibleEstimateServices = estimateServices.filter((service) => {
       const repair = REPAIR_TYPES.find((item) => item.id === service.repairId);
-      const searchable = [service.label, service.description, ...(repair?.subTypes.map((item) => item.label) || [])].join(" ");
+      const searchable = [service.label, service.description, ...(appEstimate&&INSTALLED_PRICE_SUBTYPES[service.id]?INSTALLED_PRICE_SUBTYPES[service.id]:(repair?.subTypes.map((item) => item.label) || []))].join(" ");
       const query = normalizeEstimateSearch(estimationServiceSearch.trim());
       return !query || normalizeEstimateSearch(searchable).includes(query);
     });
-    const estimateGarages = estimationCategory === "carrosserie"
+    const estimateGarages = (appEstimate?false:estimationCategory === "carrosserie")
       ? garages.filter((garage) => /carross|peinture|vitrage|pare-brise/i.test(garage.services || ""))
       : garages;
 
     const toggleEstimateService = (serviceId: string, subType: string) => {
       const key = `${serviceId}::${subType}`;
-      setEstimationSelections((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key]);
+      setEstimationSelections((current) => current.includes(key) ? current.filter((item) => item !== key) : appEstimate&&current.length>=30?current:[...current, key]);
       const service = ESTIMATION_SERVICE_CATALOG.find((item) => item.id === serviceId);
       if (service) { setSelectedRepairId(service.repairId); setSelectedSubType(subType); }
     };
@@ -468,23 +486,25 @@ export default function Devis() {
     const identifyEstimationVehicle = async (type: "plaque" | "vin") => {
       const query = type === "plaque" ? plaque.trim() : vin.trim();
       if (!query) return;
-      if(domicile && !strictVehicleLookup(type,query,registrationCountry).ok) {
+      if((domicile||appEstimate) && !strictVehicleLookup(type,query,registrationCountry).ok) {
         setIdentityFeedback(type === "plaque" ? "Sélectionnez un pays pris en charge ou utilisez le VIN et la saisie manuelle." : "Vérifiez les 17 caractères du VIN ou complétez manuellement le véhicule."); return;
       }
       setPlateLoading(true); setIdentityFeedback("");
       try {
-        const result = await utils.annonces.lookupPlate.fetch({ type, query, ...(domicile ? {strictIdentity:true, ...(type === "plaque" ? {registrationCountry} : {})} : {}) });
+        const result = await utils.annonces.lookupPlate.fetch({ type, query, ...((domicile||appEstimate) ? {strictIdentity:true, ...(type === "plaque" ? {registrationCountry} : {})} : {}) });
         if (result) {
           setVehicule({ marque: result.marque || "", modele: result.modele || "", version: result.version || "", annee: result.annee ? String(result.annee) : "", carburant: result.carburant || "", boite: result.boite || "", puissance: result.puissance ? String(result.puissance) : "", portes: (result as { portes?: number | null }).portes ? String((result as { portes?: number | null }).portes) : "", kilometrage: vehicule.kilometrage });
-          if (domicile) { setEstimationVehicleIdentified(false); setSaisieManuelle(true); setIdentityFeedback("Identification reçue. Vérifiez et complétez les informations ci-dessous, puis validez le véhicule."); }
+          if (domicile||appEstimate) { setEstimationVehicleIdentified(false); setSaisieManuelle(true); setIdentityFeedback("Identification reçue. Vérifiez et complétez les informations ci-dessous, puis validez le véhicule."); }
           else { setEstimationVehicleIdentified(true); setEstimationExpanded(null); }
-        } else if(domicile) { setIdentityFeedback("Identification non disponible. Votre saisie manuelle reste utilisable."); }
-      } catch { setEstimationVehicleIdentified(false); if(domicile)setIdentityFeedback("Recherche momentanément indisponible. Vous pouvez compléter le véhicule manuellement."); } finally { setPlateLoading(false); }
+        } else if(domicile||appEstimate) { setIdentityFeedback("Identification non disponible. Votre saisie manuelle reste utilisable."); }
+      } catch { setEstimationVehicleIdentified(false); if(domicile||appEstimate)setIdentityFeedback("Recherche momentanément indisponible. Vous pouvez compléter le véhicule manuellement."); } finally { setPlateLoading(false); }
     };
 
     const validateManualVehicle = () => {
-      if (vehicule.marque.trim() && vehicule.modele.trim() && vehicule.annee.trim()) {
-        setEstimationVehicleIdentified(true); setEstimationExpanded(null);
+      if (vehicule.marque.trim() && vehicule.modele.trim() && vehicule.annee.trim() && (!appEstimate||/^\d{4}$/.test(vehicule.annee))) {
+        setEstimationVehicleIdentified(true); setEstimationExpanded(appEstimate?"location":null);
+      } else if(appEstimate) {
+        setIdentityFeedback("Indiquez la marque, le modèle et une année sur quatre chiffres.");
       }
     };
 
@@ -510,19 +530,19 @@ export default function Devis() {
       focusDomicileForm(`service:${serviceId}`);
     };
     const selectedServiceCount = estimationSelections.length;
-    const canSeeTariffs = estimationVehicleIdentified && positionSearch.trim().length > 0 && selectedServiceCount > 0 && (!domicile || (!!domicileCountry && positionSearch.trim().length <= 128 && /^\d{4}$/.test(vehicule.annee) && selectedServiceCount <= 30));
+    const canSeeTariffs = estimationVehicleIdentified && positionSearch.trim().length > 0 && selectedServiceCount > 0 && (!appEstimate || (!!interventionCountry&&selectedServiceCount<=30&&positionSearch.trim().length<=128)) && (!domicile || (!!domicileCountry && positionSearch.trim().length <= 128 && /^\d{4}$/.test(vehicule.annee) && selectedServiceCount <= 30));
 
     if (domicile && !user) return <main className="mx-auto max-w-xl p-6 text-center"><h1 className="font-black text-xl">Mécanicien à domicile</h1><p className="mt-3 text-sm">Connectez-vous pour préparer et suivre votre devis.</p><Link className="mt-4 inline-block rounded-xl bg-[#087B91] px-4 py-3 text-white font-bold" to={`/connexion?next=${encodeURIComponent(HOME_MECHANIC_QUOTE_PATH)}`}>Connexion</Link><Link to={HOME_MECHANIC_PATH} className="mt-4 block underline">Retour au portail</Link></main>;
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#EAF8FA] via-[#F8FAFC] to-[#F5F3EF] pb-24 text-[#102A43]">
+      <div data-testid={appEstimate?"installed-price-simulator":undefined} className={`min-h-screen bg-gradient-to-b from-[#EAF8FA] via-[#F8FAFC] to-[#F5F3EF] text-[#102A43] ${appEstimate?"pb-4":"pb-24"}`}>
         <div className="border-b border-white/20 bg-white px-4 py-4">
           <div className="mx-auto flex max-w-4xl items-center gap-3">
-            <button type="button" onClick={() => navigate(domicile ? HOME_MECHANIC_PATH : "/devis")} className="rounded-full p-2 text-[#64748B] hover:bg-[#F1F5F9]" aria-label="Retour"><ArrowLeft size={20} /></button>
-            <div><p className="text-[10px] font-bold uppercase tracking-wider text-[#08A9C4]">Estimation rapide</p><h1 className="text-lg font-black text-[#102A43]">{domicile?"Préparer mon devis à domicile":"Comparez les garages, réservez au meilleur prix"}</h1></div>
+            <button type="button" onClick={() => appEstimate?navigate("/garages"):navigate(domicile ? HOME_MECHANIC_PATH : "/devis")} className="rounded-full p-2 text-[#64748B] hover:bg-[#F1F5F9]" aria-label="Retour"><ArrowLeft size={20} /></button>
+            <div><p className="text-[10px] font-bold uppercase tracking-wider text-[#08A9C4]">Estimation rapide</p><h1 className="text-lg font-black text-[#102A43]">{domicile?"Préparer mon devis à domicile":appEstimate?washOnly?"Lavage et esthétique":tireEntry?"Pneus":"Simuler le prix":"Comparez les garages, réservez au meilleur prix"}</h1></div>
           </div>
         </div>
 
-        <div id={domicile?"domicile-wizard":undefined} className="mx-auto max-w-2xl scroll-mt-24 px-3 py-6">
+        <div id={domicile?"domicile-wizard":undefined} className={`mx-auto max-w-2xl scroll-mt-24 px-3 ${appEstimate?"py-3":"py-6"}`}>
           <div className="mb-5 flex items-center justify-center gap-2 text-xs font-black text-[#9A4B12]">
             {["Détails", domicile ? "Choisir un mécanicien" : "Voir les tarifs"].map((label, index) => (
               <button key={label} type="button" onClick={() => index === 0 ? setEstimationStep(1) : canSeeTariffs && setEstimationStep(2)} className={`rounded-full px-4 py-2 ${estimationStep === index + 1 ? "bg-[#FF8A1F] text-white" : "bg-[#FFE0C2] text-[#9A4B12]"}`}>{index + 1}. {label}</button>
@@ -546,14 +566,14 @@ export default function Devis() {
                 <div>
                   <h3 className="mb-4 text-xl font-black text-[#08A9C4]">Identifiez votre véhicule</h3>
                   <div className="overflow-hidden rounded-3xl border border-[#B7DCE5] bg-gradient-to-br from-[#F8FDFF] to-[#E8F7FB] p-4 shadow-inner">
-                    <div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#64748B]">Recherche pneus</p><p className="text-base font-black text-[#102A43]">Par immatriculation</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-[#08A9C4] shadow-sm">FR · RAPIDE</span></div>
+                    <div className="mb-3 flex items-center justify-between"><div><p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#64748B]">Recherche pneus</p><p className="text-base font-black text-[#102A43]">Par immatriculation</p></div><span className="rounded-full bg-white px-3 py-1 text-[10px] font-black text-[#08A9C4] shadow-sm">{appEstimate?"Facultatif":"FR · RAPIDE"}</span></div>
                     <div className="overflow-hidden rounded-2xl border-2 border-[#94A3B8] bg-white shadow-sm focus-within:border-[#08A9C4] focus-within:ring-4 focus-within:ring-[#08A9C4]/15">
                       <div className="flex items-center gap-3 border-b border-[#DCE6EE] px-4 py-4"><span className="text-2xl">🚗</span><span className="min-w-0 flex-1"><span className="block text-sm font-black text-[#30343B]">Renseignez votre immatriculation</span><span className="block text-xs text-[#64748B]">Passez aux dimensions et vérifiez celles autorisées pour votre véhicule.</span></span></div>
-                      <div className="flex items-center gap-3 px-4 py-4"><span className="rounded-lg bg-[#164B7A] px-2 py-3 text-xs font-black text-white">F</span><input aria-label="Immatriculation pour trouver mes pneus" className="min-w-0 flex-1 px-1 py-3 text-center text-2xl font-black uppercase tracking-wider outline-none placeholder:text-[#CBD5E1]" placeholder="AB-123-CD" value={tirePlate} onChange={(event) => setTirePlate(event.target.value.toUpperCase())} /></div>
+                      <div className="flex items-center gap-3 px-4 py-4">{!appEstimate&&<span className="rounded-lg bg-[#164B7A] px-2 py-3 text-xs font-black text-white">F</span>}<input aria-label="Immatriculation pour trouver mes pneus" className="min-w-0 flex-1 px-1 py-3 text-center text-2xl font-black uppercase tracking-wider outline-none placeholder:text-[#CBD5E1]" placeholder={appEstimate?"Votre immatriculation":"AB-123-CD"} value={tirePlate} onChange={(event) => setTirePlate(event.target.value.toUpperCase())} /></div>
                     </div>
                     <p className="mt-3 text-center text-xs text-[#64748B]">Aucune donnée enregistrée sans votre validation.</p>
                   </div>
-                  <button type="button" onClick={() => setTireSection("dimensions")} disabled={!tirePlate.trim()} className="mt-5 w-full rounded-2xl bg-[#FF8A1F] py-4 text-base font-black text-white shadow-lg disabled:opacity-40">VALIDER</button>
+                  <button type="button" onClick={() => setTireSection("dimensions")} disabled={!appEstimate&&!tirePlate.trim()} className="mt-5 w-full rounded-2xl bg-[#FF8A1F] py-4 text-base font-black text-white shadow-lg disabled:opacity-40">{appEstimate?"Choisir les dimensions":"VALIDER"}</button>
                 </div>
               ) : (
                 <div>
@@ -577,14 +597,14 @@ export default function Devis() {
               )}
               <div className="my-5 border-t border-[#DCE6EE]" />
               <p className="text-center text-sm text-[#475569]">Vous avez déjà vos pneus ?</p>
-              <button type="button" onClick={() => { setEstimationMode("repair"); setEstimationCategory("mecanique"); setEstimationExpanded("service"); const key = "pneumatiques::Montage 4 pneus + équilibrage"; setEstimationSelections((current) => current.includes(key) ? current : [...current, key]); setSelectedRepairId("pneus"); setSelectedSubType("Montage 4 pneus + équilibrage"); }} className="mt-2 w-full text-center text-lg font-black text-[#08A9C4] underline">Faire monter mes pneus</button>
+              <button type="button" onClick={() => { setEstimationMode("repair"); setEstimationCategory("mecanique"); setEstimationExpanded(tireEntry&&!estimationVehicleIdentified?"vehicle":"service"); const key = "pneumatiques::Montage 4 pneus + équilibrage"; setEstimationSelections((current) => current.includes(key) ? current : [...current, key]); setSelectedRepairId("pneus"); setSelectedSubType("Montage 4 pneus + équilibrage"); }} className="mt-2 w-full text-center text-lg font-black text-[#08A9C4] underline">Faire monter mes pneus</button>
               <button type="button" onClick={() => navigate("/pieces?search=pneus")} className="mt-5 w-full rounded-2xl bg-[#FF8A1F] py-4 text-base font-black text-white shadow-lg">ACHETER MES PNEUS</button>
             </section>
           )}
 
           {estimationMode === "repair" && estimationStep === 1 && (
-            <section className="rounded-[28px] bg-white p-5 shadow-2xl">
-              {!domicile && <div className="mb-4 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#DCE6EE]">
+            <section className={`rounded-[28px] bg-white ${appEstimate?"p-3 sm:p-5 shadow-sm":"p-5 shadow-2xl"}`}>
+              {!domicile && !washOnly && <div className="mb-4 grid grid-cols-2 overflow-hidden rounded-2xl border border-[#DCE6EE]">
                 <button type="button" onClick={() => { setEstimationMode("repair"); setEstimationStep(1); }} className={`bg-white px-3 py-3 text-sm font-black ${estimationMode === "repair" ? "text-[#08A9C4]" : "text-[#64748B]"}`}>ENTRETENIR MON VÉHICULE</button>
                 <button type="button" onClick={() => { setEstimationMode("tires"); setEstimationStep(1); setEstimationExpanded(null); }} className="bg-[#F3F3F3] px-3 py-3 text-sm font-black text-[#374151]">CHANGER MES PNEUS <span className="ml-1 inline-flex rounded-full bg-[#D92D35] px-2 py-1 text-[9px] text-white">NOUVEAU</span></button>
               </div>}
@@ -614,16 +634,18 @@ export default function Devis() {
                           <button key={tab} type="button" onClick={() => tab === "manual" ? setSaisieManuelle(true) : (setSaisieManuelle(false), setIdentTab(tab))} className={`flex-1 rounded-lg border px-2 py-2 text-[10px] font-bold ${(tab === "manual" ? saisieManuelle : !saisieManuelle && identTab === tab) ? "border-[#08A9C4] bg-[#E8FAFD] text-[#087B91]" : "border-[#DCE6EE] bg-white text-[#64748B]"}`}>{label}</button>
                         ))}
                       </div>}
-                      {!domicile && !saisieManuelle && identTab === "plaque" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Plaque d’immatriculation" value={plaque} onChange={(event) => { setPlaque(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !plaque.trim()} onClick={() => identifyEstimationVehicle("plaque")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
-                      {!domicile && !saisieManuelle && identTab === "vin" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Saisir le numéro VIN" value={vin} onChange={(event) => { setVin(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !vin.trim()} onClick={() => identifyEstimationVehicle("vin")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
+                      {appEstimate&&!saisieManuelle&&identTab==="plaque"&&<label className="mb-2 block text-sm font-bold">Pays d’immatriculation<select aria-label="Pays d’immatriculation" value={registrationCountry} onChange={e=>{setRegistrationCountry(e.target.value);setEstimationVehicleIdentified(false);}} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-2 text-base"><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select>{registrationCountry&&registrationCountry!=="FR"&&<span className="block mt-1 text-xs text-slate-600">Registre non relié : utilisez le VIN ou la saisie manuelle.</span>}</label>}
+                      {!domicile && !saisieManuelle && identTab === "plaque" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Plaque d’immatriculation" value={plaque} onChange={(event) => { setPlaque(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !plaque.trim() || (appEstimate&&!strictVehicleLookup("plaque",plaque,registrationCountry).ok)} onClick={() => identifyEstimationVehicle("plaque")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
+                      {!domicile && !saisieManuelle && identTab === "vin" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Saisir le numéro VIN" value={vin} onChange={(event) => { setVin(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !vin.trim() || (appEstimate&&!strictVehicleLookup("vin",vin,registrationCountry).ok)} onClick={() => identifyEstimationVehicle("vin")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
+                      {appEstimate&&identityFeedback&&<p role="status" className="mb-2 text-sm text-slate-600">{identityFeedback}</p>}
                       {(domicile||saisieManuelle) && <div className="space-y-2"><div className="grid grid-cols-2 gap-2">{([["marque", "Marque"], ["modele", "Modèle"], ["annee", "Année"], ["carburant", "Carburant"]] as const).map(([field, label]) => <input key={field} disabled={domicile&&plateLoading} className="min-w-0 rounded-lg border border-[#CBD5E1] px-3 py-2 text-base outline-none" placeholder={label} value={vehicule[field]} onChange={(event) => { setVehicule((current) => ({ ...current, [field]: event.target.value })); setEstimationVehicleIdentified(false); }} />)}</div><button type="button" disabled={domicile&&plateLoading} onClick={validateManualVehicle} className="w-full rounded-lg bg-[#08A9C4] py-2.5 text-xs font-bold text-white">Valider le véhicule</button></div>}
                     </div>
                   )}
                 </div>
 
                 <div className={`overflow-hidden rounded-2xl border-2 transition-all duration-300 ${estimationExpanded === "location" ? "border-[#08A9C4] shadow-[0_0_0_4px_rgba(8,169,196,0.14)]" : "border-[#B7BDC4]"}`}>
-                  <button type="button" onClick={() => setEstimationExpanded(estimationExpanded === "location" ? null : "location")} className="flex w-full items-center gap-3 px-4 py-4 text-left"><MapPin size={25} className="text-[#08A9C4]" /><span className="min-w-0 flex-1"><span className="block text-base font-black text-[#30343B]">{positionSearch || "Ajouter ma localisation"}</span><span className="block text-xs text-[#64748B]">{domicile?"Pays et ville":"Ville ou code postal"}</span></span><ChevronDown size={22} className={`text-[#FF8A1F] transition ${estimationExpanded === "location" ? "rotate-180" : ""}`} /></button>
-                  {estimationExpanded === "location" && <div className="border-t border-[#DCE6EE] bg-[#FAFAFA] px-4 py-4">{domicile&&<label className="mb-3 block text-sm font-bold">Pays<select aria-label="Pays d’intervention" className="mt-1 w-full rounded-lg border p-3" value={domicileCountry} onChange={e=>{setDomicileCountry(e.target.value);setPositionSearch("");}}><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}<input className="w-full rounded-lg border border-[#CBD5E1] px-3 py-3 text-sm outline-none" aria-label={domicile?"Ville d’intervention":undefined} maxLength={128} placeholder={domicile?"Votre ville":"Ex. 95100 Argenteuil"} value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} /></div>}
+                  <button type="button" onClick={() => setEstimationExpanded(estimationExpanded === "location" ? null : "location")} className="flex w-full items-center gap-3 px-4 py-4 text-left"><MapPin size={25} className="text-[#08A9C4]" /><span className="min-w-0 flex-1"><span className="block text-base font-black text-[#30343B]">{positionSearch || "Ajouter ma localisation"}</span><span className="block text-xs text-[#64748B]">{domicile||appEstimate?"Pays et ville":"Ville ou code postal"}</span></span><ChevronDown size={22} className={`text-[#FF8A1F] transition ${estimationExpanded === "location" ? "rotate-180" : ""}`} /></button>
+                  {estimationExpanded === "location" && <div className="border-t border-[#DCE6EE] bg-[#FAFAFA] px-4 py-4">{(domicile||appEstimate)&&<label className="mb-3 block text-sm font-bold">Pays<select aria-label="Pays d’intervention" className="mt-1 w-full rounded-lg border p-3" value={domicile?domicileCountry:interventionCountry} onChange={e=>{(domicile?setDomicileCountry:setInterventionCountry)(e.target.value);setPositionSearch("");}}><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}<input className="w-full rounded-lg border border-[#CBD5E1] px-3 py-3 text-sm outline-none" aria-label={domicile||appEstimate?"Ville d’intervention":undefined} maxLength={128} placeholder={domicile||appEstimate?"Votre ville":"Ex. 95100 Argenteuil"} value={positionSearch} onChange={(event) => setPositionSearch(event.target.value)} />{appEstimate&&<button type="button" disabled={!interventionCountry||!positionSearch.trim()} onClick={()=>setEstimationExpanded(washOnly&&searchParams.get("groupe")==="detailing"?"service:detailing":"service")} className="mt-2 min-h-11 w-full rounded-lg bg-[#087B91] text-sm font-bold text-white disabled:opacity-40">Valider ma localisation</button>}</div>}
                 </div>
 
                 <div className={`overflow-hidden rounded-2xl border-2 transition-all duration-300 ${estimationExpanded === "service" || estimationExpanded?.startsWith("service:") ? "border-[#08A9C4] shadow-[0_0_0_4px_rgba(8,169,196,0.14)]" : "border-[#B7BDC4]"}`}>
@@ -635,8 +657,8 @@ export default function Devis() {
                           <input className="min-w-0 flex-1 bg-transparent outline-none" placeholder="Rechercher : plaquettes, distribution, amortisseur…" value={estimationServiceSearch} onChange={(event) => setEstimationServiceSearch(event.target.value)} />
                         </label>
                       </div>
-                      <div className="mb-2 grid grid-cols-2 gap-2"><button type="button" onClick={() => setEstimationCategory("mecanique")} className={`rounded-lg px-2 py-2 text-xs font-black ${estimationCategory === "mecanique" ? "bg-[#08A9C4] text-white" : "bg-white text-[#64748B]"}`}>Mécanique & entretien</button><button type="button" onClick={() => setEstimationCategory("carrosserie")} className={`rounded-lg px-2 py-2 text-xs font-black ${estimationCategory === "carrosserie" ? "bg-[#08A9C4] text-white" : "bg-white text-[#64748B]"}`}>Carrosserie & vitrage</button></div>
-                    <div className="max-h-[440px] overflow-y-auto">
+                      {!washOnly&&<div className="mb-2 grid grid-cols-2 gap-2"><button type="button" onClick={() => setEstimationCategory("mecanique")} className={`rounded-lg px-2 py-2 text-xs font-black ${estimationCategory === "mecanique" ? "bg-[#08A9C4] text-white" : "bg-white text-[#64748B]"}`}>Mécanique & entretien</button><button type="button" onClick={() => setEstimationCategory("carrosserie")} className={`rounded-lg px-2 py-2 text-xs font-black ${estimationCategory === "carrosserie" ? "bg-[#08A9C4] text-white" : "bg-white text-[#64748B]"}`}>Carrosserie & vitrage</button></div>}
+                    <div className={appEstimate?"":"max-h-[440px] overflow-y-auto"}>
                       {visibleEstimateServices.map((service) => {
                         const isOpen = estimationExpanded === `service:${service.id}`;
                         const count = estimationSelections.filter((key) => key.startsWith(`${service.id}::`)).length;
@@ -644,7 +666,7 @@ export default function Devis() {
                         return <div key={service.id} className="border-b border-[#DCE6EE] last:border-0">
                           <button type="button" onClick={() => !domicile&&service.id==="mecanicien-domicile" ? navigate(HOME_MECHANIC_PATH) : setEstimationExpanded(isOpen ? "service" : `service:${service.id}`)} className="flex w-full items-center gap-3 px-2 py-3 text-left"><span className="min-w-0 flex-1"><span className="block text-sm font-bold text-[#30343B]">{service.label} {service.id === "nouveau" && <span className="ml-1 rounded bg-[#D92D35] px-1.5 py-0.5 text-[9px] text-white">NOUVEAU</span>}</span><span className="block text-[11px] text-[#64748B]">{service.description}</span></span>{count > 0 && <span className="rounded-full bg-[#DDF4F0] px-2 py-1 text-[10px] font-black text-[#16806A]">{count}</span>}<ChevronDown size={19} className={`shrink-0 text-[#FF8A1F] transition ${isOpen ? "rotate-180" : ""}`} /></button>
                           {isOpen && repair && <div className="mb-2 rounded-lg bg-white px-2">
-                            {(service as { manual?: boolean }).manual ? <div className="space-y-2 px-2 py-2"><input className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm outline-none" placeholder="Décrivez votre besoin" value={descriptionLibre} onChange={(event) => setDescriptionLibre(event.target.value)} /><button type="button" onClick={() => toggleEstimateService(service.id, repair.subTypes[repair.subTypes.length - 1].label)} className="w-full rounded-lg bg-[#08A9C4] py-2 text-xs font-bold text-white">Ajouter cette demande</button></div> : repair.subTypes.map((subType) => { const key = `${service.id}::${subType.label}`; const checked = estimationSelections.includes(key); return <button key={subType.label} type="button" onClick={() => toggleEstimateService(service.id, subType.label)} className="flex w-full items-center gap-3 border-b border-[#EEF2F4] px-2 py-3 text-left last:border-0"><span className="min-w-0 flex-1 text-sm text-[#334155]">{subType.label}</span><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${checked ? "border-[#08A9C4] bg-[#08A9C4] text-white" : "border-[#CBD5E1] bg-white"}`}>{checked && <Check size={15} />}</span></button>; })}
+                            {(service as { manual?: boolean }).manual ? <div className="space-y-2 px-2 py-2"><input className="w-full rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm outline-none" placeholder="Décrivez votre besoin" value={descriptionLibre} onChange={(event) => setDescriptionLibre(event.target.value)} /><button type="button" onClick={() => toggleEstimateService(service.id, repair.subTypes[repair.subTypes.length - 1].label)} className="w-full rounded-lg bg-[#08A9C4] py-2 text-xs font-bold text-white">Ajouter cette demande</button></div> : (appEstimate&&INSTALLED_PRICE_SUBTYPES[service.id]?INSTALLED_PRICE_SUBTYPES[service.id].map(label=>({label})):repair.subTypes).map((subType) => { const key = `${service.id}::${subType.label}`; const checked = estimationSelections.includes(key); if(appEstimate)return <label key={subType.label} className="flex min-h-12 cursor-pointer items-center gap-3 border-b border-[#EEF2F4] px-2 py-3 last:border-0"><span className="min-w-0 flex-1 text-sm text-[#334155]">{subType.label}</span><input type="checkbox" checked={checked} disabled={!checked&&selectedServiceCount>=30} onChange={()=>toggleEstimateService(service.id,subType.label)} className="h-6 w-6 shrink-0 accent-[#08A9C4]"/></label>; return <button key={subType.label} type="button" onClick={() => toggleEstimateService(service.id, subType.label)} className="flex w-full items-center gap-3 border-b border-[#EEF2F4] px-2 py-3 text-left last:border-0"><span className="min-w-0 flex-1 text-sm text-[#334155]">{subType.label}</span><span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${checked ? "border-[#08A9C4] bg-[#08A9C4] text-white" : "border-[#CBD5E1] bg-white"}`}>{checked && <Check size={15} />}</span></button>; })}
                           </div>}
                         </div>;
                       })}
@@ -653,7 +675,7 @@ export default function Devis() {
                 </div>
               </div>
 
-              <div className="mt-5 border-t border-[#DCE6EE] pt-4"><p className="mb-3 text-center text-xs text-[#64748B]">Véhicule identifié · zone renseignée · prestations sélectionnées</p><button type="button" disabled={!canSeeTariffs} onClick={() => setEstimationStep(2)} className="w-full rounded-2xl bg-[#FF8A1F] py-4 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-40">{domicile?"CHOISIR MON MÉCANICIEN":"VOIR LES TARIFS"}</button></div>
+              <div className="mt-5 border-t border-[#DCE6EE] pt-4">{appEstimate?<div aria-live="polite" className="mb-3 rounded-xl bg-slate-50 p-3 text-sm text-slate-700"><b>{selectedServiceCount} prestation{selectedServiceCount>1?"s":""} sélectionnée{selectedServiceCount>1?"s":""}</b>{estimationSelections.length>0&&<ul className="mt-1 list-disc pl-5">{estimationSelections.map(key=><li key={key}>{key.split("::")[1]}</li>)}</ul>}<p className="mt-2 text-xs">{canSeeTariffs?"Étape suivante : les tarifs renseignés par les garages.":"À compléter : "+[!estimationVehicleIdentified?"véhicule":"",!interventionCountry||!positionSearch.trim()?"pays et ville":"",!selectedServiceCount?"prestations":""].filter(Boolean).join(" · ")}</p></div>:<p className="mb-3 text-center text-xs text-[#64748B]">Véhicule identifié · zone renseignée · prestations sélectionnées</p>}<button type="button" disabled={!canSeeTariffs} onClick={() => setEstimationStep(2)} className="w-full rounded-2xl bg-[#FF8A1F] py-4 text-base font-black text-white shadow-lg disabled:cursor-not-allowed disabled:opacity-40">{domicile?"CHOISIR MON MÉCANICIEN":"VOIR LES TARIFS"}</button></div>
             </section>
           )}
 
@@ -661,14 +683,14 @@ export default function Devis() {
           {estimationStep === 2 && !domicile && (
             <section className="space-y-4">
               <div className="rounded-[28px] bg-gradient-to-br from-[#063B5C] to-[#087B91] p-5 text-white shadow-2xl"><p className="text-xs font-bold uppercase tracking-wider text-white/70">Estimation indicative</p><h2 className="mt-2 text-3xl font-black">Sur devis réel</h2><p className="mt-1 text-sm text-white/80">{selectedServiceCount} prestation{selectedServiceCount > 1 ? "s" : ""} sélectionnée{selectedServiceCount > 1 ? "s" : ""} · {positionSearch || "Zone à préciser"}</p><p className="mt-3 text-xs text-white/70">Consultez les tarifs réels configurés par chaque garage ci-dessous; les travaux non chiffrés nécessitent un devis.</p></div>
-              <div className="rounded-[28px] border border-white/60 bg-white p-5 shadow-2xl"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black text-[#102A43]">Garages compatibles</h2><p className="text-xs text-[#64748B]">{estimationCategory === "carrosserie" ? "Carrosserie, peinture et vitrage" : "Mécanique et entretien"} · classés par note.</p></div><button type="button" onClick={() => setEstimationStep(1)} className="text-xs font-bold text-[#087B91]">Modifier les détails</button></div>
-                <div className="mt-4 space-y-3">{garagesQuery.isFetching && <p className="py-5 text-center text-sm text-[#64748B]">Recherche des garages partenaires…</p>}{!garagesQuery.isFetching && estimateGarages.length === 0 && <p className="py-5 text-center text-sm text-[#64748B]">Aucun garage compatible trouvé pour cette zone.</p>}{estimateGarages.slice(0, 10).map((garage) => <div key={garage.id} className="rounded-2xl border border-[#DCE6EE] p-4"><div className="flex items-start gap-3"><img src={garage.coverUrl || "/categories/loc_berline.jpg"} alt="" className="h-14 w-16 rounded-lg object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-[#102A43]">{garage.name}</p><p className="mt-1 text-xs text-[#64748B]">{[garage.city, garage.addressLine].filter(Boolean).join(" · ")}</p><div className="mt-1 flex items-center gap-1 text-xs"><Star size={12} className="fill-[#D4AF37] text-[#D4AF37]" /><b>{Number(garage.rating || 0).toFixed(1)}</b><span className="text-[#94A3B8]">({garage.reviewCount || 0} avis)</span></div></div><div className="text-right"><p className="text-xs font-black text-[#0B6B8F]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?`${tarifs.data.find(t=>t.garageId===garage.id)!.totalTtc!.toLocaleString("fr-FR")} ${tarifs.data.find(t=>t.garageId===garage.id)!.currency} TTC`:"À chiffrer"}</p><p className="text-[10px] text-[#94A3B8]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?"Tarifs renseignés par le garage, à confirmer":"offre du garage"}</p></div></div>{tarifs.data?.find(t=>t.garageId===garage.id)?.lines.map(l=><div key={l.id} className="mt-2 text-xs break-words rounded-lg bg-slate-50 p-2"><strong>{l.label} : {l.totalHt.toLocaleString("fr-FR")} HT</strong><p>Source : {l.source} · {l.scope}</p>{l.minutes&&<p>Temps renseigné : {l.minutes} min</p>}<p>Mis à jour : {new Date(l.updatedAt).toLocaleDateString("fr-FR")}</p></div>)}<p className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Coordonnées protégées. La réservation, les échanges et le paiement restent dans MKA.P-MS.</p><button type="button" onClick={() => navigate(`/garages?devis=1&garage=${garage.id}&source=estimation`,{state:{garageDraft:{marque:vehicule.marque,modele:vehicule.modele,annee:vehicule.annee,kilometrage:vehicule.kilometrage,ville:positionSearch,description:[...estimationSelections.map(k=>k.split("::").join(" : ")),descriptionLibre].filter(Boolean).join(" ; "),keys:estimationSelections}}})} className="mt-3 w-full rounded-xl bg-[#087B91] py-3 text-xs font-bold text-white">Choisir ce garage et continuer</button></div>)}</div>
+              <div className="rounded-[28px] border border-white/60 bg-white p-5 shadow-2xl"><div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-black text-[#102A43]">{appEstimate?"Garages dans votre zone":"Garages compatibles"}</h2><p className="text-xs text-[#64748B]">{appEstimate?"Prestations demandées · tarifs selon les barèmes renseignés":estimationCategory === "carrosserie" ? "Carrosserie, peinture et vitrage" : "Mécanique et entretien"} · classés par note.</p></div><button type="button" onClick={() => setEstimationStep(1)} className="text-xs font-bold text-[#087B91]">Modifier les détails</button></div>
+                <div className="mt-4 space-y-3">{garagesQuery.isFetching && <p className="py-5 text-center text-sm text-[#64748B]">Recherche des garages partenaires…</p>}{!garagesQuery.isFetching && estimateGarages.length === 0 && <p className="py-5 text-center text-sm text-[#64748B]">Aucun garage compatible trouvé pour cette zone.</p>}{estimateGarages.slice(0, 10).map((garage) => <div key={garage.id} className="rounded-2xl border border-[#DCE6EE] p-4"><div className="flex items-start gap-3"><img src={garage.coverUrl || "/categories/loc_berline.jpg"} alt="" className="h-14 w-16 rounded-lg object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black text-[#102A43]">{garage.name}</p><p className="mt-1 text-xs text-[#64748B]">{[garage.city, garage.addressLine].filter(Boolean).join(" · ")}</p><div className="mt-1 flex items-center gap-1 text-xs"><Star size={12} className="fill-[#D4AF37] text-[#D4AF37]" /><b>{Number(garage.rating || 0).toFixed(1)}</b><span className="text-[#94A3B8]">({garage.reviewCount || 0} avis)</span></div></div><div className="text-right"><p className="text-xs font-black text-[#0B6B8F]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?`${tarifs.data.find(t=>t.garageId===garage.id)!.totalTtc!.toLocaleString("fr-FR")} ${tarifs.data.find(t=>t.garageId===garage.id)!.currency} TTC`:"À chiffrer"}</p><p className="text-[10px] text-[#94A3B8]">{tarifs.data?.find(t=>t.garageId===garage.id)?.totalTtc!=null?"Tarifs renseignés par le garage, à confirmer":"offre du garage"}</p></div></div>{tarifs.data?.find(t=>t.garageId===garage.id)?.lines.map(l=><div key={l.id} className="mt-2 text-xs break-words rounded-lg bg-slate-50 p-2"><strong>{l.label} : {l.totalHt.toLocaleString("fr-FR")} HT</strong><p>Source : {l.source} · {l.scope}</p>{l.minutes&&<p>Temps renseigné : {l.minutes} min</p>}<p>Mis à jour : {new Date(l.updatedAt).toLocaleDateString("fr-FR")}</p></div>)}<p className="mt-3 rounded-lg bg-[#F8FAFC] px-3 py-2 text-[11px] text-[#64748B]">Coordonnées protégées. La réservation, les échanges et le paiement restent dans MKA.P-MS.</p><button type="button" onClick={() => appEstimate?setQuoteGarageId(garage.id):navigate(`/garages?devis=1&garage=${garage.id}&source=estimation`,{state:{garageDraft:{marque:vehicule.marque,modele:vehicule.modele,annee:vehicule.annee,kilometrage:vehicule.kilometrage,ville:positionSearch,...(appEstimate?{country:interventionCountry}:{}),description:[...estimationSelections.map(k=>k.split("::").join(" : ")),descriptionLibre].filter(Boolean).join(" ; "),keys:estimationSelections}}})} className="mt-3 w-full rounded-xl bg-[#087B91] py-3 text-xs font-bold text-white" disabled={appEstimate&&!!quoteReference}>{appEstimate?quoteGarageId===garage.id?"Garage sélectionné":"Choisir ce garage":"Choisir ce garage et continuer"}</button>{appEstimate&&quoteGarageId===garage.id&&<div data-testid="installed-simulation-quote" className="mt-3 rounded-xl border border-[#BBD5DE] bg-[#F8FAFC] p-3 space-y-3"><h3 className="text-sm font-black">{quoteReference?"Demande envoyée":"Vérifier et envoyer ma demande"}</h3>{quoteReference?<><p role="status" className="text-sm">Référence DEV-{quoteReference}. Le garage vous transmettra son devis.</p><Link to={`/compte?devis=DEV-${quoteReference}`} className="block text-sm font-bold text-[#087B91] underline">Suivre ma demande</Link></>:<><p className="text-sm font-bold">{vehicule.marque} {vehicule.modele} · {vehicule.annee}</p><p className="text-xs">{positionSearch} · {interventionCountry}</p><ul className="list-disc pl-5 text-sm">{estimationSelections.map(key=><li key={key}>{key.split("::")[1]}</li>)}</ul>{user?<><label className="block text-sm font-bold">Précisions (facultatif)<textarea value={descriptionLibre} onChange={e=>setDescriptionLibre(e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-base" rows={2}/></label><FileUpload label="Ajouter des photos / une vidéo" accept="image/*,video/*" maxFiles={8} onUploaded={files=>setQuotePhotos(prev=>[...prev,...files.map(f=>f.url)].slice(0,8))}/>{installedQuote.error&&<p role="alert" className="text-sm text-red-700">{installedQuote.error.message}</p>}<button type="button" disabled={installedQuote.isPending||!canSeeTariffs||!user.email} onClick={()=>installedQuote.mutate({contactNom:user.name||user.email,contactEmail:user.email,contactTelephone:user.phone??undefined,vehiculeMarque:vehicule.marque,vehiculeModele:vehicule.modele,vehiculeAnnee:Number(vehicule.annee),immatriculation:plaque||vin||undefined,typeIntervention:"Prestations sélectionnées",description:[...estimationSelections.map(key=>key.split("::")[1]),descriptionLibre].filter(Boolean).join(" ; "),pays:interventionCountry,ville:positionSearch.trim(),garageId:garage.id,requestedServices:estimationSelections,photos:quotePhotos})} className="min-h-12 w-full rounded-xl bg-[#087B91] px-2 text-sm font-bold text-white disabled:opacity-40">{installedQuote.isPending?"Envoi…":"Envoyer ma demande de devis"}</button><p className="text-xs text-slate-600">Aucun paiement ni rendez-vous confirmé à cette étape.</p></>:<button type="button" onClick={()=>{savePriceSimulationDraft({marque:vehicule.marque,modele:vehicule.modele,annee:vehicule.annee,country:interventionCountry,city:positionSearch.trim(),keys:estimationSelections,garageId:garage.id});navigate("/connexion?next="+encodeURIComponent(PRICE_SIMULATION_RESUME));}} className="min-h-12 w-full rounded-xl bg-[#087B91] px-2 text-sm font-bold text-white">Se connecter pour envoyer ma demande</button>}</>}</div>}</div>)}</div>
                 <p className="mt-4 text-[11px] leading-relaxed text-[#64748B]">Les coordonnées directes du garage ne sont pas affichées dans l'estimation. Toute réservation, annulation, messagerie et paiement passent par la plateforme afin de protéger le client et le garage.</p>
               </div>
             </section>
           )}
         </div>
-        {domicile?(estimationStep===1?<HomeMechanicQuoteEditorial country={domicileCountry} city={positionSearch} selectedKeys={estimationSelections} onChoose={chooseDomicileService} onChooseZone={()=>focusDomicileForm("location")} onReturn={()=>focusDomicileForm("service")}/>:null):<GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"} /> }
+        {domicile?(estimationStep===1?<HomeMechanicQuoteEditorial country={domicileCountry} city={positionSearch} selectedKeys={estimationSelections} onChoose={chooseDomicileService} onChooseZone={()=>focusDomicileForm("location")} onReturn={()=>focusDomicileForm("service")}/>:null):appEstimate?<details className="mx-auto max-w-2xl px-3 py-3"><summary className="cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-sm font-bold text-[#102A43]">Conseils et informations sur les prestations</summary><GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"}/></details>:<GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"} /> }
       </div>
     );
   }

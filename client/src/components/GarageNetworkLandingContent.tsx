@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isMainInstalledPresentation } from "../lib/appVariant";
 import { estNavigateurAccueilOrdinaire } from "../lib/native";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowRight, Calendar, CheckCircle, FileText, Headphones, MapPin, Search, Settings, Shield, Wrench, Home, AlertTriangle, Circle, Droplets, Sparkles, Package, Users, ClipboardList, Clock, Paintbrush } from "lucide-react";
@@ -11,34 +12,9 @@ export default function GarageNetworkLandingContent() {
   const garageHome = pathname === "/garages";
   const app=!estNavigateurAccueilOrdinaire();
   const [garageName,setGarageName]=useState("");
-  return <>
-        {/* CONTENU SOUS LE MÉDIA — média/hero conservé intact */}
-        <div data-testid="garage-network-portal" data-presentation={app?"application":"site"} className="px-3 md:px-8 max-w-6xl mx-auto mt-5 space-y-5 md:space-y-7">
-          <section className="text-center max-w-2xl mx-auto">
-            <div className="mx-auto mb-3 h-1 w-16 rounded-full bg-[#0B6B8F]" />
-            <h2 className="text-2xl md:text-3xl font-black text-[#102A43]">
-              Entretien, réparation et expertise automobile
-            </h2>
-            <p className="mt-3 text-sm md:text-base leading-relaxed text-[#64748B]">
-              Accédez aux prestations du réseau MKA.P-MS, préparez votre demande de devis et recherchez les établissements référencés dans votre zone. Les conditions dépendent de votre véhicule et du professionnel sélectionné.
-            </p>
-          </section>
-
-          <section aria-label="Annuaire du réseau" className={`rounded-2xl border border-[#BBD5DE] bg-white p-3 text-center shadow-sm ${app?"":"md:p-6"}`}>
-            <h2 className="text-center text-lg font-black text-[#102A43]">Rechercher un garage</h2>
-            <p className="mt-1 text-center text-xs text-[#64748B]">Nom de l’établissement, proximité, avis ou demande de devis.</p>
-            <form aria-label="Rechercher par nom de garage" onSubmit={e=>{e.preventDefault();navigate(`/garages?annuaire=1${garageName.trim()?`&nom=${encodeURIComponent(garageName.trim())}`:""}`);}} className="mx-auto mt-3 max-w-2xl">
-              <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1"><Search size={20} className="shrink-0 text-[#0B6B8F]"/><input aria-label="Nom du garage" maxLength={120} value={garageName} onChange={e=>setGarageName(e.target.value)} placeholder="Nom du garage" className="min-h-11 w-full min-w-0 bg-transparent text-center text-base outline-none"/></div>
-              <div className="mt-2 grid grid-cols-2 gap-2"><button className="min-h-11 rounded-xl bg-[#102A43] px-2 text-sm font-bold text-white" type="submit">Rechercher</button><button type="button" onClick={()=>setGarageName("")} className="min-h-11 rounded-xl border border-slate-300 bg-white px-2 text-sm font-bold text-[#102A43]">Effacer</button></div>
-            </form>
-            <div className="mx-auto mt-4 grid max-w-2xl gap-2 min-[360px]:grid-cols-2">
-              <Link to="/garages?proximite=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><MapPin size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Trouver un garage à proximité</span><span className="text-xs text-[#64748B]">Pays, ville et position de l’appareil</span></Link>
-              <Link to="/garages?annuaire=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><Search size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Consulter les fiches du réseau</span><span className="text-xs text-[#64748B]">Recherche par nom et avis publiés</span></Link>
-              <Link to="/garages?devis=1" className="min-h-11 rounded-xl bg-[#0B6B8F] px-3 py-3 text-center text-sm font-bold text-white min-[360px]:col-span-2">Demander un devis</Link>
-            </div>
-          </section>
-
-          <section>
+  const simulationEnHaut=isMainInstalledPresentation();
+  const quotePath=simulationEnHaut?"/devis?estimation=1":"/garages?devis=1";
+  const simulation=<section>
             <button
               type="button"
               className="group w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#063B5C] via-[#075985] to-[#0B6B8F] p-5 text-center text-white shadow-lg transition hover:-translate-y-0.5 hover:shadow-xl"
@@ -59,7 +35,37 @@ export default function GarageNetworkLandingContent() {
                 <ArrowRight size={24} className="shrink-0 transition group-hover:translate-x-1" />
               </div>
             </button>
+          </section>;
+  return <>
+        {/* CONTENU SOUS LE MÉDIA — média/hero conservé intact */}
+        <div data-testid="garage-network-portal" data-presentation={app?"application":"site"} className="px-3 md:px-8 max-w-6xl mx-auto mt-5 space-y-5 md:space-y-7">
+          <section className="text-center max-w-2xl mx-auto">
+            <div className="mx-auto mb-3 h-1 w-16 rounded-full bg-[#0B6B8F]" />
+            <h2 className="text-2xl md:text-3xl font-black text-[#102A43]">
+              Entretien, réparation et expertise automobile
+            </h2>
+            <p className="mt-3 text-sm md:text-base leading-relaxed text-[#64748B]">
+              Accédez aux prestations du réseau MKA.P-MS, préparez votre demande de devis et recherchez les établissements référencés dans votre zone. Les conditions dépendent de votre véhicule et du professionnel sélectionné.
+            </p>
           </section>
+
+          {simulationEnHaut&&simulation}
+
+          <section aria-label="Annuaire du réseau" className={`rounded-2xl border border-[#BBD5DE] bg-white p-3 text-center shadow-sm ${app?"":"md:p-6"}`}>
+            <h2 className="text-center text-lg font-black text-[#102A43]">Rechercher un garage</h2>
+            <p className="mt-1 text-center text-xs text-[#64748B]">Nom de l’établissement, proximité, avis ou demande de devis.</p>
+            <form aria-label="Rechercher par nom de garage" onSubmit={e=>{e.preventDefault();navigate(`/garages?annuaire=1${garageName.trim()?`&nom=${encodeURIComponent(garageName.trim())}`:""}`);}} className="mx-auto mt-3 max-w-2xl">
+              <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1"><Search size={20} className="shrink-0 text-[#0B6B8F]"/><input aria-label="Nom du garage" maxLength={120} value={garageName} onChange={e=>setGarageName(e.target.value)} placeholder="Nom du garage" className="min-h-11 w-full min-w-0 bg-transparent text-center text-base outline-none"/></div>
+              <div className="mt-2 grid grid-cols-2 gap-2"><button className="min-h-11 rounded-xl bg-[#102A43] px-2 text-sm font-bold text-white" type="submit">Rechercher</button><button type="button" onClick={()=>setGarageName("")} className="min-h-11 rounded-xl border border-slate-300 bg-white px-2 text-sm font-bold text-[#102A43]">Effacer</button></div>
+            </form>
+            <div className="mx-auto mt-4 grid max-w-2xl gap-2 min-[360px]:grid-cols-2">
+              <Link to="/garages?proximite=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><MapPin size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Trouver un garage à proximité</span><span className="text-xs text-[#64748B]">Pays, ville et position de l’appareil</span></Link>
+              <Link to="/garages?annuaire=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><Search size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Consulter les fiches du réseau</span><span className="text-xs text-[#64748B]">Recherche par nom et avis publiés</span></Link>
+              <Link to={quotePath} className="min-h-11 rounded-xl bg-[#0B6B8F] px-3 py-3 text-center text-sm font-bold text-white min-[360px]:col-span-2">Demander un devis</Link>
+            </div>
+          </section>
+
+          {!simulationEnHaut&&simulation}
 
           <section className="mx-auto max-w-[1100px]" aria-label="Services de réparation">
             <h2 className="mb-1 text-center text-xl font-black text-[#102A43]">Tous les services du réseau</h2>
@@ -91,13 +97,13 @@ export default function GarageNetworkLandingContent() {
               { title: "Entretien", desc: "Révisions et maintenance courante", to: "/garage/garage-particulier", icon: Wrench },
               { title: "Réparation", desc: "Préparer un ordre de réparation", to: "/garage/ordre-reparation", icon: ClipboardList },
               { title: "Contrôle technique", desc: "Préparer et vérifier votre véhicule", to: "/garage/controle-technique", icon: Shield },
-              { title: "Pneus", desc: "Montage, crevaison et géométrie", to: "/garage/pneumatiques", icon: Circle },
+              { title: "Pneus", desc: "Montage, crevaison et géométrie", to: simulationEnHaut?"/devis?estimation=1&service=pneus":"/garage/pneumatiques", icon: Circle },
               { title: "Dépannage", desc: "Parcours de dépannage", to: "/garage/depannage-garage", icon: AlertTriangle },
               { title: "Assistance routière", desc: "Demander une assistance", to: "/garage/assistance-routiere", icon: Headphones },
               { title: "Prendre rendez-vous", desc: "Rechercher un créneau disponible", to: "/garage/prise-rendez-vous", icon: Calendar },
-              { title: "Demander un devis", desc: "Décrire les interventions souhaitées", to: "/garage/demande-devis", icon: FileText },
-              { title: "Lavage", desc: "Nettoyage intérieur et extérieur", to: "/garage/centre-lavage", icon: Droplets },
-              { title: "Esthétique automobile", desc: "Présentation et finition", to: "/garage/esthetique-auto", icon: Sparkles },
+              { title: "Demander un devis", desc: "Décrire les interventions souhaitées", to: simulationEnHaut?"/devis?estimation=1":"/garage/demande-devis", icon: FileText },
+              { title: "Lavage", desc: "Nettoyage intérieur et extérieur", to: simulationEnHaut?"/devis?estimation=1&service=lavage-esthetique":"/garage/centre-lavage", icon: Droplets },
+              { title: "Esthétique automobile", desc: "Présentation et finition", to: simulationEnHaut?"/devis?estimation=1&service=lavage-esthetique&groupe=detailing":"/garage/esthetique-auto", icon: Sparkles },
               { title: "Pièces automobiles", desc: "Rechercher des pièces compatibles", to: "/pieces", icon: Package },
               { title: "Prestations Pro", desc: "Renfort, lots et devis entre professionnels", to: "/missions-professionnelles", icon: Users },
               { title: "Flottes professionnelles", desc: "Suivi de véhicules d’entreprise", to: "/garage/garage-professionnel", icon: Users },
@@ -139,7 +145,7 @@ export default function GarageNetworkLandingContent() {
               type="button"
               className="group flex w-full flex-col items-center gap-3 rounded-2xl sm:flex-row border border-[#D6D0F2] bg-gradient-to-r from-[#20233A] via-[#2D3150] to-[#3F4670] p-5 text-center text-white shadow-lg shadow-[#20233A]/15 transition hover:-translate-y-0.5 hover:shadow-xl"
               onClick={() => {
-                navigate("/garages?devis=1");
+                navigate(quotePath);
               }}
             >
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-[#DCD8FF] ring-1 ring-white/20">

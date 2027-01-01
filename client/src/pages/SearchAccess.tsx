@@ -98,6 +98,10 @@ const partner=(profile:string)=>"/partenaires/inscription-partenaire?profil="+pr
 const installedPersonal=(label:string,path:string,image:number):Tile=>{
  const rewrite:Record<string,[string,string]>={
   "Louer un véhicule":["Louer un véhicule","/louer/particulier"],
+  "Devis":["Simuler le prix","/devis?estimation=1"],
+  "Pneus":["Pneus","/devis?estimation=1&service=pneus"],
+  "Lavage et esthétique":["Lavage et esthétique","/devis?estimation=1&service=lavage-esthetique"],
+  "Esthétique":["Lavage et esthétique","/devis?estimation=1&service=lavage-esthetique"],
   "Particuliers":["Acheter entre particuliers","/acheter/particulier"],
   "Vendeurs pro":["Acheter chez un professionnel","/acheter/professionnel"],
   "Mes annonces":["Mes annonces","/acheter/mes-annonces?audience=particulier"],

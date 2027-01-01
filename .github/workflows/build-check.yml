@@ -144,6 +144,10 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-shops-browser.mjs
           node --import tsx --test client/src/lib/__tests__/native-pro-navigation.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-portal-navigation-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-main-diagnostic-selection-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-installed-price-simulator-browser.mjs
+          node --import tsx --test shared/__tests__/installed-price-services.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-main-personal-portals-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-mechanic-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
           node --import tsx --test server/parts-engine/guest-quote.test.ts shared/interface-language.test.ts
