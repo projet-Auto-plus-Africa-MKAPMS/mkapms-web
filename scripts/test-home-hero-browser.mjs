@@ -4,13 +4,13 @@ const { chromium, webkit } = await import(process.env.PLAYWRIGHT_ENTRY || "playw
 const base=process.env.QA_BASE_URL || "http://127.0.0.1:5186";
 const origin=new URL(base).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
-const cases=[["chromium-320",chromium,320,"reduce"],["chromium-320-motion",chromium,320,"no-preference"],["chromium-mobile",chromium,390,"no-preference"],["chromium-desktop",chromium,1440,"no-preference"],["webkit-mobile",webkit,390,"reduce"]];
-for(const [name,engine,width,reducedMotion] of cases){
+const cases=[["chromium-320",chromium,320,"reduce"],["chromium-320-motion",chromium,320,"no-preference"],["chromium-mobile",chromium,390,"no-preference"],["chromium-desktop",chromium,1440,"no-preference"],["webkit-mobile",webkit,390,"reduce"],["chromium-main-motion",chromium,390,"no-preference",true],["webkit-main-motion",webkit,390,"no-preference",true]];
+for(const [name,engine,width,reducedMotion,installed] of cases){
   if(process.env.QA_ENGINE && process.env.QA_ENGINE!==name)continue;
   const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"]}:{})});
   try{
-    const page=await browser.newPage({viewport:{width,height:844},reducedMotion});
- await page.addInitScript(()=>sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1"));
+    const page=await browser.newPage({viewport:{width,height:844},reducedMotion,...installed?{userAgent:name.startsWith("webkit")?"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1":"Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.32 (grandpublic)"}:{}});
+ await page.addInitScript(pwa=>{sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");if(pwa)Object.defineProperty(navigator,"standalone",{value:true,configurable:true});},installed&&name.startsWith("webkit"));
     await page.route("**/*",route=>route.request().url().startsWith(origin+"/") ? route.continue() : route.abort());
     await page.route("**/api/trpc/**",async route=>{
       const u=new URL(route.request().url()); const names=u.pathname.split("/api/trpc/")[1].split(",");
@@ -25,10 +25,24 @@ for(const [name,engine,width,reducedMotion] of cases){
     const service=hero.getByTestId("home-hero-service");assert.equal(await service.getAttribute("href"),"/acheter");assert.equal(await service.locator("svg").count(),0,"service button has no arrow icon");
     const bounds=await hero.evaluate(e=>({w:e.clientWidth,scroll:e.scrollWidth}));assert(bounds.scroll<=bounds.w+1);
     assert.equal(await page.getByText("Mettre les vidéos en pause",{exact:true}).count(),0,"The old visible text row has been removed");
-    assert.equal(await hero.locator("button").count(),reducedMotion==="reduce"?0:1,"Only the discreet motion control remains");
+    assert.equal(await hero.locator("button").count(),installed||reducedMotion==="reduce"?0:1,"No motion overlay in installed app; ordinary website preserved");
     assert.equal(await hero.locator("video").evaluateAll(vs=>vs.every(v=>getComputedStyle(v).pointerEvents==="none")),true);
     const control=page.getByTestId("home-hero-motion-control");
-    if(reducedMotion==="reduce") {
+    if(installed){
+      assert.equal(await control.count(),0);
+      const pulse=await page.locator(".mka-home-search-panel").evaluate(el=>{const a=el.getAnimations().find(x=>x.animationName==="mka-main-search-breathe");if(!a)return null;a.pause();a.currentTime=0;const low=getComputedStyle(el).boxShadow;a.currentTime=2000;const high=getComputedStyle(el).boxShadow;a.play();return {low,high};});assert(pulse&&pulse.low!==pulse.high,"Search contour breathes without moving its content");
+      await page.locator('button[aria-label="Menu"]:visible').first().click();
+      const menu=page.getByTestId("global-account-menu"),motion=menu.getByTestId("home-hero-menu-motion-control");
+      await motion.waitFor();
+      assert.equal(await motion.textContent(),"Mettre le bandeau vidéo en pause");
+      await motion.click();await menu.getByRole("button",{name:"Reprendre le bandeau vidéo",exact:true}).waitFor();
+      await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="home-video-hero"] video')].every(v=>v.paused));
+      const href=await service.getAttribute("href");await page.waitForTimeout(1000);assert.equal(await service.getAttribute("href"),href);
+      await motion.click();await menu.getByRole("button",{name:"Mettre le bandeau vidéo en pause",exact:true}).waitFor();
+      await menu.getByRole("button",{name:"Fermer le menu",exact:true}).click();
+      await page.waitForFunction((initial)=>document.querySelector('[data-testid="home-hero-service"]')?.getAttribute("href")!==initial,href,{timeout:13000});
+      const next=await service.getAttribute("href");await service.click();await page.waitForURL(u=>u.pathname===next);
+    }else if(reducedMotion==="reduce") {
       assert.equal(await control.count(),0);
       await service.click();
       await page.waitForURL(u=>u.pathname==="/acheter");

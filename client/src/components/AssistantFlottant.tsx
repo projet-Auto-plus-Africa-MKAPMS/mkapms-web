@@ -6,7 +6,7 @@ import { PersonalExplorer } from "../pages/intelligence/modules/PersonalExplorer
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import NativeSessionStatus from "./NativeSessionStatus";
 import MetaSEO from "./MetaSEO";
-import { isDedicatedVariant, isIntelligenceInstalledPresentation, iaScopedAuthLink } from "../lib/appVariant";
+import { isDedicatedVariant, isIntelligenceInstalledPresentation, iaScopedAuthLink, isMainInstalledPresentation } from "../lib/appVariant";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { useMenuDansEcran } from "../lib/menuDansEcran";
@@ -184,7 +184,10 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const surAccueil = pathname === "/";
   // Sur l'accueil, la croix rend l'accès à la recherche. Les autres pages
   // conservent leur bulle, notamment lors d'une navigation depuis l'accueil.
-  const etat = pleinEcran ? "ouvert" : etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
+  // MAIN installed home already has an assistant button in smart search.
+  // Never cover its five shortcuts with the redundant floating bubble.
+  const accueilApp=surAccueil&&isMainInstalledPresentation();
+  const etat = pleinEcran ? "ouvert" : accueilApp&&etatBrut==="reduit" ? "masqueAccueil" : etatBrut === "masqueAccueil" && !surAccueil ? "reduit" : etatBrut;
   const [position, setPosition] = useState<Position>(positionInitiale);
   const positionRef = useRef(position);
   const [glisse, setGlisse] = useState(false);

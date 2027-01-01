@@ -1,3 +1,4 @@
+import { isMainInstalledPresentation } from "../lib/appVariant";
 import { useServiceNavigation } from "../lib/serviceNavigation";
 import { canonicalSearchDestination, localServiceDestination, uniqueSearchTargets, nearbyVehicleIntent } from "@shared/search-service-destinations";
 import SearchGuide from "./SearchGuide";
@@ -211,13 +212,14 @@ export default function RechercheUniverselle() {
 
 
   const [pro, setPro] = useState(false);
+  const [mainInstalled]=useState(isMainInstalledPresentation);
   const pages = useMemo(() => {
     const statics = STATIC_PAGES.map(page=>({...page,to:canonicalSearchDestination(page.to)}));
     // Priorité au service précis, puis un seul résultat par destination réelle.
     const canonical = uniqueSearchTargets(statics.sort((a,b)=>a.priority-b.priority),page=>page.to);
     const known = new Set(canonical.map(page => page.to));
     const extra: SearchResult[] = [];
-    serviceGroups(pro).forEach(([title, tiles], index) => {
+    serviceGroups(pro,mainInstalled).forEach(([title, tiles], index) => {
       for (const [label, to] of tiles) {
         if (known.has(to)) continue;
         known.add(to);
@@ -229,7 +231,7 @@ export default function RechercheUniverselle() {
       }
     });
     return [...canonical, ...extra];
-  }, [pro]);
+  }, [pro,mainInstalled]);
   const results = useMemo(() => searchAll(query, pages), [query, pages]);
   const geoIntent = hasGeoIntent(query);
 

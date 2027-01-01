@@ -1,3 +1,4 @@
+import { publishMainHomeMotion } from "../lib/mainHomeMotion";
 import { isMainInstalledPresentation } from "../lib/appVariant";
 import { MarketCityField } from "../components/MarketCityField";
 import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
@@ -16,7 +17,7 @@ import {
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
   BookOpen, Cog, Play, Pause, Bell, MessageSquare, Wallet, User,
   QrCode, RefreshCw, ThumbsUp, Home as HomeIcon,
-  SlidersHorizontal, ChevronUp, ShoppingBag, X
+  SlidersHorizontal, ChevronUp, ShoppingBag, X, HandCoins, KeySquare, Store, WrenchIcon
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { SmartLink } from "../lib/redirect";
@@ -485,6 +486,7 @@ export default function Home() {
   // Déterminer la surface une seule fois à l'entrée, sans attendre un effet :
   // pas d'apparition tardive ni de déplacement après installation/plein écran.
   const [vitrineWeb] = useState(estNavigateurAccueilOrdinaire);
+  const [mainInstalled] = useState(()=>isMainInstalledPresentation()&&!estNavigateurAccueilOrdinaire());
 
   /* Carrousel principal vidéo */
   const [heroVidIdx, setHeroVidIdx] = useState(0);
@@ -497,6 +499,12 @@ export default function Home() {
   const [heroConnectionSlow, setHeroConnectionSlow] = useState(false);
   const [heroPlayOverride, setHeroPlayOverride] = useState(false);
   const heroLite = heroConnectionSlow && !heroPlayOverride;
+  const heroMotionLabel=heroLite?"Lire le bandeau vidéo":heroPaused?"Reprendre le bandeau vidéo":"Mettre le bandeau vidéo en pause";
+  useEffect(()=>{
+    if(!mainInstalled||heroReducedMotion)return;
+    publishMainHomeMotion({label:heroMotionLabel,toggle:()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}});
+    return ()=>publishMainHomeMotion(null);
+  },[mainInstalled,heroReducedMotion,heroLite,heroMotionLabel]);
   const heroRef = useRef<HTMLElement>(null);
   const heroVideoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
@@ -891,7 +899,7 @@ export default function Home() {
   </>;
 
   return (
-    <div data-home-presentation={vitrineWeb?"site":"application"} className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
+    <div data-home-presentation={vitrineWeb?"site":"application"} data-main-installed={mainInstalled||undefined} className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
 
       {/* Header premium — DESKTOP UNIQUEMENT (mobile/tablette : header partagé du Layout) */}
       <HomeHeaderDesktop />
@@ -946,13 +954,13 @@ export default function Home() {
               />
             ))}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
-            <div className={`${vitrineWeb?"mka-home-hero-copy":"min-h-[220px] md:min-h-[340px] lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]"} relative z-10 flex flex-col items-center justify-center px-5 text-center md:px-8 ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
+            <div className={`${mainInstalled?"mka-main-app-hero-copy":vitrineWeb?"mka-home-hero-copy":"min-h-[220px] md:min-h-[340px] lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]"} relative z-10 flex flex-col items-center justify-center px-5 text-center md:px-8 ${mainInstalled?"py-4":heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
               <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
               <h1 className={`mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black text-white ${vitrineWeb?"leading-tight":"leading-[1.07]"}`}>Achetez, vendez, louez, réparez</h1>
               <p className={`mt-2 max-w-xl leading-relaxed text-white/90 md:text-base ${vitrineWeb?"text-sm":"text-xs"}`}>Votre univers automobile, partout dans le monde.</p>
               <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
             </div>
-            {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
+            {!mainInstalled&&!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
               aria-label={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
               title={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
               className="absolute right-[8px] bottom-[8px] z-20 grid h-[44px] w-[44px] place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -969,11 +977,11 @@ export default function Home() {
           <section className="bg-white px-4 py-3 md:py-5" data-testid="home-main-univers-actions">
             <div className={`grid ${vitrineWeb?"grid-cols-3 sm:grid-cols-5 gap-2":"grid-cols-5 gap-1.5"} md:gap-3 max-w-2xl lg:max-w-none mx-auto`}>
               {[
-                { icon: Search, label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
-                { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
-                { icon: KeyRound, label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
-                { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/garages", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
-                { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: SHOP_PUBLIC_ENTRY, pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
+                { icon: Search, appIcon:CarFront, appTone:"purchase", label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
+                { icon: Tag, appIcon:HandCoins, appTone:"sale", label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
+                { icon: KeyRound, appIcon:KeySquare, appTone:"rental", label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
+                { icon: Wrench, appIcon:WrenchIcon, appTone:"repair", label: "RÉPARER", sub: "Mon véhicule", to: "/garages", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
+                { icon: ShoppingBag, appIcon:Store, appTone:"shop", label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: SHOP_PUBLIC_ENTRY, pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
               ].map((a) => (
                 <Link
                   key={a.to}
@@ -981,13 +989,14 @@ export default function Home() {
                   reloadDocument={a.pending}
                   aria-label={a.pending ? "Ouvrir MKA.P-MS SHOP" : a.label}
                   title={a.pending ? "Ouvrir la boutique MKA.P-MS" : undefined}
+                  data-app-shortcut={mainInstalled?a.appTone:undefined}
                   className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white p-2 md:gap-1.5 md:p-3 text-center ${a.hoverBorder} hover:shadow-md transition`}
                 >
                   <div className={`flex h-9 w-9 md:h-12 md:w-12 items-center justify-center rounded-full border ${a.iconBorder} ${a.iconBg}`}>
-                    <a.icon size={18} className={a.iconClass} />
+                    {mainInstalled?<a.appIcon size={22} strokeWidth={2.2} aria-hidden="true"/>:<a.icon size={18} className={a.iconClass} />}
                   </div>
-                  <span className={`text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] max-w-full ${vitrineWeb?"break-words":"truncate"}`}>{a.label}</span>
-                  <span className={`text-[7px] md:text-[11px] text-[#475569] max-w-full ${vitrineWeb?"break-words":"truncate"}`}>{a.sub}</span>
+                  <span className={`text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] max-w-full ${vitrineWeb||mainInstalled?"break-words":"truncate"}`}>{a.label}</span>
+                  <span className={`text-[7px] md:text-[11px] text-[#475569] max-w-full ${vitrineWeb||mainInstalled?"break-words":"truncate"}`}>{a.sub}</span>
                 </Link>
               ))}
             </div>

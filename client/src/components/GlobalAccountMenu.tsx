@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X, Search, ChevronRight, User, Grid3x3 } from "lucide-react";
 import { SmartLink } from "../lib/redirect";
 import { getToken, useAuth } from "../lib/auth";
 import { matchesHubSearch } from "../lib/accountHub";
+import { isMainInstalledPresentation } from "../lib/appVariant";
+import { getMainHomeMotion, subscribeMainHomeMotion } from "../lib/mainHomeMotion";
 import { isPublicMenuTarget } from "../lib/publicMenu";
 
 interface NavLinkDef { to:string;label:string;redirKey:string }
@@ -15,6 +17,8 @@ export default function GlobalAccountMenu({navigation}:{navigation:NavLinkDef[]}
   const identity=token&&token===getToken()&&!isSessionLoading?user:null;
   const authKey=identity?.id??"guest";
   const location=useLocation(),id=useId(),titre=useId();
+  const homeMotion=useSyncExternalStore(subscribeMainHomeMotion,getMainHomeMotion,()=>null);
+  const showHomeMotion=location.pathname==="/"&&isMainInstalledPresentation()&&homeMotion&&matchesHubSearch(query,"Vidéo accueil animation mouvement pause lecture");
   const trigger=useRef<HTMLButtonElement>(null),cross=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null);
   const close=(focus=true)=>{setOpen(false);setQuery("");if(focus)requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));};
   useEffect(()=>{close(false);},[location.key,authKey]);
@@ -42,7 +46,8 @@ export default function GlobalAccountMenu({navigation}:{navigation:NavLinkDef[]}
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3">
           {!!account.length&&<section aria-label="Accès compte"><h3 className="mb-1.5 flex items-center gap-1 text-xs font-black uppercase tracking-wide text-[#17456b]"><User size={15}/> Mon espace</h3><div className="grid grid-cols-2 gap-1.5">{account.map(l=><Link key={l.to} to={l.to} onClick={()=>close(false)} className={classLien}><span className="min-w-0 break-words">{l.label}</span><ChevronRight size={14} className="shrink-0"/></Link>)}</div></section>}
           {!!(base.length+extras.length)&&<section aria-label="Services de la plateforme"><h3 className="mb-1.5 text-xs font-black uppercase tracking-wide text-[#17456b]">Services et univers</h3><div className="grid grid-cols-2 gap-1.5">{base.map(l=><SmartLink key={l.to} redirKey={l.redirKey} fallback={l.to} allowTarget={isPublicMenuTarget} onClick={()=>close(false)} className={classLien}><span className="min-w-0 break-words">{l.label}</span><ChevronRight size={14} className="shrink-0"/></SmartLink>)}{extras.map(l=><Link key={l.to} to={l.to} onClick={()=>close(false)} className={classLien}><span className="min-w-0 break-words">{l.label}</span><ChevronRight size={14} className="shrink-0"/></Link>)}</div></section>}
-          {!(account.length+base.length+extras.length)&&<p role="status" className="rounded-xl bg-white p-3 text-sm text-slate-600">Aucun accès correspondant.</p>}
+          {showHomeMotion&&homeMotion&&<section aria-label="Affichage de l’accueil"><h3 className="mb-1.5 text-xs font-black uppercase tracking-wide text-[#17456b]">Affichage</h3><button type="button" data-testid="home-hero-menu-motion-control" className={classLien+" w-full"} onClick={homeMotion.toggle}>{homeMotion.label}</button></section>}
+          {!(account.length+base.length+extras.length)&&!showHomeMotion&&<p role="status" className="rounded-xl bg-white p-3 text-sm text-slate-600">Aucun accès correspondant.</p>}
         </div>
         <footer className="shrink-0 border-t border-[#d6e0e8] bg-white px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2"><SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} onClick={()=>close(false)} className="flex min-h-11 items-center justify-center rounded-xl bg-[#163d61] px-3 text-sm font-bold text-white">Déposer une annonce</SmartLink></footer>
       </section>
