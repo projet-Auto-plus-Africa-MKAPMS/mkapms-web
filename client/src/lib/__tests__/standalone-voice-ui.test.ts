@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { standaloneGreeting } from "../../components/StandaloneGreeting";
 import { chooseLocalVoice, localeChoices, readTurnVoicePreferences, writeTurnVoicePreferences, TURN_LOCALES, validVoiceLocale, searchableLocaleChoices, compatibleLocalVoices, ISO_LANGUAGE_CODES } from "../standaloneVoicePreferences";
 test("Greeting uses clock hour, selected language and no owner name",()=>{
- assert.equal(standaloneGreeting(new Date(2026,11,29,8)).greeting,"Bonjour");assert.equal(standaloneGreeting(new Date(2026,11,29,20)).greeting,"Bonsoir");assert.equal(standaloneGreeting(new Date(2026,11,29,20),"en").greeting,"Good evening");
+ assert.equal(standaloneGreeting(new Date(2026,11,29,8)).greeting,"Bonjour");assert.equal(standaloneGreeting(new Date(2026,11,29,16,59)).greeting,"Bonjour");assert.equal(standaloneGreeting(new Date(2026,11,29,17)).greeting,"Bonsoir");assert.equal(standaloneGreeting(new Date(2026,11,29,18)).greeting,"Bonsoir");assert.equal(standaloneGreeting(new Date(2026,11,29,20)).greeting,"Bonsoir");assert.equal(standaloneGreeting(new Date(2026,11,29,20),"en").greeting,"Good evening");
 });
 test("Locale choices are valid BCP-47 preferences not device voice promises",()=>{
  assert(TURN_LOCALES.length>90);

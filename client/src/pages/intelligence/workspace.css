@@ -584,3 +584,26 @@
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button.alhud-header-voice:hover{background:linear-gradient(150deg,#3b91e5,#1766ba);box-shadow:0 3px 7px #12539a48,inset 0 1px 1px #ffffff42;}
 :is(.alhud-compact-shell[data-standalone-entry=true] .alhud-approved-header,.alhud-approved-header[data-alhud-personal=true]) .alhud-round-button.alhud-header-voice:focus-visible{outline:2px solid #707780;outline-offset:2px;}
 @media(forced-colors:active){.alhud-compact-entry.alhud-composer:focus-within{outline:2px solid Highlight;outline-offset:1px;}.alhud-approved-header .alhud-round-button.alhud-header-voice:focus-visible,.alhud-compact-entry :is(button,input:not(.alhud-composer-input)):focus-visible{outline:2px solid Highlight;outline-offset:2px;}}
+
+/* Installed IA only. The visual viewport stays fixed; just the transcript and
+   opened cards can scroll. Root lock prevents iOS rubber-band moving chrome. */
+html:has([data-alhud-installed=true]),body:has([data-alhud-installed=true]){height:100%;overflow:hidden;overscroll-behavior:none;}
+body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
+[data-alhud-installed=true]{overscroll-behavior:none;}
+[data-alhud-installed=true] :is([data-chat-transcript],[role=log]){overscroll-behavior-y:none;-webkit-overflow-scrolling:touch;min-height:0;}
+[data-alhud-installed=true][data-chat-empty=true]>[data-chat-transcript], [data-alhud-installed=true] .alhud-standalone-entry-chat[data-chat-empty=true]>[role=log]{justify-content:flex-start!important;}
+[data-alhud-installed=true] :is(.alhud-guest-welcome,.alhud-empty-state){flex:none;margin-block:auto;}
+[data-alhud-installed=true] :is(.alhud-guest-welcome,.alhud-empty-state):has(.alhud-suggestion-stack[data-expanded=true]){margin-top:0;margin-bottom:auto;}
+.alhud-suggestion-stack[data-full-cards=true][data-expanded=true] .alhud-entry-suggestion{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:start;gap:12px;padding:18px!important;min-height:0;text-align:start;}
+.alhud-suggestion-stack[data-full-cards=true][data-expanded=true] .alhud-stack-front .alhud-entry-suggestion{padding-top:48px!important;}
+.alhud-suggestion-stack[data-full-cards=true][data-expanded=true] .alhud-stack-toggle{top:5px;transform:none;}
+.alhud-suggestion-opened .alhud-suggestion-content{gap:10px;display:contents;}
+.alhud-suggestion-opened .alhud-suggestion-content strong{grid-column:2;align-self:center;font-size:clamp(15px,4vw,18px);}
+.alhud-suggestion-opened .alhud-suggestion-content small{grid-column:1/-1;font-size:clamp(14px,3.8vw,16px);line-height:1.55;}
+.alhud-suggestion-cta{grid-column:1/-1;display:grid;place-items:center;min-height:44px;padding:10px 12px;border:1px solid #d5dee8;border-radius:22px;background:#fff;color:#163d61;font-weight:650;font-size:14px;text-align:center;}
+.alhud-suggestion-opened:hover .alhud-suggestion-cta{background:#edf5ff;border-color:#98b8e4;}
+.alhud-suggestion-learn .alhud-suggestion-icon{background:#e5f2fa;color:#28759b;}
+.alhud-suggestion-summarize .alhud-suggestion-icon{background:#e5f5ee;color:#28785e;}
+.alhud-suggestion-ideas .alhud-suggestion-icon{background:#fff0d6;color:#9b6b18;}
+.alhud-suggestion-notifications .alhud-suggestion-icon{background:#e4f0ff;color:#2163ae;}
+.alhud-suggestion-stack[data-full-cards=true]:not([data-expanded=true]) .alhud-suggestion-content small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}

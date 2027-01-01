@@ -99,7 +99,7 @@ async function assertPresentation(p,width,application=false){
   assert(await p.getByTestId("home-market-zone").isVisible(),"destination filter retained");
  }
 }
-function assertStatusBand(m,safe,label,fullyVisible=false){
+function assertStatusBand(m,safe,label,fullyVisible=false,installed=false){
  const b=m.band;
  assert.equal(b.ariaHidden,"true",label+" inert decoration");
  if(m.width>=1024){assert.equal(b.display,"none",label+" desktop unchanged");near(b.height,0,label+" desktop band absent");return;}
@@ -108,7 +108,7 @@ function assertStatusBand(m,safe,label,fullyVisible=false){
  assert(b.z>m.headerZ&&b.z>m.searchZ,label+" paints above header and sticky search");
  near(b.top,0,label+" starts at viewport top");near(b.bottom,safe,label+" ends at safe-area boundary");near(b.height,safe,label+" no extra inset");
  near(b.left,0,label+" left edge");near(b.right,m.width,label+" right edge");
- if(fullyVisible){assert.equal(m.controlTops.length,5,label+" logo and all four controls");assert(m.controlTops.every(y=>y>=safe-1),label+" fully restored controls clear of status bar: "+JSON.stringify(m.controlTops));}
+ if(fullyVisible){assert.equal(m.controlTops.length,installed?4:5,label+" logo and all expected controls");assert(m.controlTops.every(y=>y>=safe-1),label+" fully restored controls clear of status bar: "+JSON.stringify(m.controlTops));}
 }
 async function scroll(p,y){await p.evaluate(y=>window.scrollTo({top:y,behavior:"instant"}),y);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));}
 async function waitEdge(p){await p.waitForFunction(()=>Math.abs(document.querySelector(".mka-shared-header").getBoundingClientRect().bottom-document.querySelector(".mka-home-search-sticky").getBoundingClientRect().top)<=2);}
@@ -209,14 +209,14 @@ for(const [kind,browserType,executablePath] of engines){
    const initial=await measure(p);
    await assertPresentation(p,width,native||!!installed);
    near(initial.headerHeight,73,"zero inset adds no header padding or native double padding");
-   assertStatusBand(initial,0,"zero inset initial",true);
+   assertStatusBand(initial,0,"zero inset initial",true,native||!!installed);
    await scroll(p,initial.documentY+220);await waitEdge(p);
    const deep=await measure(p);
    near(deep.searchTop,0,"zero inset sticky top unchanged");
    assertStatusBand(deep,0,"zero inset pinned");
    await scroll(p,0);
    near((await measure(p)).headerTop,0,"zero inset header restored");
-   assertStatusBand(await measure(p),0,"zero inset restored",true);
+   assertStatusBand(await measure(p),0,"zero inset restored",true,native||!!installed);
    assert.deepEqual(errors,[]);await ctx.close();
    console.log(kind+" "+width+"px "+(native?"MAIN UA":installed||"web")+" zero-inset PASS");
   }

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {recentConversationId,suggestionKinds,nativeSuggestionKinds,suggestionDragProgress,suggestionDragResult,suggestionDraft} from "../../components/StandaloneSuggestion";
+import {recentConversationId,suggestionKinds,nativeSuggestionKinds,suggestionDragProgress,suggestionDragResult,suggestionDraft,livingSuggestions} from "../../components/StandaloneSuggestion";
 
 test("only recent timestamped owner conversation IDs can be suggested",()=>{
  const now=Date.parse("2026-12-29T20:00:00Z");
@@ -30,12 +30,14 @@ test("drag follows the actual displacement with bounded friction, direction and 
  assert.equal(suggestionDragResult(true,-80,100),true);
 });
 
- test("native idle shortcuts rotate daily, with real context kept ahead of generic shortcuts",()=>{
+ test("installed idle shortcuts rotate within the local day and across days, with real context kept ahead of generic shortcuts",()=>{
  const a=new Date(2026,11,30,12),b=new Date(2026,11,31,12),c=new Date(2027,0,1,12);
  const choices=[a,b,c].map(date=>nativeSuggestionKinds("draft",false,date));
  assert.equal(new Set(choices.map(k=>k[0])).size,3);
- for(const set of choices)assert.deepEqual([...set].sort(),["draft","plan","translate"]);
+ for(const set of choices)assert.deepEqual([...set].sort(),[...livingSuggestions].sort());
  assert.deepEqual(nativeSuggestionKinds("photo",true,b),["photo"]);
  assert.equal(nativeSuggestionKinds("resume",false,b)[0],"resume");
  assert.notDeepEqual(nativeSuggestionKinds("resume",false,a),nativeSuggestionKinds("resume",false,b));
+ assert.notEqual(nativeSuggestionKinds("draft",false,new Date(2027,0,1,9))[0],nativeSuggestionKinds("draft",false,new Date(2027,0,1,18))[0]);
+ assert.match(suggestionDraft("learn","fr"),/^Explique-moi/);assert.match(suggestionDraft("summarize","en"),/^Summarize/);assert.match(suggestionDraft("ideas","de"),/^Schlage/);
 });

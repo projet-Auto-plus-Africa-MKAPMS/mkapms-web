@@ -1,20 +1,22 @@
-import {ArrowUpRight,AudioLines,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine} from "lucide-react";
-import {useEffect,useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
+import {ArrowUpRight,AudioLines,Bell,BookOpen,Lightbulb,FileText,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine,X} from "lucide-react";
+import {useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
+import {useLocalClock} from "../lib/useLocalClock";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
 
-export type SuggestionKind="draft"|"photo"|"voice"|"resume"|"translate"|"plan";
-export type SuggestionAction={kind:SuggestionKind;onSelect:()=>void};
+export type SuggestionKind="draft"|"photo"|"voice"|"resume"|"translate"|"plan"|"learn"|"summarize"|"ideas"|"notifications";
+export type SuggestionAction={kind:SuggestionKind;onSelect:()=>void;count?:number};
 export function suggestionKinds(primary:SuggestionKind,attachmentActive=false):SuggestionKind[]{return attachmentActive?[primary]:[primary,...(["draft","translate","plan"] as const).filter(k=>k!==primary)].slice(0,3);}
-/** Daily rotation varies genuine shortcuts, not invented activity or messages. Context wins. */
+/** Local civil time changes the priority within the day; all real shortcuts
+ * remain available when expanded, and owner context takes precedence. */
+export const livingSuggestions:SuggestionKind[]=["draft","translate","plan","learn","summarize","ideas"];
 export function nativeSuggestionKinds(primary:SuggestionKind,attachmentActive:boolean,now:Date):SuggestionKind[]{
  const day=Math.floor(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())/86_400_000);
- const pool:SuggestionKind[]=["draft","translate","plan"];
- const order=pool.slice(day%pool.length).concat(pool.slice(0,day%pool.length));
- return attachmentActive?[primary]:primary!=="draft"?[primary,...order.filter(k=>k!==primary)].slice(0,3):order;
+ const offset=(day*8+Math.floor(now.getHours()/3))%livingSuggestions.length;
+ const order=livingSuggestions.slice(offset).concat(livingSuggestions.slice(0,offset));
+ return attachmentActive?[primary]:primary!=="draft"?[primary,...order.filter(k=>k!==primary)]:order;
 }
 export function useNativeSuggestionKinds(enabled:boolean,primary:SuggestionKind,attachmentActive=false){
- const [date,setDate]=useState(()=>new Date());
- useEffect(()=>{if(!enabled)return;const tick=()=>{const next=new Date();setDate(old=>old.toDateString()===next.toDateString()?old:next);};tick();const id=window.setInterval(tick,60_000);document.addEventListener("visibilitychange",tick);window.addEventListener("focus",tick);return()=>{window.clearInterval(id);document.removeEventListener("visibilitychange",tick);window.removeEventListener("focus",tick);};},[enabled]);
+ const date=useLocalClock(enabled);
  return enabled?nativeSuggestionKinds(primary,attachmentActive,date):suggestionKinds(primary,attachmentActive);
 }
 export function suggestionDragProgress(startExpanded:boolean,deltaY:number):number{return Math.max(0,Math.min(1,(startExpanded?1:0)-deltaY/120));}
@@ -37,7 +39,21 @@ const copy={
  ar:{draft:["إعداد رسالة","مسودة قابلة للتعديل"],photo:["وصف صورة","اختر أو أرفق صورتك"],voice:["استخدام الإملاء","افتح إعدادات الميكروفون"],resume:["استئناف محادثة","محادثتك الأخيرة"],translate:["ترجمة نص","اختر اللغة وأضف النص"],plan:["تنظيم الأفكار","أعد خطة قابلة للمراجعة"]},
  zh:{draft:["准备一条消息","可编辑的草稿"],photo:["描述图片","选择或附加照片"],voice:["语音听写","打开麦克风设置"],resume:["继续对话","你最近的对话"],translate:["翻译文本","选择语言并添加文字"],plan:["整理想法","准备可修改的计划"]}
 } as const;
-const icons={draft:PenLine,photo:ImagePlus,voice:AudioLines,resume:MessageCircle,translate:Languages,plan:ClipboardList};
+const icons={draft:PenLine,photo:ImagePlus,voice:AudioLines,resume:MessageCircle,translate:Languages,plan:ClipboardList,learn:BookOpen,summarize:FileText,ideas:Lightbulb,notifications:Bell};
+// Titles, useful explanation, and the explicit action on each fully opened card.
+const extended={
+ fr:{learn:["Comprendre un sujet","Posez votre question : l’assistant vous explique le sujet à votre niveau, avec des exemples.","Apprendre"],summarize:["Résumer un texte","Collez un texte pour en dégager les points essentiels et les décisions à retenir.","Préparer un résumé"],ideas:["Explorer des idées","Décrivez votre objectif pour comparer des pistes concrètes et choisir les prochaines étapes.","Chercher des idées"],notifications:["Vos notifications","Consultez les nouveaux événements de votre espace IA.","Voir les notifications"],draft:["Préparer un message","Précisez le destinataire, le contexte et le ton souhaité. Relisez le brouillon avant de l’utiliser.","Rédiger un message"],translate:["Traduire un texte","Ajoutez votre texte et choisissez la langue souhaitée, avec le ton qui vous convient.","Commencer la traduction"],plan:["Organiser vos idées","Présentez votre objectif pour construire un plan avec des étapes claires et ajustables.","Créer un plan"],photo:["Décrire une image","Joignez une photo pour poser une question sur les éléments visibles.","Choisir une image"],voice:["Utiliser la dictée","Accédez aux réglages de reconnaissance vocale de votre appareil.","Ouvrir les réglages"],resume:["Reprendre une discussion","Retrouvez votre dernière conversation réelle sans créer un nouveau fil.","Reprendre la discussion"]},
+ en:{learn:["Understand a topic","Ask about a topic and get an explanation with examples.","Learn"],summarize:["Summarize a text","Paste a text to find its main points and decisions.","Prepare a summary"],ideas:["Explore ideas","Describe your goal and compare practical next steps.","Explore ideas"],notifications:["Your notifications","Review new events from your AI workspace.","View notifications"],draft:["Draft a message","Provide the recipient, context and tone; review the draft before using it.","Draft a message"],translate:["Translate a text","Add your text and choose the target language and tone.","Start translation"],plan:["Organise your ideas","Describe your goal to build a plan with clear steps.","Create a plan"],photo:["Describe an image","Attach a photo and ask about what is visible.","Choose an image"],voice:["Use dictation","Open your device’s speech recognition settings.","Open settings"],resume:["Resume a chat","Return to your actual latest conversation.","Resume chat"]},
+ es:{learn:["Comprender un tema","Pregunta y recibe una explicación con ejemplos.","Aprender"],summarize:["Resumir un texto","Pega el texto para identificar los puntos principales.","Preparar resumen"],ideas:["Explorar ideas","Describe tu objetivo y compara próximos pasos.","Explorar ideas"],notifications:["Tus notificaciones","Consulta los eventos de tu espacio IA.","Ver notificaciones"],draft:["Preparar un mensaje","Indica destinatario, contexto y tono. Revisa el borrador.","Redactar"],translate:["Traducir un texto","Añade el texto y elige el idioma de destino.","Traducir"],plan:["Organizar ideas","Describe tu objetivo y crea un plan por etapas.","Crear un plan"]},
+ de:{learn:["Ein Thema verstehen","Stelle eine Frage und erhalte eine Erklärung mit Beispielen.","Lernen"],summarize:["Text zusammenfassen","Füge den Text ein und ermittle die wichtigsten Punkte.","Zusammenfassen"],ideas:["Ideen erkunden","Beschreibe dein Ziel und vergleiche nächste Schritte.","Ideen erkunden"],notifications:["Deine Benachrichtigungen","Neue Ereignisse im KI-Bereich ansehen.","Benachrichtigungen öffnen"],draft:["Nachricht vorbereiten","Gib Empfänger, Kontext und Ton an und prüfe den Entwurf.","Entwurf erstellen"],translate:["Text übersetzen","Füge Text ein und wähle die Zielsprache.","Übersetzen"],plan:["Gedanken ordnen","Beschreibe dein Ziel für einen Plan mit klaren Schritten.","Plan erstellen"]},
+ it:{learn:["Comprendere un argomento","Fai una domanda e ottieni una spiegazione con esempi.","Imparare"],summarize:["Riassumere un testo","Incolla il testo per individuare i punti principali.","Riassumere"],ideas:["Esplorare idee","Descrivi il tuo obiettivo e confronta i prossimi passi.","Esplorare"],notifications:["Le tue notifiche","Consulta i nuovi eventi dell’area IA.","Vedere notifiche"],draft:["Preparare un messaggio","Indica destinatario, contesto e tono. Rileggi la bozza.","Scrivere"],translate:["Tradurre un testo","Inserisci il testo e scegli la lingua di destinazione.","Tradurre"],plan:["Organizzare le idee","Descrivi il tuo obiettivo per creare un piano a tappe.","Creare un piano"]},
+ pt:{learn:["Compreender um tema","Faça uma pergunta e obtenha uma explicação com exemplos.","Aprender"],summarize:["Resumir um texto","Cole o texto para identificar os pontos essenciais.","Resumir"],ideas:["Explorar ideias","Descreva o objetivo e compare os próximos passos.","Explorar"],notifications:["As suas notificações","Consulte novos eventos da área IA.","Ver notificações"],draft:["Preparar uma mensagem","Indique destinatário, contexto e tom. Reveja o rascunho.","Redigir"],translate:["Traduzir um texto","Adicione o texto e escolha a língua de destino.","Traduzir"],plan:["Organizar ideias","Descreva o objetivo para criar um plano por etapas.","Criar um plano"]},
+ nl:{learn:["Een onderwerp begrijpen","Stel een vraag en krijg uitleg met voorbeelden.","Leren"],summarize:["Tekst samenvatten","Plak tekst om de belangrijkste punten te vinden.","Samenvatten"],ideas:["Ideeën verkennen","Beschrijf je doel en vergelijk vervolgstappen.","Verkennen"],notifications:["Je meldingen","Bekijk nieuwe gebeurtenissen in je AI-omgeving.","Meldingen bekijken"],draft:["Een bericht opstellen","Noem ontvanger, context en toon. Controleer het concept.","Opstellen"],translate:["Een tekst vertalen","Voeg tekst toe en kies de doeltaal.","Vertalen"],plan:["Gedachten ordenen","Beschrijf je doel voor een plan in stappen.","Plan maken"]},
+ ar:{learn:["فهم موضوع","اطرح سؤالاً واحصل على شرح مع أمثلة.","تعلّم"],summarize:["تلخيص نص","ألصق النص لاستخراج النقاط الأساسية.","تلخيص"],ideas:["استكشاف الأفكار","صف هدفك وقارن الخطوات التالية.","استكشف"],notifications:["إشعاراتك","اطلع على الأحداث الجديدة في مساحة الذكاء الاصطناعي.","عرض الإشعارات"],draft:["إعداد رسالة","حدد المستلم والسياق والأسلوب وراجع المسودة.","صياغة"],translate:["ترجمة نص","أضف النص واختر اللغة المطلوبة.","ترجمة"],plan:["تنظيم الأفكار","صف هدفك لإعداد خطة بخطوات واضحة.","إنشاء خطة"]},
+ zh:{learn:["了解一个主题","提出问题并获得带示例的解释。","学习"],summarize:["总结文本","粘贴文本，提取主要内容。","总结"],ideas:["探索想法","描述目标并比较可行的下一步。","探索"],notifications:["你的通知","查看 AI 工作空间的新动态。","查看通知"],draft:["准备一条消息","说明收件人、背景和语气，使用前确认草稿。","撰写消息"],translate:["翻译文本","添加文本并选择目标语言。","开始翻译"],plan:["整理想法","描述目标，制定分步骤计划。","制定计划"]}
+} as const;
+const extraDrafts={fr:["Explique-moi ce sujet avec des exemples : ","Résume les points essentiels de ce texte : ","Propose-moi des idées concrètes pour : "],en:["Explain this topic with examples: ","Summarize the main points of this text: ","Suggest practical ideas for: "],es:["Explica este tema con ejemplos: ","Resume este texto: ","Propón ideas para: "],de:["Erkläre dieses Thema mit Beispielen: ","Fasse diesen Text zusammen: ","Schlage Ideen vor für: "],it:["Spiega questo argomento con esempi: ","Riassumi questo testo: ","Proponi idee per: "],pt:["Explique este tema com exemplos: ","Resuma este texto: ","Sugira ideias para: "],nl:["Leg dit onderwerp uit met voorbeelden: ","Vat deze tekst samen: ","Geef ideeën voor: "],ar:["اشرح هذا الموضوع مع أمثلة: ","لخّص هذا النص: ","اقترح أفكاراً من أجل: "],zh:["请举例解释这个主题：", "请总结以下文本：", "请为以下目标提出想法："]} as const;
+
 const drafts={
  fr:["Aide-moi à rédiger un message : ","Décris les éléments visibles sur cette image.","Traduis le texte suivant vers la langue : ","Aide-moi à préparer un plan pour : "],
  en:["Help me draft a message: ","Describe what is visible in this image.","Translate the following text into the language: ","Help me prepare an outline for: "],
@@ -49,18 +65,23 @@ const drafts={
  ar:["ساعدني في كتابة رسالة: ","صف العناصر الظاهرة في هذه الصورة.","ترجم النص التالي إلى اللغة: ","ساعدني في إعداد خطة لـ: "],
  zh:["帮我写一条消息：", "描述这张图片中可见的内容。", "将以下文字翻译成该语言：", "帮我为以下事项准备计划："]
 } as const;
-export function suggestionDraft(kind:SuggestionKind,language?:string):string{const d=Object.hasOwn(drafts,language??"")?drafts[language as keyof typeof drafts]:drafts.fr;return d[kind==="photo"?1:kind==="translate"?2:kind==="plan"?3:0];}
+export function suggestionDraft(kind:SuggestionKind,language?:string):string{const l=Object.hasOwn(drafts,language??"")?language as keyof typeof drafts:"fr";if(kind==="learn"||kind==="summarize"||kind==="ideas")return extraDrafts[l][kind==="learn"?0:kind==="summarize"?1:2];const d=drafts[l];return d[kind==="photo"?1:kind==="translate"?2:kind==="plan"?3:0];}
 const toggleLabels={fr:["Voir les autres suggestions","Replier les suggestions"],en:["Show other suggestions","Collapse suggestions"],es:["Ver otras sugerencias","Plegar sugerencias"],de:["Weitere Vorschläge anzeigen","Vorschläge einklappen"],it:["Mostra altri suggerimenti","Comprimi suggerimenti"],pt:["Ver outras sugestões","Recolher sugestões"],nl:["Andere suggesties tonen","Suggesties inklappen"],ar:["عرض اقتراحات أخرى","طي الاقتراحات"],zh:["查看其他建议","收起建议"]} as const;
 
-function SuggestionCard({action,primary,expanded,multiple}:{action:SuggestionAction;primary:boolean;expanded:boolean;multiple:boolean}){
- const lang=useInterfaceLanguage(),labels=(Object.hasOwn(copy,lang)?copy[lang as keyof typeof copy]:copy.fr)[action.kind],Icon=icons[action.kind];
- return <button type="button" className={`alhud-entry-suggestion alhud-suggestion-${action.kind}${primary&&multiple?" alhud-stack-card-primary":""}`} data-testid={primary?"standalone-suggestion":"standalone-suggestion-secondary"} data-kind={action.kind} aria-label={labels[0]} tabIndex={!primary&&!expanded?-1:undefined} onClick={action.onSelect}><span className="alhud-suggestion-icon" aria-hidden="true"><Icon/></span><span className="alhud-suggestion-content"><strong>{labels[0]}</strong><small>{labels[1]}</small></span>{(!primary||!multiple)&&<ArrowUpRight aria-hidden="true" className="alhud-suggestion-arrow"/>}</button>;
+function SuggestionCard({action,primary,expanded,multiple,full,onExpand}:{action:SuggestionAction;primary:boolean;expanded:boolean;multiple:boolean;full:boolean;onExpand:()=>void}){
+ const lang=useInterfaceLanguage(),l=Object.hasOwn(copy,lang)?lang as keyof typeof copy:"fr";
+ const legacy=(copy[l] as Record<string,readonly string[]>)[action.kind];
+ const details=(extended[l] as Record<string,readonly string[]>)[action.kind]??legacy;
+ const labels=legacy??details,Icon=icons[action.kind],opened=full&&expanded;
+ const description=opened?details[1]:labels[1];
+ const cta=details[2]??labels[0];
+ return <button type="button" className={`alhud-entry-suggestion alhud-suggestion-${action.kind}${primary&&multiple&&!opened?" alhud-stack-card-primary":""}${opened?" alhud-suggestion-opened":""}`} data-testid={primary?"standalone-suggestion":"standalone-suggestion-secondary"} data-kind={action.kind} aria-label={labels[0]} tabIndex={!primary&&!expanded?-1:undefined} onClick={full&&multiple&&!expanded?onExpand:action.onSelect}><span className="alhud-suggestion-icon" aria-hidden="true"><Icon/></span><span className="alhud-suggestion-content"><strong>{labels[0]}{action.count&&action.count>0?` (${action.count})`:""}</strong><small>{description}</small>{opened&&<span className="alhud-suggestion-cta">{cta}</span>}</span>{(!primary||!multiple)&&!opened&&<ArrowUpRight aria-hidden="true" className="alhud-suggestion-arrow"/>}</button>;
 }
 
 /** A user-controlled pile, not a notification feed. Only actual, explicit chat
  * actions are offered. Drag is limited to the collapsed stack/toggle; normal
  * page scrolling and composer interactions are never trapped. */
-export default function StandaloneSuggestion({actions}:{actions:SuggestionAction[]}){
+export default function StandaloneSuggestion({actions,full=false}:{actions:SuggestionAction[];full?:boolean}){
  const lang=useInterfaceLanguage(),labels=Object.hasOwn(toggleLabels,lang)?toggleLabels[lang as keyof typeof toggleLabels]:toggleLabels.fr;
  const [expanded,setExpanded]=useState(false),[progress,setProgress]=useState<number|null>(null);
  const id=useId(),toggle=useRef<HTMLButtonElement>(null),drag=useRef<{id:number;x:number;y:number;at:number;initial:boolean;captured:boolean}|null>(null),suppressClick=useRef(false);
@@ -91,14 +112,14 @@ export default function StandaloneSuggestion({actions}:{actions:SuggestionAction
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
  }
  if(!actions.length)return null;
- return <section className="alhud-suggestion-stack" aria-label={labels[0]} data-expanded={expanded&&multiple?"true":undefined} data-dragging={progress!==null?"true":undefined} style={{"--stack-progress":shown||0,"--stack-track":`${shown||0}fr`} as CSSProperties}
+ return <section className="alhud-suggestion-stack" aria-label={labels[0]} data-full-cards={full||undefined} data-expanded={expanded&&multiple?"true":undefined} data-dragging={progress!==null?"true":undefined} style={{"--stack-progress":shown||0,"--stack-track":`${shown||0}fr`} as CSSProperties}
     onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onPointerLeave={e=>{if(drag.current?.id===e.pointerId&&!drag.current.captured){drag.current=null;setProgress(null);}}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.id===e.pointerId){drag.current=null;setProgress(null);}}}
     onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;e.preventDefault();e.stopPropagation();}}}
     onKeyDown={e=>{if(e.key==="Escape"&&expanded){e.preventDefault();setExpanded(false);toggle.current?.focus();}}}>
    <div className="alhud-stack-front" data-multiple={multiple||undefined}>
-    <SuggestionCard action={actions[0]} primary expanded={expanded} multiple={multiple}/>
-    {multiple&&<button ref={toggle} type="button" data-stack-toggle className="alhud-stack-toggle" aria-label={expanded?labels[1]:labels[0]} title={expanded?labels[1]:labels[0]} aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)} onWheel={e=>{if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24)setExpanded(false);}}>{expanded?<ChevronDown/>:<ChevronUp/>}</button>}
+    <SuggestionCard action={actions[0]} primary expanded={expanded} multiple={multiple} full={full} onExpand={()=>setExpanded(true)}/>
+    {multiple&&<button ref={toggle} type="button" data-stack-toggle className="alhud-stack-toggle" aria-label={expanded?labels[1]:labels[0]} title={expanded?labels[1]:labels[0]} aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)} onWheel={e=>{if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24)setExpanded(false);}}>{expanded?(full?<X/>:<ChevronDown/>):<ChevronUp/>}</button>}
    </div>
-   {multiple&&<div id={id} className="alhud-stack-details" aria-hidden={!expanded}><div>{actions.slice(1).map(action=><SuggestionCard key={action.kind} action={action} primary={false} expanded={expanded} multiple={multiple}/>)}</div></div>}
+   {multiple&&<div id={id} className="alhud-stack-details" aria-hidden={!expanded}><div>{actions.slice(1).map(action=><SuggestionCard key={action.kind} action={action} primary={false} expanded={expanded} multiple={multiple} full={full} onExpand={()=>setExpanded(true)}/>)}</div></div>}
  </section>;
 }

@@ -2,7 +2,7 @@ import "../pages/intelligence/workspace.css";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import NativeSessionStatus from "./NativeSessionStatus";
 import MetaSEO from "./MetaSEO";
-import { isDedicatedVariant } from "../lib/appVariant";
+import { isDedicatedVariant, isIntelligenceInstalledPresentation } from "../lib/appVariant";
 import {selectedInterfaceLanguage,preferredRecognitionLocale} from "../lib/interfaceLanguage";
 import { domainePublicAutorise,domainePublicPayant } from "@shared/public-assistant-policy";
 import { useMenuDansEcran } from "../lib/menuDansEcran";
@@ -200,6 +200,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const [turnVoiceOpen,setTurnVoiceOpen]=useState(false);
   const [railReplie,setRailReplie]=useState(false);
   const nativeStandalone=standalone&&isDedicatedVariant("intelligence");
+  const installedStandalone=standalone&&isIntelligenceInstalledPresentation();
   const webStandalone=standalone&&!nativeStandalone;
   const webDesktop=webStandalone&&fenetre.width>=1024;
   const [travailVisiteur,setTravailVisiteur]=useState(false);
@@ -306,12 +307,12 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   });
   const bloque = assistant.isPending || lecturePhotos || dictee;
   const primarySuggestion:SuggestionKind=photos.length?"photo":previousBranch?"resume":recentUse&&Date.now()-recentUse.at<30*60_000?recentUse.kind:"draft";
-  const entrySuggestions=useNativeSuggestionKinds(nativeStandalone,primarySuggestion,photos.length>0).map(kind=>({kind,onSelect:()=>{
+  const entrySuggestions=useNativeSuggestionKinds(installedStandalone,primarySuggestion,photos.length>0).map(kind=>({kind,onSelect:()=>{
     if(question.trim()||bloque)return;
     if(kind==="resume"&&previousBranch){swapBranch();return;}
     if(kind==="photo"&&!photos.length){photosNatives.current?.click();return;}
     if(kind==="voice"){setComposerMenu("vocal");return;}
-    setQuestion(suggestionDraft(kind,selectedInterfaceLanguage()));entree.current?.focus();
+    if(installedStandalone)setRecentUse({kind,at:Date.now()});setQuestion(suggestionDraft(kind,selectedInterfaceLanguage()));entree.current?.focus(installedStandalone?{preventScroll:true}:undefined);
   }}));
   const peutEnvoyer = !travailVisiteur && sessionInviteeValide && !!choisi && !proBloque && question.trim().length >= 2 && !bloque;
 
@@ -613,10 +614,10 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   </>;
 
   return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
-    data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
+    data-alhud-installed={installedStandalone||undefined} data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
     onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
     className={pleinEcran ? `fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46] ${standalone?"alhud-approved-shell":""} alhud-compact-shell` : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
-    style={pleinEcran ? {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
+    style={pleinEcran ? {left:fenetre.left,top:installedStandalone?(compression?Math.max(0,fenetre.top):0):fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
     {standalone ? <>
       {webStandalone&&<MetaSEO title="AL-HUDHUD·M — Assistant généraliste" description="Discutez, apprenez, rédigez, traduisez et préparez vos idées. Accès gratuit sans compte dans la limite du service." url="https://www.mkapms.fr/intelligence"/>}
       <h2 id="titre-mini-assistant" className="sr-only">AL-HUDHUD·M</h2>
@@ -657,7 +658,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {(!nativeStandalone||!travailVisiteur)&&<EtatServiceIntelligence compact nativeIA={nativeStandalone} standaloneGuest={standalone&&!connecte&&code==="generaliste"} dernierEchange={dernierEchange?.domaine===code?dernierEchange:null} nomAffiche={standalone?"AL-HUDHUD·M":undefined} domaine={domainePublicAutorise(code,portee)?code:undefined}/>}
       {!sessionInviteeValide&&<p role="alert" className="text-sm">Cette discussion nécessite une connexion sécurisée. Rechargez la page ou connectez-vous.</p>}
       {standalone&&travailVisiteur&&<div className="mx-auto max-w-xl rounded-2xl border border-slate-200 p-5 text-center"><h1 className="text-xl font-black">Espace Travail</h1><p className="mt-3 text-sm text-slate-600">Pour exécuter des travaux et accéder à vos projets personnels, connectez-vous. Les fonctionnalités avancées dépendent des droits et de l’abonnement de votre compte.</p><Link to="/connexion?next=%2Fintelligence" className="mt-4 inline-block rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">Se connecter</Link><Link to="/connexion?tab=register&next=%2Fintelligence" className="ml-2 mt-4 inline-block rounded-xl border border-slate-300 px-4 py-2 font-semibold">Créer un compte</Link><button type="button" className="mt-3 block w-full text-sm font-bold underline" onClick={()=>setTravailVisiteur(false)}>Revenir au Chat</button></div>}
-      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<><StandaloneGreeting/>{!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&<StandaloneSuggestion key={entrySuggestions.map(a=>a.kind).join(":")} actions={entrySuggestions}/>}</>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}
+      {pleinEcran && !travailVisiteur && fil.messages.length===0 && !proBloque && <div className={`mx-auto max-w-xl bg-white p-4 text-center ${standalone?"alhud-guest-welcome":"rounded-2xl border border-[#d6e0e8]"}`}>{standalone?<><StandaloneGreeting/>{!question.trim()&&!bloque&&!proBloque&&!!choisi&&sessionInviteeValide&&fenetre.height>450&&<StandaloneSuggestion key={installedStandalone?"installed":entrySuggestions.map(a=>a.kind).join(":")} actions={entrySuggestions} full={installedStandalone}/>}</>:<><Sparkles size={30} className="mx-auto text-[#ad862d]"/><h1 className="mt-2 text-xl font-black">Comment puis-je vous aider ?</h1><p className="mt-2 text-sm leading-relaxed text-slate-600">{connecte?"Posez votre question automobile.":"Posez votre question automobile, sans compte dans la limite du service. Connectez-vous pour vos conversations privées et fonctions avancées."}</p><Link to={domainePublicPayant(code)?"/ia/abonnements?audience=professionnel":"/ia/abonnements/automobile"} className="mt-3 inline-block text-xs font-bold text-[#17456b] underline">{domainePublicPayant(code)?"Offres IA professionnelles":"Options IA automobile"}</Link></>}</div>}
       {pleinEcran&&!domaines.isLoading&&!domaines.isError&&!choisi&&<p role="status" className="text-sm">Aucun domaine public accessible pour le moment.</p>}
       {domaines.isLoading ? <p role="status" className="text-sm text-slate-600">Chargement des domaines…</p> : domaines.isError ? <p role="alert" className="text-sm">Les domaines sont indisponibles. <button type="button" onClick={()=>void domaines.refetch()} className="font-bold underline">Réessayer</button></p> : proBloque ? <PublicProAccess access={pro.access} loading={pro.loading} refresh={pro.refresh} loginNext={pleinEcran?"/intelligences?domaine=professionnel":"/intelligences"}/> : choisi && fil.messages.length===0 && !standalone ? <p className="text-xs leading-relaxed text-slate-600">{choisi.limite}</p> : null}
       {!travailVisiteur&&fil.messages.map((b,i)=><article key={`${code}:${standalone?fil.sessionId??"new":"embedded"}:${i}:${standalone?b.receivedAt??"":""}`} data-role={pleinEcran?(b.role==="moi"?"moi":"moteur"):undefined} className={`min-w-0 text-sm ${pleinEcran?(b.role==="moi"?"ml-auto max-w-[88%] rounded-[18px] border border-[#cfe6fc] border-l-[3px] border-l-[#1683ef] bg-[#eaf4ff] px-4 py-3 text-[#111]":b.ok?"mr-auto w-full max-w-full bg-transparent py-1 text-[#111]":"mr-auto max-w-[94%] border-l-2 border-red-300 bg-transparent py-2 pl-3 text-red-700"):`max-w-[94%] rounded-xl px-3 py-2.5 text-sm shadow-sm ${b.role==="moi"?"ml-auto bg-[#163d61] text-white":b.ok?"mr-auto border border-[#d6e0e8] bg-white":"mr-auto border border-amber-200 bg-amber-50 text-amber-950"}`}`}>
