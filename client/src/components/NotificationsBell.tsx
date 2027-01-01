@@ -2,10 +2,11 @@ import { partnerNotificationDestination } from "../lib/partnerNotificationDestin
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, ChevronRight, X } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, Mail, X } from "lucide-react";
 import { getToken, useAuth } from "../lib/auth";
 import { useNotificationIdentity } from "../lib/notificationIdentity";
 import { trpc } from "../lib/trpc";
+import SupportWidget from "./SupportWidget";
 
 type Placement = { left:number; top:number; width:number; maxHeight:number };
 function placementPanneau(bouton:HTMLButtonElement|null):Placement{
@@ -20,12 +21,14 @@ function placementPanneau(bouton:HTMLButtonElement|null):Placement{
   return {left:Math.max(left+marge,Math.min(x,left+width-largeur-marge)),top:y,width:largeur,maxHeight:Math.max(1,Math.min(560,top+height-y-marge))};
 }
 
-export function NotificationsBell(){
+export function NotificationsBell({contactMode=false}:{contactMode?:boolean}={}){
   const {sessionUserId,isSessionLoading}=useNotificationIdentity();
-  return <NotificationsBellSession key={sessionUserId??"guest"} sessionUserId={sessionUserId} isSessionLoading={isSessionLoading}/>;
+  return <NotificationsBellSession key={sessionUserId??"guest"} sessionUserId={sessionUserId} isSessionLoading={isSessionLoading} contactMode={contactMode}/>;
 }
-function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserId:number|null;isSessionLoading:boolean}){
+function NotificationsBellSession({sessionUserId,isSessionLoading,contactMode}:{sessionUserId:number|null;isSessionLoading:boolean;contactMode:boolean}){
   const [open,setOpen]=useState(false);
+  const [tab,setTab]=useState<"contact"|"notifications">(contactMode?"contact":"notifications");
+  const contactActif=contactMode&&tab==="contact";
   const [placement,setPlacement]=useState<Placement|null>(null);
   const bouton=useRef<HTMLButtonElement>(null),panneau=useRef<HTMLElement>(null),fermerBouton=useRef<HTMLButtonElement>(null);
   const titreId=useId(),panneauId=useId();
@@ -34,7 +37,7 @@ function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserI
   const user=sessionUserId!==null;
   const utils=trpc.useUtils();
   const unread=trpc.notifications.unreadCount.useQuery({sessionUserId:sessionUserId??undefined},{refetchInterval:60000,enabled:user,staleTime:0,gcTime:0});
-  const list=trpc.notifications.list.useQuery({limit:15,sessionUserId:sessionUserId??undefined},{enabled:open&&user,staleTime:0,gcTime:0,retry:false});
+  const list=trpc.notifications.list.useQuery({limit:15,sessionUserId:sessionUserId??undefined},{enabled:open&&user&&!contactActif,staleTime:0,gcTime:0,retry:false});
   const actualiser=()=>{void utils.notifications.unreadCount.invalidate();void utils.notifications.list.invalidate();};
   const markRead=trpc.notifications.markRead.useMutation({onSuccess:actualiser});
   const markAll=trpc.notifications.markAllRead.useMutation({onSuccess:actualiser});
@@ -46,9 +49,9 @@ function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserI
   function fermer(focus=true){setOpen(false);if(focus)requestAnimationFrame(()=>bouton.current?.focus({preventScroll:true}));}
   function basculer(){
     if(isSessionLoading)return;
-    if(!sessionValide()){navigate("/connexion?next=%2Fnotifications");return;}
+    if(!contactMode&&!sessionValide()){navigate("/connexion?next=%2Fnotifications");return;}
     if(open){fermer();return;}
-    setPlacement(placementPanneau(bouton.current));setOpen(true);void list.refetch();
+    setPlacement(placementPanneau(bouton.current));if(contactMode)setTab("contact");setOpen(true);if(!contactMode)void list.refetch();
   }
   useEffect(()=>{
     if(!open)return;
@@ -80,17 +83,25 @@ function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserI
     }catch{/* Le message d'erreur visible ne masque pas les données. */}
   }
   return <div className="relative">
-    <button ref={bouton} type="button" aria-label="Notifications" aria-haspopup="dialog" aria-expanded={open} aria-controls={open?panneauId:undefined} aria-busy={isSessionLoading} onClick={basculer} className="relative grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-brand">
-      <Bell size={18}/>{count>0&&<span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#1f6495] px-1 text-[10px] font-bold text-white" aria-label={`${count} non lues`}>{count>9?"9+":count}</span>}
+    <button ref={bouton} type="button" aria-label={contactMode?"Contacter la plateforme":"Notifications"} aria-haspopup="dialog" aria-expanded={open} aria-controls={open?panneauId:undefined} aria-busy={isSessionLoading} onClick={basculer} className="relative grid h-10 w-10 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-brand">
+      {contactMode?<Mail size={18}/>:<Bell size={18}/>}{count>0&&<span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#1f6495] px-1 text-[10px] font-bold text-white" aria-label={`${count} non lues`}>{count>9?"9+":count}</span>}
     </button>
-    {open&&user&&placement&&createPortal(<>
-      <div aria-hidden="true" data-testid="notifications-bell-backdrop" onClick={()=>fermer()} className="fixed inset-0 z-[10020] bg-[#10263a]/30"/>
-      <section ref={panneau} id={panneauId} role="dialog" aria-modal="true" aria-labelledby={titreId} data-testid="notifications-bell-panel" style={placement} className="fixed z-[10021] flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ccdbe6] bg-white shadow-2xl">
+    {placement&&(contactMode||open&&user)&&createPortal(<>
+      {open&&<div aria-hidden="true" data-testid="notifications-bell-backdrop" onClick={()=>fermer()} className="fixed inset-0 z-[10020] bg-[#10263a]/30"/>}
+      <section ref={panneau} id={panneauId} role="dialog" aria-modal="true" aria-labelledby={titreId} data-testid={contactMode?"contact-notifications-panel":"notifications-bell-panel"} style={contactMode?{...placement,display:open?"flex":"none"}:placement} className="fixed z-[10021] flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl border border-[#ccdbe6] bg-white shadow-2xl">
         <header className="flex shrink-0 items-center gap-2 bg-gradient-to-br from-[#14334f] to-[#20547b] p-3 text-white">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-[#eaca76]"><Bell size={21}/></span>
-          <div className="min-w-0 flex-1"><h2 id={titreId} className="truncate text-base font-black">Notifications</h2><p className="text-xs text-slate-200">{unread.isError||unread.isLoading?"Activité de votre compte":count>0?`${count} non lue${count===1?"":"s"}`:"Aucune notification non lue"}</p></div>
-          <button ref={fermerBouton} type="button" aria-label="Fermer les notifications" title="Fermer" onClick={()=>fermer()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#eaca76]"><X size={22}/></button>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-[#eaca76]">{contactActif?<Mail size={21}/>:<Bell size={21}/>}</span>
+          <div className="min-w-0 flex-1"><h2 id={titreId} className="truncate text-base font-black">{contactActif?"Contact":"Notifications"}</h2><p className="text-xs text-slate-200">{contactActif?"Assistance et suivi des demandes":!user?"Consultez votre compte":unread.isError||unread.isLoading?"Activité de votre compte":count>0?`${count} non lue${count===1?"":"s"}`:"Aucune notification non lue"}</p></div>
+          <button ref={fermerBouton} type="button" aria-label={contactMode?"Fermer le panneau":"Fermer les notifications"} title="Fermer" onClick={()=>fermer()} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#eaca76]"><X size={22}/></button>
         </header>
+        {contactMode&&<div role="group" aria-label="Contact et notifications" className="grid shrink-0 grid-cols-2 gap-1 border-b border-[#e1e9ef] bg-[#f7fafc] p-2">
+          <button type="button" onClick={()=>setTab("contact")} aria-pressed={contactActif} className={`flex min-h-11 items-center justify-center gap-1 rounded-xl px-1 text-xs font-bold sm:text-sm ${contactActif?"bg-[#163d61] text-white":"text-[#17456b] hover:bg-slate-100"}`}><Mail size={16}/> Contact</button>
+          <button type="button" onClick={()=>setTab("notifications")} aria-pressed={!contactActif} className={`flex min-h-11 items-center justify-center gap-1 rounded-xl px-1 text-xs font-bold sm:text-sm ${!contactActif?"bg-[#163d61] text-white":"text-[#17456b] hover:bg-slate-100"}`}><Bell size={16}/> Notifications{count>0&&<span className="rounded-full bg-[#1f6495] px-1 text-[10px] text-white" aria-label={`${count} non lues`}>{count>9?"9+":count}</span>}</button>
+        </div>}
+        {contactMode&&<div className="flex min-h-0 flex-1 flex-col" style={contactActif?undefined:{display:"none"}}>
+          <SupportWidget inline active={open&&contactActif} onClose={()=>fermer(false)}/>
+        </div>}
+        {!contactActif&&(user?<>
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-1 border-b border-[#e1e9ef] px-3 py-1.5">
           <span className="text-xs font-semibold text-slate-600">Les 15 plus récentes</span>
           {peutMarquer&&<button type="button" disabled={pending} onClick={()=>{if(sessionValide())markAll.mutate({sessionUserId:sessionUserId??undefined});}} className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-[#17456b] disabled:opacity-50"><CheckCheck size={16}/> Tout marquer comme lu</button>}
@@ -109,6 +120,11 @@ function NotificationsBellSession({sessionUserId,isSessionLoading}:{sessionUserI
         <footer className="shrink-0 border-t border-[#e1e9ef] bg-[#f7fafc] p-2">
           <Link to="/notifications" onClick={()=>fermer(false)} className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#163d61] px-3 text-sm font-bold text-white">Voir toutes les notifications <ChevronRight size={16}/></Link>
         </footer>
+        </>:<div className="min-h-0 flex-1 overflow-y-auto p-4 text-center">
+          <Bell size={26} className="mx-auto text-[#17456b]"/>
+          <p className="mt-2 text-sm text-slate-700">Connectez-vous pour consulter vos notifications personnelles.</p>
+          <Link to="/connexion?next=%2Fnotifications" onClick={()=>fermer(false)} className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#163d61] px-4 text-sm font-bold text-white">Se connecter</Link>
+        </div>)}
       </section>
     </>,document.body)}
   </div>;

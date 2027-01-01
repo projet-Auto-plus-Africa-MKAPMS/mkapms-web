@@ -36,6 +36,18 @@ export function isDedicatedVariant(variant: NativeVariant): boolean {
   return typeof navigator !== "undefined" && nativeVariantFromUserAgent(navigator.userAgent) === variant;
 }
 
+/** MAIN installed shell only, not a responsive version of the website.
+ * An explicit dedicated-app UA takes precedence over installed display mode. */
+export function isMainInstalledPresentation(): boolean {
+  if(typeof window==="undefined"||typeof navigator==="undefined")return false;
+  const variant=nativeVariantFromUserAgent(navigator.userAgent);
+  if(variant)return variant==="grandpublic";
+  if(/^(www\.)?mkapms\.pro$/i.test(window.location.hostname))return false;
+  return (navigator as Navigator & {standalone?:boolean}).standalone===true
+    || window.matchMedia("(display-mode: standalone)").matches
+    || window.matchMedia("(display-mode: minimal-ui)").matches;
+}
+
 /** UI/navigation only. Native identity never authorizes API calls or modifies roles. */
 export function nativeVariantCurrent(): NativeVariant|null {
   return typeof navigator === "undefined" ? null : nativeVariantFromUserAgent(navigator.userAgent);

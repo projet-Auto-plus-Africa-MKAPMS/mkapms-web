@@ -1,3 +1,4 @@
+import { isMainInstalledPresentation } from "../lib/appVariant";
 import { MarketCityField } from "../components/MarketCityField";
 import { DestinationFirstVisit } from "../components/DestinationFirstVisit";
 import {PublicPartnerInvitation,PARTNER_APPLICATION} from "../components/PublicPartnerInvitation";
@@ -394,7 +395,7 @@ function HomeHeaderDesktop() {
           <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
             <DomainSelector />
             <CurrencySelect />
-            <NotificationsBell />
+            <NotificationsBell contactMode={isMainInstalledPresentation()}/>
             <SmartLink redirKey="bouton_favoris" fallback="/favoris" allowTarget={(target,external)=>isExactAccountEntry("/favoris",target,external)} aria-label="Favoris" className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:text-[#D4AF37]">
               <Heart size={17} />
             </SmartLink>

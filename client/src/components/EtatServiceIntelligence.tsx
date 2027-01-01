@@ -6,16 +6,16 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 import { trpc } from "../lib/trpc";
 import { indicationService, type EchangeObserve } from "../lib/etat-service-intelligence";
 
-export function EtatServiceIntelligence({ compact = false,nomAffiche,domaine,nativeIA=false,dernierEchange,compteId }: {
+export function EtatServiceIntelligence({ compact = false,nomAffiche,domaine,nativeIA=false,dernierEchange,compteId,standaloneGuest=false }: {
   compact?: boolean;nomAffiche?:string;domaine?:"automobile"|"professionnel"|"generaliste";
-  nativeIA?:boolean;dernierEchange?:EchangeObserve|null;compteId?:number;
+  nativeIA?:boolean;dernierEchange?:EchangeObserve|null;compteId?:number;standaloneGuest?:boolean;
 }) {
   const options={refetchInterval:nativeIA?30_000:60_000,refetchOnWindowFocus:nativeIA?"always" as const:true,retry:1};
   const publicEtat=trpc.intelligences.configStatus.useQuery(domaine?{domaine}:undefined,{...options,enabled:!compteId});
   const priveEtat=trpc.intelligences.configStatusCompte.useQuery({sessionUserId:compteId??0},{...options,enabled:!!compteId});
   const etat=compteId?priveEtat:publicEtat;
   const data=etat.data;
-  const indication=indicationService(data,etat.isError,dernierEchange,{native:nativeIA,compte:!!compteId});
+  const indication=indicationService(data,etat.isError,dernierEchange,{native:nativeIA,compte:!!compteId,standaloneGuest});
   if(!indication)return null;
   const unavailable=indication==="indisponible";
   if(nativeIA){

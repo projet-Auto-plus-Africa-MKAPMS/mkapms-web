@@ -22,3 +22,16 @@ test("stale or future response never attests current service; errors stay honest
  assert.equal(indicationService(undefined,true,null,pdg,now),"non-verifie");
  assert.equal(indicationService({etat:"maintenance"},false,null,pdg,now),"indisponible");
 });
+
+test("standalone guest does not show configuration-only or loading notices, but keeps real problems",()=>{
+ for(const option of [web,native]){
+  const guest={...option,standaloneGuest:true};
+  assert.equal(indicationService(degraded,false,null,guest,now),null);
+  assert.equal(indicationService(undefined,false,null,guest,now),null);
+  assert.equal(indicationService(degraded,false,{ok:false,at:now-100},guest,now),"echec");
+  assert.equal(indicationService(degraded,false,{ok:true,at:now-100},guest,now),null);
+  assert.equal(indicationService({etat:"unavailable"},false,null,guest,now),"indisponible");
+  assert.equal(indicationService({etat:"maintenance"},false,null,guest,now),"indisponible");
+  assert.equal(indicationService(undefined,true,null,guest,now),option.native?"non-verifie":null);
+ }
+});

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
-import { isDedicatedVariant,isDedicatedAuthPath } from "../lib/appVariant";
+import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation } from "../lib/appVariant";
 import DomainSelector from "./DomainSelector";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
@@ -81,6 +81,7 @@ function Header() {
   // Page d'accueil desktop : le header partagé cède la place au header premium
   // propre à Home (voir Home.tsx). Sur mobile/tablette il reste affiché partout.
   const isHome = pathname === "/";
+  const contactGroupe=isMainInstalledPresentation();
   return (
     <header
       className={`mka-shared-header fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur ${isHome ? "lg:hidden" : ""}`}
@@ -104,8 +105,7 @@ function Header() {
         <div className="hidden shrink-0 items-center gap-2 lg:flex">
           <DomainSelector />
           <CurrencySelect />
-          <SupportWidget />
-          <NotificationsBell />
+          {contactGroupe?<NotificationsBell contactMode/>:<><SupportWidget /><NotificationsBell /></>}
           <GlobalAccountMenu navigation={NAV} />
           <SmartLink redirKey="bouton_deposer_annonce" fallback="/vendre" allowTarget={isPublicMenuTarget} className="btn-gold">
             {t("Déposer une annonce")}
@@ -143,8 +143,7 @@ function Header() {
               - Icône invisible sur mkapms.pro et mkapms.site
               - Icône qui apparaît après 2-5s avec réseau lent (l'attente de
                 user est supprimée, l'icône est stable dès le premier rendu). */}
-          <NotificationsBell />
-          <SupportWidget />
+          {contactGroupe?<NotificationsBell contactMode/>:<><NotificationsBell /><SupportWidget /></>}
           <GlobalAccountMenu navigation={NAV} />
         </div>
       </div>
