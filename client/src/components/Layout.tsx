@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
-import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation,IA_PWA_AUTH_PATH } from "../lib/appVariant";
+import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation,IA_PWA_AUTH_PATH,isCommandPresentation,COMMAND_PWA_AUTH_PATH } from "../lib/appVariant";
 import DomainSelector from "./DomainSelector";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
@@ -243,14 +243,14 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { key: domainKey } = useDomain();
   const isHome = pathname === "/";
   const { user, token, isSessionLoading } = useAuth();
-  const entreeCommand = isDedicatedVariant("command") && (pathname === "/connexion" || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
+  const entreeCommand = isCommandPresentation() && ((pathname === "/connexion"||pathname===COMMAND_PWA_AUTH_PATH) || (pathname === "/admin" && (isSessionLoading || !token || token !== getToken() || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount))));
   const standalonePath=pathname.toLowerCase().replace(/\/+$/,"")==="/intelligence";
   const discussionNative = isDedicatedVariant("intelligence") && (standalonePath || pathname==="/intelligences");
   const standaloneIAService=[IA_GENERAL_CATALOG,"/utilisateurs/portefeuille-ia"].includes(pathname.replace(/\/+$/,""));
   const standaloneIAAuth=pathname.replace(/\/+$/,"")===IA_PWA_AUTH_PATH||(pathname.replace(/\/+$/,"")==="/connexion"&&isGeneralIaResume(new URLSearchParams(search).get("next")));
   const authNative=isDedicatedAuthPath(pathname)||standaloneIAAuth;
   const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
-  const commandNative=isDedicatedVariant("command")&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
+  const commandNative=isCommandPresentation()&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
   const proNative=isDedicatedVariant("pro")&&(isProPortalPath(pathname)||(isHome&&domainKey==="pro"));
   const iaServiceNative=standaloneIAService||(isDedicatedVariant("intelligence")&&(isIAServicePortalPath(pathname)||pathname===IA_AUTOMOTIVE_CATALOG));
   const dedicatedPortal=investorNative||commandNative||proNative||iaServiceNative;

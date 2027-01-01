@@ -190,7 +190,16 @@ function IntelligenceWorkspace() {
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuTrigger=useRef<HTMLButtonElement>(null),menuClose=useRef<HTMLButtonElement>(null),menuPanel=useRef<HTMLElement>(null);
-  const closePersonalMenu=()=>{setMenuOpen(false);setModuleSearch("");requestAnimationFrame(()=>menuTrigger.current?.focus({preventScroll:true}));};
+  const closePersonalMenu=()=>{
+    const closedPanel=menuPanel.current;
+    setMenuOpen(false);setModuleSearch("");
+    // Safari/iPad can delay this frame until after the user has selected the
+    // composer. An accessibility focus return must never interrupt new typing.
+    requestAnimationFrame(()=>{
+      const active=document.activeElement;
+      if(!menuPanel.current&&(!active||active===document.body||active===document.documentElement||closedPanel?.contains(active))){menuTrigger.current?.focus({preventScroll:true});}
+    });
+  };
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null);
   const [headerChatSlot,setHeaderChatSlot]=useState<HTMLSpanElement|null>(null);
   const [showInstallGuide, setShowInstallGuide] = useState(false);

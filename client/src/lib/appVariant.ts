@@ -20,6 +20,7 @@ export async function departApplication(): Promise<string | null> {
       if (depart) return depart === "/" ? null : depart;
     } catch { /* Repli si le pont n'est pas encore joignable. */ }
   }
+  if (isCommandPwaPresentation()) return COMMAND_PWA_START;
   const variant = typeof navigator === "undefined" ? null : nativeVariantFromUserAgent(navigator.userAgent);
   const depart = variant ? variantes[variant]?.startPath : null;
   return depart && depart !== "/" ? depart : null;
@@ -36,12 +37,38 @@ export function isDedicatedVariant(variant: NativeVariant): boolean {
   return typeof navigator !== "undefined" && nativeVariantFromUserAgent(navigator.userAgent) === variant;
 }
 
+/** Private COMMAND install entry. The marker is presentation only, never a
+ * credential or an authorization. Other standalone apps have distinct entry URLs. */
+export const COMMAND_PWA_START="/admin?app=command";
+export const COMMAND_PWA_AUTH_PATH="/admin/connexion";
+const COMMAND_PWA_MARKER="mkapms_command_pwa_presentation_v1";
+function standaloneDisplay():boolean {
+  return (navigator as Navigator & {standalone?:boolean}).standalone===true
+    || window.matchMedia("(display-mode: standalone)").matches
+    || window.matchMedia("(display-mode: minimal-ui)").matches;
+}
+export function isCommandPwaPresentation():boolean {
+  if(typeof window==="undefined"||typeof navigator==="undefined"||nativeVariantFromUserAgent(navigator.userAgent))return false;
+  const path=window.location.pathname.replace(/\/+$/,"")||"/";
+  const entry=(path==="/admin"&&new URLSearchParams(window.location.search).get("app")==="command")||path===COMMAND_PWA_AUTH_PATH;
+  if(entry){if(standaloneDisplay())try{sessionStorage.setItem(COMMAND_PWA_MARKER,"1");}catch{}return true;}
+  // Retain identity within this installed window only, not in other tabs or
+  // ordinary Safari. The marker carries no private data and never grants roles.
+  if(!standaloneDisplay())return false;
+  // Public marketplace routes stay independent even when visited deliberately.
+  if(!/^\/(?:admin(?:\/|$)|superadmin(?:\/|$)|comptabilite(?:\/|$)|connexion$|compte$|parametres$|notifications(?:\/|$)|utilisateurs(?:\/|$)|aide(?:\/|$)|confidentialite$|documents$|vo$|dossier-client$|journal-activite$|compta-dirigeant$|atelier-pro$|catalogue-technique$|suivi-vehicule$|mk-global-engine$|vehicule-sur-commande\/(?:depot|mes-vehicules(?:\/[1-9][0-9]*)?)$)/.test(path))return false;
+  try{return sessionStorage.getItem(COMMAND_PWA_MARKER)==="1";}catch{return false;}
+}
+export function isCommandPresentation():boolean{return isDedicatedVariant("command")||isCommandPwaPresentation();}
+export function commandAuthLink():string{return isCommandPwaPresentation()?COMMAND_PWA_AUTH_PATH:"/connexion";}
+
 /** MAIN installed shell only, not a responsive version of the website.
  * An explicit dedicated-app UA takes precedence over installed display mode. */
 export function isMainInstalledPresentation(): boolean {
   if(typeof window==="undefined"||typeof navigator==="undefined")return false;
   const variant=nativeVariantFromUserAgent(navigator.userAgent);
   if(variant)return variant==="grandpublic";
+  if(isCommandPwaPresentation())return false;
   if(/^(www\.)?mkapms\.pro$/i.test(window.location.hostname))return false;
   return (navigator as Navigator & {standalone?:boolean}).standalone===true
     || window.matchMedia("(display-mode: standalone)").matches
@@ -74,7 +101,7 @@ export function nativeVariantCurrent(): NativeVariant|null {
 }
 export function dedicatedAuthVariant(): Exclude<NativeVariant,"grandpublic">|null {
   const variant=nativeVariantCurrent();
-  return variant&&variant!=="grandpublic"?variant:null;
+  return variant&&variant!=="grandpublic"?variant:isCommandPwaPresentation()?"command":null;
 }
 export const DEDICATED_AUTH_PRESENTATION={
   pro:{name:"MKA.P-MS PRO",service:"Espace professionnel",back:"Retour à l’espace professionnel",start:variantes.pro.startPath,signup:true,defaultProfile:"pro_vente",hint:"Votre compte MKA.P-MS, vos outils professionnels."},
@@ -86,15 +113,15 @@ export const dedicatedAuthPresentation=()=>{const v=dedicatedAuthVariant();retur
 /** Only four dedicated WebView auth screens; MAIN web/native remains unchanged. */
 export function isDedicatedAuthPath(pathname:string):boolean {
   const v=dedicatedAuthVariant();const path=pathname.replace(/\/$/, "")||"/";
-  return !!v&&(["/connexion","/inscription","/reset-password"].includes(path)||(v!=="command"&&path==="/compte/validation"));
+  return !!v&&(["/connexion","/inscription","/reset-password",...(v==="command"?[COMMAND_PWA_AUTH_PATH]:[])].includes(path)||(v!=="command"&&path==="/compte/validation"));
 }
-export function dedicatedAppReturnPath():string|null {return isDedicatedVariant("investor")?"/investissement?onglet=dashboard":dedicatedAuthPresentation()?.start??null;}
+export function dedicatedAppReturnPath():string|null {return isCommandPwaPresentation()?COMMAND_PWA_START:isDedicatedVariant("investor")?"/investissement?onglet=dashboard":dedicatedAuthPresentation()?.start??null;}
 export function modeForAuth(tab:string|null,signup:boolean):"login"|"register"|"forgot" {
   return tab==="forgot"?"forgot":tab==="register"&&signup?"register":"login";
 }
 
 /** Existing public MAIN/web sign-out destination retained. */
-export function accountLogoutDestination():string {return dedicatedAuthVariant()?"/connexion":"/";}
+export function accountLogoutDestination():string {return isCommandPwaPresentation()?COMMAND_PWA_AUTH_PATH:dedicatedAuthVariant()?"/connexion":"/";}
 
 /** Verified external account roles have isolated native PRO destinations. */
 export function nativeProAccountPath(role?:string|null):string{return role==="supplier"?"/espace-fournisseur":role==="carrier"?"/espace-transporteur":"/espace-pro";}

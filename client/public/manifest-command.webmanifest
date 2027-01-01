@@ -1,0 +1,16 @@
+{
+  "name": "MKA.P-MS COMMAND",
+  "short_name": "COMMAND",
+  "description": "Espace interne MKA.P-MS réservé aux comptes autorisés.",
+  "id": "/admin?app=command",
+  "start_url": "/admin?app=command",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#121213",
+  "theme_color": "#121213",
+  "orientation": "any",
+  "icons": [
+    {"src":"/icon-command-private-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icon-command-private-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

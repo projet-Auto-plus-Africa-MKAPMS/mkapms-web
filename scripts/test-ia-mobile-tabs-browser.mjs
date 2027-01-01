@@ -40,7 +40,13 @@ for(const [name,engine,width,account,installed] of variants){
   const privacy=p.getByRole('dialog',{name:account?'Menu personnel AL-HUDHUD·M':'Menu AL-HUDHUD·M'});
   assert.equal(await privacy.getByRole('link',{name:'Confidentialité et usage',exact:true}).getAttribute('href'),'/confidentialite');
   if(!account){assert.equal(await p.locator('header').getByRole('button',{name:'Nouveau fil',exact:true}).count(),0);await privacy.getByRole('button',{name:'Nouvelle conversation',exact:true}).waitFor();}
+  if(account){
+   // Reproduce a slow iPad animation frame during menu close: focus can reach
+   // the editor before the deferred return-to-menu focus callback fires.
+   await p.evaluate(()=>{const raf=window.requestAnimationFrame,cancel=window.cancelAnimationFrame,queued=new Map();let sequence=-1;window.__iaReleaseFrames=()=>{window.requestAnimationFrame=raf;window.cancelAnimationFrame=cancel;for(const cb of queued.values())cb(performance.now());delete window.__iaReleaseFrames;};window.requestAnimationFrame=cb=>{const id=sequence--;queued.set(id,cb);return id;};window.cancelAnimationFrame=id=>id<0?queued.delete(id):cancel(id);});
+  }
   await privacy.getByRole('button',{name:'Fermer',exact:true}).click();assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'home');
+  if(account){await composer.focus();await p.evaluate(()=>window.__iaReleaseFrames?.());assert(await composer.evaluate(el=>document.activeElement===el),'menu close must not steal focus from newly selected composer');}
   await composer.fill('Brouillon conservé fixture');await composer.blur();assert.equal(await composer.inputValue(),'Brouillon conservé fixture','draft exists before tab switch');await p.getByTestId('standalone-suggestion').waitFor({state:'hidden'});
   await dock.locator('[data-tab=assistant]').click();await p.getByRole('heading',{name:'Mon assistant',exact:true}).waitFor();assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'assistant');assert(!(await composer.isVisible()));
   if(account){await p.getByText('Vérifier le dossier fixture',{exact:true}).waitFor();assert.equal(await p.getByText('Rappel passé fixture',{exact:true}).count(),0);await p.getByRole('button',{name:/Planifier un rappel/}).click();await p.getByRole('heading',{name:'Planifié',exact:true}).waitFor();await p.getByLabel('Titre du rappel',{exact:true}).waitFor();await dock.locator('[data-tab=assistant]').click();await p.getByRole('button',{name:/Mes notifications/}).click();await p.getByTestId('native-ia-notifications').waitFor();await dock.locator('[data-tab=assistant]').click();}

@@ -43,6 +43,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/admin/commandes",
   "/admin/completion",
   "/admin/connaissance",
+  "/admin/connexion",
   "/admin/controle-continu",
   "/admin/demandes-suppression",
   "/admin/ia-couts",
