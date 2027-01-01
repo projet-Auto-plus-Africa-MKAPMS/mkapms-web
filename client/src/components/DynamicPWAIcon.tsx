@@ -46,7 +46,7 @@ export function DynamicPWAIcon() {
   const { user,token,isSessionLoading } = useAuth();
   const membre = !!user && !!token && !isSessionLoading;
   const { pathname } = useLocation();
-  const standaloneIA = pathname.toLowerCase().replace(/\/+$/, "") === "/intelligence";
+  const standaloneIA = /^\/intelligence(?:\/connexion)?\/?$/i.test(pathname);
   const espaceIA = standaloneIA || pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
 
   useEffect(() => {

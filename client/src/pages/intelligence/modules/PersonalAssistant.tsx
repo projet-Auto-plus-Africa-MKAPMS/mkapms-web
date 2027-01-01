@@ -1,3 +1,4 @@
+import {iaScopedAuthLink} from "../../../lib/appVariant";
 import { useEffect } from "react";
 import { Bell, CalendarClock, Brain, MessageCircle, FolderKanban, ChevronRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -8,7 +9,7 @@ import { trpc } from "../../../lib/trpc";
 export function GuestPersonalAssistant({onChat}:{onChat:()=>void}){
  return <section className="alhud-personal-assistant" aria-label="Assistant personnel AL-HUDHUD·M">
   <div className="alhud-assistant-intro"><img src="/icon-intelligence-vitrine-v2-192.png" alt=""/><h1>Mon assistant</h1><p>Un espace personnel pour vos rappels, vos projets et vos conversations.</p></div>
-  <div className="alhud-personal-group alhud-assistant-guest"><ShieldCheck aria-hidden="true"/><h2>Votre espace privé</h2><p>Connectez-vous pour enregistrer vos rappels, retrouver vos notifications et choisir les informations que votre assistant peut mémoriser.</p><Link className="alhud-personal-primary" to="/connexion?next=%2Fintelligence%3Fassistant%3D1">Se connecter</Link><Link className="alhud-personal-primary alhud-assistant-secondary" to="/connexion?tab=register&next=%2Fintelligence%3Fassistant%3D1">Créer un compte</Link></div>
+  <div className="alhud-personal-group alhud-assistant-guest"><ShieldCheck aria-hidden="true"/><h2>Votre espace privé</h2><p>Connectez-vous pour enregistrer vos rappels, retrouver vos notifications et choisir les informations que votre assistant peut mémoriser.</p><Link className="alhud-personal-primary" to={iaScopedAuthLink("/connexion?next=%2Fintelligence%3Fassistant%3D1")}>Se connecter</Link><Link className="alhud-personal-primary alhud-assistant-secondary" to={iaScopedAuthLink("/connexion?tab=register&next=%2Fintelligence%3Fassistant%3D1")}>Créer un compte</Link></div>
   <button type="button" className="alhud-personal-row alhud-personal-group" onClick={onChat}><MessageCircle/><span><strong>Discuter sans compte</strong><small>Revenir à la conversation générale</small></span><ChevronRight/></button>
  </section>;
 }

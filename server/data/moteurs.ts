@@ -10852,6 +10852,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "/confidentialite",
       "/connexion",
       "/inscription",
+      "/intelligence/connexion",
       "/mon-espace",
       "/parametres",
       "/reset-password",
@@ -10897,13 +10898,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "fichier": "client/src/pages/Connexion.tsx",
         "routes": [
-          "/connexion"
+          "/connexion",
+          "/intelligence/connexion"
         ],
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 27,
-        "mots": 173
+        "mots": 181
       },
       {
         "fichier": "client/src/pages/DemandesSuppression.tsx",
@@ -11375,7 +11377,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 590,
-    "mots": 3787,
+    "mots": 3795,
     "battement": "pont_os",
     "manques": [
       {

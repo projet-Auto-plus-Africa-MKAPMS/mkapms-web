@@ -11,13 +11,17 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
     const viewport=window.visualViewport;
     let baseWidth=viewport?.width??window.innerWidth;
     let baseHeight=viewport?.height??window.innerHeight;
-    let frame=0;
+    let frame=0,releaseTimer=0;
+    let pressedControl:number|null=null;
     const isEditing=()=>{
       const active=document.activeElement;
       return active instanceof HTMLElement && shell.contains(active) &&
         active.matches('textarea:not([readonly]),input:not([readonly]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),[contenteditable=true]');
     };
     const measure=()=>{
+      // Blur from a tap on Send/attachment must not reveal the dock or move
+      // the pressed target before the browser dispatches its click.
+      if(pressedControl!==null)return;
       const width=viewport?.width??window.innerWidth,reportedHeight=viewport?.height??window.innerHeight;
       const zoomed=Math.abs((viewport?.scale??1)-1)>.05;
       const top=Math.max(0,viewport?.offsetTop??0),left=Math.max(0,viewport?.offsetLeft??0);
@@ -51,7 +55,25 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       cancelAnimationFrame(frame);
       frame=requestAnimationFrame(measure);
     };
+    const holdControl=(event:PointerEvent)=>{
+      if(!event.isPrimary||event.button!==0||!isEditing()||!(event.target instanceof Element))return;
+      const control=event.target.closest('button,a,[role=button],[role=menuitem]');
+      if(!control||!shell.contains(control))return;
+      window.clearTimeout(releaseTimer);
+      pressedControl=event.pointerId;
+    };
+    const releaseControl=(event:PointerEvent)=>{
+      if(event.pointerId!==pressedControl)return;
+      // The click normally follows pointerup synchronously; give the browser
+      // its next paint before resizing the editor/dock.
+      releaseTimer=window.setTimeout(()=>{pressedControl=null;refresh();},50);
+    };
+    const cancelControl=()=>{pressedControl=null;window.clearTimeout(releaseTimer);refresh();};
     refresh();
+    shell.addEventListener("pointerdown",holdControl,true);
+    window.addEventListener("pointerup",releaseControl,true);
+    window.addEventListener("pointercancel",releaseControl,true);
+    window.addEventListener("blur",cancelControl);
     window.addEventListener("resize",refresh);
     window.addEventListener("scroll",refresh,{passive:true});
     viewport?.addEventListener("resize",refresh);
@@ -60,6 +82,11 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
     shell.addEventListener("focusout",refresh);
     return()=>{
       cancelAnimationFrame(frame);
+      window.clearTimeout(releaseTimer);
+      shell.removeEventListener("pointerdown",holdControl,true);
+      window.removeEventListener("pointerup",releaseControl,true);
+      window.removeEventListener("pointercancel",releaseControl,true);
+      window.removeEventListener("blur",cancelControl);
       window.removeEventListener("resize",refresh);
       window.removeEventListener("scroll",refresh);
       viewport?.removeEventListener("resize",refresh);

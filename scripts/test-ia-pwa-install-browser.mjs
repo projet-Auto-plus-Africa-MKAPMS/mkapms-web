@@ -19,10 +19,10 @@ const assertIaHead=async(route)=>{
  assert.match(html,/<link rel="manifest" href="\/manifest-intelligence.webmanifest"/);assert.doesNotMatch(html,/<link rel="manifest" href="\/manifest.webmanifest"/);assert.match(html,/<meta name="apple-mobile-web-app-title" content="AL-HUDHUD·M"/);assert.match(html,/<link rel="apple-touch-icon" href="\/icon-intelligence-vitrine-v2-180.png"/);assert.match(html,/<title>AL-HUDHUD·M<\/title>/);assert.equal((html.match(/rel="manifest"/g)||[]).length,1);
 };
 try {
- for(const route of ['/intelligence','/intelligence/','/intelligence?installation=ios'])await assertIaHead(route);
+ for(const route of ['/intelligence','/intelligence/','/intelligence?installation=ios','/intelligence/connexion?next=%2Fintelligence'])await assertIaHead(route);
  for(const route of ['/','/connexion','/intelligences','/admin/intelligences','/b2b']){const res=await fetch(base+route,{headers:{'user-agent':iphone}});assert.equal(await res.text(),template,`${route} raw HTML unchanged`);}
  const main=await (await fetch(base+'/manifest.webmanifest')).json();assert.equal(main.start_url,'/');
- const manifest=await (await fetch(base+'/manifest-intelligence.webmanifest')).json();assert.equal(manifest.id,'/intelligence');assert.equal(manifest.start_url,'/intelligence');assert.equal(manifest.scope,'/intelligence');assert.equal(manifest.display,'standalone');
+ const manifest=await (await fetch(base+'/manifest-intelligence.webmanifest')).json();assert.equal(manifest.id,'/intelligence');assert.equal(manifest.start_url,'/intelligence');assert.equal(manifest.scope,'/intelligence');assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'any');
  for(const [name,engine,viewport,ua] of [['chromium-phone',chromium,{width:390,height:844},iphone],['webkit-phone',webkit,{width:390,height:844},iphone],['webkit-tablet',webkit,{width:768,height:1024},iphone.replace('iPhone; CPU iPhone','iPad; CPU')]]){
   if(process.env.QA_ENGINE&&process.env.QA_ENGINE!==name)continue;
   const browser=await engine.launch({headless:true,...(engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage',...(process.env.QA_SINGLE_PROCESS?['--single-process','--no-zygote','--disable-gpu','--disable-gpu-sandbox','--use-gl=angle','--use-angle=swiftshader']:[])]}:{})});

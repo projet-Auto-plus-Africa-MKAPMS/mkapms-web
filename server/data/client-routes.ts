@@ -307,6 +307,7 @@ export const CLIENT_ROUTES: readonly string[] = [
   "/inscription",
   "/inscription-pro-vo",
   "/intelligence",
+  "/intelligence/connexion",
   "/intelligences",
   "/international",
   "/international/multi-devises",
