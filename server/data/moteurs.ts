@@ -22545,8 +22545,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 11,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 131,
-        "mots": 629
+        "textes": 146,
+        "mots": 675
       },
       {
         "fichier": "client/src/pages/Rechercher.tsx",
@@ -22596,8 +22596,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "admin",
       "public"
     ],
-    "textes": 213,
-    "mots": 1157,
+    "textes": 228,
+    "mots": 1203,
     "battement": "pont_os",
     "manques": [
       {
@@ -24777,11 +24777,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/depot-annonce"
         ],
-        "cliquables": 7,
+        "cliquables": 10,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 126
+        "textes": 23,
+        "mots": 118
       },
       {
         "fichier": "client/src/pages/depot-annonce/DescriptionAnnonce.tsx",
@@ -25471,8 +25471,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 1208,
-    "mots": 5399,
+    "textes": 1209,
+    "mots": 5391,
     "battement": "sonde",
     "manques": [
       {
@@ -25693,19 +25693,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/acheter/mes-annonces",
           "/vente/mes-annonces"
         ],
-        "cliquables": 16,
+        "cliquables": 15,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 36,
-        "mots": 126
+        "textes": 35,
+        "mots": 124
       }
     ],
     "ecransHotes": [],
     "procedures": [],
     "tables": [],
     "acces": [],
-    "textes": 36,
-    "mots": 126,
+    "textes": 35,
+    "mots": 124,
     "battement": "sonde",
     "manques": [
       {

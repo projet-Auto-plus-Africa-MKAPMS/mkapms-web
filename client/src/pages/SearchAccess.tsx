@@ -87,16 +87,62 @@ const businessOrder: Record<string,string[]> = {
   "Atelier et pièces":["Garage pro","Atelier pro","Devis","Ordre de réparation","Réception","Planning","Diagnostic","Carrosserie","Pneus","Pièces","Stock pièces","Fournisseurs","Techniciens","Contrôle qualité","Restitution","Multi-garages"],
   "Flottes et transport":["Flottes","Conducteurs","Transport","Livraison","Contrats","Géolocalisation","Carburant","Historique","Rapports","Dépannage","Comptables","Aide"],
 };
+/** In the installed MAIN, an audience describes the customer journey, not
+ * the provider's account type. A customer buying from a dealer is still a
+ * particulier; a business managing its inventory is a professional action.
+ * Keep historical website routes intact. The counterpart is moved to the
+ * appropriate audience or given an existing dedicated professional path. */
+const consumerOnlyMoved=new Set(["VTC et taxis","Location pro","Camions","Enchères","Comptables"]);
+const proConsumerDuplicates=new Set(["Véhicule à acheter près de moi","Véhicule à louer près de moi"]);
+const partner=(profile:string)=>"/partenaires/inscription-partenaire?profil="+profile;
+const installedPersonal=(label:string,path:string,image:number):Tile=>{
+ const rewrite:Record<string,[string,string]>={
+  "Louer un véhicule":["Louer un véhicule","/louer/particulier"],
+  "Particuliers":["Acheter entre particuliers","/acheter/particulier"],
+  "Vendeurs pro":["Acheter chez un professionnel","/acheter/professionnel"],
+  "Mes annonces":["Mes annonces","/acheter/mes-annonces?audience=particulier"],
+  "Abonnements":["Offres particuliers","/abonnements?categorie=particulier"],
+ };
+ const picked=rewrite[label];return picked?[picked[0],picked[1],image]:[label,canonicalSearchDestination(path),image];
+};
+const installedBusiness=(label:string,path:string,image:number):Tile=>{
+ const rewrite:Record<string,[string,string]>={
+  "Déposer une annonce pro":["Déposer une annonce pro","/depot-annonce?audience=professionnel"],
+  "Mes annonces":["Mes annonces pro","/vente/mes-annonces?audience=professionnel"],
+  "Enchères":["Enchères professionnelles","/acheter/encheres"],
+  "Abonnements":["Offres vente pro","/abonnements?categorie=pro_vente"],
+  "Devis":["Gérer les devis atelier","/atelier-pro?onglet=devis"],
+  "Pièces":["Approvisionnement pièces","/atelier-pro?onglet=pieces"],
+  "Ordre de réparation":["Ordres de réparation","/atelier-pro?onglet=ordres"],
+  "Planning":["Planning atelier","/atelier-pro?onglet=planning"],
+  "Stock pièces":["Stock pièces atelier","/atelier-pro?onglet=stock"],
+  "Diagnostic":["Diagnostic de mon parc","/vente/diagnostic"],
+  "Carrosserie":["Carrossier et peintre",partner("carrosserie")],
+  "Pneus":["Centre pneumatiques",partner("pneumatiques")],
+  "Dépannage":["Activité de dépannage",partner("depannage")],
+  "Comptables":["Cabinets pour entreprises","/comptables#annuaire-comptable"],
+  "Aide":["Aide professionnelle","/aide?topic=pro#guides"],
+ };
+ const picked=rewrite[label];return picked?[picked[0],picked[1],image]:[label,canonicalSearchDestination(path),image];
+};
+const proExtra:Record<string,Tile[]>={
+ "Vente et location pro":[["Location de flotte","/louer/pro",10],["Véhicules VTC et taxis","/louer/vtc-taxi",1],["Camions professionnels","/acheter/camions",25],["Engins professionnels","/acheter/camions-engins",25]],
+ "Atelier et pièces":[["Spécialiste diagnostic",partner("diagnostic-auto"),4],["Mécanicien mobile prestataire",partner("mecanicien-domicile"),29],["Prestations entre professionnels","/missions-professionnelles",21]],
+ "Flottes et transport":[["Démarches entreprises","/demarches/espace-pro-demarches",6],["Certificat W garage","/demarches/w-w-garage",6],["Espace transporteur","/espace-transporteur",2],["Mon cabinet comptable","/comptables?mon-cabinet=1",15]],
+};
 export function serviceGroups(pro: boolean, mainInstalled=false) {
   const seen = new Set<string>();
-  const groups=(pro ? business : personal).map(([title, tiles]): Group =>
-    [title, tiles.filter(([, path]) => !pendingServices.has(path)).map(([label, path, image]):Tile => [label, canonicalSearchDestination(path), image]).filter(([,path])=>{if(seen.has(path))return false;seen.add(path);return true;})]);
-  if(!mainInstalled)return groups;
-  const order=pro?businessOrder:personalOrder;
-  return groups.map(([title,tiles]):Group=>{
+  const groups=(pro ? business : personal).map(([title, tiles]): Group =>{
+    let source=tiles.filter(([, path])=>!pendingServices.has(path));
+    if(!mainInstalled)return [title,source.map(([label,path,image]):Tile=>[label,canonicalSearchDestination(path),image]).filter(([,path])=>{if(seen.has(path))return false;seen.add(path);return true;})];
+    source=source.filter(([label])=>!(pro?proConsumerDuplicates:consumerOnlyMoved).has(label));
+    const order=pro?businessOrder:personalOrder;
     const rank=new Map((order[title]??[]).map((label,index)=>[label,index]));
-    return [title,[...tiles].sort((a,b)=>(rank.get(a[0])??999)-(rank.get(b[0])??999))];
+    const mapped=[...source].sort((a,b)=>(rank.get(a[0])??999)-(rank.get(b[0])??999)).map(([label,path,image])=>pro?installedBusiness(label,path,image):installedPersonal(label,path,image));
+    const composed=pro?[...mapped,...(proExtra[title]??[])]:mapped;
+    return [title,composed.filter(([,path])=>{if(seen.has(path))return false;seen.add(path);return true;})];
   });
+  return groups;
 }
 
 export function ProfileSwitch({ pro, select }: { pro: boolean; select: (next: boolean) => void }) {

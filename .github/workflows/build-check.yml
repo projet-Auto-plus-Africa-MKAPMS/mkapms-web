@@ -267,6 +267,7 @@ jobs:
           node --import tsx --test client/src/lib/campaignTemplates.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-campaign-templates-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-header-brand-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-main-installed-brand-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-vehicle-quality-checklists-browser.mjs
           ( ./node_modules/.bin/vite --host 127.0.0.1 --port 5187 --strictPort > /tmp/vo-owner-dev.log 2>&1 & DEV_PID=$!; trap 'kill "$DEV_PID" 2>/dev/null || true' EXIT; for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5187/ >/dev/null && break; sleep 1; done; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-vo-owner-switch-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-historique-entretiens-owner-browser.mjs; QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-journal-pdf-browser.mjs )

@@ -182,6 +182,29 @@ export const serviceNavigation = [
   ["b2b_pro_demarrer_35","/b2b","/pro/demarrer","pro/demarrer"],
   ["b2b_prestations_pro","/b2b","/missions-professionnelles","Prestations Pro"],
   ["b2b_prestations_entreprise","/b2b","/missions-professionnelles?vue=company","Prestations entreprises"],
+  ["recherche_louer_particulier_separe","/recherche-universelle","/louer/particulier","Location particulière"],
+  ["recherche_annonces_particuliers_separe","/recherche-universelle","/acheter/mes-annonces?audience=particulier","Annonces particulières"],
+  ["recherche_annonces_pro_separe","/recherche-universelle","/vente/mes-annonces?audience=professionnel","Annonces professionnelles"],
+  ["recherche_depot_pro_separe","/recherche-universelle","/depot-annonce?audience=professionnel","Dépôt professionnel"],
+  ["recherche_offres_particulier_separe","/recherche-universelle","/abonnements?categorie=particulier","Offres particuliers"],
+  ["recherche_offres_pro_separe","/recherche-universelle","/abonnements?categorie=pro_vente","Offres vente pro"],
+  ["recherche_atelier_devis_separe","/recherche-universelle","/atelier-pro?onglet=devis","Gérer les devis atelier"],
+  ["recherche_atelier_pieces_separe","/recherche-universelle","/atelier-pro?onglet=pieces","Approvisionnement pièces"],
+  ["recherche_atelier_ordres_separe","/recherche-universelle","/atelier-pro?onglet=ordres","Ordres de réparation"],
+  ["recherche_atelier_planning_separe","/recherche-universelle","/atelier-pro?onglet=planning","Planning atelier"],
+  ["recherche_atelier_stock_separe","/recherche-universelle","/atelier-pro?onglet=stock","Stock pièces atelier"],
+  ["recherche_vente_diagnostic_separe","/recherche-universelle","/vente/diagnostic","Diagnostic de mon parc"],
+  ["recherche_provider_carrosserie_separe","/recherche-universelle","/partenaires/inscription-partenaire?profil=carrosserie","Carrossier et peintre"],
+  ["recherche_provider_pneus_separe","/recherche-universelle","/partenaires/inscription-partenaire?profil=pneumatiques","Centre pneumatiques"],
+  ["recherche_provider_depannage_separe","/recherche-universelle","/partenaires/inscription-partenaire?profil=depannage","Activité de dépannage"],
+  ["recherche_provider_diagnostic_separe","/recherche-universelle","/partenaires/inscription-partenaire?profil=diagnostic-auto","Spécialiste diagnostic"],
+  ["recherche_provider_mobile_separe","/recherche-universelle","/partenaires/inscription-partenaire?profil=mecanicien-domicile","Mécanicien mobile prestataire"],
+  ["recherche_missions_pro_separe","/recherche-universelle","/missions-professionnelles","Prestations entre professionnels"],
+  ["recherche_demarches_pro_separe","/recherche-universelle","/demarches/espace-pro-demarches","Démarches entreprises"],
+  ["recherche_transporteur_separe","/recherche-universelle","/espace-transporteur","Espace transporteur"],
+  ["recherche_cabinet_separe","/recherche-universelle","/comptables?mon-cabinet=1","Mon cabinet comptable"],
+  ["recherche_aide_pro_separe","/recherche-universelle","/aide?topic=pro#guides","Aide professionnelle"],
+  ["recherche_engins_pro_separe","/recherche-universelle","/acheter/camions-engins","Engins professionnels"],
 ] as const;
 
 export const pendingServices = new Set<string>([
@@ -200,7 +223,10 @@ export const pendingServices = new Set<string>([
   "/garage/fournisseurs-garage"
 ]);
 
-const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1"]);
+const resume = new Set<string>(["/rewards","/notifications","/investissement","/investissement?onglet=dashboard","/investissement?onglet=kyc","/investissement?onglet=investissements","/investissement?onglet=ledger","/investissement?onglet=versements","/investissement?onglet=assistant","/historique","/finance/paiement-fractionne","/livraison","/livraison-vehicule","/livraison-vehicule?mode=convoyage_chauffeur","/comptables?mon-cabinet=1","/espace-pro","/espace-transporteur","/atelier-pro","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=planning","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/vente/resume-vendeur","/pro/demarrer","/pieces?onglet=commandes", "/pieces?onglet=suivi", "/pieces?panier=1", "/vendre?depot=1","/depot-annonce?audience=professionnel"]);
+resume.add("/atelier-pro?onglet=pieces");
+resume.add("/acheter/mes-annonces?audience=particulier");
+resume.add("/vente/mes-annonces?audience=professionnel");
 resume.add("/missions-professionnelles");
 resume.add("/missions-professionnelles?vue=professional");
 resume.add("/missions-professionnelles?vue=company");

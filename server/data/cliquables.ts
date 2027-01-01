@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3727;
+export const CLIQUABLES_TOTAL = 3729;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -249,7 +249,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/Depannage.tsx", total: 15, moteur: 0, liens: 1, boutonsLocaux: 14, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/depot-annonce/AnalyseIA.tsx", total: 3, moteur: 0, liens: 3, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/depot-annonce/ConseilsIA.tsx", total: 3, moteur: 0, liens: 3, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/depot-annonce/DepotAnnoncePortail.tsx", total: 7, moteur: 0, liens: 7, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/depot-annonce/DepotAnnoncePortail.tsx", total: 10, moteur: 0, liens: 10, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/depot-annonce/DocumentsAnnonce.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/depot-annonce/ExpirationAnnonce.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/depot-annonce/ModificationAnnonce.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
@@ -579,7 +579,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/Louer.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/marketing/MarketingPages.tsx", total: 7, moteur: 0, liens: 6, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/MemoireTechnique.tsx", total: 6, moteur: 0, liens: 1, boutonsLocaux: 5, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/MesAnnonces.tsx", total: 16, moteur: 0, liens: 2, boutonsLocaux: 10, sansAction: 0, zones: 4 },
+  { fichier: "client/src/pages/MesAnnonces.tsx", total: 15, moteur: 0, liens: 1, boutonsLocaux: 10, sansAction: 0, zones: 4 },
   { fichier: "client/src/pages/Messagerie.tsx", total: 8, moteur: 0, liens: 0, boutonsLocaux: 8, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/MonCabinet.tsx", total: 10, moteur: 0, liens: 4, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/MosControlCenter/EngineControlCenter.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },

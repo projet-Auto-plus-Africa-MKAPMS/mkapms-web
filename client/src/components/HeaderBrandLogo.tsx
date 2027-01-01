@@ -5,13 +5,18 @@
  * de vérification ; le nom de marque et sa place restent stables.
  */
 import { useAuth } from "../lib/auth";
+import { isMainInstalledPresentation } from "../lib/appVariant";
 import "./HeaderBrandLogo.css";
 
 export default function HeaderBrandLogo({testPrefix="header-logo"}:{testPrefix?:string}) {
   const {user,isSessionLoading}=useAuth();
   const variant=user?"closed":"open";
   const état=isSessionLoading?"loading":variant;
-  return <span className="mka-header-brand" data-testid={testPrefix+"-brand"} data-brand-state={état} aria-busy={isSessionLoading}>
+  const installed=isMainInstalledPresentation()&&new URLSearchParams(window.location.search).get("brand")!=="classic";
+  const wordmark=<img src="/brand/wordmark.png" alt="MKA.P-MS" width={2560} height={607}
+      className="mka-header-brand-wordmark select-none" decoding="async" draggable={false}
+      data-testid={testPrefix+"-wordmark"}/>;
+  return <span className="mka-header-brand" data-testid={testPrefix+"-brand"} data-brand-state={état} data-main-brand={installed?"clear":undefined} aria-busy={isSessionLoading}>
     <span className="mka-header-brand-emblem-slot">
       {!isSessionLoading && <img
         src={variant==="open"?"/logo-open.png":"/logo-closed.png"}
@@ -20,8 +25,6 @@ export default function HeaderBrandLogo({testPrefix="header-logo"}:{testPrefix?:
         data-testid={testPrefix+"-"+variant} draggable={false}
       />}
     </span>
-    <img src="/brand/wordmark.png" alt="MKA.P-MS" width={2560} height={607}
-      className="mka-header-brand-wordmark select-none" decoding="async" draggable={false}
-      data-testid={testPrefix+"-wordmark"}/>
+    {installed?<span className="mka-header-app-wordmark-slot">{wordmark}</span>:wordmark}
   </span>;
 }
