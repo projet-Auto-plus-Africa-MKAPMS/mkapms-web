@@ -74,6 +74,10 @@ jobs:
           export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
           QA_BASE_URL=http://127.0.0.1:5188 QA_WEBKIT=1 node scripts/test-mobile-bottom-dock-browser.mjs
 
+      - name: Installation web IA indépendante (Chromium et WebKit)
+        if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
+        run: node --import tsx scripts/test-ia-pwa-install-browser.mjs
+
       - name: État réel IA (PDG, compte et public ; Chromium et WebKit)
         if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
         run: |

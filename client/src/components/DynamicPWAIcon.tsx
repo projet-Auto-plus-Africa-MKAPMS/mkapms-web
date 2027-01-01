@@ -46,14 +46,15 @@ export function DynamicPWAIcon() {
   const { user,token,isSessionLoading } = useAuth();
   const membre = !!user && !!token && !isSessionLoading;
   const { pathname } = useLocation();
-  const espaceIA = pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
+  const standaloneIA = pathname.toLowerCase().replace(/\/+$/, "") === "/intelligence";
+  const espaceIA = standaloneIA || pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
 
   useEffect(() => {
     const suffix = membre ? "closed" : "open";
     // Éliminer l'ancienne préférence 32px fermée qui primait parfois sur
     // le favicon 192px ouvert. Le navigateur réduit l'asset officiel 192px.
     document.head.querySelectorAll("link[rel='icon'][sizes='32x32']").forEach(el=>el.remove());
-    setIconHref("icon", `/icon-192-${suffix}.png`, "192x192");
+    setIconHref("icon", standaloneIA ? "/icon-intelligence-vitrine-v2-192.png" : `/icon-192-${suffix}.png`, "192x192");
     setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : ICONE_APPLE_DEFAUT);
 
     const manifestEl = document.head.querySelector<HTMLLinkElement>("link[rel='manifest']");
@@ -61,7 +62,7 @@ export function DynamicPWAIcon() {
 
     const titreAppleEl = document.head.querySelector<HTMLMetaElement>("meta[name='apple-mobile-web-app-title']");
     if (titreAppleEl) titreAppleEl.content = espaceIA ? TITRE_APPLE_INTELLIGENCE : TITRE_APPLE_DEFAUT;
-  }, [membre, espaceIA]);
+  }, [membre, espaceIA, standaloneIA]);
   return null;
 }
 
