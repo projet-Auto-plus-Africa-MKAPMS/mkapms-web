@@ -9,7 +9,6 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
     const shell=ref.current;
     if(!enabled||!shell)return;
     const viewport=window.visualViewport;
-    const iosStandalone=(navigator as Navigator & {standalone?:boolean}).standalone===true;
     let baseWidth=viewport?.width??window.innerWidth;
     let baseHeight=viewport?.height??window.innerHeight;
     let frame=0,releaseTimer=0;
@@ -29,25 +28,23 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       // During the iOS focus animation offsetTop may update before height.
       const layoutHeight=Math.max(window.innerHeight,document.documentElement.clientHeight);
       const editing=isEditing();
-      // iOS standalone occasionally retains a keyboard-sized visual height
-      // after focus is lost. With no editor or pan, the installed layout
-      // height is authoritative; safe-area space is reserved once by CSS.
-      const height=!zoomed&&!editing&&top===0?Math.max(reportedHeight,layoutHeight):
-        !zoomed&&top>0&&layoutHeight>top?Math.min(reportedHeight,layoutHeight-top):reportedHeight;
+      // Never enlarge the shell beyond the currently visible rectangle. iOS
+      // can report a genuinely shorter screen (system overlays included),
+      // which looks identical to a stale post-keyboard measurement. Until
+      // recovery is actually observed, the smaller rectangle is authoritative.
+      const height=!zoomed&&layoutHeight>top?Math.min(reportedHeight,layoutHeight-top):reportedHeight;
       if(!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)return;
       const rotated=Math.abs(width-baseWidth)>Math.max(32,baseWidth*.08);
       if(!editing||rotated||zoomed){baseWidth=width;baseHeight=height;}
-      const keyboard=!zoomed&&(editing&&(baseHeight-height>85||top>8)||window.innerHeight-height>85);
+      const keyboard=!zoomed&&(editing&&(baseHeight-height>85||top>8||layoutHeight-height>85)||top>8&&layoutHeight-height>85);
       shell.style.setProperty("--alhud-visible-height",height+"px");
       shell.style.setProperty("--alhud-visible-width",width+"px");
       shell.style.setProperty("--alhud-visible-top",top+"px");
       shell.style.setProperty("--alhud-visible-left",left+"px");
       shell.style.setProperty("--alhud-safe-top-offset",top+"px");
+      shell.style.setProperty("--alhud-safe-bottom-offset",Math.max(0,layoutHeight-top-height)+"px");
       shell.toggleAttribute("data-alhud-keyboard",keyboard);
       shell.toggleAttribute("data-alhud-editing",editing&&!zoomed);
-      // A standalone iPhone can retain an undersized visualViewport at rest.
-      // Its chrome-free large viewport is safe only when not typing, panned or zoomed.
-      shell.toggleAttribute("data-alhud-ios-rest",iosStandalone&&!editing&&!keyboard&&!zoomed&&top===0);
       shell.toggleAttribute("data-native-short",height<=420);
       shell.toggleAttribute("data-native-very-short",height<=280);
     };
@@ -99,7 +96,8 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       shell.removeEventListener("focusout",refresh);
       for(const name of ["height","width","top","left"])shell.style.removeProperty("--alhud-visible-"+name);
       shell.style.removeProperty("--alhud-safe-top-offset");
-      for(const name of ["data-alhud-keyboard","data-alhud-editing","data-native-short","data-native-very-short","data-alhud-ios-rest"])shell.removeAttribute(name);
+      shell.style.removeProperty("--alhud-safe-bottom-offset");
+      for(const name of ["data-alhud-keyboard","data-alhud-editing","data-native-short","data-native-very-short"])shell.removeAttribute(name);
     };
   },[enabled,ref]);
 }

@@ -17,7 +17,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
     if(mode.startsWith("pwa-"))Object.defineProperty(navigator,"standalone",{value:true,configurable:true});
     if(mode.endsWith("account"))localStorage.setItem("mkapms_token","fixture-credential");
-    const state=window.__voice={reco:[],utterances:[],aborted:0,cancelled:0,active:0,denied:false,noStart:false,nativeCalls:[],nativeFinish:null,ttsCalls:[],ttsEvent:null,ttsEnd:null,copies:[],shares:[]};
+    const state=window.__voice={reco:[],utterances:[],warmups:[],aborted:0,cancelled:0,active:0,denied:false,noStart:false,nativeCalls:[],nativeFinish:null,ttsCalls:[],ttsEvent:null,ttsEnd:null,copies:[],shares:[]};
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{state.copies.push(text);}},configurable:true});
     Object.defineProperty(navigator,"share",{value:async data=>{state.shares.push(data);},configurable:true});
     if(mode.startsWith("native-")){
@@ -48,7 +48,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     Object.defineProperty(window,"SpeechRecognition",{value:mode.startsWith("pwa-")?undefined:Reco,configurable:true});
     if(mode.startsWith("pwa-"))Object.defineProperty(window,"webkitSpeechRecognition",{value:Reco,configurable:true});
     Object.defineProperty(window,"SpeechSynthesisUtterance",{value:Utterance,configurable:true});
-    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>["native-tts","native-no-voice"].includes(mode)?[]:[voice],addEventListener(){},removeEventListener(){},speak(u){state.utterances.push(u);},cancel(){state.cancelled++;}},configurable:true});
+    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>["native-tts","native-no-voice"].includes(mode)?[]:[voice],addEventListener(){},removeEventListener(){},speak(u){if(u.volume===0&&u.text==="."){state.warmups.push(u);u.onend?.();return;}state.utterances.push(u);},resume(){},cancel(){state.cancelled++;}},configurable:true});
   },mode);
   await page.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   let held=null;
@@ -194,7 +194,16 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Message vocal final");else{const r=v.reco.at(-1);r.emit("Message vocal final",true);}});
   await page.waitForFunction(()=>window.__voice.utterances.length===1);assert.equal(requests.length,1);assert.equal(requests[0].question,"Message vocal final");
   assert.equal(await voice.getByRole("textbox").count(),0);assert.equal(await voice.getByRole("button",{name:/^Terminer$|^Envoyer$/}).count(),0);
-  assert.equal(await voice.getAttribute("data-phase"),"starting");await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText(installed?"Je vous réponds…":"En ligne",{exact:true}).waitFor();
+  assert.equal(await voice.getAttribute("data-phase"),"starting");if(isPwa){assert(await page.evaluate(()=>window.__voice.warmups.length)>0);assert.equal(await voice.getByText("Préparation de la voix…",{exact:true}).count(),0);
+    // Reproduce iOS explicit voice failing, then default locale failing,
+    // then a trusted retry tap. No duplicate assistant request or pretend sound.
+    await page.evaluate(()=>window.__voice.utterances.at(-1).onerror?.());await page.waitForFunction(()=>window.__voice.utterances.length===2);assert.equal(await page.evaluate(()=>window.__voice.utterances.at(-1).voice),undefined);assert.equal(await page.evaluate(()=>window.__voice.utterances.at(-1).lang),'fr-FR');
+    await page.evaluate(()=>window.__voice.utterances.at(-1).onerror?.());const retry=voice.getByRole('button',{name:'Réécouter la réponse'});await retry.waitFor();assert.equal(requests.length,1);await retry.click();await page.waitForFunction(()=>window.__voice.utterances.length===3);assert.equal(await page.evaluate(()=>new Set(window.__voice.utterances.map(u=>u.text)).size),1);assert.equal(requests.length,1);
+    // Count subsequent successfully delivered responses, collapsing these
+    // two deliberately failed local attempts in the fixture only.
+    await page.evaluate(()=>window.__voice.utterances.splice(0,2));
+  }
+  await page.evaluate(()=>{const u=window.__voice.utterances.at(-1);u.onstart?.();u.onboundary?.();});await voice.getByText(installed?"Je vous réponds…":"En ligne",{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"no local ASR while response is speaking");
   await page.evaluate(()=>window.__voice.utterances.at(-1).onend?.());await page.waitForFunction(()=>window.__voice.active===1);
   if(mode==="native-tts"){

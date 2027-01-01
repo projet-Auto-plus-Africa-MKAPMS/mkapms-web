@@ -1,5 +1,5 @@
 import {ArrowUpRight,AudioLines,Bell,BookOpen,Lightbulb,FileText,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine} from "lucide-react";
-import {useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
+import {useLayoutEffect,useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
 import {useLocalClock} from "../lib/useLocalClock";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
 
@@ -86,6 +86,50 @@ export default function StandaloneSuggestion({actions,full=false}:{actions:Sugge
  const [expanded,setExpanded]=useState(false),[progress,setProgress]=useState<number|null>(null);
  const id=useId(),toggle=useRef<HTMLButtonElement>(null),drag=useRef<{id:number;x:number;y:number;at:number;initial:boolean;captured:boolean}|null>(null),suppressClick=useRef(false);
  const multiple=actions.length>1,shown=multiple&&(progress??(expanded?1:0));
+ const stackRef=useRef<HTMLElement>(null);
+ // Installed IA: the welcome transcript (not just the top card) owns the
+ // gesture. Native touchmove is non-passive only for a recognised fold/unfold;
+ // normal scrolling, taps, horizontal gestures and pinch zoom remain intact.
+ useLayoutEffect(()=>{
+  const host=stackRef.current?.closest<HTMLElement>("[data-chat-transcript],[role=log]");
+  if(!full||!multiple||!host)return;
+  host.setAttribute("data-alhud-gesture-surface","");
+  // A collapsed card is centred; opening reflows it to the top. Do not let
+  // scroll anchoring leave the surface part-way down the new card list.
+  host.scrollTop=0;
+  let track:{id:number;x:number;y:number;at:number;captured:boolean}|null=null;
+  const begin=(id:number,x:number,y:number)=>{suppressClick.current=false;track={id,x,y,at:performance.now(),captured:false};};
+  const reset=()=>{track=null;setProgress(null);};
+  const moveOnHost=(id:number,x:number,y:number,event:Event)=>{
+   const d=track;if(!d||d.id!==id)return;
+   const dx=x-d.x,dy=y-d.y;
+   if(!d.captured){
+    if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)){reset();return;}
+    if(Math.abs(dy)<10||Math.abs(dx)>Math.abs(dy))return;
+    if(expanded?(dy<=0||host.scrollTop>1):dy>=0){reset();return;}
+    d.captured=true;suppressClick.current=true;
+   }
+   if(event.cancelable)event.preventDefault();
+   setProgress(suggestionDragProgress(expanded,dy));
+  };
+  const finish=(id:number,y:number,cancel=false)=>{
+   const d=track;if(!d||d.id!==id)return;
+   if(d.captured){suppressClick.current=true;if(!cancel)setExpanded(suggestionDragResult(expanded,y-d.y,performance.now()-d.at));}
+   reset();
+  };
+  const touchStart=(e:TouchEvent)=>{if(e.touches.length!==1){reset();return;}const t=e.touches[0];begin(t.identifier,t.clientX,t.clientY);};
+  const touchMove=(e:TouchEvent)=>{if(e.touches.length!==1){reset();return;}const t=e.touches[0];moveOnHost(t.identifier,t.clientX,t.clientY,e);};
+  const touchEnd=(e:TouchEvent)=>{const t=Array.from(e.changedTouches).find(t=>track?.id===t.identifier);if(t){if(track?.captured&&e.cancelable)e.preventDefault();finish(t.identifier,t.clientY,e.type==="touchcancel");}};
+  const pointerStart=(e:globalThis.PointerEvent)=>{if(e.pointerType!=="touch"&&e.isPrimary&&e.button===0){begin(e.pointerId,e.clientX,e.clientY);if(e.target instanceof Element&&!e.target.closest("button,a,input,textarea,select"))e.preventDefault();}};
+  const pointerMove=(e:globalThis.PointerEvent)=>{if(e.pointerType!=="touch"&&e.buttons===1){moveOnHost(e.pointerId,e.clientX,e.clientY,e);if(track?.captured&&!host.hasPointerCapture(e.pointerId)){try{host.setPointerCapture(e.pointerId);}catch{/* pointer ended */}}}};
+  const pointerEnd=(e:globalThis.PointerEvent)=>{if(e.pointerType!=="touch"){finish(e.pointerId,e.clientY,e.type==="pointercancel");if(host.hasPointerCapture(e.pointerId))host.releasePointerCapture(e.pointerId);}};
+  const click=(e:MouseEvent)=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;e.preventDefault();e.stopPropagation();}};
+  const wheel=(e:WheelEvent)=>{if(!expanded&&e.deltaY>24){e.preventDefault();setExpanded(true);}else if(expanded&&e.deltaY< -24&&host.scrollTop<=1){e.preventDefault();setExpanded(false);}};
+  host.addEventListener("touchstart",touchStart,{capture:true,passive:true});host.addEventListener("touchmove",touchMove,{capture:true,passive:false});host.addEventListener("touchend",touchEnd,{capture:true,passive:false});host.addEventListener("touchcancel",touchEnd,true);
+  host.addEventListener("pointerdown",pointerStart,true);window.addEventListener("pointermove",pointerMove,true);window.addEventListener("pointerup",pointerEnd,true);window.addEventListener("pointercancel",pointerEnd,true);host.addEventListener("click",click,true);host.addEventListener("wheel",wheel,{passive:false});
+  return()=>{host.removeAttribute("data-alhud-gesture-surface");host.removeEventListener("touchstart",touchStart,true);host.removeEventListener("touchmove",touchMove,true);host.removeEventListener("touchend",touchEnd,true);host.removeEventListener("touchcancel",touchEnd,true);host.removeEventListener("pointerdown",pointerStart,true);window.removeEventListener("pointermove",pointerMove,true);window.removeEventListener("pointerup",pointerEnd,true);window.removeEventListener("pointercancel",pointerEnd,true);host.removeEventListener("click",click,true);host.removeEventListener("wheel",wheel);};
+ },[full,multiple,expanded]);
+
  function down(e:PointerEvent<HTMLElement>){
   if(!multiple||!e.isPrimary||e.button!==0)return;
   suppressClick.current=false;
@@ -114,11 +158,11 @@ export default function StandaloneSuggestion({actions,full=false}:{actions:Sugge
   if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
  }
  if(!actions.length)return null;
- return <section className="alhud-suggestion-stack" aria-label={labels[0]} data-full-cards={full||undefined} data-expanded={expanded&&multiple?"true":undefined} data-dragging={progress!==null?"true":undefined} style={{"--stack-progress":shown||0,"--stack-track":`${shown||0}fr`} as CSSProperties}
-    onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onPointerLeave={e=>{if(drag.current?.id===e.pointerId&&!drag.current.captured){drag.current=null;setProgress(null);}}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.id===e.pointerId){drag.current=null;setProgress(null);}}}
-    onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;e.preventDefault();e.stopPropagation();}}}
+ return <section ref={stackRef} className="alhud-suggestion-stack" aria-label={labels[0]} data-full-cards={full||undefined} data-expanded={expanded&&multiple?"true":undefined} data-dragging={progress!==null?"true":undefined} style={{"--stack-progress":shown||0,"--stack-track":`${shown||0}fr`} as CSSProperties}
+    onPointerDown={full?undefined:down} onPointerMove={full?undefined:move} onPointerUp={full?undefined:e=>end(e)} onPointerCancel={full?undefined:e=>end(e,true)} onPointerLeave={e=>{if(drag.current?.id===e.pointerId&&!drag.current.captured){drag.current=null;setProgress(null);}}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.id===e.pointerId){drag.current=null;setProgress(null);}}}
+    onClickCapture={e=>{if(!full&&suppressClick.current&&e.detail!==0){suppressClick.current=false;e.preventDefault();e.stopPropagation();}}}
     onKeyDown={e=>{if(e.key==="Escape"&&expanded){e.preventDefault();setExpanded(false);toggle.current?.focus();}}}
-    onWheel={e=>{if(!full)return;const scroller=e.currentTarget.closest("[data-chat-transcript],[role=log]");if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24&&(!scroller||scroller.scrollTop<=1))setExpanded(false);}}>
+    >
    <div className="alhud-stack-front" data-multiple={multiple||undefined}>
     <SuggestionCard action={actions[0]} primary expanded={expanded} multiple={multiple} full={full} onExpand={()=>setExpanded(true)}/>
     {multiple&&<button ref={toggle} type="button" data-stack-toggle className={full?"alhud-stack-toggle alhud-stack-toggle-accessible":"alhud-stack-toggle"} aria-label={expanded?labels[1]:labels[0]} title={expanded?labels[1]:labels[0]} aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)} onWheel={e=>{if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24)setExpanded(false);}}>{full?(expanded?labels[1]:labels[0]):expanded?<ChevronDown/>:<ChevronUp/>}</button>}

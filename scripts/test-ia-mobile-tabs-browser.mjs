@@ -51,11 +51,18 @@ for(const [name,engine,width,account,installed] of variants){
   if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-tools.png`});
   const geometry=await p.evaluate(()=>{const nav=document.querySelector('[data-testid=alhud-mobile-tabs]'),e=nav.getBoundingClientRect(),labels=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect().bottom);return {w:document.documentElement.scrollWidth,b:e.bottom,h:innerHeight,y:scrollY,gap:e.bottom-Math.max(...labels)};});assert(geometry.w<=width+2,JSON.stringify(geometry));assert(Math.abs(geometry.b-geometry.h)<=2,JSON.stringify(geometry));assert(geometry.gap<=34,JSON.stringify(geometry));assert.equal(geometry.y,0);
   if(!android&&!desktop){
-   // Reproduce a stale iOS standalone reported viewport after input blur.
+   // A genuinely shortened viewport and a stale measurement are indistinguishable.
+   // Never clip the controls by forcing the large layout height.
    const realHeight=await p.evaluate(()=>innerHeight);
    await p.evaluate(()=>{const v=window.visualViewport,h=innerHeight;window.__iaRestoreHeight=[[window,'innerHeight',Object.getOwnPropertyDescriptor(window,'innerHeight')],[document.documentElement,'clientHeight',Object.getOwnPropertyDescriptor(document.documentElement,'clientHeight')],[v,'height',Object.getOwnPropertyDescriptor(v,'height')]];Object.defineProperty(window,'innerHeight',{value:h-76,configurable:true});Object.defineProperty(document.documentElement,'clientHeight',{value:h-76,configurable:true});Object.defineProperty(v,'height',{value:h-76,configurable:true});v.dispatchEvent(new Event('resize'));});
-   await p.waitForFunction(h=>Math.abs(document.querySelector('[data-testid=alhud-mobile-tabs]').getBoundingClientRect().bottom-h)<=2,realHeight);
+   await p.waitForFunction(h=>{const dock=document.querySelector('[data-testid=alhud-mobile-tabs]');return Math.abs(dock.getBoundingClientRect().bottom-h)<=2&&[...dock.querySelectorAll('button')].every(b=>b.getBoundingClientRect().bottom<=h);},realHeight-76);
    await p.evaluate(()=>{for(const [target,key,descriptor] of window.__iaRestoreHeight){if(descriptor)Object.defineProperty(target,key,descriptor);else delete target[key];}delete window.__iaRestoreHeight;window.visualViewport.dispatchEvent(new Event('resize'));});
+   // iOS reports the visible rectangle smaller than a still-large layout.
+   // This is the actual clipping regression: nav labels must fit visibly.
+   await p.evaluate(()=>{const v=window.visualViewport;Object.defineProperty(v,'height',{value:innerHeight-76,configurable:true});v.dispatchEvent(new Event('resize'));});
+   await p.waitForFunction(h=>{const dock=document.querySelector('[data-testid=alhud-mobile-tabs]');return Math.abs(dock.getBoundingClientRect().bottom-h)<=2&&[...dock.querySelectorAll('button')].every(b=>b.getBoundingClientRect().bottom<=h);},realHeight-76);
+   await p.evaluate(()=>{delete window.visualViewport.height;window.visualViewport.dispatchEvent(new Event('resize'));});
+   await p.waitForFunction(h=>Math.abs(document.querySelector('[data-testid=alhud-mobile-tabs]').getBoundingClientRect().bottom-h)<=2,realHeight);
   }
   await dock.locator('[data-tab=home]').click();await composer.waitFor();assert.equal(await composer.inputValue(),'Brouillon conservé fixture');
   if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-home.png`});
@@ -71,9 +78,9 @@ for(const [name,engine,width,account,installed] of variants){
   // iOS may report a stale keyboard-sized height when focus has already left.
   await composer.blur();
   await p.evaluate(()=>{window.__iaTestViewport.top=0;window.visualViewport.dispatchEvent(new Event('scroll'));});
-  await dock.waitFor();const restored=await dock.boundingBox();assert(restored&&Math.abs(restored.y+restored.height-height)<=2,JSON.stringify(restored));
+  await dock.waitFor({state:'hidden'});const smaller=await visibleGeometry();assert(smaller.bottom<=390+2&&smaller.composerBottom<=smaller.bottom+2,JSON.stringify(smaller));
   await p.evaluate(()=>{delete window.visualViewport.offsetTop;delete window.visualViewport.height;window.visualViewport.dispatchEvent(new Event('resize'));});
-  await dock.waitFor();
+  await dock.waitFor();const restored=await dock.boundingBox();assert(restored&&Math.abs(restored.y+restored.height-height)<=2,JSON.stringify(restored));
   await p.setViewportSize({width,height:360});await p.waitForFunction(()=>getComputedStyle(document.querySelector('[data-testid=alhud-mobile-tabs]')).display==='none');assert(await composer.isVisible());await p.setViewportSize({width,height});await dock.waitFor();
   assert.equal(await composer.inputValue(),'Brouillon conservé fixture');
   if(!account&&!android){
