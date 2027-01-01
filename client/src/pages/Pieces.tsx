@@ -1,3 +1,6 @@
+import PiecesSellerOrders from "./pieces/PiecesSellerOrders";
+import {isPro,isAdmin} from "@shared/roles";
+import {Link} from "react-router-dom";
 import { ShopDirectoryView } from "./pieces/ShopDirectory";
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
@@ -38,7 +41,7 @@ type CartItem = { catalogId: number; nom: string; prixHt: number; currency: stri
 
 export default function Pieces() {
   const [params]=useSearchParams();
-  return params.get("proximite")==="1" ? <LocalServiceDirectory service="pieces"/> : <PiecesMain/>;
+  return params.get("onglet")==="commandes-vendeur"?<PiecesSellerOrders/>:params.get("proximite")==="1" ? <LocalServiceDirectory service="pieces"/> : <PiecesMain/>;
 }
 
 function PiecesMain() {
@@ -589,6 +592,7 @@ function PiecesMain() {
       {tab === "commandes" && user && (
         <>
           <h2 className="mt-6 text-lg font-bold text-slate-800"><ClipboardList size={20} className="mr-1.5 inline text-gold-dark" /> Mes Commandes</h2>
+          {(isPro(user.role)||isAdmin(user.role))&&<Link className="btn-acheter inline-block mt-3" to="/pieces?onglet=commandes-vendeur">Commandes de mon magasin</Link>}
           <div className="mt-4 space-y-3">
             {myOrders.isError && <p role="alert">Impossible de charger vos commandes. <button onClick={() => void myOrders.refetch()}>Réessayer</button></p>}
             {myOrders.data?.map(o => {
@@ -630,6 +634,7 @@ function PiecesMain() {
                     >
                       Voir la commande
                     </button>
+                    <Link to={`/pieces/commande/${o.id}?vue=suivi`} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-bold">Suivre</Link>
                     {o.status === "panier" && (
                       <button
                         onClick={() => ouvrirPaiement(o.id)}

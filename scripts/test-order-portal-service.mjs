@@ -7,10 +7,12 @@ import { resolve } from "node:path";
 const require=createRequire(import.meta.url);
 const fixture={name:"order-service-fixture",setup(b){
  b.onResolve({filter:/^@shared\//},a=>({path:resolve(process.cwd(),"shared",a.path.slice(8).replace(/\.js$/,".ts"))}));
- b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
+ b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\/customer-transport\.js|\.\.\/payment-engine\/order-checkout-reminders\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
   if(a.path==="drizzle-orm")return{contents:'export const eq=(col,val)=>row=>row[col]===val,and=(...fn)=>row=>fn.filter(Boolean).every(f=>f(row)),desc=()=>null,isNull=col=>row=>row[col]===null,notInArray=(col,val)=>row=>!val.includes(row[col]),sql=()=>()=>true;'};
   if(a.path.endsWith("auth.js"))return{contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
+  if(a.path.endsWith("customer-transport.js"))return{contents:'export const orderCarriers=[],orderTransportView=async()=>[],recordOrderTransport=async()=>{throw Error("no transport fixture")}'};
+  if(a.path.endsWith("order-checkout-reminders.js"))return{contents:'export const notifyOrderPaymentPending=async()=>{throw Error("no reminder fixture")}'};
   if(a.path.endsWith("vehicule-sur-commande-ia.js"))return{contents:'export const lancerAssistantDepot=async()=>{},preparerPublicationAssistee=async()=>{},publierEtLierVehiculeSurCommande=async()=>{throw Error("no publishing fixture")};'};
   if(a.path.endsWith("event-bus/service.js"))return{contents:'export const emitSafe=async()=>{};'};
   if(a.path.endsWith("document-os/index.js"))return{contents:'export const createDocument=async()=>{throw Error("no document fixture")};'};

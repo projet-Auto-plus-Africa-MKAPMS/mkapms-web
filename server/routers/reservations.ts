@@ -317,8 +317,8 @@ export const reservationsRouter = router({
       if (!booking || booking.userId !== ctx.user.uid) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Réservation introuvable" });
       }
-      if (booking.cautionStatus === "paid") {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Acompte déjà réglé pour cette réservation." });
+      if (booking.cautionStatus !== "pending" || !["pending","accepted"].includes(booking.status)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Cette réservation ne peut plus recevoir d’acompte." });
       }
       const montant = Number(booking.cautionAmount);
       if (!Number.isFinite(montant) || montant <= 0) {
@@ -377,7 +377,7 @@ export const reservationsRouter = router({
       const pays = await db
         .select()
         .from(payments)
-        .where(eq(payments.bookingId, booking.id))
+        .where(and(eq(payments.bookingId, booking.id),eq(payments.userId,ctx.user.uid)))
         .orderBy(desc(payments.createdAt));
       return {
         booking,

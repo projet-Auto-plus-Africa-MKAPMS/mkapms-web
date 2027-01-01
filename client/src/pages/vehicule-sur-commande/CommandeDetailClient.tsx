@@ -1,8 +1,10 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, Package, Euro, FileText, AlertTriangle, Loader2, MapPin } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { CLIENT_LABELS } from "./MesCommandes";
 import { useAuth } from "../../lib/auth";
+import {VehicleTransportCustomer} from "./OrderTransportViews";
+import {OrderActions,OrderProgress,OrderTimeline,orderAction,orderCard,orderSupportLink} from "../../components/OrderPostNavigation";
 
 /* ══════════════════════════════════════════════════════════════════════════
    DÉTAIL COMMANDE — Véhicule sur commande (vue client, section 9 demande PDG)
@@ -21,9 +23,11 @@ const DOCUMENT_LABEL: Record<string, string> = {
 
 export default function CommandeDetailClient() {
   const { orderItemId } = useParams();
+  const [params]=useSearchParams();const view=params.get("vue")||"";const location=useLocation();
+  const page=(name:string)=>`${location.pathname}?${new URLSearchParams({...Object.fromEntries(params),vue:name})}`;
   const id = Number(orderItemId);
   const { user,isSessionLoading } = useAuth();
-  const { data, isLoading,isError } = trpc.orderEngine.detailCommandeClient.useQuery({ orderItemId: id },{enabled:!!user&&Number.isSafeInteger(id)&&id>0&&!isSessionLoading});
+  const { data, isLoading,isError,refetch } = trpc.orderEngine.detailCommandeClient.useQuery({ orderItemId: id },{enabled:!!user&&Number.isSafeInteger(id)&&id>0&&!isSessionLoading,refetchInterval:view==="suivi"?20000:false,refetchOnWindowFocus:true});
 
   const checkoutAcompte = trpc.orderEngine.creerCheckoutAcompte.useMutation({
     onSuccess: (r) => { window.location.href = r.url; },
@@ -38,24 +42,27 @@ export default function CommandeDetailClient() {
   const exception = ["annulee", "litige_en_cours", "rembourse"].includes(data.statutClient);
   const paymentEnabled=data.paiementPossible&&!exception;
   const outstanding=(Number(data.depositAmount)>0&&!data.depositPaid)||(Number(data.balanceAmount)>0&&!data.balancePaid);
+  const ref=data.reference;const backParams=new URLSearchParams(params);backParams.delete("vue");const back=location.pathname+(backParams.size?"?"+backParams.toString():"");
+  const paid=!outstanding&&!!data.totalAmount&&(data.depositPaid||data.balancePaid);
+  const actions=[{label:"Suivre ma commande",to:page("suivi")},{label:"Paiement et remboursements",to:page("paiement")},{label:"Documents et remise",to:page("documents")},{label:"Demander un remboursement",to:orderSupportLink("achat",ref,"Demande de remboursement")},{label:"Aide concernant ma commande",to:orderSupportLink("achat",ref,"Question sur ma commande")}];if(data.annonceId)actions.push({label:"Voir le véhicule",to:`/vehicule/${data.annonceId}`});
 
 
   return (
     <div className="min-h-screen bg-[#F5F3EF] pb-24">
       <div className="bg-gradient-to-b from-[#111] to-[#1a1a1a] px-4 pt-6 pb-5">
-        <Link to="/vehicule-sur-commande/mes-commandes" className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> Mes commandes</Link>
+        <Link to={view?back:"/vehicule-sur-commande/mes-commandes"} className="flex items-center gap-1 text-sm text-white/60 mb-2"><ChevronLeft size={14} /> {view?"Retour à ma commande":"Mes commandes"}</Link>
         <h1 className="text-xl font-black text-white flex items-center gap-2"><Package size={20} className="text-[#D4AF37]" /> {data.reference}</h1>
         {data.estimatedReadyAt && <p className="mt-1 text-xs text-white/50">Estimation de disponibilité : {new Date(data.estimatedReadyAt).toLocaleDateString("fr-FR")}</p>}
       </div>
 
-      <div className="px-4 mt-4 space-y-3">
-        {exception ? (
+      <div className="px-4 mt-4 space-y-3 max-w-3xl mx-auto">
+        {!view&&<>{exception ? (
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex items-center gap-2">
             <AlertTriangle size={18} className="text-amber-600 shrink-0" />
             <p className="text-sm text-amber-800">
               {data.statutClient === "annulee" && "Cette commande n'a pas abouti."}
               {data.statutClient === "litige_en_cours" && "Un litige est en cours de traitement sur cette commande."}
-              {data.statutClient === "rembourse" && "Cette commande a été remboursée."}
+              {data.statutClient === "rembourse" && "Un remboursement a été enregistré. La confirmation financière doit être vérifiée séparément."}
             </p>
           </div>
         ) : (
@@ -64,7 +71,12 @@ export default function CommandeDetailClient() {
           </div>
         )}
 
-        <div className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
+        <section className={orderCard}>
+          <OrderProgress steps={[{label:"Demandé",done:true},{label:"Acompte",done:data.depositPaid||Number(data.depositAmount)===0&&data.depositAmount!==null},{label:"Préparation",done:!exception&&["vehicule_en_preparation","pret_inspection_livraison","solde_valide","vehicule_remis_livre","documents_disponibles"].includes(data.statutClient)},{label:"Solde",done:paid},{label:"Remis",done:!exception&&data.statutClient==="vehicule_remis_livre"}]}/>
+          <OrderActions links={actions}/>
+        </section></>}
+        {view==="suivi"&&<><OrderTimeline events={data.timeline||[]} refresh={()=>void refetch()}/><VehicleTransportCustomer id={id}/></>}
+        {view==="paiement"&&<div className="rounded-xl bg-white border border-[#E5E7EB] p-4 space-y-3">
           <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider">Paiement</h2>
           {data.totalAmount && (
             <p className="text-sm text-[#111]">Montant total : <span className="font-bold">{Number(data.totalAmount).toLocaleString("fr-FR")} {data.currency}</span></p>
@@ -104,7 +116,10 @@ export default function CommandeDetailClient() {
           {(checkoutAcompte.error||checkoutSolde.error)&&<p role="alert" className="text-sm text-red-700">{checkoutAcompte.error?.message??checkoutSolde.error?.message}</p>}
           {!paymentEnabled&&outstanding&&<div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Un montant reste non confirmé, mais ce dossier ne permet pas de lancer un paiement. <Link className="font-bold underline" to="/aide">Contacter l’assistance</Link> pour vérifier votre situation.</div>}
           {!data.totalAmount && <p className="text-xs text-[#9CA3AF]">Le prix est en cours de validation par notre équipe.</p>}
-        </div>
+          <button type="button" className={orderAction+' w-full'} onClick={()=>void refetch()}>Actualiser la confirmation du paiement</button>
+          <Link className={orderAction} to={orderSupportLink("paiement",ref,"Demande de remboursement")}>Demander un remboursement</Link>
+        </div>}
+        {view==="documents"&&<>
 
         {data.exactPickupAddress && (
           <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
@@ -125,6 +140,7 @@ export default function CommandeDetailClient() {
             ))}
           </div>
         </div>
+        </>}
       </div>
     </div>
   );

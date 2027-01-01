@@ -5,7 +5,7 @@ import { useAuth } from "../../lib/auth";
 import "./Portail.css";
 const ROOT="/vehicule-sur-commande";
 export const CLIENT_LABELS:Record<string,string>={
- paiement_recu:"Paiement confirmé",vehicule_reserve:"Dossier enregistré / réservation en cours",vehicule_en_preparation:"En préparation",pret_inspection_livraison:"Inspection ou remise en préparation",solde_valide:"Solde confirmé",vehicule_remis_livre:"Remis ou livré",documents_disponibles:"Documents disponibles",annulee:"Annulée",litige_en_cours:"Litige en cours",rembourse:"Remboursée"
+ paiement_recu:"Paiement confirmé",vehicule_reserve:"Dossier enregistré / réservation en cours",vehicule_en_preparation:"En préparation",pret_inspection_livraison:"Inspection ou remise en préparation",solde_valide:"Solde confirmé",vehicule_remis_livre:"Remis ou livré",documents_disponibles:"Documents disponibles",annulee:"Annulée",litige_en_cours:"Litige en cours",rembourse:"Remboursement à vérifier"
 };
 export default function MesCommandesClient(){
  const {user,isSessionLoading}=useAuth();
