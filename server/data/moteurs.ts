@@ -553,6 +553,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/annonces.ts publie des événements"
       ],
       "garage": [
+        "routers/devis.ts importe public-garage-visibility.ts",
         "client/src/pages/Devis.tsx appelle trpc.garages",
         "client/src/pages/Devis.tsx embarque components/HomeMechanicSelection.tsx (trpc.garages)"
       ],
@@ -713,8 +714,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 46,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 261,
-        "mots": 1070
+        "textes": 262,
+        "mots": 1071
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1391,8 +1392,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 1872,
-    "mots": 7152,
+    "textes": 1873,
+    "mots": 7153,
     "battement": "sonde",
     "manques": [
       {
@@ -3781,6 +3782,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecteur_google_business",
       "core",
       "depannage",
+      "garage",
       "identity",
       "intelligences",
       "livraison",
@@ -3790,12 +3792,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "workflow"
     ],
     "dependancesLecturesOptionnelles": [
+      "garage",
       "parts_engine"
     ],
     "dependances": [
       "connecteur_google_business",
       "core",
       "depannage",
+      "garage",
       "identity",
       "intelligences",
       "livraison",
@@ -3819,6 +3823,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "depannage": [
         "reputation-engine/ownership.ts importe modules/depannage.ts",
         "reputation-engine/responses.ts importe modules/depannage.ts"
+      ],
+      "garage": [
+        "reputation-engine/public-pages.ts importe public-garage-visibility.ts"
       ],
       "identity": [
         "reputation-engine/index.ts exige une session Identity (procédure protégée)",
@@ -6861,6 +6868,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "fichier": "client/src/pages/Aide.tsx",
         "route": "/aide",
         "composants": [
+          "components/NativeIaHelp.tsx",
           "trpc.meta"
         ]
       },
@@ -9692,12 +9700,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "categorie": "univers",
     "etatDeclare": "active",
     "dossiers": [
-      "routers/garages.ts"
+      "routers/garages.ts",
+      "public-garage-visibility.ts",
+      "public-garage-visibility.test.ts"
     ],
     "routeurs": [
       "garages"
     ],
-    "fichiersServeur": 1,
+    "fichiersServeur": 3,
     "dependancesDeclarees": [
       "achat",
       "atelier",
@@ -9808,7 +9818,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependants": [
       "achat",
       "atelier",
+      "avis_reputation",
       "identity",
+      "proximity_engine",
+      "search",
       "seo",
       "vente"
     ],
@@ -9993,11 +10006,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garages"
         ],
-        "cliquables": 21,
+        "cliquables": 15,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 169,
-        "mots": 692
+        "textes": 157,
+        "mots": 658
       },
       {
         "fichier": "client/src/pages/garage/AssistanceRoutiere.tsx",
@@ -10573,8 +10586,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 947,
-    "mots": 4344,
+    "textes": 935,
+    "mots": 4310,
     "battement": "sonde",
     "manques": [
       {
@@ -10934,7 +10947,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "parMoteur": 0,
         "sansAction": 0,
         "textes": 73,
-        "mots": 352
+        "mots": 353
       },
       {
         "fichier": "client/src/pages/ResetPassword.tsx",
@@ -11362,7 +11375,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "public"
     ],
     "textes": 590,
-    "mots": 3786,
+    "mots": 3787,
     "battement": "pont_os",
     "manques": [
       {
@@ -11828,11 +11841,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
           "/admin/intelligences",
           "/intelligence"
         ],
-        "cliquables": 30,
+        "cliquables": 33,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 82,
-        "mots": 274
+        "textes": 84,
+        "mots": 277
       }
     ],
     "ecransHotes": [
@@ -12133,8 +12146,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 113,
-    "mots": 482,
+    "textes": 115,
+    "mots": 485,
     "battement": "sonde",
     "manques": [
       {
@@ -12280,8 +12293,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 79,
-        "mots": 575
+        "textes": 82,
+        "mots": 581
       },
       {
         "fichier": "client/src/pages/investissement/index.tsx",
@@ -12299,11 +12312,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/investisseurs/espace-investisseurs"
         ],
-        "cliquables": 8,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 100,
-        "mots": 547
+        "textes": 119,
+        "mots": 608
       },
       {
         "fichier": "client/src/pages/investisseurs/ObjectifGlobal.tsx",
@@ -12367,8 +12380,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "connecte",
       "direction"
     ],
-    "textes": 213,
-    "mots": 1332,
+    "textes": 235,
+    "mots": 1399,
     "battement": "pont_os",
     "manques": [
       {
@@ -18792,8 +18805,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 79,
-        "mots": 365
+        "textes": 112,
+        "mots": 398
       },
       {
         "fichier": "client/src/pages/ProfessionalMarketplace.tsx",
@@ -19050,8 +19063,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 314,
-    "mots": 1482,
+    "textes": 347,
+    "mots": 1515,
     "battement": "sonde",
     "manques": [
       {
@@ -19328,13 +19341,18 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "avis_reputation",
       "core",
       "country",
+      "garage",
       "notification",
       "payment"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "garage"
     ],
     "dependances": [
       "avis_reputation",
       "core",
       "country",
+      "garage",
       "notification",
       "payment"
     ],
@@ -19350,6 +19368,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "country": [
         "proximity-engine/service.ts importe country-os/index.ts",
         "proximity-engine/service.ts lit la règle pays"
+      ],
+      "garage": [
+        "proximity-engine/sources.ts importe public-garage-visibility.ts"
       ],
       "notification": [
         "proximity-engine/service.ts importe notification-os/triggers.ts"
@@ -22427,15 +22448,20 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "avis_reputation",
       "core",
       "country",
+      "garage",
       "identity",
       "payment",
       "permission"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "garage"
     ],
     "dependances": [
       "achat",
       "avis_reputation",
       "core",
       "country",
+      "garage",
       "identity",
       "payment",
       "permission"
@@ -22458,6 +22484,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "country": [
         "client/src/pages/RechercheGeolocalisee.tsx embarque lib/currency.tsx (trpc.currency)"
+      ],
+      "garage": [
+        "search-os/index.ts importe public-garage-visibility.ts"
       ],
       "identity": [
         "search-os/index.ts importe identity-os/contract.ts",
@@ -22655,6 +22684,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "abonné au bus"
       ],
       "garage": [
+        "routers/seo.ts importe public-garage-visibility.ts",
+        "seo.ts importe public-garage-visibility.ts",
         "client/src/pages/garage/GaragePublicFiche.tsx appelle trpc.garages"
       ],
       "indexation": [

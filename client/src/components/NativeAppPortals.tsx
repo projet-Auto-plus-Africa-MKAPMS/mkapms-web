@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Settings, BriefcaseBusiness, Handshake, Truck, Banknote, ClipboardCheck, FileText, Home, LayoutDashboard, LifeBuoy, Menu, Search, ShieldCheck, Sparkles, Target, UserRound, Wallet, X } from "lucide-react";
 import { getToken, useAuth } from "../lib/auth";
-import { nativeProAccountPath } from "../lib/appVariant";
+import { isDedicatedVariant, nativeProAccountPath } from "../lib/appVariant";
+import { isNativeProRoute, nativeProSection, NATIVE_PRO_ASSISTANCE } from "../lib/proNativeNavigation";
+import { isCommandInternalContinuation } from "../lib/commandNavigation";
 import NativeAppLogout from "./NativeAppLogout";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import RegionalLocaleButton from "./RegionalLocaleButton";
@@ -23,12 +25,10 @@ const ACCOUNT_SUPPORT_PATHS=new Set(["/compte","/parametres","/notifications","/
 function accountSupportPath(path:string){return ACCOUNT_SUPPORT_PATHS.has(path)||path.startsWith("/notifications/");}
 export const isInvestorPortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||[HOME,"/investissement",APPLY,"/investisseurs/objectif-global","/aide","/comptables","/confidentialite"].includes(path.replace(/\/+$/,"")||"/");
 const COMMAND_WORK_PATHS=new Set(["/vo","/dossier-client","/journal-activite","/compta-dirigeant","/atelier-pro","/catalogue-technique","/suivi-vehicule"]);
-export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
-// Only the constructor of native PRO examines these continuation paths.
-// Route elements and server authorization remain exactly as registered.
-const proContinuationPath=(path:string)=>["/vendre","/pro/dossier","/pro/avis","/partenaires/mes-candidatures","/utilisateurs/abonnements-utilisateur","/vente/dossier-client","/acheter","/louer/pro","/louer/pro/candidature","/louer/tableau-bord-loueur","/louer/programme-vtc","/louer/vtc-taxi","/louer/controle-documents","/garages","/pieces","/demarches/carte-grise-demarche","/louer","/demande-publicite"].includes(path)||["/aide/dossier/","/acheter/professionnel/vehicule/","/louer/pro/vehicule/","/louer/vtc-taxi/vehicule/","/comptabilite/","/finance/"].some(prefix=>path.startsWith(prefix)&&path.length>prefix.length);
-export const isProPortalPath=(path:string)=>proContinuationPath(path)||accountSupportPath(path)||["/b2b","/espace-pro","/missions-professionnelles","/atelier-pro","/vente/resume-vendeur","/pro/demarrer","/espace-transporteur","/comptables","/aide","/partenaires","/partenaires/inscription-partenaire","/investissement","/investissement/devenir-investisseur","/investisseurs/espace-investisseurs","/investisseurs/objectif-global","/abonnements","/confidentialite","/documents","/compte","/messagerie","/garage-plus","/comptabilite","/finance","/import-africa","/vente/reservations","/vente/stock","/depot-annonce","/acheter/estimation","/espace-fournisseur"].includes(path);
-export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||["/ia/abonnements","/utilisateurs/portefeuille-ia"].includes(path);
+export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||isCommandInternalContinuation(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
+// Presentation only: keep native PRO chrome through its actual work paths.
+export const isProPortalPath=isNativeProRoute;
+export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||["/ia/abonnements","/utilisateurs/portefeuille-ia","/utilisateurs/centre-support-utilisateur"].includes(path);
 
 function PortalBrand({to,title,prefix}:{to:string;title:string;prefix:string}){
  return <Link to={to} className="mka-native-portal-brand" aria-label={title+" — Accueil"}><HeaderBrandLogo testPrefix={prefix}/><span>{title}</span></Link>;
@@ -59,7 +59,7 @@ export function NativeInvestorPortal({children}:{children:ReactNode}){
   {label:"Assistant investisseur",to:"/investissement?onglet=assistant",icon:Sparkles},
  ];
  const vue=new URLSearchParams(loc.search).get("vue");
- const active=(label:string)=>label==="Accueil"?loc.pathname===HOME&&vue!=="univers"&&vue!=="assistance":label==="Univers"?loc.pathname===HOME&&vue==="univers":label==="Assistance"?(loc.pathname===HOME&&vue==="assistance")||loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/")||loc.pathname==="/confidentialite":label==="Candidature"?loc.pathname===APPLY:loc.pathname==="/investissement"||(accountSupportPath(loc.pathname)&&loc.pathname!=="/aide"&&loc.pathname!=="/confidentialite");
+ const active=(label:string)=>label==="Accueil"?loc.pathname===HOME&&vue!=="univers"&&vue!=="assistance":label==="Univers"?(loc.pathname===HOME&&vue==="univers")||loc.pathname==="/investisseurs/objectif-global":label==="Assistance"?(loc.pathname===HOME&&vue==="assistance")||loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/")||loc.pathname==="/confidentialite":label==="Candidature"?loc.pathname===APPLY||loc.pathname==="/comptables":loc.pathname==="/investissement"||(accountSupportPath(loc.pathname)&&loc.pathname!=="/aide"&&loc.pathname!=="/confidentialite");
  const go=(to:string)=>{
   setOpen(false);
   if(to===HOME&&loc.pathname===HOME)window.scrollTo(0,0);
@@ -102,7 +102,7 @@ export function NativeProPortal({children}:{children:ReactNode}){
   {label:"Accueil",to:home,icon:Home},
   {label:"Métiers",to:metiers,icon:Search},
   {label:"Partenaires",to:"/b2b?metier=partenaires",icon:Handshake},
-  {label:"Assistance",to:HELP,icon:LifeBuoy},
+  {label:"Assistance",to:NATIVE_PRO_ASSISTANCE,icon:LifeBuoy},
   {label:"Compte",to:account,icon:UserRound},
  ];
  const tools=[
@@ -119,10 +119,12 @@ export function NativeProPortal({children}:{children:ReactNode}){
   {label:user?.role==="supplier"&&signed?"Mon espace fournisseur":user?.role==="carrier"&&signed?"Mon espace transporteur":"Mon espace professionnel",to:account,icon:LayoutDashboard},
   {label:"Confidentialité",to:"/confidentialite",icon:ShieldCheck},
   {label:"Informations professionnelles",to:"/b2b?vue=informations",icon:FileText},
+  {label:"Mes candidatures partenaires",to:signed?"/partenaires/mes-candidatures":"/connexion?next=%2Fpartenaires%2Fmes-candidatures",icon:ClipboardCheck},
+  {label:"Mes documents",to:signed?"/documents":"/connexion?next=%2Fdocuments",icon:FileText},
  ];
- const params=new URLSearchParams(loc.search),metier=params.get("metier"),vue=params.get("vue");
- const active=(item:string)=>item===home?loc.pathname===home&&!metier&&(!vue||!["metiers","services","offres","annonces","informations"].includes(vue)):item===metiers?loc.pathname==="/missions-professionnelles"||loc.pathname===home&&(!!metier&&metier!=="partenaires"||!!vue&&["metiers","services","offres","annonces"].includes(vue)):item===HELP?loc.pathname==="/aide"||loc.pathname.startsWith("/aide/dossier/"):item.includes("metier=partenaires")?loc.pathname===home&&metier==="partenaires"||loc.pathname==="/partenaires"||loc.pathname.startsWith("/partenaires/"):loc.pathname===account||["/compte","/parametres","/documents","/messagerie","/utilisateurs/abonnements-utilisateur"].includes(loc.pathname);
- const go=(to:string)=>{setOpen(false);if(to===home&&loc.pathname===home)window.scrollTo(0,0);if(to===metiers&&loc.pathname===home)window.scrollTo(0,0);};
+ const currentSection=nativeProSection(loc.pathname,loc.search);
+ const active=(item:string)=>item===home?currentSection==="home":item===metiers?currentSection==="metiers":item===NATIVE_PRO_ASSISTANCE?currentSection==="assistance":item.includes("metier=partenaires")?currentSection==="partenaires":currentSection==="compte";
+ const go=(to:string)=>{setOpen(false);if(loc.pathname===home&&[home,metiers,NATIVE_PRO_ASSISTANCE].includes(to))window.scrollTo(0,0);};
  useEffect(()=>{setOpen(false);},[loc.pathname,loc.search,loc.hash]);
  useEffect(()=>{const d=dialog.current;if(open&&d&&!d.open)d.showModal();else if(!open&&d?.open)d.close();},[open]);
  const close=()=>{setOpen(false);dialog.current?.close();toggle.current?.focus({preventScroll:true});};
@@ -147,7 +149,7 @@ export function NativeProPortal({children}:{children:ReactNode}){
 export function NativeServicePortal({children,variant}:{children:ReactNode;variant:"command"|"intelligence"}){
  const config=variant==="command"?{home:"/admin",title:"COMMAND",label:"Accueil COMMAND"}:{home:"/intelligence",title:"AL-HUDHUD·M",label:"Accueil IA"};
  return <div data-testid={"native-service-portal-"+variant} className={"mka-native-portal"+(variant==="intelligence"?" mka-ia-service-portal":"")}>
-  <header className="mka-native-portal-header"><div className="mka-native-portal-bar">{variant==="intelligence"?<Link to={config.home} className="mka-ia-service-brand" aria-label="AL-HUDHUD·M — Accueil"><Sparkles size={24} aria-hidden="true"/><strong>AL-HUDHUD·M</strong></Link>:<PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/>}<div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/>{variant!=="intelligence"&&<NativeNotificationsLink className="mka-native-menu-toggle"/>}</div></div>
+  <header className="mka-native-portal-header"><div className="mka-native-portal-bar">{variant==="intelligence"?<Link to={config.home} className="mka-ia-service-brand" aria-label="AL-HUDHUD·M — Accueil">{isDedicatedVariant("intelligence")?<img src="/icon-intelligence-vitrine-v2-192.png" width={32} height={32} alt="" className="shrink-0 rounded-lg"/>:<Sparkles size={24} aria-hidden="true"/>}<strong>AL-HUDHUD·M</strong></Link>:<PortalBrand to={config.home} title={config.title} prefix={variant+"-header"}/>}<div className="mka-native-portal-actions"><RegionalLocaleButton className="text-[#123857]"/>{variant!=="intelligence"&&<NativeNotificationsLink className="mka-native-menu-toggle"/>}</div></div>
    <nav className="mka-native-service-nav" aria-label={"Navigation "+config.title}><Link to={config.home}><Home size={17}/>{config.label}</Link></nav>
   </header><div className="mka-native-portal-content">{children}</div>
  </div>;

@@ -26,6 +26,7 @@ for(const [name,engine,viewport] of [['chromium-small',chromium,{width:320,heigh
  if(sameRow){assert.ok(Math.abs((layout.links[0].x+layout.links[1].x+layout.links[1].width)/2-layout.viewport/2)<=2);}
  else for(const l of layout.links)assert.ok(Math.abs(center(l)-layout.viewport/2)<=2);
  assert.equal(layout.overflow,false);
+ const guideDisclosure=p.getByText("Consulter le guide complet et les risques du projet",{exact:true});assert(await guideDisclosure.isVisible());assert.equal(await p.getByTestId("investor-home-tools").count(),0);await guideDisclosure.click();await p.getByRole("heading",{name:"Préparer un projet documenté et suivre chaque étape"}).waitFor();await guideDisclosure.click();
  const nav=p.getByRole('navigation',{name:'Navigation investisseurs'});
  const sections=['#modele','#univers-investisseurs','#profils-investisseurs','#parcours-investisseurs','#services-investisseurs','#faq-investisseurs'];
  assert.deepEqual(await nav.locator('a').evaluateAll(a=>a.map(x=>x.getAttribute('href'))),sections);

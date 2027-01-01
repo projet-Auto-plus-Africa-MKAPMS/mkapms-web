@@ -1,0 +1,21 @@
+/* COMMAND alone: a work console with a stable, safe-area-aware dock.
+   The website, public marketplace and PDG voice full-screen remain untouched. */
+.mka-native-command{--command-dock-height:64px;--mka-mobile-header-offset:env(safe-area-inset-top,0px);min-height:100dvh;background:#f3f5f7;min-width:0}
+.mka-native-command .mka-native-portal-header{background:#fff;border-bottom:1px solid #b79242;}
+.mka-native-command .mka-native-command-brand{color:#171717}
+.mka-native-command .mka-native-portal-actions>button,.mka-native-command .mka-native-menu-toggle{background:#fff;color:#2d2b26;border-color:#d6c7a6}
+.mka-native-command .mka-native-service-nav a{background:#f6f1e5;color:#2d2b26}
+.mka-native-command-signed{padding-bottom:calc(var(--command-dock-height) + env(safe-area-inset-bottom,0px));}
+.mka-native-command-content{min-width:0;min-height:0;max-height:none;overflow:visible}
+.mka-native-command-dock{position:fixed;z-index:42;inset:auto 0 0;background:#121213;color:#f5f1e8;display:flex;align-items:stretch;justify-content:center;min-height:calc(var(--command-dock-height) + env(safe-area-inset-bottom,0px));padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border-top:1px solid #aa8b46;box-shadow:0 -4px 16px rgb(18 18 19/.16)}
+.mka-native-command-dock a{display:flex;flex:1 1 0;max-width:180px;min-width:0;min-height:var(--command-dock-height);align-items:center;justify-content:center;flex-direction:column;gap:4px;text-align:center;padding:5px 2px;color:#edebdf;font-size:clamp(10px,2.7vw,12px);font-weight:650;line-height:1.2;border-top:3px solid transparent;overflow-wrap:anywhere}
+.mka-native-command-dock a[aria-current="page"]{color:#f5d477;border-top-color:#f5d477;background:#29251d;font-weight:800}
+.mka-native-command-dock a svg{flex:none}
+.mka-native-command-dock a:focus-visible{outline:2px solid #f5d477;outline-offset:-3px}
+.mka-native-command .admin-console-hero{justify-content:center;text-align:center}
+.mka-native-command .admin-console-hero-main{justify-content:center;flex:1 1 100%;flex-wrap:wrap}
+.mka-native-command .admin-console-hero-actions{justify-content:center}
+@supports (overflow:clip) {
+ html:has(.mka-native-command),body:has(.mka-native-command){overflow-x:clip;overflow-y:visible}
+}
+html:has(.mka-native-command-signed){overscroll-behavior-y:none}

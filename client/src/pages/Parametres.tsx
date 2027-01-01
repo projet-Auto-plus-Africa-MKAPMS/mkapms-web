@@ -1,5 +1,5 @@
 import {OwnerEmailChange} from "../components/OwnerEmailChange";
-import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath} from "../lib/appVariant";
+import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath,isDedicatedVariant} from "../lib/appVariant";
 import {useOwnerResource} from "../lib/useOwnerResource";
 import { RegionalPreferences } from "../components/RegionalPreferences";
 import { useEffect, useState } from "react";
@@ -692,6 +692,7 @@ function ParametresContent() {
   }, [subPage]);
 
   const isPro = user?.accountType === "professionnel" || user?.role === "admin" || user?.role === "super_admin";
+  const nativeIA=isDedicatedVariant("intelligence")&&user?.role!=="super_admin";
 
   // ── Rendu des sous-pages ──
   if(isSessionLoading)return <p role="status" className="p-8 text-center">Chargement…</p>;
@@ -835,7 +836,7 @@ function ParametresContent() {
         </SettingsCard>
 
         {/* ── Coaching ── */}
-        <SectionTitle title="Coaching & Assistance" />
+        {!nativeIA&&<><SectionTitle title="Coaching & Assistance" />
         <SettingsCard>
           <SettingsItem
             icon={GraduationCap}
@@ -845,7 +846,7 @@ function ParametresContent() {
             iconColor="text-indigo-600"
             onClick={() => setSubPage("coaching")}
           />
-        </SettingsCard>
+        </SettingsCard></>}
 
         {/* ── Aide & Support ── */}
         <SectionTitle title="Aide & Support" />
@@ -879,14 +880,14 @@ function ParametresContent() {
             iconColor="text-slate-500"
             to="/aide#mentions"
           />
-          <SettingsItem
+          {!nativeIA&&<SettingsItem
             icon={Info}
             label="Information sur le classement"
             sublabel="Critères de classement des annonces"
             iconBg="bg-slate-100"
             iconColor="text-slate-500"
             onClick={() => setSubPage("classement")}
-          />
+          />}
           <SettingsItem
             icon={Cookie}
             label="Charte cookies"
@@ -929,7 +930,7 @@ function ParametresContent() {
         </SettingsCard>
 
         {/* Version */}
-        <div className="px-4 py-4"><Link to="/compte?tab=version" className="block rounded-xl bg-white p-3 text-sm font-bold">Version {__APP_VERSION__} et mise à jour</Link><Link to="/compte?tab=notes" className="mt-2 block rounded-xl bg-white p-3 text-sm font-bold">Donner un avis sur l’application</Link></div>
+        <div className="px-4 py-4"><Link to="/compte?tab=version" className="block rounded-xl bg-white p-3 text-sm font-bold">{nativeIA?"Version du service":"Version"} {__APP_VERSION__} et mise à jour</Link><Link to="/compte?tab=notes" className="mt-2 block rounded-xl bg-white p-3 text-sm font-bold">Donner un avis sur l’application</Link></div>
       </div>
 
       {/* Modals */}

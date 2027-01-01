@@ -592,7 +592,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
 
   const renderMenuVisiteur=()=><>
         <div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>
-        <div className="alhud-approved-menu"><div className="alhud-menu-brand"><Sparkles aria-hidden="true" className="alhud-independent-mark"/><strong>AL-HUDHUD·M</strong></div>
+        <div className="alhud-approved-menu"><div className="alhud-menu-brand">{nativeStandalone?<img src="/icon-intelligence-vitrine-v2-192.png" alt="" className="alhud-independent-mark rounded-md object-contain"/>:<Sparkles aria-hidden="true" className="alhud-independent-mark"/>}<strong>AL-HUDHUD·M</strong></div>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3 rounded-xl bg-slate-100"><UserRound/><span><strong>Connexion</strong><small className="block">Espace personnel</small></span><ChevronRight className="ml-auto"/></Link>
           <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
           <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);}}><Paperclip/><span>Travail</span><ChevronRight/></button>
@@ -604,7 +604,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <Link to="/ia/abonnements" className="flex items-center gap-3 p-3"><Sparkles/><span>Offres et abonnements</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
-          <Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
+          {nativeStandalone&&<Link to="/aide" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Aide et assistance</span><ChevronRight className="ml-auto"/></Link>}<Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
         </div>
   </>;
 

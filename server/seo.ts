@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "./public-garage-visibility.js";
 import { publicGarageText, declaredGarageServices } from "../shared/garage-public-profile.js";
 /**
  * MKA.P-MS — SEO indépendant par domaine (Règle 6)
@@ -445,7 +446,7 @@ async function garageSeoHead(path: string, baseUrl: string, domainKey: DomainKey
       .from(garagesPublics)
       .where(
         and(
-          eq(garagesPublics.status, "valide"),
+          publicGarageVisibleSql,
           byNumericId ? eq(garagesPublics.id, Number(ident)) : eq(garagesPublics.slug, ident),
         ),
       )
@@ -995,7 +996,7 @@ export async function sitemapGarages(req: Request, res: Response) {
     rows = await db
       .select({ id: garagesPublics.id, slug: garagesPublics.slug, updatedAt: garagesPublics.updatedAt })
       .from(garagesPublics)
-      .where(eq(garagesPublics.status, "valide"))
+      .where(publicGarageVisibleSql)
       .limit(SITEMAP_PAGE_SIZE);
   } catch {
     rows = [];

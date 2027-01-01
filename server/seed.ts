@@ -533,24 +533,7 @@ async function main() {
 
   // Aucun véhicule de démonstration n’est créé : seules les annonces métier réelles doivent être publiées.
 
-  const g = await db.select().from(garagesPublics).limit(1);
-  if (g.length === 0) {
-    await db.insert(garagesPublics).values({
-      ownerId: adminId,
-      name: "MKA.P-MS Garage Paris",
-      slug: "mkapms-garage-paris",
-      description: "Garage certifié MKA.P-MS — entretien, réparation, carrosserie.",
-      city: "Paris",
-      postalCode: "75001",
-      country: "FR",
-      phone: "+33 7 62 44 51 42",
-      status: "valide",
-      featured: true,
-      rating: "4.8",
-      reviewCount: 128,
-    });
-    console.log("[seed] garage de démonstration créé");
-  }
+  // Ne jamais créer de garage de démonstration public. Les garages existants ne sont pas modifiés.
 
   await pool.end();
   console.log("[seed] terminé.");

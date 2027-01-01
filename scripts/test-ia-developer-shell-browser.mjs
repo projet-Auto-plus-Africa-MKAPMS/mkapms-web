@@ -74,6 +74,28 @@ for(const [name,engine,width] of [["chromium-320",chromium,320],["chromium-390",
   assert.equal(await menu.getByRole("link",{name:"Abonnements",exact:true}).count(),pdg?0:1);
   if(!pdg){
    assert.equal(await menu.getByRole("link",{name:"Mon portefeuille IA",exact:true}).getAttribute("href"),"/utilisateurs/portefeuille-ia");
+   assert.equal(await menu.locator('img[src="/icon-intelligence-vitrine-v2-192.png"]').count(),1);
+   assert.equal(await menu.getByRole("button",{name:"Installer AL-HUDHUD·M"}).count(),0);
+   await menu.getByRole("link",{name:"Mes connexions chiffrées",exact:true}).click();
+   await page.waitForURL(base+"/compte?tab=assistant-ia");
+   await page.getByTestId("native-ia-account").waitFor();
+   assert.equal(await page.getByTestId("account-hub").count(),0);
+   assert(!calls.some(([p])=>/^reputationEngine\.|^annonces\.|^favoris\./.test(p)),"Aucune lecture du hub automobile dans IA");
+   await page.goto(base+"/compte?tab=annonces");
+   await page.getByTestId("native-ia-account").getByRole("heading",{name:"Mon compte IA"}).waitFor();
+   assert.equal(await page.getByText("Déposer une annonce",{exact:true}).count(),0);
+   await page.getByRole("link",{name:"Profil et coordonnées",exact:true}).click();
+   await page.getByRole("heading",{name:"Profil et coordonnées"}).waitFor();
+   await page.getByRole("link",{name:"Retour au compte IA"}).click();
+   await page.getByRole("region",{name:"Compte",exact:true}).waitFor();
+   await page.getByRole("button",{name:"Ouvrir le menu"}).click();
+   await menu.waitFor();
+   await menu.getByRole("link",{name:"Aide et assistance",exact:true}).click();
+   await page.getByTestId("native-ia-help").waitFor();
+   assert.equal(await page.getByText("Dépannage & assistance",{exact:true}).count(),0);
+   await page.getByRole("link",{name:"AL-HUDHUD·M — Accueil"}).click();
+   await page.getByRole("button",{name:"Ouvrir le menu"}).click();
+   await menu.waitFor();
    await menu.getByRole("link",{name:"Abonnements",exact:true}).click();
    await page.waitForURL(base+"/ia/abonnements");
    await page.getByRole("heading",{name:"AL-HUDHUD·M — Abonnements",exact:true}).waitFor();

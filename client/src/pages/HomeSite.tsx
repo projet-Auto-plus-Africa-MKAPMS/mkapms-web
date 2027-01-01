@@ -50,6 +50,12 @@ const WORLD_SERVICES = [
   { icon: Wrench, label: "Réparer", sub: "Ateliers et annuaires", to: "/garages", color: "bg-emerald-700" },
   { icon: Truck, label: "Livraison", sub: "Transport de véhicules", to: "/livraison-vehicule", color: "bg-orange-600" },
   { icon: Building2, label: "Pros", sub: "B2B international", to: "/espace-pro", color: "bg-purple-700" },
+  { icon: Wrench, label: "Mécanicien à domicile", sub: "Intervention sur place", to: "/mecanicien-domicile", color: "bg-emerald-700" },
+  { icon: Package, label: "Pièces", sub: "Catalogue automobile", to: "/pieces", color: "bg-blue-800" },
+  { icon: Shield, label: "Contrôle technique", sub: "Trouver un centre", to: "/garage/controle-technique", color: "bg-emerald-700" },
+  { icon: CreditCard, label: "Finance+", sub: "Étudier les solutions", to: "/finance", color: "bg-[#111]" },
+  { icon: Truck, label: "Dépannage", sub: "Demander une assistance", to: "/depannage", color: "bg-orange-600" },
+  { icon: Globe, label: "Tous les services", sub: "Explorer les parcours", to: "/services", color: "bg-purple-700" },
 ];
 
 type Zone = {pays:string;ville:string;postal:string;proximite?:HomeProximity};
@@ -140,7 +146,7 @@ export default function HomeSite() {
           style={{ background: "radial-gradient(circle, #D4AF37 0%, transparent 70%)" }}
         />
         <div className="relative z-10 max-w-6xl mx-auto px-4 py-7 md:py-10 lg:py-14">
-          <div className="max-w-3xl">
+          <div className="mx-auto max-w-4xl text-center">
             {/* Badge domaine */}
             <div className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3 py-1.5 mb-3">
               <Globe size={14} className="text-[#D4AF37]" />
@@ -152,16 +158,13 @@ export default function HomeSite() {
               <span className="text-[#D4AF37]">MONDIALE</span>
             </h1>
 
-            <p className="mt-4 text-base md:text-lg text-white/70 max-w-xl">
-              Explorez les annonces et services automobiles selon votre destination. Consultez les conditions et la disponibilité propres à chaque marché.
+            <p className="mt-4 text-sm md:text-base text-white/80 max-w-xl mx-auto">
+              Les annonces et services automobiles selon votre destination.
             </p>
 
-            <p className="mt-2 text-sm text-[#D4AF37]/80 font-medium">
-              MKA.P-MS WORLD · Portail international. Choisissez votre zone de recherche, sans localisation imposée.
-            </p>
 
             {/* CTA */}
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <button
                 onClick={() => document.getElementById("pays")?.scrollIntoView({ behavior: "smooth", block: "start" })}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#D4AF37] px-6 py-3 text-sm font-bold text-[#111] hover:bg-[#C9A227] transition"
@@ -294,7 +297,7 @@ export default function HomeSite() {
           ANNONCES RÉCENTES (mondiales)
           ═══════════════════════════════════════════════════════════════ */}
       <section className="max-w-6xl mx-auto px-4 py-5 md:py-8" data-testid="world-listings">
-        <div className="flex items-center justify-between gap-2 mb-3">
+        <div className="flex flex-col items-center justify-center gap-2 mb-3 text-center">
           <div className="min-w-0"><p className="text-[10px] uppercase tracking-widest text-[#886514] font-semibold">ANNONCES PUBLIÉES</p><h2 className="text-xl md:text-2xl font-black text-[#111]">Véhicules disponibles</h2><p className="text-xs text-slate-600 mt-1">{zoneLabel(zone)}</p></div>
           <Link to={catalogueHref(zone)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-2 text-xs font-bold">{zone.proximite?"Catalogue complet":"Voir le catalogue"} <ChevronRight className="inline" size={14}/></Link>
         </div>

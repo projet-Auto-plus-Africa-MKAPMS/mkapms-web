@@ -1,5 +1,7 @@
 import {PublicPartnerInvitation} from "../components/PublicPartnerInvitation";
 import HomeMechanicSelection from "../components/HomeMechanicSelection";
+import HomeMechanicQuoteEditorial from "../components/editorial/HomeMechanicQuoteEditorial";
+import { HOME_MECHANIC_EDITORIAL_CATALOGUE } from "@shared/home-mechanic-editorial";
 import {WORLD_COUNTRIES} from "@shared/countries";
 import {ESTIMATION_SERVICE_CATALOG, HOME_MECHANIC_PATH, HOME_MECHANIC_QUOTE_PATH} from "@shared/garage-services";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -479,6 +481,27 @@ export default function Devis() {
       }
     };
 
+    // Footer clicks only modify the existing in-memory wizard; no navigation,
+    // draft reset, quote creation or payment. Exact keys are validated again here.
+    const focusDomicileForm = (panel:string) => {
+      setEstimationMode("repair");setEstimationStep(1);setEstimationExpanded(panel);
+      window.requestAnimationFrame(()=>document.getElementById("domicile-wizard")?.scrollIntoView({block:"start",behavior:"auto"}));
+    };
+    const chooseDomicileService=(serviceId:string,key?:string)=>{
+      const service=HOME_MECHANIC_EDITORIAL_CATALOGUE.find(s=>s.id===serviceId);
+      if(!service)return;
+      setEstimationCategory(service.segment);setEstimationServiceSearch("");
+      if(key&&!service.manual&&service.options.some(o=>o.key===key)){
+        const subType=key.slice(serviceId.length+2);
+        // Verify against the actual wizard subtypes, not just its editorial label.
+        const repair=REPAIR_TYPES.find(r=>r.id===service.repairId);
+        if(repair?.subTypes.some(s=>s.label===subType)){
+          setEstimationSelections(current=>current.includes(key)||current.length>=30?current:[...current,key]);
+          setSelectedRepairId(service.repairId);setSelectedSubType(subType);
+        }
+      }
+      focusDomicileForm(`service:${serviceId}`);
+    };
     const selectedServiceCount = estimationSelections.length;
     const canSeeTariffs = estimationVehicleIdentified && positionSearch.trim().length > 0 && selectedServiceCount > 0 && (!domicile || (!!domicileCountry && positionSearch.trim().length <= 128 && /^\d{4}$/.test(vehicule.annee) && selectedServiceCount <= 30));
 
@@ -492,7 +515,7 @@ export default function Devis() {
           </div>
         </div>
 
-        <div className="mx-auto max-w-2xl px-3 py-6">
+        <div id={domicile?"domicile-wizard":undefined} className="mx-auto max-w-2xl scroll-mt-24 px-3 py-6">
           <div className="mb-5 flex items-center justify-center gap-2 text-xs font-black text-[#9A4B12]">
             {["Détails", domicile ? "Choisir un mécanicien" : "Voir les tarifs"].map((label, index) => (
               <button key={label} type="button" onClick={() => index === 0 ? setEstimationStep(1) : canSeeTariffs && setEstimationStep(2)} className={`rounded-full px-4 py-2 ${estimationStep === index + 1 ? "bg-[#FF8A1F] text-white" : "bg-[#FFE0C2] text-[#9A4B12]"}`}>{index + 1}. {label}</button>
@@ -626,7 +649,7 @@ export default function Devis() {
             </section>
           )}
         </div>
-        {!domicile && <GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"} />}
+        {domicile?(estimationStep===1?<HomeMechanicQuoteEditorial country={domicileCountry} city={positionSearch} selectedKeys={estimationSelections} onChoose={chooseDomicileService} onChooseZone={()=>focusDomicileForm("location")} onReturn={()=>focusDomicileForm("service")}/>:null):<GarageServiceGuide mode={estimationMode === "tires" ? "tires" : estimationCategory === "carrosserie" ? "body" : "repair"} /> }
       </div>
     );
   }

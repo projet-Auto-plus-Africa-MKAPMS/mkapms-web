@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { publicGarageText } from "../../shared/garage-public-profile.js";
 import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { hasHomeMechanicService } from "@shared/garage-services.js";
@@ -109,7 +110,7 @@ export const garagesRouter = router({
       id: garagesPublics.id, name: garagesPublics.name, city: garagesPublics.city,
       country: garagesPublics.country, services: garagesPublics.services,
     }).from(garagesPublics).where(and(
-      eq(garagesPublics.status, "valide"), eq(garagesPublics.country, input.country),
+      publicGarageVisibleSql, eq(garagesPublics.country, input.country),
       sql`lower(trim(${garagesPublics.city})) = lower(${input.city})`,
       sql`${garagesPublics.ownerId} > 0`,
     )).orderBy(garagesPublics.name);
@@ -124,17 +125,20 @@ export const garagesRouter = router({
         q: z.string().optional(),
         city: z.string().optional(),
         country: z.string().optional(),
+        publicDirectory: z.boolean().optional(),
         limit: z.number().min(1).max(100).default(30),
         offset: z.number().min(0).default(0),
       }),
     )
     .query(async ({ input }) => {
-      const conds = [eq(garagesPublics.status, "valide")];
+      const conds = [publicGarageVisibleSql];
       if (input.city) conds.push(ilike(garagesPublics.city, `%${input.city}%`));
       // Filtrage par pays actif : on tolère les fiches sans pays (legacy) pour
       // ne masquer aucun garage existant. Même règle que les annonces.
       if (input.country) {
-        conds.push(or(eq(garagesPublics.country, input.country), isNull(garagesPublics.country))!);
+        conds.push(input.publicDirectory
+          ? eq(garagesPublics.country, input.country)
+          : or(eq(garagesPublics.country, input.country), isNull(garagesPublics.country))!);
       }
       if (input.q) conds.push(ilike(garagesPublics.name, `%${input.q}%`));
       const where = and(...conds);
@@ -142,7 +146,7 @@ export const garagesRouter = router({
         .select(publicGarageFields)
         .from(garagesPublics)
         .where(where)
-        .orderBy(desc(garagesPublics.featured), desc(garagesPublics.rating))
+        .orderBy(...(input.publicDirectory ? [garagesPublics.name, garagesPublics.id] : [desc(garagesPublics.featured), desc(garagesPublics.rating)]))
         .limit(input.limit)
         .offset(input.offset);
       const [{ count }] = await db
@@ -158,7 +162,7 @@ export const garagesRouter = router({
       const [g] = await db
         .select(publicGarageFields)
         .from(garagesPublics)
-        .where(and(eq(garagesPublics.id, input.id),eq(garagesPublics.status,"valide")))
+        .where(and(eq(garagesPublics.id, input.id),publicGarageVisibleSql))
         .limit(1);
       if (!g) throw new TRPCError({ code: "NOT_FOUND" });
       return cleanPublicGarage(g);
@@ -174,7 +178,7 @@ export const garagesRouter = router({
         .from(garagesPublics)
         .where(
           and(
-            eq(garagesPublics.status, "valide"),
+            publicGarageVisibleSql,
             isNumeric ? eq(garagesPublics.id, Number(input.slug)) : eq(garagesPublics.slug, input.slug),
           ),
         )

@@ -73,3 +73,49 @@
 .mka-investor-assistance-heading h1,.mka-investor-info-card h2{color:#173c42}.mka-investor-assistance-heading>p:last-child,.mka-investor-info-card p,.mka-investor-assistance-actions small{color:#526b6b}
 .mka-investor-assistance-actions a,.mka-investor-info-card{border-color:#d5e4df}.mka-investor-assistance-actions a,.mka-investor-info-list svg,.mka-investor-step{color:#24564e}.mka-investor-step,.mka-investor-model-terms>div{background:#e6f2ec}.mka-investor-model-terms dt{color:#24564e}.mka-investor-model-terms dd{color:#526b6b}
 @media (max-width:350px){.mka-investor-hero-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.mka-investor-primary,.mka-investor-secondary{font-size:12px;padding:7px;min-height:44px}.mka-investor-hero-actions svg{width:15px;height:15px}}
+/* Investor's own workflow, separate from the public vitrine: compact work cards, no fake metrics. */
+.mka-investor-workspace{display:grid;gap:12px}
+.mka-investor-work-heading{text-align:center;padding:12px 8px 4px;color:#173c42}
+.mka-investor-work-heading .mka-investor-page-kicker{justify-content:center;color:#87671b}
+.mka-investor-work-heading h1{font-size:clamp(23px,5.6vw,36px);line-height:1.16;font-weight:850;letter-spacing:-.03em;text-wrap:balance;margin:8px auto;max-width:660px}
+.mka-investor-work-heading>p:last-child{font-size:13px;color:#526b6b;line-height:1.45}
+.mka-investor-work-card{background:white;border:1px solid #d5e4df;border-radius:16px;padding:13px;min-width:0;box-shadow:0 3px 14px #143b3a08}
+.mka-investor-work-card h2{font-size:17px;font-weight:850;color:#173c42;line-height:1.25;text-align:center}
+.mka-investor-work-title{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.mka-investor-work-title a,.mka-investor-home-support a{display:inline-flex;align-items:center;gap:5px;min-height:44px;font-size:12px;font-weight:800;color:#24564e}
+.mka-investor-work-title h2{text-align:left}
+.mka-investor-home-guest{font-size:12px;color:#526b6b;line-height:1.45;margin:4px 0 11px}
+.mka-investor-tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.mka-investor-tool-grid>a{display:grid;align-content:start;min-width:0;gap:4px;padding:9px;border-radius:11px;background:#f3f8f6;border:1px solid #dce8e4;color:#173c42;min-height:102px;overflow-wrap:anywhere}
+.mka-investor-tool-grid strong{font-size:13px;line-height:1.3}
+.mka-investor-tool-grid small{font-size:11px;line-height:1.4;color:#526b6b}
+.mka-investor-tool-icon{display:inline-grid;width:34px;height:34px;place-items:center;border-radius:8px;background:#dceddf;color:#22635a}
+.mka-investor-home-summary{display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0 12px}
+.mka-investor-home-summary a{min-width:0;border:1px solid #d5e4df;border-radius:11px;background:#eef5f1;color:#24564e;padding:10px;display:grid;gap:4px;font-size:12px}
+.mka-investor-home-summary strong{font-size:clamp(15px,3vw,20px);overflow-wrap:anywhere}.mka-investor-home-summary small{font-size:10px;color:#526b6b}
+.mka-investor-work-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.mka-investor-outline{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:44px;border:1px solid #22635a;border-radius:11px;color:#24564e;background:white;padding:8px;text-align:center;font-size:13px;font-weight:800;line-height:1.25}
+.mka-investor-outline svg{flex:none}
+.mka-investor-risk-note{display:flex;align-items:flex-start;justify-content:center;gap:6px;color:#526b6b;text-align:center;font-size:11px;line-height:1.4;margin-top:10px}.mka-investor-risk-note svg{flex:none;color:#87671b}
+.mka-investor-work-media .mka-investor-hero-content{max-width:none;text-align:center;padding:18px 12px}.mka-investor-work-media .mka-investor-eyebrow{justify-content:center}.mka-investor-work-media h2{font-size:clamp(17px,4vw,25px);font-weight:850;margin:5px 0 12px}.mka-investor-workspace .mka-investor-promo{margin-top:0}
+.mka-investor-home-support{text-align:center}.mka-investor-home-support a{justify-content:center;margin-inline:8px}
+.mka-investor-univers-heading{text-align:center;display:grid;justify-items:center;gap:4px}
+.mka-investor-native-univers{background:#eef4f3;color:#193e42}
+.mka-investor-native-univers p{text-align:center}.mka-investor-univers-list{display:grid;gap:12px;margin-top:14px}
+.mka-investor-univers-family{display:grid;grid-template-columns:minmax(76px,25%) minmax(0,1fr);align-items:stretch;border-color:#d5e4df}
+.mka-investor-univers-family>img{width:100%;height:100%;min-height:95px;object-fit:cover}
+.mka-investor-univers-family h3{color:#173c42;margin-bottom:8px;font-size:14px}
+.mka-investor-univers-family ul li a{min-height:44px;color:#24564e;background:#edf5f2;font-size:13px}
+.mka-investor-assistance-heading{text-align:center}.mka-investor-assistance-heading .mka-investor-page-kicker{justify-content:center}
+.mka-investor-application-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;background:#fff;border:1px solid #d5e4df;padding:8px;border-radius:12px}
+.mka-investor-application-nav a{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;gap:5px;padding:5px;border-radius:8px;background:#eff6f2;color:#24564e;font-size:12px;font-weight:750}
+.mka-investor-application-next{display:flex;justify-content:flex-end;align-items:center;margin-top:12px;color:#24564e;font-size:13px;font-weight:800;min-height:44px;text-decoration:underline}
+.mka-investor-application-section{scroll-margin-top:94px}
+@media(min-width:650px){.mka-investor-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.mka-investor-univers-list{grid-template-columns:repeat(2,minmax(0,1fr))}.mka-investor-workspace .mka-investor-work-card{padding:18px}.mka-investor-application-nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:350px){.mka-investor-work-title{justify-content:center}.mka-investor-work-title h2{text-align:center}.mka-investor-work-actions{grid-template-columns:1fr}.mka-investor-univers-family{grid-template-columns:minmax(60px,23%) minmax(0,1fr)}}
+/* Separate WEB presentation; all details remain in their original section/anchor. */
+.mka-investor-web-vitrine main>section>h2,.mka-investor-web-vitrine #modele>p:first-child,.mka-investor-web-vitrine #profils-investisseurs>p,.mka-investor-web-vitrine #services-investisseurs>p{text-align:center}
+.mka-investor-vitrine-details{border:1px solid #d6e0e8;background:#fff;border-radius:12px;padding:10px;font-size:13px;color:#17456b}
+.mka-investor-vitrine-details summary,.mka-investor-on-dark-details summary{cursor:pointer;min-height:44px;font-weight:750;padding-block:10px;line-height:1.3}
+.mka-investor-vitrine-details[open]>summary{margin-bottom:5px}
+.mka-investor-on-dark-details summary{color:#e4c468;font-size:12px}

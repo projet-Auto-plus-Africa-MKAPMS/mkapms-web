@@ -181,8 +181,8 @@ function IntelligenceWorkspace() {
   const { user,token,isSessionLoading } = useAuth();
   const location=useLocation(),navigate=useNavigate();
   const [brouillonMetier,setBrouillonMetier]=useState<BrouillonMetier|null>(null);
-  const [module, setModule] = useState<CleModule>(()=>{const params=new URLSearchParams(location.search);return params.get("connecteurs")==="1"?(user?.role==="super_admin"?"parametres":"plugins"):params.get("rappels")==="1"&&user?.role!=="super_admin"?"rappels-personnels":isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"?"notifications-personnelles":"conversation";});
-  useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("connecteurs")==="1"){setModule(user?.role==="super_admin"?"parametres":"plugins");setWorkMode(false)}else if(params.get("rappels")==="1"&&user?.role!=="super_admin"){setModule("rappels-personnels");setWorkMode(false)}else if(isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"){setModule("notifications-personnelles");setWorkMode(false)}},[location.search,user?.role]);
+  const [module, setModule] = useState<CleModule>(()=>{const params=new URLSearchParams(location.search);return params.get("connecteurs")==="1"?(user?.role==="super_admin"?"parametres":"plugins"):params.get("rappels")==="1"&&user?.role!=="super_admin"?"rappels-personnels":isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"?"notifications-personnelles":isDedicatedVariant("intelligence")&&user?.role!=="super_admin"&&params.get("compte")==="1"?"compte-ia":isDedicatedVariant("intelligence")&&user?.role!=="super_admin"&&params.get("parametres")==="1"?"parametres":"conversation";});
+  useEffect(()=>{const params=new URLSearchParams(location.search);if(params.get("connecteurs")==="1"){setModule(user?.role==="super_admin"?"parametres":"plugins");setWorkMode(false)}else if(params.get("rappels")==="1"&&user?.role!=="super_admin"){setModule("rappels-personnels");setWorkMode(false)}else if(isDedicatedVariant("intelligence")&&params.get("notifications")==="1"&&user?.role!=="super_admin"){setModule("notifications-personnelles");setWorkMode(false)}else if(isDedicatedVariant("intelligence")&&user?.role!=="super_admin"&&params.get("compte")==="1"){setModule("compte-ia");setWorkMode(false)}else if(isDedicatedVariant("intelligence")&&user?.role!=="super_admin"&&params.get("parametres")==="1"){setModule("parametres");setWorkMode(false)}},[location.search,user?.role]);
   const [workMode, setWorkMode] = useState(false);
   const [moduleSearch, setModuleSearch] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -294,7 +294,7 @@ function IntelligenceWorkspace() {
   const choose = (key: CleModule) => {
     if(!moduleAutorise(key))return;
     if (key === "developpeur") { setWorkMode(true); setModule("conversation"); }
-    else { if (key === "conversation") setWorkMode(false); setModule(key); }
+    else { const target=nativePersonal&&key==="accueil"?"conversation":key; if (target === "conversation") setWorkMode(false); setModule(target); }
     setMenuOpen(false);
     if(!estDirection)setModuleSearch("");
   };
@@ -334,18 +334,21 @@ function IntelligenceWorkspace() {
 
   const matchMenu=(label:string)=>normalise(label).includes(normalise(moduleSearch.trim()));
   const visibleTop=topItems.filter(([label])=>estDirection?normalise(label).includes(normalise(moduleSearch)):matchMenu(label));
-  const visibleWork=workItems.filter(([label])=>estDirection||matchMenu(label));
-  const visiblePersonal=["Abonnements","Mon portefeuille IA","Notifications de mon compte","Mes connexions chiffrées"].filter(matchMenu);
+  const visibleWork=workItems.filter(([label])=>(!nativePersonal||label!=="Documents"&&label!=="Accueil")&&(estDirection||matchMenu(label)));
+  const visiblePersonal=["Abonnements","Mon portefeuille IA","Notifications de mon compte","Mes connexions chiffrées",...(nativePersonal?["Aide et assistance","Confidentialité"]:[])].filter(matchMenu);
   const coffreVisible=coffreAutorise&&matchMenu("Coffre de la plateforme autorisé");
   const visibleTeasers=fonctionsTeasees.filter(({label,detail})=>matchMenu(label+" "+detail));
   const renderNav = (withHistory: boolean) => <div className="alhud-approved-menu">
-    <div className="alhud-menu-brand">{!estDirection&&isDedicatedVariant("intelligence")&&<Sparkles aria-hidden="true" className="alhud-independent-mark"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
+    <div className="alhud-menu-brand">{nativePersonal&&<img src="/icon-intelligence-vitrine-v2-192.png" alt="" className="alhud-independent-mark rounded-md object-contain"/>}<strong>AL-HUDHUD·M</strong><Search/></div>
     <button type="button" className="alhud-menu-account" onClick={()=>{choose(estDirection?"parametres":"compte-ia");}}>
       <UserRound/><span><strong>{user.name || "Mon compte"}</strong><small>{LABEL_NIVEAU[niveau]}</small></span><ChevronRight/>
     </button>
     <label className="alhud-search"><input type="search" value={moduleSearch} onChange={e=>setModuleSearch(e.target.value)} placeholder="Rechercher…" aria-label="Rechercher"/></label>
+    {nativePersonal&&(matchMenu("Chat")||matchMenu("Accueil"))&&<button type="button" className="alhud-chat-cta" onClick={()=>choose("conversation")}><MessageCircle/> Chat</button>}
+    {nativePersonal&&withHistory?<div ref={setHistorySlot} className="alhud-menu-history" aria-label="Conversations"/>:null}
+    {nativePersonal&&visibleTop.length>0&&<h3>Mon espace</h3>}
     <nav>{visibleTop.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav>
-    {withHistory ? <div ref={setHistorySlot} className="alhud-menu-history" aria-label="Conversations"/> : null}
+    {withHistory&&!nativePersonal ? <div ref={setHistorySlot} className="alhud-menu-history" aria-label="Conversations"/> : null}
     {estDirection ? (<>
     <h3>Espaces IA</h3>
     <button type="button" className="selected" onClick={()=>choose("accueil")}><Database/><span>Plateforme principale</span><ChevronRight/></button>
@@ -353,17 +356,19 @@ function IntelligenceWorkspace() {
       ? <a href={boutique.url} target="_blank" rel="noopener noreferrer" onClick={()=>setMenuOpen(false)} aria-label="Ouvrir la Boutique (nouvel onglet)"><ShoppingCart/><span>Boutique</span><ChevronRight/></a>
       : <div role="status" className="alhud-menu-item-disabled" aria-label="Boutique non reliée"><ShoppingCart/><span>Boutique</span><small>{boutique.chargement ? "…" : "non reliée"}</small></div>}
     </>) : null}
-    {visibleWork.length>0&&<><h3>Notre travail</h3>
+    {visibleWork.length>0&&<><h3>{nativePersonal?"Réglages et recherche":"Notre travail"}</h3>
     <nav>{visibleWork.map(([label,Icon,key])=><button key={label} type="button" onClick={()=>choose(key)}><Icon/><span>{label}</span><ChevronRight/></button>)}</nav></>}
-    {!estDirection&&(visiblePersonal.length>0||coffreVisible) ? <nav aria-label="Abonnements personnels">
+    {!estDirection&&(visiblePersonal.length>0||coffreVisible) ? <>{nativePersonal&&<h3>Compte et assistance</h3>}<nav aria-label="Abonnements personnels">
       {matchMenu("Abonnements")&&<Link to="/ia/abonnements" onClick={()=>setMenuOpen(false)}><Crown/><span>Abonnements</span><ChevronRight/></Link>}
       {matchMenu("Mon portefeuille IA")&&<Link to="/utilisateurs/portefeuille-ia" onClick={()=>setMenuOpen(false)}><Wallet/><span>Mon portefeuille IA</span><ChevronRight/></Link>}
       {matchMenu("Notifications de mon compte")&&<Link to="/notifications" aria-label="Notifications de mon compte" onClick={()=>setMenuOpen(false)}>{nativePersonal?<Bell/>:<MessageCircle/>}<span>Notifications de mon compte{unreadIACount>0&&<small className="block text-blue-700">{unreadIACount} non lue(s)</small>}</span><ChevronRight/></Link>}
       {matchMenu("Mes connexions chiffrées")&&<Link to="/compte?tab=assistant-ia" onClick={()=>setMenuOpen(false)}><KeyRound/><span>Mes connexions chiffrées</span><ChevronRight/></Link>}
+      {nativePersonal&&matchMenu("Aide et assistance")&&<Link to="/aide" onClick={()=>setMenuOpen(false)}><ShieldCheck/><span>Aide et assistance</span><ChevronRight/></Link>}
+      {nativePersonal&&matchMenu("Confidentialité")&&<Link to="/confidentialite" onClick={()=>setMenuOpen(false)}><ShieldCheck/><span>Confidentialité</span><ChevronRight/></Link>}
       {coffreVisible?<button type="button" onClick={()=>choose("coffre")}><KeyRound/><span>Coffre de la plateforme autorisé</span><ChevronRight/></button>:null}
-    </nav> : null}
+    </nav></> : null}
 
-    {!installPrompt.isStandalone&&(estDirection||matchMenu("Installer AL-HUDHUD·M Application")) ? (<>
+    {!nativePersonal&&!installPrompt.isStandalone&&(estDirection||matchMenu("Installer AL-HUDHUD·M Application")) ? (<>
       <h3>Application</h3>
       <nav>
         <button
@@ -400,8 +405,8 @@ function IntelligenceWorkspace() {
         </Link>
       )}</nav>
     </>) : null}
-    {!estDirection&&moduleSearch.trim()&&!visibleTop.length&&!visibleWork.length&&!visiblePersonal.length&&!coffreVisible&&!visibleTeasers.length&&!(matchMenu("Chat")||(!installPrompt.isStandalone&&matchMenu("Installer AL-HUDHUD·M Application")))&&<p role="status" className="px-2 text-sm text-slate-600">Aucune rubrique correspondante. Les conversations se recherchent dans Récents.</p>}
-    {(estDirection||matchMenu("Chat"))&&<button type="button" className="alhud-chat-cta" onClick={()=>choose("conversation")}><MessageCircle/> Chat</button>}
+    {!estDirection&&moduleSearch.trim()&&!visibleTop.length&&!visibleWork.length&&!visiblePersonal.length&&!coffreVisible&&!visibleTeasers.length&&!(matchMenu("Chat")||(nativePersonal&&matchMenu("Accueil"))||(!nativePersonal&&!installPrompt.isStandalone&&matchMenu("Installer AL-HUDHUD·M Application")))&&<p role="status" className="px-2 text-sm text-slate-600">Aucune rubrique correspondante. Les conversations se recherchent dans Récents.</p>}
+    {!nativePersonal&&(estDirection||matchMenu("Chat"))&&<button type="button" className="alhud-chat-cta" onClick={()=>choose("conversation")}><MessageCircle/> Chat</button>}
   </div>;
   const nav = renderNav(false);
 
@@ -410,8 +415,8 @@ function IntelligenceWorkspace() {
       <button ref={menuTrigger} type="button" className={nativePersonal?"alhud-round-button relative":"alhud-round-button"} onClick={()=>setMenuOpen(true)} aria-label="Ouvrir le menu" aria-haspopup={!estDirection?"dialog":undefined} aria-expanded={!estDirection?menuOpen:undefined} title={unreadIACount>0?unreadIACount+" notifications non lues":undefined}><Menu/>{unreadIACount>0&&<span aria-hidden="true" className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-[#1670be] px-1 text-[10px] font-bold text-white">{unreadIACount>99?"99+":unreadIACount}</span>}</button>
       {travailAutorise ? (
       <div className="alhud-platform-switch" aria-label="Mode de travail">
-        <button type="button" className={!modeTravail ? "active" : ""} onClick={()=>choose("conversation")}>Chat</button>
-        <button type="button" className={modeTravail ? "active" : ""} onClick={()=>choose("developpeur")}>Travail</button>
+        <button type="button" className={!modeTravail&&(!nativePersonal||moduleVisible==="conversation") ? "active" : ""} aria-pressed={nativePersonal?!modeTravail&&moduleVisible==="conversation":undefined} onClick={()=>choose("conversation")}>Chat</button>
+        <button type="button" className={modeTravail&&(!nativePersonal||moduleVisible==="conversation") ? "active" : ""} aria-pressed={nativePersonal?modeTravail&&moduleVisible==="conversation":undefined} onClick={()=>choose("developpeur")}>Travail</button>
       </div>
       ) : !estDirection&&isDedicatedVariant("intelligence")?<span className="alhud-compact-title">AL-HUDHUD·M</span>:null}
       <div className="alhud-header-actions">

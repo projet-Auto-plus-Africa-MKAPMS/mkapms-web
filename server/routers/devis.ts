@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { z } from "zod";
 import { and,desc,eq,inArray,sql } from "drizzle-orm";
@@ -106,7 +107,7 @@ export const devisRouter = router({
   estimerTarifs:publicProcedure.input(z.object({garageIds:z.array(z.number().int().positive()).max(20),keys:z.array(z.string().max(200)).max(30),country:z.string().regex(/^[A-Z]{2}$/)})).query(async({input})=>{
     if(!input.garageIds.length||!input.keys.length)return [];
     const country=await getCountry(input.country);if(!country?.active||!Number.isFinite(Number(country.tvaRate))||Number(country.tvaRate)<0||Number(country.tvaRate)>100)return [];
-    const garages=await db.select({id:garagesPublics.id}).from(garagesPublics).where(and(inArray(garagesPublics.id,input.garageIds),eq(garagesPublics.status,"valide"),eq(garagesPublics.country,input.country)));
+    const garages=await db.select({id:garagesPublics.id}).from(garagesPublics).where(and(inArray(garagesPublics.id,input.garageIds),publicGarageVisibleSql,eq(garagesPublics.country,input.country)));
     if(!garages.length)return [];
     const keys=[...new Set(input.keys)];const rows=await db.select().from(garageServiceTariffs).where(and(inArray(garageServiceTariffs.garageId,garages.map(g=>g.id)),inArray(garageServiceTariffs.serviceKey,keys),eq(garageServiceTariffs.active,true),eq(garageServiceTariffs.currency,country.defaultCurrency)));
     return garages.map(g=>{
@@ -288,7 +289,7 @@ function arrondir(montant: number): number {
 const err=(code:"NOT_FOUND"|"FORBIDDEN"|"BAD_REQUEST"|"CONFLICT"|"PRECONDITION_FAILED",message:string)=>new TRPCError({code,message});
 type Tx=Parameters<Parameters<typeof db.transaction>[0]>[0];
 async function garageChoisiValide(id:number){
-  const [g]=await db.select().from(garagesPublics).where(and(eq(garagesPublics.id,id),eq(garagesPublics.status,"valide"))).limit(1);
+  const [g]=await db.select().from(garagesPublics).where(and(eq(garagesPublics.id,id),publicGarageVisibleSql)).limit(1);
   if(!g?.ownerId||!g.country)throw err("NOT_FOUND","Garage indisponible ou non attribué.");return g;
 }
 async function devisClientVerrouille(tx:Tx,devisId:number,uid:number){

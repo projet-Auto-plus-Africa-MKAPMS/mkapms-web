@@ -14,7 +14,7 @@ import {
   Briefcase, Building2, Stethoscope, BadgeCheck, CarFront, Bus, HardHat,
   Fuel, History, Lock, Hammer, Receipt, Scale, Banknote, CircleDollarSign,
   BookOpen, Cog, Play, Pause, Bell, MessageSquare, Wallet, User,
-  QrCode, RefreshCw, ThumbsUp,
+  QrCode, RefreshCw, ThumbsUp, Home as HomeIcon,
   SlidersHorizontal, ChevronUp, ShoppingBag, X
 } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -32,6 +32,7 @@ import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
 import MarketplaceFooter from "../components/MarketplaceFooter";
 import HomeAdScreen from "../components/HomeAdScreen";
+import MainAppJourneys from "../components/MainAppJourneys";
 import { approximateHomePosition, homeDistanceKm, type HomeProximity } from "@shared/home-proximity";
 import { lirePosition } from "../lib/position";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
@@ -67,7 +68,7 @@ const HOME_HERO_VIDEOS = [
   { src: "/videos/home/home_acheter.mp4", label: "Acheter un véhicule", to: "/acheter" },
   { src: "/videos/home/home_vendre.mp4", label: "Vendre mon véhicule", to: "/vendre" },
   { src: "/videos/home/home_louer.mp4", label: "Trouver une location", to: "/louer" },
-  { src: "/videos/home/home_reparer.mp4", label: "Réparation et entretien", to: "/devis" },
+  { src: "/videos/home/home_reparer.mp4", label: "Réparation et entretien", to: "/garages" },
   { src: "/videos/home/home_finance.mp4", label: "Découvrir Finance+", to: "/finance" },
   { src: "/videos/home/home_services.mp4", label: "Tous les services", to: "/services" },
 ];
@@ -77,7 +78,7 @@ const HOME_SERVICE_VIDEOS = [
   { src: "/videos/home/home_acheter.mp4", label: "Acheter", sub: "Un véhicule", to: "/acheter", icon: "🚗" },
   { src: "/videos/home/home_vendre.mp4", label: "Vendre", sub: "Mon véhicule", to: "/vendre", icon: "🏷️" },
   { src: "/videos/home/home_louer.mp4", label: "Louer", sub: "Un véhicule", to: "/louer", icon: "🔑" },
-  { src: "/videos/home/home_reparer.mp4", label: "Réparer", sub: "Mon véhicule", to: "/devis", icon: "🔧" },
+  { src: "/videos/home/home_reparer.mp4", label: "Réparer", sub: "Mon véhicule", to: "/garages", icon: "🔧" },
   { src: "/videos/home/home_finance.mp4", label: "Finance+", sub: "Financement auto", to: "/finance", icon: "💳" },
   { src: "/videos/home/home_services.mp4", label: "Services", sub: "Livraison, CT, démarches", to: "/services", icon: "⚙️" },
   { src: "/videos/home/home_livraison.mp4", label: "Livraison", sub: "Moto, utilitaire, fourgon", to: "/livraison", icon: "📦" },
@@ -150,7 +151,7 @@ const HOME_DISCOVERY = [
   { title: "Pièces & accessoires", sub: "Trouvez votre référence", photo: "/b2b-pro/pieces.webp", to: "/pieces", tone: "mka-tone-teal" },
   { title: "Utilitaires & flottes", sub: "Vos besoins professionnels", photo: "/categories/cover_utilitaires.jpg", to: "/acheter/utilitaires", tone: "mka-tone-blue" },
   { title: "Offres véhicules", sub: "Voir les promotions disponibles", photo: "/categories/cover_promo.jpg", to: "/acheter/promotions", tone: "mka-tone-rust" },
-  { title: "VTC & taxis", sub: "Solutions de mobilité", photo: "/categories/cover_vtc_taxi.jpg", to: "/louer/vtc-taxi", tone: "mka-tone-indigo" },
+  { title: "VTC & taxis", sub: "Location de véhicules taxi et VTC", photo: "/categories/cover_vtc_taxi.jpg", to: "/louer/vtc-taxi", tone: "mka-tone-indigo" },
 ];
 const HOME_SERVICE_DISCOVERY = [
   { title: "Atelier & entretien", sub: "Trouver un professionnel", photo: "/b2b-pro/garage.webp", to: "/garages", tone: "mka-tone-blue" },
@@ -160,11 +161,11 @@ const HOME_SERVICE_DISCOVERY = [
   { title: "Estimation automobile", sub: "Évaluez votre véhicule", photo: "/categories/cover_mkapms.jpg", to: "/acheter/estimation", tone: "mka-tone-rust" },
 ];
 
-function HomeDiscovery({ title, items, testId }: {title: string; items: typeof HOME_DISCOVERY; testId: string}) {
+function HomeDiscovery({ title, items, testId, allTo }: {title: string; items: typeof HOME_DISCOVERY; testId: string; allTo: string}) {
   return <section className="bg-white px-4 py-4">
-    <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="mb-3 flex flex-col items-center justify-center gap-1 text-center">
       <h2 className="font-black text-base text-[#111]">{title}</h2>
-      <Link to="/univers" className="shrink-0 text-[11px] font-bold text-[#475569]">Tout explorer <span aria-hidden="true">→</span></Link>
+      <Link to={allTo} className="shrink-0 text-[11px] font-bold text-[#475569]">Tout explorer <span aria-hidden="true">→</span></Link>
     </div>
     <AutoHomeRail testId={testId} label={title}>
       {items.map(item => <Link key={item.to} to={item.to} className={`mka-home-discovery-card snap-start shrink-0 relative overflow-hidden rounded-2xl ${item.tone}`}>
@@ -229,7 +230,7 @@ function HomeListingRail({ title, listings, zone, type, family, loading, error, 
   }) {
   if (hideEmpty && !listings.length) return null;
   return <section data-testid={testId} className="px-4 py-4 bg-white border-t border-[#E5E7EB]">
-    <div className="mb-3 flex items-start justify-between gap-2">
+    <div className="mb-3 flex flex-col items-center justify-center gap-1 text-center">
       <div className="min-w-0"><h2 className="text-base font-bold text-[#111]">{title}</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}</p></div>
       <Link to={homeCatalogueHref(zone,type,family)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800">{zone.proximite ? "Catalogue complet" : "Catalogue"} <ArrowRight size={12} className="inline"/></Link>
     </div>
@@ -829,116 +830,8 @@ export default function Home() {
     }
   }
 
-  return (
-    <div className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
-
-      {/* Header premium — DESKTOP UNIQUEMENT (mobile/tablette : header partagé du Layout) */}
-      <HomeHeaderDesktop />
-      {/* Spacer desktop pour compenser le header fixe (aucun effet mobile/tablette) */}
-      <div aria-hidden="true" className="mka-home-desktop-spacer hidden lg:block" />
-
-      {/* ═══════════════════════════════════════════════════════════════════
-          LAYOUT 3 COLONNES : PUB GAUCHE | CONTENU | PUB DROITE
-          ═══════════════════════════════════════════════════════════════════ */}
-      <div className="w-full min-w-0 max-w-[1400px] xl:max-w-[1680px] 2xl:max-w-[1800px] mx-auto flex">
-
-        {/* ── PUB GAUCHE (desktop seulement) ── */}
-        <aside className="hidden xl:flex flex-col gap-4 w-[160px] shrink-0 pt-4 pl-2 sticky top-20 self-start h-fit">
-          {ADS_LEFT.map((ad, i) => (
-            <Link key={i} to={ad.to} className={`${ad.color} rounded-xl p-3 text-white text-center hover:opacity-90 transition`}>
-              <p className="text-[9px] uppercase tracking-wide opacity-80">À DÉCOUVRIR</p>
-              <p className="mt-2 text-lg font-black leading-tight">{ad.titre}</p>
-              <p className="text-[10px] mt-1 opacity-90">{ad.sous}</p>
-              {ad.prix && <p className="text-xl font-black mt-1">{ad.prix}</p>}
-              <span className="mt-2 inline-block rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold">{ad.cta}</span>
-            </Link>
-          ))}
-        </aside>
-
-        {/* ── CONTENU PRINCIPAL ── */}
-        <main className="flex-1 min-w-0">
-
-          {/* Vitrine mobile du navigateur uniquement. L'accueil installé et
-              toutes ses sections, publicités et actions restent inchangés. */}
-          {vitrineWeb && (
-            <section aria-label="Présentation du site internet MKA.P-MS" data-testid="main-web-home-intro" className="lg:hidden border-b border-[#e5d6ae] bg-[#fffdf8] px-4 py-4">
-              <div className="mx-auto max-w-2xl min-w-0 text-center">
-                <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#775b22]">MKA.P-MS · Site internet</p>
-                <p className="mt-1 text-[19px] font-extrabold leading-tight text-[#183B56]">Découvrez notre univers automobile</p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-700">Présentation de nos services et accès aux annonces, selon votre destination.</p>
-              </div>
-            </section>
-          )}
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 2 — HERO PREMIUM VIDÉO CAROUSEL
-              ═══════════════════════════════════════════════════════════════ */}
-          <section ref={heroRef} data-testid="home-video-hero" className="relative isolate overflow-hidden bg-[#111]">
-            {HOME_HERO_VIDEOS.map((v, i) => (
-              <video
-                key={v.src}
-                ref={(el) => { heroVideoRefs.current[i] = el; }}
-                src={v.src}
-                poster={v.src.replace(/\.mp4$/, ".jpg")}
-                muted playsInline loop preload={heroLite || heroReducedMotion ? "none" : i === heroVidIdx ? "auto" : "metadata"}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
-                style={{ opacity: i === heroVidIdx ? 1 : 0 }}
-              />
-            ))}
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
-            <div className={`relative z-10 flex min-h-[220px] flex-col items-center justify-center px-5 text-center md:min-h-[340px] md:px-8 lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px] ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
-              <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
-              <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-[1.07] text-white">Achetez, vendez, louez, réparez</h1>
-              <p className="mt-2 max-w-xl text-xs leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>
-              <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
-            </div>
-            {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
-              aria-label={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
-              title={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
-              className="absolute right-[8px] bottom-[8px] z-20 grid h-[44px] w-[44px] place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>
-              {heroLite || heroPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-            </button>}
-          </section>
-
-          <PublicPartnerInvitation compact/>
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 3 — UNIVERS MKA.P-MS (Acheter, Vendre, Louer, Réparer, Boutique)
-              ═══════════════════════════════════════════════════════════════ */}
-          <section className="bg-white px-4 py-3 md:py-5">
-            <div className="grid grid-cols-5 gap-1.5 md:gap-3 max-w-2xl lg:max-w-none mx-auto">
-              {[
-                { icon: Search, label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
-                { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
-                { icon: KeyRound, label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
-                { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/devis", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
-                { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: SHOP_PUBLIC_ENTRY, pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
-              ].map((a) => (
-                <Link
-                  key={a.to}
-                  to={a.to}
-                  reloadDocument={a.pending}
-                  aria-label={a.pending ? "Ouvrir MKA.P-MS SHOP" : a.label}
-                  title={a.pending ? "Ouvrir la boutique MKA.P-MS" : undefined}
-                  className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white p-2 md:gap-1.5 md:p-3 text-center ${a.hoverBorder} hover:shadow-md transition`}
-                >
-                  <div className={`flex h-9 w-9 md:h-12 md:w-12 items-center justify-center rounded-full border ${a.iconBorder} ${a.iconBg}`}>
-                    <a.icon size={18} className={a.iconClass} />
-                  </div>
-                  <span className="text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] truncate max-w-full">{a.label}</span>
-                  <span className="text-[7px] md:text-[11px] text-[#475569] truncate max-w-full">{a.sub}</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-
-
-          {/* ═══════════════════════════════════════════════════════════════
-              SECTION 3B — BARRE DE RECHERCHE UNIVERSELLE
-              ═══════════════════════════════════════════════════════════════ */}
-          <span aria-hidden="true" data-home-search-anchor className="mka-home-search-anchor" />
+  const rechercheUniverselle = <>
+<span aria-hidden="true" data-home-search-anchor className="mka-home-search-anchor" />
           <section className="mka-home-search-sticky px-4 py-2.5" data-testid="home-intelligent-search">
             <div className="max-w-2xl lg:max-w-none mx-auto">
               <div className="mka-home-search-panel rounded-2xl px-3 py-1.5">
@@ -995,6 +888,118 @@ export default function Home() {
               </div>
             </div>
           </section>
+  </>;
+
+  return (
+    <div data-home-presentation={vitrineWeb?"site":"application"} className="mka-marketplace-home bg-[#F5F3EF] min-h-screen">
+
+      {/* Header premium — DESKTOP UNIQUEMENT (mobile/tablette : header partagé du Layout) */}
+      <HomeHeaderDesktop />
+      {/* Spacer desktop pour compenser le header fixe (aucun effet mobile/tablette) */}
+      <div aria-hidden="true" className="mka-home-desktop-spacer hidden lg:block" />
+
+      {/* ═══════════════════════════════════════════════════════════════════
+          LAYOUT 3 COLONNES : PUB GAUCHE | CONTENU | PUB DROITE
+          ═══════════════════════════════════════════════════════════════════ */}
+      <div className="w-full min-w-0 max-w-[1400px] xl:max-w-[1680px] 2xl:max-w-[1800px] mx-auto flex">
+
+        {/* ── PUB GAUCHE (desktop seulement) ── */}
+        <aside className="hidden xl:flex flex-col gap-4 w-[160px] shrink-0 pt-4 pl-2 sticky top-20 self-start h-fit">
+          {ADS_LEFT.map((ad, i) => (
+            <Link key={i} to={ad.to} className={`${ad.color} rounded-xl p-3 text-white text-center hover:opacity-90 transition`}>
+              <p className="text-[9px] uppercase tracking-wide opacity-80">À DÉCOUVRIR</p>
+              <p className="mt-2 text-lg font-black leading-tight">{ad.titre}</p>
+              <p className="text-[10px] mt-1 opacity-90">{ad.sous}</p>
+              {ad.prix && <p className="text-xl font-black mt-1">{ad.prix}</p>}
+              <span className="mt-2 inline-block rounded-full bg-white/20 px-3 py-1 text-[10px] font-bold">{ad.cta}</span>
+            </Link>
+          ))}
+        </aside>
+
+        {/* ── CONTENU PRINCIPAL ── */}
+        <main className="flex-1 min-w-0">
+          {!vitrineWeb && <>{rechercheUniverselle}<MainAppJourneys/></>}
+
+          {/* Vitrine mobile du navigateur uniquement. L'accueil installé et
+              toutes ses sections, publicités et actions restent inchangés. */}
+          {vitrineWeb && (
+            <section aria-label="Présentation du site internet MKA.P-MS" data-testid="main-web-home-intro" className="border-b border-[#e5d6ae] bg-[#fffdf8] px-4 py-2">
+              <div className="mx-auto max-w-2xl min-w-0 text-center">
+                <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#775b22]">MKA.P-MS · Site internet</p>
+              </div>
+            </section>
+          )}
+
+          {/* ═══════════════════════════════════════════════════════════════
+              SECTION 2 — HERO PREMIUM VIDÉO CAROUSEL
+              ═══════════════════════════════════════════════════════════════ */}
+          <section ref={heroRef} data-testid="home-video-hero" className="relative isolate overflow-hidden bg-[#111]">
+            {HOME_HERO_VIDEOS.map((v, i) => (
+              <video
+                key={v.src}
+                ref={(el) => { heroVideoRefs.current[i] = el; }}
+                src={v.src}
+                poster={v.src.replace(/\.mp4$/, ".jpg")}
+                muted playsInline loop preload={heroLite || heroReducedMotion ? "none" : i === heroVidIdx ? "auto" : "metadata"}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 motion-reduce:transition-none"
+                style={{ opacity: i === heroVidIdx ? 1 : 0 }}
+              />
+            ))}
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
+            <div className={`mka-home-hero-copy relative z-10 flex flex-col items-center justify-center px-5 text-center md:px-8 ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
+              <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
+              {vitrineWeb ? <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-tight text-white">Achetez, vendez, louez, réparez</h1> : <h2 className="mt-2 text-lg font-black text-white">À découvrir</h2>}
+              {vitrineWeb && <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>}
+              <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
+            </div>
+            {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
+              aria-label={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
+              title={heroLite ? "Lire le bandeau vidéo" : heroPaused ? "Reprendre le bandeau vidéo" : "Mettre le bandeau vidéo en pause"}
+              className="absolute right-[8px] bottom-[8px] z-20 grid h-[44px] w-[44px] place-items-center rounded-full border border-white/40 bg-black/50 text-white backdrop-blur-sm hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              onClick={()=>{if(heroLite){setHeroPlayOverride(true);setHeroPaused(false);}else setHeroPaused(v=>!v);}}>
+              {heroLite || heroPaused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+            </button>}
+          </section>
+
+          <PublicPartnerInvitation compact/>
+
+          {/* ═══════════════════════════════════════════════════════════════
+              SECTION 3 — UNIVERS MKA.P-MS (Acheter, Vendre, Louer, Réparer, Boutique)
+              ═══════════════════════════════════════════════════════════════ */}
+          {vitrineWeb && <section className="bg-white px-4 py-3 md:py-5">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-3 max-w-2xl lg:max-w-none mx-auto">
+              {[
+                { icon: Search, label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
+                { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
+                { icon: KeyRound, label: "LOUER", sub: "Un véhicule", to: "/louer", iconClass: "text-violet-600", iconBg: "bg-violet-50", iconBorder: "border-violet-200", hoverBorder: "hover:border-violet-300" },
+                { icon: Wrench, label: "RÉPARER", sub: "Mon véhicule", to: "/garages", iconClass: "text-orange-600", iconBg: "bg-orange-50", iconBorder: "border-orange-200", hoverBorder: "hover:border-orange-300" },
+                { icon: ShoppingBag, label: "BOUTIQUE", sub: "MKA.P-MS SHOP", to: SHOP_PUBLIC_ENTRY, pending: true, iconClass: "text-cyan-600", iconBg: "bg-cyan-50", iconBorder: "border-cyan-200", hoverBorder: "hover:border-cyan-300" },
+              ].map((a) => (
+                <Link
+                  key={a.to}
+                  to={a.to}
+                  reloadDocument={a.pending}
+                  aria-label={a.pending ? "Ouvrir MKA.P-MS SHOP" : a.label}
+                  title={a.pending ? "Ouvrir la boutique MKA.P-MS" : undefined}
+                  className={`group flex min-w-0 flex-col items-center gap-1 rounded-xl border border-[#E5E7EB] bg-white p-2 md:gap-1.5 md:p-3 text-center ${a.hoverBorder} hover:shadow-md transition`}
+                >
+                  <div className={`flex h-9 w-9 md:h-12 md:w-12 items-center justify-center rounded-full border ${a.iconBorder} ${a.iconBg}`}>
+                    <a.icon size={18} className={a.iconClass} />
+                  </div>
+                  <span className="text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] break-words max-w-full">{a.label}</span>
+                  <span className="text-[7px] md:text-[11px] text-[#475569] break-words max-w-full">{a.sub}</span>
+                </Link>
+              ))}
+            </div>
+          </section>}
+
+
+
+          {/* ═══════════════════════════════════════════════════════════════
+              SECTION 3B — BARRE DE RECHERCHE UNIVERSELLE
+              ═══════════════════════════════════════════════════════════════ */}
+          {vitrineWeb && rechercheUniverselle}
 
           <div className="px-4"><DestinationFirstVisit onCountry={()=>{if(!zoneOuverte)basculerZone();zoneBadgeRef.current?.scrollIntoView({block:"start"});}} onPosition={()=>{if(!zoneOuverte)basculerZone();void meLocaliser(zone.pays);}}/></div>
 
@@ -1244,18 +1249,18 @@ export default function Home() {
 
           <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,pageSize)} type="vente" testId="home-listings-sale" />
 
-          <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" />
+          <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" allTo="/acheter" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 7C — VIDÉOS SERVICES PREMIUM (NOS UNIVERS)
               ═══════════════════════════════════════════════════════════════ */}
           <section className="bg-white px-4 py-4 border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex flex-col items-center justify-center gap-1 mb-3 text-center">
               <div>
                 <p className="text-[9px] uppercase tracking-widest text-[#D4AF37] font-semibold">MKA.P-MS</p>
                 <h2 className="text-base font-black text-[#111]">Nos univers</h2>
               </div>
-              <span className="text-[10px] font-semibold text-[#475569] uppercase tracking-wide">Appuyez pour explorer</span>
+              <Link to="/univers" className="text-[11px] font-bold text-[#475569]">Tous les univers →</Link>
             </div>
             <div ref={universRailRef} data-testid="home-univers-rail" aria-label="Nos univers" className="relative flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-proximity"
               onScroll={syncUniversVideo}
@@ -1322,22 +1327,28 @@ export default function Home() {
               SECTION 12 — NOS SERVICES (TRÈS IMPORTANT)
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-[#F5F3EF] border-t border-[#E5E7EB]">
-            <div className="flex items-center justify-between mb-3 gap-2"><h2 className="text-base md:text-lg font-black text-[#111]">Nos services</h2><Link to="/services" className="text-[11px] font-bold text-[#475569] shrink-0">Tout voir →</Link></div>
+            <div className="flex flex-col items-center justify-center mb-3 gap-1 text-center"><h2 className="text-base md:text-lg font-black text-[#111]">Nos services</h2><Link to="/services" className="text-[11px] font-bold text-[#475569] shrink-0">Tout voir →</Link></div>
             <AutoHomeRail testId="home-services-rail" label="Tous nos services">
               {[
                 { icon: Car, label: "Achat / Vente", desc: "Véhicules neufs et d'occasion", to: "/acheter", color: "text-[#D4AF37]" },
                 { icon: KeyRound, label: "Location", desc: "Particulier, Pro, VTC & Taxi", to: "/louer", color: "text-blue-600" },
-                { icon: Wrench, label: "Garage", desc: "Réparation et entretien", to: "/devis", color: "text-orange-600" },
-                { icon: Truck, label: "Dépannage", desc: "Assistance 24h/24 7j/7", to: "/depannage", color: "text-red-600" },
+                { icon: Wrench, label: "Garage", desc: "Réparation et entretien", to: "/garages", color: "text-orange-600" },
+                { icon: Truck, label: "Dépannage", desc: "Demande d’assistance", to: "/depannage", color: "text-red-600" },
                 { icon: ShieldCheck, label: "Contrôle Technique", desc: "Prise en charge et suivi", to: "/garage/controle-technique", color: "text-green-600" },
                 { icon: FileText, label: "Carte Grise", desc: "Démarches administratives", to: "/carte-grise", color: "text-purple-600" },
-                { icon: Package, label: "Livraison", desc: "Partout en France et à l'international", to: "/livraison", color: "text-[#D4AF37]" },
+                { icon: Package, label: "Livraison", desc: "Selon la destination", to: "/livraison", color: "text-[#D4AF37]" },
                 { icon: Truck, label: "Livraison véhicules", desc: "Voitures, camions, engins — devis réel", to: "/livraison-vehicule", color: "text-blue-700" },
                 { icon: CreditCard, label: "Finance+", desc: "LOA, crédit, paiement jusqu'à 10x", to: "/finance", color: "text-emerald-600" },
                 { icon: History, label: "Historique Véhicule", desc: "Rapports officiels & Analyse Intelligence", to: "/historique", color: "text-indigo-600" },
-                { icon: Cog, label: "Pièces Auto", desc: "Pièces d'origine au meilleur prix", to: "/pieces", color: "text-gray-700" },
-                { icon: Shield, label: "Assurance", desc: "Assurance auto compétitive", to: "/demarches", color: "text-sky-600" },
-                { icon: BadgeCheck, label: "VTC / Taxi", desc: "Solutions professionnelles VTC & Taxi", to: "/louer/vtc-taxi", color: "text-[#111]" },
+                { icon: Cog, label: "Pièces Auto", desc: "Catalogue des pièces", to: "/pieces", color: "text-gray-700" },
+                { icon: Shield, label: "Assurance", desc: "Options d’assurance", to: "/demarches", color: "text-sky-600" },
+                { icon: HomeIcon, label: "Mécanicien à domicile", desc: "Intervention sur place", to: "/mecanicien-domicile", color: "text-[#0B6B8F]" },
+                { icon: FileText, label: "Devis garage", desc: "Préparer une demande", to: "/devis", color: "text-[#0B6B8F]" },
+                { icon: Wrench, label: "Carrosserie", desc: "Peinture et réparation", to: "/garage/carrosserie-garage", color: "text-orange-600" },
+                { icon: Search, label: "Diagnostic", desc: "Identifier un problème", to: "/garage/diagnostic-garage", color: "text-blue-600" },
+                { icon: Gauge, label: "Pneus", desc: "Montage et entretien", to: "/garage/pneumatiques", color: "text-slate-700" },
+                { icon: Hammer, label: "Enchères", desc: "Consulter les ventes", to: "/acheter/encheres", color: "text-[#D4AF37]" },
+                { icon: BadgeCheck, label: "VTC / Taxi", desc: "Location taxi et VTC", to: "/louer/vtc-taxi", color: "text-[#111]" },
               ].map((s) => (
                 <Link key={s.label} to={s.to} className="mka-home-service-tile snap-start shrink-0 flex flex-col items-center text-center rounded-2xl bg-white px-2 py-3 transition group">
                   <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-full bg-[#F5F3EF] group-hover:bg-[#D4AF37]/10 transition">
@@ -1348,7 +1359,7 @@ export default function Home() {
               ))}
             </AutoHomeRail>
           </section>
-          <HomeDiscovery title="Tout pour votre mobilité" items={HOME_SERVICE_DISCOVERY} testId="home-discovery-services" />
+          <HomeDiscovery title="Tout pour votre mobilité" items={HOME_SERVICE_DISCOVERY} testId="home-discovery-services" allTo="/services" />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 13 — PUBLICITÉ PREMIUM #2
@@ -1359,7 +1370,7 @@ export default function Home() {
               SECTION 14 — BLOC PROFESSIONNELS
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-white border-t border-[#F3F4F6]">
-            <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex flex-col items-center justify-center gap-1 mb-3 text-center">
               <h2 className="text-base md:text-lg font-black text-[#111]">Vous êtes professionnel ?</h2>
               <Link to="/partenaires" className="shrink-0 text-[11px] font-bold text-[#475569]">Tous les métiers →</Link>
             </div>

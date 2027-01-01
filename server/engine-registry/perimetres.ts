@@ -545,7 +545,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
   },
   {
     moteur: "garage",
-    dossiers: ["routers/garages.ts"],
+    dossiers: ["routers/garages.ts", "public-garage-visibility.ts", "public-garage-visibility.test.ts"],
     routeurs: ["garages"],
     routes: ["/garages", "/reparer", "/garage", "/mecanicien-domicile", "/garage-auto", "/garage-plus", "/superadmin/admin-garage", "/superadmin/garages/:garageId", "/garage/assistance-routiere", "/garage/boutique-pieces", "/garage/carrosserie-garage", "/garage/centre-lavage", "/garage/centre-reclamations", "/garage/commande-pieces", "/garage/contrats-flottes", "/garage/demande-devis", "/garage/depannage-avance", "/garage/depannage-garage", "/garage/diagnostic-avance", "/garage/diagnostic-garage", "/garage/dossiers-flottes", "/garage/entretiens-preventifs", "/garage/esthetique-auto", "/garage/flottes-entreprises", "/garage/fournisseurs-garage", "/garage/garage-particulier", "/garage/garage-professionnel", "/garage/garantie-travaux", "/garage/lavage-preparation", "/garage/multi-garages", "/garage/objectif-final-garage", "/garage/objectif-garage", "/garage/panier-pieces", "/garage/pneumatiques", "/garage/pneumatiques-avance", "/garage/preparation-vente-v-o", "/garage/preparation-vente-vo", "/garage/prise-rendez-vous", "/garage/recherche-pieces", "/garage/relance-client", "/garage/reseau-partenaires", "/garage/reservation-atelier", "/garage/statistiques-garage", "/garage/transfert-dossiers", "/garage/vehicules-attente", "/garage/historique-garage", "/garage/photos-intervention", "/garage/photos-techniques", "/garage/suivi-temps-reel"],
   },
