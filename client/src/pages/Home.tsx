@@ -32,7 +32,6 @@ import DomainSelector from "../components/DomainSelector";
 import { CurrencySelect, NotificationsBell } from "../components/Layout";
 import MarketplaceFooter from "../components/MarketplaceFooter";
 import HomeAdScreen from "../components/HomeAdScreen";
-import MainAppJourneys from "../components/MainAppJourneys";
 import { approximateHomePosition, homeDistanceKm, type HomeProximity } from "@shared/home-proximity";
 import { lirePosition } from "../lib/position";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
@@ -161,11 +160,11 @@ const HOME_SERVICE_DISCOVERY = [
   { title: "Estimation automobile", sub: "Évaluez votre véhicule", photo: "/categories/cover_mkapms.jpg", to: "/acheter/estimation", tone: "mka-tone-rust" },
 ];
 
-function HomeDiscovery({ title, items, testId, allTo }: {title: string; items: typeof HOME_DISCOVERY; testId: string; allTo: string}) {
+function HomeDiscovery({ title, items, testId, allTo, vitrineWeb }: {title: string; items: typeof HOME_DISCOVERY; testId: string; allTo: string; vitrineWeb: boolean}) {
   return <section className="bg-white px-4 py-4">
-    <div className="mb-3 flex flex-col items-center justify-center gap-1 text-center">
+    <div className={vitrineWeb?"mb-3 flex flex-col items-center justify-center gap-1 text-center":"mb-3 flex items-center justify-between gap-2"}>
       <h2 className="font-black text-base text-[#111]">{title}</h2>
-      <Link to={allTo} className="shrink-0 text-[11px] font-bold text-[#475569]">Tout explorer <span aria-hidden="true">→</span></Link>
+      <Link to={vitrineWeb?allTo:"/univers"} className="shrink-0 text-[11px] font-bold text-[#475569]">Tout explorer <span aria-hidden="true">→</span></Link>
     </div>
     <AutoHomeRail testId={testId} label={title}>
       {items.map(item => <Link key={item.to} to={item.to} className={`mka-home-discovery-card snap-start shrink-0 relative overflow-hidden rounded-2xl ${item.tone}`}>
@@ -225,12 +224,12 @@ function homeCatalogueHref(zone:HomeZone, type:"vente"|"location", famille?:"mot
   if (famille) p.set("famille",famille);
   return `/acheter?${p.toString()}`;
 }
-function HomeListingRail({ title, listings, zone, type, family, loading, error, onBroaden, testId, hideEmpty = false }: {
-    title:string; listings: HomeListing[]; zone:HomeZone; type:"vente"|"location"; family?:"moto"|"auto"; loading:boolean; error:boolean; onBroaden:()=>void; testId:string; hideEmpty?:boolean;
+function HomeListingRail({ title, listings, zone, type, family, loading, error, onBroaden, testId, vitrineWeb, hideEmpty = false }: {
+    title:string; listings: HomeListing[]; zone:HomeZone; type:"vente"|"location"; family?:"moto"|"auto"; loading:boolean; error:boolean; onBroaden:()=>void; testId:string; vitrineWeb:boolean; hideEmpty?:boolean;
   }) {
   if (hideEmpty && !listings.length) return null;
   return <section data-testid={testId} className="px-4 py-4 bg-white border-t border-[#E5E7EB]">
-    <div className="mb-3 flex flex-col items-center justify-center gap-1 text-center">
+    <div className={vitrineWeb?"mb-3 flex flex-col items-center justify-center gap-1 text-center":"mb-3 flex items-start justify-between gap-2"}>
       <div className="min-w-0"><h2 className="text-base font-bold text-[#111]">{title}</h2><p className="mt-0.5 text-xs text-slate-600">{zoneName(zone)}</p></div>
       <Link to={homeCatalogueHref(zone,type,family)} className="shrink-0 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-800">{zone.proximite ? "Catalogue complet" : "Catalogue"} <ArrowRight size={12} className="inline"/></Link>
     </div>
@@ -814,7 +813,7 @@ export default function Home() {
   const motosLocales=listings.filter(a=>a.famille==="moto"&&a.type!=="location");
   const listingsLoading=sources.some(q=>q.isLoading);
   const listingsError=sources.some(q=>q.isError);
-  const railProps={zone,loading:listingsLoading,error:listingsError,onBroaden:elargirZone};
+  const railProps={zone,loading:listingsLoading,error:listingsError,onBroaden:elargirZone,vitrineWeb};
   // Une page d’accueil s'étoffe en groupes de vraies annonces, jamais en cartes
   // de remplissage. Les premières sélections restent réparties entre les écrans.
   const pageSize=8;
@@ -918,10 +917,9 @@ export default function Home() {
 
         {/* ── CONTENU PRINCIPAL ── */}
         <main className="flex-1 min-w-0">
-          {!vitrineWeb && <>{rechercheUniverselle}<MainAppJourneys/></>}
 
-          {/* Vitrine mobile du navigateur uniquement. L'accueil installé et
-              toutes ses sections, publicités et actions restent inchangés. */}
+          {/* Vitrine du navigateur uniquement. L’accueil installé conserve
+              son ordre historique, le bandeau vidéo et toutes ses sections. */}
           {vitrineWeb && (
             <section aria-label="Présentation du site internet MKA.P-MS" data-testid="main-web-home-intro" className="border-b border-[#e5d6ae] bg-[#fffdf8] px-4 py-2">
               <div className="mx-auto max-w-2xl min-w-0 text-center">
@@ -947,10 +945,10 @@ export default function Home() {
               />
             ))}
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/30 to-black/20" />
-            <div className={`mka-home-hero-copy relative z-10 flex flex-col items-center justify-center px-5 text-center md:px-8 ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
+            <div className={`${vitrineWeb?"mka-home-hero-copy":"min-h-[220px] md:min-h-[340px] lg:min-h-[420px] xl:min-h-[600px] 2xl:min-h-[680px]"} relative z-10 flex flex-col items-center justify-center px-5 text-center md:px-8 ${heroReducedMotion?"py-7":"pt-4 pb-[56px]"}`}>
               <p className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#F1D974] md:text-xs">La marketplace automobile</p>
-              {vitrineWeb ? <h1 className="mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black leading-tight text-white">Achetez, vendez, louez, réparez</h1> : <h2 className="mt-2 text-lg font-black text-white">À découvrir</h2>}
-              {vitrineWeb && <p className="mt-2 max-w-xl text-sm leading-relaxed text-white/90 md:text-base">Votre univers automobile, partout dans le monde.</p>}
+              <h1 className={`mt-2 max-w-3xl text-[clamp(1.35rem,5.4vw,3.8rem)] font-black text-white ${vitrineWeb?"leading-tight":"leading-[1.07]"}`}>Achetez, vendez, louez, réparez</h1>
+              <p className={`mt-2 max-w-xl leading-relaxed text-white/90 md:text-base ${vitrineWeb?"text-sm":"text-xs"}`}>Votre univers automobile, partout dans le monde.</p>
               <Link to={HOME_HERO_VIDEOS[heroVidIdx].to} className="relative mt-4 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/50 bg-black/55 px-4 py-2 text-xs font-bold text-white backdrop-blur-md hover:bg-black/75 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:text-sm" data-testid="home-hero-service" onPointerEnter={event=>{if(event.pointerType==="mouse"||event.pointerType==="pen")setHeroLinkHovered(true);}} onPointerLeave={()=>setHeroLinkHovered(false)} onFocus={()=>setHeroLinkFocused(true)} onBlur={()=>setHeroLinkFocused(false)}>{HOME_HERO_VIDEOS[heroVidIdx].label}</Link>
             </div>
             {!heroReducedMotion && <button type="button" data-testid="home-hero-motion-control"
@@ -967,8 +965,8 @@ export default function Home() {
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 3 — UNIVERS MKA.P-MS (Acheter, Vendre, Louer, Réparer, Boutique)
               ═══════════════════════════════════════════════════════════════ */}
-          {vitrineWeb && <section className="bg-white px-4 py-3 md:py-5">
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 md:gap-3 max-w-2xl lg:max-w-none mx-auto">
+          <section className="bg-white px-4 py-3 md:py-5" data-testid="home-main-univers-actions">
+            <div className={`grid ${vitrineWeb?"grid-cols-3 sm:grid-cols-5 gap-2":"grid-cols-5 gap-1.5"} md:gap-3 max-w-2xl lg:max-w-none mx-auto`}>
               {[
                 { icon: Search, label: "ACHETER", sub: "Un véhicule", to: "/acheter", iconClass: "text-blue-600", iconBg: "bg-blue-50", iconBorder: "border-blue-200", hoverBorder: "hover:border-blue-300" },
                 { icon: Tag, label: "VENDRE", sub: "Mon véhicule", to: "/vendre", iconClass: "text-emerald-600", iconBg: "bg-emerald-50", iconBorder: "border-emerald-200", hoverBorder: "hover:border-emerald-300" },
@@ -987,19 +985,17 @@ export default function Home() {
                   <div className={`flex h-9 w-9 md:h-12 md:w-12 items-center justify-center rounded-full border ${a.iconBorder} ${a.iconBg}`}>
                     <a.icon size={18} className={a.iconClass} />
                   </div>
-                  <span className="text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] break-words max-w-full">{a.label}</span>
-                  <span className="text-[7px] md:text-[11px] text-[#475569] break-words max-w-full">{a.sub}</span>
+                  <span className={`text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] max-w-full ${vitrineWeb?"break-words":"truncate"}`}>{a.label}</span>
+                  <span className={`text-[7px] md:text-[11px] text-[#475569] max-w-full ${vitrineWeb?"break-words":"truncate"}`}>{a.sub}</span>
                 </Link>
               ))}
             </div>
-          </section>}
-
-
+          </section>
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 3B — BARRE DE RECHERCHE UNIVERSELLE
               ═══════════════════════════════════════════════════════════════ */}
-          {vitrineWeb && rechercheUniverselle}
+          {rechercheUniverselle}
 
           <div className="px-4"><DestinationFirstVisit onCountry={()=>{if(!zoneOuverte)basculerZone();zoneBadgeRef.current?.scrollIntoView({block:"start"});}} onPosition={()=>{if(!zoneOuverte)basculerZone();void meLocaliser(zone.pays);}}/></div>
 
@@ -1249,18 +1245,18 @@ export default function Home() {
 
           <HomeListingRail {...railProps} title="Véhicules à vendre" listings={ventes.slice(0,pageSize)} type="vente" testId="home-listings-sale" />
 
-          <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" allTo="/acheter" />
+          <HomeDiscovery title="Bien plus que des voitures" items={HOME_DISCOVERY} testId="home-discovery-vehicles" allTo="/acheter" vitrineWeb={vitrineWeb} />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 7C — VIDÉOS SERVICES PREMIUM (NOS UNIVERS)
               ═══════════════════════════════════════════════════════════════ */}
           <section className="bg-white px-4 py-4 border-t border-[#F3F4F6]">
-            <div className="flex flex-col items-center justify-center gap-1 mb-3 text-center">
+            <div className={vitrineWeb?"flex flex-col items-center justify-center gap-1 mb-3 text-center":"flex items-center justify-between mb-3"}>
               <div>
                 <p className="text-[9px] uppercase tracking-widest text-[#D4AF37] font-semibold">MKA.P-MS</p>
                 <h2 className="text-base font-black text-[#111]">Nos univers</h2>
               </div>
-              <Link to="/univers" className="text-[11px] font-bold text-[#475569]">Tous les univers →</Link>
+              {vitrineWeb?<Link to="/univers" className="text-[11px] font-bold text-[#475569]">Tous les univers →</Link>:<span className="text-[10px] font-semibold text-[#475569] uppercase tracking-wide">Appuyez pour explorer</span>}
             </div>
             <div ref={universRailRef} data-testid="home-univers-rail" aria-label="Nos univers" className="relative flex gap-3 overflow-x-auto pb-2 scrollbar-hide snap-x snap-proximity"
               onScroll={syncUniversVideo}
@@ -1327,7 +1323,7 @@ export default function Home() {
               SECTION 12 — NOS SERVICES (TRÈS IMPORTANT)
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-[#F5F3EF] border-t border-[#E5E7EB]">
-            <div className="flex flex-col items-center justify-center mb-3 gap-1 text-center"><h2 className="text-base md:text-lg font-black text-[#111]">Nos services</h2><Link to="/services" className="text-[11px] font-bold text-[#475569] shrink-0">Tout voir →</Link></div>
+            <div className={vitrineWeb?"flex flex-col items-center justify-center mb-3 gap-1 text-center":"flex items-center justify-between mb-3 gap-2"}><h2 className="text-base md:text-lg font-black text-[#111]">Nos services</h2><Link to="/services" className="text-[11px] font-bold text-[#475569] shrink-0">Tout voir →</Link></div>
             <AutoHomeRail testId="home-services-rail" label="Tous nos services">
               {[
                 { icon: Car, label: "Achat / Vente", desc: "Véhicules neufs et d'occasion", to: "/acheter", color: "text-[#D4AF37]" },
@@ -1342,12 +1338,14 @@ export default function Home() {
                 { icon: History, label: "Historique Véhicule", desc: "Rapports officiels & Analyse Intelligence", to: "/historique", color: "text-indigo-600" },
                 { icon: Cog, label: "Pièces Auto", desc: "Catalogue des pièces", to: "/pieces", color: "text-gray-700" },
                 { icon: Shield, label: "Assurance", desc: "Options d’assurance", to: "/demarches", color: "text-sky-600" },
+                ...(vitrineWeb? [
                 { icon: HomeIcon, label: "Mécanicien à domicile", desc: "Intervention sur place", to: "/mecanicien-domicile", color: "text-[#0B6B8F]" },
                 { icon: FileText, label: "Devis garage", desc: "Préparer une demande", to: "/devis", color: "text-[#0B6B8F]" },
                 { icon: Wrench, label: "Carrosserie", desc: "Peinture et réparation", to: "/garage/carrosserie-garage", color: "text-orange-600" },
                 { icon: Search, label: "Diagnostic", desc: "Identifier un problème", to: "/garage/diagnostic-garage", color: "text-blue-600" },
                 { icon: Gauge, label: "Pneus", desc: "Montage et entretien", to: "/garage/pneumatiques", color: "text-slate-700" },
                 { icon: Hammer, label: "Enchères", desc: "Consulter les ventes", to: "/acheter/encheres", color: "text-[#D4AF37]" },
+                ]:[]),
                 { icon: BadgeCheck, label: "VTC / Taxi", desc: "Location taxi et VTC", to: "/louer/vtc-taxi", color: "text-[#111]" },
               ].map((s) => (
                 <Link key={s.label} to={s.to} className="mka-home-service-tile snap-start shrink-0 flex flex-col items-center text-center rounded-2xl bg-white px-2 py-3 transition group">
@@ -1359,7 +1357,7 @@ export default function Home() {
               ))}
             </AutoHomeRail>
           </section>
-          <HomeDiscovery title="Tout pour votre mobilité" items={HOME_SERVICE_DISCOVERY} testId="home-discovery-services" allTo="/services" />
+          <HomeDiscovery title="Tout pour votre mobilité" items={HOME_SERVICE_DISCOVERY} testId="home-discovery-services" allTo="/services" vitrineWeb={vitrineWeb} />
 
           {/* ═══════════════════════════════════════════════════════════════
               SECTION 13 — PUBLICITÉ PREMIUM #2
@@ -1370,7 +1368,7 @@ export default function Home() {
               SECTION 14 — BLOC PROFESSIONNELS
               ═══════════════════════════════════════════════════════════════ */}
           <section className="px-4 py-6 bg-white border-t border-[#F3F4F6]">
-            <div className="flex flex-col items-center justify-center gap-1 mb-3 text-center">
+            <div className={vitrineWeb?"flex flex-col items-center justify-center gap-1 mb-3 text-center":"flex items-center justify-between gap-2 mb-3"}>
               <h2 className="text-base md:text-lg font-black text-[#111]">Vous êtes professionnel ?</h2>
               <Link to="/partenaires" className="shrink-0 text-[11px] font-bold text-[#475569]">Tous les métiers →</Link>
             </div>
