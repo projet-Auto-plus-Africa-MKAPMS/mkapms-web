@@ -10,22 +10,26 @@ try{
  for(const [width,height,native] of [[320,740,false],[390,844,true],[768,1024,true],[1440,900,false]]){
   const ua="Mozilla/5.0 (Linux; Android 15; wv) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36 MKAPMSApp/1.7.15 (grandpublic)";
   const ctx=await browser.newContext({viewport:{width,height},locale:"fr-FR",reducedMotion:"reduce",...(native?{userAgent:ua}:{})}),page=await ctx.newPage(),calls=[],errors=[];
-  let active=true;
+  let active=true,withdrawnPage=null;
+  const withdrawnCalls=[];
   await ctx.addCookies([{name:"mkapms_audience_v1",value:"no",url:origin},{name:"mkapms_search_metrics_v2",value:"no",url:origin}]);
-  await page.addInitScript(()=>{sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
+  await ctx.addInitScript(()=>{sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");localStorage.setItem("mkapms_install_dismissed",String(Date.now()));});
   page.on("pageerror",e=>errors.push(e.message));
   await ctx.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   await ctx.route("**/api/trpc/**",async route=>{
    const req=route.request(),u=new URL(req.url()),ns=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||req.postData()||"{}");
    const result=ns.map((proc,i)=>{
-    const arg=inputs[i]?.json??inputs.json??{};calls.push([proc,arg,req.method()]);let json;
+    const arg=inputs[i]?.json??inputs.json??{};
+    const call=[proc,arg,req.method()];calls.push(call);
+    if(withdrawnPage&&req.frame().page()===withdrawnPage)withdrawnCalls.push(call);
+    let json;
     if(proc==="auth.me")json=null;
     else if(proc==="resilience.acces")json={open:true};
     else if(proc==="currency.rates")json={rates:{EUR:1},live:false};
     else if(proc==="notifications.unreadCount")json=0;
     else if(proc==="pieces.shops")json=active?{total:1,items:[shop]}:{total:0,items:[]};
     else if(proc==="pieces.shop"){assert.equal(arg.id,37);json=active?shop:null;}
-    else if(proc==="pieces.catalog")json=arg.shopId===37?{items:[part],total:1}:{items:[],total:0};
+    else if(proc==="pieces.catalog")json=active&&arg.shopId===37?{items:[part],total:1}:{items:[],total:0};
     else if(proc==="pieces.part")json=arg.id===89?part:null;
     else if(proc==="pieces.destinationLivraison")json={status:"confirmation_required",destination:"GN"};
     else if(proc==="reputationEngine.reputation")json={totalReviews:0,averageRating:null,raison:"Aucun avis publié."};
@@ -62,9 +66,17 @@ try{
   await detail.getByRole("link",{name:"Voir la pièce",exact:true}).click();
   await page.waitForURL(base+"/pieces/produit/89");await page.getByRole("heading",{name:part.nom,exact:true}).waitFor();
   await page.getByRole("link",{name:"Consulter le magasin",exact:true}).click();await detail.waitFor();
-  active=false;calls.length=0;await page.reload();
-  await page.getByRole("heading",{name:"Magasin indisponible",exact:true}).waitFor();
-  assert(!calls.some(([p,a])=>p==="pieces.catalog"&&a.shopId===37));
+  await detail.getByText(part.nom,{exact:true}).waitFor();
+  // Test a fresh document after withdrawal. The previous navigation can still
+  // have a cached catalogue refetch in flight; never attribute it to this page.
+  await page.close();active=false;withdrawnPage=await ctx.newPage();
+  withdrawnPage.on("pageerror",e=>errors.push(e.message));
+  await withdrawnPage.goto(base+"/pieces?onglet=boutique&magasin=37",{waitUntil:"domcontentloaded"});
+  await withdrawnPage.getByRole("heading",{name:"Magasin indisponible",exact:true}).waitFor();
+  assert(withdrawnCalls.some(([p,a])=>p==="pieces.shop"&&a.id===37));
+  assert(!withdrawnCalls.some(([p,a])=>p==="pieces.catalog"&&a.shopId===37));
+  assert(!withdrawnCalls.some(([p,a])=>p==="reputationEngine.reputation"&&a.targetId===37));
+  assert.equal(await withdrawnPage.getByTestId("main-shop-detail").count(),0);
   assert(!calls.some(([p,,method])=>method==="POST"&&(p.startsWith("pieces.")||p==="support.submit"||p==="reviewsV2.create")));
   assert.deepEqual(errors,[]);
   console.log("PASS",width,native?"Android presentation":"web presentation","directory, filters, centered fiche, scoped catalogue, reviews, mediated contact, inactive withdrawal, no overflow");
