@@ -11967,6 +11967,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "coder",
       "comparaisonsShadow",
       "configStatus",
+      "configStatusCompte",
       "configStatusDirection",
       "connaissanceEcrire",
       "connaissanceListe",

@@ -517,14 +517,14 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           etapes: etapesOutils(r.appelsOutils),
         },
       ]);
-      if(nativeNonDirection&&mode==="chat"){setDernierEchange({ok:r.ok,at:Date.now()});void utils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
+      if(_variables.mode==="chat"){setDernierEchange({ok:r.ok&&!!r.reponse.trim(),at:Date.now()});if(user?.id)void utils.intelligences.configStatusCompte.invalidate({sessionUserId:user.id});}
       void conversations.refetch();
       // Le titre de sujet est généré juste après la réponse : on relit la liste un peu plus tard.
       window.setTimeout(() => { if (mounted.current) void conversations.refetch(); }, 5000);
     },
     onError: (_error, _variables, submitted) => {
       if (!mounted.current || !credentialCurrent() || !submitted || sent.current !== submitted) return;
-      if(nativeNonDirection&&mode==="chat"){setDernierEchange({ok:false,at:Date.now()});void utils.intelligences.configStatus.invalidate({domaine:"generaliste"});}
+      if(_variables.mode==="chat"){setDernierEchange({ok:false,at:Date.now()});if(user?.id)void utils.intelligences.configStatusCompte.invalidate({sessionUserId:user.id});}
       if (submitted.consumesDraft) {
         drafts.current.set(submitted.key, submitted.text);
         setQuestion(current => current || submitted.text);
@@ -560,6 +560,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
       drafts.current.delete(String(variables.sessionId));
       pieceDrafts.current.delete(String(variables.sessionId));
       if (sessionId === variables.sessionId) {
+        setDernierEchange(null);
         setSessionId(null); sessionChargee.current = null; setFil([]); setDerniereQuestion("");
         setQuestion(drafts.current.get("new") ?? ""); setPieces(pieceDrafts.current.get("new")??[]);setNotice("");
       }
@@ -1442,7 +1443,7 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
           <button type="button" className="end" onClick={arreterConversationVocale} aria-label="Terminer la conversation vocale"><X /></button>
         </div>
       </section> : null}
-      {(!nativeNonDirection||(active&&mode==="chat"))&&<EtatServiceIntelligence nativeIA={nativeNonDirection} domaine={nativeNonDirection?"generaliste":undefined} dernierEchange={dernierEchange} nomAffiche={!dicteeServeur?"AL-HUDHUD·M":undefined} />}
+      {(!nativeNonDirection||(active&&mode==="chat"))&&<EtatServiceIntelligence nativeIA={nativeNonDirection} compteId={user?.id} dernierEchange={mode==="chat"?dernierEchange:null} nomAffiche={!dicteeServeur?"AL-HUDHUD·M":undefined} />}
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
       {desktop ? <aside className="alhud-conversation-rail" aria-label="Conversations et outils">{sidebarContent}</aside> : null}

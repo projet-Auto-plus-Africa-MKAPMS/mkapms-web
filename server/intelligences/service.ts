@@ -31,7 +31,7 @@ import {
   REGLES,
   type Cote,
 } from "./regles.js";
-import { appeler, verifierAcces, TARIFS_TEXTE_CENTS_PAR_1000_JETONS } from "./provider.js";
+import { appeler, verifierAcces, TARIFS_TEXTE_CENTS_PAR_1000_JETONS, invaliderPreuvePublique } from "./provider.js";
 import { walletBalanceIfExists, debitWallet, coutCentsVersUnites } from "../ia-commerce/service.js";
 import { UNITE_COUT_REEL_EUR } from "../ia-commerce/catalog.js";
 import { lireRegistre, reponseCourtoisie,reponseCourtoisieAutonome } from "./registre.js";
@@ -679,6 +679,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
       motifPublic: motif,
       traceId,
     });
+    if(input.cote==="public"&&domainePublicAutorise(domainePublic,input.portee))invaliderPreuvePublique(domainePublic);
     await compter(input.cote, false, 0);
     return {
       sessionId,
@@ -1009,6 +1010,7 @@ export async function demander(input: DemandeInput): Promise<DemandeResultat> {
     .update(inSessions)
     .set({ messages: sql`${inSessions.messages} + 2`, dernierAt: new Date() })
     .where(eq(inSessions.id, sessionId));
+  if(input.cote==="public"&&domainePublicAutorise(domainePublic,input.portee))invaliderPreuvePublique(domainePublic);
   await compter(input.cote, r.ok, r.jetonsEntree + r.jetonsSortie);
 
   // Débit réel du portefeuille — seulement pour un compte déjà engagé dans le
