@@ -134,6 +134,7 @@ export const REGLES_PERSONNE: readonly Regle[] = [
   // Préférences, navigation, fidélité
   supprimer("favoris", de("user_id")),
   supprimer("parts_favorites", de("user_id")),
+  supprimer("order_checkout_reminders", de("buyer_id")),
   supprimer("notifications", de("user_id")),
   supprimer("notif_dispatch_log", de("user_id")),
   supprimer("notif_user_preferences", de("user_id")),

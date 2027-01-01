@@ -348,6 +348,27 @@ test("tout part, sauf ce qui est annoncé, et rien ne bouge chez les autres", as
   assert.equal(compte.role, "user");
   assert.equal(compte.review_scope, null, "un compte ordinaire supprimé ne devient jamais un compte de revue");
   assert.equal(compte.stripe_customer_id, null);
+  assert.equal(await lire("order_checkout_reminders","titulaire"),null,"relances du compte fermé effacées");
+  assert.ok(await lire("order_checkout_reminders","temoin"),"relances de l’autre compte préservées");
+  // A stale payment candidate may survive as an accounting record. Simulate
+  // one in the disposable fixture, then prove no reminder can be recreated.
+  const previousBooking=await lire("bookings","titulaire");
+  const previousPayment=await lire("payments","titulaire");
+  assert.ok(previousBooking&&previousPayment);
+  try {
+    await pool.query("UPDATE bookings SET status='pending',caution_status='pending' WHERE id=$1",[NUMERO.titulaire]);
+    await pool.query("UPDATE payments SET type='society_acompte',booking_id=$1,status='pending',metadata=$2,created_at=$3 WHERE id=$1",[NUMERO.titulaire,JSON.stringify({order_checkout_reusable_v1:true}),new Date(Date.now()-25*3600000)]);
+    const {notifyOrderPaymentPending}=await import("../../payment-engine/order-checkout-reminders.js");
+    const countNotices=async()=>Number((await pool.query("SELECT count(*) FROM notifications WHERE user_id=$1",[NUMERO.titulaire])).rows[0].count);
+    const beforeNotices=await countNotices();
+    assert.equal(await notifyOrderPaymentPending("reservation_acompte",NUMERO.titulaire,NUMERO.titulaire,"24h"),false);
+    assert.equal(await lire("order_checkout_reminders","titulaire"),null);
+    assert.equal(await countNotices(),beforeNotices);
+  } finally {
+    await pool.query("UPDATE bookings SET status=$2,caution_status=$3 WHERE id=$1",[NUMERO.titulaire,previousBooking.status,previousBooking.caution_status]);
+    await pool.query("UPDATE payments SET type=$2,booking_id=$3,status=$4,metadata=$5,created_at=$6 WHERE id=$1",[NUMERO.titulaire,previousPayment.type,previousPayment.booking_id,previousPayment.status,JSON.stringify(previousPayment.metadata),previousPayment.created_at]);
+  }
+
   assert.equal(await executerSuppression(NUMERO.titulaire, NUMERO.titulaire, prestataire), null, "deuxième demande : sans effet");
 });
 
