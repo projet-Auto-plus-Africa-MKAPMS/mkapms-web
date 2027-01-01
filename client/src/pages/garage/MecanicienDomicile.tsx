@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
 import { Car, Home, MapPin, ShieldCheck, Wrench, ArrowRight } from "lucide-react";
 import { useAuth } from "../../lib/auth";
-import { isDedicatedVariant } from "../../lib/appVariant";
+import { estNavigateurAccueilOrdinaire } from "../../lib/native";
 import { HOME_MECHANIC_QUOTE_PATH } from "@shared/garage-services";
 
 export default function MecanicienDomicile() {
   const {user}=useAuth();
-  const app=isDedicatedVariant("grandpublic");
+  const app=!estNavigateurAccueilOrdinaire();
   const steps=[
-    {icon:Car,title:"Votre véhicule",detail:"Identifiez le véhicule et les travaux que vous souhaitez faire réaliser."},
+    {icon:Car,title:"Votre véhicule",detail:"Recherchez le véhicule par plaque ou VIN si le registre est disponible, ou complétez les caractéristiques manuellement. Choisissez ensuite les travaux nécessaires."},
     {icon:MapPin,title:"Votre lieu d’intervention",detail:"Sélectionnez votre pays et votre ville, sans partager publiquement votre adresse."},
     {icon:Wrench,title:"Choisissez un prestataire",detail:"Consultez les profils déclarés pour la mécanique à domicile et leurs avis réels, si disponibles."},
   ];

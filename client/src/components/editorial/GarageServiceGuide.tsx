@@ -1,6 +1,7 @@
 import { ArrowRight, BookOpen, Camera, CheckCircle2, ChevronDown, CircleDot, ClipboardList, CreditCard, FileText, Globe2, Info, MapPin, Paintbrush, ScanLine, ShieldCheck, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth";
+import { estNavigateurAccueilOrdinaire } from "../../lib/native";
 
 type Mode = "all" | "repair" | "tires" | "body";
 type Example = { id: string; title: string; explanation: string; lines: { label: string; cents: number }[]; note: string };
@@ -78,6 +79,13 @@ export default function GarageServiceGuide({mode="all"}:{mode?:Mode}) {
   const content=modeContent[mode];
   const cards=mode==="all"?[...examples.repair,...examples.body,...examples.tires]:examples[mode];
   const references = mode==="repair"?[sources.maintenance,sources.engine]:mode==="body"?[sources.body]:mode==="tires"?[sources.tire,sources.tireProduct,sources.tireService]:[sources.maintenance,sources.engine,sources.body,sources.tire,sources.tireProduct];
+  const app=!estNavigateurAccueilOrdinaire();
+  const modeNotes:Record<Mode,string[]>={
+    all:["Partez du véhicule, puis choisissez la famille de prestation.","Cherchez un établissement référencé ou la prestation adaptée.","Comparez seulement des propositions portant sur les mêmes travaux.","Retrouvez vos demandes et documents dans votre compte."],
+    repair:["Précisez le voyant, le bruit ou la panne observée, sans supposer la cause.","Vérifiez si un diagnostic est nécessaire avant une réparation complexe.","Demandez des lignes distinctes pour le diagnostic, les pièces et la main-d’œuvre.","Vérifiez les contrôles de fin d’intervention et la garantie des travaux."],
+    body:["Repérez les éléments touchés et les équipements d’aide à la conduite.","Précisez si le dommage est esthétique, structurel ou concerne le vitrage.","Vérifiez matériaux, peinture, raccords et éventuel recalibrage des équipements.","Contrôlez la finition, les éléments réparés et les documents associés."],
+    tires:["Vérifiez dimensions, indices de charge et vitesse autorisés.","Choisissez montage, équilibrage, crevaison ou géométrie selon le besoin.","Vérifiez dans le devis le pneu lui-même, le montage et les prestations annexes.","Demandez le contrôle final et les conditions propres aux pneumatiques."],
+  };
   const steps=[
     {icon:ScanLine,label:"Identifier le véhicule",text:"Indiquez les caractéristiques fiables, le kilométrage et les symptômes. Utilisez la saisie manuelle si l’identification n’aboutit pas."},
     {icon:MapPin,label:"Préciser le besoin et la zone",text:"Sélectionnez les opérations pertinentes, le pays ou la localisation disponibles dans le parcours, et ajoutez les informations nécessaires."},
@@ -90,9 +98,9 @@ export default function GarageServiceGuide({mode="all"}:{mode?:Mode}) {
     {q:"Comment les garanties et frais supplémentaires sont-ils traités ?",a:"Les garanties légales et contractuelles varient selon le pays, le professionnel et la nature des travaux. Demandez leur périmètre et durée par écrit. Tout travail supplémentaire doit être discuté et accepté avant engagement."},
     {q:"Aucun atelier ne répond dans ma zone, que faire ?",a:"Le réseau ne garantit pas la présence d’un atelier partout. Modifiez la zone si vous le souhaitez ou contactez l’assistance pour être orienté ; aucun autre pays ou garage ne doit être présenté comme disponible sans confirmation."},
   ];
-  return <section data-testid="garage-service-guide" data-guide-mode={mode} aria-labelledby="garage-guide-title" className="mx-auto mt-8 w-full min-w-0 max-w-6xl space-y-5 px-3 pb-8 text-[#102A43] md:px-5 md:mt-12 md:space-y-7">
+  return <section data-testid="garage-service-guide" data-guide-mode={mode} data-presentation={app?"application":"site"} aria-labelledby="garage-guide-title" className="mx-auto mt-8 w-full min-w-0 max-w-6xl space-y-5 px-3 pb-8 text-[#102A43] md:px-5 md:mt-12 md:space-y-7">
     <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#102A43] via-[#174660] to-[#087B91] text-white shadow-sm md:grid md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="p-4 sm:p-6 md:p-8"><span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#F6D76B]"><content.icon size={16}/> {content.eyebrow}</span>
+      <div className="p-4 text-center sm:p-6 md:p-8"><span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#F6D76B]"><content.icon size={16}/> {content.eyebrow}</span>
         <h2 id="garage-guide-title" className="mt-2 text-xl font-black leading-snug sm:text-2xl md:text-3xl">{content.title}</h2><p className="mt-2 text-sm leading-relaxed text-white/85">{content.intro}</p>
         <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1.5 text-xs font-medium text-white"><Globe2 size={15}/> Des conditions adaptées à chaque pays</span>
       </div>
@@ -100,21 +108,23 @@ export default function GarageServiceGuide({mode="all"}:{mode?:Mode}) {
     </div>
 
     <section className="min-w-0">
-      <h3 className="text-lg font-extrabold">Les étapes de votre intervention</h3>
+      <h3 className="text-center text-lg font-extrabold">Les étapes de votre intervention</h3>
       <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-4">
-        {steps.map(({icon:Icon,label,text},i)=><article key={label} className="min-w-0 rounded-xl border border-[#DCE6EE] bg-white p-3"><span className="flex items-center gap-2 text-xs font-bold text-[#087B91]"><Icon size={20} className="shrink-0"/> ÉTAPE {i+1}</span><h4 className="mt-2 font-bold">{label}</h4><p className="mt-1 text-xs leading-relaxed text-[#475569]">{text}</p></article>)}
+        {steps.map(({icon:Icon,label,text},i)=><article key={label} className={`min-w-0 rounded-xl border border-[#DCE6EE] bg-white p-3 ${app?"text-center":""}`}><span className={`flex items-center gap-2 text-xs font-bold text-[#087B91] ${app?"justify-center":""}`} ><Icon size={20} className="shrink-0"/> ÉTAPE {i+1}</span><h4 className="mt-2 font-bold">{label}</h4><p className="mt-1 text-xs leading-relaxed text-[#475569]">{text}</p><p className="mt-2 border-t border-slate-200 pt-2 text-xs font-medium text-[#102A43]">{modeNotes[mode][i]}</p></article>)}
       </div>
     </section>
     <section className="rounded-2xl border border-[#DCE6EE] bg-white p-3 sm:p-5">
-      <h3 className="flex items-center gap-2 text-lg font-extrabold"><ClipboardList size={21} className="shrink-0 text-[#087B91]"/> Avant d’envoyer votre demande</h3>
+      <h3 className="flex items-center justify-center gap-2 text-center text-lg font-extrabold"><ClipboardList size={21} className="shrink-0 text-[#087B91]"/> Avant d’envoyer votre demande</h3>
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[#475569]">{content.checklist.map(item=><li key={item} className="flex items-start gap-2"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[#16806A]"/><span className="min-w-0">{item}</span></li>)}</ul>
       <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-[#FFF9E8] p-3 text-xs leading-relaxed text-[#744A12]"><ShieldCheck size={19} className="shrink-0"/><p><strong>Sécurité d’abord.</strong> En cas de défaut de freinage, direction, pneu endommagé, surchauffe, choc structurel ou visibilité compromise, n’utilisez pas le véhicule avant un avis professionnel adapté. Si nécessaire, sollicitez un dépannage plutôt que de rouler.</p></div>
     </section>
 
     <section data-testid="garage-price-examples" className="min-w-0">
-      <h3 className="text-lg font-extrabold">Comprendre un budget de réparation</h3>
-      <p className="mt-1 text-sm leading-relaxed text-[#475569]"><strong>Les montants ci-dessous sont des exemples pédagogiques fictifs</strong>, exprimés en euros dans un scénario France (TVA illustrée 20 %). Ils ne sont ni des tarifs MKA.P-MS, ni une promotion, ni une offre d’un garage disponible. Aucun montant n’est appliqué à votre demande.</p>
-      <div className="mt-3 grid gap-3 md:grid-cols-2">{cards.map(example=><ExampleCard key={example.id} example={example}/>)}</div>
+      <h3 className="text-center text-lg font-extrabold">Comprendre un budget de réparation</h3>
+      <p className="mt-1 text-center text-sm leading-relaxed text-[#475569]">Le prix réel dépend du véhicule, de la zone, des travaux, des pièces, de la devise et des taxes applicables. Aucun pays ou tarif n’est imposé par défaut.</p>
+      <details key={mode} data-testid="garage-educational-examples" className="mt-3 rounded-xl border border-[#CBD8E5] bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-center text-sm font-bold text-[#087B91]">Consulter les exemples pédagogiques de calcul <ChevronDown size={18}/></summary>
+            <p className="mt-1 text-sm leading-relaxed text-[#475569]"><strong>Les montants ci-dessous sont des exemples pédagogiques fictifs</strong>, exprimés en euros dans un scénario France (TVA illustrée 20 %). Ils ne sont ni des tarifs MKA.P-MS, ni une promotion, ni une offre d’un garage disponible. Aucun montant n’est appliqué à votre demande.</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">{cards.map(example=><ExampleCard key={example.id} example={example}/>)}</div></details>
       <details className="mt-3 overflow-hidden rounded-xl border border-[#CBD8E5] bg-white">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 p-3 text-sm font-bold text-[#087B91] [&::-webkit-details-marker]:hidden"><BookOpen size={18} className="shrink-0"/><span className="min-w-0 flex-1">Repères de marché externes · France · sources consultées le {consulted}</span><ChevronDown size={18} className="shrink-0"/></summary>
         <div className="space-y-3 border-t border-[#DCE6EE] p-3 text-xs leading-relaxed text-[#475569]">{references.map(ref=><div key={ref.url}><a href={ref.url} target="_blank" rel="noopener noreferrer" className="break-words font-bold text-[#087B91] underline">{ref.label} ↗</a><p className="mt-0.5">{ref.detail}</p></div>)}<p>Prix observés chez des tiers, susceptibles d’évoluer. Ni conversion automatique en monnaie locale, ni tarif contractuel, ni lien de commande.</p></div>
@@ -126,7 +136,7 @@ export default function GarageServiceGuide({mode="all"}:{mode?:Mode}) {
       {user ? <Link to="/garage/validation-client" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-[#102A43] px-3 py-2.5 text-center text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-[#087B91]">Consulter mes devis réels <ArrowRight size={16} className="shrink-0"/></Link> : <Link to="/connexion" className="inline-flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl bg-[#102A43] px-3 py-2.5 text-center text-sm font-bold text-white focus-visible:ring-2 focus-visible:ring-[#087B91]">Me connecter pour consulter mes devis <ArrowRight size={16} className="shrink-0"/></Link>}
     </section>
     <section className="min-w-0 rounded-2xl border border-[#DCE6EE] bg-white p-3 sm:p-5">
-      <h3 className="text-lg font-extrabold">Examiner un devis avant de s’engager</h3>
+      <h3 className="text-center text-lg font-extrabold">Examiner un devis avant de s’engager</h3>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {[
           {icon:FileText,title:"Prestations et pièces",text:"Désignation, référence, quantité, provenance et compatibilité des pièces. Vérifiez ce qui est inclus ou exclu."},
@@ -139,7 +149,7 @@ export default function GarageServiceGuide({mode="all"}:{mode?:Mode}) {
     </section>
 
     <section className="min-w-0">
-      <h3 className="text-lg font-extrabold">Questions fréquentes</h3>
+      <h3 className="text-center text-lg font-extrabold">Questions fréquentes</h3>
       <div className="mt-3 space-y-2">{[...content.faq,...commonFaq].map(faq=><details key={faq.q} className="rounded-xl border border-[#DCE6EE] bg-white"><summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-bold [&::-webkit-details-marker]:hidden"><span className="min-w-0 flex-1">{faq.q}</span><ChevronDown size={17} className="shrink-0 text-[#087B91]"/></summary><p className="border-t border-[#DCE6EE] px-3 py-3 text-sm leading-relaxed text-[#475569]">{faq.a}</p></details>)}</div>
     </section>
     <div className="grid gap-2 rounded-2xl bg-[#102A43] p-3 text-white md:grid-cols-3">

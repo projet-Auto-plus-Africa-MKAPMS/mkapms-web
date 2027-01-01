@@ -711,11 +711,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/devis"
         ],
-        "cliquables": 46,
+        "cliquables": 48,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 262,
-        "mots": 1071
+        "textes": 266,
+        "mots": 1084
       },
       {
         "fichier": "client/src/pages/Favoris.tsx",
@@ -1392,8 +1392,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 1873,
-    "mots": 7153,
+    "textes": 1877,
+    "mots": 7166,
     "battement": "sonde",
     "manques": [
       {
@@ -10235,11 +10235,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/garage/garage-professionnel"
         ],
-        "cliquables": 2,
+        "cliquables": 5,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 10,
-        "mots": 26
+        "textes": 30,
+        "mots": 158
       },
       {
         "fichier": "client/src/pages/garage/GarantieTravaux.tsx",
@@ -10586,8 +10586,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 935,
-    "mots": 4310,
+    "textes": 955,
+    "mots": 4442,
     "battement": "sonde",
     "manques": [
       {

@@ -21,6 +21,7 @@ for(const [name,engine,viewport,app] of [
  const u=new URL(route.request().url()), methods=u.pathname.split("/api/trpc/")[1].split(","),inputs=JSON.parse(u.searchParams.get("input")||route.request().postData()||"{}");
  const result=methods.map((method,index)=>{const input=inputs[index]?.json??inputs.json??inputs[index]??inputs;calls.push([method,input]);let json=[];
  if(method==="auth.me")json={id:42,uid:42,name:"Compte fixture",email:"fixture@example.invalid",role:"user",accountType:"particulier",country:"FR"};
+ else if(method==="annonces.lookupPlate"){assert.equal(input.strictIdentity,true);assert.equal(input.type,"vin");assert.equal(input.query,"VF1RFB00X12345678");json={marque:"Fixture marque",modele:"Fixture modèle",annee:2020,carburant:"essence"};}
  else if(method==="garages.domicile"){assert.deepEqual(input,{country:"GN",city:"Conakry"});json=[{id:12,name:"Mobile fixture",country:"GN",city:"Conakry"}];}
  else if(method==="reputationEngine.reputation")json={totalReviews:3,averageRating:4.7};
  else if(method==="devis.create"){assert.equal(input.garageId,12);assert.equal(input.typeIntervention,"Mécanicien à domicile");assert.equal(input.pays,"GN");assert.equal(input.ville,"Conakry");assert.equal(input.vehiculeMarque,"Fixture marque");assert.equal(input.vehiculeModele,"Fixture modèle");assert.equal(input.requestedServices.length,1);json={id:77};}
@@ -39,6 +40,16 @@ for(const [name,engine,viewport,app] of [
  assert.equal(await editorial.getByText("Sur devis",{exact:true}).count(),6);
  assert.equal(await editorial.locator('[data-testid="home-mechanic-local-price"]').count(),0);
  await overflow();
+ const identity=page.getByRole("region",{name:"Identification du véhicule"});
+ assert.equal(await identity.getByLabel("Pays d’immatriculation").inputValue(),"");
+ await identity.getByLabel("Pays d’immatriculation").selectOption("GN");
+ await identity.getByLabel("Plaque d’immatriculation").fill("AA-123-BB");
+ assert.equal(await identity.getByRole("button",{name:"Identifier le véhicule"}).isEnabled(),false);
+ await identity.getByRole("button",{name:"Numéro VIN",exact:true}).click();
+ await identity.getByLabel("Numéro VIN").fill("VF1RFB00X12345678");
+ await identity.getByRole("button",{name:"Identifier le véhicule"}).click();
+ await identity.getByText(/Identification reçue/).waitFor();
+ assert.equal(await page.getByPlaceholder("Marque",{exact:true}).inputValue(),"Fixture marque");
  await page.getByPlaceholder("Marque",{exact:true}).fill("Fixture marque");
  await page.getByPlaceholder("Modèle",{exact:true}).fill("Fixture modèle");
  await page.getByPlaceholder("Année",{exact:true}).fill("2020");

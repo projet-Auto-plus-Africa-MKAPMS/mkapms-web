@@ -3,6 +3,7 @@ import HomeMechanicSelection from "../components/HomeMechanicSelection";
 import HomeMechanicQuoteEditorial from "../components/editorial/HomeMechanicQuoteEditorial";
 import { HOME_MECHANIC_EDITORIAL_CATALOGUE } from "@shared/home-mechanic-editorial";
 import {WORLD_COUNTRIES} from "@shared/countries";
+import {strictVehicleLookup} from "@shared/vehicle-identity-input";
 import {ESTIMATION_SERVICE_CATALOG, HOME_MECHANIC_PATH, HOME_MECHANIC_QUOTE_PATH} from "@shared/garage-services";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -199,6 +200,8 @@ export default function Devis() {
   const [searchParams] = useSearchParams();
   const domicile = searchParams.get("service") === "mecanicien-domicile";
   const [domicileCountry,setDomicileCountry]=useState("");
+  const [registrationCountry,setRegistrationCountry]=useState("");
+  const [identityFeedback,setIdentityFeedback]=useState("");
   const utils = trpc.useUtils();
   const { country } = useCurrency();
 
@@ -465,14 +468,18 @@ export default function Devis() {
     const identifyEstimationVehicle = async (type: "plaque" | "vin") => {
       const query = type === "plaque" ? plaque.trim() : vin.trim();
       if (!query) return;
-      setPlateLoading(true);
+      if(domicile && !strictVehicleLookup(type,query,registrationCountry).ok) {
+        setIdentityFeedback(type === "plaque" ? "Sélectionnez un pays pris en charge ou utilisez le VIN et la saisie manuelle." : "Vérifiez les 17 caractères du VIN ou complétez manuellement le véhicule."); return;
+      }
+      setPlateLoading(true); setIdentityFeedback("");
       try {
-        const result = await utils.annonces.lookupPlate.fetch({ type, query });
+        const result = await utils.annonces.lookupPlate.fetch({ type, query, ...(domicile ? {strictIdentity:true, ...(type === "plaque" ? {registrationCountry} : {})} : {}) });
         if (result) {
           setVehicule({ marque: result.marque || "", modele: result.modele || "", version: result.version || "", annee: result.annee ? String(result.annee) : "", carburant: result.carburant || "", boite: result.boite || "", puissance: result.puissance ? String(result.puissance) : "", portes: (result as { portes?: number | null }).portes ? String((result as { portes?: number | null }).portes) : "", kilometrage: vehicule.kilometrage });
-          setEstimationVehicleIdentified(true); setEstimationExpanded(null);
-        }
-      } catch { setEstimationVehicleIdentified(false); } finally { setPlateLoading(false); }
+          if (domicile) { setEstimationVehicleIdentified(false); setSaisieManuelle(true); setIdentityFeedback("Identification reçue. Vérifiez et complétez les informations ci-dessous, puis validez le véhicule."); }
+          else { setEstimationVehicleIdentified(true); setEstimationExpanded(null); }
+        } else if(domicile) { setIdentityFeedback("Identification non disponible. Votre saisie manuelle reste utilisable."); }
+      } catch { setEstimationVehicleIdentified(false); if(domicile)setIdentityFeedback("Recherche momentanément indisponible. Vous pouvez compléter le véhicule manuellement."); } finally { setPlateLoading(false); }
     };
 
     const validateManualVehicle = () => {
@@ -585,11 +592,23 @@ export default function Devis() {
               <div className="space-y-3">
                 <div className={`overflow-hidden rounded-2xl border-2 transition-all duration-300 ${estimationExpanded === "vehicle" ? "border-[#08A9C4] shadow-[0_0_0_4px_rgba(8,169,196,0.14)]" : "border-[#B7BDC4]"}`}>
                   <button type="button" onClick={() => setEstimationExpanded(estimationExpanded === "vehicle" ? null : "vehicle")} className="flex w-full items-center gap-3 px-4 py-4 text-left">
-                    <span className="text-2xl">🚗</span><span className="min-w-0 flex-1"><span className="block text-base font-black text-[#30343B]">{estimationVehicleIdentified ? `${vehicule.marque} ${vehicule.modele}`.trim() || "Véhicule identifié" : "Identifier mon véhicule"}</span><span className="block text-xs text-[#64748B]">{estimationVehicleIdentified ? `${plaque || vin || "Saisie manuelle"} · ${vehicule.annee}` : domicile?"Saisie manuelle internationale":"Plaque, VIN ou saisie manuelle"}</span></span>
+                    <span className="text-2xl">🚗</span><span className={`min-w-0 flex-1 ${domicile?"text-center":""}`}><span className="block text-base font-black text-[#30343B]">{estimationVehicleIdentified ? `${vehicule.marque} ${vehicule.modele}`.trim() || "Véhicule identifié" : "Identifier mon véhicule"}</span><span className="block text-xs text-[#64748B]">{estimationVehicleIdentified ? `${domicile ? "Caractéristiques validées" : (plaque || vin || "Saisie manuelle")} · ${vehicule.annee}` : "Plaque, VIN ou saisie manuelle"}</span></span>
                     {estimationVehicleIdentified && <CheckCircle size={21} className="text-[#16806A]" />}<ChevronDown size={22} className={`text-[#FF8A1F] transition ${estimationExpanded === "vehicle" ? "rotate-180" : ""}`} />
                   </button>
                   {estimationExpanded === "vehicle" && (
                     <div className="border-t border-[#DCE6EE] bg-[#FAFAFA] px-4 py-4">
+                      {domicile&&<section aria-label="Identification du véhicule" className="mb-4 space-y-3 rounded-xl border border-[#CBD5E1] bg-white p-3 text-center">
+                        <h3 className="text-sm font-black text-[#102A43]">Rechercher par plaque ou VIN</h3>
+                        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Mode d’identification">
+                          {([["plaque","Plaque"],["vin","Numéro VIN"]] as const).map(([type,label])=><button type="button" key={type} disabled={plateLoading} aria-pressed={identTab===type} onClick={()=>{setIdentTab(type);setIdentityFeedback("");}} className={`min-h-11 rounded-lg border px-2 py-2 text-sm font-bold ${identTab===type?"border-[#087B91] bg-[#E8FAFD] text-[#087B91]":"border-slate-200 text-slate-700"}`}>{label}</button>)}
+                        </div>
+                        {identTab==="plaque"&&<label className="block text-xs font-bold">Pays d’immatriculation<select disabled={plateLoading} aria-label="Pays d’immatriculation" value={registrationCountry} onChange={e=>{setRegistrationCountry(e.target.value);setIdentityFeedback("");setEstimationVehicleIdentified(false);}} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-2 text-base"><option value="">Choisir un pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>}
+                        <label className="block text-xs font-bold">{identTab==="plaque"?"Plaque d’immatriculation":"Numéro VIN"}<input disabled={plateLoading} aria-label={identTab==="plaque"?"Plaque d’immatriculation":"Numéro VIN"} maxLength={identTab==="vin"?17:24} className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 px-3 text-center text-base uppercase" placeholder={identTab==="plaque"?"Immatriculation":"Numéro VIN"} value={identTab==="plaque"?plaque:vin} onChange={e=>{(identTab==="plaque"?setPlaque:setVin)(e.target.value.toUpperCase());setIdentityFeedback("");setEstimationVehicleIdentified(false);}} /></label>
+                        {identTab==="plaque"&&registrationCountry&&registrationCountry!=="FR"?<p role="status" className="text-xs text-slate-600">Le registre de plaques de ce pays n’est pas encore relié. Utilisez le VIN ou les caractéristiques manuelles.</p>:<p className="text-xs text-slate-600">Recherche selon la disponibilité du registre. Vérifiez toujours les caractéristiques du véhicule.</p>}
+                        <button type="button" disabled={plateLoading||!strictVehicleLookup(identTab,identTab==="plaque"?plaque:vin,registrationCountry).ok} onClick={()=>identifyEstimationVehicle(identTab)} className="min-h-11 w-full rounded-lg bg-[#087B91] px-3 py-2 text-sm font-bold text-white disabled:opacity-40">{plateLoading?"Recherche en cours…":"Identifier le véhicule"}</button>
+                        {identityFeedback&&<p role="status" className="text-sm text-slate-700">{identityFeedback}</p>}
+                        <h4 className="border-t pt-3 text-sm font-black">Saisie manuelle internationale</h4>
+                      </section>}
                       {!domicile&&<div className="mb-3 flex gap-2">
                         {([["plaque", "Plaque d'immatriculation"], ["vin", "Numéro VIN"], ["manual", "Saisie manuelle"]] as const).map(([tab, label]) => (
                           <button key={tab} type="button" onClick={() => tab === "manual" ? setSaisieManuelle(true) : (setSaisieManuelle(false), setIdentTab(tab))} className={`flex-1 rounded-lg border px-2 py-2 text-[10px] font-bold ${(tab === "manual" ? saisieManuelle : !saisieManuelle && identTab === tab) ? "border-[#08A9C4] bg-[#E8FAFD] text-[#087B91]" : "border-[#DCE6EE] bg-white text-[#64748B]"}`}>{label}</button>
@@ -597,7 +616,7 @@ export default function Devis() {
                       </div>}
                       {!domicile && !saisieManuelle && identTab === "plaque" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Plaque d’immatriculation" value={plaque} onChange={(event) => { setPlaque(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !plaque.trim()} onClick={() => identifyEstimationVehicle("plaque")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
                       {!domicile && !saisieManuelle && identTab === "vin" && <div className="flex gap-2"><input className="min-w-0 flex-1 rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm uppercase outline-none" placeholder="Saisir le numéro VIN" value={vin} onChange={(event) => { setVin(event.target.value.toUpperCase()); setEstimationVehicleIdentified(false); }} /><button type="button" disabled={plateLoading || !vin.trim()} onClick={() => identifyEstimationVehicle("vin")} className="rounded-lg bg-[#08A9C4] px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{plateLoading ? "…" : "Identifier"}</button></div>}
-                      {(domicile||saisieManuelle) && <div className="space-y-2"><div className="grid grid-cols-2 gap-2">{([["marque", "Marque"], ["modele", "Modèle"], ["annee", "Année"], ["carburant", "Carburant"]] as const).map(([field, label]) => <input key={field} className="rounded-lg border border-[#CBD5E1] px-3 py-2 text-sm outline-none" placeholder={label} value={vehicule[field]} onChange={(event) => { setVehicule((current) => ({ ...current, [field]: event.target.value })); setEstimationVehicleIdentified(false); }} />)}</div><button type="button" onClick={validateManualVehicle} className="w-full rounded-lg bg-[#08A9C4] py-2.5 text-xs font-bold text-white">Valider le véhicule</button></div>}
+                      {(domicile||saisieManuelle) && <div className="space-y-2"><div className="grid grid-cols-2 gap-2">{([["marque", "Marque"], ["modele", "Modèle"], ["annee", "Année"], ["carburant", "Carburant"]] as const).map(([field, label]) => <input key={field} disabled={domicile&&plateLoading} className="min-w-0 rounded-lg border border-[#CBD5E1] px-3 py-2 text-base outline-none" placeholder={label} value={vehicule[field]} onChange={(event) => { setVehicule((current) => ({ ...current, [field]: event.target.value })); setEstimationVehicleIdentified(false); }} />)}</div><button type="button" disabled={domicile&&plateLoading} onClick={validateManualVehicle} className="w-full rounded-lg bg-[#08A9C4] py-2.5 text-xs font-bold text-white">Valider le véhicule</button></div>}
                     </div>
                   )}
                 </div>

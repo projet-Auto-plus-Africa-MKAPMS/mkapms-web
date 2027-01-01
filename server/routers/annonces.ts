@@ -5,6 +5,7 @@ import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
 import { ACHAT_CATEGORIES } from "@shared/achat-catalogue.js";
 import { proximityInputSchema } from "@shared/home-proximity.js";
+import { strictVehicleLookup } from "@shared/vehicle-identity-input.js";
 import { distanceKmSql } from "../proximity-engine/distance.js";
 import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { comparableExactSql } from "../modules/comparable-exact.js";
@@ -786,9 +787,15 @@ export const annoncesRouter = router({
     .input(z.object({
       type: z.enum(["plaque", "vin"]),
       query: z.string().min(1),
+      strictIdentity: z.boolean().optional(),
+      registrationCountry: z.string().length(2).optional(),
     }))
     .query(async ({ input }) => {
       const q = input.query.replace(/[\s]/g, "").toUpperCase();
+      // Strict identification in the home quote: no France inference, demo token,
+      // partial title matching or implicit external query for unsupported countries.
+      const strictToken = process.env.PLATE_API_TOKEN?.trim();
+      if (input.strictIdentity && (!strictVehicleLookup(input.type, q, input.registrationCountry).ok || !strictToken || /^TokenDemo/i.test(strictToken))) return null;
       const token = process.env.PLATE_API_TOKEN || "TokenDemo2026B";
 
       // 1. Appel API externe pour identification par plaque
@@ -848,6 +855,8 @@ export const annoncesRouter = router({
         }
       }
 
+      // A title substring is not a verified identity. Keep legacy behavior for existing non-strict consumers only.
+      if (input.strictIdentity) return null;
       // 3. Fallback : chercher dans les annonces existantes
       const existing = await db
         .select({

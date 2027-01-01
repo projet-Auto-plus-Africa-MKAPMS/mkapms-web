@@ -37,6 +37,7 @@ for(const [name,engine,executablePath] of engines){
   const check=async(mode,totals)=>{
    await guide.waitFor();
    assert.equal(await guide.getAttribute("data-guide-mode"),mode);
+   const examples=price.getByTestId("garage-educational-examples");assert.equal(await examples.evaluate(e=>e.open),false);await examples.locator("summary").click();
    assert.deepEqual(await price.locator("[data-guide-total]").evaluateAll(es=>es.map(e=>Number(e.dataset.guideTotal))),totals);
    assert.equal(await price.getByText("Les montants ci-dessous sont des exemples pédagogiques fictifs",{exact:true}).isVisible(),true);
    assert(await guide.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+2;}));

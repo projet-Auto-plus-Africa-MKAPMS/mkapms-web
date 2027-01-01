@@ -1,3 +1,4 @@
+import { estNavigateurAccueilOrdinaire } from "../lib/native";
 import { Link, useLocation } from "react-router-dom";
 import { ArrowRight, Facebook, Instagram, Youtube, Linkedin, Globe2, Headphones, ShieldCheck, FileText, Smartphone, Mail, Phone, MapPin, ChevronDown, ExternalLink, History } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -21,7 +22,7 @@ function Group({ title, children }: { title:string; children:React.ReactNode }) 
 /** Même annuaire public pour tous les écrans, habillage sombre sur l'accueil,
  * clair dans les fiches et les services. Le portail B2B conserve son footer. */
 export default function MarketplaceFooter({ home = false }: { home?: boolean }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { country, currency, setCountry } = useCurrency();
   const { data: legal } = trpc.meta.legal.useQuery();
   const { data: reseaux = [] } = trpc.visibilityOs.reseauxPublics.useQuery(undefined,{staleTime:300_000});
@@ -29,8 +30,11 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
   const helpTopic = pathname.startsWith("/pieces/produit/") ? "pieces-shop" : pathname.includes("/vehicule/") ? (pathname.startsWith("/louer") ? "location" : "achat") : "";
   const contactTo = helpTopic ? `/aide?topic=${helpTopic}&reference=${encodeURIComponent(pathname.slice(0,120))}#contact` : "/aide#contact";
   const supportEmail = legal?.supportEmail;
-  return <footer id="pied-de-page" data-testid={home?"market-footer-home":"market-footer-inner"} className={`market-footer ${home?"market-footer-dark":"market-footer-light"}`} aria-label="Pied de page MKA.P-MS">
-    <div className="market-footer-container">
+  const homeQuote=pathname==="/devis"&&new URLSearchParams(search).get("service")==="mecanicien-domicile";
+  const professionalGarage=pathname==="/garage/garage-professionnel";
+  const compactGarage=pathname==="/garages"||pathname==="/mecanicien-domicile"||professionalGarage||pathname==="/garage/carrosserie-garage"||pathname==="/devis";
+  const app=!estNavigateurAccueilOrdinaire();
+  const fullContent=<>
       <section className="market-footer-intro">
         <div className="market-footer-brand">
           <Link to="/" aria-label="MKA.P-MS accueil"><Logo variant="closed" size={43} withWordmark withSlogan /></Link>
@@ -150,6 +154,17 @@ export default function MarketplaceFooter({ home = false }: { home?: boolean }) 
         <div><NewsletterForm source={typeof window!=="undefined"&&window.matchMedia("(min-width:1024px)").matches?"footer_desktop":"footer_mobile"} country={validCountry||undefined} inputClassName="market-footer-news-input" buttonClassName="market-footer-primary" placeholder="Votre adresse e-mail"/><p className="market-footer-note">En vous abonnant, vous acceptez de recevoir la lettre. <Link to="/confidentialite">Politique de confidentialité</Link>.</p></div>
       </section>}
 
+  </>;
+  return <footer id="pied-de-page" data-testid={home?"market-footer-home":"market-footer-inner"} data-footer-presentation={compactGarage?"garage-context":"general"} className={`market-footer ${home?"market-footer-dark":"market-footer-light"}`} aria-label="Pied de page MKA.P-MS">
+    <div className="market-footer-container">
+      {compactGarage?<>
+        <section className={`rounded-2xl border border-[#CBD5E1] bg-white p-3 text-center ${app?"":"md:p-6"}`} aria-label="Informations de fin de parcours">
+          <h2 className="text-lg font-black text-[#102A43]">{professionalGarage?"Services aux professionnels":homeQuote||pathname==="/mecanicien-domicile"?"Votre intervention, votre suivi":"Votre parcours garage"}</h2>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-600">{professionalGarage?"Retrouvez vos demandes, les conditions de vos prestations et les informations de la plateforme.":homeQuote||pathname==="/mecanicien-domicile"?"Retrouvez vos demandes de devis et les étapes de l’intervention. Les conditions sont confirmées par le professionnel.":"Les prestations et la disponibilité dépendent de votre zone et des établissements réellement référencés."}</p>
+          <div className="mx-auto mt-3 grid max-w-xl grid-cols-2 gap-2 text-sm font-bold text-[#102A43]"><Link className="rounded-lg border border-slate-200 p-3" to={professionalGarage?"/missions-professionnelles":"/garages?annuaire=1"}>{professionalGarage?"Prestations Pro":"Annuaire garages"}</Link><Link className="rounded-lg border border-slate-200 p-3" to="/garage/validation-client">Mes devis</Link><Link className="rounded-lg border border-slate-200 p-3" to="/aide#contact">Assistance</Link><Link className="rounded-lg border border-slate-200 p-3" to="/confidentialite">Confidentialité</Link></div>
+        </section>
+        <details data-testid="garage-footer-all-links" className="mt-3 rounded-xl border border-slate-300 bg-white p-3"><summary className="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-center text-sm font-black text-[#102A43]">Tous les services et informations MKA.P-MS <ChevronDown size={18}/></summary><div className="pt-4">{fullContent}</div></details>
+      </>:fullContent}
       <div className="market-footer-bottom"><p>© {new Date().getFullYear()} {legal?.raisonSociale||"MKA.P-MS"} · Tous droits réservés.{legal&&<span> {legal.forme}, capital {legal.capital} · SIREN {legal.siren} · TVA {legal.tva}.</span>}</p><Link to="/aide#mentions"><FileText size={15}/> Informations légales</Link></div>
     </div>
   </footer>;
