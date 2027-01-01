@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||"playwright");
 const base=process.env.QA_BASE_URL||"http://127.0.0.1:5186", origin=new URL(base).origin;
 assert(["localhost","127.0.0.1"].includes(new URL(base).hostname));
-const expected=["/acheter","/vendre","/louer","/garages","/devis","/mecanicien-domicile","/pieces","https://shop.mkapms.site/","/favoris","/comparateur","/messagerie","/compte"];
+const expected=["/acheter","/vendre","/louer","/garages","https://shop.mkapms.site/"];
+const historicServices=["/acheter","/louer","/garages","/depannage","/garage/controle-technique","/carte-grise","/livraison","/livraison-vehicule","/finance","/historique","/pieces","/demarches","/louer/vtc-taxi"];
+const webExtras=["/mecanicien-domicile","/devis","/garage/carrosserie-garage","/garage/diagnostic-garage","/garage/pneumatiques","/acheter/encheres"];
 const engines=[["chromium",chromium,process.env.CHROMIUM_PATH||undefined]];
 if(process.env.QA_WEBKIT==="1")engines.push(["webkit",webkit,process.env.WEBKIT_PATH||undefined]);
 for(const [name,engine,exe] of engines){
@@ -37,30 +39,56 @@ for(const [name,engine,exe] of engines){
         await root.waitFor({timeout:90000});
         assert.equal(await root.getAttribute("data-home-presentation"),mode);
         assert.equal(await page.getByTestId("home-intelligent-search").count(),1);
-        assert.equal(await page.getByTestId("main-app-workspace").count(),mode==="application"?1:0);
+        assert.equal(await page.getByTestId("main-app-workspace").count(),0,"unwanted duplicate workspace not mounted");
+        assert.equal(await page.getByRole("heading",{name:"Que souhaitez-vous faire ?",exact:true}).count(),0);
+        assert.equal(await page.getByRole("heading",{name:"Mes activités",exact:true}).count(),0);
         assert.equal(await page.getByTestId("main-web-home-intro").count(),mode==="site"?1:0);
+        const actions=page.getByTestId("home-main-univers-actions");
+        const hero=page.getByTestId("home-video-hero");
+        assert.equal(await hero.getByRole("heading",{name:"Achetez, vendez, louez, réparez",exact:true}).count(),1);
+        assert.equal(await hero.getByText("Votre univers automobile, partout dans le monde.",{exact:true}).count(),1);
+        assert.deepEqual(await hero.locator("video").evaluateAll(vs=>vs.map(v=>v.getAttribute("src"))),["acheter","vendre","louer","reparer","finance","services"].map(n=>"/videos/home/home_"+n+".mp4"));
         const metrics=await page.evaluate(()=>{
           const get=el=>el.getBoundingClientRect();
           const search=document.querySelector('[data-testid="home-intelligent-search"]');
           const hero=document.querySelector('[data-testid="home-video-hero"]');
-          const board=document.querySelector('[data-testid="main-app-workspace"]');
-          const links=board?[...board.querySelectorAll("a")]:[];
-          return {searchY:get(search).top,heroY:get(hero).top,docWidth:document.documentElement.scrollWidth,
-            links:links.map(e=>({href:e.getAttribute("href"),width:get(e).width,height:get(e).height,left:get(e).left,right:get(e).right,scroll:e.scrollWidth,client:e.clientWidth}))};
+          const actions=document.querySelector('[data-testid="home-main-univers-actions"]');
+          const links=[...actions.querySelectorAll("a")];
+          return {searchY:get(search).top,heroY:get(hero).top,heroBottom:get(hero).bottom,heroHeight:get(hero).height,
+            actionsY:get(actions).top,actionsBottom:get(actions).bottom,docWidth:document.documentElement.scrollWidth,
+            links:links.map(e=>({href:e.getAttribute("href"),width:get(e).width,height:get(e).height,left:get(e).left,right:get(e).right,top:get(e).top}))};
         });
         assert(metrics.docWidth<=width+1,JSON.stringify(metrics));
-        assert(mode==="application"?metrics.searchY<metrics.heroY:metrics.heroY<metrics.searchY);
+        assert(metrics.heroBottom<=metrics.actionsY+1&&metrics.actionsBottom<=metrics.searchY+1,JSON.stringify(metrics));
+        assert.deepEqual(metrics.links.map(l=>l.href),expected);
+        for(const l of metrics.links)assert(l.height>=44&&l.width>0&&l.left>=-1&&l.right<=width+1,JSON.stringify(l));
         if(mode==="application"){
-          assert.deepEqual(metrics.links.map(l=>l.href),expected);
-          for(const l of metrics.links)assert(l.height>=44&&l.width>0&&l.left>=-1&&l.right<=width+1&&l.scroll<=l.client+1,JSON.stringify(l));
-          // Existing section is not lost after the workspace or promotional media.
-          assert.equal(await page.getByTestId("home-services-rail").count(),1);
-          assert.equal(await page.getByTestId("home-premium-services").count(),1);
-          const link=page.getByTestId("main-app-workspace").locator('a[href="/mecanicien-domicile"]');
-          await link.evaluate(e=>e.scrollIntoView({block:"center"}));await link.click();
+          assert(metrics.links.every(l=>Math.abs(l.top-metrics.links[0].top)<=1),"historic five actions on one row");
+          const minHeight=width>=1920?680:width>=1440?600:width>=1024?420:width>=768?340:220;
+          assert(metrics.heroHeight>=minHeight-1,"historic hero dimensions restored");
+          assert((await actions.locator(":scope > div").getAttribute("class")).includes("grid-cols-5 gap-1.5"));
+        }else{
+          // The repository deliberately defines Tailwind sm at 320px, not 640px.
+          assert((await actions.locator(":scope > div").getAttribute("class")).includes("grid-cols-3 sm:grid-cols-5 gap-2"),"website's existing responsive class retained");
+          assert(metrics.links.every(l=>Math.abs(l.top-metrics.links[0].top)<=1),"site's original sm=320 five-action row");
+        }
+        for(const id of ["home-univers-rail","home-services-rail","home-premium-services","home-listings-sale","home-listings-rental","home-listings-moto","home-discovery-vehicles","home-discovery-services","home-pro-rail","home-rewards-banner","ad_accueil_haut","ad_accueil_milieu","ad_accueil_bas"]){
+          assert.equal(await page.getByTestId(id).count(),1,id+" preserved");
+        }
+        const rail=page.getByTestId("home-services-rail");
+        const serviceLinks=await rail.locator("a").evaluateAll(els=>els.map(e=>e.getAttribute("href")));
+        assert.deepEqual(serviceLinks,mode==="application"?historicServices:[...historicServices.slice(0,-1),...webExtras,historicServices.at(-1)]);
+        // The added services belong to their own sections. Navigate via the restored original repair action.
+        if(mode==="application"){
+          const repair=actions.locator('a[href="/garages"]');
+          await repair.evaluate(e=>e.scrollIntoView({block:"center"}));await repair.click();
+          await page.waitForURL(/\/garages(?:\?|$)/);
+          const mechanic=page.locator('a[href="/mecanicien-domicile"]').first();
+          await mechanic.waitFor();
+          await mechanic.evaluate(e=>e.scrollIntoView({block:"center"}));await mechanic.click();
           await page.waitForURL(/\/mecanicien-domicile(?:\?|$)/);
         }
-        console.log(name,mode,width,"PASS exclusive surface, single search, all real links, responsive");
+        console.log(name,mode,width,"PASS historic application home, independent website, all original sections and real links");
         await page.close();
       }
     }

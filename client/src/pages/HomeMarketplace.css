@@ -300,41 +300,8 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
   .mka-shared-layout[data-mobile-home-header] .mka-home-search-sticky { top: var(--mka-home-visible-header-height); }
 }
 
-/* MAIN context: mobile app offers tools first; ordinary web is a light
-   visual storefront. Neither variant changes fixed header/bottom dock. */
+/* La vitrine web garde sa présentation propre ; l’accueil installé conserve
+   les dimensions et l’ordre historiques du bandeau et des univers. */
 .mka-home-hero-copy { min-height: 245px; }
 [data-home-presentation="site"] .mka-home-hero-copy { min-height: clamp(245px, 42vw, 460px); }
-[data-home-presentation="application"] .mka-home-hero-copy { min-height: clamp(176px, 30vw, 285px); }
-.mka-app-workspace { padding: 14px 16px 16px; background: linear-gradient(135deg,#f9f7f1,#eaf2f4); color:#102a43; }
-.mka-app-workspace-heading { text-align:center; margin-bottom:12px; }
-.mka-app-workspace-heading > p { font-size:11px; font-weight:800; letter-spacing:.12em; color:#775b22; }
-.mka-app-workspace-heading h1 { font-size:clamp(20px,4vw,27px); font-weight:900; line-height:1.2; margin-top:3px; }
-.mka-app-task-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; max-width:1100px; margin-inline:auto; }
-.mka-app-task { min-width:0; display:flex; align-items:center; gap:7px; min-height:72px; background:#fff; border:1px solid #d5e0e6; border-radius:14px; padding:8px; box-shadow:0 2px 6px #102a4309; color:#102a43; }
-.mka-app-task-icon { display:grid; flex:0 0 34px; width:34px; height:36px; border-radius:10px; place-items:center; background:#e9f1f8; color:#214d77; }
-.mka-app-task[data-tone="gold"] .mka-app-task-icon { background:#f7ecd0; color:#775619; }
-.mka-app-task-copy { min-width:0; flex:1; text-align:center; overflow-wrap:anywhere; }
-.mka-app-task-copy strong { display:block; font-size:13px; font-weight:850; line-height:1.2; }
-.mka-app-task-copy small { display:block; font-size:10px; line-height:1.25; margin-top:3px; color:#526577; }
-.mka-app-task-arrow { flex-shrink:0; color:#47667e; }
-.mka-app-task:hover,.mka-app-activity-grid a:hover { border-color:#a17b2b; }
-.mka-app-task:focus-visible,.mka-app-activity-grid a:focus-visible { outline:2px solid #1b6a8e; outline-offset:2px; }
-.mka-app-activity { max-width:1100px; margin:14px auto 0; padding:12px; border:1px solid #d5e0e6; border-radius:14px; background:#fff; }
-.mka-app-activity h2 { font-size:15px; font-weight:850; text-align:center; margin-bottom:8px; }
-.mka-app-activity-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; }
-.mka-app-activity-grid a { min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:62px; gap:5px; text-align:center; border-radius:9px; border:1px solid #e1e9ed; padding:5px 3px; color:#102a43; font-size:11px; font-weight:750; line-height:1.15; overflow-wrap:anywhere; }
-.mka-app-activity-grid a svg { color:#1e5679; }
-.mka-home-premium-heading { justify-content:center; align-items:center; text-align:center; }
-@media (min-width:768px) {
-  .mka-app-task-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
-  .mka-app-task { padding:12px; }
-  .mka-app-task-copy strong { font-size:15px; }
-  .mka-app-task-copy small { font-size:12px; }
-}
-@media (max-width:359px) {
-  .mka-app-workspace { padding-inline:10px; }
-  .mka-app-task { padding:7px 5px; gap:4px; }
-  .mka-app-task-icon { width:27px; flex-basis:27px; height:31px; }
-  .mka-app-task-icon svg { width:17px; }
-  .mka-app-task-arrow { display:none; }
-}
+[data-home-presentation="site"] .mka-home-premium-heading { justify-content:center; align-items:center; text-align:center; }

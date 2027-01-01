@@ -65,8 +65,10 @@ async function assertPresentation(p,width,application=false){
  }
  if(application){
   assert.equal(await intro.count(),0,"installed application has no duplicate web intro");
-  assert.equal(await p.getByTestId("main-app-workspace").count(),1,"dedicated application workspace remains");
-  assert.equal(await hero.getByRole("heading",{name:"À découvrir",exact:true}).count(),1);
+  assert.equal(await p.getByTestId("main-app-workspace").count(),0,"duplicate workspace removed");
+  assert.equal(await hero.getByRole("heading",{name:"Achetez, vendez, louez, réparez",exact:true}).count(),1);
+  assert.equal(await p.getByTestId("home-main-univers-actions").locator("a").count(),5);
+  assert((await hero.boundingBox()).y<(await p.getByTestId("home-intelligent-search").boundingBox()).y,"historic video precedes search");
  }else{
   assert(await intro.isVisible(),"ordinary browser has its own compact website introduction");
   const rect=await intro.boundingBox(),heroRect=await hero.boundingBox();
