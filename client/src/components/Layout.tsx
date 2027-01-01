@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
-import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation } from "../lib/appVariant";
+import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation,IA_PWA_AUTH_PATH } from "../lib/appVariant";
 import DomainSelector from "./DomainSelector";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
@@ -247,7 +247,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const standalonePath=pathname.toLowerCase().replace(/\/+$/,"")==="/intelligence";
   const discussionNative = isDedicatedVariant("intelligence") && (standalonePath || pathname==="/intelligences");
   const standaloneIAService=[IA_GENERAL_CATALOG,"/utilisateurs/portefeuille-ia"].includes(pathname.replace(/\/+$/,""));
-  const standaloneIAAuth=pathname.replace(/\/+$/,"")==="/connexion"&&isGeneralIaResume(new URLSearchParams(search).get("next"));
+  const standaloneIAAuth=pathname.replace(/\/+$/,"")===IA_PWA_AUTH_PATH||(pathname.replace(/\/+$/,"")==="/connexion"&&isGeneralIaResume(new URLSearchParams(search).get("next")));
   const authNative=isDedicatedAuthPath(pathname)||standaloneIAAuth;
   const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
   const commandNative=isDedicatedVariant("command")&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);

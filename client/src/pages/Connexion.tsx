@@ -1,7 +1,7 @@
 import { HOME_MECHANIC_PROVIDER_PATH } from "@shared/partner-journeys";
 import { resumeService } from "@shared/serviceNavigation";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { trpc } from "../lib/trpc";
 import { getToken,useAuth } from "../lib/auth";
 import { Logo } from "../components/Logo";
@@ -9,7 +9,7 @@ import "./connexion.css";
 import { PROFILE_LIST, getProfile } from "@shared/profiles";
 import { homePathForSession } from "../lib/accountRoute";
 import { isNativeApp } from "../lib/native";
-import { departApplication,dedicatedAuthVariant,dedicatedAuthPresentation,modeForAuth } from "../lib/appVariant";
+import { departApplication,dedicatedAuthVariant,dedicatedAuthPresentation,modeForAuth,IA_PWA_AUTH_PATH } from "../lib/appVariant";
 import {isGeneralIaResume} from "@shared/ia-catalog-scope";
 import DedicatedAuthBrand from "../components/DedicatedAuthBrand";
 import { saveGoogleResume, takeGoogleResume, resolveSessionDestination } from "../lib/continuation";
@@ -28,23 +28,25 @@ export default function Connexion() {
   const navigate = useNavigate();
   const [searchParams,setSearchParams] = useSearchParams();
   const nativeVariant=dedicatedAuthVariant(),presentation=dedicatedAuthPresentation(),signupAllowed=presentation?.signup!==false;
-  const iaWeb=!nativeVariant&&isGeneralIaResume(searchParams.get("next"));
+  const iaScoped=useLocation().pathname.replace(/\/+$/,"")===IA_PWA_AUTH_PATH;
+  const iaWeb=!nativeVariant&&(iaScoped||isGeneralIaResume(searchParams.get("next")));
   const [mode, setMode] = useState<"login" | "register" | "forgot">(modeForAuth(searchParams.get("tab"),signupAllowed));
   const [form, setForm] = useState({ email: "", password: "", name: "", phone: "", profileType: (searchParams.get("next")===HOME_MECHANIC_PROVIDER_PATH&&signupAllowed&&(!nativeVariant||nativeVariant==="pro")?"garage":presentation?.defaultProfile??"particulier") as string });
-  const changeMode=(next:"login"|"register"|"forgot")=>{if(next==="register"&&!signupAllowed)return;if(presentation){const p=new URLSearchParams(searchParams);next==="login"?p.delete("tab"):p.set("tab",next);setSearchParams(p);setForm(f=>({...f,password:""}));setForgotSent(false);}setMode(next);};
-  useEffect(()=>{if(presentation)setMode(modeForAuth(searchParams.get("tab"),signupAllowed));},[presentation,searchParams,signupAllowed]);
+  const changeMode=(next:"login"|"register"|"forgot")=>{if(next==="register"&&!signupAllowed)return;if(presentation||iaScoped){const p=new URLSearchParams(searchParams);next==="login"?p.delete("tab"):p.set("tab",next);setSearchParams(p);setForm(f=>({...f,password:""}));setForgotSent(false);}setMode(next);};
+  useEffect(()=>{if(presentation||iaScoped)setMode(modeForAuth(searchParams.get("tab"),signupAllowed));},[presentation,iaScoped,searchParams,signupAllowed]);
   const [forgotSent, setForgotSent] = useState(false);
   const googleDiv = useRef<HTMLDivElement>(null);
 
   // Account Routing Engine : chaque compte revient dans son univers, pas
   // systématiquement sur l'espace particulier.
-  const resume = resumeService(searchParams.get("next"));
+  const requestedResume = resumeService(searchParams.get("next"));
+  const resume = iaScoped ? (requestedResume?.split("?")[0]==="/intelligence"?requestedResume:"/intelligence") : requestedResume;
   const callbackResume = useRef<string | undefined>(undefined);
   const reprise = () => resume ?? callbackResume.current;
   const allerAccueil = async (u: Parameters<typeof homePathForSession>[0]) => {
     const destination = resolveSessionDestination(await departApplication(), reprise(), homePathForSession(u));
     callbackResume.current = undefined;
-    navigate(destination,presentation?{replace:true}:undefined);
+    navigate(destination,presentation||iaScoped?{replace:true}:undefined);
   };
   const loginM = trpc.auth.login.useMutation({
     onSuccess: (r) => {
@@ -207,7 +209,7 @@ export default function Connexion() {
             {mode === "forgot" && "Saisissez votre adresse email pour recevoir un lien de réinitialisation."}
           </p>
         </header>}
-        {presentation&&membre&&token===getToken()&&<div className="mka-native-active-account"><p>Un compte MKA.P-MS est déjà connecté sur cet appareil.</p><div><button type="button" className="mka-auth-text-action" onClick={()=>void allerAccueil(user)}>Retour à l’application</button><button type="button" className="mka-auth-text-action" onClick={()=>{if(token===getToken()){logout();setForm(f=>({...f,password:""}));}}}>Déconnexion</button></div></div>}
+        {(presentation||iaScoped)&&membre&&token===getToken()&&<div className="mka-native-active-account"><p>Un compte MKA.P-MS est déjà connecté sur cet appareil.</p><div><button type="button" className="mka-auth-text-action" onClick={()=>void allerAccueil(user)}>Retour à l’application</button><button type="button" className="mka-auth-text-action" onClick={()=>{if(token===getToken()){logout();setForm(f=>({...f,password:""}));}}}>Déconnexion</button></div></div>}
         <section className="mka-auth-card" aria-label="Accès à votre compte">
           {/* Google */}
           {mode !== "forgot" && signupAllowed && (

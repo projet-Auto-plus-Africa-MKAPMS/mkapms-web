@@ -36,7 +36,7 @@ export function frontendCacheControl(filename:string,clientDir:string): string|u
 export function installFrontendStatic(app:Express,clientDir:string,rootPublicDir:string){
   // Exact public standalone route only: no change to MAIN, the embedded
   // /intelligences assistant, or Direction/PDG. The route was already noindex.
-  app.get(/^\/intelligence\/?$/i,async (_req,res)=>{
+  app.get(/^\/intelligence(?:\/connexion)?\/?$/i,async (_req,res)=>{
     try {
       const html=intelligenceInstallHtml(await readFile(path.join(clientDir,"index.html"),"utf8"));
       res.set({"Cache-Control":"no-cache, must-revalidate","X-Robots-Tag":"noindex"}).type("html").send(html);

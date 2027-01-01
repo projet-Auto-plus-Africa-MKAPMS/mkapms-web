@@ -59,6 +59,15 @@ export function isIntelligenceInstalledPresentation():boolean {
     || window.matchMedia("(display-mode: minimal-ui)").matches;
 }
 
+/** An installed IA web app has a deliberately narrow manifest scope.
+ * Keep its credential entry inside that scope; ordinary web and Android
+ * WebViews keep their established authentication routes. */
+export const IA_PWA_AUTH_PATH="/intelligence/connexion";
+export function iaScopedAuthLink(path:string):string {
+  if(isDedicatedVariant("intelligence")||!isIntelligenceInstalledPresentation())return path;
+  return path.startsWith("/connexion?")?IA_PWA_AUTH_PATH+path.slice("/connexion".length):path;
+}
+
 /** UI/navigation only. Native identity never authorizes API calls or modifies roles. */
 export function nativeVariantCurrent(): NativeVariant|null {
   return typeof navigator === "undefined" ? null : nativeVariantFromUserAgent(navigator.userAgent);

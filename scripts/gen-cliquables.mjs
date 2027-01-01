@@ -167,9 +167,10 @@ for (const f of fichiers(RACINE)) {
   }
 
   // 2. Liens internes : la destination doit exister.
-  for (const m of source.matchAll(/<Link\b[^>]*?\bto=(?:"([^"]*)"|\{`([^`$]*)`\})/g)) {
+  for (const m of source.matchAll(/<Link\b[^>]*?\bto=(?:"([^"]*)"|\{`([^`$]*)`\}|\{iaScopedAuthLink\("([^"]*)"\)\})/g)) {
     compter(fichier, "liens");
-    const cible = m[1] ?? m[2];
+    const cible = m[1] ?? m[2] ?? m[3];
+    if (m[3] && !routable("/intelligence/connexion", routes, prefixes)) anomalie({fichier,ligne:ligneDe(source,m.index),genre:"lien",libelle:"/intelligence/connexion",motif:"destination_inconnue"});
     if (!cible || cible.startsWith("http")) continue;
     if (!routable(cible, routes, prefixes)) {
       anomalie({

@@ -679,3 +679,7 @@ body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
 [data-alhud-installed=true]:is([data-alhud-keyboard],[data-alhud-editing]) .alhud-composer-input{font-size:16px!important;}
 [data-alhud-installed=true]:is([data-alhud-keyboard],[data-native-short])>.alhud-composer-wrap{padding-bottom:3px!important;}
 @media (max-width:350px){.alhud-mobile-tab{font-size:10px;}.alhud-mobile-tab .alhud-tab-icon{min-width:48px;}}
+
+/* IA installée invitée : réserver exactement la place du micro bleu sans
+   afficher un deuxième bouton +. Nouvelle conversation reste dans le menu. */
+[data-alhud-installed=true] .alhud-empty-voice-slot{visibility:hidden!important;pointer-events:none;flex:none;}
