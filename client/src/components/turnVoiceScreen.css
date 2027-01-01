@@ -53,3 +53,10 @@
 @media(prefers-reduced-motion:reduce){.alhud-turn-voice[data-phase=listening] .alhud-turn-orb{scale:1;transition:none}}
 
 .alhud-turn-consent{font-size:11px;color:#526b80;line-height:1.35;margin:-12px 0 0;}
+/* One compact consent choice at entry, never a permanent text below the orb. */
+.alhud-turn-permission{flex:none;align-self:center;display:grid;gap:5px;width:min(calc(100% - 32px),390px);max-height:42dvh;overflow:auto;z-index:1;padding:12px;background:#fff;border:1px solid #dfeaf1;border-radius:20px;box-shadow:0 12px 30px #173c601c;text-align:center;color:#173c60}
+.alhud-turn-permission strong{font-size:16px}
+.alhud-turn-permission p{font-size:12px;line-height:1.35;color:#526b80;margin:0 0 3px}
+.alhud-turn-permission button{min-height:44px;border-radius:12px;border:1px solid #dbeaf3;font-weight:650;font-size:13px;background:#f6fafc;color:#163d61}
+.alhud-turn-permission button:nth-of-type(2){background:#173c60;color:#fff}
+.alhud-turn-permission button:focus-visible{outline:2px solid #1877b7;outline-offset:2px}

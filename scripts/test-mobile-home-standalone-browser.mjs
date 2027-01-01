@@ -40,7 +40,8 @@ for(const [engine,browserType,executablePath] of engines){
       await p.goto(base,{waitUntil:"domcontentloaded",timeout:90000});
       await p.locator("[data-home-annonce]").first().waitFor({timeout:90000});
       await p.evaluate(()=>document.fonts?.ready);
-      await p.getByTestId("assistant-public-bulle").waitFor();
+      await p.locator(".mka-home-assistant-launcher > button").waitFor();
+      assert.equal(await p.getByTestId("assistant-public-bulle").count(),0,"installed home has only the integrated assistant entry");
       // Disable the site's pre-existing root overflow masking during assertions.
       // Emulate larger text and safe areas via CSS custom properties, not device claims.
       await p.addStyleTag({content:"html,body{overflow-x:visible!important;max-width:none!important}html{font-size:20px!important;-webkit-text-size-adjust:150%!important;text-size-adjust:150%!important}"});
@@ -79,16 +80,15 @@ for(const [engine,browserType,executablePath] of engines){
         assert(metrics.navCount===6&&metrics.navBounds&&metrics.navCellContent&&metrics.navLabels&&metrics.navTouchable,JSON.stringify(metrics));
         assert(metrics.navBottom>=bottom-1,JSON.stringify(metrics));
         await p.waitForFunction(()=>Math.abs(document.querySelector(".mka-shared-nav-spacer").getBoundingClientRect().height-document.querySelector(".mka-shared-bottom-nav").getBoundingClientRect().height)<=1);
-        assert(metrics.searchCount===2&&metrics.searchBounds&&metrics.searchScroll<=metrics.searchWidth+1,JSON.stringify(metrics));
+        assert(metrics.searchCount===3&&metrics.searchBounds&&metrics.searchScroll<=metrics.searchWidth+1,JSON.stringify(metrics));
         assert(metrics.cards>=4&&metrics.cardBounds&&metrics.gridFits,JSON.stringify(metrics));
         console.log(engine+" "+width+"px safe "+inset+"/"+bottom+" PASS header, all 6 nav links, search, listing grid; root width "+metrics.scroll);
       }
       // Real open/close of the existing single assistant; no duplicate idle column.
       const launcher=p.locator(".mka-home-assistant-launcher > button");
       const searchPanel=p.locator(".mka-home-search-panel");
-      assert.equal(await launcher.count(),0);
-      assert.equal(await searchPanel.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),2);
-      await p.getByTestId("assistant-public-bulle").getByRole("button",{name:"Masquer la bulle AL-HUDHUD·M"}).click();
+      assert.equal(await launcher.count(),1);
+      assert.equal(await p.getByTestId("assistant-public-bulle").count(),0);
       await launcher.waitFor();
       assert.equal(await searchPanel.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),3);
       await launcher.click();

@@ -683,3 +683,16 @@ body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
 /* IA installée invitée : réserver exactement la place du micro bleu sans
    afficher un deuxième bouton +. Nouvelle conversation reste dans le menu. */
 [data-alhud-installed=true] .alhud-empty-voice-slot{visibility:hidden!important;pointer-events:none;flex:none;}
+
+/* Installed suggestions: gestures on the card, no visible arrows/close button.
+   The keyboard/screen-reader alternative appears only when keyboard-focused. */
+.alhud-suggestion-stack[data-full-cards=true] .alhud-stack-card-primary{padding-right:16px!important;}
+.alhud-suggestion-stack[data-full-cards=true][data-expanded=true] .alhud-stack-front .alhud-entry-suggestion{padding-top:18px!important;}
+.alhud-suggestion-stack[data-full-cards=true] .alhud-stack-front{touch-action:pan-x pinch-zoom;}
+.alhud-stack-toggle-accessible:not(:focus-visible){width:1px!important;height:1px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;overflow:hidden;clip-path:inset(50%);white-space:nowrap;box-shadow:none;}
+.alhud-stack-toggle-accessible:focus-visible{width:auto;height:auto;min-height:44px;padding:8px 12px;top:0;transform:none;z-index:5;font-size:12px;border-radius:12px;}
+/* The iOS home screen has no browser toolbar. At rest use the large viewport
+   so an old keyboard-sized visual viewport cannot leave a white strip.
+   During editing, pan and zoom use only the measured visible rectangle. */
+[data-alhud-installed=true][data-alhud-ios-rest]{height:max(var(--alhud-visible-height,100dvh),100lvh)!important;max-height:max(var(--alhud-visible-height,100dvh),100lvh)!important;}
+[data-alhud-installed=true][data-alhud-ios-rest]>.alhud-mobile-tabs{padding-bottom:max(3px,min(env(safe-area-inset-bottom),34px))!important;}

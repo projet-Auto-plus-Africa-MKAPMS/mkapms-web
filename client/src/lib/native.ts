@@ -50,8 +50,9 @@ async function brancherRetourMateriel(): Promise<void> {
 
 async function appliquerBarreEtat(): Promise<void> {
   const { StatusBar, Style } = await import("@capacitor/status-bar");
-  await StatusBar.setStyle({ style: Style.Dark });
-  await StatusBar.setBackgroundColor({ color: "#0B0B0F" });
+  // Avoid overriding the native white system surface with the old black bar.
+  await StatusBar.setStyle({ style: Style.Light });
+  await StatusBar.setBackgroundColor({ color: "#FFFFFF" });
 }
 
 async function masquerEcranLancement(): Promise<void> {

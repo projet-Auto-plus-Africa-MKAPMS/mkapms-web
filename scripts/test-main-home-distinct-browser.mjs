@@ -78,12 +78,14 @@ for(const [name,engine,exe] of engines){
           assert.equal(await actions.locator('[data-app-shortcut="purchase"] svg.lucide-car-front').count(),1);
           assert.equal(await actions.locator('[data-app-shortcut="sale"] svg.lucide-hand-coins').count(),1);
           assert.equal(await actions.locator("a .truncate").count(),0);
+          assert(await actions.locator("[data-app-shortcut]").evaluateAll(es=>es.every(e=>e.querySelectorAll(":scope > span").length===1&&getComputedStyle(e.querySelector(":scope > div")).borderRadius==="50%")),"one uppercase title and a round inset icon");
+          assert(metrics.links.every(l=>l.height<=(width>=768?80:70)&&l.width<=(width>=768?86:62)),"compact five frames");
           assert.equal(await page.locator(".mka-home-search-panel").evaluate(e=>getComputedStyle(e).animationName),"none");
           assert.equal(await page.locator(".mka-home-search-panel").evaluate(e=>getComputedStyle(e).outlineStyle),"solid");
           assert((await actions.locator(":scope > div").getAttribute("class")).includes("grid-cols-5 gap-1.5"));
         }else{
           // The repository deliberately defines Tailwind sm at 320px, not 640px.
-          assert.equal(await actions.locator("[data-app-shortcut]").count(),0);assert.equal(await actions.locator("svg.lucide-search").count(),1);
+          assert.equal(await actions.locator("[data-app-shortcut]").count(),0);assert.equal(await actions.locator("svg.lucide-search").count(),1);assert.equal(await actions.getByText("Un véhicule",{exact:true}).count(),2);
           assert((await actions.locator(":scope > div").getAttribute("class")).includes("grid-cols-3 sm:grid-cols-5 gap-2"),"website's existing responsive class retained");
           assert(metrics.links.every(l=>Math.abs(l.top-metrics.links[0].top)<=1),"site's original sm=320 five-action row");
         }

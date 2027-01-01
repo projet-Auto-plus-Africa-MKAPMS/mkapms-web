@@ -29,14 +29,10 @@ import androidx.core.view.WindowInsetsControllerCompat;
 final class SafeWebViewInsets {
     private SafeWebViewInsets() {}
 
-    /** The standalone IA has a white web surface and therefore needs dark
-     * system indicators on a matching native background. No geometry changes. */
-    private static boolean intelligence(WebView webView) {
-        return "com.mkapms.intelligence".equals(webView.getContext().getPackageName());
-    }
-
-    static void refreshIntelligenceAppearance(Window window, WebView webView) {
-        if (!intelligence(webView)) return;
+    /** System bars are outside the interactive WebView. Use the same light
+     * surface for each installed variant instead of a black strip in recents.
+     * This never changes the application page or the inset geometry. */
+    static void refreshSystemAppearance(Window window, WebView webView) {
         window.setBackgroundDrawable(new ColorDrawable(Color.WHITE));
         webView.setBackgroundColor(Color.WHITE);
         if (webView.getParent() instanceof ViewGroup) {
@@ -60,21 +56,13 @@ final class SafeWebViewInsets {
     }
 
     static void install(Window window, WebView webView) {
-        refreshIntelligenceAppearance(window, webView);
+        refreshSystemAppearance(window, webView);
         if (Build.VERSION.SDK_INT < 35 || !(webView.getParent() instanceof ViewGroup)) return;
         final ViewGroup frame = (ViewGroup) webView.getParent();
         // La fenêtre garde le mode edge-to-edge obligatoire. Seul le contenu
         // interactif est placé à l'intérieur des zones protégées.
         WindowCompat.setDecorFitsSystemWindows(window, false);
-        if (intelligence(webView)) {
-            refreshIntelligenceAppearance(window, webView);
-        } else {
-            frame.setBackgroundColor(ContextCompat.getColor(frame.getContext(), R.color.mkapmsInk));
-            WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
-            // Conserver à l'identique la charte nuit des autres applications.
-            controller.setAppearanceLightStatusBars(false);
-            controller.setAppearanceLightNavigationBars(false);
-        }
+        refreshSystemAppearance(window, webView);
 
         final int left = frame.getPaddingLeft();
         final int top = frame.getPaddingTop();

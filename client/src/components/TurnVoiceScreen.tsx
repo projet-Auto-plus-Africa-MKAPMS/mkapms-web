@@ -39,6 +39,9 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const [phase, setPhase] = useState<Phase>("ready");
   const [muted, setMuted] = useState(false);
   const [sessionStarted,setSessionStarted]=useState(false);
+  const [permissionChoice,setPermissionChoice]=useState(installed&&!preferences.autoSend);
+  const onceConsent=useRef(false);
+  const hasConsent=()=>preferencesRef.current.autoSend||onceConsent.current;
   const [notice, setNotice] = useState("");
   const [settings, setSettings] = useState(false);
   const [pulse, setPulse] = useState(0);
@@ -61,11 +64,11 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const stopResume=()=>{if(autoResume.current!==null)window.clearTimeout(autoResume.current);autoResume.current=null;};
   const pauseSession=()=>{running.current=false;stopResume();setSessionStarted(false);};
   function resumeAfterReply(generation:number) {
-    if(!running.current||mutedRef.current||!preferencesRef.current.autoSend)return;
+    if(!running.current||mutedRef.current||!hasConsent())return;
     const began=Date.now();
     const retry=()=>{
       autoResume.current=null;
-      if(!mounted.current||sequence.current!==generation||!running.current||mutedRef.current||document.hidden||!preferencesRef.current.autoSend)return;
+      if(!mounted.current||sequence.current!==generation||!running.current||mutedRef.current||document.hidden||!hasConsent())return;
       if(settingsRef.current){pauseSession();return;}
       if(blockedRef.current||locked.current){if(Date.now()-began<1500)autoResume.current=window.setTimeout(retry,80);else pauseSession();return;}
       listenRef.current();
@@ -147,14 +150,14 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
     try{synth!.speak(u);}catch{stopTimer();stopPlayback();pauseSession();setPhase("ready");setNotice("La lecture locale ne fonctionne pas sur cet appareil.");}
   }
   function listen() {
-    if (!canListen || !canSpeak || mutedRef.current || blockedRef.current || locked.current || recognition.current || !running.current || !preferencesRef.current.autoSend || document.hidden) {pauseSession();return;}
+    if (!canListen || !canSpeak || mutedRef.current || blockedRef.current || locked.current || recognition.current || !running.current || !hasConsent() || document.hidden) {pauseSession();return;}
     const generation=++sequence.current;
     stopResume();stopTimer();stopPlayback();setNotice("");textRef.current="";
     setPhase("permission");
     let ended=false, finalReceived=false;
     const current=()=>mounted.current&&sequence.current===generation&&!ended;
     const finish=(maySend=true)=>{if(!current())return;ended=true;stopTimer();recognition.current=null;setLevel(0);
-      if(maySend&&running.current&&!mutedRef.current&&preferencesRef.current.autoSend&&finalReceived&&textRef.current.trim().length>=2){void send();}
+      if(maySend&&running.current&&!mutedRef.current&&hasConsent()&&finalReceived&&textRef.current.trim().length>=2){void send();}
       else {textRef.current="";pauseSession();setPhase("ready");}
     };
     const handlers={
@@ -205,8 +208,9 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
     pauseSession();sequence.current++;stopTimer();stopRecognition();setLevel(0);textRef.current="";setPhase("ready");
   }
   function startHandsFree(){
+    if(installed&&!hasConsent()){setPermissionChoice(true);return;}
     if(!canListen||blockedRef.current||locked.current||!canSpeak||document.hidden)return;
-    if(!preferencesRef.current.autoSend){
+    if(!hasConsent()){
       const next={...preferencesRef.current,autoSend:true};
       preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);
     }
@@ -216,6 +220,13 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   // Une préférence explicite préexistante autorise une seule tentative de
   // démarrage ; aucune réouverture automatique après refus ou arrière-plan.
   const resumeOnOpen=useRef(preferences.autoSend);
+  function approvePermission(always:boolean){
+    onceConsent.current=!always;
+    if(always){const next={...preferencesRef.current,autoSend:true};preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);}
+    setPermissionChoice(false);
+    if(canListen&&canSpeak&&!blockedRef.current){resumeOnOpen.current=false;startHandsFree();}
+    else if(canListen){resumeOnOpen.current=true;}
+  }
   useEffect(()=>{
     if(resumeOnOpen.current&&canListen&&canSpeak&&!blocked&&!settings){
       resumeOnOpen.current=false;startHandsFree();
@@ -233,7 +244,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   }
   async function send() {
     const q=textRef.current.trim();
-    if(q.length<2||locked.current||blockedRef.current||recognition.current||!running.current||mutedRef.current||!preferencesRef.current.autoSend){pauseSession();setPhase("ready");return;}
+    if(q.length<2||locked.current||blockedRef.current||recognition.current||!running.current||mutedRef.current||!hasConsent()){pauseSession();setPhase("ready");return;}
     locked.current=true;const generation=++sequence.current;setNotice("");setPhase("waiting");
     try {
       const r=await onTurn(q);
@@ -266,21 +277,27 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       {!!allVoices.length&&<>{([["Vitesse",rate,"rate",.5,1.5],["Hauteur",pitch,"pitch",.5,1.5],["Volume",volume,"volume",0,1]] as const).map(([label,value,key,min,max])=><label key={label}>{label}<input type="range" aria-label={label} min={min} max={max} step=".1" value={value} onChange={e=>change(key,Number(e.target.value))}/></label>)}</>}
       {!canSpeak&&<p role="status">{voiceUnavailable}</p>}
       <p>Conversation par tours mains libres (pas de duplex temps réel). Après autorisation, seul le texte final est envoyé automatiquement et la réponse est lue à voix haute. La réponse utilise uniquement une voix locale compatible de votre appareil. Les langues de conversation et de lecture sont indépendantes ; seules les voix réellement installées sont proposées. Le choix de voix change la prononciation, pas la traduction. La reconnaissance du navigateur peut utiliser son propre service distant ; Android demande l’accord natif adapté. MKA.P-MS reçoit le texte de vos paroles, pas le flux audio.</p>
-      <label className="alhud-turn-auto"><input type="checkbox" checked={autoSend} disabled={listening||busy} onChange={e=>{change("autoSend",e.target.checked);if(!e.target.checked){pauseSession();if(recognition.current)cancelListening();}}}/> Autoriser l’envoi automatique du texte final de mes paroles (désactivé par défaut)</label>
+      <label className="alhud-turn-auto"><input type="checkbox" checked={autoSend} disabled={listening||busy} onChange={e=>{change("autoSend",e.target.checked);if(!e.target.checked){onceConsent.current=false;resumeOnOpen.current=false;pauseSession();if(recognition.current)cancelListening();if(installed)setPermissionChoice(true);}}}/> Autoriser l’envoi automatique du texte final de mes paroles (désactivé par défaut)</label>
       <p>Le choix est mémorisé pour cet espace. Désactivez-le à tout moment. Le micro ne démarre que sur votre action ; les autorisations du système restent sous votre contrôle. La respiration visuelle est décorative. Les pulsations réagissent aux événements vocaux disponibles, pas à un niveau sonore inventé.</p>
       {native&&<button type="button" disabled={listening||busy} onClick={async()=>{try{await resetNativeSpeechConsent();setNotice("Choix de dictée Android réinitialisé.");}catch{setNotice("La réinitialisation native n’est pas disponible dans cette version. Vous pouvez révoquer le micro dans les réglages Android.");}}}>Réinitialiser mes choix de dictée Android</button>}
       {onVoiceSettings&&<button type="button" onClick={()=>{close();onVoiceSettings();}}>Autres réglages du compte</button>}
     </section>}
+    {installed&&permissionChoice&&!settings&&canListen&&canSpeak&&<section className="alhud-turn-permission" aria-label="Autorisation du microphone" data-testid="turn-voice-permission">
+      <strong>Autoriser le microphone ?</strong><p>Vos paroles finales sont envoyées à AL-HUDHUD·M pour répondre à voix haute.</p>
+      <button type="button" onClick={()=>approvePermission(false)}>Autoriser cette conversation</button>
+      <button type="button" onClick={()=>approvePermission(true)}>Toujours autoriser</button>
+      <button type="button" onClick={()=>{onceConsent.current=false;close();}}>Ne pas autoriser</button>
+    </section>}
     <main className="alhud-turn-stage">
       <div className="alhud-turn-orb" style={{"--alhud-local-level":phase==="listening"?level:0} as CSSProperties} aria-hidden="true"><span key={pulse} data-pulse={pulse>0}/><i/><b/></div>
-      <p className="alhud-turn-status" role="status">{installed?(phase==="ready"&&canListen&&canSpeak&&!sessionStarted&&!notice?"Activer le micro":stateText[phase]):phase==="ready"?"":phase==="permission"?"Connexion…":"En ligne"}</p>
+      <p className="alhud-turn-status" role="status">{installed?stateText[phase]:phase==="ready"?"":phase==="permission"?"Connexion…":"En ligne"}</p>
       {!canListen&&<p role="alert">{nativeMissing?"Le module microphone Android n’est pas disponible dans cette version. Ouvrez AL-HUDHUD·M dans le navigateur ou continuez à écrire.":"La reconnaissance vocale n’est pas disponible sur ce navigateur."}</p>}
       {notice&&<p role="alert" className="alhud-turn-notice">{notice}</p>}
-      {!sessionStarted&&!autoSend&&canListen&&canSpeak&&<p id="alhud-turn-consent" className={installed?"alhud-turn-consent":"alhud-turn-explainer"}>{installed?"Envoi automatique des paroles · réponse vocale":"En activant le micro, vos paroles finales seront envoyées automatiquement et les réponses seront lues à voix haute."}</p>}
+      {!installed&&!sessionStarted&&!autoSend&&canListen&&canSpeak&&<p id="alhud-turn-consent" className="alhud-turn-explainer">En activant le micro, vos paroles finales seront envoyées automatiquement et les réponses seront lues à voix haute.</p>}
       {!settings&&!canSpeak&&canListen&&phase==="ready"&&<p role="status">{voiceUnavailable}</p>}
     </main>
     <footer className="alhud-turn-controls">
-      <button type="button" aria-pressed={muted} aria-describedby={!sessionStarted&&!autoSend&&canListen&&canSpeak?"alhud-turn-consent":undefined} aria-label={!sessionStarted?(muted?"Réactiver le microphone":"Activer la conversation vocale"):muted?"Réactiver le microphone":"Couper le microphone"} disabled={!sessionStarted&&(!canListen||busy||!canSpeak)} onClick={toggleMic}>{muted?<MicOff/>:<Mic/>}</button>
+      <button type="button" aria-pressed={muted} aria-describedby={!installed&&!sessionStarted&&!autoSend&&canListen&&canSpeak?"alhud-turn-consent":undefined} aria-label={!sessionStarted?(muted?"Réactiver le microphone":"Activer la conversation vocale"):muted?"Réactiver le microphone":"Couper le microphone"} disabled={!sessionStarted&&(!canListen||busy||!canSpeak)} onClick={toggleMic}>{muted?<MicOff/>:<Mic/>}</button>
       <button type="button" className="alhud-turn-end" aria-label="Raccrocher" onClick={close}><X/></button>
     </footer>
   </section>, document.body);
