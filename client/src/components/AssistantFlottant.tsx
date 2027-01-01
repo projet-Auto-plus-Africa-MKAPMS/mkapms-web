@@ -29,6 +29,7 @@ import { NativeVoiceOptions } from "./NativeVoiceOptions";
 import { TurnVoiceScreen } from "./TurnVoiceScreen";
 import StandaloneGreeting from "./StandaloneGreeting";
 import StandaloneSuggestion, {suggestionDraft,useNativeSuggestionKinds,type SuggestionKind} from "./StandaloneSuggestion";
+import {useInstalledIaViewport} from "../lib/useInstalledIaViewport";
 import {useStandaloneComposerKeyboard} from "../lib/useStandaloneComposerKeyboard";
 import { StandaloneReplyActions } from "./StandaloneReplyActions";
 import { ProgressiveReply, WaitingReply } from "../pages/intelligence/modules/ReplyPresentation";
@@ -207,7 +208,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const installedStandalone=standalone&&isIntelligenceInstalledPresentation();
   const [mobileTab,setMobileTab]=useState<StandaloneTab>("home");
   const webStandalone=standalone&&!nativeStandalone;
-  const webDesktop=webStandalone&&fenetre.width>=1024;
+  const webDesktop=webStandalone&&!installedStandalone&&fenetre.width>=1024;
   const [travailVisiteur,setTravailVisiteur]=useState(false);
   const [composerMenu,setComposerMenu]=useState<"pieces"|"reflexion"|"modele"|"vocal"|null>(null);
   const carteSaisie=useRef<HTMLFormElement>(null);
@@ -262,6 +263,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const suivreFil = useRef(true);
   const suivreReponse = useCallback(()=>{const el=boite.current;if(el&&suivreFil.current)el.scrollTop=el.scrollHeight;},[]);
   const panneau = useRef<HTMLElement>(null);
+  useInstalledIaViewport(installedStandalone,panneau);
   const boutonBulle = useRef<HTMLButtonElement>(null);
   const domaines = trpc.intelligences.domainesPublics.useQuery(standalone?{portee:"standalone"}:undefined, { refetchOnWindowFocus: false });
   const ouverts = (domaines.data ?? []).filter(d=>domainePublicAutorise(d.code,portee));
@@ -616,15 +618,15 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
           <Link to="/ia/abonnements" className="flex items-center gap-3 p-3"><Sparkles/><span>Offres et abonnements</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Library/><span>Bibliothèque personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><Brain/><span>Mémoire personnelle <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
-          {nativeStandalone&&<Link to="/aide" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Aide et assistance</span><ChevronRight className="ml-auto"/></Link>}<Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Confidentialité</span><ChevronRight className="ml-auto"/></Link></nav>
+          {nativeStandalone&&<Link to="/aide" className="flex items-center gap-3 p-3"><ShieldCheck/><span>Aide et assistance</span><ChevronRight className="ml-auto"/></Link>}<Link to="/confidentialite" className="flex items-center gap-3 p-3"><ShieldCheck/><span>{installedStandalone?"Confidentialité et usage":"Confidentialité"}</span><ChevronRight className="ml-auto"/></Link></nav>{installedStandalone&&<p className="alhud-menu-privacy-note">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. {choisi?.limite}</p>}
         </div>
   </>;
 
   return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
-    data-alhud-installed={installedStandalone||undefined} data-alhud-tab={installedStandalone?mobileTab:undefined} data-alhud-keyboard={installedStandalone&&compression||undefined} data-native-short={installedStandalone&&fenetre.height<=420||undefined} data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
+    data-alhud-installed={installedStandalone||undefined} data-alhud-tab={installedStandalone?mobileTab:undefined} data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
     onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
     className={pleinEcran ? `fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46] ${standalone?"alhud-approved-shell":""} alhud-compact-shell` : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
-    style={pleinEcran ? {left:fenetre.left,top:installedStandalone?(compression?Math.max(0,fenetre.top):0):fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
+    style={pleinEcran ? installedStandalone ? undefined : {left:fenetre.left,top:fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
     {standalone ? <>
       {webStandalone&&<MetaSEO title="AL-HUDHUD·M — Assistant généraliste" description="Discutez, apprenez, rédigez, traduisez et préparez vos idées. Accès gratuit sans compte dans la limite du service." url="https://www.mkapms.fr/intelligence"/>}
       <h2 id="titre-mini-assistant" className="sr-only">AL-HUDHUD·M</h2>
@@ -726,7 +728,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {dictee&&<p role="status" className="mt-1 text-xs font-medium text-red-700">{nativeSpeechAvailable()?"Dictée Android : suivez la confirmation du système. Le texte apparaît après reconnaissance.":"Dictée en cours. Arrêtez-la avant l’envoi."}</p>}
       {(erreurMicro||erreurPhoto)&&<p role="alert" className="mt-1 text-xs font-medium text-red-700">{erreurMicro||erreurPhoto}</p>}
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
-      {pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
+      {installedStandalone?null:pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
     </div>
     {installedStandalone&&mobileTab!=="home"&&<main className="alhud-mobile-tab-pane">{mobileTab==="assistant"?<GuestPersonalAssistant onChat={()=>chooseMobileTab("home")}/>:<PersonalExplorer guest travailAutorise={false} onChooseModule={guestTool} onGuestImages={choisi&&!proBloque&&!bloque&&!photoLimitReached?()=>{chooseMobileTab("home");photosNatives.current?.click();}:undefined}/>}</main>}
     {installedStandalone&&<StandaloneMobileTabs active={mobileTab} onChoose={chooseMobileTab} disabled={bloque}/>}
