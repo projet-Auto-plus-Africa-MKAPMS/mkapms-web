@@ -23,6 +23,7 @@ test("existing IA products partition into exact automotive add-ons and independe
 test("IA login presentation only trusts exact existing internal IA destinations; automotive resume is separate",()=>{
  assert.equal(resumeService(IA_AUTOMOTIVE_CATALOG),IA_AUTOMOTIVE_CATALOG);
  assert(!isGeneralIaResume(IA_AUTOMOTIVE_CATALOG));
+ assert(isGeneralIaResume("/intelligence?assistant=1"));assert(isGeneralIaResume("/intelligence?outils=1"));assert(!isGeneralIaResume("/intelligence?assistant=1&owner=42"));
  assert(!isGeneralIaResume(IA_GENERAL_CATALOG+"?audience=automobile"));
  for(const a of IA_GENERAL_AUDIENCES)assert(isGeneralIaResume(IA_GENERAL_CATALOG+"?audience="+a));
  for(const value of ["https://evil.invalid/ia/abonnements","/ia/abonnements?audience=professionnel&next=evil","/intelligence?foo=bar","//evil.invalid/intelligence"])assert(!isGeneralIaResume(value));

@@ -27,5 +27,5 @@ export function iaCatalogPath(scope:IaCatalogScope):string {
 /** Only explicit internal IA destinations can select the independent login
  * presentation; never a supplied external origin or arbitrary query string. */
 export function isGeneralIaResume(next:string|null|undefined):boolean {
- return next==="/intelligence"||next==="/utilisateurs/portefeuille-ia"||next==="/compte?tab=assistant-ia"||next===IA_GENERAL_CATALOG||IA_GENERAL_AUDIENCES.some(a=>next===IA_GENERAL_CATALOG+"?audience="+a);
+ return next==="/intelligence"||next==="/intelligence?assistant=1"||next==="/intelligence?outils=1"||next==="/utilisateurs/portefeuille-ia"||next==="/compte?tab=assistant-ia"||next===IA_GENERAL_CATALOG||IA_GENERAL_AUDIENCES.some(a=>next===IA_GENERAL_CATALOG+"?audience="+a);
 }

@@ -1,4 +1,8 @@
 import "../pages/intelligence/workspace.css";
+import "../pages/intelligence/personal-tools.css";
+import StandaloneMobileTabs, {type StandaloneTab} from "./StandaloneMobileTabs";
+import { GuestPersonalAssistant } from "../pages/intelligence/modules/PersonalAssistant";
+import { PersonalExplorer } from "../pages/intelligence/modules/PersonalExplorer";
 import RegionalLocaleButton from "./RegionalLocaleButton";
 import NativeSessionStatus from "./NativeSessionStatus";
 import MetaSEO from "./MetaSEO";
@@ -201,6 +205,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   const [railReplie,setRailReplie]=useState(false);
   const nativeStandalone=standalone&&isDedicatedVariant("intelligence");
   const installedStandalone=standalone&&isIntelligenceInstalledPresentation();
+  const [mobileTab,setMobileTab]=useState<StandaloneTab>("home");
   const webStandalone=standalone&&!nativeStandalone;
   const webDesktop=webStandalone&&fenetre.width>=1024;
   const [travailVisiteur,setTravailVisiteur]=useState(false);
@@ -593,15 +598,17 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   }
 
   const voiceInHeader=standalone&&headerEditing&&!travailVisiteur;
+  const chooseMobileTab=(tab:StandaloneTab)=>{if(!installedStandalone||bloque)return;setMobileTab(tab);setTravailVisiteur(false);setComposerMenu(null);setMenuVisiteur(false);setHeaderEditing(false);setComposerFocus(false);entree.current?.blur();};
+  const guestTool=(key:string)=>{if(key==="parametres"||key==="recherche"){chooseMobileTab("home");setMenuVisiteur(true);}};
   const renderVoiceButton=(inHeader:boolean)=><button type="button" ref={inHeader?headerVoice:bottomVoice} className={inHeader?"alhud-round-button alhud-header-voice":"alhud-composer-action alhud-compact-voice"} aria-label={standalone?"Conversation vocale":"Voix et réglages de dictée"} title={standalone?"Conversation vocale par tours":"Voix et réglages de dictée"} aria-haspopup="dialog" aria-expanded={standalone?turnVoiceOpen:composerMenu==="vocal"} disabled={standalone&&(bloque||!choisi||proBloque)} onBlur={e=>{if(inHeader&&!voicePress.current){if(!editorOwnsFocus(e.relatedTarget))setHeaderEditing(false);if(!composerOwnsFocus(e.relatedTarget))setComposerFocus(false);}}} onPointerDown={e=>{if(standalone&&composerFocus&&e.isPrimary&&e.button===0){voicePress.current=true;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);if(e.pointerType!=="touch"&&document.activeElement===entree.current)e.preventDefault();}}} onPointerUp={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerCancel={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onPointerLeave={()=>{if(standalone&&voicePress.current)releaseVoicePress();}} onClick={e=>{if(standalone){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);entree.current?.blur();setComposerFocus(false);setHeaderEditing(false);if(!inHeader)e.currentTarget.focus({preventScroll:true});setComposerMenu(null);setTurnVoiceOpen(true);}else basculerMenu("vocal");}}><AudioLines size={22}/></button>;
 
   const renderMenuVisiteur=()=><>
         <div className="px-3 py-2"><RegionalLocaleButton className="text-slate-700"/></div>
         <div className="alhud-approved-menu"><div className="alhud-menu-brand">{nativeStandalone?<img src="/icon-intelligence-vitrine-v2-192.png" alt="" className="alhud-independent-mark rounded-md object-contain"/>:<Sparkles aria-hidden="true" className="alhud-independent-mark"/>}<strong>AL-HUDHUD·M</strong></div>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3 rounded-xl bg-slate-100"><UserRound/><span><strong>Connexion</strong><small className="block">Espace personnel</small></span><ChevronRight className="ml-auto"/></Link>
-          <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
-          <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);}}><Paperclip/><span>Travail</span><ChevronRight/></button>
-          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>{previousBranch&&<button type="button" onClick={()=>{swapBranch();setTravailVisiteur(false);setMenuVisiteur(false);}} disabled={bloque}><MessageCircle/><span>Revenir au fil précédent</span><ChevronRight/></button>}
+          <nav><button type="button" onClick={()=>{setTravailVisiteur(false);setMenuVisiteur(false);if(installedStandalone)setMobileTab("home");}}><MessageCircle/><span>Chat</span><ChevronRight/></button>
+          <button type="button" onClick={()=>{setTravailVisiteur(true);setMenuVisiteur(false);if(installedStandalone)setMobileTab("home");}}><Paperclip/><span>Travail</span><ChevronRight/></button>
+          <button type="button" onClick={()=>{nouvelleConversation();setTravailVisiteur(false);setMenuVisiteur(false);if(installedStandalone)setMobileTab("home");}} disabled={bloque}><Plus/><span>Nouvelle conversation</span><ChevronRight/></button>{previousBranch&&<button type="button" onClick={()=>{swapBranch();setTravailVisiteur(false);setMenuVisiteur(false);if(installedStandalone)setMobileTab("home");}} disabled={bloque}><MessageCircle/><span>Revenir au fil précédent</span><ChevronRight/></button>}
           <Link to="/connexion?tab=register&next=%2Fintelligence" className="flex items-center gap-3 p-3"><UserRound/><span>Créer un compte</span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><FileText/><span>Projets et documents <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
           <Link to="/connexion?next=%2Fintelligence" className="flex items-center gap-3 p-3"><MessageCircle/><span>Historique personnel <small className="block text-slate-500">Connexion requise</small></span><ChevronRight className="ml-auto"/></Link>
@@ -614,7 +621,7 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
   </>;
 
   return <section ref={panneau} role={pleinEcran ? "region" : "dialog"} aria-modal={pleinEcran ? undefined : false} aria-labelledby="titre-mini-assistant" data-testid={pleinEcran ? "assistant-native-conversation" : "assistant-public-panel"} data-assistant-flottant={pleinEcran ? undefined : ""}
-    data-alhud-installed={installedStandalone||undefined} data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
+    data-alhud-installed={installedStandalone||undefined} data-alhud-tab={installedStandalone?mobileTab:undefined} data-alhud-keyboard={installedStandalone&&compression||undefined} data-native-short={installedStandalone&&fenetre.height<=420||undefined} data-standalone-entry={standalone||undefined} data-standalone-web={webStandalone||undefined} data-desktop-rail={webDesktop&&!railReplie||undefined} data-chat-empty={standalone && fil.messages.length===0 && !travailVisiteur && !assistant.isPending && !proBloque || undefined} data-short-view={fenetre.height<560 || compression || undefined}
     onKeyDown={e=>{if(!pleinEcran&&e.key==="Escape"){e.stopPropagation();reduire();}}}
     className={pleinEcran ? `fixed z-[45] flex min-w-0 flex-col overflow-hidden bg-white text-[#132c46] ${standalone?"alhud-approved-shell":""} alhud-compact-shell` : "fixed z-[45] flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#c7d7e5] bg-white text-[#132c46] shadow-[0_12px_42px_rgba(27,65,101,.26)]"}
     style={pleinEcran ? {left:fenetre.left,top:installedStandalone?(compression?Math.max(0,fenetre.top):0):fenetre.top,width:fenetre.width,height:fenetre.height,paddingTop:"env(safe-area-inset-top)",paddingBottom:"env(safe-area-inset-bottom)",paddingLeft:"env(safe-area-inset-left)",paddingRight:"env(safe-area-inset-right)"} : {left:positionX,top:fenetre.bottom-fenetre.reserve-hauteur,width:largeur,height:hauteur}}>
@@ -625,11 +632,11 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       <header className="alhud-approved-header shrink-0" style={{paddingTop:12}}>
         <button type="button" className="alhud-round-button" onClick={()=>webDesktop?setRailReplie(v=>!v):setMenuVisiteur(true)} aria-label={webDesktop&&!railReplie?"Réduire le menu":"Ouvrir le menu"} aria-expanded={webDesktop?!railReplie:menuVisiteur}><Menu/></button>
         <div className="alhud-platform-switch" aria-label="Mode de travail">
-          <button type="button" className={!travailVisiteur?"active":""} aria-pressed={!travailVisiteur} onClick={()=>setTravailVisiteur(false)}>Chat</button>
-          <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>setTravailVisiteur(true)} disabled={bloque}>Travail</button>
+          <button type="button" className={!travailVisiteur&&(!installedStandalone||mobileTab==="home")?"active":""} aria-pressed={!travailVisiteur&&(!installedStandalone||mobileTab==="home")} onClick={()=>{if(installedStandalone)chooseMobileTab("home");else setTravailVisiteur(false);}}>Chat</button>
+          <button type="button" className={travailVisiteur?"active":""} aria-pressed={travailVisiteur} onClick={()=>{if(installedStandalone)setMobileTab("home");setTravailVisiteur(true);}} disabled={bloque}>Travail</button>
         </div>
         <div className="alhud-header-actions">
-          {voiceInHeader?renderVoiceButton(true):<button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);}}><Plus/></button>}
+          {voiceInHeader?renderVoiceButton(true):<button type="button" className="alhud-round-button" aria-label="Nouveau fil" disabled={bloque} onClick={()=>{nouvelleConversation();setTravailVisiteur(false);if(installedStandalone)setMobileTab("home");}}><Plus/></button>}
           <Link to="/connexion?next=%2Fintelligence" className="alhud-round-button" aria-label="Connexion" title="Connexion"><UserRound/></Link>
         </div>
       </header>
@@ -721,6 +728,8 @@ function ConversationPublique({ connecte, pleinEcran = false, forceStandalone = 
       {note&&<p role="status" className="mt-1 text-xs font-medium text-[#875d1b]">{note}</p>}
       {pleinEcran?<details className="alhud-compact-privacy"><summary>Confidentialité et usage</summary><p>Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>. {standalone&&choisi?.limite}</p></details>:<p className="mt-1 text-[10px] leading-snug text-slate-600">Échanges conservés. Les crédits IA peuvent être consommés selon votre offre et votre usage. Aucune donnée bancaire ni document personnel. <Link to="/confidentialite" className="font-semibold underline">Confidentialité</Link>.</p>}
     </div>
+    {installedStandalone&&mobileTab!=="home"&&<main className="alhud-mobile-tab-pane">{mobileTab==="assistant"?<GuestPersonalAssistant onChat={()=>chooseMobileTab("home")}/>:<PersonalExplorer guest travailAutorise={false} onChooseModule={guestTool} onGuestImages={choisi&&!proBloque&&!bloque&&!photoLimitReached?()=>{chooseMobileTab("home");photosNatives.current?.click();}:undefined}/>}</main>}
+    {installedStandalone&&<StandaloneMobileTabs active={mobileTab} onChoose={chooseMobileTab} disabled={bloque}/>}
     {standalone&&turnVoiceOpen&&<TurnVoiceScreen initialLanguage={langueDictee} blocked={bloque||!choisi||proBloque||!sessionInviteeValide} onTurn={envoyerTourVocal} onClose={()=>{setTurnVoiceOpen(false);requestAnimationFrame(()=>bottomVoice.current?.focus({preventScroll:true}));}}/>}
   </section>;
 }
