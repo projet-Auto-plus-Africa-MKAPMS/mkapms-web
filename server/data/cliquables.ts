@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3692;
+export const CLIQUABLES_TOTAL = 3694;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -78,7 +78,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/GarageQuoteDesk.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/GlobalAccountMenu.tsx", total: 5, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 2 },
   { fichier: "client/src/components/GoogleOwnerLink.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
-  { fichier: "client/src/components/HeaderPro.tsx", total: 5, moteur: 0, liens: 4, boutonsLocaux: 1, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/HeaderPro.tsx", total: 7, moteur: 0, liens: 6, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/HomeAdAdministration.tsx", total: 9, moteur: 0, liens: 0, boutonsLocaux: 9, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/HomeAdScreen.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/HomeMechanicSelection.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
