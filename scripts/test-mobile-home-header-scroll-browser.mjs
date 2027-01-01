@@ -63,20 +63,36 @@ async function assertPresentation(p,width,application=false){
  for(const key of ["home-intelligent-search","home-univers-rail","ad_accueil_haut","ad_accueil_milieu","ad_accueil_bas","home-premium-services"]){
   assert.equal(await p.getByTestId(key).count(),1,key+" still mounts on every surface");
  }
- if(application)assert.equal(await intro.count(),0,"installed application keeps original homepage, no web intro");
- else if(width<1024){
-  assert(await intro.isVisible(),"ordinary mobile browser has website introduction");
+ if(application){
+  assert.equal(await intro.count(),0,"installed application has no duplicate web intro");
+  assert.equal(await p.getByTestId("main-app-workspace").count(),1,"dedicated application workspace remains");
+  assert.equal(await hero.getByRole("heading",{name:"À découvrir",exact:true}).count(),1);
+ }else{
+  assert(await intro.isVisible(),"ordinary browser has its own compact website introduction");
   const rect=await intro.boundingBox(),heroRect=await hero.boundingBox();
   assert(rect.x>=-1&&rect.x+rect.width<=width+1&&rect.height>0,"responsive web panel");
   near(rect.y+rect.height,heroRect.y,"new presentation flows directly into existing hero");
   assert.equal(await intro.locator("a,button,[role=button],[role=link]").count(),0,"presentation is text only, no duplicate CTA");
-  const paragraphs=await intro.locator("p").evaluateAll(els=>els.map(el=>({align:getComputedStyle(el).textAlign,rect:el.getBoundingClientRect().toJSON()})));
-  assert.equal(paragraphs.length,3,"all introduction copy retained");
-  for(const {align,rect:pRect} of paragraphs){
-   assert.equal(align,"center","presentation text centered");
-   near(pRect.x+pRect.width/2,rect.x+rect.width/2,"presentation text centered horizontally");
+  const label=intro.getByText("MKA.P-MS · Site internet",{exact:true});
+  assert.equal(await intro.locator("p").count(),1,"compact approved site identity, no repetitive intro");
+  assert(await label.isVisible(),"site identity retained");
+  const identity=await label.evaluate(el=>({align:getComputedStyle(el).textAlign,rect:el.getBoundingClientRect().toJSON()}));
+  assert.equal(identity.align,"center","site identity centered");
+  near(identity.rect.x+identity.rect.width/2,rect.x+rect.width/2,"site identity centered horizontally");
+  // The actual presentation now lives on the video, rather than duplicating
+  // its explanation above it. Keep the four activities, global scope and CTA.
+  const title=hero.getByRole("heading",{name:"Achetez, vendez, louez, réparez",exact:true});
+  const scope=hero.getByText("Votre univers automobile, partout dans le monde.",{exact:true});
+  assert(await title.isVisible()&&await scope.isVisible(),"site presentation retains automotive scope and worldwide coverage");
+  for(const item of [title,scope]){
+   const info=await item.evaluate(el=>({align:getComputedStyle(el).textAlign,rect:el.getBoundingClientRect().toJSON()}));
+   assert.equal(info.align,"center","hero text centered");
+   near(info.rect.x+info.rect.width/2,heroRect.x+heroRect.width/2,"hero text centered horizontally");
   }
- }else assert(!(await intro.isVisible()),"desktop appearance unchanged");
+  assert.equal(await hero.getByTestId("home-hero-service").count(),1,"single existing video service action");
+  assert.equal(await p.getByTestId("main-app-workspace").count(),0,"website does not mount native workspace");
+  assert(await p.getByTestId("home-market-zone").isVisible(),"destination filter retained");
+ }
 }
 function assertStatusBand(m,safe,label,fullyVisible=false){
  const b=m.band;
