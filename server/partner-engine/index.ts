@@ -91,6 +91,7 @@ export const partnerEngineRouter = router({
           )
           .optional(),
         opportunityId: z.number().int().positive().optional(),
+        requestHomeMechanicListing: z.boolean().optional(),
       }),
     )
     .mutation(({ ctx, input }) => applyAsPartner({ ...input, userId: ctx.user?.uid ?? null },{language:ctx.req.cookies?.mkapms_lang,ip:ctx.req.ip})),

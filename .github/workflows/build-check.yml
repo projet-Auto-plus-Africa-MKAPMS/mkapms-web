@@ -85,6 +85,17 @@ jobs:
           export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
           QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-ia-service-banner-browser.mjs
 
+      - name: Portails métiers et mécanique à domicile (Chromium et WebKit)
+        if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
+        run: |
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5189 --strictPort > /tmp/partner-professions-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true; wait "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5189/ >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:5189/ >/dev/null
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
+          QA_BASE_URL=http://127.0.0.1:5189 node scripts/test-partner-profession-portals-browser.mjs
+
       # Même si le dock échoue, exécuter la suite historique après une
       # installation réussie. Le statut d'échec du dock reste bloquant.
       - name: Choix d'audience réel dans le navigateur (API fictive)
@@ -486,6 +497,11 @@ jobs:
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery npm run db:migrate
           node --import tsx --test server/services/__tests__/transactional-https.test.ts
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_password_recovery node --import tsx server/routers/__tests__/password-recovery.integration.test.ts
+      - name: Candidature mécanicien mobile et fiche prestataire (fixture isolée)
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE home_mechanic_provider_fixture'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/home_mechanic_provider_fixture npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/home_mechanic_provider_fixture node --import tsx server/partner-engine/__tests__/home-mechanic-provider.integration.ts
       - name: Accusés de réception transactionnels — formulaires réels, confidentialité et doublons
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE request_receipts_fixture'

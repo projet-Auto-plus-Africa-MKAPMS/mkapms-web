@@ -10285,8 +10285,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 1,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 12,
-        "mots": 99
+        "textes": 13,
+        "mots": 107
       },
       {
         "fichier": "client/src/pages/garage/MultiGarages.tsx",
@@ -10586,8 +10586,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 955,
-    "mots": 4442,
+    "textes": 956,
+    "mots": 4450,
     "battement": "sonde",
     "manques": [
       {
@@ -16151,8 +16151,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 4,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 42,
-        "mots": 227
+        "textes": 52,
+        "mots": 305
       },
       {
         "fichier": "client/src/pages/partenaires/MesCandidatures.tsx",
@@ -16299,8 +16299,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "direction",
       "public"
     ],
-    "textes": 217,
-    "mots": 1063,
+    "textes": 227,
+    "mots": 1141,
     "battement": "sonde",
     "manques": [
       {
