@@ -419,7 +419,12 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
     onBrouillonMetierLu?.();
   },[brouillonMetier?.id]);
 
-  function saveDraft() { const key=String(sessionId??"new");drafts.current.set(key, question);pieceDrafts.current.set(key,pieces); }
+  function saveDraft() { const key=String(sessionId??"new");drafts.current.set(key, installedChat?questionRef.current:question);pieceDrafts.current.set(key,pieces); }
+  function syncQuestionFromEditor(value:string){
+    questionRef.current=value;
+    drafts.current.set(String(sessionIdRef.current??"new"),value);
+    setQuestion(value);
+  }
   const normalise = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase();
 
   const utils = trpc.useUtils();
@@ -1645,10 +1650,11 @@ export function Conversation({ navigation, active = true, mode = "chat", onActiv
               ref={zoneSaisie}
               value={question}
               onFocus={()=>{if(compactComposer||dicteeServeur)setComposerFocus(true);if(standaloneChat){voicePress.current=false;if(voiceRelease.current!==undefined)window.clearTimeout(voiceRelease.current);setHeaderEditing(true);setMenuPiecesOuvert(false);}}}
-              onBlur={e=>{if(standaloneChat&&!voicePress.current&&!editorOwnsFocus(e.relatedTarget))setHeaderEditing(false);if((compactComposer||dicteeServeur)&&(!(standaloneChat||dicteeServeur)||((!standaloneChat||!voicePress.current)&&!(standaloneChat?composerOwnsFocus(e.relatedTarget):carteSaisie.current?.contains(e.relatedTarget as Node|null)))))setComposerFocus(false)}}
+              onBlur={e=>{if(installedChat&&active&&!busy&&e.currentTarget.value!==questionRef.current)syncQuestionFromEditor(e.currentTarget.value);if(standaloneChat&&!voicePress.current&&!editorOwnsFocus(e.relatedTarget))setHeaderEditing(false);if((compactComposer||dicteeServeur)&&(!(standaloneChat||dicteeServeur)||((!standaloneChat||!voicePress.current)&&!(standaloneChat?composerOwnsFocus(e.relatedTarget):carteSaisie.current?.contains(e.relatedTarget as Node|null)))))setComposerFocus(false)}}
               disabled={busy}
               aria-label="Votre message"
-              onChange={(e) => { questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value); }}
+              onInput={installedChat?e=>syncQuestionFromEditor(e.currentTarget.value):undefined}
+              onChange={(e) => { if(installedChat)syncQuestionFromEditor(e.target.value);else{questionRef.current = e.target.value; setQuestion(e.target.value); drafts.current.set(String(sessionId ?? "new"), e.target.value);} }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();

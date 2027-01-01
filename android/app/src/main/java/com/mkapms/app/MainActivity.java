@@ -24,16 +24,16 @@ public class MainActivity extends BridgeActivity {
         }
     }
 
-    // Reapply only the IA palette after the OS returns from recents or changes
+    // Reapply the installed application system-bar palette after the OS returns from recents or changes
     // configuration. The existing inset listener/initial padding is not reinstalled.
     @Override public void onResume() {
         super.onResume();
-        if (getBridge() != null) SafeWebViewInsets.refreshIntelligenceAppearance(getWindow(), getBridge().getWebView());
+        if (getBridge() != null) SafeWebViewInsets.refreshSystemAppearance(getWindow(), getBridge().getWebView());
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
-        if (getBridge() != null) SafeWebViewInsets.refreshIntelligenceAppearance(getWindow(), getBridge().getWebView());
+        if (getBridge() != null) SafeWebViewInsets.refreshSystemAppearance(getWindow(), getBridge().getWebView());
     }
 
     /** Lien HTTPS public .fr reçu à froid (BridgeActivity.load) ou à chaud.

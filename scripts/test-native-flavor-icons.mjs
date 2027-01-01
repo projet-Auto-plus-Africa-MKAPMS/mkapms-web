@@ -108,14 +108,12 @@ try{
    await dim(system,systemSize,systemSize);
    assert(systemArt*Math.SQRT2 <=192*s+1,"entire system artwork fits safe circle");
    await sameCompleteArt(system,systemSize,systemSize,systemArt);
-   const [w,h]=sizes[Object.keys(scales).indexOf(d)];
-   const port=join(res,`drawable-port-${d}`,"mka_native_legacy_splash.webp"),land=join(res,`drawable-land-${d}`,"mka_native_legacy_splash.webp"),art=Math.round(Math.min(w,h)*.54);
-   await dim(port,w,h);await sameCompleteArt(port,w,h,art,launcherBackground[key]);
-   await dim(land,h,w);await sameCompleteArt(land,h,w,art,launcherBackground[key]);
    for(const night of ["","-night"])for(const orientation of ["port","land"]){
     const folder=join(res,`drawable-${orientation}${night}-${d}`);
-    assert.match(await readFile(join(folder,"splash.xml"),"utf8"),/<bitmap[^>]*android:src="@drawable\/mka_native_legacy_splash"[^>]*android:gravity="fill"/);
-    assert(!(await readdir(folder)).some(n=>/^splash\.(png|webp)$/.test(n)),"no legacy duplicate raster");
+    const xml=await readFile(join(folder,"splash.xml"),"utf8");
+    assert.match(xml,/android:drawable="@color\/mkapmsNativeLaunchBackground"/);
+    assert.match(xml,/android:width="192dp" android:height="192dp" android:gravity="center" android:drawable="@drawable\/mka_native_legacy_mark"/);
+    assert(!(await readdir(folder)).some(n=>/^(splash|mka_native_legacy_splash)\.(png|webp)$/.test(n)),"no phone-sized raster scaled up by tablet");
    }
    const bg=await sharp(join(mip,"ic_launcher_background.png")).ensureAlpha().raw().toBuffer();
    for(let i=3;i<bg.length;i+=4)assert.equal(bg[i],255,"adaptive background opaque");
@@ -125,13 +123,15 @@ try{
    if(key==="grandpublic"||key==="pro"||key==="intelligence"||key==="investor"||key==="command"){
     // The entire central horizontal band (car and golden emblem) is copied
     // directly from the resampled artwork, not regenerated or recolored.
-    const artSide=Math.round(variants[key].launcherArtSafeWidthDp*s),offset=Math.floor((size-artSide)/2);
-    if(key!=="intelligence"){
-     assert(artSide*Math.SQRT2<=66*s+1,"entire artwork fits adaptive OEM safe circle");
-     await sameCompleteArt(join(mip,"ic_launcher_foreground.png"),size,size,artSide);
-     const legacyArt=Math.round(legacy*variants[key].launcherArtSafeWidthDp/72);
-     await sameCompleteArt(join(mip,"ic_launcher_round.png"),legacy,legacy,legacyArt);
-    }
+    const artSide=Math.round(variants[key].launcherArtViewportDp*s),offset=Math.floor((size-artSide)/2);
+    assert.equal(variants[key].launcherArtViewportDp,72);
+    assert.equal(artSide,Math.round(72*s),"visible viewport is filled, not an inset square");
+    const viewport=await sharp(join(mip,"ic_launcher_foreground.png")).extract({left:offset,top:offset,width:artSide,height:artSide}).ensureAlpha().raw().toBuffer();
+    const resampled=await sharp(artwork).resize(artSide,artSide,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
+    assert.equal(hash(viewport),hash(resampled),"entire visible viewport uses approved pixels");
+    const fgRaw=await sharp(join(mip,"ic_launcher_foreground.png")).ensureAlpha().raw().toBuffer();
+    assert.equal(fgRaw[3],255,"bleed is opaque outside the viewport");
+    for(let i=3;i<fgRaw.length;i+=4)assert.equal(fgRaw[i],255,"no inset transparent border");
     const art=await sharp(key==="pro"?proApproved:key==="intelligence"?iaApproved:key==="investor"?investorApproved:key==="command"?commandApproved:approved).resize(artSide,artSide,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();
     const fg=await sharp(join(mip,"ic_launcher_foreground.png")).ensureAlpha().raw().toBuffer();
     for(let y=0;y<artSide;y++)for(let x=0;x<artSide;x++){
@@ -151,10 +151,9 @@ try{
   }
   assert(splashBytes<=2_800_000,`splash budget ${key}: ${splashBytes} octets`);
 
-  const fallback=join(res,"drawable/mka_native_legacy_splash.webp"),fallbackNight=join(res,"drawable-night/mka_native_legacy_splash.webp");
-  for(const f of ["drawable","drawable-night"])assert.match(await readFile(join(res,f,"splash.xml"),"utf8"),/@drawable\/mka_native_legacy_splash/);
-  await dim(fallback,320,480);await sameCompleteArt(fallback,320,480,Math.round(320*.54),launcherBackground[key]);
-  await dim(fallbackNight,320,240);await sameCompleteArt(fallbackNight,320,240,Math.round(240*.54),launcherBackground[key]);
+  const mark=join(res,"drawable-nodpi/mka_native_legacy_mark.webp");
+  await dim(mark,960,960);const original=await sharp(artwork).resize(960,960,{kernel:"lanczos3"}).ensureAlpha().raw().toBuffer();const decoded=await sharp(mark).ensureAlpha().raw().toBuffer();let abs=0,square=0,channels=0;for(let i=0;i<original.length;i+=4){assert.equal(decoded[i+3],original[i+3]);for(let c=0;c<3;c++){const e=Math.abs(original[i+c]-decoded[i+c]);abs+=e;square+=e*e;channels++;}}assert(abs/channels<=3&&Math.sqrt(square/channels)<=8,"sharp tablet splash mark");
+  for(const f of ["drawable","drawable-night"])assert.match(await readFile(join(res,f,"splash.xml"),"utf8"),/@drawable\/mka_native_legacy_mark/);
   console.log(`[native-brand] ${key}: ${splashBytes} octets, MAE max=${maxMae.toFixed(3)}, RMSE max=${maxRmse.toFixed(3)}, alpha intégral inchangé`);
  }
  // Every role is visibly distinct in all normal, round, foreground, monochrome
@@ -164,7 +163,7 @@ try{
    const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,"res",k,"mipmap-"+d,name+".png")).then(hash)));
    assert.equal(new Set(values).size,5,d+"/"+name);
   }
-  for(const suffix of [`drawable-${d}/mka_native_splash_icon.webp`,`drawable-port-${d}/mka_native_legacy_splash.webp`,`drawable-land-${d}/mka_native_legacy_splash.webp`]){
+  for(const suffix of [`drawable-${d}/mka_native_splash_icon.webp`,"drawable-nodpi/mka_native_legacy_mark.webp"]){
    const values=await Promise.all(Object.keys(expected).map(k=>readFile(join(temp,"res",k,suffix)).then(hash)));
    assert.equal(new Set(values).size,5,suffix);
   }
@@ -178,6 +177,7 @@ try{
  const grad=await readFile(join(root,"android/app/build.gradle"),"utf8"),styles=await readFile(join(root,"android/app/src/main/res/values/styles.xml"),"utf8");
  assert.match(grad,/generateMkapmsNativeAssets/);assert.match(grad,/inputs.files\(nativeBrandScript, nativeBrandEmblem, nativeMainLauncher,/);assert.match(grad,/dependsOn\(nativeBrandTask\)/);assert.match(grad,/nativeProLauncher/);assert.match(grad,/nativeIaLauncher/);assert.match(grad,/nativeInvestorLauncher/);assert.match(grad,/nativeCommandLauncher/);
  assert.match(styles,/windowSplashScreenAnimatedIcon">@drawable\/mka_native_splash_icon/);
+ assert.match(await readFile(join(root,"capacitor.config.ts"),"utf8"),/androidScaleType: "FIT_XY"/);
  assert.match(styles,/windowSplashScreenBackground">@color\/mkapmsNativeLaunchBackground/);
- console.log("PASS 5 distinct native flavors, 6 densities, approved splash geometry and bounded RGB error, safe adaptive/monochrome, existing IDs/source intact.");
+ console.log("PASS 5 distinct native flavors, 6 densities, approved splash geometry and bounded RGB error, full-bleed adaptive/monochrome, existing IDs/source intact.");
 }finally{await rm(temp,{recursive:true,force:true});}

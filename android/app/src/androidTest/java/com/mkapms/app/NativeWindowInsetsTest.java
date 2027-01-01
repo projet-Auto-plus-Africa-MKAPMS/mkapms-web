@@ -80,11 +80,10 @@ public class NativeWindowInsetsTest {
             g.statusVisible = i.isVisible(WindowInsetsCompat.Type.statusBars());
             g.navigationVisible = i.isVisible(WindowInsetsCompat.Type.navigationBars());
             var controller = WindowCompat.getInsetsController(activity.getWindow(), decor);
-            boolean ia = "com.mkapms.intelligence".equals(activity.getPackageName());
-            g.contrast = controller.isAppearanceLightStatusBars() == ia && controller.isAppearanceLightNavigationBars() == ia;
+            g.contrast = controller.isAppearanceLightStatusBars() && controller.isAppearanceLightNavigationBars();
             if (web.getParent() instanceof View) {
                 View frame = (View) web.getParent();
-                int expectedColor = ia ? Color.WHITE : ContextCompat.getColor(activity, R.color.mkapmsInk);
+                int expectedColor = Color.WHITE;
                 g.background = frame.getBackground() instanceof ColorDrawable &&
                     ((ColorDrawable) frame.getBackground()).getColor() == expectedColor;
             }

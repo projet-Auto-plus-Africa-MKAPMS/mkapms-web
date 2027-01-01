@@ -1,4 +1,4 @@
-import {ArrowUpRight,AudioLines,Bell,BookOpen,Lightbulb,FileText,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine,X} from "lucide-react";
+import {ArrowUpRight,AudioLines,Bell,BookOpen,Lightbulb,FileText,ChevronDown,ChevronUp,ClipboardList,ImagePlus,Languages,MessageCircle,PenLine} from "lucide-react";
 import {useId,useRef,useState,type CSSProperties,type PointerEvent} from "react";
 import {useLocalClock} from "../lib/useLocalClock";
 import {useInterfaceLanguage} from "../lib/interfaceLanguage";
@@ -75,7 +75,7 @@ function SuggestionCard({action,primary,expanded,multiple,full,onExpand}:{action
  const labels=legacy??details,Icon=icons[action.kind],opened=full&&expanded;
  const description=opened?details[1]:labels[1];
  const cta=details[2]??labels[0];
- return <button type="button" className={`alhud-entry-suggestion alhud-suggestion-${action.kind}${primary&&multiple&&!opened?" alhud-stack-card-primary":""}${opened?" alhud-suggestion-opened":""}`} data-testid={primary?"standalone-suggestion":"standalone-suggestion-secondary"} data-kind={action.kind} aria-label={labels[0]} tabIndex={!primary&&!expanded?-1:undefined} onClick={full&&multiple&&!expanded?onExpand:action.onSelect}><span className="alhud-suggestion-icon" aria-hidden="true"><Icon/></span><span className="alhud-suggestion-content"><strong>{labels[0]}{action.count&&action.count>0?` (${action.count})`:""}</strong><small>{description}</small>{opened&&<span className="alhud-suggestion-cta">{cta}</span>}</span>{(!primary||!multiple)&&!opened&&<ArrowUpRight aria-hidden="true" className="alhud-suggestion-arrow"/>}</button>;
+ return <button type="button" className={`alhud-entry-suggestion alhud-suggestion-${action.kind}${primary&&multiple&&!opened?" alhud-stack-card-primary":""}${opened?" alhud-suggestion-opened":""}`} data-testid={primary?"standalone-suggestion":"standalone-suggestion-secondary"} data-kind={action.kind} aria-label={labels[0]} tabIndex={!primary&&!expanded?-1:undefined} onClick={full&&multiple&&!expanded?onExpand:action.onSelect}><span className="alhud-suggestion-icon" aria-hidden="true"><Icon/></span><span className="alhud-suggestion-content"><strong>{labels[0]}{action.count&&action.count>0?` (${action.count})`:""}</strong><small>{description}</small>{opened&&<span className="alhud-suggestion-cta">{cta}</span>}</span>{!full&&(!primary||!multiple)&&!opened&&<ArrowUpRight aria-hidden="true" className="alhud-suggestion-arrow"/>}</button>;
 }
 
 /** A user-controlled pile, not a notification feed. Only actual, explicit chat
@@ -89,7 +89,9 @@ export default function StandaloneSuggestion({actions,full=false}:{actions:Sugge
  function down(e:PointerEvent<HTMLElement>){
   if(!multiple||!e.isPrimary||e.button!==0)return;
   suppressClick.current=false;
-  if(expanded&&!(e.target as Element).closest("[data-stack-toggle]"))return;
+  // For the installed IA, swipe down directly on the first card.
+  // Leave the secondary cards scrollable and clickable.
+  if(expanded&&!(e.target as Element).closest(full?"[data-stack-toggle],.alhud-stack-front":"[data-stack-toggle]"))return;
   drag.current={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),initial:expanded,captured:false};
  }
  function move(e:PointerEvent<HTMLElement>){
@@ -115,10 +117,11 @@ export default function StandaloneSuggestion({actions,full=false}:{actions:Sugge
  return <section className="alhud-suggestion-stack" aria-label={labels[0]} data-full-cards={full||undefined} data-expanded={expanded&&multiple?"true":undefined} data-dragging={progress!==null?"true":undefined} style={{"--stack-progress":shown||0,"--stack-track":`${shown||0}fr`} as CSSProperties}
     onPointerDown={down} onPointerMove={move} onPointerUp={e=>end(e)} onPointerCancel={e=>end(e,true)} onPointerLeave={e=>{if(drag.current?.id===e.pointerId&&!drag.current.captured){drag.current=null;setProgress(null);}}} onLostPointerCapture={e=>{if(e.target===e.currentTarget&&drag.current?.id===e.pointerId){drag.current=null;setProgress(null);}}}
     onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){suppressClick.current=false;e.preventDefault();e.stopPropagation();}}}
-    onKeyDown={e=>{if(e.key==="Escape"&&expanded){e.preventDefault();setExpanded(false);toggle.current?.focus();}}}>
+    onKeyDown={e=>{if(e.key==="Escape"&&expanded){e.preventDefault();setExpanded(false);toggle.current?.focus();}}}
+    onWheel={e=>{if(!full)return;const scroller=e.currentTarget.closest("[data-chat-transcript],[role=log]");if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24&&(!scroller||scroller.scrollTop<=1))setExpanded(false);}}>
    <div className="alhud-stack-front" data-multiple={multiple||undefined}>
     <SuggestionCard action={actions[0]} primary expanded={expanded} multiple={multiple} full={full} onExpand={()=>setExpanded(true)}/>
-    {multiple&&<button ref={toggle} type="button" data-stack-toggle className="alhud-stack-toggle" aria-label={expanded?labels[1]:labels[0]} title={expanded?labels[1]:labels[0]} aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)} onWheel={e=>{if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24)setExpanded(false);}}>{expanded?(full?<X/>:<ChevronDown/>):<ChevronUp/>}</button>}
+    {multiple&&<button ref={toggle} type="button" data-stack-toggle className={full?"alhud-stack-toggle alhud-stack-toggle-accessible":"alhud-stack-toggle"} aria-label={expanded?labels[1]:labels[0]} title={expanded?labels[1]:labels[0]} aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(v=>!v)} onWheel={e=>{if(!expanded&&e.deltaY>24)setExpanded(true);else if(expanded&&e.deltaY< -24)setExpanded(false);}}>{full?(expanded?labels[1]:labels[0]):expanded?<ChevronDown/>:<ChevronUp/>}</button>}
    </div>
    {multiple&&<div id={id} className="alhud-stack-details" aria-hidden={!expanded}><div>{actions.slice(1).map(action=><SuggestionCard key={action.kind} action={action} primary={false} expanded={expanded} multiple={multiple} full={full} onExpand={()=>setExpanded(true)}/>)}</div></div>}
  </section>;

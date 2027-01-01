@@ -88,8 +88,8 @@ const config: CapacitorConfig = {
       launchAutoHide: true,
       launchShowDuration: 2500,
       backgroundColor: variante.nativeLaunchBackground,
-      // Preserve the complete artwork even on unusually narrow or wide devices.
-      androidScaleType: "FIT_CENTER",
+      // The drawable fills the window; its centered 192dp child keeps its shape.
+      androidScaleType: "FIT_XY",
       showSpinner: false,
     },
     PushNotifications: {

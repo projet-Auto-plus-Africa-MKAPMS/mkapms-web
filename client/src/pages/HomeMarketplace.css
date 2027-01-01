@@ -312,26 +312,29 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
 @media(min-width:1024px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:356px;}}
 @media(min-width:1440px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:500px;}}
 @media(min-width:1920px){[data-main-installed=true] .mka-main-app-hero-copy{min-height:570px;}}
+[data-main-installed=true] [data-testid=home-main-univers-actions]>div{
+ grid-template-columns:repeat(5,minmax(0,62px));justify-content:center;gap:clamp(4px,2vw,9px);
+}
 [data-main-installed=true] [data-app-shortcut]{
  --shortcut-color:#1b5378;--shortcut-soft:#eaf1f7;
- padding:8px 3px;gap:4px;min-height:82px;
- border:1px solid #dfe7ed;border-radius:13px;
+ padding:5px 2px 6px;gap:4px;min-height:62px;
+ border:1px solid #dfe7ed;border-radius:23px 23px 14px 14px;
  background:linear-gradient(180deg,#fff,#fbfcfe);
- box-shadow:0 2px 6px #19344a0b;
+ box-shadow:0 2px 5px #19344a0b;
 }
 [data-main-installed=true] [data-app-shortcut=sale]{--shortcut-color:#19694d;--shortcut-soft:#e5f4ed;}
 [data-main-installed=true] [data-app-shortcut=rental]{--shortcut-color:#624a99;--shortcut-soft:#efeaf9;}
 [data-main-installed=true] [data-app-shortcut=repair]{--shortcut-color:#a14d20;--shortcut-soft:#fcf0e5;}
 [data-main-installed=true] [data-app-shortcut=shop]{--shortcut-color:#866418;--shortcut-soft:#f9f0d9;}
 [data-main-installed=true] [data-app-shortcut]>div{
- border-radius:12px;background:var(--shortcut-soft);color:var(--shortcut-color);
- border:0;width:36px;height:36px;
+ border-radius:50%;background:var(--shortcut-soft);color:var(--shortcut-color);
+ border:1px solid color-mix(in srgb,var(--shortcut-color) 20%,white);width:36px;height:36px;
+ box-shadow:inset 0 2px 5px #19344a10,0 1px 2px #19344a14;
 }
 [data-main-installed=true] [data-app-shortcut]>span{
  white-space:normal;overflow-wrap:normal;line-height:1.15;overflow:visible;
 }
-[data-main-installed=true] [data-app-shortcut]>span:first-of-type{font-size:clamp(8px,2.4vw,12px);letter-spacing:0;}
-[data-main-installed=true] [data-app-shortcut]>span:last-child{font-size:clamp(8px,2vw,11px);color:#4b6172;}
+[data-main-installed=true] [data-app-shortcut]>span:first-of-type{font-size:clamp(8px,2.6vw,12px);letter-spacing:0;}
 [data-main-installed=true] [data-app-shortcut]:focus-visible{outline:2px solid #185a80;outline-offset:2px;}
 [data-main-installed=true] .mka-home-search-panel{
  outline:1.5px solid #b79542;outline-offset:0;
@@ -343,4 +346,4 @@ html:has(.mka-marketplace-home) { scroll-padding-top: calc(148px + env(safe-area
  50%{outline-color:#e4bf56;box-shadow:0 0 0 2px #e2bd5e65,0 0 16px #f4c96885,0 3px 12px #1a5d802b;}
 }
 @media(prefers-reduced-motion:reduce){[data-main-installed=true] .mka-home-search-panel{animation:none;}}
-@media(min-width:768px){[data-main-installed=true] [data-app-shortcut]{min-height:105px;padding:12px 5px;}[data-main-installed=true] [data-app-shortcut]>div{width:46px;height:46px;}}
+@media(min-width:768px){[data-main-installed=true] [data-testid=home-main-univers-actions]>div{grid-template-columns:repeat(5,minmax(0,86px));gap:16px;}[data-main-installed=true] [data-app-shortcut]{min-height:76px;padding:7px 4px;}[data-main-installed=true] [data-app-shortcut]>div{width:46px;height:46px;}}

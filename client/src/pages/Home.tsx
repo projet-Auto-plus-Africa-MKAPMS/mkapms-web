@@ -996,7 +996,7 @@ export default function Home() {
                     {mainInstalled?<a.appIcon size={22} strokeWidth={2.2} aria-hidden="true"/>:<a.icon size={18} className={a.iconClass} />}
                   </div>
                   <span className={`text-[9px] md:text-xs font-extrabold uppercase tracking-wide text-[#111] max-w-full ${vitrineWeb||mainInstalled?"break-words":"truncate"}`}>{a.label}</span>
-                  <span className={`text-[7px] md:text-[11px] text-[#475569] max-w-full ${vitrineWeb||mainInstalled?"break-words":"truncate"}`}>{a.sub}</span>
+                  {!mainInstalled&&<span className={`text-[7px] md:text-[11px] text-[#475569] max-w-full ${vitrineWeb?"break-words":"truncate"}`}>{a.sub}</span>}
                 </Link>
               ))}
             </div>

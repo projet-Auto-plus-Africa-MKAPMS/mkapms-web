@@ -13,9 +13,9 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <!-- Barre d'état de la charte, texte clair : identique au thème du site. -->
-        <item name="android:statusBarColor">@color/mkapmsInk</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <!-- Barre système claire : le cadre natif ne déborde pas sur le contenu. -->
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
 

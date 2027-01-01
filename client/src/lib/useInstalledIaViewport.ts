@@ -9,6 +9,7 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
     const shell=ref.current;
     if(!enabled||!shell)return;
     const viewport=window.visualViewport;
+    const iosStandalone=(navigator as Navigator & {standalone?:boolean}).standalone===true;
     let baseWidth=viewport?.width??window.innerWidth;
     let baseHeight=viewport?.height??window.innerHeight;
     let frame=0,releaseTimer=0;
@@ -44,6 +45,9 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       shell.style.setProperty("--alhud-safe-top-offset",top+"px");
       shell.toggleAttribute("data-alhud-keyboard",keyboard);
       shell.toggleAttribute("data-alhud-editing",editing&&!zoomed);
+      // A standalone iPhone can retain an undersized visualViewport at rest.
+      // Its chrome-free large viewport is safe only when not typing, panned or zoomed.
+      shell.toggleAttribute("data-alhud-ios-rest",iosStandalone&&!editing&&!keyboard&&!zoomed&&top===0);
       shell.toggleAttribute("data-native-short",height<=420);
       shell.toggleAttribute("data-native-very-short",height<=280);
     };
@@ -95,7 +99,7 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       shell.removeEventListener("focusout",refresh);
       for(const name of ["height","width","top","left"])shell.style.removeProperty("--alhud-visible-"+name);
       shell.style.removeProperty("--alhud-safe-top-offset");
-      for(const name of ["data-alhud-keyboard","data-alhud-editing","data-native-short","data-native-very-short"])shell.removeAttribute(name);
+      for(const name of ["data-alhud-keyboard","data-alhud-editing","data-native-short","data-native-very-short","data-alhud-ios-rest"])shell.removeAttribute(name);
     };
   },[enabled,ref]);
 }

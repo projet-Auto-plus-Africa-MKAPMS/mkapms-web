@@ -1,7 +1,7 @@
 {
   "grandpublic": {
     "nativeLaunchBackground": "#0B0B0F",
-    "launcherArtSafeWidthDp": 46,
+    "launcherArtViewportDp": 72,
     "appId": "com.mkapms.app",
     "appName": "MKA.P-MS",
     "startPath": "/",
@@ -17,7 +17,7 @@
   },
   "pro": {
     "nativeLaunchBackground": "#071B12",
-    "launcherArtSafeWidthDp": 46,
+    "launcherArtViewportDp": 72,
     "appId": "com.mkapms.pro",
     "appName": "MKA.P-MS PRO",
     "startPath": "/espace-pro",
@@ -32,7 +32,7 @@
   },
   "command": {
     "nativeLaunchBackground": "#121213",
-    "launcherArtSafeWidthDp": 46,
+    "launcherArtViewportDp": 72,
     "appId": "com.mkapms.command",
     "appName": "MKA.P-MS COMMAND",
     "startPath": "/admin",
@@ -47,7 +47,7 @@
   },
   "intelligence": {
     "nativeLaunchBackground": "#030D1B",
-    "launcherArtSafeWidthDp": 64,
+    "launcherArtViewportDp": 72,
     "appId": "com.mkapms.intelligence",
     "appName": "AL-HUDHUD·M",
     "startPath": "/intelligence",
@@ -63,7 +63,7 @@
   },
   "investor": {
     "nativeLaunchBackground": "#160F08",
-    "launcherArtSafeWidthDp": 46,
+    "launcherArtViewportDp": 72,
     "appId": "com.mkapms.investor",
     "appName": "MKA.P-MS Investisseur",
     "startPath": "/investissement",
