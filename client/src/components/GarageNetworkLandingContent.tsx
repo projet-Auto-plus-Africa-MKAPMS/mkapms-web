@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { estNavigateurAccueilOrdinaire } from "../lib/native";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { ArrowRight, Calendar, CheckCircle, FileText, Headphones, MapPin, Search, Settings, Shield, Wrench, Home, AlertTriangle, Circle, Droplets, Sparkles, Package, Users, ClipboardList, Clock, Paintbrush } from "lucide-react";
 import ReparationTrustSection from "./editorial/ReparationTrustSection";
@@ -7,9 +9,11 @@ export default function GarageNetworkLandingContent() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const garageHome = pathname === "/garages";
+  const app=!estNavigateurAccueilOrdinaire();
+  const [garageName,setGarageName]=useState("");
   return <>
         {/* CONTENU SOUS LE MÉDIA — média/hero conservé intact */}
-        <div data-testid="garage-network-portal" className="px-4 md:px-8 max-w-6xl mx-auto mt-6 space-y-5 md:space-y-7">
+        <div data-testid="garage-network-portal" data-presentation={app?"application":"site"} className="px-3 md:px-8 max-w-6xl mx-auto mt-5 space-y-5 md:space-y-7">
           <section className="text-center max-w-2xl mx-auto">
             <div className="mx-auto mb-3 h-1 w-16 rounded-full bg-[#0B6B8F]" />
             <h2 className="text-2xl md:text-3xl font-black text-[#102A43]">
@@ -20,13 +24,18 @@ export default function GarageNetworkLandingContent() {
             </p>
           </section>
 
-          <section aria-label="Annuaire du réseau" className="grid gap-2 sm:grid-cols-2">
-            <Link to="/garages?proximite=1" className="flex items-center gap-3 rounded-xl bg-white border border-[#BBD5DE] px-4 py-3 text-[#102A43] shadow-sm hover:border-[#0B6B8F]">
-              <MapPin className="shrink-0 text-[#0B6B8F]" size={23}/><span className="min-w-0 flex-1"><span className="block text-sm font-black">Trouver un garage à proximité</span><span className="block text-xs text-[#64748B]">Pays, ville et position de l’appareil</span></span><ArrowRight className="shrink-0 text-[#0B6B8F]" size={17}/>
-            </Link>
-            <Link to="/garages?annuaire=1" className="flex items-center gap-3 rounded-xl bg-white border border-[#BBD5DE] px-4 py-3 text-[#102A43] shadow-sm hover:border-[#0B6B8F]">
-              <Search className="shrink-0 text-[#0B6B8F]" size={22}/><span className="min-w-0 flex-1"><span className="block text-sm font-black">Consulter les fiches du réseau</span><span className="block text-xs text-[#64748B]">Recherche par nom et avis publiés</span></span><ArrowRight className="shrink-0 text-[#0B6B8F]" size={17}/>
-            </Link>
+          <section aria-label="Annuaire du réseau" className={`rounded-2xl border border-[#BBD5DE] bg-white p-3 text-center shadow-sm ${app?"":"md:p-6"}`}>
+            <h2 className="text-center text-lg font-black text-[#102A43]">Rechercher un garage</h2>
+            <p className="mt-1 text-center text-xs text-[#64748B]">Nom de l’établissement, proximité, avis ou demande de devis.</p>
+            <form aria-label="Rechercher par nom de garage" onSubmit={e=>{e.preventDefault();navigate(`/garages?annuaire=1${garageName.trim()?`&nom=${encodeURIComponent(garageName.trim())}`:""}`);}} className="mx-auto mt-3 max-w-2xl">
+              <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1"><Search size={20} className="shrink-0 text-[#0B6B8F]"/><input aria-label="Nom du garage" maxLength={120} value={garageName} onChange={e=>setGarageName(e.target.value)} placeholder="Nom du garage" className="min-h-11 w-full min-w-0 bg-transparent text-center text-base outline-none"/></div>
+              <div className="mt-2 grid grid-cols-2 gap-2"><button className="min-h-11 rounded-xl bg-[#102A43] px-2 text-sm font-bold text-white" type="submit">Rechercher</button><button type="button" onClick={()=>setGarageName("")} className="min-h-11 rounded-xl border border-slate-300 bg-white px-2 text-sm font-bold text-[#102A43]">Effacer</button></div>
+            </form>
+            <div className="mx-auto mt-4 grid max-w-2xl gap-2 min-[360px]:grid-cols-2">
+              <Link to="/garages?proximite=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><MapPin size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Trouver un garage à proximité</span><span className="text-xs text-[#64748B]">Pays, ville et position de l’appareil</span></Link>
+              <Link to="/garages?annuaire=1" className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-[#BBD5DE] bg-[#EAF2F5] p-3 text-center text-[#102A43]"><Search size={22} className="text-[#0B6B8F]"/><span className="text-sm font-black">Consulter les fiches du réseau</span><span className="text-xs text-[#64748B]">Recherche par nom et avis publiés</span></Link>
+              <Link to="/garages?devis=1" className="min-h-11 rounded-xl bg-[#0B6B8F] px-3 py-3 text-center text-sm font-bold text-white min-[360px]:col-span-2">Demander un devis</Link>
+            </div>
           </section>
 
           <section>
@@ -37,7 +46,7 @@ export default function GarageNetworkLandingContent() {
                 navigate("/devis?estimation=1");
               }}
             >
-              <div className="flex items-center gap-4">
+              <div className="flex flex-col items-center gap-3 text-center sm:flex-row">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/25">
                   <Settings size={28} />
                 </div>
@@ -55,7 +64,7 @@ export default function GarageNetworkLandingContent() {
           <section className="mx-auto max-w-[1100px]" aria-label="Services de réparation">
             <h2 className="mb-1 text-center text-xl font-black text-[#102A43]">Tous les services du réseau</h2>
             <p className="mb-4 text-center text-sm text-[#64748B]">Choisissez une prestation ou consultez les établissements. La disponibilité varie selon votre zone et le professionnel.</p>
-            <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4">
+            <div className={`grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 ${app?"sm:grid-cols-3":"sm:grid-cols-3 lg:grid-cols-4"}`}>
             {[
               {
                 title: garageHome ? "Garages du réseau" : "Garage",
@@ -128,7 +137,7 @@ export default function GarageNetworkLandingContent() {
           <section>
             <button
               type="button"
-              className="group flex w-full items-center gap-4 rounded-2xl border border-[#D6D0F2] bg-gradient-to-r from-[#20233A] via-[#2D3150] to-[#3F4670] p-5 text-center text-white shadow-lg shadow-[#20233A]/15 transition hover:-translate-y-0.5 hover:shadow-xl"
+              className="group flex w-full flex-col items-center gap-3 rounded-2xl sm:flex-row border border-[#D6D0F2] bg-gradient-to-r from-[#20233A] via-[#2D3150] to-[#3F4670] p-5 text-center text-white shadow-lg shadow-[#20233A]/15 transition hover:-translate-y-0.5 hover:shadow-xl"
               onClick={() => {
                 navigate("/garages?devis=1");
               }}
@@ -175,6 +184,11 @@ export default function GarageNetworkLandingContent() {
         </div>
 
         {/* Fin de page éditoriale (mandat Direction 20/12) — après le service existant, avant le footer */}
-        <ReparationTrustSection />
+        <div className={`[&_h2]:text-center [&_h3]:text-center ${app?"text-center":""}`}><ReparationTrustSection /></div>
+        {garageHome&&<section aria-label="Préparer votre visite au garage" className="mx-auto my-6 max-w-5xl space-y-4 rounded-2xl border border-[#DCE6EE] bg-white p-4 text-center sm:p-6">
+          <h2 className="text-center text-xl font-black text-[#102A43]">Préparer votre visite au garage</h2><p className="text-sm text-slate-600">Un garage peut étudier votre demande avec les informations utiles avant votre déplacement.</p>
+          <div className="grid gap-3 sm:grid-cols-3">{[{title:"Le véhicule",text:"Marque, modèle, année, énergie, kilométrage et symptômes."},{title:"Les travaux",text:"Décrivez les opérations souhaitées, les pièces, les contraintes et la date."},{title:"Votre secteur",text:"Choisissez le pays et la ville. Comparez les avis publiés, disponibilités et devis."}].map(x=><article key={x.title} className="rounded-xl bg-[#EAF2F5] p-3"><h3 className="font-bold">{x.title}</h3><p className="mt-1 text-sm text-slate-600">{x.text}</p></article>)}</div>
+          <div className="grid gap-2 sm:grid-cols-2"><Link to="/garages?annuaire=1" className="rounded-xl bg-[#102A43] p-3 text-sm font-bold text-white">Consulter les garages</Link><Link to="/garage/validation-client" className="rounded-xl border border-slate-300 p-3 text-sm font-bold text-[#102A43]">Retrouver mes devis chiffrés</Link></div>
+        </section>}
   </>;
 }

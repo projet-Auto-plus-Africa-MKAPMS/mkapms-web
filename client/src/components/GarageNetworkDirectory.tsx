@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Building2, FileText, Grid2X2, List, MapPin, Search, Star, Wrench } from "lucide-react";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries";
 import { publicGarageText } from "@shared/garage-public-profile";
@@ -22,7 +22,7 @@ function directoryText(value?: string | null): string {
 type Filter = { country: string; city: string; q: string; note: string; reviews: boolean };
 const blank: Filter = {country:"",city:"",q:"",note:"",reviews:false};
 const validCountry=(value?:string|null)=>WORLD_COUNTRIES.some(c=>c.code===value)?value!:"";
-const input="block w-full min-w-0 rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-base sm:text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B6B8F]";
+const input="block w-full min-w-0 rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-base sm:text-sm text-center text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B6B8F]";
 const label="block min-w-0 text-xs font-bold text-slate-700";
 const primary="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#102A43] px-3 py-2 text-center text-sm font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37]";
 const secondary="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-center text-sm font-bold text-[#102A43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0B6B8F]";
@@ -31,8 +31,9 @@ const secondary="inline-flex min-h-11 items-center justify-center gap-2 rounded-
  * No GPS or language-derived country; the prior explicit destination is allowed. */
 export default function GarageNetworkDirectory() {
   const {selectedCountry}=useCurrency();
+  const [params]=useSearchParams();
   const [site]=useState(estNavigateurAccueilOrdinaire);
-  const [draft,setDraft]=useState<Filter>(()=>({...blank,country:validCountry(selectedCountry)}));
+  const [draft,setDraft]=useState<Filter>(()=>({...blank,country:validCountry(selectedCountry),q:(params.get("nom")||"").trim().slice(0,120)}));
   const [applied,setApplied]=useState<Filter>(draft);
   const [mode,setMode]=useState<"cartes"|"liste">(site?"cartes":"liste");
   const [page,setPage]=useState(0);
@@ -77,17 +78,20 @@ export default function GarageNetworkDirectory() {
       </header>
       <form aria-label="Filtres de l’annuaire" className="mt-3 rounded-2xl border border-[#DCE6EE] bg-white p-3 sm:p-4" onSubmit={e=>{e.preventDefault();search();}}>
         <h2 className="mb-3 text-center text-base font-extrabold">Rechercher un garage</h2>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-2 text-center">
+          <div className="mx-auto max-w-xl"><label className={label}>Nom du garage<input aria-label="Nom du garage" value={draft.q} maxLength={120} onChange={e=>set("q",e.target.value)} placeholder="Nom" className={input}/></label></div>
+          <div className="grid min-w-0 grid-cols-2 gap-2">
           <label className={label}>Pays<select aria-label="Pays du garage" value={draft.country} onChange={e=>setDraft(old=>({...old,country:e.target.value,city:""}))} className={input}><option value="">Tous les pays</option>{WORLD_COUNTRIES.map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
           <div className="min-w-0">
             {draft.country&&cities.length>0&&<label className={label}>Choisir une ville<select aria-label="Villes des garages" className={input} value={cities.includes(draft.city)?draft.city:""} onChange={e=>set("city",e.target.value)}><option value="">Toutes les villes</option>{cities.map(city=><option key={city} value={city}>{city}</option>)}</select></label>}
             <label className={label}>{draft.country&&cities.length>0?"Autre ville (facultatif)":"Ville (facultatif)"}<input aria-label="Ville du garage" value={draft.city} maxLength={120} onChange={e=>set("city",e.target.value)} placeholder="Ville" className={input}/></label>
             {draft.country&&<p role="status" className="mt-1 text-[11px] leading-4 text-slate-600">{townSource.isLoading?"Recherche des villes…":townSource.isError?"Liste temporairement indisponible. Saisissez votre ville.":cities.length?"Villes des garages référencés disponibles.":"Vous pouvez saisir la ville de votre choix."}</p>}
           </div>
-          <label className={label}>Nom du garage<input aria-label="Nom du garage" value={draft.q} maxLength={120} onChange={e=>set("q",e.target.value)} placeholder="Nom" className={input}/></label>
-          <label className={label}>Note minimale<select aria-label="Note minimale" value={draft.note} onChange={e=>set("note",e.target.value)} className={input}><option value="">Toutes les notes</option><option value="3">3 ★ et plus</option><option value="4">4 ★ et plus</option><option value="4.5">4,5 ★ et plus</option></select></label>
+          </div>
+          <div className="grid min-w-0 grid-cols-2 items-end gap-2"><label className={label}>Note minimale<select aria-label="Note minimale" value={draft.note} onChange={e=>set("note",e.target.value)} className={input}><option value="">Toutes les notes</option><option value="3">3 ★ et plus</option><option value="4">4 ★ et plus</option><option value="4.5">4,5 ★ et plus</option></select></label>
           <label className="flex min-h-11 items-center justify-center gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={draft.reviews} onChange={e=>set("reviews",e.target.checked)} className="h-4 w-4"/> Uniquement avec avis</label>
         </div>
+          </div>
         <div className="mx-auto mt-3 grid max-w-sm grid-cols-2 gap-2"><button type="submit" className={primary}><Search size={16}/> Rechercher</button><button type="button" onClick={reset} className={secondary}>Effacer</button></div>
       </form>
       <section aria-label="Résultats de l’annuaire" className="mt-4">

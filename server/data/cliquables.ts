@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3679;
+export const CLIQUABLES_TOTAL = 3692;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -74,7 +74,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/FileUpload.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 0, sansAction: 0, zones: 1 },
   { fichier: "client/src/components/FooterPro.tsx", total: 19, moteur: 0, liens: 19, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/GarageNetworkDirectory.tsx", total: 11, moteur: 0, liens: 4, boutonsLocaux: 6, sansAction: 1, zones: 0 },
-  { fichier: "client/src/components/GarageNetworkLandingContent.tsx", total: 6, moteur: 0, liens: 6, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/GarageNetworkLandingContent.tsx", total: 11, moteur: 0, liens: 9, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/GarageQuoteDesk.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/GlobalAccountMenu.tsx", total: 5, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 2 },
   { fichier: "client/src/components/GoogleOwnerLink.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
@@ -91,7 +91,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/location/RentalRequests.tsx", total: 4, moteur: 0, liens: 0, boutonsLocaux: 4, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/location/RentalServiceInfo.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/ManualMobilityReference.tsx", total: 3, moteur: 0, liens: 0, boutonsLocaux: 3, sansAction: 0, zones: 0 },
-  { fichier: "client/src/components/MarketplaceFooter.tsx", total: 53, moteur: 0, liens: 53, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/MarketplaceFooter.tsx", total: 56, moteur: 0, liens: 56, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/MicroVocal.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeAppLogout.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/NativeAppPortals.tsx", total: 23, moteur: 0, liens: 19, boutonsLocaux: 4, sansAction: 0, zones: 0 },
@@ -257,7 +257,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/depot-annonce/ScoreQualiteAnnonce.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/DepotVente.tsx", total: 7, moteur: 0, liens: 1, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Desabonnement.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 1, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/Devis.tsx", total: 46, moteur: 0, liens: 1, boutonsLocaux: 44, sansAction: 0, zones: 1 },
+  { fichier: "client/src/pages/Devis.tsx", total: 48, moteur: 0, liens: 1, boutonsLocaux: 46, sansAction: 0, zones: 1 },
   { fichier: "client/src/pages/DocumentsVault.tsx", total: 4, moteur: 0, liens: 3, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/DossierClient.tsx", total: 20, moteur: 0, liens: 4, boutonsLocaux: 12, sansAction: 0, zones: 4 },
   { fichier: "client/src/pages/DossierVehiculeNumerique.tsx", total: 14, moteur: 0, liens: 7, boutonsLocaux: 7, sansAction: 0, zones: 0 },
@@ -343,7 +343,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/garage/FlottesEntreprises.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/garage/FournisseursGarage.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/garage/GarageParticulier.tsx", total: 3, moteur: 0, liens: 3, boutonsLocaux: 0, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/garage/GarageProfessionnel.tsx", total: 2, moteur: 0, liens: 2, boutonsLocaux: 0, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/garage/GarageProfessionnel.tsx", total: 5, moteur: 0, liens: 5, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/garage/GaragePublicFiche.tsx", total: 4, moteur: 0, liens: 4, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/garage/GarantieTravaux.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/garage/GestionMecaniciens.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -812,7 +812,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
 export const CLIQUABLES_ANOMALIES: readonly AnomalieCliquable[] = [
   { fichier: "client/src/components/BoutonIntelligences.tsx", ligne: 25, genre: "moteur", libelle: "BoutonMoteur sans code littéral", motif: "code_non_declare" },
   { fichier: "client/src/pages/TableauBordProVente.tsx", ligne: 172, genre: "moteur", libelle: "BoutonMoteur sans code littéral", motif: "code_non_declare" },
-  { fichier: "client/src/components/GarageNetworkDirectory.tsx", ligne: 129, genre: "bouton", libelle: "=total} onClick= >Suivant", motif: "sans_action" },
+  { fichier: "client/src/components/GarageNetworkDirectory.tsx", ligne: 133, genre: "bouton", libelle: "=total} onClick= >Suivant", motif: "sans_action" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 84, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/lib/boutonMoteur.tsx", ligne: 91, genre: "bouton", libelle: "(sans texte)", motif: "sans_action" },
   { fichier: "client/src/pages/Acheter.tsx", ligne: 290, genre: "bouton", libelle: "=total} onClick= className=\"rounded-lg border border-slate-3", motif: "sans_action" },

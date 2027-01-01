@@ -109,7 +109,7 @@ jobs:
           node --import tsx shared/garage-public-profile.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-public-profile-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-garage-directory-browser.mjs
-          node --import tsx --test shared/__tests__/home-mechanic.test.ts
+          node --import tsx --test shared/__tests__/home-mechanic.test.ts shared/__tests__/vehicle-identity-input.test.ts
           node --import tsx --test server/professional-marketplace/validation.test.ts client/src/pages/__tests__/PrestationsPro.test.ts
           node --import tsx --test client/src/pages/__tests__/PartsShopPublic.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-shops-browser.mjs
