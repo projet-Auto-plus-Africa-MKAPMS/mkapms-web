@@ -28,7 +28,8 @@ import { payments } from "../schema.js";
 import { requireSignedCheckout } from "../lib/stripe.js";
 import { providerTrpcError } from "../lib/payment-errors.js";
 import { env } from "../env.js";
-import { eq } from "drizzle-orm";
+import { and,desc,eq,sql } from "drizzle-orm";
+import {orderCheckoutIdentity,hostedOrderSessionState} from "./order-checkout-resume.js";
 import { resolveProduct, computePrice } from "./products.js";
 import { routePayment, NO_PROVIDER_REASON } from "../payment-orchestrator/service.js";
 import {paymentBusinessMetadata} from "../modules/payment-admin-review.js";
@@ -118,6 +119,14 @@ export function paymentTypeForKind(kind:PaymentKind,override?:string) {
 }
 
 export async function createPaymentCheckout(input: CheckoutInput): Promise<CheckoutResult> {
+  const identity=input.guestParts?null:orderCheckoutIdentity(input.kind,input.metadata);
+  if(!identity)return createPaymentCheckoutImpl(input);
+  // Serialize the same authenticated business payment across all app instances.
+  // The actual payment row remains independently committed before calling Stripe.
+  const orderPath=identity.kind==="reservation_acompte"?`/compte?tab=reservations&reservation=${identity.id}`:identity.kind==="pieces_order"?`/pieces/commande/${identity.id}`:`/vehicule-sur-commande/mes-commandes/${identity.id}`;
+  return db.transaction(async tx=>{await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`mkapms-checkout:${input.userId}:${identity.kind}:${identity.id}`}))`);return createPaymentCheckoutImpl({...input,successPath:orderPath+(orderPath.includes("?")?"&":"?")+"paid=1",cancelPath:orderPath+(orderPath.includes("?")?"&":"?")+"canceled=1"},identity);});
+}
+async function createPaymentCheckoutImpl(input:CheckoutInput,identity:ReturnType<typeof orderCheckoutIdentity>=null):Promise<CheckoutResult>{
   const stripe=requireSignedCheckout();
   // Résolution du prix côté serveur depuis le registre central (Phase 24).
   // Si un productCode est fourni, le prix du navigateur est totalement ignoré.
@@ -169,7 +178,24 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
 
   const guest=input.guestParts;
   if(guest && (input.kind!=="pieces_order"||currency!=="EUR"||!input.metadata?.order_id))throw new Error("Contexte de paiement invité invalide.");
-  const [pay] = guest ? await db.select().from(payments).where(eq(payments.id,guest.paymentId)).limit(1) : await db
+  let reusable:typeof payments.$inferSelect|undefined;
+  if(identity){
+   const rows=await db.select().from(payments).where(and(eq(payments.userId,input.userId),...(identity.kind==="reservation_acompte"?[eq(payments.bookingId,identity.id),eq(payments.type,"society_acompte")]:[sql`${payments.metadata}->>'payment_kind' = ${identity.kind}`,sql`${payments.metadata}->>${identity.key} = ${String(identity.id)}`]))).orderBy(desc(payments.id));
+   if(rows.some(r=>r.status==="paid"||r.status==="refunded"))throw Error("Un paiement est déjà confirmé ou remboursé pour cette commande. Consultez le suivi.");
+   let open:{url:string;paymentId:number}|null=null;
+   for(const p of rows){
+    if(p.stripeSessionId){const previous=await stripe.checkout.sessions.retrieve(p.stripeSessionId);const state=hostedOrderSessionState(previous,{...identity,paymentId:p.id,userId:input.userId,amount,currency});if(state==="reuse"&&p.status!=="cancelled"){if(open)throw Error("Plusieurs paiements ouverts : vérification nécessaire.");open={url:previous.url!,paymentId:p.id};continue;}if(state!=="expired")throw Error("Le prestataire doit confirmer le paiement existant. Ne recommencez pas un deuxième paiement.");}
+    else if(p.status==="pending"||p.status==="failed"){
+     const m=p.metadata as Record<string,unknown>|null;
+     // Only attempts created by this exact idempotent implementation can be resumed safely after an uncertain API response.
+     if(m?.order_checkout_reusable_v1===true&&Number(p.amount)===amount&&p.currency===currency&&Date.now()-p.createdAt.getTime()<23*60*60*1000&&!reusable)reusable=p;
+     else throw Error("Un paiement est en cours de vérification. Contactez l’assistance avant de réessayer.");
+    }
+   }
+   if(open&&reusable)throw Error("Plusieurs tentatives à rapprocher. Contactez l’assistance.");
+   if(open)return {...open,configured:true,provider:decision.providerCode};
+  }
+  const [pay] = reusable?[reusable]:guest ? await db.select().from(payments).where(eq(payments.id,guest.paymentId)).limit(1) : await db
     .insert(payments)
     .values({
       userId: input.userId,
@@ -177,7 +203,7 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
       amount: String(amount),
       currency,
       status: "pending",
-      metadata:paymentBusinessMetadata(input.kind,input.metadata),
+      metadata:{...paymentBusinessMetadata(input.kind,input.metadata),...(identity?{order_checkout_reusable_v1:true}:{})},
       vehicleId: input.vehicleId ?? undefined,
       bookingId: input.bookingId ?? undefined,
     })
@@ -227,9 +253,9 @@ export async function createPaymentCheckout(input: CheckoutInput): Promise<Check
       ],
       success_url: `${env.PUBLIC_URL}${input.successPath}`,
       cancel_url: `${env.PUBLIC_URL}${input.cancelPath}`,
-    },guest?{idempotencyKey:`mkapms-pieces-invite-${pay.id}`}:undefined);
+    },guest?{idempotencyKey:`mkapms-pieces-invite-${pay.id}`}:identity?{idempotencyKey:`mkapms-order-checkout-${pay.id}`}:undefined);
   } catch (err) {
-    if(!guest) await db.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
+    if(!guest&&!identity) await db.update(payments).set({ status: "failed" }).where(eq(payments.id, pay.id));
     throw await providerTrpcError(err, {
       provider: decision.providerCode,
       operation: `checkout:${input.kind}`,

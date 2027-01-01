@@ -27,6 +27,7 @@ const RAPPORT_STATUT_LABEL: Record<string, string> = { en_attente: "En attente",
 
 const ALL_SERVICES = [
   { label: "Véhicules sur commande", to: "/vehicule-sur-commande", emoji: "🚘", desc: "Catalogue des véhicules disponibles sur commande" },
+  { label: "Mes commandes de pièces", to: "/pieces?onglet=commandes", emoji: "📦", desc: "Suivre les commandes et les expéditions de pièces" },
   { label: "Mes commandes de véhicules", to: "/vehicule-sur-commande/mes-commandes", emoji: "📦", desc: "Suivre mes dossiers et les étapes enregistrées" },
   { label: "Acheter un v\u00e9hicule", to: "/acheter", emoji: "\ud83d\ude97", desc: "Parcourez les annonces et trouvez votre v\u00e9hicule id\u00e9al" },
   { label: "Vendre un v\u00e9hicule", to: "/vendre", emoji: "\ud83d\udcb0", desc: "D\u00e9posez une annonce et vendez rapidement" },
@@ -193,7 +194,8 @@ function CompteContent() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [deleteAnnonceId, setDeleteAnnonceId] = useState<number | null>(null);
   const [deleteReason, setDeleteReason] = useState("");
-  const [reservationDetailId, setReservationDetailId] = useState<number | null>(null);
+  const reservationParam = Number(new URLSearchParams(location.search).get("reservation"));
+  const reservationDetailId = Number.isSafeInteger(reservationParam) && reservationParam > 0 ? reservationParam : null;
   // Barre de recherche interne à la section Recherches.
   const [searchQuery, setSearchQuery] = useState("");
   const [searchUnivers, setSearchUnivers] = useState("acheter");
@@ -652,14 +654,14 @@ function CompteContent() {
             )}
           </div>
         )}
-        {tab === "reservations" && (
+        {tab === "reservations" && (reservationDetailId ? <ReservationDetailPage id={reservationDetailId} onClose={() => navigate("/compte?tab=reservations")} /> :
           <div className="space-y-3">
             {reservations.data?.map((r) => {
               const st = BOOKING_STATUS[r.status] ?? { label: r.status, cls: "bg-slate-100 text-slate-600" };
               return (
                 <button
                   key={r.id}
-                  onClick={() => setReservationDetailId(r.id)}
+                  onClick={() => navigate("/compte?tab=reservations&reservation="+r.id)}
                   className="card w-full p-4 text-left text-sm cursor-pointer hover:border-[#D4AF37] hover:shadow-md transition"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1019,15 +1021,12 @@ function CompteContent() {
         </div>
       )}
 
-      {reservationDetailId !== null && (
-        <ReservationDetailModal id={reservationDetailId} onClose={() => setReservationDetailId(null)} />
-      )}
     </div>
   );
 }
 
 // ─── Fiche détaillée d'une réservation ────────────────────────────────────────
-function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => void }) {
+function ReservationDetailPage({ id, onClose }: { id: number; onClose: () => void }) {
   const { format: formatPrice } = useCurrency();
   const navigate = useNavigate();
   const detail = trpc.reservations.detail.useQuery({ id });
@@ -1052,11 +1051,11 @@ function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => vo
   });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50" onClick={onClose}>
-      <div className="w-full max-w-lg rounded-t-2xl sm:rounded-2xl bg-white p-5 max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <section className="w-full">
+      <div className="w-full rounded-2xl bg-white p-4 sm:p-5">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-[#111]">Réservation #{id}</h2>
-          <button onClick={onClose} className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center"><X size={16} /></button>
+          <button onClick={onClose} className="min-h-11 rounded-xl bg-slate-100 px-3 text-sm font-semibold">Retour aux réservations</button>
         </div>
 
         {detail.isLoading && <p className="py-8 text-center text-sm text-slate-400">Chargement…</p>}
@@ -1141,7 +1140,7 @@ function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => vo
 
             {/* Actions selon l'état */}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-              {booking.cautionStatus === "pending" && (
+              {booking.cautionStatus === "pending" && ["pending","accepted"].includes(booking.status) && !payments.some(p=>["paid","refunded"].includes(p.status)) && (
                 <button
                   onClick={() => payCaution.mutate({ bookingId: id })}
                   disabled={payCaution.isPending}
@@ -1150,7 +1149,7 @@ function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => vo
                   {payCaution.isPending ? "Ouverture du paiement…" : "Régler l'acompte"}
                 </button>
               )}
-              <button onClick={() => { onClose(); navigate("/aide"); }} className="btn-outline flex-1 !text-sm">
+              <button onClick={() => { onClose(); navigate("/aide?topic=paiement&reference="+encodeURIComponent("Réservation #"+id)+"&sujet="+encodeURIComponent("Assistance réservation #"+id)+"#contact"); }} className="btn-outline flex-1 !text-sm">
                 Contacter le support
               </button>
             </div>
@@ -1158,7 +1157,7 @@ function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => vo
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 

@@ -1,179 +1,36 @@
-import { useEffect,useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, CreditCard, Package, CheckCircle2, AlertTriangle } from "lucide-react";
-import { trpc } from "../lib/trpc";
-import { useAuth,getToken } from "../lib/auth";
+import {useEffect,useState} from "react";
+import {Link,useNavigate,useParams,useSearchParams} from "react-router-dom";
+import {ChevronLeft,CreditCard,AlertTriangle} from "lucide-react";
+import {trpc} from "../lib/trpc";
+import {useAuth,getToken} from "../lib/auth";
 import {useScopedRead} from "../lib/useScopedRead";
+import {readPiecesCart,writePiecesCart} from "../lib/piecesCartStore";
+import {OrderActions,OrderProgress,OrderTimeline,orderAction,orderCard,orderSupportLink} from "../components/OrderPostNavigation";
 import MoyensPaiement from "../components/MoyensPaiement";
-
-const STATUS_LABELS: Record<string, string> = {
-  panier: "En attente de paiement",
-  confirme: "Payée — confirmée",
-  preparation: "En préparation",
-  expedie: "Expédiée",
-  livre: "Livrée",
-  termine: "Terminée",
-  annule: "Annulée",
-};
-
-/**
- * Fiche d'une commande de pièces et écran de paiement associé.
- *
- * C'est la destination du bouton « Commander et payer » : l'acheteur y voit ce
- * qu'il paie, les moyens acceptés, puis part sur la page carte du prestataire.
- * Une commande non payée reste ici accessible tant qu'elle n'est pas réglée.
- */
-export default function PiecesCommande() {
-  const { id } = useParams<{ id: string }>();
-  const orderId = Number(id);
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const { user,token } = useAuth();
-  const [erreur, setErreur] = useState<string | null>(null);
-
-  const utils=trpc.useUtils();
-  const detail=useScopedRead(Number.isFinite(orderId)&&!!user,"piece-order:"+orderId,signal=>utils.client.pieces.order.query({orderId},{signal}));
-  useEffect(()=>setErreur(null),[token,orderId]);
-  const payOrder = trpc.pieces.payOrder.useMutation();
-
-  const payer = async () => {
-    setErreur(null);
-    const expected=getToken();
-    if(!expected||!detail.authorized)return;
-    try {
-      const res = await payOrder.mutateAsync({ orderId });
-      if(expected!==getToken())return;
-      if (res.url.startsWith("http")) window.location.href = res.url;
-      else navigate(res.url);
-    } catch (e) {
-      if(expected===getToken())setErreur(e instanceof Error ? e.message : "Paiement indisponible pour le moment.");
-    }
-  };
-
-  if (!user) {
-    return (
-      <div className="container-page py-16 text-center">
-        <p className="text-slate-600">Connectez-vous pour voir votre commande.</p>
-        <button onClick={() => navigate(`/connexion?next=/pieces/commande/${orderId}`)} className="btn-acheter mt-4">
-          Se connecter
-        </button>
-      </div>
-    );
-  }
-
-  const d = detail.data;
-  const order = d?.order;
-  const reglementAttendu = d?.awaitingPayment ?? false;
-  const totalTtc = Number(order?.totalTtc ?? 0);
-  const devise = "EUR";
-
-  return (
-    <div className="container-page py-8">
-      <button onClick={() => navigate("/pieces")} className="flex items-center gap-1 text-sm text-slate-500">
-        <ChevronLeft size={14} /> Pièces auto
-      </button>
-
-      {detail.isLoading && <p className="mt-8 text-center text-sm text-slate-400">Chargement…</p>}
-      {detail.isError && <p className="mt-8 text-center text-sm text-danger">Commande introuvable.</p>}
-
-      {order && (
-        <div className="mt-4 grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-          <div className="space-y-4">
-            <div className="card p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h1 className="text-lg font-black text-noir">Commande {order.reference}</h1>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    {new Date(order.createdAt).toLocaleString("fr-FR")}
-                    {d?.shop ? ` · ${d.shop.nom}` : ""}
-                  </p>
-                </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                  {STATUS_LABELS[order.status] ?? order.status}
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-2">
-                {d?.items.map((it) => (
-                  <div key={it.id} className="flex items-center justify-between border-b border-slate-100 py-2 text-sm">
-                    <span className="text-slate-700">
-                      {it.nom ?? `Pièce #${it.catalogId}`} <span className="text-slate-400">× {it.quantite}</span>
-                    </span>
-                    <span className="font-semibold text-noir">
-                      {Number(it.totalHt ?? 0).toLocaleString("fr-FR")} €
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-3 flex items-center justify-between border-t-2 border-gold-soft pt-3">
-                <span className="font-black text-noir">Total TTC</span>
-                <span className="text-lg font-black text-gold-dark">{totalTtc.toLocaleString("fr-FR")} €</span>
-              </div>
-              <p className="mt-2 text-xs text-slate-500">
-                {order.modeRetrait === "retrait"
-                  ? "Retrait en magasin"
-                  : `Livraison${order.livraisonType ? ` — ${order.livraisonType}` : ""}${order.livraisonTarif ? ` (${Number(order.livraisonTarif).toFixed(2)} €)` : ""}`}
-              </p>
-            </div>
-
-            {d && d.tracking.length > 0 && (
-              <div className="card p-5">
-                <p className="flex items-center gap-2 text-sm font-bold text-noir">
-                  <Package size={16} className="text-gold-dark" /> Suivi
-                </p>
-                <div className="mt-3 space-y-2">
-                  {d.tracking.map((t) => (
-                    <div key={t.id} className="text-xs">
-                      <span className="font-semibold text-slate-700">{t.label}</span>
-                      <span className="text-slate-400"> · {new Date(t.createdAt).toLocaleString("fr-FR")}</span>
-                      {t.detail && <p className="text-slate-500">{t.detail}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            {params.get("paid") === "1" && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-                <p className="flex items-center gap-2 font-bold">
-                  <CheckCircle2 size={16} /> Retour du prestataire de paiement
-                </p>
-                <p className="mt-1 text-xs">
-                  La confirmation définitive est celle du prestataire : le statut ci-dessus passe à
-                  « Payée — confirmée » dès que l'encaissement est confirmé.
-                </p>
-              </div>
-            )}
-            {params.get("canceled") === "1" && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-                <p className="flex items-center gap-2 font-bold">
-                  <AlertTriangle size={16} /> Paiement annulé
-                </p>
-                <p className="mt-1 text-xs">Votre commande est conservée : vous pouvez régler quand vous voulez.</p>
-              </div>
-            )}
-
-            <MoyensPaiement countryCode={d?.shop?.countryCode ?? "FR"} currency={devise} service="pieces" />
-
-            {reglementAttendu ? (
-              <>
-                <button onClick={payer} disabled={payOrder.isPending} className="btn-acheter w-full disabled:opacity-50">
-                  <CreditCard size={16} className="mr-1.5 inline" />
-                  {payOrder.isPending ? "Ouverture du paiement…" : `Payer ${totalTtc.toLocaleString("fr-FR")} €`}
-                </button>
-                {erreur && <p className="text-xs font-semibold text-danger">{erreur}</p>}
-              </>
-            ) : (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-                Aucun règlement n'est attendu sur cette commande.
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+const labels:Record<string,string>={panier:"Commande enregistrée",confirme:"Commande confirmée",preparation:"En préparation",expedie:"Expédiée",livre:"Livrée",termine:"Terminée",annule:"Annulée"};
+export default function PiecesCommande(){
+ const {id}=useParams<{id:string}>(),orderId=Number(id),navigate=useNavigate(),[params]=useSearchParams(),view=params.get("vue")||"",{user,token,isSessionLoading}=useAuth();
+ const [error,setError]=useState<string|null>(null),[shareMessage,setShareMessage]=useState("");
+ const utils=trpc.useUtils(),detail=useScopedRead(Number.isSafeInteger(orderId)&&orderId>0&&!!user,"piece-order:"+orderId,signal=>utils.client.pieces.order.query({orderId},{signal}));
+ useEffect(()=>{setError(null);setShareMessage("");},[token,orderId,view]);
+ useEffect(()=>{if(view!=="suivi"||!detail.authorized)return;const timeout=window.setInterval(()=>{if(!document.hidden)detail.refetch();},20000);return()=>window.clearInterval(timeout);},[view,detail.authorized,detail.refetch]);
+ const payOrder=trpc.pieces.payOrder.useMutation();
+ const payer=async()=>{setError(null);const expected=getToken();if(!expected||!detail.authorized)return;try{const result=await payOrder.mutateAsync({orderId});if(expected!==getToken())return;if(result.url.startsWith("http"))window.location.href=result.url;else navigate(result.url);}catch(e){if(expected===getToken())setError(e instanceof Error?e.message:"Paiement indisponible pour le moment.");}};
+ const base=`/pieces/commande/${orderId}`,page=(v:string)=>`${base}?vue=${v}`;
+ if(isSessionLoading||detail.isLoading)return <main className="container-page py-10"><p role="status">Chargement de la commande…</p></main>;
+ if(!user)return <main className="container-page py-16 text-center"><p>Connectez-vous pour retrouver votre commande.</p><Link className="btn-acheter mt-4 inline-block" to={`/connexion?next=${encodeURIComponent(base)}`}>Se connecter</Link></main>;
+ const d=detail.data,order=d?.order;if(detail.isError||!order||!d)return <main className="container-page py-10"><p role="alert">Commande introuvable ou indisponible.</p><button className={orderAction} onClick={()=>detail.refetch()}>Réessayer</button><Link className="underline" to="/pieces?onglet=commandes">Mes commandes</Link></main>;
+ const ref=order.reference||`CMD-${order.id}`,financial=d.financial?.status??"unverified",currency=d.financial?.currency||d.items.find(i=>i.currency)?.currency||null,amt=(v:string|number|null)=>v==null?"Montant non renseigné":`${Number(v).toLocaleString()}${currency?' '+currency:''}`,paid=financial==="paid",refunded=financial==="refunded",pickup=order.modeRetrait==="retrait",terminal=order.status==="annule",track=order.numeroColis&&["expedie","livre","termine"].includes(order.status),registered=labels[order.status]||"État à confirmer";
+ const paymentLabel=paid?"Paiement confirmé par le prestataire":refunded?"Remboursement confirmé":financial==="failed"?"Tentative de paiement non aboutie":d.awaitingPayment?"Paiement en attente":"Confirmation du paiement à vérifier";
+ const shipping= ["expedie","livre","termine"].includes(order.status),delivered=["livre","termine"].includes(order.status);
+ const repurchase=()=>{const items=readPiecesCart();for(const line of d.items){if(!line.nom||!line.currency||!line.prixUnitaireHt)continue;const current=items.find(i=>i.catalogId===line.catalogId);if(current)current.quantite+=line.quantite;else items.push({catalogId:line.catalogId,shopId:order.shopId,nom:line.nom,currency:line.currency,prixHt:Number(line.prixUnitaireHt),quantite:line.quantite});}writePiecesCart(items);navigate("/pieces?panier=1");};
+ const share=async()=>{if(!order.trackingUrl)return;try{if(navigator.share)await navigator.share({title:"Suivi de ma commande",url:order.trackingUrl});else if(navigator.clipboard){await navigator.clipboard.writeText(order.trackingUrl);setShareMessage("Lien de suivi copié.");}else setShareMessage("Ouvrez le lien du transporteur pour le partager.");}catch(e){if(!(e instanceof DOMException&&e.name==="AbortError"))setShareMessage("Partage indisponible sur cet appareil.");}};
+ return <main className="container-page max-w-3xl mx-auto py-6 pb-24 space-y-4" data-testid="pieces-post-order">
+ <Link to={view?base:"/pieces?onglet=commandes"} className="flex items-center gap-1 min-h-11 font-bold text-slate-700"><ChevronLeft size={18}/>{view?"Retour à ma commande":"Toutes mes commandes"}</Link>
+ <header className="rounded-2xl bg-[#102a43] p-5 text-center text-white"><p className="text-xs text-[#ecd18a] uppercase tracking-widest">Commande {ref}</p><h1 className="text-2xl font-black mt-2">{view==="suivi"?"Suivre ma commande":view==="paiement"?"Paiement et remboursements":view==="articles"?"Articles et livraison":registered}</h1>{order.estimatedDelivery&&track?<p className="mt-2 text-sm">Estimation de livraison enregistrée : {new Date(order.estimatedDelivery).toLocaleDateString()}</p>:null}</header>
+ {!view&&<section className={orderCard}><h2 className="text-xl font-black">{paymentLabel}</h2><p>Total TTC : <b>{amt(order.totalTtc)}</b></p><OrderProgress steps={[{label:"Commandé",done:true},{label:"Payé",done:paid||refunded},{label:"Préparé",done:!terminal&&["preparation","expedie","livre","termine"].includes(order.status)},{label:pickup?"Prêt":"Expédié",done:!terminal&&shipping},{label:pickup?"Retiré":"Livré",done:!terminal&&delivered}]}/><OrderActions links={[{label:"Suivre ma commande",to:page("suivi")},{label:"Paiement et remboursements",to:page("paiement")},{label:"Articles et livraison",to:page("articles")},{label:"Demander un remboursement",to:orderSupportLink("pieces-shop",ref,"Demande de retour ou remboursement")},{label:"Aide concernant ma commande",to:orderSupportLink("pieces-shop",ref,"Question sur ma commande")}]}/><button type="button" className={orderAction+' w-full'} onClick={repurchase}>Acheter à nouveau</button></section>}
+ {view==="suivi"&&<><section className={orderCard}><h2 className="font-black text-xl">{pickup?"Retrait en magasin":"Transport et suivi"}</h2>{order.transporteur&&track?<p>Transporteur communiqué : <strong>{order.transporteur}</strong></p>:null}{track?<p>Numéro de suivi : <strong>{order.numeroColis}</strong></p>:<p>{pickup?"Consultez les étapes de retrait enregistrées.":"Aucun numéro de suivi transporteur confirmé."}</p>}{track&&order.trackingUrl&&<div className="grid gap-2"><a className={orderAction} href={order.trackingUrl} rel="noopener noreferrer" target="_blank">Lien de suivi communiqué</a><button type="button" className={orderAction} onClick={share}>Partager le suivi</button><p role="status">{shareMessage}</p></div>}<p className="text-xs text-slate-600">{order.deliveredAt&&delivered?`Livraison enregistrée le ${new Date(order.deliveredAt).toLocaleDateString()}.`:"Les mises à jour proviennent du vendeur ou du système, sans escale inventée."}</p></section><OrderTimeline events={[...d.tracking].reverse().map(t=>({id:t.id,label:t.label,createdAt:t.createdAt,detail:t.detail?.includes("MKA-COL-")?null:t.detail}))} refresh={()=>detail.refetch()}/></>}
+ {view==="paiement"&&<section className={orderCard}><h2 className="font-black text-xl">{paymentLabel}</h2><p>Total TTC : <b>{amt(order.totalTtc)}</b></p>{params.get("canceled")==="1"&&<p><AlertTriangle className="inline mr-2" size={17}/>Le paiement n’a pas été confirmé. La commande reste accessible.</p>}{d.awaitingPayment&&currency?<>{d.shop?.countryCode&&<MoyensPaiement countryCode={d.shop.countryCode} currency={currency} service="pieces"/>}<button type="button" onClick={payer} disabled={payOrder.isPending} className="btn-acheter w-full min-h-12 disabled:opacity-50"><CreditCard size={16} className="inline mr-2"/>{payOrder.isPending?"Ouverture…":"Reprendre le paiement"}</button></>:null}{error&&<p role="alert" className="text-red-700">{error}</p>}<button type="button" className={orderAction+' w-full'} onClick={()=>detail.refetch()}>Actualiser le paiement</button><Link to={orderSupportLink("paiement",ref,"Demande de remboursement")} className={orderAction}>Demander un remboursement</Link><p className="text-sm text-slate-600">Aucun paiement ni remboursement n’est déduit d’un statut logistique.</p></section>}
+ {view==="articles"&&<section className={orderCard}><h2 className="font-black text-xl">Articles de la commande</h2>{d.items.map(it=><article key={it.id} className="border-b pb-3"><strong>{it.nom||`Pièce #${it.catalogId}`}</strong><p>Quantité : {it.quantite} · {amt(it.totalHt)} HT</p><Link to={`/pieces/produit/${it.catalogId}`} className={orderAction}>Voir l’article</Link></article>)}<p>{pickup?"Retrait en magasin":"Livraison"} · {d.shop?.nom||"Établissement à confirmer"}</p><button type="button" className={orderAction+' w-full'} onClick={repurchase}>Acheter à nouveau</button></section>}
+ </main>;
 }

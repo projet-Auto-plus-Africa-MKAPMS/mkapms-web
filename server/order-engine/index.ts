@@ -8,6 +8,7 @@
  * automatiquement. Le client ne peut que consulter ses propres commandes.
  */
 import { z } from "zod";
+import {customerOrderTimeline} from "./customer-timeline.js";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
 import { lancerAssistantDepot, preparerPublicationAssistee, publierEtLierVehiculeSurCommande } from "./vehicule-sur-commande-ia.js";
 import { TERMINAL_INTERNAL_STATUSES, INTERNAL_ORDER_STATUSES, LISTING_CREATION_MODES, ORDER_DECISIONS, ORDER_DOCUMENT_TYPES, ORDER_ENGINE_META } from "./contract.js";
@@ -292,6 +293,11 @@ export const orderEngineRouter = router({
 
   journalAudit: adminProcedure.input(z.object({ orderItemId: z.number().int().positive() })).query(async ({ input,ctx }) => { await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);return journalAudit(input.orderItemId); }),
 
+  transportEmploye:adminProcedure.input(z.object({orderItemId:z.number().int().positive()})).query(async({ctx,input})=>{await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);const service=await import("./customer-transport.js");return {shipments:await service.orderTransportView(input.orderItemId),carriers:service.orderCarriers};}),
+  enregistrerTransport:adminProcedure.input(z.object({orderItemId:z.number().int().positive(),legId:z.number().int().positive().optional(),carrierCode:z.string().max(32).optional(),mode:z.enum(["route","maritime","rail","air","multimodal"]).optional(),trackingNumber:z.string().trim().min(2).max(128).regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]+$/),trackingUrl:z.string().max(1200).optional(),status:z.enum(["BOOKED","PICKUP_SCHEDULED","PICKED_UP","IN_TRANSIT","AT_HUB","AT_PORT","CUSTOMS_EXPORT","HANDED_OVER","ON_VESSEL","ARRIVED_PORT","CUSTOMS_IMPORT","LAST_MILE","OUT_FOR_DELIVERY","DELIVERED","FAILED","RETURNED","DISPUTED"]),confirmed:z.literal(true)})).mutation(async({ctx,input})=>{await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);const service=await import("./customer-transport.js");return service.recordOrderTransport({...input,actorId:ctx.user.uid});}),
+  suiviTransportClient:protectedProcedure.input(z.object({orderItemId:z.number().int().positive()})).query(async({ctx,input})=>{const {commande}=await obtenirCommandeDetail(input.orderItemId);if(commande.customerId!==ctx.user.uid)throw Error("Accès refusé.");const service=await import("./customer-transport.js");return (await service.orderTransportView(input.orderItemId)).map(s=>({reference:s.reference,status:s.status,updatedAt:s.updatedAt,legs:s.legs.map(({carrier,trackingNumber,trackingUrl,status})=>({carrier,trackingNumber,trackingUrl,status})),events:s.events}));}),
+  relancerPaiementClient:adminProcedure.input(z.object({orderItemId:z.number().int().positive()})).mutation(async({ctx,input})=>{await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);const {commande}=await obtenirCommandeDetail(input.orderItemId);const service=await import("../payment-engine/order-checkout-reminders.js");const kind=commande.depositPaymentRef===null&&Number(commande.depositAmount)>0?"vehicule_sur_commande_acompte":"vehicule_sur_commande_solde";return {sent:await service.notifyOrderPaymentPending(kind,input.orderItemId,commande.customerId,"manual-"+new Date().toISOString().slice(0,10))};}),
+
   // ── Vue client (section 9, demande PDG) : jamais les étapes internes ──
   mesCommandes: protectedProcedure.query(({ ctx }) => listerCommandesClient(ctx.user.uid)),
 
@@ -309,6 +315,8 @@ export const orderEngineRouter = router({
         const listing = commande.status !== "vehicule_selectionne" ? await obtenirListingParAnnonce(commande.annonceId) : null;
         return {
           orderItemId: commande.id,
+          annonceId: commande.annonceId,
+          updatedAt: commande.updatedAt,
           reference: commande.reference,
           statutClient: projectCustomerOrderStatus(commande.status as never,commande.depositPaymentRef!==null,commande.balancePaymentRef!==null),
           estimatedReadyAt: commande.estimatedReadyAt,
@@ -322,6 +330,7 @@ export const orderEngineRouter = router({
           currency: commande.currency,
           documents,
           etapes: historique.length,
+          timeline: customerOrderTimeline(historique),
           exactPickupAddress: listing?.exactPickupAddress ?? null,
         };
       } catch (e) {

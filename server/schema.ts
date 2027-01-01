@@ -827,6 +827,7 @@ export const partsOrders = pgTable("parts_orders", {
   livraisonTarif: numeric("livraison_tarif", { precision: 10, scale: 2 }),
   // Suivi colis
   numeroColis: varchar("numero_colis", { length: 64 }),
+  transporteur: varchar("transporteur", { length: 100 }),
   trackingUrl: text("tracking_url"),
   estimatedDelivery: timestamp("estimated_delivery"),
   deliveredAt: timestamp("delivered_at"),

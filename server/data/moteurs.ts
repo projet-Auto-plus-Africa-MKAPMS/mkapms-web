@@ -15661,7 +15661,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "orderEngine"
     ],
-    "fichiersServeur": 5,
+    "fichiersServeur": 7,
     "dependancesDeclarees": [
       "core",
       "document_engine",
@@ -15726,6 +15726,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "order-engine/service.ts importe identity-os/contract.ts"
       ],
       "payment": [
+        "order-engine/index.ts charge payment-engine/order-checkout-reminders.ts",
         "order-engine/service.ts importe payment-engine/checkout.ts"
       ],
       "payout_engine": [
@@ -15781,8 +15782,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 22,
-        "mots": 72
+        "textes": 33,
+        "mots": 99
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx",
@@ -15792,8 +15793,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 8,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 50,
-        "mots": 195
+        "textes": 52,
+        "mots": 206
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/DepotRapide.tsx",
@@ -15883,6 +15884,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "detailCommandeEmploye",
       "enregistrerAnnonceSurCommande",
       "enregistrerDocument",
+      "enregistrerTransport",
       "fileAttributions",
       "genererDocument",
       "healthStatus",
@@ -15894,7 +15896,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "poserDecision",
       "preparerPublicationAssistee",
       "publierVehiculeSurCommande",
+      "relancerPaiementClient",
       "rembourserCommande",
+      "suiviTransportClient",
+      "transportEmploye",
       "validerPrixEtMarge"
     ],
     "tables": [
@@ -15912,8 +15917,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "role:annulee",
       "role:prix_marge_valides"
     ],
-    "textes": 212,
-    "mots": 967,
+    "textes": 225,
+    "mots": 1005,
     "battement": "sonde",
     "manques": [
       {
@@ -16694,7 +16699,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "abonnements",
       "badges"
     ],
-    "fichiersServeur": 36,
+    "fichiersServeur": 38,
     "dependancesDeclarees": [
       "achat",
       "core",
@@ -17754,7 +17759,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/pieces.ts importe parts-engine/guest-checkout.ts"
       ],
       "payment": [
-        "routers/pieces.ts importe payment-engine/checkout.ts"
+        "routers/pieces.ts importe payment-engine/checkout.ts",
+        "routers/pieces.ts charge payment-engine/order-checkout-reminders.ts"
       ],
       "payment_orchestrator": [
         "client/src/pages/PiecesCommande.tsx embarque components/MoyensPaiement.tsx (trpc.paymentOrchestrator)"
@@ -17826,11 +17832,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/pieces/commande/:id"
         ],
-        "cliquables": 3,
+        "cliquables": 7,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 12,
-        "mots": 82
+        "textes": 36,
+        "mots": 121
       },
       {
         "fichier": "client/src/pages/PiecesProduit.tsx",
@@ -18123,6 +18129,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "guestCheckout",
       "guestQuote",
       "invoices",
+      "myOrderShops",
       "myOrders",
       "myServiceTracking",
       "order",
@@ -18130,6 +18137,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "orderTracking",
       "part",
       "payOrder",
+      "remindOrderPayment",
       "removeCompatibility",
       "resendGuestLink",
       "shop",
@@ -18155,8 +18163,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "professionnel",
       "public"
     ],
-    "textes": 178,
-    "mots": 598,
+    "textes": 202,
+    "mots": 637,
     "battement": "sonde",
     "manques": [
       {

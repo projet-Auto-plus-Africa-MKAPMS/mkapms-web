@@ -230,6 +230,8 @@ jobs:
           node --import tsx --test scripts/test-order-sale-readiness.ts
           node scripts/test-order-sale-service.mjs
           node scripts/test-order-sale-browser.mjs
+          node scripts/test-pieces-post-order-browser.mjs
+          node --import tsx --test server/payment-engine/__tests__/order-checkout-resume.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-account-hub-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-password-recovery-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_ENGINE=webkit node scripts/test-password-recovery-browser.mjs

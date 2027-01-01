@@ -114,6 +114,13 @@ try {
 
   // Preserve owner, buyer, and existing back-office access.
   assert.equal((await buyer.api.order({orderId:orderB.id})).order.id,orderB.id);
+  assert.equal((await buyer.api.order({orderId:orderB.id})).financial.status,"unverified");
+  assert.deepEqual((await b.api.myOrderShops()).map(x=>x.id),[shopB.id]);
+  assert.deepEqual((await a.api.myOrderShops()).map(x=>x.id),[shopA.id]);
+  await db.update(partsOrders).set({numeroColis:"MKA-COL-LEGACY",trackingUrl:"https://example.invalid/legacy"}).where(eq(partsOrders.id,orderB.id));
+  const legacy=await buyer.api.order({orderId:orderB.id});
+  assert.equal(legacy.order.numeroColis,null);assert.equal(legacy.order.trackingUrl,null);
+  await assert.rejects(()=>b.api.updateOrderStatus({orderId:orderB.id,status:"livre"}),/Étape non autorisée/);
   assert.equal((await buyer.api.orderItems({orderId:orderB.id})).length,1);
   assert.equal((await buyer.api.orderTracking({orderId:orderB.id})).length,1);
   assert.equal((await a.api.order({orderId:proBuyerOrder.id})).order.id,proBuyerOrder.id);
@@ -145,5 +152,10 @@ try {
   // Exercise actual seller status path without any checkout or payment.
   assert.equal((await b.api.confirmOrder({orderId:orderB.id})).status,"confirme");
   assert.equal((await pdg.api.updateOrderStatus({orderId:orderB.id,status:"preparation"})).status,"preparation");
+  await assert.rejects(()=>b.api.updateOrderStatus({orderId:orderB.id,status:"expedie"}),/numéro de suivi réel/);
+  const shipped=await b.api.updateOrderStatus({orderId:orderB.id,status:"expedie",numeroColis:"FIXTURE-123",transporteur:"Transport test",trackingUrl:"https://example.invalid/fixture"});
+  assert.equal(shipped.status,"expedie");const tracked=await buyer.api.order({orderId:orderB.id});
+  assert.equal(tracked.order.numeroColis,"FIXTURE-123");assert.equal(tracked.order.transporteur,"Transport test");
+  assert.equal(tracked.financial.status,"unverified");
   console.log("PASS : "+denied.length+" refus sans mutation, parcours licites et catalogue fournisseur préservés.");
 } finally { await pool.end(); }

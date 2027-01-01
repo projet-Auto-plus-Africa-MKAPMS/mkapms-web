@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { orderSaleReadiness, validOrderPaymentTerms } from "@shared/order-sale-readiness";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, ClipboardList, FileText, Loader2, CheckCircle, RotateCcw, Archive, Euro } from "lucide-react";
 import { trpc } from "../../lib/trpc";
 import { useAuth } from "../../lib/auth";
 import { StepTracker } from "../../components/StepTracker";
+import {VehicleTransportStaff} from "./OrderTransportViews";
 
 /* ══════════════════════════════════════════════════════════════════════════
    DÉTAIL COMMANDE — Véhicule sur commande (vue employé, sections 7, 8, 10, 11
@@ -64,7 +65,7 @@ const DOCS_EMPLOYE_SEUL = new Set(["bon_commande", "ordre_mission_transporteur",
 
 export default function CommandeDetailEmploye() {
   const { orderItemId } = useParams();
-  const id = Number(orderItemId);
+  const id = Number(orderItemId);const [params]=useSearchParams();const location=useLocation();
   const { user } = useAuth();
   const utils = trpc.useUtils();
   const { data, isLoading, isError } = trpc.orderEngine.detailCommandeEmploye.useQuery({ orderItemId: id });
@@ -83,6 +84,7 @@ export default function CommandeDetailEmploye() {
   if (isError || !data) return <div className="p-5 min-h-screen"><p>Dossier indisponible ou non attribué à votre compte.</p><Link to="/vehicule-sur-commande/mes-vehicules" className="underline">Retour aux dossiers autorisés</Link></div>;
 
   const { commande, decision, documents } = data;
+  if(params.get("vue")==="transport")return <VehicleTransportStaff id={id} reference={commande.reference}/>;
   const currentIndex = ETAPES_INTERNES.findIndex((e) => e.key === commande.status);
   const estTerminale = currentIndex < 0; // vendue / retour_en_cours / retournee / remise_en_stock / annulee / litige / remboursee
   const peutDecider = commande.status === "pret_visite_livraison" || commande.status === "decision_finale";
@@ -160,6 +162,7 @@ export default function CommandeDetailEmploye() {
           </div>
         )}
 
+        <Link to={`${location.pathname}?vue=transport`} className="flex justify-center rounded-xl bg-[#102a43] p-3 text-white font-bold">Suivi transport et relance du paiement</Link>
         {/* Documents (section 11) */}
         <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
           <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-2">Documents</h2>

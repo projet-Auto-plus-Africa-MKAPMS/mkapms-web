@@ -322,7 +322,7 @@ export interface LegInput {
 }
 
 export interface CreerExpeditionInput {
-  sourceType?: "vehicle_engine" | "parts_engine" | "manuel" | "api_transporteur";
+  sourceType?: "vehicle_engine" | "parts_engine" | "manuel" | "api_transporteur" | "order_engine";
   sourceItemId?: number | null;
   categorie: CarrierCategory;
   origineVille?: string | null;

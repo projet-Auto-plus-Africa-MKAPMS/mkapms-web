@@ -901,7 +901,9 @@ async function bootstrap() {
     try {
       const { scanAbandonedPayments } = await import("./payment-engine/abandoned.js");
       const r = await scanAbandonedPayments();
-      const relances = r.notified.reduce((s, n) => s + n.count, 0);
+      const {scanOrderCheckoutReminders}=await import("./payment-engine/order-checkout-reminders.js");
+      const orderNotices=await scanOrderCheckoutReminders();
+      const relances = orderNotices+r.notified.reduce((s, n) => s + n.count, 0);
       if (relances > 0 || r.expired > 0) {
         console.log(`[payment] ${relances} relance(s) d'abandon, ${r.expired} réservation(s) expirée(s)`);
       }

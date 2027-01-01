@@ -13,6 +13,7 @@ import { db } from "../db.js";
 import { notifyEvent } from "../notification-os/triggers.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
 import {
+  payments,
   partsShops,
   partsSites,
   partsCatalog,
@@ -30,6 +31,9 @@ import { ajouterPieceDevis, devisDuClient } from "./devis.js";
 import { emitSafe } from "../event-bus/service.js";
 
 // ===== BOUTIQUE PIÈCES AUTO PRO — Mini-ERP =====
+function safeCarrierLink(raw:string|null){try{const u=new URL(raw??"");return u.protocol==="https:"&&!u.username&&!u.password&&!u.hash&&u.hostname.includes(".")&&!u.hostname.endsWith(".local")&&!/^\d+(?:\.\d+){3}$/.test(u.hostname)?u.href:null;}catch{return null;}}
+function publicPartsTracking<T extends {numeroColis:string|null;trackingUrl:string|null}>(o:T){const number=o.numeroColis&&!o.numeroColis.startsWith("MKA-COL-")?o.numeroColis:null;return {...o,numeroColis:number,trackingUrl:number?safeCarrierLink(o.trackingUrl):null};}
+async function partsPaymentEvidence(orderId:number,buyerId:number,total:string|null){const rows=await db.select({status:payments.status,amount:payments.amount,currency:payments.currency}).from(payments).where(and(eq(payments.userId,buyerId),sql`${payments.metadata}->>'payment_kind' = 'pieces_order'`,sql`${payments.metadata}->>'order_id' = ${String(orderId)}`)).orderBy(desc(payments.id));const exact=rows.filter(p=>total!==null&&Number(p.amount)===Number(total));const paid=exact.find(p=>p.status==="paid"),refunded=exact.find(p=>p.status==="refunded");return {status:paid?"paid" as const:refunded?"refunded" as const:exact.some(p=>p.status==="failed")?"failed" as const:rows.length?"pending" as const:"unverified" as const,currency:(paid??refunded??exact[0])?.currency??null};}
 /** Acheteur, propriétaire de la boutique vendeuse ou back-office. */
 async function assertAccesCommandePieces(user: { uid: number; role: string }, orderId: number) {
   if (isAdmin(user.role)) return;
@@ -606,7 +610,6 @@ export const piecesRouter = router({
       }
 
       const ref = `MKA-PO-${String(Date.now()).slice(-6)}`;
-      const numColis = `MKA-COL-${String(Date.now()).slice(-8)}`;
 
       const creerCommande = async () => db.transaction(async (tx) => {
         let totalHt = 0;
@@ -656,7 +659,8 @@ export const piecesRouter = router({
           modeRetrait: input.modeRetrait,
           livraisonType: input.livraisonType,
           livraisonTarif: input.livraisonTarif ? String(input.livraisonTarif) : undefined,
-          numeroColis: input.modeRetrait === "livraison" ? numColis : undefined,
+          // Aucun numéro de transporteur n’est inventé lors de la commande.
+          numeroColis: null,
           devisId: input.devisId,
           notes: input.notes,
           idempotencyKey: input.idempotencyKey ?? null,
@@ -737,7 +741,7 @@ export const piecesRouter = router({
           reference: ref,
           detail: `Votre commande de ${input.items.length} pièce(s) a été créée. ${input.modeRetrait === "retrait" ? "Retrait en magasin." : `Livraison par ${input.livraisonType ?? "standard"}.`}`,
         },
-        url: `/compte`,
+        url: `/pieces/commande/${order.id}`,
       });
 
       return order;
@@ -751,10 +755,11 @@ export const piecesRouter = router({
       if(guestOrder)return guestOrder;
       const [order] = await db.update(partsOrders)
         .set({ status: "confirme", updatedAt: new Date() })
-        .where(eq(partsOrders.id, input.orderId)).returning();
+        .where(and(eq(partsOrders.id,input.orderId),eq(partsOrders.status,"panier"))).returning();
+      if(!order)throw new TRPCError({code:"CONFLICT",message:"Cette commande n’est plus en attente de confirmation."});
 
       await db.insert(partsOrderTracking).values({ orderId: input.orderId, status: "confirme", label: "Commande confirmée", detail: "Votre commande a été confirmée par le vendeur." });
-      await notifyEvent({ userId: order.buyerId, event: "commande_pieces_confirmee", vars: { reference: order.reference ?? `CMD-${order.id}` }, url: "/compte" });
+      await notifyEvent({ userId: order.buyerId, event: "commande_pieces_confirmee", vars: { reference: order.reference ?? `CMD-${order.id}` }, url: `/pieces/commande/${order.id}?vue=suivi` });
       await db.insert(serviceTracking).values({ userId: order.buyerId, serviceType: "commande_pieces", serviceId: order.id, reference: order.reference, titre: `Commande pièces ${order.reference}`, status: "confirme", statusLabel: "Commande confirmée" });
 
       return order;
@@ -764,13 +769,20 @@ export const piecesRouter = router({
     .input(z.object({
       orderId: z.number(),
       status: z.enum(["panier", "confirme", "preparation", "expedie", "livre", "termine", "annule"]),
-      numeroColis: z.string().optional(),
-      trackingUrl: z.string().optional(),
+      numeroColis: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]+$/).refine(v=>!v.startsWith("MKA-COL-")).optional(),
+      trackingUrl: z.string().max(1200).refine(v=>safeCarrierLink(v)!==null).optional(),
+      transporteur: z.string().trim().min(1).max(100).optional(),
     }))
     .mutation(async ({ input,ctx }) => {
       await assertSellerOrderOwner(ctx.user,input.orderId);
       const guestOrder=await updateGuestOrderStatus(ctx.user,input.orderId,input.status);
       if(guestOrder)return guestOrder;
+      const [current]=await db.select().from(partsOrders).where(eq(partsOrders.id,input.orderId)).limit(1);
+      if(!current)throw new TRPCError({code:"NOT_FOUND",message:"Commande introuvable."});
+      const transitions:Record<string,string[]>={panier:["confirme","annule"],confirme:["preparation","annule"],preparation:["expedie","annule"],expedie:["livre"],livre:["termine"],termine:[],annule:[]};
+      if(input.status===current.status&&!input.numeroColis&&!input.trackingUrl&&!input.transporteur)return current;
+      if(input.status!==current.status&&!transitions[current.status]?.includes(input.status))throw new TRPCError({code:"BAD_REQUEST",message:"Étape non autorisée : enregistrez d’abord l’étape précédente."});
+      if(input.status==="expedie"&&current.modeRetrait==="livraison"&&(!input.numeroColis&&!publicPartsTracking(current).numeroColis))throw new TRPCError({code:"BAD_REQUEST",message:"Indiquez le numéro de suivi réel avant de confirmer l’expédition."});
       const statusLabels: Record<string, string> = {
         panier: "En panier",
         confirme: "Confirmée",
@@ -783,11 +795,13 @@ export const piecesRouter = router({
       const upd: Record<string, unknown> = { status: input.status, updatedAt: new Date() };
       if (input.numeroColis) upd.numeroColis = input.numeroColis;
       if (input.trackingUrl) upd.trackingUrl = input.trackingUrl;
+      if (input.transporteur) upd.transporteur = input.transporteur;
       if (input.status === "livre") upd.deliveredAt = new Date();
 
       const [order] = await db.update(partsOrders)
         .set(upd)
-        .where(eq(partsOrders.id, input.orderId)).returning();
+        .where(and(eq(partsOrders.id, input.orderId),eq(partsOrders.status,current.status))).returning();
+      if(!order)throw new TRPCError({code:"CONFLICT",message:"Commande modifiée, actualisez."});
 
       // Tracking event
       await db.insert(partsOrderTracking).values({
@@ -809,7 +823,7 @@ export const piecesRouter = router({
             : input.status === "annule"
               ? "Votre commande a été annulée."
               : `Statut mis à jour : ${statusLabels[input.status]}`;
-      await notifyEvent({ userId: order.buyerId, event: "commande_pieces_statut", vars: { reference: order.reference ?? `CMD-${order.id}`, statut: statusLabels[input.status], detail: notifBody }, url: "/compte" });
+      await notifyEvent({ userId: order.buyerId, event: "commande_pieces_statut", vars: { reference: order.reference ?? `CMD-${order.id}`, statut: statusLabels[input.status], detail: notifBody }, url: `/pieces/commande/${order.id}?vue=suivi` });
       await db.insert(serviceTracking).values({ userId: order.buyerId, serviceType: "commande_pieces", serviceId: order.id, reference: order.reference, titre: `Commande pièces ${order.reference}`, status: input.status, statusLabel: statusLabels[input.status] });
 
       // If cancelled, release reserved stock
@@ -862,7 +876,7 @@ export const piecesRouter = router({
 
   myOrders: protectedProcedure.query(async ({ ctx }) => {
     const orders = await db.select().from(partsOrders).where(eq(partsOrders.buyerId, ctx.user.uid)).orderBy(desc(partsOrders.createdAt));
-    return orders;
+    return orders.map(publicPartsTracking);
   }),
 
   /**
@@ -889,6 +903,7 @@ export const piecesRouter = router({
           prixUnitaireHt: partsOrderItems.prixUnitaireHt,
           totalHt: partsOrderItems.totalHt,
           nom: partsCatalog.nom,
+          currency: partsCatalog.currency,
         })
         .from(partsOrderItems)
         .leftJoin(partsCatalog, eq(partsCatalog.id, partsOrderItems.catalogId))
@@ -899,20 +914,18 @@ export const piecesRouter = router({
         .where(eq(partsOrderTracking.orderId, order.id))
         .orderBy(desc(partsOrderTracking.createdAt));
       const [shop] = await db
-        .select()
+        .select({id:partsShops.id,nom:partsShops.nom,countryCode:partsShops.countryCode})
         .from(partsShops)
         .where(eq(partsShops.id, order.shopId))
         .limit(1);
-      // Le journal financier n'a pas de lien direct commande → paiement : on
-      // n'affirme donc pas « payé ». On dit seulement si un règlement est encore
-      // attendu, ce qui est vérifiable : seule la confirmation du prestataire
-      // (ou du vendeur) fait sortir la commande du panier.
+      const financial=await partsPaymentEvidence(order.id,ctx.user.uid,order.totalTtc);
       return {
-        order,
+        order:publicPartsTracking(order),
+        financial,
         items,
         tracking,
         shop: shop ?? null,
-        awaitingPayment: order.status === "panier",
+        awaitingPayment: order.status === "panier" && !["paid","refunded"].includes(financial.status),
       };
     }),
 
@@ -922,6 +935,10 @@ export const piecesRouter = router({
       await assertAccesCommandePieces(ctx.user, input.orderId);
       return db.select().from(partsOrderItems).where(eq(partsOrderItems.orderId, input.orderId));
     }),
+
+  remindOrderPayment:proProcedure.input(z.object({orderId:z.number().int().positive()})).mutation(async({ctx,input})=>{await assertSellerOrderOwner(ctx.user,input.orderId);const [o]=await db.select({buyerId:partsOrders.buyerId}).from(partsOrders).where(eq(partsOrders.id,input.orderId));if(!o)throw new TRPCError({code:"NOT_FOUND",message:"Commande introuvable."});const {notifyOrderPaymentPending}=await import("../payment-engine/order-checkout-reminders.js");return {sent:await notifyOrderPaymentPending("pieces_order",input.orderId,o.buyerId,"manual-"+new Date().toISOString().slice(0,10))};}),
+
+  myOrderShops:proProcedure.query(async({ctx})=>db.select({id:partsShops.id,nom:partsShops.nom}).from(partsShops).where(eq(partsShops.ownerId,ctx.user.uid)).orderBy(partsShops.nom)),
 
   shopOrders: proProcedure
     .input(z.object({ shopId: z.number(), status: z.string().optional() }))
@@ -1145,6 +1162,8 @@ export const piecesRouter = router({
       if (order.buyerId !== ctx.user.uid) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Commande d'un autre client" });
       }
+      const financial=await partsPaymentEvidence(order.id,ctx.user.uid,order.totalTtc);
+      if (["paid","refunded"].includes(financial.status)) throw new TRPCError({code:"BAD_REQUEST",message:"Paiement déjà confirmé ou remboursé. Consultez le suivi."});
       if (order.status !== "panier") {
         throw new TRPCError({
           code: "BAD_REQUEST",
