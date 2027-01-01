@@ -9,6 +9,7 @@ import { nativeSpeechAvailable, nativeSpeechExpected, startNativeSpeech, resetNa
 import { nativeTtsAvailable, nativeTtsVoices, isNativeTtsVoice, startNativeTts } from "../lib/nativeTts";
 import { speechRecognitionConstructor } from "../lib/speech";
 import { preferredRecognitionLocale } from "../lib/interfaceLanguage";
+import {primeInstalledSpeechOutput,hasInstalledSpeechWarmup,endInstalledSpeechWarmup,isInstalledIosSpeechOutput,installedAudioSession,selectAudioSession} from "../lib/installedSpeechOutput";
 import "./turnVoiceScreen.css";
 
 type Reply = { ok: boolean; reponse: string; motifPublic?: string };
@@ -16,7 +17,7 @@ type Phase = "ready" | "permission" | "listening" | "waiting" | "starting" | "sp
 type Session = { stop: () => void; cancel?: () => void };
 const stateText: Record<Phase, string> = {
   ready: "", permission: "Autorisation du micro…",
-  listening: "Je vous écoute…", waiting: "Je réfléchis…", starting: "Préparation de la voix…", speaking: "Je vous réponds…",
+  listening: "Je vous écoute…", waiting: "Je réfléchis…", starting: "", speaking: "Je vous réponds…",
 };
 
 /** Mode mains libres par tours et synthèse locale : le moteur conversationnel du parent
@@ -43,6 +44,8 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const onceConsent=useRef(false);
   const hasConsent=()=>preferencesRef.current.autoSend||onceConsent.current;
   const [notice, setNotice] = useState("");
+  const [retryAvailable,setRetryAvailable]=useState(false);const pendingAudio=useRef<string|null>(null);
+  const audioSession=useRef(installedAudioSession());
   const [settings, setSettings] = useState(false);
   const [pulse, setPulse] = useState(0);
   const [level,setLevel]=useState(0);
@@ -54,7 +57,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const synth = typeof window !== "undefined" && "speechSynthesis" in window ? window.speechSynthesis : null;
   const dialog = useRef<HTMLElement>(null), closeButton = useRef<HTMLButtonElement>(null);
   const recognition = useRef<Session | null>(null);
-  const activePlayback = useRef<{cancel:()=>void} | null>(null);
+  const activePlayback = useRef<{cancel:()=>void;utterance?:SpeechSynthesisUtterance} | null>(null);
   const mounted = useRef(true), sequence = useRef(0), locked = useRef(false), textRef = useRef("");
   const deadline = useRef<number | null>(null);
   const autoResume=useRef<number|null>(null), running=useRef(false), mutedRef=useRef(false);
@@ -96,20 +99,21 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
     const viewport=window.visualViewport;
     const measure=()=>{const el=dialog.current;if(!el)return;el.style.setProperty("--alhud-turn-height",`${viewport?.height??innerHeight}px`);el.style.setProperty("--alhud-turn-width",`${viewport?.width??innerWidth}px`);el.style.setProperty("--alhud-turn-left",`${viewport?.offsetLeft??0}px`);el.style.setProperty("--alhud-turn-top",`${viewport?.offsetTop??0}px`);};
     measure();window.addEventListener("resize",measure);viewport?.addEventListener("resize",measure);viewport?.addEventListener("scroll",measure);
-    if(synth?.speaking||synth?.pending)synth.cancel();
+    if(!hasInstalledSpeechWarmup()&&(synth?.speaking||synth?.pending))synth.cancel();
+    const priorAudioType=audioSession.current?.type;
     const update = () => setVoices(localVoiceOptions(synth?.getVoices() ?? []));
     update(); synth?.addEventListener("voiceschanged", update);
     let voiceRequest=0;
     const updateAndroid=()=>{if(!nativeTtsAvailable())return;const serial=++voiceRequest;setVoicesLoading(true);void nativeTtsVoices().then(v=>{if(mounted.current&&serial===voiceRequest)setAndroidVoices(v);}).catch(()=>{if(mounted.current&&serial===voiceRequest)setAndroidVoices([]);}).finally(()=>{if(mounted.current&&serial===voiceRequest)setVoicesLoading(false);});};
     updateAndroid();
     const hide = () => { if (document.hidden) {
-      pauseSession();sequence.current++; stopTimer(); stopRecognition(); stopPlayback(); locked.current=false;textRef.current="";setLevel(0);
+      pauseSession();sequence.current++; stopTimer(); stopRecognition(); stopPlayback();endInstalledSpeechWarmup();if(priorAudioType)selectAudioSession(audioSession.current,priorAudioType);pendingAudio.current=null;setRetryAvailable(false); locked.current=false;textRef.current="";setLevel(0);
       setPhase("ready");
       setNotice("Microphone et lecture arrêtés lorsque cet écran quitte le premier plan.");
     }else{update();updateAndroid();}};
     document.addEventListener("visibilitychange", hide);
     return () => {
-      mounted.current = false;running.current=false;stopResume();sequence.current++; stopTimer(); stopRecognition(); stopPlayback();
+      mounted.current = false;running.current=false;stopResume();sequence.current++; stopTimer(); stopRecognition(); stopPlayback();endInstalledSpeechWarmup();if(priorAudioType)selectAudioSession(audioSession.current,priorAudioType);
       synth?.removeEventListener("voiceschanged", update); document.removeEventListener("visibilitychange", hide);
       window.removeEventListener("resize",measure);viewport?.removeEventListener("resize",measure);viewport?.removeEventListener("scroll",measure);
       background.forEach((el,i)=>{el.inert=prior[i];});
@@ -126,33 +130,57 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const visibleChoices=useMemo(()=>searchableLocaleChoices(allVoices,language,interfaceLanguage,languageSearch),[allVoices,language,interfaceLanguage,languageSearch]);
   const visibleVoiceLanguages=useMemo(()=>searchableLocaleChoices(allVoices,voiceLanguage,interfaceLanguage,voiceLanguageSearch),[allVoices,voiceLanguage,interfaceLanguage,voiceLanguageSearch]);
   const voiceUnavailable=voicesLoading?"Recherche des voix installées…":nativeMissing||native&&!nativeTtsAvailable()&&!voices.length?"Mettez à jour AL-HUDHUD·M pour retrouver les voix Android.":"Aucune voix locale installée pour cette langue. Sélectionnez une autre langue de lecture ou installez une voix hors ligne dans les réglages de synthèse vocale de votre appareil.";
-  function playReply(reply: string, generation: number) {
+  function playReply(reply: string, generation: number, useDefault=false) {
+    pendingAudio.current=reply;setRetryAvailable(false);
     if (!canSpeak || !selectedVoice) {
-      pauseSession();setPhase("ready"); setNotice("La voix choisie n’est pas disponible. La réponse écrite est conservée dans la conversation."); return;
+      pauseSession();setPhase("ready");setRetryAvailable(true);setNotice("La voix choisie n’est pas disponible. La réponse écrite est conservée.");return;
     }
-    const playback={cancel:()=>{}};
+    const playback:{cancel:()=>void;utterance?:SpeechSynthesisUtterance}={cancel:()=>{}};
     activePlayback.current=playback;setPhase("starting");
     const current=()=>mounted.current&&sequence.current===generation&&activePlayback.current===playback;
-    const onStart=()=>{if(current()){stopTimer();setPhase("speaking");setPulse(n=>n+1);}};
-    const onBoundary=()=>{if(current())setPulse(n=>n+1);};
-    const onEnd=()=>{if(current()){stopTimer();activePlayback.current=null;setPhase("ready");resumeAfterReply(generation);}};
-    const onError=(message:string)=>{if(current()){stopTimer();activePlayback.current=null;pauseSession();setPhase("ready");setNotice(message);}};
-    deadline.current=window.setTimeout(()=>{if(current()){stopPlayback();pauseSession();setPhase("ready");setNotice("La lecture locale n’a pas démarré. Vous pouvez lire la réponse écrite.");}},8000);
+    let started=false;
+    const onStart=()=>{if(current()){started=true;stopTimer();setPhase("speaking");setPulse(n=>n+1);}};
+    const onBoundary=()=>{if(current()){if(!started)onStart();setPulse(n=>n+1);}};
+    const onEnd=()=>{if(current()){
+      if(!started){onError("La lecture vocale n’a pas démarré.");return;}
+      stopTimer();activePlayback.current=null;pendingAudio.current=null;setRetryAvailable(false);setPhase("ready");resumeAfterReply(generation);
+    }};
+    const onError=(message:string)=>{if(current()){
+      stopTimer();stopPlayback();
+      // On iOS an explicit installed voice may hang. Try the system default
+      // for the SAME locale once, only before any answer has been spoken.
+      if(isInstalledIosSpeechOutput()&&!started&&!useDefault&&!isNativeTtsVoice(selectedVoice)){playReply(reply,generation,true);return;}
+      pauseSession();setPhase("ready");setNotice(message);setRetryAvailable(true);
+    }};
+    deadline.current=window.setTimeout(()=>onError("La lecture vocale n’a pas démarré."),isInstalledIosSpeechOutput()&&!useDefault?2500:8000);
     if(isNativeTtsVoice(selectedVoice)){
       const session=startNativeTts(reply,selectedVoice,{rate,pitch,volume},{onStart,onBoundary,onEnd,onError});
       if(session)playback.cancel=session.cancel;else onError("La lecture Android ne fonctionne pas sur cet appareil.");
       return;
     }
-    const u=new SpeechSynthesisUtterance(reply);
-    u.voice=selectedVoice;u.lang=selectedVoice.lang;u.rate=rate;u.pitch=pitch;u.volume=volume;
-    playback.cancel=()=>synth?.cancel();u.onstart=onStart;u.onboundary=onBoundary;u.onend=onEnd;
-    u.onerror=()=>onError("La lecture locale a été interrompue. La réponse écrite est disponible.");
-    try{synth!.speak(u);}catch{stopTimer();stopPlayback();pauseSession();setPhase("ready");setNotice("La lecture locale ne fonctionne pas sur cet appareil.");}
+    // Keep a strong reference until the browser has actually ended playback.
+    // The recognition session is already closed; select local playback mode.
+    endInstalledSpeechWarmup();selectAudioSession(audioSession.current,"playback");
+    const u=new SpeechSynthesisUtterance(reply);playback.utterance=u;
+    if(!useDefault)u.voice=selectedVoice;
+    else if(!compatibleVoices.some(v=>!isNativeTtsVoice(v)&&v.default&&v.lang.toLowerCase()===selectedVoice.lang.toLowerCase()))u.voice=compatibleVoices.find(v=>!isNativeTtsVoice(v)&&v.name!==selectedVoice.name)??selectedVoice;
+    u.lang=selectedVoice.lang;u.rate=rate;u.pitch=pitch;u.volume=volume;
+    playback.cancel=()=>{u.onstart=null;u.onboundary=null;u.onend=null;u.onerror=null;synth?.cancel();};u.onstart=onStart;u.onboundary=onBoundary;u.onend=onEnd;
+    u.onerror=()=>onError("La lecture vocale a été interrompue.");
+    try{synth!.resume?.();synth!.speak(u);}catch{onError("La lecture vocale ne fonctionne pas sur cet appareil.");}
+  }
+  function retryReply(){
+    const reply=pendingAudio.current;
+    if(!reply||!mounted.current||document.hidden||activePlayback.current||recognition.current)return;
+    setNotice("");setRetryAvailable(false);running.current=hasConsent()&&!mutedRef.current;setSessionStarted(running.current);
+    // This call is itself a trusted tap, not an asynchronous retry.
+    primeInstalledSpeechOutput();playReply(reply,++sequence.current,true);
   }
   function listen() {
     if (!canListen || !canSpeak || mutedRef.current || blockedRef.current || locked.current || recognition.current || !running.current || !hasConsent() || document.hidden) {pauseSession();return;}
     const generation=++sequence.current;
-    stopResume();stopTimer();stopPlayback();setNotice("");textRef.current="";
+    stopResume();stopTimer();stopPlayback();setNotice("");setRetryAvailable(false);pendingAudio.current=null;textRef.current="";
+    selectAudioSession(audioSession.current,"play-and-record");
     setPhase("permission");
     let ended=false, finalReceived=false;
     const current=()=>mounted.current&&sequence.current===generation&&!ended;
@@ -221,6 +249,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   // démarrage ; aucune réouverture automatique après refus ou arrière-plan.
   const resumeOnOpen=useRef(preferences.autoSend);
   function approvePermission(always:boolean){
+    primeInstalledSpeechOutput();
     onceConsent.current=!always;
     if(always){const next={...preferencesRef.current,autoSend:true};preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);}
     setPermissionChoice(false);
@@ -233,7 +262,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
     }
   },[canListen,canSpeak,blocked,settings]);
   function toggleMic(){
-    if(!sessionStarted){startHandsFree();return;}
+    if(!sessionStarted){primeInstalledSpeechOutput();startHandsFree();return;}
     if(!mutedRef.current){
       mutedRef.current=true;setMuted(true);stopResume();
       if(recognition.current)cancelListening();
@@ -293,6 +322,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       <p className="alhud-turn-status" role="status">{installed?stateText[phase]:phase==="ready"?"":phase==="permission"?"Connexion…":"En ligne"}</p>
       {!canListen&&<p role="alert">{nativeMissing?"Le module microphone Android n’est pas disponible dans cette version. Ouvrez AL-HUDHUD·M dans le navigateur ou continuez à écrire.":"La reconnaissance vocale n’est pas disponible sur ce navigateur."}</p>}
       {notice&&<p role="alert" className="alhud-turn-notice">{notice}</p>}
+      {retryAvailable&&!settings&&<button type="button" className="alhud-turn-audio-retry" onClick={retryReply}>Réécouter la réponse</button>}
       {!installed&&!sessionStarted&&!autoSend&&canListen&&canSpeak&&<p id="alhud-turn-consent" className="alhud-turn-explainer">En activant le micro, vos paroles finales seront envoyées automatiquement et les réponses seront lues à voix haute.</p>}
       {!settings&&!canSpeak&&canListen&&phase==="ready"&&<p role="status">{voiceUnavailable}</p>}
     </main>

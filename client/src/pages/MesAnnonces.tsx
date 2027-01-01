@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { ChevronLeft, Edit3, Trash2, Eye, X, Car, FileText, RefreshCw, Clock, Settings } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -7,6 +7,9 @@ import { DocumentView, buildFactureData } from "../components/DocumentPDF";
 
 export default function MesAnnonces() {
   const navigate = useNavigate();
+  const [params]=useSearchParams();
+  const audience=params.get("audience");
+  const scoped=audience==="particulier"||audience==="professionnel";
   const list = trpc.annonces.myList.useQuery();
   const updateMut = trpc.annonces.update.useMutation({ onSuccess: () => list.refetch() });
   const removeMut = trpc.annonces.remove.useMutation({ onSuccess: () => list.refetch() });
@@ -24,7 +27,9 @@ export default function MesAnnonces() {
   const [deleteSoldOnPlatform, setDeleteSoldOnPlatform] = useState<boolean | null>(null);
   const [deleteSoldPrice, setDeleteSoldPrice] = useState("");
 
-  const annonces = list.data ?? [];
+  // Owner-only query remains unchanged. An explicit search audience is a
+  // display filter; it cannot grant access or modify any announcement.
+  const annonces = (list.data ?? []).filter(a=>!scoped||(audience==="professionnel"?a.categorieAnnonce==="professionnelle":a.categorieAnnonce==="particulier"));
 
   const openEdit = (a: any) => {
     setEditId(a.id);
@@ -67,7 +72,7 @@ export default function MesAnnonces() {
         <Link to="/tableau-de-bord" className="flex items-center gap-1 text-sm text-white/60 mb-2">
           <ChevronLeft size={14} /> Mon espace
         </Link>
-        <h1 className="text-xl font-black text-white">Mes annonces</h1>
+        <h1 className="text-xl font-black text-white">{scoped?(audience==="professionnel"?"Mes annonces professionnelles":"Mes annonces particulières"):"Mes annonces"}</h1>
         <p className="text-sm text-white/60">{annonces.length} annonce{annonces.length > 1 ? "s" : ""}</p>
       </div>
 
@@ -77,7 +82,7 @@ export default function MesAnnonces() {
           <div className="rounded-xl bg-white border border-slate-200 p-8 text-center">
             <Car size={40} className="mx-auto text-slate-300" />
             <p className="mt-3 text-sm text-slate-500">Aucune annonce pour le moment</p>
-            <Link to="/vendre" className="mt-3 inline-block rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white">Publier une annonce</Link>
+            <Link to={audience==="professionnel"?"/depot-annonce?audience=professionnel":"/vendre"} className="mt-3 inline-block rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white">Publier une annonce</Link>
           </div>
         )}
 

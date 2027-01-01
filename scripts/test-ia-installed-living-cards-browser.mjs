@@ -38,6 +38,15 @@ for(const [name,engine,width,account,installed] of variants){
   await p.clock.setFixedTime(new Date('2027-01-01T17:00:00Z'));await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await p.waitForFunction(()=>document.querySelector('[data-testid=standalone-greeting]')?.textContent?.includes('Bonsoir'));
   assert.notEqual(await primary.getAttribute('data-kind'),before);
+  const surface=p.locator('[data-alhud-gesture-surface]');await surface.waitFor();
+  // Drag outside the card, in the blank content area. A real mouse/touch
+  // event sequence must toggle the cards without selecting a service.
+  const box=await surface.boundingBox();assert(box);const x=box.x+box.width/2,y=box.y+Math.min(70,box.height/4);
+  await p.mouse.move(x,y+100);await p.mouse.down();await p.mouse.move(x,y,{steps:7});await p.mouse.up();
+  await stack.locator('[data-stack-toggle][aria-expanded=true]').waitFor();await p.waitForFunction(()=>document.querySelector('[data-alhud-gesture-surface]')?.scrollTop<=1);
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x,y+100,{steps:7});await p.mouse.up();
+  await stack.locator('[data-stack-toggle][aria-expanded=false]').waitFor();
+  if(engine===chromium){const cdp=await ctx.newCDPSession(p);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:y+100}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+60}]});await p.waitForFunction(()=>Number(document.querySelector('.alhud-suggestion-stack')?.style.getPropertyValue('--stack-progress'))>0);await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await stack.locator('[data-stack-toggle][aria-expanded=true]').waitFor();await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y+100}]});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await stack.locator('[data-stack-toggle][aria-expanded=false]').waitFor();await cdp.detach();}
   await primary.click();await stack.locator('[data-stack-toggle][aria-expanded=true]').waitFor();
   assert.equal(await stack.locator('.alhud-suggestion-cta').count(),6);assert.equal(await composer.inputValue(),'');
   const metrics=()=>p.evaluate(()=>{const h=document.querySelector('.alhud-approved-header').getBoundingClientRect(),c=document.querySelector('.alhud-composer-wrap').getBoundingClientRect(),s=document.querySelector('[data-chat-transcript],[role=log]');return {h:h.top,c:c.bottom,root:scrollY,top:s.scrollTop,range:s.scrollHeight-s.clientHeight,w:document.documentElement.scrollWidth};});
@@ -46,6 +55,7 @@ for(const [name,engine,width,account,installed] of variants){
   await p.locator('[data-chat-transcript],[role=log]').first().evaluate(e=>e.scrollTop=0);const back=await metrics();assert.equal(back.h,a.h);assert.equal(back.c,a.c);assert.equal(back.root,0);assert.equal(back.top,0);
   // Rubber-band offset alone must not move the fixed shell on a full viewport.
   await p.evaluate(()=>{if(window.visualViewport){Object.defineProperty(window.visualViewport,'offsetTop',{value:-28,configurable:true});window.visualViewport.dispatchEvent(new Event('scroll'));}});await p.waitForTimeout(100);assert.equal((await metrics()).h,a.h);
+  assert.equal(await p.getByRole("button",{name:"Aller à la dernière réponse"}).count(),0,"No history navigation on an empty welcome screen");
   if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-cards.png`});
   await stack.getByRole('button',{name:'Traduire un texte',exact:true}).click();assert.equal(await composer.inputValue(),'Traduis le texte suivant vers la langue : ');await composer.fill('');await composer.blur();await primary.waitFor();
   if(account){unread=2;await p.evaluate(()=>{window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});await p.waitForFunction(()=>document.querySelector('[data-testid=standalone-suggestion]')?.dataset.kind==='notifications',null,{timeout:35000});assert.match(await primary.innerText(),/\(2\)/);await primary.click();await stack.locator('[data-stack-toggle][aria-expanded=true]').waitFor();await primary.click();const feed=p.getByTestId('native-ia-notifications');await feed.getByText('Rappel réel fixture').waitFor();await p.getByRole('button',{name:'Conversation',exact:true}).click();await primary.waitFor();assert.equal(await primary.getAttribute('data-kind'),'notifications');}

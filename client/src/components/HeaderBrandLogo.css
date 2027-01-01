@@ -42,3 +42,42 @@
 }
 .mka-home-header-logo { width:160px; max-width:160px; min-width:0; }
 .mka-home-header-logo .mka-header-brand { width:160px; }
+
+/* MAIN installed only. The official assets contain transparent margins and
+   the wordmark PNG has an opaque export line at y=0 and y=606. Previously
+   -6.974% overlap put the top export line through the emblem.
+   Crop the presentation, not the originals; no moving video behind the
+   letters, no reconstructed lettering or changed emblem. */
+.mka-header-brand[data-main-brand=clear]{
+  gap:2px;
+}
+.mka-header-brand[data-main-brand=clear] .mka-header-brand-emblem-slot{
+  width:112px;
+  max-width:76%;
+  aspect-ratio:112/40;
+  overflow:hidden;
+}
+.mka-header-brand[data-main-brand=clear] .mka-header-brand-emblem-slot img{
+  height:auto;
+  width:138%;
+  max-width:none;
+  transform:translate(-50%,-5%);
+}
+.mka-header-brand[data-main-brand=clear] .mka-header-app-wordmark-slot{
+  display:block;
+  position:relative;
+  width:100%;
+  aspect-ratio:2560/290;
+  overflow:hidden;
+  flex:none;
+}
+.mka-header-brand[data-main-brand=clear] .mka-header-brand-wordmark{
+  position:absolute;
+  top:0;
+  left:0;
+  width:100%;
+  height:auto;
+  margin:0;
+  transform:translateY(-24%);
+  filter:contrast(1.13) saturate(1.12) drop-shadow(0 .4px 0 rgb(10 40 90 / 52%));
+}

@@ -140,6 +140,39 @@ const SUGGESTIONS = [
   "depannage", "mécanicien à domicile", "VTC taxi", "Mercedes occasion", "Renault Clio",
 ];
 
+// The installed search's audience is a presentation choice, never an access right.
+const PRO_STATIC_IDS=new Set(["d-wg","u-encheres","u-camions-engins","l-vtc","s-comptable","s-pres-comptable"]);
+function audienceStaticPages(pro:boolean):SearchResult[]{
+ return STATIC_PAGES.filter(p=>pro?PRO_STATIC_IDS.has(p.id):!PRO_STATIC_IDS.has(p.id)).map(p=>{
+  if(pro)return p.id==="s-comptable"||p.id==="s-pres-comptable"?{...p,titre:"Cabinets comptables pour entreprises",description:"Cabinets référencés selon votre activité, pays et ville"}:p;
+  if(p.id==="l-voiture")return {...p,to:"/louer/particulier",description:"Offres de location pour votre usage personnel"};
+  if(p.id==="s-depot")return {...p,titre:"Vendre ma voiture",description:"Préparer une annonce de vente pour particulier"};
+  if(p.id==="a-abonnement")return {...p,titre:"Offres particuliers",description:"Options de visibilité des annonces particulières",to:"/abonnements?categorie=particulier"};
+  return p;
+ });
+}
+function installedCategory(path:string,index:number,pro:boolean):ResultCategory{
+ if(!pro)return path.startsWith("/louer")||path==="/recherche?type=location"?"location":path.includes("carrosserie")?"carrosserie":path.startsWith("/pieces")?"pieces":path==="/depannage"?"depannage":path.startsWith("/aide")?"aide":index===1?"garage":index===0?"vehicule":"services";
+ if(path.includes("profil=carrosserie"))return "carrosserie";
+ if(path.includes("profil=depannage"))return "depannage";
+ if(path.includes("onglet=pieces")||path.includes("onglet=stock")||path.includes("stock-pieces")||path.includes("fournisseurs-garage"))return "pieces";
+ if(path.startsWith("/louer"))return "location";
+ if(path.startsWith("/aide"))return "aide";
+ return index===1?"garage":index===0?"vehicule":"services";
+}
+const PRO_TABS:typeof TABS=[
+ {id:"tout",label:"Tout",icon:Search},
+ {id:"vehicule",label:"Vente pro",icon:Car},
+ {id:"location",label:"Location pro",icon:Key},
+ {id:"garage",label:"Atelier pro",icon:Wrench},
+ {id:"carrosserie",label:"Carrossiers",icon:Paintbrush},
+ {id:"pieces",label:"Approvisionnement",icon:Settings},
+ {id:"depannage",label:"Dépanneurs",icon:Truck},
+ {id:"services",label:"Services pro",icon:Building2},
+ {id:"aide",label:"Aide pro",icon:HelpCircle},
+];
+const PRO_SUGGESTIONS=["Gérer les devis atelier","Déposer une annonce pro","Location de flotte","Stock pièces atelier","Activité de dépannage","Enchères professionnelles","Démarches entreprises"];
+const PERSONAL_SUGGESTIONS=SUGGESTIONS.filter(s=>s!=="VTC taxi");
 // ── Detect "pres de moi" intent ──────────────────────────────────────
 function hasGeoIntent(q: string): boolean {
   const lower = q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -147,10 +180,10 @@ function hasGeoIntent(q: string): boolean {
 }
 
 // ── Search logic ────────────────────────────────────────────────────
-function searchAll(query: string, pages: SearchResult[]): SearchResult[] {
+function searchAll(query: string, pages: SearchResult[], localIntent=true): SearchResult[] {
   if (!query.trim()) return [];
   const lower = query.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  if(hasGeoIntent(query)) {
+  if(localIntent&&hasGeoIntent(query)) {
     const vehicleIntent = nearbyVehicleIntent(query);
     if (vehicleIntent) return pages.filter(p => p.to === `/recherche?type=${vehicleIntent}`);
     const code = /controle technique|\bct\b/.test(lower) ? "controle_technique"
@@ -211,10 +244,10 @@ export default function RechercheUniverselle() {
   const inputRef = useRef<HTMLInputElement>(null);
 
 
-  const [pro, setPro] = useState(false);
+  const [pro, setPro] = useState(()=>isMainInstalledPresentation()&&params.get("profil")==="pro");
   const [mainInstalled]=useState(isMainInstalledPresentation);
   const pages = useMemo(() => {
-    const statics = STATIC_PAGES.map(page=>({...page,to:canonicalSearchDestination(page.to)}));
+    const statics = (mainInstalled?audienceStaticPages(pro):STATIC_PAGES).map(page=>({...page,to:canonicalSearchDestination(page.to)}));
     // Priorité au service précis, puis un seul résultat par destination réelle.
     const canonical = uniqueSearchTargets(statics.sort((a,b)=>a.priority-b.priority),page=>page.to);
     const known = new Set(canonical.map(page => page.to));
@@ -225,22 +258,24 @@ export default function RechercheUniverselle() {
         known.add(to);
         extra.push({
           id: "access-" + to, titre: label, description: title, to, priority: 5,
-          category: index === 1 ? "garage" : index === 0 && !pro ? "vehicule" : "services",
+          category: mainInstalled?installedCategory(to,index,pro):index === 1 ? "garage" : index === 0 && !pro ? "vehicule" : "services",
           icon: index === 1 ? Wrench : index === 0 ? Car : FileText,
         });
       }
     });
     return [...canonical, ...extra];
   }, [pro,mainInstalled]);
-  const results = useMemo(() => searchAll(query, pages), [query, pages]);
-  const geoIntent = hasGeoIntent(query);
+  const results = useMemo(() => searchAll(query, pages,!(mainInstalled&&pro)), [query, pages,mainInstalled,pro]);
+  const geoIntent = !(mainInstalled&&pro)&&hasGeoIntent(query);
+  const tabs=mainInstalled&&pro?PRO_TABS:mainInstalled?TABS.map(t=>t.id==="location"?{...t,to:"/louer/particulier"}:t):TABS;
+  const popular=mainInstalled?(pro?PRO_SUGGESTIONS:PERSONAL_SUGGESTIONS):SUGGESTIONS;
 
   // Suggestions automatiques (marques / villes réelles) — Search OS.
   const liveSuggest = trpc.searchOs.suggest.useQuery(
     { prefix: query.trim(), limit: 8 },
-    { enabled: query.trim().length >= 2 },
+    { enabled: query.trim().length >= 2 && !(mainInstalled&&pro) },
   );
-  const liveSuggestions = (liveSuggest.data ?? []).filter(
+  const liveSuggestions = (mainInstalled&&pro?results.slice(0,8).map(r=>r.titre):liveSuggest.data ?? []).filter(
     (s) => s.toLowerCase() !== query.trim().toLowerCase(),
   );
 
@@ -279,6 +314,12 @@ export default function RechercheUniverselle() {
     setAssistantMessages(prev => [...prev, { role: "user", text: userMsg }]);
     setAssistantInput("");
 
+    if(mainInstalled){
+      // Guide only to real, audience-scoped entries, no stale delayed advice.
+      const options=searchAll(userMsg,pages,!pro).slice(0,3);
+      const response=options.length?"Dans votre espace "+(pro?"professionnel":"particulier")+", recherchez : "+options.map(r=>r.titre).join(" ; ")+".":"Je n’ai pas trouvé ce service dans votre espace "+(pro?"professionnel":"particulier")+". Essayez un autre terme ou consultez les services de cet espace.";
+      setAssistantMessages(prev=>[...prev,{role:"assistant",text:response}]);return;
+    }
     const lower = userMsg.toLowerCase();
     let response = "";
 
@@ -316,12 +357,12 @@ export default function RechercheUniverselle() {
   return (
     <div className="ms-search min-h-screen pb-24">
       {/* ── Header avec barre de recherche ── */}
-      <ProfileSwitch pro={pro} select={next => { setPro(next); setTab("tout"); }} />
+      <ProfileSwitch pro={pro} select={next => { setPro(next); setTab("tout"); if(mainInstalled&&next!==pro){setShowSuggestions(false);setShowAssistant(false);setAssistantInput("");setAssistantMessages([]);} }} />
       <div className="ms-head">
         <h1 className="text-lg font-black text-white flex items-center gap-2">
           <Search size={18} className="text-[#D4AF37]" /> Recherche MKA.P-MS
         </h1>
-        <p className="text-[10px] text-white/50 mt-0.5">Cherchez dans toute la plateforme</p>
+        <p className="text-[10px] text-white/50 mt-0.5">{mainInstalled?(pro?"Recherchez dans votre espace professionnel":"Recherchez dans votre espace particulier"):"Cherchez dans toute la plateforme"}</p>
 
         {/* Barre de recherche */}
         <div className="mt-2 relative">
@@ -334,7 +375,7 @@ export default function RechercheUniverselle() {
               onChange={(e) => { setQuery(e.target.value); setShowSuggestions(e.target.value.length === 0); }}
               onFocus={() => { if (!query) setShowSuggestions(true); }}
               onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
-              aria-label="Rechercher dans toute la plateforme" placeholder="Véhicule, garage, pièce, service, aide…"
+              aria-label="Rechercher dans toute la plateforme" placeholder={mainInstalled&&pro?"Atelier, stock, flotte, fournisseur, aide pro…":"Véhicule, garage, pièce, service, aide…"}
               className="flex-1 px-3 py-3 text-sm text-[#111] placeholder-slate-400 outline-none bg-transparent"
             />
             {query && (
@@ -349,7 +390,7 @@ export default function RechercheUniverselle() {
             <div className="absolute top-full left-0 right-0 z-30 mt-1 rounded-xl bg-white border border-slate-200 shadow-lg p-3 max-h-60 overflow-y-auto">
               <p className="text-[10px] font-semibold text-slate-400 uppercase mb-2">Recherches populaires</p>
               <div className="flex flex-wrap gap-1.5">
-                {SUGGESTIONS.map((s) => (
+                {popular.map((s) => (
                   <button key={s} onClick={() => { setQuery(s); setShowSuggestions(false); }} className="rounded-full bg-[#F5F3EF] px-3 py-1.5 text-xs text-[#111] hover:bg-[#D4AF37]/10 hover:text-[#D4AF37] transition">
                     {s}
                   </button>
@@ -385,7 +426,7 @@ export default function RechercheUniverselle() {
 
       {/* ── Onglets ── */}
       <div className="ms-tabs px-4 mt-3 flex gap-1.5 overflow-x-auto scrollbar-hide pb-1">
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const Icon = t.icon;
           const count =
             t.id === "tout"
@@ -484,7 +525,7 @@ export default function RechercheUniverselle() {
               </div>
               <ChevronRight size={16} className="text-slate-400" />
             </button>
-            <SearchGuide pro={pro}/>
+            <SearchGuide pro={pro} scoped={mainInstalled}/>
           </div>
         )}
       </div>
@@ -516,7 +557,7 @@ export default function RechercheUniverselle() {
                   <Sparkles size={28} className="mx-auto text-[#D4AF37]/40" />
                   <p className="mt-2 text-sm text-slate-500">Bonjour ! Comment puis-je vous aider ?</p>
                   <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                    {["Je veux vendre ma voiture", "Trouver un garage", "Louer un vehicule", "Faire ma carte grise"].map((s) => (
+                    {(mainInstalled&&pro?["Gérer mes annonces pro","Organiser mon atelier","Gérer les devis atelier","Location de flotte"]:["Je veux vendre ma voiture", "Trouver un garage", "Louer un vehicule", "Faire ma carte grise"]).map((s) => (
                       <button key={s} onClick={() => { setAssistantInput(s); }} className="rounded-full bg-[#F5F3EF] px-3 py-1.5 text-[10px] text-[#111] hover:bg-[#D4AF37]/10 transition">
                         {s}
                       </button>

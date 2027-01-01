@@ -28,14 +28,15 @@ for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{widt
  });
  const openSearch=async()=>{await page.goto(base+"/recherche-universelle",{waitUntil:"domcontentloaded"});await page.locator(".ms-tile").first().waitFor({timeout:30000});};
  await openSearch();
+ const byProfile={};
  for(const profile of ["Particuliers","Accès pro"]){
  await page.getByRole("button",{name:profile,exact:true}).click();
  await page.getByRole("button",{name:"Tous les services",exact:true}).click();
  const tiles=await page.locator(".ms-tile").evaluateAll(els=>els.map(e=>({label:e.textContent.trim(),href:e.getAttribute("href")})));
- assert(tiles.length>20);
+ byProfile[profile]=tiles;assert(tiles.length>20);
  for(const tile of tiles)assert(declaredRoutes.has(tile.href.split(/[?#]/)[0]),"Registered direct destination: "+JSON.stringify(tile));
  if(name.endsWith("-app")){
-  const expected=profile==="Particuliers"?["Acheter un véhicule","Vendre ma voiture","Louer un véhicule"]:["Espace pro","Déposer une annonce pro","Mes annonces"];
+  const expected=profile==="Particuliers"?["Acheter un véhicule","Vendre ma voiture","Louer un véhicule"]:["Espace pro","Déposer une annonce pro","Mes annonces pro"];
   assert.deepEqual(tiles.slice(0,3).map(x=>x.label),expected,profile+" service order");
  }else if(profile==="Particuliers")assert.equal(tiles[0].label,"Motos","ordinary website order preserved");
  assert.equal(new Set(tiles.map(x=>x.href)).size,tiles.length,profile+" duplicate destination");
@@ -43,16 +44,40 @@ for(const [name,engine,settings] of [["chromium-mobile",chromium,{viewport:{widt
  assert(!tiles.some(x=>["/services","/pres-de-moi"].includes(x.href.split("?")[0])));
  console.log(name,profile,tiles.length,"unique direct links");
  }
+ if(name.endsWith("-app")){
+ const individual=byProfile["Particuliers"],business=byProfile["Accès pro"];
+ const proPaths=new Set(business.map(t=>t.href));
+ assert(!individual.some(t=>proPaths.has(t.href)),"the installed audiences have no shared destinations");
+ assert(!individual.some(t=>/\/louer\/pro|\/louer\/vtc-taxi|\/acheter\/encheres|\/comptables|\/atelier-pro|\/vente\/|\/partenaires/.test(t.href)),"professional-only services are absent from consumer navigation");
+ assert(business.some(t=>t.href==="/atelier-pro?onglet=devis")&&business.some(t=>t.href==="/partenaires/inscription-partenaire?profil=mecanicien-domicile"));
+ await openSearch();
+ await page.getByRole("button",{name:"Particuliers",exact:true}).click();
+ await page.getByLabel("Rechercher dans toute la plateforme").fill("enchères");
+ assert.equal(await page.locator('.ms-body a[href="/acheter/encheres"]').count(),0);
+ await page.getByRole("button",{name:"Accès pro",exact:true}).click();
+ await page.locator('.ms-body a[href="/acheter/encheres"]').waitFor();
+ await page.getByLabel("Rechercher dans toute la plateforme").fill("garage");
+ assert.equal(await page.locator('.ms-body a[href="/garages?proximite=1"]').count(),0);
+ assert.equal(await page.locator('.ms-body a[href="/garage/demande-devis"]').count(),0);
+ await page.getByLabel("Rechercher dans toute la plateforme").fill("");
+ await page.getByRole("button",{name:"Tous les services",exact:true}).click();
+ await page.locator('.ms-tile[href="/depot-annonce?audience=professionnel"]').click();
+ await page.getByRole("heading",{name:"Déposer une annonce professionnelle",exact:true}).waitFor();
+ assert.equal(await page.getByRole("link",{name:"Connexion professionnelle",exact:true}).count(),1);
+ assert.equal(await page.getByRole("link",{name:"Commencer mon annonce",exact:true}).count(),0);
+ await page.getByRole("link",{name:"Retour aux services pro",exact:true}).click();
+ await page.getByRole("button",{name:"Accès pro",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:"Accès pro",exact:true}).getAttribute("aria-pressed"),"true");
+ }
  for(const [label,dest,selector] of [
  ["Garage près de moi","/garages?proximite=1",'[data-testid="local-directory-garage"]'],
  ["Contrôle technique","/garage/controle-technique#ct-annuaire","#ct-annuaire"],
- ["Comptables","/comptables#annuaire-comptable","#annuaire-comptable"],
+ [name.endsWith("-app")?"Cabinets pour entreprises":"Comptables","/comptables#annuaire-comptable","#annuaire-comptable"],
  ["Historique","/historique",null],
  ["Carte grise","/demarches/carte-grise-demarche",null],
  ["Pneus","/garage/demande-devis?service=pneus",null],
  ["Lavage et esthétique","/garage/demande-devis?service=lavage-esthetique",null],
  ]){
- await openSearch();await page.getByRole("button",{name:"Particuliers",exact:true}).click();await page.getByRole("button",{name:"Tous les services",exact:true}).click();
+ await openSearch();await page.getByRole("button",{name:label==="Cabinets pour entreprises"?"Accès pro":"Particuliers",exact:true}).click();await page.getByRole("button",{name:"Tous les services",exact:true}).click();
  const tile=page.locator(".ms-tile").filter({hasText:new RegExp("^"+label+"$")});assert.equal(await tile.getAttribute("href"),dest);
  await tile.click();await page.waitForURL(base+dest,{timeout:15000});
  if(selector)await page.locator(selector).waitFor({state:"attached",timeout:30000});

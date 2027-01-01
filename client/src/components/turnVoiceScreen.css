@@ -60,3 +60,4 @@
 .alhud-turn-permission button{min-height:44px;border-radius:12px;border:1px solid #dbeaf3;font-weight:650;font-size:13px;background:#f6fafc;color:#163d61}
 .alhud-turn-permission button:nth-of-type(2){background:#173c60;color:#fff}
 .alhud-turn-permission button:focus-visible{outline:2px solid #1877b7;outline-offset:2px}
+.alhud-turn-audio-retry{border:1px solid #d5e0eb;border-radius:999px;background:#fff;color:#154971;min-height:44px;padding:8px 18px;font-weight:650;font-size:14px;}
