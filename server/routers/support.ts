@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TRPCError } from "@trpc/server";
 import { HELP_ARTICLES, HELP_TOPICS, HELP_REQUEST_KINDS, HELP_KIND_LABEL } from "@shared/help-center.js";
 import { WORLD_COUNTRIES, countryName } from "@shared/countries.js";
 import { desc, eq } from "drizzle-orm";
@@ -58,7 +59,9 @@ export const supportRouter = router({
     }),
 
   // Historique des messages de l'utilisateur connecté (messagerie support).
-  myTickets: protectedProcedure.query(async ({ ctx }) => {
+  myTickets: protectedProcedure.input(z.object({sessionUserId:z.number().int().positive()}).optional()).query(async ({ ctx, input }) => {
+    // Optional cache identity for the installed contact panel; old callers remain unchanged.
+    if(input?.sessionUserId!==undefined&&input.sessionUserId!==ctx.user.uid)throw new TRPCError({code:"FORBIDDEN",message:"La session ne correspond pas au compte connecté."});
     return db
       .select()
       .from(supportTickets)

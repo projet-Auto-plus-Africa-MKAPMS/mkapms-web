@@ -71,7 +71,10 @@ for(const [engine,browserType,executablePath] of engines){
         });
         assert.equal(metrics.viewport,width,JSON.stringify(metrics));
         assert(metrics.scroll<=width+1,JSON.stringify(metrics));
-        assert(metrics.allHeader&&metrics.actions===4&&metrics.headScroll<=metrics.headWidth+1,JSON.stringify(metrics));
+        // Installed MAIN intentionally groups both actions in one envelope (three header controls).
+        assert(metrics.allHeader&&metrics.actions===3&&metrics.headScroll<=metrics.headWidth+1,JSON.stringify(metrics));
+        assert.equal(await header.getByRole("button",{name:"Contacter la plateforme",exact:true}).count(),1);
+        assert.equal(await header.getByRole("button",{name:"Notifications",exact:true}).count(),0);
         assert(metrics.rowTop>=inset-1&&metrics.logoTop>=inset-1&&Math.abs(metrics.headerSpacer-metrics.headHeight)<=1,JSON.stringify(metrics));
         assert(metrics.navCount===6&&metrics.navBounds&&metrics.navCellContent&&metrics.navLabels&&metrics.navTouchable,JSON.stringify(metrics));
         assert(metrics.navBottom>=bottom-1,JSON.stringify(metrics));

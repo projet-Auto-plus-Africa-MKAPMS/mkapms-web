@@ -47,7 +47,7 @@ jobs:
         run: npm run build
 
       - name: Diagnostic file, IA et chemins historiques (sans appels externes)
-        run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/intelligences/__tests__/diagnostic-recent.test.ts client/src/lib/etat-service-intelligence.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts server/routers/__tests__/investor-overview-projection.test.ts server/event-bus/__tests__/manual-diagnostic-access.test.ts
+        run: node --import tsx --test server/event-bus/__tests__/queue-diagnostics.test.ts server/intelligences/__tests__/diagnostic-echange.test.ts server/intelligences/__tests__/diagnostic-recent.test.ts client/src/lib/etat-service-intelligence.test.ts server/routers/__tests__/support-session.test.ts server/redirection-engine/__tests__/legacy-public-entries.test.ts server/__tests__/seo-country-scope.test.ts server/routers/__tests__/investor-overview-projection.test.ts server/event-bus/__tests__/manual-diagnostic-access.test.ts
 
       - name: Géométrie du dock mobile (élastique et viewport)
         run: node --import tsx --test client/src/lib/mobileDockViewport.test.ts
@@ -88,6 +88,7 @@ jobs:
           curl -fsS http://127.0.0.1:5187/ >/dev/null
           export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import=file://$PWD/scripts/test-browser-refusal-fixture.mjs"
           QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-ia-service-banner-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-main-app-contact-panel-browser.mjs
 
       - name: Portails métiers et mécanique à domicile (Chromium et WebKit)
         if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
