@@ -607,3 +607,38 @@ body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
 .alhud-suggestion-ideas .alhud-suggestion-icon{background:#fff0d6;color:#9b6b18;}
 .alhud-suggestion-notifications .alhud-suggestion-icon{background:#e4f0ff;color:#2163ae;}
 .alhud-suggestion-stack[data-full-cards=true]:not([data-expanded=true]) .alhud-suggestion-content small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+
+/* Independent installed IA: stable three-tab navigation and personal assistant. */
+.alhud-mobile-tabs{flex:none;display:flex;align-items:center;justify-content:center;gap:clamp(8px,6vw,36px);width:min(100%,560px);margin:0 auto;padding:5px max(10px,env(safe-area-inset-left)) max(5px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-right));background:#fff;border-top:1px solid #eef0f3;z-index:2;}
+.alhud-mobile-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:72px;min-height:53px;padding:3px 8px;border:0;background:transparent;color:#526174;font-size:11px;font-weight:650;line-height:1.2;white-space:nowrap;}
+.alhud-mobile-tab[aria-current=page]{color:#173e63;}
+.alhud-tab-icon{position:relative;display:grid;place-items:center;min-width:64px;height:31px;border-radius:999px;}
+.alhud-tab-icon svg{width:24px;height:24px;stroke-width:1.9;}
+.alhud-mobile-tab[aria-current=page] .alhud-tab-icon{background:#e8f0f8;color:#173e63;}
+.alhud-tab-badge{position:absolute;top:-3px;right:5px;min-width:17px;height:17px;padding:0 3px;border:1px solid #fff;border-radius:20px;display:grid;place-items:center;color:#fff;background:#2378ce;font-size:10px;font-weight:700;}
+.alhud-mobile-tab:focus-visible{outline:2px solid #5274da;outline-offset:2px;border-radius:10px;}
+.alhud-mobile-tab:disabled{opacity:.5;}
+[data-alhud-installed=true] .alhud-mobile-tab-pane{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 12px 12px;}
+[data-alhud-installed=true][data-alhud-tab]:not([data-alhud-tab=home])>[data-chat-transcript],[data-alhud-installed=true][data-alhud-tab]:not([data-alhud-tab=home])>.alhud-composer-wrap{display:none!important;}
+.alhud-compact-personal[data-alhud-installed=true]{position:fixed;top:var(--alhud-visible-top,0px);left:var(--alhud-visible-left,0px);width:var(--alhud-visible-width,100%);height:var(--alhud-visible-height,100dvh);max-height:var(--alhud-visible-height,100dvh);overflow:hidden;min-height:0;}
+.alhud-compact-personal[data-alhud-installed=true]>.alhud-approved-main{padding-bottom:4px;}
+.alhud-compact-shell[data-alhud-installed=true]>.alhud-mobile-tabs{padding-bottom:5px;}
+[data-alhud-installed=true][data-alhud-keyboard]>.alhud-mobile-tabs,[data-alhud-installed=true][data-native-short]>.alhud-mobile-tabs{display:none;}
+.alhud-personal-assistant{display:grid;gap:14px;max-width:640px;margin:auto;padding:8px 0 12px;color:#14243b;min-width:0;}
+.alhud-assistant-intro{text-align:center;padding:10px 6px;display:grid;gap:7px;justify-items:center;}
+.alhud-assistant-intro img{width:66px;height:66px;border-radius:18px;object-fit:contain;box-shadow:0 3px 14px #1836511c;}
+.alhud-assistant-intro h1{font-size:clamp(22px,6vw,30px);line-height:1.2;font-weight:750;}
+.alhud-assistant-intro p{font-size:14px;color:#526174;line-height:1.45;}
+.alhud-personal-assistant .alhud-assistant-guest{text-align:center;display:grid;padding:14px;gap:9px;justify-items:center;}
+.alhud-assistant-guest>svg{color:#2378ce;width:32px;height:32px;}
+.alhud-assistant-guest h2,.alhud-assistant-activity h2{font-size:17px;font-weight:750;}
+.alhud-assistant-guest>p{padding:0!important;font-size:14px;color:#526174;}
+.alhud-assistant-guest .alhud-personal-primary{width:100%;margin:0!important;text-align:center;text-decoration:none;}
+.alhud-assistant-secondary{background:#fff!important;color:#163d61!important;border:1px solid #dfe5ec;}
+.alhud-assistant-activity>header{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;}
+.alhud-assistant-activity time{font-size:13px;color:#526174;}
+.alhud-assistant-refresh{display:grid;place-items:center;width:44px;height:44px;color:#2565a2;}
+.alhud-assistant-refresh svg{width:19px;height:19px;}
+[data-alhud-installed=true] .alhud-personal-explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+[data-alhud-installed=true] .alhud-personal-tile{min-height:112px;border-radius:19px;box-shadow:0 3px 10px #18365109;padding:12px;}
+[data-alhud-installed=true] .alhud-personal-tile strong{font-size:15px;}

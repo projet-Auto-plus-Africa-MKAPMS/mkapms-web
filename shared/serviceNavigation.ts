@@ -216,7 +216,7 @@ export const DEDICATED_ACCOUNT_RESUMES=["/compte","/compte?tab=profil","/compte?
 export const PARTNER_PROFESSION_RESUMES=ALL_PARTNER_JOURNEYS.map(journey=>partnerApplicationPath(journey.profile));
 export const DEDICATED_PRO_RESUMES=[...PARTNER_PROFESSION_RESUMES,"/vendre?depot=1","/vente/reservations","/vente/stock","/vente/resume-vendeur","/compte?tab=annonces","/atelier-pro?onglet=ordres","/atelier-pro?onglet=planning","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/partenaires/mes-candidatures","/messagerie","/documents","/pro/avis"] as const;
 for(const target of DEDICATED_PRO_RESUMES) resume.add(target);
-export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia"] as const;
+export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia","/intelligence?assistant=1","/intelligence?outils=1"] as const;
 for(const target of [...DEDICATED_ACCOUNT_RESUMES,...DEDICATED_IA_RESUMES]) resume.add(target);
 // Closed IA destinations; audience values are the existing public catalogue tabs.
 for(const target of ["/intelligence","/intelligences","/intelligences?domaine=professionnel","/ia/abonnements","/ia/abonnements/automobile"]) resume.add(target);

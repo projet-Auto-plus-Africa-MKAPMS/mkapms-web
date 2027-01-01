@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Brain, CalendarClock, Code2, FileText, FolderKanban, Globe2, Image, Plug, Search, Settings, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 
-export function PersonalExplorer({onChooseModule,travailAutorise}:{onChooseModule:(module:string)=>void;travailAutorise:boolean}) {
+export function PersonalExplorer({onChooseModule,travailAutorise, guest=false,onGuestImages}:{onChooseModule:(module:string)=>void;travailAutorise:boolean;guest?:boolean;onGuestImages?:()=>void}) {
   const [query,setQuery]=useState("");
   const norm=(value:string)=>value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
   const cards=[
@@ -17,14 +17,19 @@ export function PersonalExplorer({onChooseModule,travailAutorise}:{onChooseModul
   ];
   const results=cards.filter(card=>norm(card.label+" "+card.detail).includes(norm(query.trim())));
   return <section className="alhud-personal-settings" aria-label="Explorer AL-HUDHUD·M">
-    <header className="alhud-personal-heading"><h2>Explorer</h2><button type="button" aria-label="Paramètres" onClick={()=>onChooseModule("parametres")}><Settings/></button></header>
+    <header className="alhud-personal-heading"><h2>Explorer</h2>{guest?<Link aria-label="Paramètres" to="/connexion?next=%2Fintelligence%3Foutils%3D1"><Settings/></Link>:<button type="button" aria-label="Paramètres" onClick={()=>onChooseModule("parametres")}><Settings/></button>}</header>
     <label className="alhud-personal-search"><Search aria-hidden="true"/><input type="search" aria-label="Filtrer les outils" placeholder="Filtrer les outils…" value={query} onChange={event=>setQuery(event.target.value)}/></label>
     <div className="alhud-personal-explore-grid">{results.map(({label,detail,Icon,tone,module,href})=>{
       const content=<><span className={"alhud-personal-tile-icon "+tone}><Icon aria-hidden="true"/></span><strong>{label}</strong><small>{detail}</small>{(module||href)&&<ChevronRight className="alhud-personal-tile-arrow" aria-hidden="true"/>}</>;
+      if(guest){
+        if(label==="Images"&&!onGuestImages)return <article key={label} className="alhud-personal-tile alhud-personal-tile-unavailable"><span className={"alhud-personal-tile-icon "+tone}><Icon aria-hidden="true"/></span><strong>{label}</strong><small>Joindre une photo : indisponible actuellement</small></article>;
+        if(label==="Images"&&onGuestImages)return <button type="button" className="alhud-personal-tile" key={label} onClick={onGuestImages}><span className={"alhud-personal-tile-icon "+tone}><Icon aria-hidden="true"/></span><strong>{label}</strong><small>Joindre une photo à la conversation</small><ChevronRight className="alhud-personal-tile-arrow" aria-hidden="true"/></button>;
+        return <Link key={label} className="alhud-personal-tile" to="/connexion?next=%2Fintelligence%3Foutils%3D1"><span className={"alhud-personal-tile-icon "+tone}><Icon aria-hidden="true"/></span><strong>{label}</strong><small>Connexion requise</small><ChevronRight className="alhud-personal-tile-arrow" aria-hidden="true"/></Link>;
+      }
       return module?<button type="button" className="alhud-personal-tile" key={label} onClick={()=>onChooseModule(module)}>{content}</button>:href?<Link key={label} className="alhud-personal-tile" to={href}>{content}</Link>:<article key={label} className="alhud-personal-tile alhud-personal-tile-unavailable">{content}</article>;
     })}</div>
     {!results.length&&<p role="status">Aucun outil correspondant.</p>}
-    <button className="alhud-personal-row alhud-personal-group" type="button" onClick={()=>onChooseModule("recherche")}><Search aria-hidden="true"/><span><strong>Recherche dans mes données</strong><small>Rechercher dans les conversations et fichiers accessibles à votre compte</small></span><ChevronRight aria-hidden="true"/></button>
+    {guest?<Link className="alhud-personal-row alhud-personal-group" to="/connexion?next=%2Fintelligence%3Foutils%3D1"><Search aria-hidden="true"/><span><strong>Recherche dans mes données</strong><small>Connexion requise</small></span><ChevronRight aria-hidden="true"/></Link>:<button className="alhud-personal-row alhud-personal-group" type="button" onClick={()=>onChooseModule("recherche")}><Search aria-hidden="true"/><span><strong>Recherche dans mes données</strong><small>Rechercher dans les conversations et fichiers accessibles à votre compte</small></span><ChevronRight aria-hidden="true"/></button>}
     <p className="alhud-personal-note">Les fonctions non ouvertes sont signalées sans accès aux outils internes de la Direction.</p>
   </section>;
 }

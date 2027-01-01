@@ -90,6 +90,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-ia-service-banner-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-main-app-contact-panel-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-ia-installed-living-cards-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5187 node scripts/test-ia-mobile-tabs-browser.mjs
 
       - name: Portails métiers et mécanique à domicile (Chromium et WebKit)
         if: ${{ !cancelled() && steps.playwright_setup.outcome == 'success' }}
