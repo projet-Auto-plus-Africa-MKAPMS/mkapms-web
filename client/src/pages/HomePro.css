@@ -76,3 +76,63 @@
 @media (min-width:940px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media (min-width:1280px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:repeat(5,minmax(0,1fr));}}
 @media (max-width:359px){.bpNativePro .bp-native-detail-footer .grid.grid-cols-2{grid-template-columns:minmax(0,1fr);}}
+
+/* PRO work surfaces use a sober graphite/forest palette. Scope is strictly
+   the dedicated application; website hero and other native variants are intact. */
+.bpNativePro{background:#f1f5f3;color:#102b27}
+.bpNativeWorkspace{width:min(94%,1060px);padding:12px 0 20px}
+.bpNativePro .bpNativeIntro{background:linear-gradient(125deg,#0d2923,#183f34);border:1px solid #234b40;border-radius:20px;padding:clamp(16px,3vw,24px);text-align:center;color:#fff;box-shadow:0 6px 21px #0e39261a;}
+.bpNativeIntro small{color:#f3d695;display:flex;align-items:center;justify-content:center;gap:8px;font-size:11px}
+.bpNativeIntro small::before,.bpNativeIntro small::after{content:"";display:block;width:24px;border-top:2px solid #e6c46c;margin:0;}
+.bpNativeIntro h1{font-size:clamp(1.55rem,4vw,2.4rem);line-height:1.15;letter-spacing:-.025em;margin:8px auto;text-wrap:balance;}
+.bpNativeIntro p{max-width:48ch;color:#e3eee8;font-size:clamp(.85rem,2.8vw,1rem);margin:7px auto 0;}
+.bp .bpNativeIntro .bpGold,.bpNativeWorkspace>.bpGold{margin-inline:auto}
+.bpNativeGroup{margin:18px 0 0;}
+.bpNativeGroup h2,.bpNativeDisclosure h2,.bpNativePro #metiers h1,.bpNativePro #metiers>small,.bpNativePro #metiers>p,.bpNativePro .bpNativeSection :is(h1,h2),.bpNativePro .bpNativeSection>small,.bpNativePro .bpNativeSection>p,.bpNativePro .bpWrap>h2{text-align:center;}
+.bpNativeGroup h2,.bpNativeDisclosure h2{font-size:clamp(1.03rem,3vw,1.35rem);margin:0 0 9px;color:#18362e}
+.bpNativeGroup .bpNativeQuick{margin:0;gap:8px;align-items:stretch}
+.bpNativeWorkspace .bpNativeAction{min-height:72px;border:1px solid #d5e0d9;background:#fff;border-radius:13px;box-shadow:0 2px 6px #193c270a;}
+.bpNativeWorkspace .bpNativeAction>span:nth-child(2){min-width:0;color:#526960;}
+.bpNativeWorkspace .bpNativeAction b{color:#112e26;font-size:.95rem;line-height:1.2}
+.bpNativeWorkspace .bpNativeIcon{width:37px;height:37px;border-radius:10px;background:#e5eee8;color:#235946;}
+.bpNativeWorkspace .bpNativeAction>svg{color:#416052;}
+.bpNativeDisclosure{min-width:0;margin:13px 0;padding:10px 12px;border:1px solid #d5e0d9;border-radius:13px;background:#fff;}
+.bpNativeDisclosure>summary{min-height:44px;color:#153a2e;font-size:1rem}
+.bpNativeDisclosure .bpNativeQuick{margin:8px 0}
+.bpNativeDisclosure .bpNativeAction{box-shadow:none;background:#f8faf8}
+.bpNativePro .bpNativeWorkspace .bpPartners b{font-size:.92rem;}
+.bpNativePro .mka-native-metier-search{margin-inline:auto;}
+.bpNativePro #metiers .bpRow{border-color:#d5e0d9;}
+.bpNativePro #metiers small::before{width:24px;}
+.mka-native-pro .mka-native-portal-brand,.mka-native-pro .mka-native-portal-actions>button,.mka-native-pro .mka-native-menu-toggle{color:#204d3b}
+.mka-native-pro .mka-native-investor-menu nav a{background:#eef4ef;color:#183b2c}
+.mka-native-pro .mka-native-investor-menu nav a svg{color:#245440}
+.mka-native-pro .mka-native-investor-bottom{box-shadow:0 -4px 16px #183e2914;border-top-color:#d5e0d9}
+.mka-native-pro .mka-native-investor-bottom a[aria-current=page]{background:#e5eee8;color:#1c523a;border-top-color:transparent;box-shadow:inset 0 3px #be9b45;padding-bottom:0}
+.mka-native-pro .mka-native-pro-footer{border-top-color:#d5e0d9;color:#476055}
+.mka-native-pro .mka-native-pro-footer nav a,.mka-native-pro .mka-native-pro-footer strong{color:#244d3b}
+@media(min-width:360px) and (max-width:649px){
+ .bpNativeGroup .bpNativeQuick,.bpNativeDisclosure .bpNativeQuick{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .bpNativeWorkspace .bpNativeAction{flex-direction:column;justify-content:center;text-align:center;padding:11px 8px;gap:6px;min-height:110px}
+ .bpNativeWorkspace .bpNativeAction>span:nth-child(2){flex:0 0 auto;font-size:.78rem}
+ .bpNativeWorkspace .bpNativeAction>svg:last-child{display:none}
+}
+@media(min-width:900px){.bpNativeGroup .bpNativeQuick{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* The web remains a concise vitrine: imagery and introduction, then optional
+   details/price comparison. Preserve the previously validated centered hero. */
+.bpWebPro .bpHero.bpHeroCentered .bpWrap{padding-block:clamp(26px,4vw,58px)}
+.bpWebPro .bpWrap:not(.bpOffer){padding-block:clamp(21px,3vw,32px)}
+.bpWebPro #metiers>small,.bpWebPro #metiers>h2,.bpWebPro #metiers>p,.bpWebPro .bpWrap>h2,.bpWebPro .bpWrap>small{text-align:center}
+.bpWebPro #metiers .bpGrid,.bpWebPro .bpTint .bpGrid{gap:4px 20px}
+.bpWebPro .bpWebOfferEntry{padding-top:12px!important;}
+.bpWebPro .bpWebOfferEntry details{padding:10px 12px;border-radius:12px;border:1px solid #d7dfe7;background:#f8fafc;}
+.bpWebPro .bpWebOfferEntry details>summary{min-height:44px;}
+.bpWebPro .bpWebOfferEntry details .bpOffer{margin:12px auto;}
+@media(max-width:600px){.bpWebPro .bpRow{padding-block:11px}.bpWebPro .bpHero.bpHeroCentered .bpWrap{padding-block:25px}}
+
+/* Same section identity for the owner dashboard without changing permissions. */
+.mka-native-pro .mka-pro-account{padding:18px 14px;max-width:1060px}
+.mka-native-pro .mka-pro-account-header{flex-wrap:wrap;justify-content:center;text-align:center;gap:8px;margin-bottom:12px}
+.mka-native-pro .mka-pro-account-header h1,.mka-native-pro .mka-pro-account h2{text-align:center}
+.mka-native-pro .mka-pro-account-header p{overflow-wrap:anywhere}
+.mka-native-pro .mka-pro-account-header>button{min-height:44px;background:#1f4937;color:#fff}

@@ -1,5 +1,6 @@
 import LocalServiceDirectory from "../components/LocalServiceDirectory";
 import GarageNetworkLandingContent from "../components/GarageNetworkLandingContent";
+import GarageNetworkDirectory from "../components/GarageNetworkDirectory";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { MapPin, Star, BadgeCheck, Search, Wrench, ShoppingCart, Calendar, Bell, ChevronRight, ChevronDown, Check, Building2, Minus, Plus, FileText } from "lucide-react";
@@ -172,6 +173,7 @@ function SelectOrType({ label, value, placeholder, options, open, onToggle, onCh
 
 export default function Garages() {
   const [params]=useSearchParams();
+  if (params.get("annuaire")==="1" && params.get("devis")!=="1" && params.get("proximite")!=="1") return <GarageNetworkDirectory/>;
   return params.get("proximite")==="1" ? <LocalServiceDirectory service="garage"/> : <GaragesMain key={params.get("devis")==="1" ? `devis:${params.get("garage") ?? ""}:${params.get("source") ?? ""}` : "network"}/>;
 }
 
@@ -180,14 +182,10 @@ function GaragesMain() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const draft=(useLocation().state as {garageDraft?:{marque?:string;modele?:string;annee?:string;kilometrage?:string;ville?:string;description?:string;keys?:string[]}}|null)?.garageDraft;
-  const [q, setQ] = useState("");
-  const [city, setCity] = useState("");
-  const [noteMin, setNoteMin] = useState("");
-  const [avecAvis, setAvecAvis] = useState(false);
   const { country } = useCurrency();
   // Annuaire filtré sur le pays actif du visiteur (structure inchangée, seul le
   // contenu change selon le pays — cf. annonces).
-  const list = trpc.garages.list.useQuery({ q: q || undefined, city: city || undefined, country: country || undefined, limit: 60 });
+  const list = trpc.garages.list.useQuery({ country: country || undefined, limit: 60 });
 
   // Mode devis
   const [devisMode, setDevisMode] = useState(() => searchParams.get("devis") === "1");
@@ -289,13 +287,6 @@ function GaragesMain() {
   }
 
   const garageItems = list.data?.items || [];
-  // Note et avis viennent de la base : un garage sans avis n'est pas noté, il
-  // est simplement exclu quand on demande une note minimale.
-  const garagesAffiches = garageItems.filter((g) => {
-    if (avecAvis && !(g.reviewCount || 0)) return false;
-    if (noteMin && Number(g.rating || 0) < Number(noteMin)) return false;
-    return true;
-  });
   const selectedGarageObj = garageItems.find((g) => g.id === selectedGarage);
 
   // Hero vidéo carousel (hooks doivent être avant les early returns)
@@ -786,72 +777,7 @@ function GaragesMain() {
         </div>
       </div>
 
-      {searchParams.get("annuaire") === "1" ? <div data-testid="garage-network-directory" className="container-page py-6">
-      <Link to="/garages" className="text-sm font-bold text-[#0B6B8F]">← Réseau de réparation</Link>
-      <h2 className="mt-3 text-xl font-black text-[#102A43]">Annuaire des établissements référencés</h2>
-      <p className="mt-1 text-sm text-slate-500">
-        {list.data ? `${list.data.total} établissement(s) dans le périmètre sélectionné` : list.isError ? "Annuaire temporairement indisponible" : "Chargement…"}.
-      </p>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link to="/garages?proximite=1" className="inline-flex items-center gap-2 rounded-lg bg-[#0B6B8F] px-4 py-2.5 text-sm font-bold text-white"><MapPin size={16}/> Recherche de proximité</Link>
-        <Link to="/garages?devis=1" className="inline-flex items-center gap-2 rounded-lg border border-[#BBD5DE] bg-white px-4 py-2.5 text-sm font-bold text-[#102A43]"><FileText size={16}/> Demander un devis</Link>
-      </div>
-
-      {/* Recherche garages */}
-      <div className="mt-3 grid gap-3 md:grid-cols-4">
-        <input className="input" placeholder="Nom du garage" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && list.refetch()} />
-        <input className="input" placeholder="Ville" value={city} onChange={(e) => setCity(e.target.value)} onKeyDown={(e) => e.key === "Enter" && list.refetch()} />
-        <select className="input" value={noteMin} onChange={(e) => setNoteMin(e.target.value)}>
-          <option value="">Toutes les notes</option>
-          <option value="3">3 ★ et plus</option>
-          <option value="4">4 ★ et plus</option>
-          <option value="4.5">4,5 ★ et plus</option>
-        </select>
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          <input type="checkbox" checked={avecAvis} onChange={(e) => setAvecAvis(e.target.checked)} />
-          Uniquement avec avis
-        </label>
-      </div>
-      <div className="mt-3 flex gap-2">
-        <button className="btn-primary text-sm" onClick={() => list.refetch()}>Rechercher</button>
-        <button className="btn-outline text-sm" onClick={() => { setQ(""); setCity(""); setNoteMin(""); setAvecAvis(false); }}>Effacer</button>
-      </div>
-
-      {/* Liste des garages */}
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        {garagesAffiches.map((g) => (
-          <div key={g.id} className="card p-5">
-            <div className="flex items-start justify-between">
-              <Link to={`/garages/${g.slug || g.id}`} className="font-bold text-slate-900 hover:text-gold-dark">{g.name}</Link>
-              {g.featured && <BadgeCheck className="text-gold-dark" size={18} />}
-            </div>
-            {g.description && <p className="mt-1 line-clamp-2 text-sm text-slate-500">{g.description}</p>}
-            <div className="mt-3 space-y-1 text-sm text-slate-500">
-              {(g.city || g.addressLine) && (
-                <p className="flex items-center gap-1.5"><MapPin size={14} /> {[g.addressLine, g.postalCode, g.city].filter(Boolean).join(", ")}</p>
-              )}
-
-              <p className="flex items-center gap-1.5">
-                <Star size={14} className="fill-amber-400 text-amber-400" />
-                {(g.reviewCount || 0) > 0 ? `${Number(g.rating || 0).toFixed(1)} (${g.reviewCount} avis)` : "Pas encore d’avis"}
-              </p>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <Link to={`/garages/${g.slug || g.id}`} className="btn-outline text-center text-sm">
-                Voir la fiche
-              </Link>
-              <button onClick={() => { setSelectedGarage(g.id); setDevisMode(true); setStep(0); }} className="btn-primary text-sm">
-                Devis
-              </button>
-            </div>
-          </div>
-        ))}
-        {list.data && garagesAffiches.length === 0 && (
-          <p className="col-span-full py-12 text-center text-slate-500">Aucun garage ne correspond à ces critères.</p>
-        )}
-      </div>
-      </div> : <GarageNetworkLandingContent />}
+      <GarageNetworkLandingContent />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { boostActiveSql } from "../modules/boost-active.js";
 /**
  * Search OS — moteur de recherche unifié (Phase 52).
@@ -128,11 +129,11 @@ async function searchGarages(tokens: string[], limit: number): Promise<SearchHit
   const fiches = await db
     .select({ id: garagesPublics.id, slug: garagesPublics.slug })
     .from(garagesPublics)
-    .where(inArray(garagesPublics.slug, rows.map((r) => r.slug)));
+    .where(and(publicGarageVisibleSql, inArray(garagesPublics.slug, rows.map((r) => r.slug))));
   const ficheParSlug = new Map(fiches.map((f) => [f.slug, f.id]));
   const reputations = await reputationForTargets("garage", fiches.map((f) => f.id));
 
-  return rows.map((r) => {
+  return rows.filter(r=>ficheParSlug.has(r.slug)).map((r) => {
     const rep = reputations.get(ficheParSlug.get(r.slug) ?? -1);
     const note = rep && rep.total > 0 ? rep : null;
     return {

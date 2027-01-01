@@ -1,3 +1,4 @@
+import { publicGarageVisibleWhere } from "../public-garage-visibility.js";
 import { LOCAL_SERVICE_DESTINATIONS } from "../../shared/search-service-destinations.js";
 
 /**
@@ -62,10 +63,8 @@ export const LOCAL_SERVICES: LocalService[] = [
       countryColumn: "country",
       latColumn: "latitude",
       lngColumn: "longitude",
-      visibleWhere: "status = 'valide'",
-      ratingColumn: "rating",
-      ratingCountColumn: "review_count",
-      phoneColumn: "phone",
+      visibleWhere: publicGarageVisibleWhere,
+      // Only the reputation engine supplies ratings. Direct contacts are never exported.
       addressColumn: "address_line",
     },
     reviewTargetType: "garage",

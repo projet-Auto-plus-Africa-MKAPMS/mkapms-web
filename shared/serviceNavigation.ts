@@ -211,6 +211,9 @@ resume.add("/finance/paiements-professionnels");
 resume.add("/compte?tab=abonnements");
 // Exact account/settings paths shared by dedicated apps. No arbitrary search, user ID, or external URL.
 export const DEDICATED_ACCOUNT_RESUMES=["/compte","/compte?tab=profil","/compte?tab=profil&section=infos","/compte?tab=abonnements","/notifications","/parametres","/utilisateurs/securite-utilisateur","/utilisateurs/securite-utilisateur?section=password","/utilisateurs/securite-utilisateur?section=mfa","/utilisateurs/securite-utilisateur?section=sessions"] as const;
+// Exact PRO continuations; presentation only. All target procedures keep existing permissions.
+export const DEDICATED_PRO_RESUMES=["/vendre?depot=1","/vente/reservations","/vente/stock","/vente/resume-vendeur","/compte?tab=annonces","/atelier-pro?onglet=ordres","/atelier-pro?onglet=planning","/atelier-pro?onglet=devis","/atelier-pro?onglet=suivi","/atelier-pro?onglet=stock","/atelier-pro?onglet=clients","/atelier-pro?onglet=factures","/partenaires/mes-candidatures","/messagerie","/documents","/pro/avis"] as const;
+for(const target of DEDICATED_PRO_RESUMES) resume.add(target);
 export const DEDICATED_IA_RESUMES=["/compte?tab=assistant-ia","/utilisateurs/portefeuille-ia"] as const;
 for(const target of [...DEDICATED_ACCOUNT_RESUMES,...DEDICATED_IA_RESUMES]) resume.add(target);
 // Closed IA destinations; audience values are the existing public catalogue tabs.

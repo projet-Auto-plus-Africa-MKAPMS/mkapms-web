@@ -108,10 +108,12 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-quote-integrity-browser.mjs
           node --import tsx shared/garage-public-profile.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-public-profile-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-garage-directory-browser.mjs
           node --import tsx --test shared/__tests__/home-mechanic.test.ts
           node --import tsx --test server/professional-marketplace/validation.test.ts client/src/pages/__tests__/PrestationsPro.test.ts
           node --import tsx --test client/src/pages/__tests__/PartsShopPublic.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-shops-browser.mjs
+          node --import tsx --test client/src/lib/__tests__/native-pro-navigation.test.ts
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-portal-navigation-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-home-mechanic-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-parts-decision-guide-browser.mjs
@@ -151,6 +153,9 @@ jobs:
           node scripts/test-native-speech-adapter.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-auth-variants-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-app-portals-browser.mjs
+          QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-main-home-distinct-browser.mjs
+          node --import tsx --test client/src/lib/__tests__/command-navigation.test.ts
+          QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-command-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-pro-workspace-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-portal-scroll-browser.mjs
           node scripts/test-voix-ecran-browser.mjs
@@ -435,6 +440,7 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE garage_quote_fixture'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/garage_quote_fixture npm run db:migrate
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/garage_quote_fixture node --import tsx server/routers/__tests__/garage-quote-integrity.integration.test.ts
+          QA_GARAGE_DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/garage_quote_fixture node --import tsx server/public-garage-visibility.test.ts
       - name: Prestations Pro — cycle réel et confidentialité (base locale vierge)
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h 127.0.0.1 -U univers_test -d univers_test -c 'CREATE DATABASE test_professional_marketplace'

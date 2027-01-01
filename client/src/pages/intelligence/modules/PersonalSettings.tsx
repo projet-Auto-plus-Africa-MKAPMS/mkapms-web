@@ -82,7 +82,7 @@ export function PersonalSettings({ onChooseModule, travailAutorise = false, init
     <header className="alhud-personal-heading"><button type="button" aria-label="Retour aux paramètres" onClick={()=>setSection(null)}><ChevronLeft/></button><h2>{labels[section]}</h2></header>
     {section==="account" && <div className="alhud-personal-group">
        {row("Profil et coordonnées", UserRound, route("/compte?tab=profil&section=infos"), user.name || user.email)}
-       {row("Mes abonnements", Crown, route("/compte?tab=abonnements"))}
+       {row("Mes abonnements", Crown, route(isDedicatedVariant("intelligence")?"/ia/abonnements":"/compte?tab=abonnements"))}
        {row("Changer de compte", UserRound, () => { if(window.confirm("Fermer cette session pour vous connecter à un autre compte ?")) logOut(); }, "Une session à la fois sur cet appareil")}
     </div>}
     {section==="general" && <div className="alhud-personal-group">
@@ -125,6 +125,7 @@ export function PersonalSettings({ onChooseModule, travailAutorise = false, init
     </div>}
     {section==="help" && <div className="alhud-personal-group">
       {row("Centre d’aide", CircleHelp, route("/aide"))}
+      {isDedicatedVariant("intelligence")&&row("Mes demandes d’assistance", CircleHelp, route("/utilisateurs/centre-support-utilisateur"))}
       {row("Envoyer un retour", CircleHelp, route(isDedicatedVariant("intelligence")?"/aide#contact":"/messagerie"))}
       {row("À propos", Settings, route("/aide#mentions"))}
     </div>}

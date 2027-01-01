@@ -35,6 +35,7 @@ import { useDomain } from "../lib/domain";
 import { useNavigationTranslation } from "../lib/interfaceLanguage";
 import { observeHomeSearchHeader } from "../lib/homeSearchHeader";
 import { NativeInvestorPortal,NativeProPortal,NativeServicePortal,isInvestorPortalPath,isCommandPortalPath,isProPortalPath,isIAServicePortalPath } from "./NativeAppPortals";
+import NativeCommandPortal from "./NativeCommandPortal";
 import { IA_GENERAL_CATALOG,IA_AUTOMOTIVE_CATALOG,isGeneralIaResume } from "@shared/ia-catalog-scope";
 
 export { NotificationsBell } from "./NotificationsBell";
@@ -266,7 +267,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <>
     {investorNative ? <NativeInvestorPortal><DynamicPWAIcon/>{children}</NativeInvestorPortal>
-      : commandNative&&!entreeCommand ? <NativeServicePortal variant="command"><DynamicPWAIcon/>{children}</NativeServicePortal>
+      : commandNative&&!entreeCommand ? <NativeCommandPortal><DynamicPWAIcon/>{children}</NativeCommandPortal>
       : proNative ? <NativeProPortal><DynamicPWAIcon/>{children}</NativeProPortal>
       : iaServiceNative ? <NativeServicePortal variant="intelligence"><DynamicPWAIcon/>{children}</NativeServicePortal>
       : pleinEcran ? (

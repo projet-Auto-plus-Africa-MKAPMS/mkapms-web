@@ -1,4 +1,4 @@
-import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath} from "../lib/appVariant";
+import {accountLogoutDestination,dedicatedAuthVariant,dedicatedAppReturnPath,isDedicatedVariant} from "../lib/appVariant";
 import {resumeService} from "@shared/serviceNavigation";
 import {subscriptionAccountDetails} from "@shared/subscription-account-navigation";
 import {PersonalWalletPanel} from "./Wallet";
@@ -156,14 +156,31 @@ export default function Compte() {
   const next=dedicatedAuthVariant()?(resumeService(location.pathname+location.search)??"/compte"):"/compte";
   if(isSessionLoading||token!==getToken())return <div className="container-page py-16 text-center text-slate-500" role="status">Chargement de votre espace…</div>;
   if(!user||!token)return <div className="container-page py-16 text-center"><p className="text-slate-500">Connectez-vous pour accéder à votre compte.</p><Link to={"/connexion?next="+encodeURIComponent(next)} className="btn-primary mt-4 inline-flex">Se connecter</Link></div>;
-  return <CompteSession key={user.id} client={utils.client}/>;
+  return <CompteSession key={user.id} client={utils.client} nativeIA={isDedicatedVariant("intelligence")&&user.role!=="super_admin"}/>;
 }
 /** Toutes les requêtes privées du hub et de ses sous-écrans ont un cache dédié
  * au compte authentifié; jamais de données de l'ancien compte dans ce hub. */
-function CompteSession({client}:{client:ReturnType<typeof trpc.useUtils>["client"]}) {
+function CompteSession({client,nativeIA=false}:{client:ReturnType<typeof trpc.useUtils>["client"];nativeIA?:boolean}) {
   const [queryClient]=useState(()=>new QueryClient({defaultOptions:{queries:{retry:1,refetchOnWindowFocus:false}}}));
   useEffect(()=>()=>queryClient.clear(),[queryClient]);
-  return <trpc.Provider client={client} queryClient={queryClient}><QueryClientProvider client={queryClient}><CompteContent/></QueryClientProvider></trpc.Provider>;
+  return <trpc.Provider client={client} queryClient={queryClient}><QueryClientProvider client={queryClient}>{nativeIA?<NativeIaAccount/>:<CompteContent/>}</QueryClientProvider></trpc.Provider>;
+}
+/** Dedicated IA shell uses the existing profile and encrypted connections forms,
+ * without mounting marketplace hub queries, listings, rewards or other services. */
+function NativeIaAccount(){
+  const {user}=useAuth();const location=useLocation();
+  const tab=new URLSearchParams(location.search).get("tab");
+  const title=tab==="profil"?"Profil et coordonnées":tab==="assistant-ia"?"Mes connexions chiffrées":tab==="version"?"Version du service":tab==="notes"?"Votre avis":"Mon compte IA";
+  if(!user)return null;
+  return <section data-testid="native-ia-account" className="mx-auto max-w-2xl space-y-4 p-4 pb-8" aria-label="Compte AL-HUDHUD·M">
+    <header className="flex items-center gap-3"><Link to="/intelligence?compte=1" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-slate-200" aria-label="Retour au compte IA"><ChevronLeft size={20}/></Link><h1 className="text-xl font-black text-[#132c46]">{title}</h1></header>
+    {tab==="profil"?<ProfilForm settingsPath="/intelligence?parametres=1"/>:tab==="assistant-ia"?<ConnexionsSites/>:tab==="version"?<VersionSection nativeIA/>:tab==="notes"?<AppFeedbackSection nativeIA/>:<>
+      <div className="rounded-2xl bg-slate-50 p-4"><h2 className="font-bold">{user.name||"Mon compte"}</h2><p className="break-all text-sm text-slate-600">{user.email}</p></div>
+      <nav aria-label="Sections du compte IA" className="divide-y divide-slate-100 rounded-xl border border-slate-200">{[
+        ["Profil et coordonnées","/compte?tab=profil"],["Mes connexions chiffrées","/compte?tab=assistant-ia"],["Abonnements IA","/ia/abonnements"],["Mon portefeuille IA","/utilisateurs/portefeuille-ia"],["Notifications","/notifications"],["Paramètres AL-HUDHUD·M","/intelligence?parametres=1"],["Aide et assistance","/aide"],["Mes demandes d’assistance","/utilisateurs/centre-support-utilisateur"],["Version du service","/compte?tab=version"],["Donner un avis","/compte?tab=notes"],["Confidentialité","/confidentialite"],["Supprimer mon compte","/suppression-compte"]
+      ].map(([label,to])=><Link className="flex min-h-12 items-center justify-between gap-2 px-4 py-2 text-sm font-semibold text-[#132c46]" key={to} to={to}>{label}<span aria-hidden="true">›</span></Link>)}</nav>
+    </>}
+  </section>;
 }
 function CompteContent() {
   const { format: formatPrice } = useCurrency();
@@ -1145,7 +1162,7 @@ function ReservationDetailModal({ id, onClose }: { id: number; onClose: () => vo
   );
 }
 
-function ProfilForm() {
+function ProfilForm({settingsPath="/parametres"}:{settingsPath?:string}={}) {
   const { user, setUser, logout } = useAuth();
   const navigate = useNavigate();
   const u = user as Record<string, unknown> | null;
@@ -1295,7 +1312,7 @@ function ProfilForm() {
 
       <div className="border-t border-slate-100 pt-4 space-y-2">
         <Link
-          to="/parametres"
+          to={settingsPath}
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
         >
           <Settings size={15} /> Paramètres du compte
@@ -1464,7 +1481,7 @@ const FEEDBACK_ASPECTS: Record<FeedbackTargetType, string[]> = {
   ],
 };
 
-function AppFeedbackSection() {
+function AppFeedbackSection({nativeIA=false}:{nativeIA?:boolean}={}) {
   const utils = trpc.useUtils();
   const mine = trpc.appFeedback.mine.useQuery(undefined);
   const create = trpc.appFeedback.create.useMutation({
@@ -1483,19 +1500,20 @@ function AppFeedbackSection() {
 
   const activeTarget = FEEDBACK_TARGETS.find((t) => t.value === form.targetType);
   const aspects = FEEDBACK_ASPECTS[form.targetType];
+  const ownFeedback=mine.data?.filter(f=>!nativeIA||f.targetLabel==="AL-HUDHUD·M")??[];
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5">
       <p className="text-sm font-bold text-[#111] flex items-center gap-2">
-        <Star size={16} className="text-[#D4AF37]" /> Noter l'application &amp; nos services
+        <Star size={16} className="text-[#D4AF37]" /> {nativeIA?"Noter AL-HUDHUD·M":"Noter l’application et nos services"}
       </p>
       <p className="text-xs text-slate-500 mt-0.5">
-        Donnez votre avis sur l'application, un service utilisé ou un client / vendeur. Choisissez un critère puis mettez une note.
+        {nativeIA?"Choisissez un critère et donnez votre avis sur AL-HUDHUD·M.":"Donnez votre avis sur l’application, un service utilisé ou un client / vendeur. Choisissez un critère puis mettez une note."}
       </p>
 
       <div className="mt-3 space-y-3">
         <div className="flex flex-wrap gap-2">
-          {FEEDBACK_TARGETS.map((t) => (
+          {FEEDBACK_TARGETS.filter(t=>!nativeIA||t.value==="application").map((t) => (
             <button
               key={t.value}
               onClick={() => setForm((f) => ({ ...f, targetType: t.value, aspect: "", targetLabel: "" }))}
@@ -1553,7 +1571,7 @@ function AppFeedbackSection() {
             create.mutate({
               targetType: form.targetType,
               targetRef: form.aspect || undefined,
-              targetLabel: form.targetLabel || undefined,
+              targetLabel: nativeIA?"AL-HUDHUD·M":form.targetLabel || undefined,
               rating: form.rating,
               comment: form.comment || undefined,
             })
@@ -1567,11 +1585,11 @@ function AppFeedbackSection() {
         {create.isError && <p className="text-xs text-red-500">Impossible d'enregistrer la note. Réessayez.</p>}
       </div>
 
-      {(mine.data?.length ?? 0) > 0 && (
+      {ownFeedback.length > 0 && (
         <div className="mt-4 border-t border-slate-100 pt-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 mb-2">Mes notes</p>
           <div className="space-y-2">
-            {mine.data?.slice(0, 8).map((f) => (
+            {ownFeedback.slice(0, 8).map((f) => (
               <div key={f.id} className="flex items-start justify-between gap-2 text-sm">
                 <div>
                   <p className="font-semibold text-slate-800">
@@ -1621,7 +1639,7 @@ async function forceReload() {
   window.location.reload();
 }
 
-function VersionSection() {
+function VersionSection({nativeIA=false}:{nativeIA?:boolean}={}) {
   const [checking, setChecking] = useState(false);
   const [result, setResult] = useState<"idle" | "uptodate" | "update">("idle");
   const [serverCommit, setServerCommit] = useState<string | null>(null);
@@ -1650,8 +1668,8 @@ function VersionSection() {
       </p>
       <div className="mt-2 flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-slate-500">Version installée</p>
-          <p className="text-lg font-black text-slate-900">MKA.P-MS v{__APP_VERSION__}</p>
+          <p className="text-xs text-slate-500">{nativeIA?"Version du service chargé":"Version installée"}</p>
+          <p className="text-lg font-black text-slate-900">{nativeIA?"AL-HUDHUD·M":"MKA.P-MS"} v{__APP_VERSION__}</p>
           <p className="text-[11px] text-slate-400">
             Build {__APP_BUILD__ || "—"} · {__APP_COMMIT__ || "local"} · {APP_BUILD_DATE}
           </p>

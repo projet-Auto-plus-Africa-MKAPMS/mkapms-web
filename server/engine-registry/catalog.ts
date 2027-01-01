@@ -276,6 +276,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Search Engine",
     category: "transversal",
     dependencies: ["core","permission","avis_reputation","identity"],
+    optionalReadDependencies: ["garage"], // Reuses the public garage visibility predicate.
     description: "Recherche universelle unifiée (Search OS).",
     state: "active",
   },
@@ -344,6 +345,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Proximity Engine",
     category: "transversal",
     dependencies: ["core","country","avis_reputation","notification","payment"],
+    optionalReadDependencies: ["garage"], // Only public garage eligibility; no readiness gate for other services.
     description:
       "Recherche locale « près de moi » par service et matrice de complétude des univers en mini-plateformes.",
     state: "active",
@@ -601,7 +603,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Reviews & Reputation Engine",
     category: "service",
     dependencies: ["core","notification","connecteur_google_business","depannage","livraison","pieces","smart","workflow","identity"],
-    optionalReadDependencies: ["parts_engine"], // Public reputation directory filters technical shops, independent of supplier ingestion readiness.
+    optionalReadDependencies: ["parts_engine","garage"], // Public directory filters technical shops and demo garages without unrelated readiness gates.
     description:
       "Avis multi-univers par pays, expériences vérifiées après transaction réelle, réponses professionnelles et officielles, réputation consolidée.",
     state: "active",

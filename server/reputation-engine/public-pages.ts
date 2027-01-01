@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import {partsShopHref} from "@shared/parts-shop-public.js";
 /**
  * Point 57 — pages publiques de réputation, exploitables par les moteurs de
@@ -63,7 +64,7 @@ async function nomsDesCibles(
         pays: garagesPublics.country,
       })
       .from(garagesPublics)
-      .where(and(eq(garagesPublics.status, "valide"), sql`${garagesPublics.id} = any(${ids})`));
+      .where(and(publicGarageVisibleSql, inArray(garagesPublics.id,ids)));
     for (const r of rows) {
       out.set(r.id, {
         nom: r.nom,

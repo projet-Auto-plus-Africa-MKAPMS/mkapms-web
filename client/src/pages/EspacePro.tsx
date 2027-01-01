@@ -393,9 +393,9 @@ export default function EspacePro() {
   const badgeRoute = badgeRoutes[activity] || "/compte";
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-8">
+    <div className={"mx-auto max-w-6xl px-6 py-8"+(nativePro?" mka-pro-account":"")}>
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className={"mb-6 flex items-center justify-between"+(nativePro?" mka-pro-account-header":"")}>
         <div>
           <h1 className="text-2xl font-extrabold text-[#111]">Espace Pro</h1>
           <p className="text-sm text-[#6B7280]">

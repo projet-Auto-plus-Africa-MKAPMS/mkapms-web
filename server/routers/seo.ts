@@ -1,3 +1,4 @@
+import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { publicGarageText } from "../../shared/garage-public-profile.js";
 import { boostActiveSql } from "../modules/boost-active.js";
 import { z } from "zod";
@@ -335,7 +336,7 @@ export const seoRouter = router({
     const activeGarages = await db
       .select({ id: garagesPublics.id, slug: garagesPublics.slug, updatedAt: garagesPublics.updatedAt })
       .from(garagesPublics)
-      .where(eq(garagesPublics.status, "valide"))
+      .where(publicGarageVisibleSql)
       .limit(2000);
 
     const garageUrls = activeGarages.map((g) => ({
@@ -406,7 +407,7 @@ export const seoRouter = router({
       const [garage] = await db
         .select()
         .from(garagesPublics)
-        .where(and(eq(garagesPublics.id, input.garageId), eq(garagesPublics.status, "valide")))
+        .where(and(eq(garagesPublics.id, input.garageId), publicGarageVisibleSql))
         .limit(1);
       if (!garage) return null;
       // Point 51 — même source que la page visible : les avis publiés.

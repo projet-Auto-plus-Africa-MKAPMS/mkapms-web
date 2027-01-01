@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { isDedicatedVariant } from "../lib/appVariant";
+import NativeIaHelp from "../components/NativeIaHelp";
 import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, BookOpen, Car, CheckCircle2, ChevronDown, CircleHelp, ClipboardCheck, CreditCard, ExternalLink, FileText, Globe2, Headphones, History, LockKeyhole, Mail, MessageSquare, Package, Search, ShieldAlert, ShieldCheck, Smartphone, Truck, UserRound, Wrench, BriefcaseBusiness, X } from "lucide-react";
 import { trpc } from "../lib/trpc";
@@ -18,7 +20,8 @@ function ServiceLink({to,label,country}:{to:string;label:string;country?:string}
   return to.startsWith("https://") ? <a href={to} target="_blank" rel="noopener noreferrer" className={cls}><span className="min-w-0 break-words">{label}</span><ExternalLink size={15} className="shrink-0"/></a> : <Link to={country&&to.startsWith("/demarches") ? `${to}?pays=${encodeURIComponent(country)}` : to} className={cls}><span className="min-w-0 break-words">{label}</span><ArrowRight size={16} className="shrink-0"/></Link>;
 }
 
-export default function Aide() {
+export default function Aide(){const {user}=useAuth();return isDedicatedVariant("intelligence")&&user?.role!=="super_admin"?<NativeIaHelp/>:<AideWeb/>;}
+function AideWeb() {
   const {user,isSessionLoading}=useAuth();
   const {country:defaultCountry}=useCurrency();
   const legal=trpc.meta.legal.useQuery();
