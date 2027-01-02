@@ -24,7 +24,7 @@ const plugin={name:"sale-fixture",setup(b){
  const query=data=>({data,isLoading:false,isError:false});
  const mutation=()=>({isPending:false,isError:false,mutate:()=>{throw Error("NO PAYMENT OR ORDER MUTATION IN FIXTURE")}});
  const customer={reference:detail.reference,totalAmount:detail.totalAmount,depositAmount,balanceAmount,currency:"EUR",depositPaid,balancePaid,paiementPossible:!terminal,statutClient:terminal?"vehicule_remis_livre":"pret_inspection_livraison",etapes:2,documents:[],timeline:[{id:1,label:"Demande de véhicule enregistrée",createdAt:"2026-12-29T12:00:00Z"}]};
- export const trpc={useUtils:()=>({orderEngine:{detailCommandeEmploye:{invalidate:()=>{}}}}),orderEngine:{detailCommandeClient:{useQuery:()=>query(customer)},suiviTransportClient:{useQuery:()=>query([])},detailCommandeEmploye:{useQuery:()=>query({commande:detail,decision:null,documents:[]})},creerCheckoutAcompte:{useMutation:mutation},creerCheckoutSolde:{useMutation:mutation},avancerStatut:{useMutation:mutation},validerPrixEtMarge:{useMutation:mutation},poserDecision:{useMutation:mutation},attribuerEmploye:{useMutation:mutation},genererDocument:{useMutation:mutation}}};
+ export const trpc={useUtils:()=>({orderEngine:{detailCommandeEmploye:{invalidate:()=>{}}}}),documentOs:{legalEntities:{list:{useQuery:(_input,options)=>{if(options?.enabled)throw Error("unexpected legal entity request for employee fixture");return query([]);}}}},orderEngine:{detailCommandeClient:{useQuery:()=>query(customer)},suiviTransportClient:{useQuery:()=>query([])},detailCommandeEmploye:{useQuery:()=>query({commande:detail,decision:null,documents:[]})},creerCheckoutAcompte:{useMutation:mutation},creerCheckoutSolde:{useMutation:mutation},avancerStatut:{useMutation:mutation},validerPrixEtMarge:{useMutation:mutation},poserDecision:{useMutation:mutation},attribuerEmploye:{useMutation:mutation},genererDocument:{useMutation:mutation},enregistrerDocument:{useMutation:mutation}}};
  `};
  });
 }};
@@ -44,7 +44,7 @@ try{
   await page.goto(base+"/client/1?fixture=active-unpaid&vue=paiement");await page.getByRole("button",{name:/Payer l'acompte/}).waitFor();assert.equal(await page.getByRole("button",{name:/Payer le solde/}).count(),0);assert(await page.getByText("Acompte à confirmer d’abord",{exact:true}).isVisible());assert(await page.getByText("Solde : 900 EUR",{exact:true}).isVisible());
   await page.goto(base+"/client/1?fixture=zero-balance&vue=paiement");await page.getByText("CMD-FICTIF",{exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/Payer/}).count(),0);
   await page.goto(base+"/staff/1?fixture=active-unpaid");const accept=page.getByRole("button",{name:"Vente acceptée"});await accept.waitFor();assert(await accept.isDisabled());assert(await page.getByRole("button",{name:"Préparer le retour"}).isEnabled());
-  await page.goto(base+"/staff/1?fixture=active-paid");await accept.waitFor();assert(await accept.isEnabled());
+  await page.goto(base+"/staff/1?fixture=active-paid");await accept.waitFor();assert(await accept.isEnabled());assert.equal(await page.getByText("Émetteur juridique explicite (facultatif pour brouillon)",{exact:false}).count(),0);
   console.log(width,"terminal paid/unpaid, zero tranche, deposit first, sale UI enabled only settled PASS");
   await page.close();
  }
