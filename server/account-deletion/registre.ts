@@ -501,6 +501,9 @@ export const CONSERVEES: Record<Raison, readonly string[]> = {
     "ia_credit_ledger",
     "ia_credit_wallets",
     "order_items",
+    // Reçu de paiement signé : références techniques et numéro interne uniquement,
+    // nécessaire à la justification comptable et à la prévention d’un double encaissement.
+    "order_stripe_payment_receipts",
     "parts_invoices",
     "parts_orders",
     "payment_bank_transfers",
