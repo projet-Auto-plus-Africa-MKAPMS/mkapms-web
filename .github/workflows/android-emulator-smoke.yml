@@ -147,6 +147,24 @@ jobs:
           adb install "$APK"
           adb install "$TEST_APK"
           adb shell pm path "$EXPECTED_PACKAGE" | grep '^package:'
+          # Android reports airplane-mode before the previous default network
+          # is fully torn down. Wait for the platform to confirm absence of a
+          # default network AFTER installation; keep the in-app fail-closed check.
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          offline=0
+          for i in $(seq 1 60); do
+            if adb shell dumpsys connectivity | tr -d '\r' | grep -E '^[[:space:]]*Active default network: (none|null)[[:space:]]*$' >/dev/null; then
+              offline=1; break
+            fi
+            sleep 1
+          done
+          if [ "$offline" != 1 ]; then
+            echo '::error::Android reports an active default network; smoke test not launched'
+            adb shell dumpsys connectivity | grep -i 'Active default network' || true
+            exit 1
+          fi
           adb logcat -c
           timeout 250 adb shell am instrument -w -r \
             -e class com.mkapms.app.NativeOfflineSmokeTest \

@@ -2,7 +2,7 @@
  * Never run against production: these fixtures deliberately use canonical names. */
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { db, pool } from "../../db.js";
 import { BUSINESS_CAPABILITIES, PRODUCTION_EVIDENCE_KINDS, hasCompleteProductionEvidence, businessActivationBlockReason } from "../business-capabilities.js";
 import { engineRegistry, engineAdminLog } from "../schema.js";
@@ -34,7 +34,9 @@ test("eight protected business engines cannot be activated by generic PDG contro
       // A historically journaled "from active" does not make a new activation valid.
       await db.insert(engineAdminLog).values({
         engineName: card.engine, action: "set_state", fromState: "active", toState: "disabled", userId: 123,
-        createdAt: new Date(Date.now()+60_000),
+        // DB-clock expression: timestamp without timezone otherwise varies when
+        // the local server timezone differs from the JavaScript UTC date.
+        createdAt: sql`now() + interval '1 minute'`,
       });
       const reverted = await revertLastStateChange(card.engine, 123);
       assert.equal(reverted.applied, false);

@@ -8,7 +8,7 @@
  */
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db.js";
-import { docTypes, createDocument } from "../document-os/index.js";
+import { docTypes, docDocuments, createDocument } from "../document-os/index.js";
 import { emitSafe } from "../event-bus/service.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 import {
@@ -211,11 +211,23 @@ export async function receiveCustody(input: ReceiveCustodyInput) {
     .orderBy(desc(custodyRecords.createdAt))
     .limit(1);
 
+  // A digital reference must identify the actual Document OS record for this
+  // exact custody scope. Physical/manual receipts without a document ID remain
+  // possible, but are not authenticated proof of custody or signature.
+  const docDocumentId = input.docDocumentId ?? (existing?.status === "attendu" ? existing.docDocumentId : null);
+  if (docDocumentId != null) {
+    const [source] = await db.select({ id: docDocuments.id }).from(docDocuments).where(and(
+      eq(docDocuments.id, docDocumentId), eq(docDocuments.linkedEntityType, input.entityType),
+      eq(docDocuments.linkedEntityId, input.entityId), eq(docDocuments.typeCode, input.docType),
+      sql`${docDocuments.cancelledAt} IS NULL`,
+    )).limit(1);
+    if (!source) throw new Error("Document de référence inconnu, annulé ou hors du dossier de possession.");
+  }
   let row;
   if (existing && existing.status === "attendu") {
     [row] = await db
       .update(custodyRecords)
-      .set({ status: "en_possession", currentHolder: input.currentHolder, docDocumentId: input.docDocumentId ?? existing.docDocumentId, receivedAt: new Date(), updatedAt: new Date() })
+      .set({ status: "en_possession", currentHolder: input.currentHolder, docDocumentId, receivedAt: new Date(), updatedAt: new Date() })
       .where(eq(custodyRecords.id, existing.id))
       .returning();
   } else {
@@ -225,7 +237,7 @@ export async function receiveCustody(input: ReceiveCustodyInput) {
         entityType: input.entityType,
         entityId: input.entityId,
         docType: input.docType,
-        docDocumentId: input.docDocumentId ?? null,
+        docDocumentId,
         kind,
         status: "en_possession",
         currentHolder: input.currentHolder,
@@ -234,7 +246,7 @@ export async function receiveCustody(input: ReceiveCustodyInput) {
       })
       .returning();
   }
-  await audit(input.entityType, input.entityId, "custody_received", input.actorId, { docType: input.docType, kind, currentHolder: input.currentHolder });
+  await audit(input.entityType, input.entityId, "custody_received", input.actorId, { docType: input.docType, kind, currentHolder: input.currentHolder, docDocumentId, sourceBinding: docDocumentId == null ? "manual_unverified" : "document_scope_matched" });
   await emitSafe({ source: "document_engine", type: "document.custody.received", payload: { entityType: input.entityType, entityId: input.entityId, docType: input.docType } });
   return row;
 }
@@ -248,14 +260,16 @@ export interface HandOverCustodyInput {
 
 /** Remise — exige toujours une preuve, jamais une remise silencieuse (§35). */
 export async function handOverCustody(input: HandOverCustodyInput) {
+  if (!input.proofOfHandover.trim()) throw new Error("Une référence de remise est obligatoire.");
   const [current] = await db.select().from(custodyRecords).where(eq(custodyRecords.id, input.custodyId)).limit(1);
   if (!current) throw new Error(`Possession inconnue : ${input.custodyId}`);
   if (current.status !== "en_possession") throw new Error(`Statut actuel "${current.status}" : seul un document en possession peut être remis.`);
   const [row] = await db
     .update(custodyRecords)
     .set({ status: "remis", handedOverAt: new Date(), recipient: input.recipient, proofOfHandover: input.proofOfHandover, updatedAt: new Date() })
-    .where(eq(custodyRecords.id, input.custodyId))
+    .where(and(eq(custodyRecords.id, input.custodyId), eq(custodyRecords.status, "en_possession")))
     .returning();
+  if (!row) throw new Error("Possession déjà remise ou modifiée.");
   await audit(current.entityType, current.entityId, "custody_handed_over", input.actorId, { docType: current.docType, recipient: input.recipient });
   await emitSafe({ source: "document_engine", type: "document.custody.handed_over", payload: { entityType: current.entityType as CustodyEntityType, entityId: current.entityId, docType: current.docType, recipient: input.recipient } });
   return row;

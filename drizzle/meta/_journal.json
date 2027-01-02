@@ -1429,6 +1429,20 @@
       "when": 1797928005000,
       "tag": "0206_parts_order_carrier",
       "breakpoints": true
+    },
+    {
+      "idx": 206,
+      "version": "7",
+      "when": 1797928006000,
+      "tag": "0207_logistics_webhook_provenance",
+      "breakpoints": true
+    },
+    {
+      "idx": 207,
+      "version": "7",
+      "when": 1797928007000,
+      "tag": "0208_order_stripe_payment_receipts",
+      "breakpoints": true
     }
   ]
 }

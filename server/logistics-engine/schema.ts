@@ -7,6 +7,7 @@
  */
 import {
   bigserial,
+  bigint,
   boolean,
   index,
   integer,
@@ -17,7 +18,9 @@ import {
   text,
   timestamp,
   varchar,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 /**
  * Connecteur transporteur (§67-68) — même principe honnête que
@@ -192,12 +195,19 @@ export const logisticsWebhookLog = pgTable(
     carrierCode: varchar("carrier_code", { length: 32 }).notNull(),
     payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
     signatureValid: boolean("signature_valid").notNull().default(false),
+    // Provenance capturée au traitement, jamais reconstruite à partir d'une
+    // heure approximative. Les anciens journaux restent sans preuve liée.
+    carrierConnectionId: integer("carrier_connection_id"),
+    connectionEnvironment: varchar("connection_environment", { length: 16 }),
+    trackingEventId: bigint("tracking_event_id", { mode: "number" }),
+    legConnectionBound: boolean("leg_connection_bound"),
     status: varchar("status", { length: 24 }).notNull().default("recu"),
     error: text("error"),
     receivedAt: timestamp("received_at").notNull().defaultNow(),
   },
   (t) => ({
     carrierIdx: index("logistics_webhook_log_carrier_idx").on(t.carrierCode, t.receivedAt),
+    eventIdx: uniqueIndex("logistics_webhook_tracking_event_unique").on(t.trackingEventId).where(sql`${t.trackingEventId} IS NOT NULL`),
   }),
 );
 

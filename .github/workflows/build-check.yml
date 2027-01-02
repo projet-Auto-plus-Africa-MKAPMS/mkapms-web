@@ -614,6 +614,9 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_payout'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_payout npm run db:migrate
           BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_payout node --import tsx server/payout-engine/__tests__/payout-engine.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_order_proof'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_order_proof npm run db:migrate
+          BUSINESS_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_order_proof node --import tsx --test server/order-engine/__tests__/stripe-settlement.integration.test.ts
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_business_activation_guard'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_activation_guard npm run db:migrate
           ENGINE_REGISTRY_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_business_activation_guard node --import tsx --test server/engine-registry/__tests__/business-activation-guard.integration.test.ts
