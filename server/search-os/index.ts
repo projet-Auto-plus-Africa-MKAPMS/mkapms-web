@@ -1,3 +1,4 @@
+import {partPublicSupplierMasks,publicSourcedPart,vehiclePublicSupplierMasks,redactSupplierText} from "../modules/supplier-public-boundary.js";
 import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { boostActiveSql } from "../modules/boost-active.js";
 /**
@@ -93,16 +94,17 @@ async function searchAnnonces(tokens: string[], limit: number): Promise<SearchHi
     ilike(annonces.ville, `%${t}%`),
   ]);
   const rows = await db
-    .select({ id: annonces.id, titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, ville: annonces.ville, prix: annonces.prix, boosted: boostActiveSql })
+    .select({ id: annonces.id, ownership:annonces.ownership,titre: annonces.titre, marque: annonces.marque, modele: annonces.modele, ville: annonces.ville, prix: annonces.prix, boosted: boostActiveSql })
     .from(annonces)
     .where(and(eq(annonces.status, "publiee"), or(...conds)))
     .orderBy(desc(boostActiveSql), desc(annonces.publishedAt))
     .limit(limit);
+  const masks=await vehiclePublicSupplierMasks(rows.filter(r=>r.ownership==="partenaire").map(r=>r.id));
   return rows.map((r) => ({
     type: "annonce" as const,
     id: r.id,
-    title: r.titre,
-    subtitle: [`${r.marque} ${r.modele}`.trim(), r.ville ?? undefined].filter(Boolean).join(" · "),
+    title: r.ownership==="partenaire"?(masks.get(r.id)?.length?redactSupplierText(r.titre,masks.get(r.id)!):`${r.marque} ${r.modele}`):r.titre,
+    subtitle: [`${r.marque} ${r.modele}`.trim(), (r.ownership==="partenaire"?redactSupplierText(r.ville,masks.get(r.id)??[]):r.ville) ?? undefined].filter(Boolean).join(" · "),
     url: `/vehicule/${r.id}`,
     score: r.boosted ? 2 : 1,
   }));
@@ -172,7 +174,7 @@ async function searchPieces(tokens: string[], limit: number): Promise<SearchHit[
   ]);
   const rows = await db
     .select({
-      id: partsCatalog.id,
+      id: partsCatalog.id,shopId:partsCatalog.shopId,fournisseurId:partsCatalog.fournisseurId,
       nom: partsCatalog.nom,
       marquePiece: partsCatalog.marquePiece,
       categorie: partsCatalog.categorie,
@@ -183,10 +185,11 @@ async function searchPieces(tokens: string[], limit: number): Promise<SearchHit[
     .where(and(eq(partsCatalog.active, true), or(...conds)))
     .orderBy(desc(partsCatalog.updatedAt))
     .limit(limit);
+  const masks=await partPublicSupplierMasks(rows);
   return rows.map((r) => ({
     type: "piece" as const,
     id: r.id,
-    title: r.nom,
+    title: publicSourcedPart(r,masks.get(r.id)).nom,
     subtitle: [r.marquePiece ?? undefined, r.categorie ?? undefined].filter(Boolean).join(" · "),
     url: `/pieces/${r.id}`,
     score: 1,

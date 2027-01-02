@@ -1,3 +1,4 @@
+import {partPublicSupplierMasks,publicSourcedPart,redactSupplierText} from "../modules/supplier-public-boundary.js";
 import { publicPartsShopFields } from "../parts-engine/public-shop.js";
 import { partsSupplierShopLinks } from "../parts-engine/schema.js";
 import { partProductDelivery } from "../logistics-engine/product-delivery.js";
@@ -311,7 +312,8 @@ export const piecesRouter = router({
       const items = await db.select().from(partsCatalog).where(where)
         .orderBy(desc(partsCatalog.createdAt)).limit(input.limit).offset(input.offset);
       const [{ count }] = await db.select({ count: sql<number>`count(*)::int` }).from(partsCatalog).where(where);
-      return { total: count, items };
+      const masks=await partPublicSupplierMasks(items);
+      return { total: count, items:items.map(p=>publicSourcedPart(p,masks.get(p.id))) };
     }),
 
   part: publicProcedure.input(z.object({ id: z.number() })).query(async ({ input }) => {
@@ -320,7 +322,9 @@ export const piecesRouter = router({
       .innerJoin(partsShops,eq(partsShops.id,partsCatalog.shopId))
       .where(and(eq(partsCatalog.id,input.id),eq(partsCatalog.active,true),eq(partsShops.active,true))).limit(1);
     if (!row) return null;
-    const p=row.part;
+    const raw=row.part;
+    const masks=await partPublicSupplierMasks([raw]);
+    const p=publicSourcedPart(raw,masks.get(raw.id));
     const compat = await db.select().from(partsCompatibility).where(eq(partsCompatibility.catalogId, input.id));
     const stocks = await db.select().from(partsStock).where(eq(partsStock.catalogId, input.id));
     const totalQte = stocks.reduce((s, st) => s + st.quantite, 0);
@@ -328,7 +332,7 @@ export const piecesRouter = router({
     return {
       ...p,
       compatibilites: compat,
-      stocks,
+      stocks:stocks.map(({quantite,quantiteReservee})=>({quantite,quantiteReservee})),
       stockTotal: totalQte,
       stockReserve: totalReserve,
       stockDisponible: totalQte - totalReserve,
@@ -572,7 +576,9 @@ export const piecesRouter = router({
     .query(async ({ input }) => {
       const items = await db.select().from(partsCatalog).where(inArray(partsCatalog.id, input.catalogIds));
       const stocks = await db.select().from(partsStock).where(inArray(partsStock.catalogId, input.catalogIds));
-      return items.map((p) => {
+      const masks=await partPublicSupplierMasks(items);
+      return items.map((raw) => {
+        const p=publicSourcedPart(raw,masks.get(raw.id));
         const stocksPart = stocks.filter((s) => s.catalogId === p.id);
         const disponible = stocksPart.reduce((s, st) => s + (st.quantite - st.quantiteReservee), 0);
         return { catalogId: p.id, nom: p.nom, prixHt: p.prixHt, currency: p.currency, disponible, active: p.active };
@@ -841,7 +847,7 @@ export const piecesRouter = router({
       // Point 48 — commande réellement livrée → demande d'avis vérifiée
       if (input.status === "livre" || input.status === "termine") {
         const [shop] = await db
-          .select({ nom: partsShops.nom, countryCode: partsShops.countryCode })
+          .select({ nom: sql<string>`case when ${notTechnicalShop(partsShops.id)} then ${partsShops.nom} else 'MKA.P-MS' end`, countryCode: partsShops.countryCode })
           .from(partsShops)
           .where(eq(partsShops.id, order.shopId))
           .limit(1);
@@ -903,6 +909,8 @@ export const piecesRouter = router({
           prixUnitaireHt: partsOrderItems.prixUnitaireHt,
           totalHt: partsOrderItems.totalHt,
           nom: partsCatalog.nom,
+          sourceShopId:partsCatalog.shopId,
+          sourceSupplierId:partsCatalog.fournisseurId,
           currency: partsCatalog.currency,
         })
         .from(partsOrderItems)
@@ -914,15 +922,16 @@ export const piecesRouter = router({
         .where(eq(partsOrderTracking.orderId, order.id))
         .orderBy(desc(partsOrderTracking.createdAt));
       const [shop] = await db
-        .select({id:partsShops.id,nom:partsShops.nom,countryCode:partsShops.countryCode})
+        .select({id:partsShops.id,nom:sql<string>`case when ${notTechnicalShop(partsShops.id)} then ${partsShops.nom} else 'MKA.P-MS' end`,countryCode:partsShops.countryCode})
         .from(partsShops)
         .where(eq(partsShops.id, order.shopId))
         .limit(1);
+      const masks=await partPublicSupplierMasks(items.flatMap(i=>i.sourceShopId===null?[]:[{id:i.catalogId,shopId:i.sourceShopId,fournisseurId:i.sourceSupplierId}]));
       const financial=await partsPaymentEvidence(order.id,ctx.user.uid,order.totalTtc);
       return {
         order:publicPartsTracking(order),
         financial,
-        items,
+        items:items.map(({sourceShopId,sourceSupplierId,...i})=>({...i,nom:masks.has(i.catalogId)?(masks.get(i.catalogId)!.length?redactSupplierText(i.nom,masks.get(i.catalogId)!):"Pièce automobile"):i.nom})),
         tracking,
         shop: shop ?? null,
         awaitingPayment: order.status === "panier" && !["paid","refunded"].includes(financial.status),

@@ -1,6 +1,7 @@
 import { vehicleProductDelivery } from "../logistics-engine/product-delivery.js";
 import { statutAnnonceIA, preparerAnnonceIA, demandeAnnonceIA } from "../modules/annonce-assistance-ia.js";
 import { notifyMatchingSearches, notifyPublishedAnnonce } from "../modules/search-alerts.js";
+import {vehiclePublicSupplierMasks,neutralSourcedMedia,redactSupplierText} from "../modules/supplier-public-boundary.js";
 import { pourLePublic } from "../modules/annonce-publique.js";
 import { z } from "zod";
 import { ACHAT_CATEGORIES } from "@shared/achat-catalogue.js";
@@ -395,9 +396,10 @@ export const annoncesRouter = router({
         resultCount: count,
       }, ctx.req, "annonces_list").catch(() => {});
 
+      const supplierMasks=await vehiclePublicSupplierMasks(rows.filter(r=>r.ownership==="partenaire").map(r=>r.id));
       return {
         total: count,
-        items: rows.map((r) => ({ ...pourLePublic(r), photoPrincipale: photoMap.get(r.id) ?? null })),
+        items: rows.map((r) => ({ ...pourLePublic(r,supplierMasks.get(r.id)), photoPrincipale:r.ownership==="partenaire"?neutralSourcedMedia(photoMap.get(r.id),supplierMasks.get(r.id)??[]):photoMap.get(r.id)??null })),
       };
     }),
 
@@ -506,7 +508,11 @@ export const annoncesRouter = router({
       // Détails non confidentiels (localisation, livraison/préparation, paiement
       // en plusieurs fois autorisé ou non) — section « Voir les détails »
       // (demande PDG) ; jamais de donnée fournisseur ni de prix ici.
-      const vehiculeSurCommandeDetails = a.ownership === "partenaire" ? await obtenirDetailsPublicSurCommande(a.id) : null;
+      const rawDetails = a.ownership === "partenaire" ? await obtenirDetailsPublicSurCommande(a.id) : null;
+      const supplierMask=a.ownership==="partenaire"?(await vehiclePublicSupplierMasks([a.id])).get(a.id)??[]:[];
+      const publicRow=isOwner||isAdmin?a:pourLePublic(a,supplierMask);
+      const redactDetail=(text:string|null)=>supplierMask.length?redactSupplierText(text,supplierMask):null;
+      const vehiculeSurCommandeDetails=rawDetails?{...rawDetails,vehicleLocation:redactDetail(rawDetails.vehicleLocation),deliveryPrepDetails:redactDetail(rawDetails.deliveryPrepDetails),deliveryZones:redactDetail(rawDetails.deliveryZones),handoverConditions:redactDetail(rawDetails.handoverConditions),requiredDocuments:redactDetail(rawDetails.requiredDocuments),refundConditions:redactDetail(rawDetails.refundConditions),cancellationConditions:redactDetail(rawDetails.cancellationConditions)}:null;
 
       // Corriger les champs JSONB qui auraient été double-encodés (stockés
       // comme chaîne JSON au lieu d'un tableau). Garantit que le frontend
@@ -518,7 +524,7 @@ export const annoncesRouter = router({
       };
 
       return {
-        ...(isOwner || isAdmin ? a : pourLePublic(a)),
+        ...publicRow,
         boosted: isBoostActive(a),
         vehiculeSurCommandeLabel,
         vehiculeSurCommandeLocation: vehiculeSurCommandeDetails?.vehicleLocation ?? null,
@@ -544,25 +550,25 @@ export const annoncesRouter = router({
               cancellationConditions: vehiculeSurCommandeDetails.cancellationConditions,
             }
           : null,
-        pointsForts: safeArray(a.pointsForts),
-        equipements: safeArray(a.equipements),
-        imperfections: safeArray(a.imperfections),
-        garanties: safeArray((a as any).garanties),
-        confort: safeArray(a.confort),
-        multimedia: safeArray(a.multimedia),
-        securite: safeArray(a.securite),
-        videos360: safeArray(a.videos360),
-        videosNormales: safeArray(a.videosNormales),
-        photos,
+        pointsForts: safeArray(publicRow.pointsForts),
+        equipements: safeArray(publicRow.equipements),
+        imperfections: safeArray(publicRow.imperfections),
+        garanties: safeArray(publicRow.garanties),
+        confort: safeArray(publicRow.confort),
+        multimedia: safeArray(publicRow.multimedia),
+        securite: safeArray(publicRow.securite),
+        videos360: safeArray(publicRow.videos360),
+        videosNormales: safeArray(publicRow.videosNormales),
+        photos: a.ownership==="partenaire"&&!isOwner&&!isAdmin?photos.filter(p=>neutralSourcedMedia(p.url,supplierMask)!==null):photos,
         vendeur: owner
-          ? estDirection(owner.role)
+          ? (estDirection(owner.role)||a.ownership==="partenaire")
             ? {
                 id: owner.id,
                 name: IDENTITE_OFFICIELLE.nom,
                 accountType: owner.accountType,
                 rating: owner.rating,
                 reviewCount: owner.reviewCount,
-                phone: a.contactTelephone || IDENTITE_OFFICIELLE.telephone,
+                phone: a.ownership==="partenaire"?IDENTITE_OFFICIELLE.telephone:a.contactTelephone || IDENTITE_OFFICIELLE.telephone,
               }
             : {
                 id: owner.id,

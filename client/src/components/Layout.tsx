@@ -212,12 +212,15 @@ function BackButton() {
   const t=useNavigationTranslation();
   const navigate = useNavigate();
   if (location.pathname === "/") return null;
+  // MAIN's shared app header already reserves the real status-bar inset.
+  // Keep the existing back action but make its auth hit target accessible.
+  const mainAuthBack=isMainInstalledPresentation()&&["/connexion","/inscription","/reset-password"].includes(location.pathname.replace(/\/+$/,""));
   return (
     <div className="container-page pt-3">
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="flex items-center gap-1 text-sm font-medium text-[#6B7280] hover:text-[#111] transition"
+        className={"flex items-center gap-1 text-sm font-medium text-[#6B7280] hover:text-[#111] transition"+(mainAuthBack?" mka-main-auth-back min-h-11 px-2":"")}
       >
         <span className="text-lg leading-none">←</span> {t("Retour")}
       </button>

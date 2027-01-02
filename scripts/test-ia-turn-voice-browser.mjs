@@ -225,7 +225,8 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   assert.equal(await page.evaluate(()=>window.__voice.active),0,"no local ASR while response is speaking");
   await page.evaluate(()=>window.__voice.utterances.at(-1).onend?.());await page.waitForFunction(()=>window.__voice.active===1);
   if(mode==="native-tts"){
-    const played=await page.evaluate(()=>window.__voice.ttsCalls.find(c=>c.method==="speak"));
+    const spoken=await page.evaluate(()=>window.__voice.ttsCalls.filter(c=>c.method==="speak"));
+    assert.equal(spoken.length,2,"preview and response each play once");assert.match(spoken[0].options.text,/aperçu de ma voix/);const played=spoken.at(-1);
     assert.equal(played.options.name,"Android FR fixture");assert.equal(played.options.language,"fr-FR");assert.equal(played.options.text,"Réponse vocale de contrôle");
     await page.evaluate(()=>window.__voice.nativeFinish("Deuxième tour Android"));await page.waitForFunction(()=>window.__voice.utterances.length===2);
     await page.evaluate(()=>window.__voice.utterances.at(-1).onstart?.());

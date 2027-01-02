@@ -631,6 +631,9 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_supplier_publication_atomic'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_publication_atomic npm run db:migrate
           PUBLICATION_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_publication_atomic node --import tsx --test server/vehicle-engine/__tests__/publication-atomic.integration.test.ts
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_supplier_privacy'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_privacy npm run db:migrate
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_supplier_privacy NODE_ENV=test JWT_SECRET=isolated-test-fixture-secret node --import tsx --test server/routers/__tests__/supplier-public-boundary.integration.test.ts
       - name: Bus inter-moteurs — projection PostgreSQL et diagnostic indépendant en lecture
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_bus_observability'
