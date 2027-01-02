@@ -62,6 +62,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Notification OS",
     category: "transversal",
     dependencies: ["core", "identity", "language", "contract"],
+    optionalReadDependencies: ["achat","supplier_engine"], // Privacy projection reads are not commercial activation prerequisites.
     description: "Multi-canaux (email, SMS, push, in-app), templates multi-langues, préférences utilisateur, dispatch avec journal et accusés transactionnels des demandes persistées.",
     state: "active",
   },
@@ -148,6 +149,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "SEO Engine",
     category: "transversal",
     dependencies: ["core","smart","country","language","avis_reputation","event_bus","garage","indexation","redirection"],
+    optionalReadDependencies: ["achat","supplier_engine"], // Privacy projection reads are not commercial activation prerequisites.
     description: "SEO automatique et indexation.",
     state: "active",
   },
@@ -268,6 +270,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Product Page Engine",
     category: "transversal",
     dependencies: ["core", "achat", "order_engine"],
+    optionalReadDependencies: ["supplier_engine"], // Privacy projection reads are not commercial activation prerequisites.
     description:
       "Demande Direction (26/10) : configuration adaptative de la fiche produit officielle MKA.P-MS (Vehicule.tsx) — une structure commune qui s'adapte au type de véhicule, au type de vente et au statut (vente_normale / sur_commande / constructeur_mkapms), comme une fiche produit Amazon. Réutilise les projections déjà strictement non confidentielles d'Order Engine (jamais une nouvelle lecture de supplier_profiles ni du prix fournisseur). Type constructeur_mkapms préparé pour les futurs véhicules fabriqués par MKA.P-MS — drapeau toujours faux aujourd'hui, aucune annonce existante concernée. Active dès ce lot : appelé par Vehicule.tsx dès la publication de ce moteur, jamais un moteur en place mais non connecté.",
     state: "active",
@@ -277,7 +280,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Search Engine",
     category: "transversal",
     dependencies: ["core","permission","avis_reputation","identity"],
-    optionalReadDependencies: ["garage"], // Reuses the public garage visibility predicate.
+    optionalReadDependencies: ["garage","supplier_engine"], // Reuses the public garage visibility predicate.
     description: "Recherche universelle unifiée (Search OS).",
     state: "active",
   },
@@ -365,6 +368,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Supplier Engine",
     category: "transversal",
     dependencies: ["core", "country", "partner_engine", "identity"],
+    optionalReadDependencies: ["order_engine","parts_engine","vehicle_engine","workflow"], // Privacy projection reads are not commercial activation prerequisites.
     description:
       "LOT 1 du Plan Maître Fournisseurs : registre fournisseur (au-dessus d'un partenaire déjà existant), onboarding avec validation Direction obligatoire, Connector Engine et Universal Mapping Engine. LOT 7 (suite) : RBAC Fournisseur/Transporteur (supplier_carrier_accounts) — rôles isolés, jamais dans ADMIN_ROLES/DIRECTION_ROLES/PRO_ROLES, aucun compte réel ouvert sans octroi PDG explicite. Staging tant qu'aucun fournisseur réel n'a été activé de bout en bout.",
     state: "staging",
@@ -419,7 +423,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Pièces Auto Engine",
     category: "univers",
     dependencies: ["core","identity","payment","notification","product_engine","avis_reputation","event_bus","payment_orchestrator","proximity_engine","achat"],
-    optionalReadDependencies: ["logistics_engine","boutons"],
+    optionalReadDependencies: ["logistics_engine","boutons","supplier_engine"],
     description: "Boutiques, stocks, références, commandes et rattachement autorisé aux devis garage.",
     state: "active",
   },
@@ -485,7 +489,7 @@ export const ENGINE_CATALOG: EngineSeed[] = [
     label: "Univers Achat Engine",
     category: "univers",
     dependencies: ["core","permission","search","audit","avis_reputation","country","event_bus","livraison_vehicule","messaging","notification","payment","risque_import","smart","visibility","estimation","redirection","seo","identity","garage","analytics"],
-    optionalReadDependencies: ["logistics_engine"],
+    optionalReadDependencies: ["logistics_engine","supplier_engine"],
     description: "Univers Achat : parcours acheteur, filtres, favoris, mise en relation.",
     state: "active",
   },

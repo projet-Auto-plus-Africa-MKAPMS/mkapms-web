@@ -97,7 +97,7 @@ export const partsEngineRouter = router({
     .input(z.object({ crossReferenceId: z.number().int().positive(), decision: z.enum(["confirme", "ecarte"]) }))
     .mutation(({ ctx, input }) => deciderEquivalence({ ...input, actorId: ctx.user.uid })),
 
-  rechercherEquivalences: publicProcedure.input(z.object({ referenceOem: z.string().min(1).max(96) })).query(({ input }) => rechercherEquivalences(input.referenceOem)),
+  rechercherEquivalences: publicProcedure.input(z.object({ referenceOem: z.string().min(1).max(96) })).query(async ({ input }) => (await rechercherEquivalences(input.referenceOem)).map(({id,referenceOem,referenceAlternative,marqueAlternative,status,confidencePct})=>({id,referenceOem,referenceAlternative,marqueAlternative,status,confidencePct}))),
 
   // ── Parts Compatibility Engine ───────────────────────────────────────
   analyserCompatibilite: adminProcedure

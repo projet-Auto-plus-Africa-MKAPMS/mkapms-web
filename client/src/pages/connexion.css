@@ -32,8 +32,11 @@
 @media(min-width:768px){.mka-auth-page{min-height:calc(100dvh - 72px);padding-top:28px}.mka-auth-brand{margin-bottom:17px}.mka-auth-card{padding:22px}.mka-auth-fields{gap:13px}}
 @media(max-height:700px){.mka-auth-page{padding-top:8px}.mka-auth-brand{margin-bottom:8px}.mka-auth-divider{margin:9px 0}}
 
-/* Native-only service entry: no MAIN shared navigation around auth fields. */
-.mka-auth-page[data-native-auth]{--auth-tone:#183651;--auth-accent:#d4af37;min-height:100dvh;padding:14px max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,var(--auth-tint),#f7f9fb 44%,#f3f6f8)}
+/* Dedicated authentication has no shared status/header spacer. Reserve the
+   device's actual top inset once and a small gap; desktop and Android surfaces
+   already limited by the OS get only the ordinary 22px spacing. MAIN's shared
+   header owns its inset and does not use this rule. */
+.mka-auth-page[data-native-auth]{--auth-tone:#183651;--auth-accent:#d4af37;--mka-auth-safe-top:env(safe-area-inset-top,0px);min-height:100dvh;padding:max(22px,calc(var(--mka-auth-safe-top) + 8px)) max(12px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:linear-gradient(180deg,var(--auth-tint),#f7f9fb 44%,#f3f6f8)}
 .mka-auth-page[data-native-auth="pro"]{--auth-tone:#152b45;--auth-tint:#e7edf5;--auth-accent:#e0bb68}
 .mka-auth-page[data-native-auth="intelligence"]{--auth-tone:#123d56;--auth-tint:#e6f3f4;--auth-accent:#b9e9e9}
 .mka-auth-page[data-native-auth="investor"]{--auth-tone:#1b3c37;--auth-tint:#eaf1e7;--auth-accent:#d5b86b}

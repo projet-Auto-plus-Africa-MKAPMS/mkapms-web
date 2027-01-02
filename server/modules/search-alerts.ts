@@ -1,6 +1,8 @@
 /** Raccordement existant Recherche → Annonces → Notifications internes. */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
+import {pourLePublic} from "./annonce-publique.js";
+import {vehiclePublicSupplierMasks} from "./supplier-public-boundary.js";
 import { annonces, savedSearches, notifications } from "../schema.js";
 type AnnonceRow = typeof annonces.$inferSelect;
 export function matchesFilters(a: AnnonceRow, f: Record<string, unknown>): boolean {
@@ -30,18 +32,19 @@ export function matchesFilters(a: AnnonceRow, f: Record<string, unknown>): boole
 
 export async function notifyMatchingSearches(a: AnnonceRow) {
   if (a.status !== "publiee") return;
+  const visible=a.ownership==="partenaire"?pourLePublic(a,(await vehiclePublicSupplierMasks([a.id])).get(a.id)):a;
   await db.transaction(async tx => {
     // Sérialise les reprises du même événement sans bloquer les autres annonces.
     await tx.execute(sql`select pg_advisory_xact_lock(7301, ${a.id})`);
     const recherches = await tx.select().from(savedSearches).where(and(eq(savedSearches.alertEnabled, true), eq(savedSearches.univers, a.type)));
     for (const recherche of recherches) {
-      if (recherche.userId === a.ownerId || !matchesFilters(a, (recherche.filters ?? {}) as Record<string, unknown>)) continue;
+      if (recherche.userId === a.ownerId || !matchesFilters(visible, (recherche.filters ?? {}) as Record<string, unknown>)) continue;
       const title = `Nouvelle annonce pour « ${recherche.label} »`;
       const url = `/vehicule/${a.id}`;
       const [existing] = await tx.select({ id: notifications.id }).from(notifications).where(and(eq(notifications.userId, recherche.userId), eq(notifications.type, "saved_search"), eq(notifications.title, title), eq(notifications.url, url))).limit(1);
       if (existing) continue;
       await tx.insert(notifications).values({ userId: recherche.userId, type: "saved_search", title,
-        body: `${a.titre} — ${a.prix} ${a.devise}`, url });
+        body: `${visible.titre} — ${a.prix} ${a.devise}`, url });
       await tx.update(savedSearches).set({ lastNotifiedAt: new Date() }).where(eq(savedSearches.id, recherche.id));
     }
   });

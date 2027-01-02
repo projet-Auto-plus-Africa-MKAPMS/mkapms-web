@@ -104,11 +104,11 @@ export interface PerimetreMoteur {
 }
 
 export const MOTEURS_TOTAL = 99;
-export const MANQUES_TOTAL = 506;
+export const MANQUES_TOTAL = 504;
 export const MANQUES_PAR_GENRE: Readonly<Record<string, number>> = {
   "bouton_sans_action": 6,
-  "dependance_non_declaree": 110,
-  "dependance_sans_preuve": 53,
+  "dependance_non_declaree": 109,
+  "dependance_sans_preuve": 52,
   "sans_logique_serveur": 9,
   "sans_ecran": 8,
   "ecran_sans_contenu": 307,
@@ -487,10 +487,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "search",
       "seo",
       "smart",
+      "supplier_engine",
       "visibility"
     ],
     "dependancesLecturesOptionnelles": [
-      "logistics_engine"
+      "logistics_engine",
+      "supplier_engine"
     ],
     "dependances": [
       "analytics",
@@ -517,6 +519,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "search",
       "seo",
       "smart",
+      "supplier_engine",
       "visibility"
     ],
     "integrationsTechniques": [],
@@ -611,6 +614,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/annonces.ts importe smart-engine/services/search-taxonomy.ts",
         "routers/annonces.ts importe smart-engine/services/user-memory.ts"
       ],
+      "supplier_engine": [
+        "modules/annonce-publique.ts importe modules/supplier-public-boundary.ts",
+        "routers/annonces.ts importe modules/supplier-public-boundary.ts",
+        "routers/devis.ts importe modules/supplier-public-boundary.ts"
+      ],
       "visibility": [
         "routers/annonces.ts importe visibility-os/index.ts"
       ]
@@ -631,12 +639,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "location",
       "location_particulier",
       "location_pro",
+      "notification",
       "order_engine",
       "payment",
       "pieces",
       "pro_portal",
       "product_page_engine",
       "search",
+      "seo",
       "vente",
       "vente_particulier",
       "vo_engine"
@@ -3853,7 +3863,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/reviewsV2.ts importe notification-os/triggers.ts"
       ],
       "parts_engine": [
-        "reputation-engine/public-pages.ts importe parts-engine/schema.ts"
+        "reputation-engine/public-pages.ts importe parts-engine/schema.ts",
+        "reputation-engine/service.ts importe parts-engine/schema.ts"
       ],
       "smart": [
         "reputation-engine/audience.ts importe smart-engine/schema.ts",
@@ -15218,21 +15229,32 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "language"
     ],
     "dependancesDetectees": [
+      "achat",
       "contract",
       "core",
       "identity",
-      "language"
+      "language",
+      "supplier_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "achat",
+      "supplier_engine"
     ],
     "dependances": [
+      "achat",
       "contract",
       "core",
       "identity",
-      "language"
+      "language",
+      "supplier_engine"
     ],
     "integrationsTechniques": [
       "identity"
     ],
     "preuvesDependances": {
+      "achat": [
+        "modules/search-alerts.ts importe modules/annonce-publique.ts"
+      ],
       "contract": [
         "client/src/pages/notifications/SignaturesGlobales.tsx appelle trpc.contracts"
       ],
@@ -15249,6 +15271,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "language": [
         "notification-os/request-receipts.ts importe language-os/index.ts",
         "notification-os/triggers.ts importe language-os/index.ts"
+      ],
+      "supplier_engine": [
+        "modules/search-alerts.ts importe modules/supplier-public-boundary.ts"
       ]
     },
     "dependants": [
@@ -15722,6 +15747,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "payment",
       "payout_engine",
       "permission",
+      "supplier_engine",
       "vehicle_engine"
     ],
     "dependances": [
@@ -15782,6 +15808,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "order-engine/index.ts filtre par rôle (procédure pro/admin/direction/PDG)",
         "order-engine/vehicule-sur-commande-ia.ts filtre par rôle (procédure pro/admin/direction/PDG)"
       ],
+      "supplier_engine": [
+        "order-engine/index.ts importe modules/supplier-public-boundary.ts"
+      ],
       "vehicle_engine": [
         "order-engine/service.ts importe vehicle-engine/service.ts",
         "order-engine/vehicule-sur-commande-ia.ts importe vehicle-engine/service.ts"
@@ -15795,7 +15824,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "document",
       "monitoring",
       "payment",
-      "product_page_engine"
+      "product_page_engine",
+      "supplier_engine"
     ],
     "evenementsPublies": [
       "commande.acompte_recu",
@@ -15990,10 +16020,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "payout_engine — order-engine/service.ts importe payout-engine/service.ts"
-      },
-      {
-        "genre": "dependance_sans_preuve",
-        "detail": "supplier_engine"
       },
       {
         "genre": "dependance_sans_preuve",
@@ -16597,7 +16623,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "avis_reputation",
       "logistics_engine",
       "payment",
-      "pieces"
+      "pieces",
+      "supplier_engine"
     ],
     "evenementsPublies": [
       "part.compatibility.checked",
@@ -17747,11 +17774,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "payment_orchestrator",
       "product_engine",
       "redirection",
-      "smart"
+      "smart",
+      "supplier_engine"
     ],
     "dependancesLecturesOptionnelles": [
       "boutons",
-      "logistics_engine"
+      "logistics_engine",
+      "supplier_engine"
     ],
     "dependances": [
       "achat",
@@ -17768,7 +17797,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "product_engine",
       "proximity_engine",
       "redirection",
-      "smart"
+      "smart",
+      "supplier_engine"
     ],
     "integrationsTechniques": [
       "identity"
@@ -17823,6 +17853,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "smart": [
         "routers/pieces.ts importe smart-engine/services/rate-limiter.ts"
+      ],
+      "supplier_engine": [
+        "routers/pieces.ts importe modules/supplier-public-boundary.ts"
       ]
     },
     "dependants": [
@@ -19284,13 +19317,18 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "dependancesDetectees": [
       "core",
       "identity",
-      "order_engine"
+      "order_engine",
+      "supplier_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "supplier_engine"
     ],
     "dependances": [
       "achat",
       "core",
       "identity",
-      "order_engine"
+      "order_engine",
+      "supplier_engine"
     ],
     "integrationsTechniques": [
       "identity"
@@ -19306,6 +19344,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "order_engine": [
         "product-page-engine/service.ts importe order-engine/service.ts"
+      ],
+      "supplier_engine": [
+        "product-page-engine/service.ts importe modules/supplier-public-boundary.ts"
       ]
     },
     "dependants": [
@@ -22509,10 +22550,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "garage",
       "identity",
       "payment",
-      "permission"
+      "permission",
+      "supplier_engine"
     ],
     "dependancesLecturesOptionnelles": [
-      "garage"
+      "garage",
+      "supplier_engine"
     ],
     "dependances": [
       "achat",
@@ -22522,7 +22565,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "garage",
       "identity",
       "payment",
-      "permission"
+      "permission",
+      "supplier_engine"
     ],
     "integrationsTechniques": [
       "identity",
@@ -22555,6 +22599,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "permission": [
         "search-os/index.ts filtre par rôle (procédure pro/admin/direction/PDG)"
+      ],
+      "supplier_engine": [
+        "search-os/index.ts importe modules/supplier-public-boundary.ts"
       ]
     },
     "dependants": [
@@ -22700,6 +22747,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "smart"
     ],
     "dependancesDetectees": [
+      "achat",
       "avis_reputation",
       "core",
       "country",
@@ -22709,9 +22757,15 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "language",
       "payment",
       "redirection",
-      "smart"
+      "smart",
+      "supplier_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "achat",
+      "supplier_engine"
     ],
     "dependances": [
+      "achat",
       "avis_reputation",
       "core",
       "country",
@@ -22721,10 +22775,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "language",
       "payment",
       "redirection",
-      "smart"
+      "smart",
+      "supplier_engine"
     ],
     "integrationsTechniques": [],
     "preuvesDependances": {
+      "achat": [
+        "seo.ts importe modules/annonce-publique.ts"
+      ],
       "avis_reputation": [
         "routers/seo.ts importe reputation-engine/seo.ts",
         "seo.ts importe reputation-engine/seo.ts",
@@ -22764,6 +22822,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routers/seo.ts importe smart-engine/services/activity-log.ts",
         "seo-hooks.ts importe smart-engine/services/activity-log.ts",
         "seo-keywords-catalog.ts importe smart-engine/schema.ts"
+      ],
+      "supplier_engine": [
+        "seo.ts importe modules/supplier-public-boundary.ts"
       ]
     },
     "dependants": [
@@ -23636,13 +23697,14 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "etatDeclare": "staging",
     "dossiers": [
       "supplier-engine",
-      "routers/supplier-portal.ts"
+      "routers/supplier-portal.ts",
+      "modules/supplier-public-boundary.ts"
     ],
     "routeurs": [
       "supplierEngine",
       "supplierPortal"
     ],
-    "fichiersServeur": 6,
+    "fichiersServeur": 7,
     "dependancesDeclarees": [
       "core",
       "country",
@@ -23654,7 +23716,16 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "order_engine",
       "partner_engine",
+      "parts_engine",
+      "vehicle_engine",
+      "workflow"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "order_engine",
+      "parts_engine",
+      "vehicle_engine",
       "workflow"
     ],
     "dependances": [
@@ -23662,7 +23733,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
+      "order_engine",
       "partner_engine",
+      "parts_engine",
+      "vehicle_engine",
       "workflow"
     ],
     "integrationsTechniques": [
@@ -23674,9 +23748,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "supplier-engine/service.ts importe modules/contracts.ts"
       ],
       "core": [
+        "modules/supplier-public-boundary.ts importe db.ts",
         "routers/supplier-portal.ts importe trpc.ts",
-        "routers/supplier-portal.ts importe db.ts",
-        "supplier-engine/access.ts importe db.ts"
+        "routers/supplier-portal.ts importe db.ts"
       ],
       "country": [
         "supplier-engine/service.ts importe country-os/index.ts",
@@ -23688,22 +23762,37 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "supplier-engine/index.ts exige une session Identity (procédure protégée)",
         "supplier-engine/service.ts importe identity-os/contract.ts"
       ],
+      "order_engine": [
+        "modules/supplier-public-boundary.ts importe order-engine/schema.ts"
+      ],
       "partner_engine": [
         "client/src/pages/superadmin/GestionFournisseurs.tsx appelle trpc.partners"
       ],
+      "parts_engine": [
+        "modules/supplier-public-boundary.ts importe parts-engine/schema.ts"
+      ],
+      "vehicle_engine": [
+        "modules/supplier-public-boundary.ts importe vehicle-engine/schema.ts"
+      ],
       "workflow": [
+        "modules/supplier-public-boundary.ts importe modules/operations.ts",
         "routers/supplier-portal.ts importe modules/operations.ts",
-        "supplier-engine/access.ts importe modules/operations.ts",
-        "supplier-engine/service.ts importe modules/operations.ts"
+        "supplier-engine/access.ts importe modules/operations.ts"
       ]
     },
     "dependants": [
+      "achat",
       "document_engine",
       "logistics_engine",
+      "notification",
       "order_engine",
       "partner_outreach_engine",
       "parts_engine",
       "payout_engine",
+      "pieces",
+      "product_page_engine",
+      "search",
+      "seo",
       "vehicle_engine",
       "vente"
     ],
@@ -23812,10 +23901,6 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       {
         "genre": "dependance_non_declaree",
         "detail": "contract — supplier-engine/service.ts importe contract-os/index.ts"
-      },
-      {
-        "genre": "dependance_non_declaree",
-        "detail": "workflow — routers/supplier-portal.ts importe modules/operations.ts"
       }
     ]
   },
@@ -24348,7 +24433,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "event_bus",
       "logistics_engine",
       "order_engine",
-      "payout_engine"
+      "payout_engine",
+      "supplier_engine"
     ],
     "evenementsPublies": [
       "vehicule.controle_qualite",

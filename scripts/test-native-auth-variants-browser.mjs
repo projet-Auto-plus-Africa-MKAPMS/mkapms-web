@@ -4,7 +4,7 @@ const {chromium,webkit}=await import(process.env.PLAYWRIGHT_ENTRY||'playwright')
 const base=process.env.QA_BASE_URL||'http://127.0.0.1:5192';const origin=new URL(base).origin;
 assert(['127.0.0.1','localhost'].includes(new URL(base).hostname));
 const ua='Mozilla/5.0 (Linux; Android 15; sdk_gphone64_x86_64 Build/AP3A.241005.015; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.200 Mobile Safari/537.36';
-const contexts=[['small',chromium,{width:320,height:740}],['mobile',chromium,{width:390,height:844}],['tablet',chromium,{width:768,height:1024}],['webkit-mobile',webkit,{width:390,height:844}]];
+const contexts=[['small',chromium,{width:320,height:740}],['mobile',chromium,{width:390,height:844}],['tablet',chromium,{width:768,height:1024}],['desktop',chromium,{width:1440,height:900}],['webkit-mobile',webkit,{width:390,height:844}],['webkit-large',webkit,{width:430,height:932}]];
 const domains=[{code:'automobile',libelle:'Automobile & plateforme',effet:'Véhicules',limite:'Aucun diagnostic certain.'},{code:'professionnel',libelle:'Travail & activité professionnelle',effet:'Devis',limite:'Ne remplace pas un comptable.'},{code:'vie_quotidienne',libelle:'Fixture non autorisée',effet:'Fixture',limite:'Fixture'}];
 const codes=['vente_particulier','vente_pro','vente_officiel','location_particulier','location_pro','garage','atelier','depannage','auction_engine','controle_technique','livraison','livraison_vehicule','pieces','transport','assurance','comptabilite'];
 for(const [name,engine,viewport] of contexts){
@@ -65,7 +65,13 @@ for(const [name,engine,viewport] of contexts){
  const variants={grandpublic:'/compte',pro:'/espace-pro',intelligence:'/intelligence',investor:'/investissement',command:'/admin',web:'/compte'};
  async function overflow(p){assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2),false);}
  async function login(p,email='fixture@example.invalid'){await p.locator('input[type=email]').fill(email);await p.locator('input[type=password]').fill('fixture-only-password');await p.getByRole('button',{name:'Se connecter',exact:true}).click();}
- async function verifyBrand(p,variant){const dedicated=!['grandpublic','web'].includes(variant);if(dedicated){await p.getByTestId(`native-auth-brand-${variant}`).waitFor();assert.equal(await p.locator('.mka-shared-layout,[data-assistant-flottant]').count(),0);assert.equal(await p.getByTestId(`native-auth-brand-${variant}`).getByRole('link').getAttribute('href'),variants[variant]);}else{assert.equal(await p.locator('[data-testid^="native-auth-brand-"]').count(),0);await p.getByTestId('connexion-logo').waitFor();}await overflow(p);}
+ async function verifyBrand(p,variant){const dedicated=!['grandpublic','web'].includes(variant);if(dedicated){await p.getByTestId(`native-auth-brand-${variant}`).waitFor();assert.equal(await p.locator('.mka-shared-layout,[data-assistant-flottant]').count(),0);assert.equal(await p.getByTestId(`native-auth-brand-${variant}`).getByRole('link').getAttribute('href'),variants[variant]);
+   // Actual page geometry with OS-provided inset simulated. Each value is
+   // independent, including zero on surfaces already constrained by the OS.
+   const inspect=()=>p.evaluate(()=>{const page=document.querySelector('.mka-auth-page[data-native-auth]'),link=page.querySelector('.mka-dedicated-auth-back'),r=link.getBoundingClientRect(),box=page.getBoundingClientRect();return {pad:parseFloat(getComputedStyle(page).paddingTop),top:r.top-box.top,h:r.height,right:r.right,width:innerWidth,visibleTop:r.top,visibleBottom:r.bottom,viewportHeight:innerHeight};});
+   for(const inset of [0,24,47,59]){await p.locator('.mka-auth-page[data-native-auth]').evaluate((el,n)=>el.style.setProperty('--mka-auth-safe-top',n+'px'),inset);const g=await inspect();const expected=Math.max(22,inset+8);assert(Math.abs(g.pad-expected)<=1&&Math.abs(g.top-expected)<=2&&g.h>=44&&g.right<=g.width+1&&g.visibleTop>=0&&g.visibleBottom<=g.viewportHeight+1,JSON.stringify({inset,g,expected}));}
+   await p.locator('.mka-auth-page[data-native-auth]').evaluate(el=>el.style.removeProperty('--mka-auth-safe-top'));
+ }else{assert.equal(await p.locator('[data-testid^="native-auth-brand-"]').count(),0);await p.getByTestId('connexion-logo').waitFor();const mainBack=p.locator('.mka-main-auth-back');if(variant==='grandpublic'){assert.equal(await mainBack.count(),1);assert((await mainBack.boundingBox()).height>=44);assert.equal(await mainBack.evaluate(el=>el.closest('.mka-shared-layout')!==null),true);}else assert.equal(await mainBack.count(),0);}await overflow(p);}
  try{
  for(const [variant,start] of Object.entries(variants)){
   if(process.env.QA_VARIANT&&!process.env.QA_VARIANT.split(',').includes(variant))continue;

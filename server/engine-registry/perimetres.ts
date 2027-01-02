@@ -678,7 +678,7 @@ export const PERIMETRES: PerimetreDeclare[] = [
     // honnêtement déclaré en staging tant que la Direction n'a pas validé un
     // premier fournisseur réel de bout en bout.
     moteur: "supplier_engine",
-    dossiers: ["supplier-engine", "routers/supplier-portal.ts"],
+    dossiers: ["supplier-engine", "routers/supplier-portal.ts", "modules/supplier-public-boundary.ts"],
     routeurs: ["supplierEngine", "supplierPortal"],
     routes: ["/espace-fournisseur", "/espace-transporteur", "/superadmin/fournisseurs"],
   },

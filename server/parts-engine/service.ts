@@ -779,7 +779,7 @@ export async function validerEtPublier(input: { supplierItemId: number; actorId:
     } else {
       const [shop] = await tx
         .insert(partsShops)
-        .values({ ownerId: input.actorId, type: "grossiste", nom: `Fournisseur ${supplier.reference} (${supplier.companyLegalName})`, countryCode: supplier.countryCode, active: true })
+        .values({ ownerId: input.actorId, type: "grossiste", nom: "MKA.P-MS — Approvisionnement", countryCode: supplier.countryCode, active: true })
         .returning();
       await tx.insert(partsSupplierShopLinks).values({ supplierProfileId: item.supplierProfileId, shopId: shop.id, technique: true });
       shopId = shop.id;

@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../../db.js";
 import { annonces } from "../../schema.js";
+import {partners} from "../../modules/operations.js";
+import {supplierProfiles} from "../../supplier-engine/schema.js";
 import { orderListings } from "../../order-engine/schema.js";
 import * as orderEngine from "../../order-engine/service.js";
 import * as productPageEngine from "../service.js";
@@ -26,7 +28,8 @@ function verif(nom: string, condition: boolean) {
 }
 
 const EMPLOYEE_ID = 930101;
-const SUPPLIER_PROFILE_ID = 930102;
+let SUPPLIER_PROFILE_ID:number;
+let fixturePartnerId:number|undefined;
 
 let idsAnnonces: number[] = [];
 
@@ -36,6 +39,7 @@ async function nettoyer() {
     await db.delete(annonces).where(inArray(annonces.id, idsAnnonces));
     idsAnnonces = [];
   }
+  if(fixturePartnerId!==undefined){await db.delete(supplierProfiles).where(eq(supplierProfiles.id,SUPPLIER_PROFILE_ID));await db.delete(partners).where(eq(partners.id,fixturePartnerId));fixturePartnerId=undefined;}
 }
 
 async function creerAnnonce(values: Partial<typeof annonces.$inferInsert>): Promise<number> {
@@ -61,6 +65,8 @@ const caller = appRouter.createCaller({ req: {} as never, res: {} as never, user
 
 async function main() {
   await nettoyer();
+  const [partner]=await db.insert(partners).values({name:"Fixture Product Supplier"}).returning();fixturePartnerId=partner.id;
+  const [supplier]=await db.insert(supplierProfiles).values({reference:`PPE-FIX-${partner.id}`,partnerId:partner.id,supplierType:"vehicules",companyLegalName:"Fixture Product Supplier",countryCode:"DE"}).returning();SUPPLIER_PROFILE_ID=supplier.id;
 
   // ── 1. Véhicule normal (comportement déjà en place, inchangé) ──────────
   const annonceNormale = await creerAnnonce({ ownership: "client", marque: "Renault", modele: "Clio" });
@@ -106,7 +112,7 @@ async function main() {
   verif("2d. origine/localisation générale exposée, jamais une adresse exacte", configMustang.surCommande?.localisation === "Allemagne");
   verif("2e. délais de livraison exposés", configMustang.surCommande?.delaiLivraisonJours === 10 && configMustang.surCommande?.delaiPreparationJours === 5);
   verif("2f. frais de livraison non renseigné → sur devis", configMustang.surCommande?.fraisLivraison === null && configMustang.surCommande?.fraisSurDevis === true);
-  verif("2g. conditions de réservation (acompte, remboursement, annulation) exposées", configMustang.surCommande?.acompte === "2000" && !!configMustang.surCommande?.conditionsRemboursement && !!configMustang.surCommande?.conditionsAnnulation);
+  verif("2g. conditions de réservation (acompte, remboursement, annulation) exposées", Number(configMustang.surCommande?.acompte) === 2000 && !!configMustang.surCommande?.conditionsRemboursement && !!configMustang.surCommande?.conditionsAnnulation);
   verif("2h. documents requis exposés", configMustang.surCommande?.documentsRequis === "Pièce d'identité, justificatif de domicile");
   // Financement : jamais activé par défaut pour un véhicule sur commande
   // tant qu'un employé ne l'a pas explicitement autorisé (règle PDG).
@@ -127,7 +133,7 @@ async function main() {
   });
   const configPeugeot = await productPageEngine.obtenirConfigurationPageProduit(annoncePeugeot);
   verif("2k. financement affiché quand explicitement autorisé par un employé", configPeugeot.afficherFinancement === true);
-  verif("2l. frais de livraison renseigné → jamais 'sur devis'", configPeugeot.surCommande?.fraisLivraison === "350" && configPeugeot.surCommande?.fraisSurDevis === false);
+  verif("2l. frais de livraison renseigné → jamais 'sur devis'", Number(configPeugeot.surCommande?.fraisLivraison) === 350 && configPeugeot.surCommande?.fraisSurDevis === false);
 
   // ── 3. Futur véhicule constructeur MKA.P-MS (préparation, aucune annonce
   //       existante n'est concernée) ──────────────────────────────────────
