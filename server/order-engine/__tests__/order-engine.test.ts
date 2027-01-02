@@ -153,7 +153,7 @@ async function main() {
 
   await orderEngine.avancerStatut({ orderItemId: commande.id, to: "commande_fournisseur_creee", actorType: "employe", actorId: EMPLOYEE_ID });
   await orderEngine.avancerStatut({ orderItemId: commande.id, to: "vehicule_en_preparation", actorType: "fournisseur", actorId: null });
-  verif("5c. statut public devient 'disponible sur visite' dès la préparation engagée", (await orderEngine.obtenirLabelPublicParAnnonce(annonceId)) === "disponible_sur_visite");
+  verif("5c. préparation seule ne prouve pas une disponibilité sur visite", (await orderEngine.obtenirLabelPublicParAnnonce(annonceId)) === "disponible_sur_commande");
 
   await orderEngine.avancerStatut({ orderItemId: commande.id, to: "transport_organise", actorType: "employe", actorId: EMPLOYEE_ID });
   await orderEngine.avancerStatut({ orderItemId: commande.id, to: "inspection_realisee", actorType: "employe", actorId: EMPLOYEE_ID });

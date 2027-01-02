@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isDirection } from "@shared/roles";
 import { orderSaleReadiness, validOrderPaymentTerms } from "@shared/order-sale-readiness";
 import { useParams, Link, useSearchParams, useLocation } from "react-router-dom";
 import { ChevronLeft, ClipboardList, FileText, Loader2, CheckCircle, RotateCcw, Archive, Euro } from "lucide-react";
@@ -70,6 +71,9 @@ export default function CommandeDetailEmploye() {
   const utils = trpc.useUtils();
   const { data, isLoading, isError } = trpc.orderEngine.detailCommandeEmploye.useQuery({ orderItemId: id });
 
+  const [entity,setEntity]=useState("");
+  const [docRef,setDocRef]=useState<Record<string,string>>({});
+  const entities=trpc.documentOs.legalEntities.list.useQuery(undefined,{enabled:isDirection(user?.role??"")});
   const [prix, setPrix] = useState({ totalAmount: "", depositAmount: "", balanceAmount: "", supplierPrice: "" });
 
   const invalider = () => utils.orderEngine.detailCommandeEmploye.invalidate({ orderItemId: id });
@@ -79,6 +83,7 @@ export default function CommandeDetailEmploye() {
   const poserDecision = trpc.orderEngine.poserDecision.useMutation({ onSuccess: invalider, onError: (e) => alert(e.message) });
   const attribuer = trpc.orderEngine.attribuerEmploye.useMutation({ onSuccess: invalider, onError: (e) => alert(e.message) });
   const genererDocument = trpc.orderEngine.genererDocument.useMutation({ onSuccess: invalider, onError: (e) => alert(e.message) });
+  const rattacher=trpc.orderEngine.enregistrerDocument.useMutation({onSuccess:invalider,onError:e=>alert(e.message)});
 
   if (isLoading) return <div className="min-h-screen bg-[#F5F3EF] flex items-center justify-center"><Loader2 className="animate-spin text-[#D4AF37]" /></div>;
   if (isError || !data) return <div className="p-5 min-h-screen"><p>Dossier indisponible ou non attribué à votre compte.</p><Link to="/vehicule-sur-commande/mes-vehicules" className="underline">Retour aux dossiers autorisés</Link></div>;
@@ -111,7 +116,7 @@ export default function CommandeDetailEmploye() {
               {commande.status === "remise_en_stock" && "Véhicule gardé — remis en disponibilité pour d'autres clients."}
               {commande.status === "annulee" && "Commande annulée."}
               {commande.status === "litige" && "Litige en cours."}
-              {commande.status === "remboursee" && "Commande remboursée."}
+              {commande.status === "remboursee" && "Remboursement enregistré — confirmation financière à vérifier."}
             </p>
           </div>
         ) : (
@@ -166,6 +171,8 @@ export default function CommandeDetailEmploye() {
         {/* Documents (section 11) */}
         <div className="rounded-xl bg-white border border-[#E5E7EB] p-4">
           <h2 className="text-xs font-bold text-[#6B7280] uppercase tracking-wider mb-2">Documents</h2>
+          <p className="mb-2 text-xs text-slate-600">Un document généré est un brouillon du registre, pas une émission ni une signature. Les pièces réelles sont à rattacher après contrôle.</p>
+          {isDirection(user?.role??"")&&<label className="block mb-3 text-xs font-bold">Émetteur juridique explicite (facultatif pour brouillon)<select className="input w-full" value={entity} onChange={e=>setEntity(e.target.value)}><option value="">Brouillon sans émetteur</option>{entities.data?.map(e=><option key={e.code} value={e.code}>{e.legalName??e.code} — {e.countryCode}</option>)}</select></label>}
           <div className="space-y-1.5">
             {DOCUMENT_TYPES.map((d) => {
               const existe = documents.some((doc) => doc.documentType === d.key);
@@ -176,13 +183,13 @@ export default function CommandeDetailEmploye() {
                     {DOCS_EMPLOYE_SEUL.has(d.key) && <span className="text-[9px] text-[#9CA3AF]">(interne)</span>}
                   </span>
                   {existe ? (
-                    <span className="text-[10px] font-bold text-green-600">Généré</span>
+                    <span className="text-[10px] font-bold text-slate-600">Rattaché au registre</span>
                   ) : d.genere ? (
-                    <button onClick={() => genererDocument.mutate({ orderItemId: id, documentType: d.key as never })} disabled={genererDocument.isPending} className="rounded-lg bg-[#D4AF37]/10 px-2.5 py-1 text-[10px] font-bold text-[#D4AF37] disabled:opacity-50">
-                      Générer
+                    <button onClick={() => genererDocument.mutate({ orderItemId: id, documentType: d.key as never, legalEntityCode: entity||undefined })} disabled={genererDocument.isPending} className="rounded-lg bg-[#D4AF37]/10 px-2.5 py-1 text-[10px] font-bold text-[#D4AF37] disabled:opacity-50">
+                      Créer un brouillon
                     </button>
                   ) : (
-                    <span className="text-[9px] text-[#9CA3AF]">Produit par un autre moteur — à rattacher</span>
+                    <div className="flex flex-wrap gap-1 justify-end"><input aria-label={`Identifiant du document ${d.label}`} inputMode="numeric" value={docRef[d.key]??""} onChange={e=>setDocRef(v=>({...v,[d.key]:e.target.value}))} placeholder="ID du registre" className="input w-28 text-xs"/><button type="button" className="rounded bg-slate-100 p-2 text-xs font-bold" disabled={rattacher.isPending||!Number.isSafeInteger(Number(docRef[d.key]))||Number(docRef[d.key])<=0} onClick={()=>rattacher.mutate({orderItemId:id,documentType:d.key as never,docDocumentId:Number(docRef[d.key])})}>Rattacher la pièce</button></div>
                   )}
                 </div>
               );

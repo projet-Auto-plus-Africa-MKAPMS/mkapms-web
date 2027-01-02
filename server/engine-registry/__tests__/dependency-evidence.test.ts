@@ -69,6 +69,11 @@ assert.ok(projection.every(c=>c.productionProof==='non_verifiee'));
 assert.equal(projection.find(c=>c.engine==='document_engine')?.surfaces[0].mounted,true);
 assert.equal(projection.find(c=>c.engine==='supplier_engine')?.surfaces.every(s=>!s.mounted),true);
 assert.equal(projection.filter(c=>c.ci).length,2);
+const checkedAt=Date.now();
+const observedDoc={name:"document_engine",state:"staging",health:"ok",version:"fixture-version",lastHeartbeat:new Date(checkedAt)};
+const mountedDoc=[{namespace:"documentEngine",queries:1,mutations:1}];
+const card=(rows:typeof observedDoc[])=>capabilityProjection(mountedDoc,new Map(),rows,checkedAt).find(c=>c.engine==="document_engine")!;
+assert.equal(card([observedDoc]).technicalStatus,"interfaces_et_sonde_ok");assert.equal(card([observedDoc]).productionProof,"non_verifiee");assert.equal(card([{...observedDoc,health:"down"}]).technicalStatus,"incident_technique");assert.equal(card([{...observedDoc,lastHeartbeat:new Date(checkedAt-16*60*1000)}]).technicalStatus,"non_observe");assert.equal(card([{...observedDoc,state:"disabled"}]).technicalStatus,"non_observe");
 console.log('PASS: eight business gates, unchanged other active engines, separate historical CI and production proof.');
 
 // Exercise the real tRPC middleware and router surfaces (no HTTP or DB call).

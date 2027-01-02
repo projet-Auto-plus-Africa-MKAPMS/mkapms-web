@@ -8368,14 +8368,19 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "core",
       "country",
       "identity",
-      "language"
+      "language",
+      "order_engine"
+    ],
+    "dependancesLecturesOptionnelles": [
+      "order_engine"
     ],
     "dependances": [
       "boutons",
       "core",
       "country",
       "identity",
-      "language"
+      "language",
+      "order_engine"
     ],
     "integrationsTechniques": [],
     "preuvesDependances": {
@@ -8400,6 +8405,10 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "language": [
         "document-os/index.ts importe language-os/index.ts"
+      ],
+      "order_engine": [
+        "document-os/index.ts importe order-engine/schema.ts",
+        "document-os/index.ts importe order-engine/contract.ts"
       ]
     },
     "dependants": [
@@ -8580,6 +8589,13 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       }
     ],
     "ecransHotes": [
+      {
+        "fichier": "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx",
+        "route": "/vehicule-sur-commande/mes-vehicules/:orderItemId",
+        "composants": [
+          "trpc.documentOs"
+        ]
+      },
       {
         "fichier": "client/src/pages/Compte.tsx",
         "route": "/compte/*",
@@ -15256,6 +15272,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "marketing",
       "messaging",
       "monitoring",
+      "order_engine",
       "partner_engine",
       "parts_engine",
       "payment",
@@ -15683,11 +15700,12 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "orderEngine"
     ],
-    "fichiersServeur": 8,
+    "fichiersServeur": 10,
     "dependancesDeclarees": [
       "core",
       "document_engine",
       "event_bus",
+      "notification",
       "payment",
       "permission",
       "supplier_engine",
@@ -15700,6 +15718,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "document",
       "event_bus",
       "identity",
+      "notification",
       "payment",
       "payout_engine",
       "permission",
@@ -15713,6 +15732,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "document_engine",
       "event_bus",
       "identity",
+      "notification",
       "payment",
       "payout_engine",
       "permission",
@@ -15728,17 +15748,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "client/src/pages/vehicule-sur-commande/Portail.tsx appelle trpc.annonces"
       ],
       "core": [
-        "order-engine/index.ts importe trpc.ts",
-        "order-engine/service.ts importe db.ts",
-        "order-engine/service.ts importe schema.ts"
+        "order-engine/activation-proof.ts importe db.ts",
+        "order-engine/activation-proof.ts importe schema.ts",
+        "order-engine/activation-proof.ts importe engine-registry/business-capabilities.ts"
       ],
       "country": [
         "client/src/pages/vehicule-sur-commande/Portail.tsx appelle trpc.country"
       ],
       "document": [
+        "order-engine/activation-proof.ts importe document-os/index.ts",
         "order-engine/index.ts produit un document via Document OS",
-        "order-engine/service.ts importe document-os/index.ts",
-        "order-engine/service.ts produit un document via Document OS"
+        "order-engine/service.ts importe document-os/index.ts"
       ],
       "event_bus": [
         "order-engine/service.ts importe event-bus/service.ts",
@@ -15747,6 +15767,9 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "identity": [
         "order-engine/service.ts importe identity-os/contract.ts"
+      ],
+      "notification": [
+        "order-engine/vehicle-search.ts importe notification-os/request-receipts.ts"
       ],
       "payment": [
         "order-engine/index.ts charge payment-engine/order-checkout-reminders.ts",
@@ -15769,6 +15792,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "achat_officiel",
       "achat_particulier",
       "achat_pro",
+      "document",
       "monitoring",
       "payment",
       "product_page_engine"
@@ -15802,22 +15826,22 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vehicule-sur-commande/mes-commandes/:orderItemId"
         ],
-        "cliquables": 2,
+        "cliquables": 3,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 33,
-        "mots": 99
+        "textes": 35,
+        "mots": 105
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx",
         "routes": [
           "/vehicule-sur-commande/mes-vehicules/:orderItemId"
         ],
-        "cliquables": 8,
+        "cliquables": 9,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 52,
-        "mots": 206
+        "textes": 55,
+        "mots": 239
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/DepotRapide.tsx",
@@ -15835,11 +15859,11 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "routes": [
           "/vehicule-sur-commande/mes-commandes"
         ],
-        "cliquables": 1,
+        "cliquables": 2,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 14,
-        "mots": 45
+        "textes": 23,
+        "mots": 71
       },
       {
         "fichier": "client/src/pages/vehicule-sur-commande/MesVehiculesEmploye.tsx",
@@ -15860,8 +15884,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 17,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 74,
-        "mots": 365
+        "textes": 76,
+        "mots": 373
       }
     ],
     "ecransHotes": [
@@ -15903,6 +15927,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "creerCheckoutSolde",
       "creerCommande",
       "dashboard",
+      "demanderRechercheVehicule",
       "detailCommandeClient",
       "detailCommandeEmploye",
       "enregistrerAnnonceSurCommande",
@@ -15914,6 +15939,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "journalAudit",
       "labelPublic",
       "mesCommandes",
+      "mesRecherchesVehicule",
       "mesVehiculesAttribues",
       "meta",
       "poserDecision",
@@ -15941,8 +15967,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "role:annulee",
       "role:prix_marge_valides"
     ],
-    "textes": 225,
-    "mots": 1005,
+    "textes": 241,
+    "mots": 1078,
     "battement": "sonde",
     "manques": [
       {
@@ -15955,7 +15981,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       },
       {
         "genre": "dependance_non_declaree",
-        "detail": "document — order-engine/index.ts produit un document via Document OS"
+        "detail": "document — order-engine/activation-proof.ts importe document-os/index.ts"
       },
       {
         "genre": "dependance_non_declaree",
@@ -23314,8 +23340,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "cliquables": 92,
         "parMoteur": 0,
         "sansAction": 0,
-        "textes": 374,
-        "mots": 1863
+        "textes": 377,
+        "mots": 1880
       }
     ],
     "ecransHotes": [
@@ -23491,8 +23517,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 450,
-    "mots": 2187,
+    "textes": 453,
+    "mots": 2204,
     "battement": "contrat",
     "manques": [
       {

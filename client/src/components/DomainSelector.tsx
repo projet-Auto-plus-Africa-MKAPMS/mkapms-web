@@ -5,6 +5,8 @@ import { useDomain } from "../lib/domain";
 import type { DomainKey } from "../lib/domain";
 import { ChevronDown, Building2, ArrowUpRight, Check, X, Globe } from "lucide-react";
 import "./DomainSelector.css";
+import {isMainInstalledPresentation} from "../lib/appVariant";
+import RegionalLocaleButton from "./RegionalLocaleButton";
 import { useNavigationTranslation,useInterfaceLanguage } from "../lib/interfaceLanguage";
 import { useCurrency } from "../lib/currency";
 
@@ -71,7 +73,12 @@ function buildDomainUrl(targetHost: string, currentPath: string, token: string |
   return `${base}${sep}_t=${encodeURIComponent(token)}`;
 }
 
-export default function DomainSelector() {
+export default function DomainSelector(){
+  // The domain chooser belongs to the websites. The installed marketplace
+  // uses its own regional preference panel instead of leaving its origin.
+  return isMainInstalledPresentation()?<RegionalLocaleButton className="text-slate-600"/>:<WebsiteDomainSelector/>;
+}
+function WebsiteDomainSelector() {
   const { key: currentKey } = useDomain();
   const t=useNavigationTranslation(); const language=useInterfaceLanguage(); const {country}=useCurrency();
   const [open, setOpen] = useState(false);

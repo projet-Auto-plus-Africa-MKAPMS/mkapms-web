@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { createPortal } from "react-dom";
 import { Mic, MicOff, Settings2, X } from "lucide-react";
 import { type VoiceLanguage } from "../lib/voicePreferences";
-import { chooseLocalVoice, searchableLocaleChoices, matchesVoiceSearch, compatibleLocalVoices, localVoiceOptions, readTurnVoicePreferences, writeTurnVoicePreferences, type TurnVoicePreferences } from "../lib/standaloneVoicePreferences";
+import { chooseLocalVoice, searchableLocaleChoices, matchesVoiceSearch, compatibleLocalVoices, localVoiceOptions, hasLocalVoiceQualityLabel, localVoicePreview, readTurnVoicePreferences, writeTurnVoicePreferences, type TurnVoicePreferences } from "../lib/standaloneVoicePreferences";
 import { isIntelligenceInstalledPresentation } from "../lib/appVariant";
 import { useInterfaceLanguage } from "../lib/interfaceLanguage";
 import { nativeSpeechAvailable, nativeSpeechExpected, startNativeSpeech, resetNativeSpeechConsent } from "../lib/nativeSpeech";
@@ -27,9 +27,10 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   onClose: () => void; onVoiceSettings?: () => void;
 }) {
   const installed=isIntelligenceInstalledPresentation();
+  const iosFallbackVoice=useRef<string|null>(null);
   const [preferences,setPreferences]=useState(()=>readTurnVoicePreferences(initialLanguage,ownerId));
   const {language,voiceLanguage,theme,voiceName,rate,pitch,volume,autoSend}=preferences;
-  const change=<K extends keyof TurnVoicePreferences>(key:K,value:TurnVoicePreferences[K])=>{if(settings){const next={...preferences,[key]:value};preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);}};
+  const change=<K extends keyof TurnVoicePreferences>(key:K,value:TurnVoicePreferences[K])=>{if(settings){if(key==="voiceName"||key==="voiceLanguage"||key==="language")iosFallbackVoice.current=null;const next={...preferences,[key]:value};preferencesRef.current=next;setPreferences(next);writeTurnVoicePreferences(next,ownerId);}};
   const preferencesRef=useRef(preferences);preferencesRef.current=preferences;
   const interfaceLanguage=useInterfaceLanguage();
   const [languageSearch,setLanguageSearch]=useState("");
@@ -126,33 +127,34 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
   const selectedVoice = chooseLocalVoice(allVoices,speechLocale,voiceName);
   const canSpeak=!!selectedVoice&&(isNativeTtsVoice(selectedVoice)?nativeTtsAvailable():!!synth&&typeof SpeechSynthesisUtterance!=="undefined");
   const compatibleVoices=useMemo(()=>compatibleLocalVoices(allVoices,speechLocale),[allVoices,speechLocale]);
+  const availableVoiceBases=useMemo(()=>new Set(allVoices.map(v=>v.lang.split("-")[0].toLowerCase())),[allVoices]);
   const visibleVoices=useMemo(()=>compatibleVoices.filter(v=>v.name===voiceName||matchesVoiceSearch(v.name+" "+v.lang,voiceSearch)),[compatibleVoices,voiceName,voiceSearch]);
   const visibleChoices=useMemo(()=>searchableLocaleChoices(allVoices,language,interfaceLanguage,languageSearch),[allVoices,language,interfaceLanguage,languageSearch]);
   const visibleVoiceLanguages=useMemo(()=>searchableLocaleChoices(allVoices,voiceLanguage,interfaceLanguage,voiceLanguageSearch),[allVoices,voiceLanguage,interfaceLanguage,voiceLanguageSearch]);
   const voiceUnavailable=voicesLoading?"Recherche des voix installées…":nativeMissing||native&&!nativeTtsAvailable()&&!voices.length?"Mettez à jour AL-HUDHUD·M pour retrouver les voix Android.":"Aucune voix locale installée pour cette langue. Sélectionnez une autre langue de lecture ou installez une voix hors ligne dans les réglages de synthèse vocale de votre appareil.";
-  function playReply(reply: string, generation: number, useDefault=false) {
-    pendingAudio.current=reply;setRetryAvailable(false);
+  function playReply(reply: string, generation: number, useDefault=false, preview=false) {
+    if(!preview){pendingAudio.current=reply;setRetryAvailable(false);}
     if (!canSpeak || !selectedVoice) {
-      pauseSession();setPhase("ready");setRetryAvailable(true);setNotice("La voix choisie n’est pas disponible. La réponse écrite est conservée.");return;
+      pauseSession();setPhase("ready");if(!preview)setRetryAvailable(true);setNotice(preview?"La voix choisie n’est pas disponible.":"La voix choisie n’est pas disponible. La réponse écrite est conservée.");return;
     }
     const playback:{cancel:()=>void;utterance?:SpeechSynthesisUtterance}={cancel:()=>{}};
     activePlayback.current=playback;setPhase("starting");
     const current=()=>mounted.current&&sequence.current===generation&&activePlayback.current===playback;
     let started=false;
-    const onStart=()=>{if(current()){started=true;stopTimer();setPhase("speaking");setPulse(n=>n+1);}};
+    const onStart=()=>{if(current()){started=true;if(useDefault&&!preview)iosFallbackVoice.current=selectedVoice.voiceURI;stopTimer();setPhase("speaking");setPulse(n=>n+1);}};
     const onBoundary=()=>{if(current()){if(!started)onStart();setPulse(n=>n+1);}};
     const onEnd=()=>{if(current()){
       if(!started){onError("La lecture vocale n’a pas démarré.");return;}
-      stopTimer();activePlayback.current=null;pendingAudio.current=null;setRetryAvailable(false);setPhase("ready");resumeAfterReply(generation);
+      stopTimer();activePlayback.current=null;setPhase("ready");if(!preview){pendingAudio.current=null;setRetryAvailable(false);resumeAfterReply(generation);}
     }};
     const onError=(message:string)=>{if(current()){
       stopTimer();stopPlayback();
       // On iOS an explicit installed voice may hang. Try the system default
       // for the SAME locale once, only before any answer has been spoken.
-      if(isInstalledIosSpeechOutput()&&!started&&!useDefault&&!isNativeTtsVoice(selectedVoice)){playReply(reply,generation,true);return;}
-      pauseSession();setPhase("ready");setNotice(message);setRetryAvailable(true);
+      if(!preview&&isInstalledIosSpeechOutput()&&!started&&!useDefault&&!isNativeTtsVoice(selectedVoice)){playReply(reply,generation,true,preview);return;}
+      pauseSession();setPhase("ready");setNotice(message);if(!preview)setRetryAvailable(true);
     }};
-    deadline.current=window.setTimeout(()=>onError("La lecture vocale n’a pas démarré."),isInstalledIosSpeechOutput()&&!useDefault?2500:8000);
+    deadline.current=window.setTimeout(()=>onError("La lecture vocale n’a pas démarré."),isInstalledIosSpeechOutput()&&!useDefault&&!preview?(hasLocalVoiceQualityLabel(selectedVoice)||voiceName?2500:1800):8000);
     if(isNativeTtsVoice(selectedVoice)){
       const session=startNativeTts(reply,selectedVoice,{rate,pitch,volume},{onStart,onBoundary,onEnd,onError});
       if(session)playback.cancel=session.cancel;else onError("La lecture Android ne fonctionne pas sur cet appareil.");
@@ -168,6 +170,13 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
     playback.cancel=()=>{u.onstart=null;u.onboundary=null;u.onend=null;u.onerror=null;synth?.cancel();};u.onstart=onStart;u.onboundary=onBoundary;u.onend=onEnd;
     u.onerror=()=>onError("La lecture vocale a été interrompue.");
     try{synth!.resume?.();synth!.speak(u);}catch{onError("La lecture vocale ne fonctionne pas sur cet appareil.");}
+  }
+  function previewVoice(){
+    if(!canSpeak||!selectedVoice||phase!=="ready"||blockedRef.current||locked.current||recognition.current||activePlayback.current||document.hidden)return;
+    pauseSession();setNotice("");
+    // No assistant request and no microphone permission needed for this sample.
+    // Called on a trusted click; shares cancellation/highlight logic with playback.
+    playReply(localVoicePreview(selectedVoice.lang),++sequence.current,false,true);
   }
   function retryReply(){
     const reply=pendingAudio.current;
@@ -218,7 +227,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
             // envoyer de résultat partiel ni garder le microphone ouvert.
             if(allFinal&&current()){
               try{reco.stop();}catch{/* recognition may already have ended */}
-              if(current()){stopTimer();deadline.current=window.setTimeout(()=>{if(current()){const old=recognition.current;finish();try{old?.cancel?.();}catch{/* ended */}}},2000);}
+              if(current()){stopTimer();deadline.current=window.setTimeout(()=>{if(current()){const old=recognition.current;finish();try{old?.cancel?.();}catch{/* ended */}}},900);}
             }
           };
           reco.onerror=e=>handlers.onError(e.error==="not-allowed"||e.error==="service-not-allowed"?"Microphone refusé : vérifiez son autorisation dans votre navigateur.":e.error==="no-speech"?"Aucune parole détectée.":"La reconnaissance vocale a été interrompue.");
@@ -279,7 +288,7 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       const r=await onTurn(q);
       if(!mounted.current||generation!==sequence.current)return;
       if(!r?.ok){pauseSession();setNotice(r?.motifPublic||"La réponse n’est pas disponible.");textRef.current="";setPhase("ready");return;}
-      textRef.current="";playReply(r.reponse,generation);
+      textRef.current="";playReply(r.reponse,generation,!!selectedVoice&&iosFallbackVoice.current===selectedVoice.voiceURI);
     } catch {if(mounted.current&&generation===sequence.current){pauseSession();textRef.current="";setNotice("La demande n’a pas abouti.");setPhase("ready");}}
     finally{if(mounted.current&&generation===sequence.current)locked.current=false;}
   }
@@ -300,9 +309,14 @@ export function TurnVoiceScreen({ initialLanguage, ownerId, blocked, onTurn, onC
       <label>Langue<select aria-label="Langue" value={language} disabled={listening||busy||phase==="speaking"||phase==="starting"} onChange={e=>{change("language",e.target.value);setLanguageSearch("");}}><option value="auto">Automatique</option>{visibleChoices.map(l=><option key={l.id} value={l.id}>{l.label}</option>)}</select></label>
       <label>Apparence<select aria-label="Apparence" value={theme} onChange={e=>change("theme",e.target.value as "normal"|"neige")}><option value="normal">Normal</option><option value="neige">Neige</option></select></label>
       <label className="alhud-turn-search">Rechercher une langue de lecture<input type="search" aria-label="Rechercher une langue de lecture" value={voiceLanguageSearch} onChange={e=>setVoiceLanguageSearch(e.target.value)} placeholder="Français, Wolof, العربية…"/></label>
-      <label>Langue de lecture<select aria-label="Langue de lecture" value={voiceLanguage} disabled={listening||busy||phase==="speaking"||phase==="starting"} onChange={e=>{change("voiceLanguage",e.target.value);setVoiceLanguageSearch("");setVoiceSearch("");}}><option value="auto">Automatique (langue de conversation)</option>{visibleVoiceLanguages.map(l=><option key={l.id} value={l.id}>{l.label}{compatibleLocalVoices(allVoices,l.id).length?" · voix disponible":""}</option>)}</select></label>
+      <label>Langue de lecture<select aria-label="Langue de lecture" value={voiceLanguage} disabled={listening||busy||phase==="speaking"||phase==="starting"} onChange={e=>{change("voiceLanguage",e.target.value);setVoiceLanguageSearch("");setVoiceSearch("");}}><option value="auto">Automatique (langue de conversation)</option>{visibleVoiceLanguages.map(l=><option key={l.id} value={l.id}>{l.label}{availableVoiceBases.has(l.id.split("-")[0].toLowerCase())?" · voix disponible":""}</option>)}</select></label>
       <label>Rechercher une voix<input type="search" aria-label="Rechercher une voix locale" value={voiceSearch} onChange={e=>setVoiceSearch(e.target.value)} placeholder="Nom, langue, accent…"/></label>
-      <label className="alhud-turn-search">Voix locale<select aria-label="Voix locale" value={compatibleVoices.some(v=>v.name===voiceName)?voiceName:""} disabled={!compatibleVoices.length||busy||phase==="speaking"||phase==="starting"} onChange={e=>change("voiceName",e.target.value)}><option value="">Automatique</option>{visibleVoices.map(v=><option key={v.voiceURI+v.lang} value={v.name}>{v.name} ({v.lang})</option>)}</select></label>
+      <label className="alhud-turn-search">Voix locale<select aria-label="Voix locale" value={compatibleVoices.some(v=>v.name===voiceName)?voiceName:""} disabled={!compatibleVoices.length||busy||phase==="speaking"||phase==="starting"} onChange={e=>change("voiceName",e.target.value)}><option value="">Automatique</option>{visibleVoices.map(v=><option key={v.voiceURI+v.lang} value={v.name}>{v.name} ({v.lang}){v.default?" · système":""}</option>)}</select></label>
+      {selectedVoice&&<div className="alhud-turn-voice-preview">
+        <p role="status">{compatibleVoices.length} {compatibleVoices.length===1?"voix locale disponible":"voix locales disponibles"} · {selectedVoice.name}{hasLocalVoiceQualityLabel(selectedVoice)?" · qualité améliorée indiquée par l’appareil":""}{iosFallbackVoice.current===selectedVoice.voiceURI?" · voix système de secours utilisée pendant cette conversation":""}</p>
+        <button type="button" disabled={phase!=="ready"||busy||!canSpeak} onClick={previewVoice}>Écouter cette voix</button>
+        {!compatibleVoices.some(hasLocalVoiceQualityLabel)&&<p>Les voix sont fournies par votre appareil. Sur iPhone et iPad, ouvrez Réglages › Accessibilité › Contenu énoncé (ou Lecture et énonciation) › Voix pour télécharger une voix améliorée si elle est proposée. Sur Android, consultez les réglages de synthèse vocale.</p>}
+      </div>}
       {!!allVoices.length&&<>{([["Vitesse",rate,"rate",.5,1.5],["Hauteur",pitch,"pitch",.5,1.5],["Volume",volume,"volume",0,1]] as const).map(([label,value,key,min,max])=><label key={label}>{label}<input type="range" aria-label={label} min={min} max={max} step=".1" value={value} onChange={e=>change(key,Number(e.target.value))}/></label>)}</>}
       {!canSpeak&&<p role="status">{voiceUnavailable}</p>}
       <p>Conversation par tours mains libres (pas de duplex temps réel). Après autorisation, seul le texte final est envoyé automatiquement et la réponse est lue à voix haute. La réponse utilise uniquement une voix locale compatible de votre appareil. Les langues de conversation et de lecture sont indépendantes ; seules les voix réellement installées sont proposées. Le choix de voix change la prononciation, pas la traduction. La reconnaissance du navigateur peut utiliser son propre service distant ; Android demande l’accord natif adapté. MKA.P-MS reçoit le texte de vos paroles, pas le flux audio.</p>

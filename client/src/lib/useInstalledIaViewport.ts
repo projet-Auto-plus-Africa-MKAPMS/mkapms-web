@@ -1,5 +1,17 @@
 import {useLayoutEffect,type RefObject} from "react";
 
+/** A full-screen iPhone PWA can report a layout that already excludes part
+ * of the physical safe area. Reclaim only a measured, bounded overlapping
+ * reserve (never expand the shell or place its controls outside visualViewport).
+ * Deduct the top inset conservatively before attributing any gap to the bottom. */
+export function installedIaDockOffset({layoutHeight,visibleTop,visibleHeight,visibleWidth,screenHeight,screenWidth,safeTop,safeBottom,fullScreenIphone,editing,zoomed}:{layoutHeight:number;visibleTop:number;visibleHeight:number;visibleWidth:number;screenHeight:number;screenWidth:number;safeTop:number;safeBottom:number;fullScreenIphone:boolean;editing:boolean;zoomed:boolean}){
+ const outsideLayout=Math.max(0,layoutHeight-visibleTop-visibleHeight);
+ const screenGap=screenHeight-layoutHeight;
+ const compatible=fullScreenIphone&&!editing&&!zoomed&&visibleTop<=1&&screenHeight>screenWidth&&Math.abs(screenWidth-visibleWidth)<=4&&safeTop>0&&safeBottom>0&&screenGap>safeTop&&screenGap<=safeTop+safeBottom+24;
+ return outsideLayout+(compatible?Math.min(safeBottom,screenGap-safeTop):0);
+}
+
+
 /** Installed IA only. iOS may pan the visual viewport BEFORE it reports
  * keyboard height (and again as the keyboard closes). Always anchor to its
  * visible rectangle, not innerHeight minus a guessed keyboard height.
@@ -12,6 +24,8 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
     let baseWidth=viewport?.width??window.innerWidth;
     let baseHeight=viewport?.height??window.innerHeight;
     let frame=0,releaseTimer=0;
+    let followupTimers:number[]=[];
+    const clearFollowups=()=>{followupTimers.forEach(id=>window.clearTimeout(id));followupTimers=[];};
     let pressedControl:number|null=null;
     const isEditing=()=>{
       const active=document.activeElement;
@@ -37,12 +51,17 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       const rotated=Math.abs(width-baseWidth)>Math.max(32,baseWidth*.08);
       if(!editing||rotated||zoomed){baseWidth=width;baseHeight=height;}
       const keyboard=!zoomed&&(editing&&(baseHeight-height>85||top>8||layoutHeight-height>85)||top>8&&layoutHeight-height>85);
+      const style=getComputedStyle(shell);
+      const safeTop=Math.max(0,parseFloat(style.getPropertyValue("--alhud-device-safe-top"))||0);
+      const safeBottom=Math.max(0,parseFloat(style.getPropertyValue("--alhud-device-safe-bottom"))||0);
+      const fullScreenIphone=(navigator as Navigator&{standalone?:boolean}).standalone===true&&/\biPhone\b/.test(navigator.userAgent);
+      const dockOffset=installedIaDockOffset({layoutHeight,visibleTop:top,visibleHeight:height,visibleWidth:width,screenHeight:window.screen.height,screenWidth:window.screen.width,safeTop,safeBottom,fullScreenIphone,editing,zoomed});
       shell.style.setProperty("--alhud-visible-height",height+"px");
       shell.style.setProperty("--alhud-visible-width",width+"px");
       shell.style.setProperty("--alhud-visible-top",top+"px");
       shell.style.setProperty("--alhud-visible-left",left+"px");
       shell.style.setProperty("--alhud-safe-top-offset",top+"px");
-      shell.style.setProperty("--alhud-safe-bottom-offset",Math.max(0,layoutHeight-top-height)+"px");
+      shell.style.setProperty("--alhud-safe-bottom-offset",dockOffset+"px");
       shell.toggleAttribute("data-alhud-keyboard",keyboard);
       shell.toggleAttribute("data-alhud-editing",editing&&!zoomed);
       shell.toggleAttribute("data-native-short",height<=420);
@@ -56,6 +75,13 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       cancelAnimationFrame(frame);
       frame=requestAnimationFrame(measure);
     };
+    // iOS may deliver the final keyboard/reopen viewport geometry after its
+    // last resize event. Re-sample briefly at rest, using actual measurements
+    // only; a genuinely smaller viewport remains authoritative.
+    const recover=()=>{
+      refresh();clearFollowups();
+      followupTimers=[100,300,700].map(ms=>window.setTimeout(()=>{if(!isEditing())measure();},ms));
+    };
     const holdControl=(event:PointerEvent)=>{
       if(!event.isPrimary||event.button!==0||!isEditing()||!(event.target instanceof Element))return;
       const control=event.target.closest('button,a,[role=button],[role=menuitem]');
@@ -67,33 +93,35 @@ export function useInstalledIaViewport(enabled:boolean,ref:RefObject<HTMLElement
       if(event.pointerId!==pressedControl)return;
       // The click normally follows pointerup synchronously; give the browser
       // its next paint before resizing the editor/dock.
-      releaseTimer=window.setTimeout(()=>{pressedControl=null;refresh();},50);
+      releaseTimer=window.setTimeout(()=>{pressedControl=null;recover();},50);
     };
-    const cancelControl=()=>{pressedControl=null;window.clearTimeout(releaseTimer);refresh();};
-    refresh();
+    const cancelControl=()=>{pressedControl=null;window.clearTimeout(releaseTimer);recover();};
+    recover();
     shell.addEventListener("pointerdown",holdControl,true);
     window.addEventListener("pointerup",releaseControl,true);
     window.addEventListener("pointercancel",releaseControl,true);
     window.addEventListener("blur",cancelControl);
-    window.addEventListener("resize",refresh);
+    window.addEventListener("resize",recover);
+    window.addEventListener("pageshow",recover);
     window.addEventListener("scroll",refresh,{passive:true});
-    viewport?.addEventListener("resize",refresh);
+    viewport?.addEventListener("resize",recover);
     viewport?.addEventListener("scroll",refresh);
     shell.addEventListener("focusin",refresh);
-    shell.addEventListener("focusout",refresh);
+    shell.addEventListener("focusout",recover);
     return()=>{
       cancelAnimationFrame(frame);
-      window.clearTimeout(releaseTimer);
+      window.clearTimeout(releaseTimer);clearFollowups();
       shell.removeEventListener("pointerdown",holdControl,true);
       window.removeEventListener("pointerup",releaseControl,true);
       window.removeEventListener("pointercancel",releaseControl,true);
       window.removeEventListener("blur",cancelControl);
-      window.removeEventListener("resize",refresh);
+      window.removeEventListener("resize",recover);
+      window.removeEventListener("pageshow",recover);
       window.removeEventListener("scroll",refresh);
-      viewport?.removeEventListener("resize",refresh);
+      viewport?.removeEventListener("resize",recover);
       viewport?.removeEventListener("scroll",refresh);
       shell.removeEventListener("focusin",refresh);
-      shell.removeEventListener("focusout",refresh);
+      shell.removeEventListener("focusout",recover);
       for(const name of ["height","width","top","left"])shell.style.removeProperty("--alhud-visible-"+name);
       shell.style.removeProperty("--alhud-safe-top-offset");
       shell.style.removeProperty("--alhud-safe-bottom-offset");

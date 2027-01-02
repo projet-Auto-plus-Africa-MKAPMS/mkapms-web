@@ -20,7 +20,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
-import { isCommandPwaPresentation } from "../lib/appVariant";
+import { isCommandPwaPresentation,isIntelligencePwaScopedPath } from "../lib/appVariant";
 
 function setIconHref(rel: string, href: string, sizes?: string) {
   // Récupère ou crée la balise <link rel="..." sizes="...">
@@ -47,7 +47,7 @@ export function DynamicPWAIcon() {
   const { user,token,isSessionLoading } = useAuth();
   const membre = !!user && !!token && !isSessionLoading;
   const { pathname } = useLocation();
-  const standaloneIA = /^\/intelligence(?:\/connexion)?\/?$/i.test(pathname);
+  const standaloneIA = isIntelligencePwaScopedPath(window.location.pathname)||/^\/intelligence(?:\/connexion)?\/?$/i.test(pathname);
   const commandPwa=isCommandPwaPresentation();
   const espaceIA = standaloneIA || pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
 

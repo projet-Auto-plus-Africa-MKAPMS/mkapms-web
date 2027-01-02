@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import SupportWidget from "./SupportWidget";
 import AssistantFlottant from "./AssistantFlottant";
-import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation,IA_PWA_AUTH_PATH,isCommandPresentation,COMMAND_PWA_AUTH_PATH } from "../lib/appVariant";
+import { isDedicatedVariant,isDedicatedAuthPath,isMainInstalledPresentation,IA_PWA_AUTH_PATH,isCommandPresentation,COMMAND_PWA_AUTH_PATH,isIntelligenceInstalledPresentation } from "../lib/appVariant";
 import DomainSelector from "./DomainSelector";
 import HeaderBrandLogo from "./HeaderBrandLogo";
 import MarketplaceFooter from "./MarketplaceFooter";
@@ -252,7 +252,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const investorNative=isDedicatedVariant("investor")&&isInvestorPortalPath(pathname);
   const commandNative=isCommandPresentation()&&isCommandPortalPath(pathname)&&!ECRANS_PLEIN_ECRAN.includes(pathname);
   const proNative=isDedicatedVariant("pro")&&(isProPortalPath(pathname)||(isHome&&domainKey==="pro"));
-  const iaServiceNative=standaloneIAService||(isDedicatedVariant("intelligence")&&(isIAServicePortalPath(pathname)||pathname===IA_AUTOMOTIVE_CATALOG));
+  const iaServiceNative=standaloneIAService||((isDedicatedVariant("intelligence")||isIntelligenceInstalledPresentation())&&(isIAServicePortalPath(pathname)||pathname===IA_AUTOMOTIVE_CATALOG));
   const dedicatedPortal=investorNative||commandNative||proNative||iaServiceNative;
   const pleinEcran = dedicatedPortal || authNative || entreeCommand || discussionNative || standalonePath || ECRANS_PLEIN_ECRAN.includes(pathname) || (isHome && domainKey === "pro");
   const shellRef = useRef<HTMLDivElement>(null);

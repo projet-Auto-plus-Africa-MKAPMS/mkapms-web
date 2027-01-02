@@ -8,7 +8,7 @@ import { payments, users } from "../schema.js";
 import { orderItems, orderEngineAuditLog, orderStripePaymentReceipts } from "./schema.js";
 import { emitSafe } from "../event-bus/service.js";
 import { ORDER_ENGINE_META, TERMINAL_INTERNAL_STATUSES, type InternalOrderStatus } from "./contract.js";
-import { matchesOrderPayment } from "../../shared/order-sale-readiness.js";
+import { matchesOrderPayment,orderCheckoutCurrencySupported } from "../../shared/order-sale-readiness.js";
 
 export const vehicleOrderKinds=["vehicule_sur_commande_acompte","vehicule_sur_commande_solde"] as const;
 type VehicleOrderKind=(typeof vehicleOrderKinds)[number];
@@ -33,7 +33,7 @@ export function parseVehicleOrderStripeEvent(event:Pick<Stripe.Event,"id"|"type"
   const orderItemId=intId(m.orderItemId),paymentId=intId(m.payment_id),userId=intId(m.user_id);
   const stripeSessionId=providerRef(session.id,"cs_"),stripeIntentId=providerRef(typeof session.payment_intent==="string"?session.payment_intent:session.payment_intent?.id,"pi_"),stripeEventId=providerRef(event.id,"evt_");
   const amountMinor=session.amount_total,currency=session.currency?.toUpperCase();
-  if(!orderItemId||!paymentId||!userId||session.client_reference_id!==String(userId)||!stripeSessionId||!stripeIntentId||!stripeEventId||!Number.isSafeInteger(amountMinor)||!amountMinor||amountMinor<1||!currency||! /^[A-Z]{3}$/.test(currency)||!Number.isSafeInteger(event.created)||event.created<1||typeof event.livemode!=="boolean"||event.livemode!==session.livemode)return null;
+  if(!orderItemId||!paymentId||!userId||session.client_reference_id!==String(userId)||!stripeSessionId||!stripeIntentId||!stripeEventId||!Number.isSafeInteger(amountMinor)||!amountMinor||amountMinor<1||!currency||!orderCheckoutCurrencySupported(currency)||!Number.isSafeInteger(event.created)||event.created<1||typeof event.livemode!=="boolean"||event.livemode!==session.livemode)return null;
   return {kind,orderItemId,paymentId,userId,stripeSessionId,stripeIntentId,stripeEventId,eventCreated:event.created,amountMinor,currency,liveMode:event.livemode};
 }
 

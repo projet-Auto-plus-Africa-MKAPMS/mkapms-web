@@ -66,10 +66,10 @@ export const ENGINE_PROBES: EngineProbe[] = [
   { engine: "partner_outreach_engine", tables: ["outreach_contacts", "outreach_status_log"] },
   { engine: "vehicle_engine", tables: ["vehicle_items", "vehicle_territories", "vehicle_availability", "vehicle_pricing", "vehicle_duplicates"] },
   { engine: "parts_engine", tables: ["parts_supplier_items", "parts_canonical", "parts_pricing", "parts_stock_ledger", "parts_compatibility_checks"] },
-  { engine: "logistics_engine", tables: ["logistics_shipments", "logistics_legs", "logistics_carrier_connections", "logistics_quotes", "logistics_tracking_events"] },
+  { engine: "logistics_engine", tables: ["logistics_shipments", "logistics_legs", "logistics_carrier_connections", "logistics_quotes", "logistics_tracking_events", "logistics_webhook_log"] },
   { engine: "payout_engine", tables: ["payout_policies", "payout_schedules", "payout_audit_log"] },
   { engine: "document_engine", tables: ["supplier_documents", "vehicle_documents", "custody_records", "custody_requirements"] },
-  { engine: "order_engine", tables: ["order_items", "order_listings", "order_status_history", "order_decisions", "order_documents"] },
+  { engine: "order_engine", tables: ["order_items", "order_listings", "order_status_history", "order_decisions", "order_documents", "order_stripe_payment_receipts", "support_tickets"] },
   // Demande Direction 26/10 — fiche produit adaptative. Lit `annonces`
   // (type, ownership, drapeau constructeur) et, pour le type sur_commande,
   // `order_listings` via Order Engine (déjà sondé ci-dessus, pas dupliqué).

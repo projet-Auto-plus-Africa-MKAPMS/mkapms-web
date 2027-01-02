@@ -3,6 +3,7 @@ import { ChevronLeft, Package, Euro, FileText, AlertTriangle, Loader2, MapPin } 
 import { trpc } from "../../lib/trpc";
 import { CLIENT_LABELS } from "./MesCommandes";
 import { useAuth } from "../../lib/auth";
+import {orderCheckoutCurrencySupported} from "@shared/order-sale-readiness";
 import {VehicleTransportCustomer} from "./OrderTransportViews";
 import {OrderActions,OrderProgress,OrderTimeline,orderAction,orderCard,orderSupportLink} from "../../components/OrderPostNavigation";
 
@@ -114,7 +115,7 @@ export default function CommandeDetailClient() {
             </div>
           )}
           {(checkoutAcompte.error||checkoutSolde.error)&&<p role="alert" className="text-sm text-red-700">{checkoutAcompte.error?.message??checkoutSolde.error?.message}</p>}
-          {!paymentEnabled&&outstanding&&<div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Un montant reste non confirmé, mais ce dossier ne permet pas de lancer un paiement. <Link className="font-bold underline" to="/aide">Contacter l’assistance</Link> pour vérifier votre situation.</div>}
+          {!paymentEnabled&&outstanding&&<div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">{!orderCheckoutCurrencySupported(data.currency)?"Le paiement en ligne n’est pas disponible pour cette devise. Aucun montant ne sera converti automatiquement.":"Un montant reste non confirmé, mais ce dossier ne permet pas de lancer un paiement."} <Link className="font-bold underline" to="/aide">Contacter l’assistance</Link> pour vérifier votre situation.</div>}
           {!data.totalAmount && <p className="text-xs text-[#9CA3AF]">Le prix est en cours de validation par notre équipe.</p>}
           <button type="button" className={orderAction+' w-full'} onClick={()=>void refetch()}>Actualiser la confirmation du paiement</button>
           <Link className={orderAction} to={orderSupportLink("paiement",ref,"Demande de remboursement")}>Demander un remboursement</Link>
@@ -135,10 +136,11 @@ export default function CommandeDetailClient() {
             {data.documents.map((d) => (
               <div key={d.id} className="flex items-center gap-2 text-sm text-[#374151]">
                 <FileText size={14} className="text-[#D4AF37]" /> {DOCUMENT_LABEL[d.documentType] ?? d.documentType}
-                <span className="text-[10px] text-[#9CA3AF]">{new Date(d.createdAt).toLocaleDateString("fr-FR")}</span>
+                <span className="text-[10px] text-[#9CA3AF]">{d.reference} · {d.status==="signe"?"Signé":d.status==="emis"?"Émis":d.status==="brouillon"?"Brouillon non émis":"État à vérifier"} · {new Date(d.createdAt).toLocaleDateString("fr-FR")}</span>
               </div>
             ))}
           </div>
+          {!!data.documents.length&&<Link className="text-sm font-bold underline" to="/documents">Consulter le registre de mes documents</Link>}
         </div>
         </>}
       </div>

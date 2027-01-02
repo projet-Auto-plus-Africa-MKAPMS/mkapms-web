@@ -2299,10 +2299,14 @@ function MoteursTab() {
                   <details key={card.engine} className="mt-3 min-w-0 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-slate-800">
                     <summary className="min-h-11 cursor-pointer break-words py-2 font-bold text-amber-900">Fiche de capacités · lecture seule</summary>
                     <div className="mt-2 space-y-2 break-words">
+                      <p className="font-bold">{card.technicalStatus==="interfaces_et_sonde_ok"?"Interfaces et sonde technique OK · activation métier distincte":card.technicalStatus==="incident_technique"?"Incident technique mesuré":"Disponibilité technique à vérifier"}</p>
                       <p><b>Périmètre du code :</b> {card.scope}</p>
                       <p><b>Connexions tRPC observées :</b> {card.surfaces.map(surface => surface.namespace + (surface.mounted ? " (monté)" : " (non observé)")).join(", ")}</p>
                       {card.ci ? <p><b>Sous-capacité testée en CI historique :</b> {card.ci.scope} <span>Exécution {card.ci.run}, commit {card.ci.commit.slice(0,7)}.</span></p> : <p><b>Tests présents dans le dépôt :</b> exécution de ce périmètre non attestée par cette fiche.</p>}
-                      <p><b>Preuve de mise en service métier :</b> non vérifiée par cette fiche.</p>
+                      {card.observedAt&&<p><b>Dernière sonde technique :</b> {new Date(card.observedAt).toLocaleString("fr-FR")} · version {card.observedVersion} · santé {card.observedHealth}.</p>}
+                      <p><b>Fonctions existantes (avec données et droits requis) :</b> {card.availableNow}</p>
+                      <p><b>Preuve de mise en service métier :</b> {card.productionProof==="verifiee"?"Vérifiée par le contrôleur serveur ; décision Direction requise.":"Non vérifiée."}</p>
+                      {card.productionProof!=="verifiee"&&<p><b>Ce qui reste bloqué :</b> {card.blockedCommercial}</p>}
                       <p><b>Prérequis :</b> {card.prerequisite}</p>
                       <p>La supervision et les tests ne déclenchent pas une activation automatique de ce moteur. La décision métier reste réservée au PDG.</p>
                     </div>

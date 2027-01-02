@@ -45,9 +45,9 @@ export function frontendCacheControl(filename:string,clientDir:string): string|u
 /** Real files first, then reject missing build assets before SPA routing.
  * A stale .js URL must not receive index.html (HTTP 200, wrong MIME). */
 export function installFrontendStatic(app:Express,clientDir:string,rootPublicDir:string){
-  // Exact public standalone route only: no change to MAIN, the embedded
+  // Standalone entry and its scoped app namespace only: no change to MAIN, the embedded
   // /intelligences assistant, or Direction/PDG. The route was already noindex.
-  app.get(/^\/intelligence(?:\/connexion)?\/?$/i,async (_req,res)=>{
+  app.get(/^\/intelligence(?:\/connexion|\/app(?:\/.*)?)?\/?$/i,async (_req,res)=>{
     try {
       const html=intelligenceInstallHtml(await readFile(path.join(clientDir,"index.html"),"utf8"));
       res.set({"Cache-Control":"no-cache, must-revalidate","X-Robots-Tag":"noindex"}).type("html").send(html);
@@ -56,9 +56,10 @@ export function installFrontendStatic(app:Express,clientDir:string,rootPublicDir
     }
   });
   // No change to ordinary /admin or MAIN. The installation URL deliberately
-  // carries the app selector. Scoped login has no public signup.
-  app.get(/^\/admin(?:\/connexion)?\/?$/i,async(req,res,next)=>{
-    if(!/^\/admin\/connexion\/?$/i.test(req.path)&&req.query.app!=="command")return next();
+  // carries the app selector; deep routes stay in that private namespace.
+  // Scoped login has no public signup; page/API authorization is unchanged.
+  app.get(/^\/admin(?:\/connexion|\/app(?:\/.*)?)?\/?$/i,async(req,res,next)=>{
+    if(!/^\/admin\/(?:connexion\/?$|app(?:\/|$))/i.test(req.path)&&req.query.app!=="command")return next();
     try {
       const html=commandInstallHtml(await readFile(path.join(clientDir,"index.html"),"utf8"));
       res.set({"Cache-Control":"no-cache, must-revalidate","X-Robots-Tag":"noindex"}).type("html").send(html);

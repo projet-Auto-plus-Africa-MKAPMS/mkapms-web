@@ -8,7 +8,7 @@ for(const [name,engine,width,account,installed] of variants){
  if(process.env.QA_CASE&&!process.env.QA_CASE.split(',').includes(name))continue;
  const browser=await engine.launch({headless:true,...engine===chromium?{executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox','--disable-dev-shm-usage']}:{} });
  try{
- const android=name.startsWith('android'),desktop=name.startsWith('desktop'),height=width===320?640:width===1024?768:desktop?900:844;
+ const android=name.startsWith('android'),desktop=name.startsWith('desktop'),height=width===320?640:width===430?932:width===768?1024:width===1024?768:desktop?900:844;
  const ctx=await browser.newContext({viewport:{width,height},locale:'fr-FR',timezoneId:'Europe/Paris',reducedMotion:'reduce',isMobile:!desktop,hasTouch:!desktop,userAgent:android?'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 MKAPMSApp/1.7.28 (intelligence)':desktop?'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'});
  const p=await ctx.newPage(),errors=[],calls=[];let signed=account;
  p.on('pageerror',e=>errors.push(e.message));
@@ -38,7 +38,7 @@ for(const [name,engine,width,account,installed] of variants){
   assert.equal(await p.locator('.alhud-compact-privacy').count(),0);
   await p.getByRole('button',{name:'Ouvrir le menu'}).click();
   const privacy=p.getByRole('dialog',{name:account?'Menu personnel AL-HUDHUD·M':'Menu AL-HUDHUD·M'});
-  assert.equal(await privacy.getByRole('link',{name:'Confidentialité et usage',exact:true}).getAttribute('href'),'/confidentialite');
+  assert.equal(await privacy.getByRole('link',{name:'Confidentialité et usage',exact:true}).getAttribute('href'),(android?'':'/intelligence/app')+'/confidentialite');
   if(!account){assert.equal(await p.locator('header').getByRole('button',{name:'Nouveau fil',exact:true}).count(),0);await privacy.getByRole('button',{name:'Nouvelle conversation',exact:true}).waitFor();}
   if(account){
    // Reproduce a slow iPad animation frame during menu close: focus can reach
@@ -50,13 +50,18 @@ for(const [name,engine,width,account,installed] of variants){
   await composer.fill('Brouillon conservé fixture');await composer.blur();assert.equal(await composer.inputValue(),'Brouillon conservé fixture','draft exists before tab switch');await p.getByTestId('standalone-suggestion').waitFor({state:'hidden'});
   await dock.locator('[data-tab=assistant]').click();await p.getByRole('heading',{name:'Mon assistant',exact:true}).waitFor();assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'assistant');assert(!(await composer.isVisible()));
   if(account){await p.getByText('Vérifier le dossier fixture',{exact:true}).waitFor();assert.equal(await p.getByText('Rappel passé fixture',{exact:true}).count(),0);await p.getByRole('button',{name:/Planifier un rappel/}).click();await p.getByRole('heading',{name:'Planifié',exact:true}).waitFor();await p.getByLabel('Titre du rappel',{exact:true}).waitFor();await dock.locator('[data-tab=assistant]').click();await p.getByRole('button',{name:/Mes notifications/}).click();await p.getByTestId('native-ia-notifications').waitFor();await dock.locator('[data-tab=assistant]').click();}
-  else{assert.equal(await p.getByRole('link',{name:'Se connecter',exact:true}).getAttribute('href'),(android?'/connexion':'/intelligence/connexion')+'?next=%2Fintelligence%3Fassistant%3D1');assert(!calls.includes('schedulerOs.personalReminders'));}
+  else{assert.equal(await p.getByRole('link',{name:'Se connecter',exact:true}).getAttribute('href'),(android?'/connexion':'/intelligence/app/intelligence/connexion')+'?next=%2Fintelligence%3Fassistant%3D1');assert(!calls.includes('schedulerOs.personalReminders'));}
   if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-assistant.png`});
   await dock.locator('[data-tab=tools]').click();await p.getByRole('heading',{name:'Explorer',exact:true}).waitFor();assert.equal(await p.locator('.alhud-personal-tile').count(),8);assert.equal(await dock.locator('[aria-current=page]').getAttribute('data-tab'),'tools');
   const search=p.getByRole('searchbox',{name:'Filtrer les outils'}).or(p.getByRole('textbox',{name:'Filtrer les outils'}));await search.fill('Planifié');assert.equal(await p.locator('.alhud-personal-tile').count(),1);await search.fill('');await search.blur();
   if(process.env.QA_CAPTURE_DIR)await p.screenshot({path:`${process.env.QA_CAPTURE_DIR}/${name}-tools.png`});
   const geometry=await p.evaluate(()=>{const nav=document.querySelector('[data-testid=alhud-mobile-tabs]'),e=nav.getBoundingClientRect(),labels=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect().bottom);return {w:document.documentElement.scrollWidth,b:e.bottom,h:innerHeight,y:scrollY,gap:e.bottom-Math.max(...labels)};});assert(geometry.w<=width+2,JSON.stringify(geometry));assert(Math.abs(geometry.b-geometry.h)<=2,JSON.stringify(geometry));assert(geometry.gap<=34,JSON.stringify(geometry));assert.equal(geometry.y,0);
   if(!android&&!desktop){
+   // Simulate real iPhone safe areas in addition to the test's synthetic
+   // visual viewport measurements. Controls remain visible, never clipped.
+   await p.evaluate(top=>{const root=document.querySelector('[data-alhud-installed=true]');root.style.setProperty('--alhud-device-safe-top',top+'px');root.style.setProperty('--alhud-device-safe-bottom','34px');},width===430?59:47);
+   await p.waitForFunction(()=>{const nav=document.querySelector('[data-testid=alhud-mobile-tabs]'),r=nav.getBoundingClientRect(),labels=[...nav.querySelectorAll('button')].map(b=>b.getBoundingClientRect().bottom);return labels.every(b=>b<=innerHeight+2)&&r.bottom-Math.max(...labels)<=34;});
+   await p.evaluate(()=>{const root=document.querySelector('[data-alhud-installed=true]');root.style.removeProperty('--alhud-device-safe-top');root.style.removeProperty('--alhud-device-safe-bottom');});
    // A genuinely shortened viewport and a stale measurement are indistinguishable.
    // Never clip the controls by forcing the large layout height.
    const realHeight=await p.evaluate(()=>innerHeight);
@@ -94,13 +99,13 @@ for(const [name,engine,width,account,installed] of variants){
    await dock.locator('[data-tab=assistant]').click();
    await p.getByRole('link',{name:'Se connecter',exact:true}).click();
    await p.getByTestId('native-auth-brand-intelligence').waitFor();
-   assert.equal(new URL(p.url()).pathname,'/intelligence/connexion');
+   assert.equal(new URL(p.url()).pathname,'/intelligence/app/intelligence/connexion');
    assert.equal(await p.locator('.mka-shared-layout').count(),0);
    await p.getByLabel('Adresse email').fill('fixture@example.invalid');
    await p.getByLabel('Mot de passe',{exact:true}).fill('fixture-password');
    await p.getByRole('button',{name:'Se connecter',exact:true}).click();
    await p.getByRole('heading',{name:'Mon assistant',exact:true}).waitFor();
-   assert.equal(new URL(p.url()).pathname,'/intelligence');
+   assert.equal(new URL(p.url()).pathname,'/intelligence/app/intelligence');
    assert.equal(new URL(p.url()).search,'?assistant=1');
    assert.equal(await p.evaluate(()=>localStorage.getItem('mkapms_token')),'fixture-private-ia');
    await p.reload();await p.getByRole('heading',{name:'Mon assistant',exact:true}).waitFor();

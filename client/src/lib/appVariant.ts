@@ -41,6 +41,21 @@ export function isDedicatedVariant(variant: NativeVariant): boolean {
  * credential or an authorization. Other standalone apps have distinct entry URLs. */
 export const COMMAND_PWA_START="/admin?app=command";
 export const COMMAND_PWA_AUTH_PATH="/admin/connexion";
+export const COMMAND_PWA_BASENAME="/admin/app";
+export function isCommandPwaScopedPath(path:string):boolean {
+  return path===COMMAND_PWA_BASENAME||path.startsWith(COMMAND_PWA_BASENAME+"/");
+}
+export function commandPwaRouterBasename():string|undefined {
+  if(typeof window==="undefined"||typeof navigator==="undefined"||isNativeApp()||nativeVariantFromUserAgent(navigator.userAgent))return undefined;
+  const {pathname,search,hash}=window.location;
+  if(isCommandPwaScopedPath(pathname))return COMMAND_PWA_BASENAME;
+  const path=pathname.replace(/\/+$/,"")||"/";
+  if(!((path==="/admin"&&new URLSearchParams(search).get("app")==="command")||path===COMMAND_PWA_AUTH_PATH))return undefined;
+  // Preserve the installed manifest id/start URL. Move only the explicit
+  // COMMAND entry into a scoped router namespace, never ordinary /admin.
+  window.history.replaceState(window.history.state,"",COMMAND_PWA_BASENAME+path+search+hash);
+  return COMMAND_PWA_BASENAME;
+}
 const COMMAND_PWA_MARKER="mkapms_command_pwa_presentation_v1";
 function standaloneDisplay():boolean {
   return (navigator as Navigator & {standalone?:boolean}).standalone===true
@@ -50,6 +65,7 @@ function standaloneDisplay():boolean {
 export function isCommandPwaPresentation():boolean {
   if(typeof window==="undefined"||typeof navigator==="undefined"||nativeVariantFromUserAgent(navigator.userAgent))return false;
   const path=window.location.pathname.replace(/\/+$/,"")||"/";
+  if(isCommandPwaScopedPath(path))return true;
   const entry=(path==="/admin"&&new URLSearchParams(window.location.search).get("app")==="command")||path===COMMAND_PWA_AUTH_PATH;
   if(entry){if(standaloneDisplay())try{sessionStorage.setItem(COMMAND_PWA_MARKER,"1");}catch{}return true;}
   // Retain identity within this installed window only, not in other tabs or
@@ -68,7 +84,7 @@ export function isMainInstalledPresentation(): boolean {
   if(typeof window==="undefined"||typeof navigator==="undefined")return false;
   const variant=nativeVariantFromUserAgent(navigator.userAgent);
   if(variant)return variant==="grandpublic";
-  if(isCommandPwaPresentation())return false;
+  if(isCommandPwaPresentation()||isIntelligenceInstalledPresentation())return false;
   if(/^(www\.)?mkapms\.pro$/i.test(window.location.hostname))return false;
   return (navigator as Navigator & {standalone?:boolean}).standalone===true
     || window.matchMedia("(display-mode: standalone)").matches
@@ -80,7 +96,8 @@ export function isIntelligenceInstalledPresentation():boolean {
   if(typeof window==="undefined"||typeof navigator==="undefined")return false;
   const variant=nativeVariantFromUserAgent(navigator.userAgent);
   if(variant)return variant==="intelligence";
-  if(window.location.pathname.replace(/\/+$/,"")!=="/intelligence")return false;
+  if(isIntelligencePwaScopedPath(window.location.pathname))return true;
+  if(!["/intelligence","/intelligence/connexion"].includes(window.location.pathname.replace(/\/+$/,"")))return false;
   return (navigator as Navigator & {standalone?:boolean}).standalone===true
     || window.matchMedia("(display-mode: standalone)").matches
     || window.matchMedia("(display-mode: minimal-ui)").matches;
@@ -90,6 +107,19 @@ export function isIntelligenceInstalledPresentation():boolean {
  * Keep its credential entry inside that scope; ordinary web and Android
  * WebViews keep their established authentication routes. */
 export const IA_PWA_AUTH_PATH="/intelligence/connexion";
+export const IA_PWA_BASENAME="/intelligence/app";
+export function isIntelligencePwaScopedPath(path:string):boolean {
+  return path===IA_PWA_BASENAME||path.startsWith(IA_PWA_BASENAME+"/");
+}
+export function intelligencePwaRouterBasename():string|undefined {
+  if(typeof window==="undefined"||typeof navigator==="undefined"||isNativeApp()||nativeVariantFromUserAgent(navigator.userAgent))return undefined;
+  const {pathname,search,hash}=window.location;
+  if(isIntelligencePwaScopedPath(pathname))return IA_PWA_BASENAME;
+  const path=pathname.replace(/\/+$/,"");
+  if(!["/intelligence",IA_PWA_AUTH_PATH].includes(path)||!standaloneDisplay())return undefined;
+  window.history.replaceState(window.history.state,"",IA_PWA_BASENAME+path+search+hash);
+  return IA_PWA_BASENAME;
+}
 export function iaScopedAuthLink(path:string):string {
   if(isDedicatedVariant("intelligence")||!isIntelligenceInstalledPresentation())return path;
   return path.startsWith("/connexion?")?IA_PWA_AUTH_PATH+path.slice("/connexion".length):path;

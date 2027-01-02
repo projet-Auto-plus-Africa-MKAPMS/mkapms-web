@@ -235,6 +235,8 @@ resume.add("/missions-professionnelles?vue=professional");
 resume.add("/missions-professionnelles?vue=company");
 resume.add("/abonnements");
 resume.add("/acheter/reprise");
+// Exact MAIN continuation, no arbitrary hash, ID or redirect URL.
+for(const target of ["/vehicule-sur-commande","/vehicule-sur-commande?vue=demande","/vehicule-sur-commande/mes-commandes"])resume.add(target);
 resume.add("/wallet");
 resume.add("/compte?tab=wallet");
 resume.add("/finance/paiements-professionnels");

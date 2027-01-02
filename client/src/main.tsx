@@ -9,6 +9,7 @@ import { getToken, AuthProvider } from "./lib/auth";
 import { CurrencyProvider } from "./lib/currency";
 import { DomainProvider } from "./lib/domain";
 import { initialiserAppNative } from "./lib/native";
+import {commandPwaRouterBasename,intelligencePwaRouterBasename} from "./lib/appVariant";
 import App from "./App";
 import "./index.css";
 
@@ -21,6 +22,7 @@ if ("serviceWorker" in navigator) {
 }
 
 initialiserAppNative();
+const appRouterBasename=commandPwaRouterBasename()??intelligencePwaRouterBasename();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -59,7 +61,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <DomainProvider>
           <AuthProvider>
             <CurrencyProvider>
-              <BrowserRouter>
+              <BrowserRouter basename={appRouterBasename}>
                 <App />
               </BrowserRouter>
             </CurrencyProvider>

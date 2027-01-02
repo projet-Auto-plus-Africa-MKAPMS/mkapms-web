@@ -14,16 +14,19 @@ const plugin={name:"order-fixture",setup(b){
  if(a.path.endsWith("auth"))return{contents:'export const useAuth=()=>({user:window.mockUser||null,isSessionLoading:false})'};
  if(a.path.endsWith("annonceUrl"))return{contents:'export const getAnnonceUrl=(id,category)=>"/acheter/"+(category==="officielle"?"mkapms-officiel":"professionnel")+"/vehicule/"+id'};
  return{contents:`
+ import {useState} from "react";
  const query=(data,enabled=true)=>({data:enabled?data:undefined,isLoading:false,isError:false,refetch:()=>Promise.resolve()});
  const listing={id:1,titre:"Véhicule fictif sur commande",marque:"Test",modele:"Modèle",annee:2024,kilometrage:12345,carburant:"Essence",ville:"Conakry",pays:"GN",prix:50000,devise:"GNF",categorieAnnonce:"professionnelle",photoPrincipale:"/categories/cover_encheres.jpg"};
- window.fixtureRequests=[];window.fixtureActions=[];
- export const trpc={admin:{staffList:{useQuery:()=>query([])}},useUtils:()=>({orderEngine:{fileAttributions:{invalidate:async()=>{}},mesVehiculesAttribues:{invalidate:async()=>{}}}}),annonces:{list:{useQuery:i=>{window.fixtureRequests.push(["public",i]);return query(window.emptyFixture?{items:[],total:0}:{items:[listing],total:1});}}},country:{list:{useQuery:()=>query([{code:"GN",nameFr:"Guinée"}])}},orderEngine:{
+ window.fixtureRequests=[];window.fixtureActions=[];window.fixtureSearches=[];
+ export const trpc={admin:{staffList:{useQuery:()=>query([])}},useUtils:()=>({orderEngine:{fileAttributions:{invalidate:async()=>{}},mesVehiculesAttribues:{invalidate:async()=>{}},mesRecherchesVehicule:{invalidate:async()=>{}}},support:{myTickets:{invalidate:async()=>{}}}}),annonces:{list:{useQuery:i=>{window.fixtureRequests.push(["public",i]);return query(window.emptyFixture?{items:[],total:0}:{items:[listing],total:1});}}},country:{list:{useQuery:()=>query([{code:"GN",nameFr:"Guinée"}])}},orderEngine:{
  mesCommandes:{useQuery:(_,o)=>{if(o?.enabled)window.fixtureRequests.push(["customer"]);return query([{id:7,reference:"CMD-FICTIVE",createdAt:new Date(),statutClient:"vehicule_reserve"}],o?.enabled);}},
+ mesRecherchesVehicule:{useQuery:(_,o)=>query(window.fixtureSearches.map(()=>({id:42,status:"ouvert",createdAt:new Date(),updatedAt:new Date()})),o?.enabled)},
+ demanderRechercheVehicule:{useMutation:opts=>{const [data,setData]=useState(null);return {isPending:false,isError:false,isSuccess:!!data,data,reset:()=>setData(null),mutate:input=>{window.fixtureSearches.push(input);setData({id:42,reference:"SUP-42",status:"ouvert"});opts.onSuccess?.();}};}},
  mesVehiculesAttribues:{useQuery:(_,o)=>{if(o?.enabled)window.fixtureRequests.push(["staff"]);return query([],o?.enabled);}},
  fileAttributions:{useQuery:(_,o)=>{if(o?.enabled)window.fixtureRequests.push(["file"]);return query([{id:9,reference:"CMD-À-ATTRIBUER",updatedAt:new Date(),createdAt:new Date(),status:"vehicule_selectionne",assignedEmployeeId:null}],o?.enabled);}},
  attribuerEmploye:{useMutation:opts=>({isPending:false,isError:false,isSuccess:false,mutate:input=>{window.fixtureActions.push(input);opts.onSuccess?.();}})}
  }};
- `};
+ `,resolveDir:root};
  });
 }};
 const built=await build({stdin:{contents:'import React from "react";import{createRoot}from"react-dom/client";import{BrowserRouter,Routes,Route}from"react-router-dom";import Portail from "./client/src/pages/vehicule-sur-commande/Portail";import MesCommandes from "./client/src/pages/vehicule-sur-commande/MesCommandes";import MesVehicules from "./client/src/pages/vehicule-sur-commande/MesVehiculesEmploye";createRoot(document.getElementById("root")).render(<BrowserRouter><Routes><Route path="/vehicule-sur-commande" element={<Portail/>}/><Route path="/vehicule-sur-commande/mes-commandes" element={<MesCommandes/>}/><Route path="/vehicule-sur-commande/mes-vehicules" element={<MesVehicules/>}/></Routes></BrowserRouter>);',resolveDir:root,loader:"tsx"},bundle:true,external:["/pubs/*"],jsx:"automatic",platform:"browser",write:false,outdir:"output",plugins:[plugin]});
@@ -44,6 +47,7 @@ try{
   });
   await page.goto(start);const portal=page.getByTestId("order-portal");await portal.waitFor();
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"page overflow "+width);
+  assert.equal(await page.getByRole("heading",{name:"Un véhicule précis en tête ?"}).count(),0,"ordinary site untouched");
   assert.equal(await page.locator(".order-steps article").count(),3);
   assert.equal(await page.locator(".order-hero video source").getAttribute("src"),"/videos/home/home_finance.mp4");
   assert.equal(await page.locator(".order-hero video").evaluate(el=>getComputedStyle(el).visibility),"hidden");
@@ -76,7 +80,26 @@ try{
   await page.waitForURL("**/mes-commandes");
   assert(await page.getByText("CMD-FICTIVE").isVisible());
   assert.equal(await page.evaluate(()=>window.fixtureRequests.filter(x=>x[0]==="staff"||x[0]==="file").length),0);
-  console.log(width,"public catalogue/filters/empty; staff explicit claim & customer own orders PASS");
+  // Same actual component inside the installed MAIN shell; no network submission.
+  await page.addInitScript(()=>{window.mockUser={id:7,role:"user"};window.emptyFixture=true;Object.defineProperty(navigator,"userAgent",{get:()=>"Fixture Browser MKAPMSApp/1.7.37 (grandpublic)"});});
+  await page.goto(start);
+  await page.getByRole("link",{name:"Déposer une demande de recherche"}).click();
+  assert(await page.getByRole("heading",{name:"Un véhicule précis en tête ?"}).isVisible());
+  await page.getByLabel("Type de véhicule *").selectOption("moto");
+  await page.getByLabel("Marque recherchée *").fill("Fixture marque");
+  await page.getByLabel("Pays de destination *").selectOption("GN");
+  await page.getByLabel("Ville de destination *").fill("Conakry");
+  await page.getByLabel("Budget indicatif (facultatif)").fill("1000000");
+  await page.getByLabel("Devise du budget (code ISO)").fill("GNF");
+  await page.getByRole("button",{name:"Déposer ma demande de recherche"}).click();
+  assert(await page.getByText("Demande enregistrée · SUP-42").isVisible());
+  assert.equal(await page.getByRole("link",{name:"Suivre ma demande"}).getAttribute("href"),"/aide/dossier/42");
+  assert.deepEqual(await page.evaluate(()=>window.fixtureSearches[0]),{category:"moto",make:"Fixture marque",country:"GN",city:"Conakry",budget:"1000000",currency:"GNF"});
+  await page.locator(".order-hero__actions").getByRole("link",{name:"Mes commandes"}).click();
+  assert(await page.getByRole("heading",{name:"Mes demandes de recherche"}).isVisible());
+  assert.equal(await page.getByRole("link",{name:/SUP-42/}).getAttribute("href"),"/aide/dossier/42");
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"app search overflow "+width);
+  console.log(width,"public catalogue/filters/empty; staff explicit claim; customer own orders; installed MAIN search brief and direct dossier PASS");
   await page.close();
  }
 }finally{await browser.close();}

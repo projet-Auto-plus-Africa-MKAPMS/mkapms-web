@@ -22,6 +22,9 @@ import SmartTracker from "./components/SmartTracker";
 import { useAuth } from "./lib/auth";
 import { reviewMarker } from "@shared/review-scope";
 import ReviewSandbox from "./pages/ReviewSandbox";
+import {IA_GENERAL_CATALOG} from "@shared/ia-catalog-scope";
+import {isCommandPwaScopedPath,isDedicatedAuthPath,isIntelligencePwaScopedPath} from "./lib/appVariant";
+import {isCommandPortalPath,isIAServicePortalPath} from "./components/NativeAppPortals";
 
 /** Haut de la page à chaque changement d'écran, ou section visée par l'adresse (« /aide#cgv »). */
 function ScrollToTop() {
@@ -882,9 +885,17 @@ function DomainHome() {
 
 export default function App() {
   const {user}=useAuth();
+  const {pathname,search,hash}=useLocation();
   const [welcomeVisible,setWelcomeVisible]=useState(false);
   const reviewScope=reviewMarker(user);
   if(reviewScope)return <><SessionLoader/><ReviewSandbox scope={reviewScope}/></>;
+  // The scoped private shell is not a second public website. Route-level and
+  // server permissions still apply to every included screen.
+  if(isCommandPwaScopedPath(window.location.pathname)&&!isCommandPortalPath(pathname)&&!isDedicatedAuthPath(pathname))return <Navigate replace to="/admin"/>;
+  if(isIntelligencePwaScopedPath(window.location.pathname)){
+    if(pathname==="/connexion")return <Navigate replace to={"/intelligence/connexion"+search+hash}/>;
+    if(!["/intelligence","/intelligence/connexion","/inscription","/reset-password","/compte/validation",IA_GENERAL_CATALOG].includes(pathname)&&!isIAServicePortalPath(pathname))return <Navigate replace to="/intelligence"/>;
+  }
   return (
     <>
       <ScrollToTop />

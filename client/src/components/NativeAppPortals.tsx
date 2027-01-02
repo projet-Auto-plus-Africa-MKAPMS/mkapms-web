@@ -28,7 +28,7 @@ const COMMAND_WORK_PATHS=new Set(["/vo","/dossier-client","/journal-activite","/
 export const isCommandPortalPath=(path:string)=>accountSupportPath(path)||COMMAND_WORK_PATHS.has(path)||isCommandInternalContinuation(path)||path==="/comptabilite"||path==="/admin"||path.startsWith("/admin/")||path==="/superadmin"||path.startsWith("/superadmin/")||path.startsWith("/comptabilite/");
 // Presentation only: keep native PRO chrome through its actual work paths.
 export const isProPortalPath=isNativeProRoute;
-export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||["/ia/abonnements","/utilisateurs/portefeuille-ia","/utilisateurs/centre-support-utilisateur"].includes(path);
+export const isIAServicePortalPath=(path:string)=>accountSupportPath(path)||path.startsWith("/aide/dossier/")||["/ia/abonnements","/utilisateurs/portefeuille-ia","/utilisateurs/centre-support-utilisateur","/utilisateurs/abonnements-utilisateur","/utilisateurs/documents-personnels"].includes(path);
 
 function PortalBrand({to,title,prefix}:{to:string;title:string;prefix:string}){
  return <Link to={to} className="mka-native-portal-brand" aria-label={title+" — Accueil"}><HeaderBrandLogo testPrefix={prefix}/><span>{title}</span></Link>;

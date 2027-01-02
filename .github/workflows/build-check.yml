@@ -185,7 +185,7 @@ jobs:
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-admin-legacy-dossiers-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-garage-dossier-browser.mjs
           QA_BASE_URL=http://127.0.0.1:5186 QA_WEBKIT=1 node scripts/test-garage-dossier-browser.mjs
-          node --import tsx --test scripts/test-native-auth-variants.ts
+          node --import tsx --test scripts/test-native-auth-variants.ts scripts/test-native-pwa-scope.ts
           node scripts/test-native-ia-dictation-lifecycle.mjs
           node scripts/test-native-speech-adapter.mjs
           QA_BASE_URL=http://127.0.0.1:5186 node scripts/test-native-auth-variants-browser.mjs
@@ -398,6 +398,11 @@ jobs:
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_order_sale'
           DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_sale npm run db:migrate
           ORDER_ENGINE_TEST_DB=disposable DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_sale npx tsx server/order-engine/__tests__/order-engine-integration.test.ts
+      - name: Véhicule sur commande — demande, confidentialité et concurrence sur base isolée
+        run: |
+          PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_order_search_privacy'
+          DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_search_privacy npm run db:migrate
+          ORDER_ENGINE_TEST_DB=disposable NODE_ENV=test DATABASE_URL=postgresql://univers_test:disposable_ci_fixture@localhost:5432/test_order_search_privacy node --import tsx --test server/order-engine/__tests__/vehicle-search-and-order-privacy.integration.test.ts
       - name: Portefeuille — référence externe et concurrence sur base isolée
         run: |
           PGPASSWORD=disposable_ci_fixture psql -h localhost -U univers_test -d univers_test -c 'CREATE DATABASE test_wallet_operations'
