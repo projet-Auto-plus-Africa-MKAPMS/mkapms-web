@@ -94,7 +94,7 @@ try{
   await page.getByRole("button",{name:"Déposer ma demande de recherche"}).click();
   assert(await page.getByText("Demande enregistrée · SUP-42").isVisible());
   assert.equal(await page.getByRole("link",{name:"Suivre ma demande"}).getAttribute("href"),"/aide/dossier/42");
-  assert.deepEqual(await page.evaluate(()=>window.fixtureSearches[0]),{category:"moto",make:"Fixture marque",country:"GN",city:"Conakry",budget:"1000000",currency:"GNF"});
+  assert.deepEqual(await page.evaluate(()=>window.fixtureSearches[0]),{category:"moto",make:"Fixture marque",model:undefined,country:"GN",city:"Conakry",budget:"1000000",currency:"GNF",details:undefined});
   await page.locator(".order-hero__actions").getByRole("link",{name:"Mes commandes"}).click();
   assert(await page.getByRole("heading",{name:"Mes demandes de recherche"}).isVisible());
   assert.equal(await page.getByRole("link",{name:/SUP-42/}).getAttribute("href"),"/aide/dossier/42");
