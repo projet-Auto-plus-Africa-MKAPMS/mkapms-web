@@ -7,15 +7,16 @@ import { resolve } from "node:path";
 const require=createRequire(import.meta.url);
 const fixture={name:"order-service-fixture",setup(b){
  b.onResolve({filter:/^@shared\//},a=>({path:resolve(process.cwd(),"shared",a.path.slice(8).replace(/\.js$/,".ts"))}));
- b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\/customer-transport\.js|\.\.\/payment-engine\/order-checkout-reminders\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
+ b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\/vehicle-search\.js|\.\/customer-transport\.js|\.\.\/payment-engine\/order-checkout-reminders\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
   if(a.path==="drizzle-orm")return{contents:'export const eq=(col,val)=>row=>row[col]===val,and=(...fn)=>row=>fn.filter(Boolean).every(f=>f(row)),desc=()=>null,isNull=col=>row=>row[col]===null,notInArray=(col,val)=>row=>!val.includes(row[col]),sql=()=>()=>true;'};
   if(a.path.endsWith("auth.js"))return{contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
   if(a.path.endsWith("customer-transport.js"))return{contents:'export const orderCarriers=[],orderTransportView=async()=>[],recordOrderTransport=async()=>{throw Error("no transport fixture")}'};
   if(a.path.endsWith("order-checkout-reminders.js"))return{contents:'export const notifyOrderPaymentPending=async()=>{throw Error("no reminder fixture")}'};
+  if(a.path.endsWith("vehicle-search.js"))return{contents:'export const submitVehicleSearch=async()=>{throw Error("no search fixture")},listVehicleSearches=async()=>[];'};
   if(a.path.endsWith("vehicule-sur-commande-ia.js"))return{contents:'export const lancerAssistantDepot=async()=>{},preparerPublicationAssistee=async()=>{},publierEtLierVehiculeSurCommande=async()=>{throw Error("no publishing fixture")};'};
   if(a.path.endsWith("event-bus/service.js"))return{contents:'export const emitSafe=async()=>{};'};
-  if(a.path.endsWith("document-os/index.js"))return{contents:'export const createDocument=async()=>{throw Error("no document fixture")}; export const docDocuments=new Proxy({table:"docDocuments"},{get:(target,key)=>target[key]??key});'};
+  if(a.path.endsWith("document-os/index.js"))return{contents:'export const createDocument=async()=>{throw Error("no document fixture")}, resolveLegalEntity=async()=>null; export const docDocuments=new Proxy({table:"docDocuments"},{get:(target,key)=>target[key]??key});'};
   if(a.path.endsWith("payment-engine/checkout.js"))return{contents:'export const createPaymentCheckout=async()=>{throw Error("NO PAYMENT IN FIXTURE")};'};
   if(a.path.endsWith("payout-engine/service.js"))return{contents:'export const openPayoutSchedule=async()=>{throw Error("NO PAYOUT IN FIXTURE")};'};
   if(a.path.endsWith("vehicle-engine/service.js"))return{contents:'export const libererReservation=async()=>{}, marquerVendu=async()=>{},reserverVehicule=async()=>{};'};
@@ -35,7 +36,7 @@ const fixture={name:"order-service-fixture",setup(b){
  globalThis.orderWrites=[];
  function projection(row,proj){return proj?Object.fromEntries(Object.entries(proj).map(([k,col])=>[k,row[col]])):{...row}}
  const db= {
- select(proj){let table,condition=()=>true,max=Infinity;const q={from(t){table=t.table;return q},where(c){condition=c??(()=>true);return q},orderBy(){return q},limit(n){max=n;return q},then(ok,err){return Promise.resolve(rows[table].filter(condition).slice(0,max).map(r=>projection(r,proj))).then(ok,err)}};return q},
+ select(proj){let table,condition=()=>true,max=Infinity;const q={from(t){table=t.table;return q},where(c){condition=c??(()=>true);return q},innerJoin(){return q},orderBy(){return q},limit(n){max=n;return q},then(ok,err){return Promise.resolve(rows[table].filter(condition).slice(0,max).map(r=>projection(r,proj))).then(ok,err)}};return q},
  update(t){let patch,condition;return {set(v){patch=v;return this},where(c){condition=c;return this},returning(proj){const a=rows[t.table].filter(condition);a.forEach(r=>Object.assign(r,patch));globalThis.orderWrites.push([t.table,"update"]);return Promise.resolve(a.map(r=>projection(r,proj)))}}},
  insert(t){let data;return {values(v){data=v;return this},then(ok,err){rows[t.table].push(data);globalThis.orderWrites.push([t.table,"insert"]);return Promise.resolve().then(ok,err)}}},
  transaction:async fn=>fn(db)

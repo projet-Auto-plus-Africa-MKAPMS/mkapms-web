@@ -22,3 +22,10 @@ export function matchesOrderPayment(expected:Amount,expectedCurrency:string,amou
  const due=cents(expected),received=cents(amount);
  return due!==null&&due>0&&received===due&&currency.toUpperCase()===expectedCurrency.toUpperCase();
 }
+
+/** The existing hosted order checkout and receipt contract use x100. Only
+ * explicitly known two-decimal currencies are admitted here until the
+ * provider's currency-specific minor-unit contract is implemented/tested.
+ * Do not convert an unsupported order to EUR or change its business price. */
+const VERIFIED_ORDER_CHECKOUT_CURRENCIES=new Set(["EUR","USD","GBP","CHF","CAD","AUD","NZD","SEK","NOK","DKK"]);
+export function orderCheckoutCurrencySupported(currency:string|null|undefined){return VERIFIED_ORDER_CHECKOUT_CURRENCIES.has(currency?.toUpperCase()??"");}

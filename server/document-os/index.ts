@@ -19,7 +19,7 @@
  *   - Identity OS → owner / counterparty via userId legacy
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, notExists, or, notInArray, inArray, sql } from "drizzle-orm";
 import { bigserial, boolean, integer, jsonb, numeric, pgTable, serial, text, timestamp, unique, varchar } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db } from "../db.js";
@@ -27,7 +27,9 @@ import { getCountry } from "../country-os/index.js";
 import { detectLanguage, getUserLanguagePref } from "../language-os/index.js";
 import { publicProcedure, protectedProcedure, adminProcedure, router } from "../trpc.js";
 import { TRPCError } from "@trpc/server";
-import { isDirection } from "@shared/roles.js";
+import { isAdmin, isDirection } from "@shared/roles.js";
+import { orderDocuments } from "../order-engine/schema.js";
+import { EMPLOYEE_ONLY_DOCUMENT_TYPES } from "../order-engine/contract.js";
 import type { ControlCenterFeed, EngineDashboard, MaturityLevel } from "../identity-os/contract.js";
 
 // ── Schéma ──────────────────────────────────────────────────────────────
@@ -633,6 +635,12 @@ async function assertDocumentControl(user: { uid: number; role: string }, id: nu
   const [doc] = await db.select().from(docDocuments).where(eq(docDocuments.id, id)).limit(1);
   const refuse = () => { throw new TRPCError({ code:"FORBIDDEN", message:"Accès documentaire non autorisé" }); };
   if (!doc) return refuse();
+  if(!isAdmin(user.role)){
+    // Historical internal documents sometimes used the customer as owner.
+    // Their restricted order link overrides that accidental public ownership.
+    const [restricted]=await db.select({id:orderDocuments.id}).from(orderDocuments).where(and(eq(orderDocuments.docDocumentId,doc.id),inArray(orderDocuments.documentType,EMPLOYEE_ONLY_DOCUMENT_TYPES))).limit(1);
+    if(restricted||(doc.linkedEntityType==="order_item"&&["bon_commande","ordre_mission_transporteur","dossier_retour","document_comptable"].includes(doc.typeCode)))return refuse();
+  }
   if (action === "status") {
     if (doc.ownerUserId !== user.uid || doc.status !== "brouillon" || !["annule", "archive"].includes(status ?? "")) return refuse();
     return "brouillon";
@@ -645,9 +653,13 @@ async function assertDocumentControl(user: { uid: number; role: string }, id: nu
   return "emis";
 }
 
-export async function listDocuments(ownerUserId?: number, limit = 100) {
+export async function listDocuments(ownerUserId?: number, limit = 100, includeInternalOrderDocuments=false) {
   const q = db.select().from(docDocuments).orderBy(desc(docDocuments.createdAt)).limit(limit);
-  return typeof ownerUserId === "number" ? q.where(eq(docDocuments.ownerUserId, ownerUserId)) : q;
+  const exclusion=includeInternalOrderDocuments?undefined:and(
+    or(isNull(docDocuments.linkedEntityType),sql`${docDocuments.linkedEntityType} <> 'order_item'`,notInArray(docDocuments.typeCode,["bon_commande","ordre_mission_transporteur","dossier_retour","document_comptable"])),
+    notExists(db.select({id:orderDocuments.id}).from(orderDocuments).where(and(eq(orderDocuments.docDocumentId,docDocuments.id),inArray(orderDocuments.documentType,EMPLOYEE_ONLY_DOCUMENT_TYPES))))
+  );
+  return typeof ownerUserId === "number" ? q.where(and(eq(docDocuments.ownerUserId, ownerUserId),exclusion)) : q;
 }
 
 // ── Health / Feed / Dashboard ───────────────────────────────────────────
@@ -769,7 +781,7 @@ export const documentOsRouter = router({
       .mutation(({ ctx, input }) => createDocument({ ...input, ownerUserId: ctx.user.uid, legalEntityCode: isDirection(ctx.user.role) ? input.legalEntityCode : null })),
     mine: protectedProcedure
       .input(z.object({ limit: z.number().int().min(1).max(500).default(100) }).optional())
-      .query(({ ctx, input }) => listDocuments(ctx.user.uid, input?.limit ?? 100)),
+      .query(({ ctx, input }) => listDocuments(ctx.user.uid, input?.limit ?? 100,isAdmin(ctx.user.role))),
     // Projection cliente des factures réellement émises, sans déduire une
     // facture d'un paiement, ni exposer une clé de stockage privée.
     mineOfficialInvoices: protectedProcedure.query(async ({ctx}) => {

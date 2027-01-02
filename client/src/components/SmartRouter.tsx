@@ -17,6 +17,8 @@
 import { useEffect, useState } from "react";
 import { useDomain } from "../lib/domain";
 import { useAuth } from "../lib/auth";
+import {estNavigateurAccueilOrdinaire} from "../lib/native";
+import {isCommandPwaPresentation} from "../lib/appVariant";
 import { X, ArrowRight, Building2, Globe } from "lucide-react";
 
 const STORAGE_KEY = "mkapms_smart_router_dismissed";
@@ -67,6 +69,7 @@ export default function SmartRouter() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if(!estNavigateurAccueilOrdinaire()||isCommandPwaPresentation())return;
     let cancelled = false;
 
     async function analyze() {
@@ -169,7 +172,7 @@ export default function SmartRouter() {
     setSuggestion(null);
   }
 
-  if (!visible || !suggestion) return null;
+  if (!visible || !suggestion || !estNavigateurAccueilOrdinaire() || isCommandPwaPresentation()) return null;
 
   const Icon = suggestion.icon;
 

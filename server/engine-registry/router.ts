@@ -77,7 +77,9 @@ export const engineRegistryRouter = router({
     const { readBusinessActivationProof } = await import("./business-activation-proof.js");
     const evidence = new Map(await Promise.all(BUSINESS_CAPABILITIES.map(async card =>
       [card.engine, await readBusinessActivationProof(card.engine, db)] as const)));
-    return capabilityProjection(await collectRouterSurface(), evidence);
+    const {engineRegistry}=await import("./schema.js");
+    const observed=await db.select({name:engineRegistry.name,state:engineRegistry.state,health:engineRegistry.health,version:engineRegistry.version,lastHeartbeat:engineRegistry.lastHeartbeat}).from(engineRegistry).catch(()=>[]);
+    return capabilityProjection(await collectRouterSurface(), evidence, observed);
   }),
 
   stats: directionProcedure.query(async () => {

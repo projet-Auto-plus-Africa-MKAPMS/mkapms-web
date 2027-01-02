@@ -12,9 +12,9 @@ import { db } from "../db.js";
 import { annonces, users } from "../schema.js";
 import { isAdmin, isDirection } from "../../shared/roles.js";
 import { mayReadAssignedOrder, mayAssignOrder } from "../../shared/order-portal-access.js";
-import { validOrderPaymentTerms, orderSaleReadiness, matchesOrderPayment } from "../../shared/order-sale-readiness.js";
+import { validOrderPaymentTerms, orderSaleReadiness, matchesOrderPayment, orderCheckoutCurrencySupported } from "../../shared/order-sale-readiness.js";
 import { emitSafe } from "../event-bus/service.js";
-import { createDocument, docDocuments } from "../document-os/index.js";
+import { createDocument, docDocuments, resolveLegalEntity } from "../document-os/index.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
 import { openPayoutSchedule } from "../payout-engine/service.js";
 import { libererReservation, marquerVendu, reserverVehicule } from "../vehicle-engine/service.js";
@@ -167,34 +167,22 @@ export async function obtenirListingParAnnonce(annonceId: number) {
  * la fois par annonce (un retour peut légitimement en précéder une seconde).
  */
 export async function creerCommande(input: { annonceId: number; customerId: number; currency?: string }) {
-  const listing = await obtenirListingParAnnonce(input.annonceId);
-  if (!listing) throw new OrderEngineError(`L'annonce ${input.annonceId} n'est pas enregistrée comme véhicule sur commande.`);
-
-  const commandesExistantes = await db.select().from(orderItems).where(eq(orderItems.annonceId, input.annonceId));
-  if (commandesExistantes.some((c) => !TERMINAL_INTERNAL_STATUSES.includes(c.status as InternalOrderStatus))) {
-    throw new OrderEngineError(`Une commande est déjà en cours sur l'annonce ${input.annonceId}.`);
-  }
-
-  const [row] = await db
-    .insert(orderItems)
-    .values({
-      reference: reference(),
-      vehicleItemId: listing.vehicleItemId,
-      annonceId: input.annonceId,
-      supplierProfileId: listing.supplierProfileId,
-      customerId: input.customerId,
-      currency: input.currency ?? "EUR",
-      status: "vehicule_selectionne",
-    })
-    .returning();
-  await db.insert(orderStatusHistory).values({
-    orderItemId: row.id,
-    status: "vehicule_selectionne",
-    actorType: "systeme",
-    actorId: null,
-    note: "Commande créée.",
+  // Every creation takes the same announcement row lock. Read the actual
+  // published sale and its currency inside the transaction, not client input.
+  const {row,listing}=await db.transaction(async tx=>{
+    const [annonce]=await tx.select({id:annonces.id,status:annonces.status,ownership:annonces.ownership,type:annonces.type,currency:annonces.devise,ownerId:annonces.ownerId}).from(annonces).where(eq(annonces.id,input.annonceId)).for("update").limit(1);
+    if(!annonce||annonce.status!=="publiee"||annonce.type!=="vente"||annonce.ownership!=="partenaire")throw new OrderEngineError("Cette offre sur commande n’est plus disponible.");
+    if(annonce.ownerId===input.customerId)throw new OrderEngineError("Vous ne pouvez pas commander votre propre offre.");
+    if(input.currency&&input.currency.toUpperCase()!==annonce.currency.toUpperCase())throw new OrderEngineError("La devise de cette offre ne peut pas être modifiée par le client.");
+    const [listing]=await tx.select().from(orderListings).where(eq(orderListings.annonceId,input.annonceId)).limit(1);
+    if(!listing)throw new OrderEngineError("La disponibilité de cette offre sur commande doit être vérifiée.");
+    const active=await tx.select({id:orderItems.id}).from(orderItems).where(and(eq(orderItems.annonceId,input.annonceId),notInArray(orderItems.status,TERMINAL_INTERNAL_STATUSES))).limit(1);
+    if(active.length)throw new OrderEngineError("Une commande est déjà en cours sur cette offre.");
+    const [row]=await tx.insert(orderItems).values({reference:reference(),vehicleItemId:listing.vehicleItemId,annonceId:input.annonceId,supplierProfileId:listing.supplierProfileId,customerId:input.customerId,currency:annonce.currency,status:"vehicule_selectionne"}).returning();
+    await tx.insert(orderStatusHistory).values({orderItemId:row.id,status:"vehicule_selectionne",actorType:"systeme",actorId:null,note:"Demande de commande enregistrée. Disponibilité non confirmée."});
+    await tx.insert(orderEngineAuditLog).values({orderItemId:row.id,action:"commande.creee",actorId:input.customerId,detail:{}});
+    return {row,listing};
   });
-  await journaliser({ orderItemId: row.id, action: "commande.creee", actorId: input.customerId });
   await emitSafe({
     source: ORDER_ENGINE_META.name,
     type: "commande.creee",
@@ -203,7 +191,9 @@ export async function creerCommande(input: { annonceId: number; customerId: numb
   // Cohérence avec le Vehicle Engine (mode assisté par IA) : best-effort,
   // ne doit jamais faire échouer la commande déjà créée côté client.
   if (listing.vehicleItemId) {
-    await reserverVehicule({ vehicleItemId: listing.vehicleItemId, reservedBy: input.customerId, actorId: input.customerId }).catch(() => {});
+    await reserverVehicule({ vehicleItemId: listing.vehicleItemId, reservedBy: input.customerId, actorId: input.customerId }).catch(async () => {
+      await journaliser({orderItemId:row.id,action:"commande.reservation_a_verifier",actorId:input.customerId,detail:{reason:"Réservation Vehicle Engine non confirmée"}}).catch(()=>{});
+    });
   }
   return row;
 }
@@ -277,15 +267,12 @@ export async function avancerStatut(input: {
   if (!allowed.includes(input.to)) {
     throw new OrderEngineError(`Transition refusée : "${from}" → "${input.to}" n'est pas autorisée.`);
   }
-  await db.update(orderItems).set({ status: input.to, updatedAt: new Date() }).where(eq(orderItems.id, input.orderItemId));
-  await db.insert(orderStatusHistory).values({
-    orderItemId: input.orderItemId,
-    status: input.to,
-    actorType: input.actorType,
-    actorId: input.actorId,
-    note: input.note,
+  await db.transaction(async tx=>{
+    const [updated]=await tx.update(orderItems).set({status:input.to,updatedAt:new Date()}).where(and(eq(orderItems.id,input.orderItemId),eq(orderItems.status,from))).returning({id:orderItems.id});
+    if(!updated)throw new OrderEngineError("Le dossier a évolué. Actualisez avant de valider une étape.");
+    await tx.insert(orderStatusHistory).values({orderItemId:input.orderItemId,status:input.to,actorType:input.actorType,actorId:input.actorId,note:input.note});
+    await tx.insert(orderEngineAuditLog).values({orderItemId:input.orderItemId,action:"commande.statut_change",actorId:input.actorId,detail:{from,to:input.to}});
   });
-  await journaliser({ orderItemId: input.orderItemId, action: "commande.statut_change", actorId: input.actorId, detail: { from, to: input.to } });
   await emitSafe({
     source: ORDER_ENGINE_META.name,
     type: "commande.statut_change",
@@ -428,6 +415,7 @@ export async function creerCheckoutAcompte(input: { orderItemId: number; custome
   if (commande.customerId !== input.customerId) throw new OrderEngineError("Accès refusé.");
   if (TERMINAL_INTERNAL_STATUSES.includes(commande.status as InternalOrderStatus)) throw new OrderEngineError("Ce dossier ne permet plus de paiement.");
   if (commande.depositPaymentRef!==null) throw new OrderEngineError("Acompte déjà confirmé.");
+  if(!orderCheckoutCurrencySupported(commande.currency))throw new OrderEngineError("Paiement en ligne indisponible pour cette devise. Contactez l’assistance pour vérifier les modalités sans conversion automatique.");
   if (!commande.depositAmount || !Number.isFinite(Number(commande.depositAmount)) || Number(commande.depositAmount)<=0) throw new OrderEngineError("Aucun montant d’acompte payable n’a été validé.");
   return createPaymentCheckout({
     userId: input.customerId,
@@ -446,6 +434,7 @@ export async function creerCheckoutSolde(input: { orderItemId: number; customerI
   if (commande.customerId !== input.customerId) throw new OrderEngineError("Accès refusé.");
   if (TERMINAL_INTERNAL_STATUSES.includes(commande.status as InternalOrderStatus)) throw new OrderEngineError("Ce dossier ne permet plus de paiement.");
   if (commande.balancePaymentRef!==null) throw new OrderEngineError("Solde déjà confirmé.");
+  if(!orderCheckoutCurrencySupported(commande.currency))throw new OrderEngineError("Paiement en ligne indisponible pour cette devise. Contactez l’assistance pour vérifier les modalités sans conversion automatique.");
   if (commande.depositPaymentRef===null && (commande.depositAmount===null || Number(commande.depositAmount)!==0)) throw new OrderEngineError("Acompte non confirmé.");
   if (!commande.balanceAmount || !Number.isFinite(Number(commande.balanceAmount)) || Number(commande.balanceAmount)<=0) throw new OrderEngineError("Aucun montant de solde payable n’a été validé.");
   return createPaymentCheckout({
@@ -550,16 +539,21 @@ function montantDocument(commande: typeof orderItems.$inferSelect, documentType:
  * `enregistrerDocument()` directement avec le `docDocumentId` réel produit
  * par le moteur propriétaire.
  */
-export async function genererDocumentCommande(input: { orderItemId: number; documentType: OrderDocumentType; actorId: number }) {
+export async function genererDocumentCommande(input: { orderItemId: number; documentType: OrderDocumentType; actorId: number; legalEntityCode?:string }) {
   const typeCode = DOCUMENT_TYPE_CODES[input.documentType];
   if (!typeCode) {
     throw new OrderEngineError(`"${input.documentType}" est un document de référence produit par un autre moteur — utilisez enregistrerDocument() avec son docDocumentId réel.`);
   }
   const commande = await obtenirCommande(input.orderItemId);
   const amount = montantDocument(commande, input.documentType);
+  const legalEntity = input.legalEntityCode ? await resolveLegalEntity(input.legalEntityCode) : null;
+  if(input.legalEntityCode&&!legalEntity)throw new OrderEngineError("Entité juridique inconnue ou inactive.");
+  const internallyRestricted=EMPLOYEE_ONLY_DOCUMENT_TYPES.includes(input.documentType);
   const doc = await createDocument({
     typeCode,
-    ownerUserId: commande.customerId,
+    ownerUserId: internallyRestricted ? input.actorId : commande.customerId,
+    legalEntityCode:legalEntity?.code,
+    countryCode:legalEntity?.countryCode,
     authorUserId: input.actorId,
     linkedEntityType: "order_item",
     linkedEntityId: input.orderItemId,
@@ -601,10 +595,12 @@ export async function enregistrerDocument(input: { orderItemId: number; document
   // Documents produits par cette commande : l'identité, le type et le client
   // doivent correspondre. Les pièces émises par des moteurs externes restent
   // des références documentaires, jamais une preuve d'activation à elles seules.
-  if (expectedType && (doc.typeCode !== expectedType || doc.entityType !== "order_item" || doc.entityId !== commande.id || doc.owner !== commande.customerId)) {
+  const restricted=EMPLOYEE_ONLY_DOCUMENT_TYPES.includes(input.documentType);
+  const hasOwner=restricted?doc.owner===input.generatedBy:doc.owner===commande.customerId;
+  if (expectedType && (doc.typeCode !== expectedType || doc.entityType !== "order_item" || doc.entityId !== commande.id || !hasOwner)) {
     throw new OrderEngineError("Document de référence hors du dossier de commande ou du client.");
   }
-  if (doc.entityType === "order_item" && (doc.entityId !== commande.id || doc.owner !== commande.customerId)) throw new OrderEngineError("Document de référence hors du dossier de commande ou du client.");
+  if (doc.entityType === "order_item" && (doc.entityId !== commande.id || !hasOwner)) throw new OrderEngineError("Document de référence hors du dossier de commande ou du client.");
   const [row] = await db
     .insert(orderDocuments)
     .values({ orderItemId: input.orderItemId, documentType: input.documentType, docDocumentId: input.docDocumentId, generatedBy: input.generatedBy })
@@ -623,6 +619,13 @@ export async function listerDocuments(orderItemId: number, options?: { employeeV
   if (options?.employeeView) return rows;
   // Vue client (section 6, demande PDG) : jamais les documents internes réservés.
   return rows.filter((r) => !EMPLOYEE_ONLY_DOCUMENT_TYPES.includes(r.documentType as OrderDocumentType));
+}
+
+/** Customer dossier projection: a reference alone is never permission to share
+ * an external supplier document, internal actor ID, or cancelled record. */
+export async function listerDocumentsClient(commande:typeof orderItems.$inferSelect){
+  const rows=await db.select({id:orderDocuments.id,documentType:orderDocuments.documentType,createdAt:orderDocuments.createdAt,reference:docDocuments.reference,status:docDocuments.status}).from(orderDocuments).innerJoin(docDocuments,eq(orderDocuments.docDocumentId,docDocuments.id)).where(and(eq(orderDocuments.orderItemId,commande.id),notInArray(orderDocuments.documentType,EMPLOYEE_ONLY_DOCUMENT_TYPES),eq(docDocuments.ownerUserId,commande.customerId),eq(docDocuments.linkedEntityType,"order_item"),eq(docDocuments.linkedEntityId,commande.id),isNull(docDocuments.cancelledAt))).orderBy(desc(orderDocuments.createdAt));
+  return rows;
 }
 
 /**
@@ -676,15 +679,11 @@ export function deriveCustomerStatus(internal: InternalOrderStatus, decision?: O
  * Les deux statuts publics affichés sur la fiche produit (sections 3 et 6,
  * demande PDG) — toujours dérivés, jamais un 3e champ stocké. Avant
  * "vehicule_en_preparation", le véhicule est encore fondamentalement chez le
- * fournisseur ("disponible sur commande"). À partir de la préparation (le
- * transport/l'inspection sont engagés), ou après une décision "garde" (déjà
- * inspecté, donc réellement présentable), il devient "disponible sur
- * visite". Aucun statut actif → toujours "disponible sur commande".
+ * fournisseur ("disponible sur commande"). Seul le statut prêt pour visite
+ * ou une décision de conservation après inspection (jamais la préparation
+ * ou le transport seul) permet d'annoncer "disponible sur visite". Aucun statut actif → toujours "disponible sur commande".
  */
 const STATUTS_PHYSIQUEMENT_PRESENTABLE: InternalOrderStatus[] = [
-  "vehicule_en_preparation",
-  "transport_organise",
-  "inspection_realisee",
   "pret_visite_livraison",
   "decision_finale",
   "remise_en_stock",

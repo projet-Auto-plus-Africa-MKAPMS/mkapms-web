@@ -72,21 +72,31 @@ d'existant :
 6. **Journal d'audit** (règle MOS #12) — chaque action réelle journalisée
    (`order_engine_audit_log`), jamais une opération silencieuse.
 
-## Ce que ce moteur n'ajoute PAS (Sprint 2+, hors périmètre de ce LOT)
+## Limites historiques du Sprint 1 et état actuel
 
-- La génération réelle des documents (devis, contrat, facture, PV…) — ce
-  moteur sait seulement qu'un document a été généré et le rattache ; la
-  génération elle-même reste à brancher sur `server/document-os/templates.ts`
-  / `DocumentPDF.tsx` (composant existant, à étendre).
-- L'assistant de création d'annonce (dépôt rapide 1 minute, lecture
-  automatique des documents/photos) — couvert par le Vehicle AI Engine
-  existant (§14 du plan), pas recréé ici.
+- Le branchement Document OS existe désormais (`genererDocumentCommande`,
+  `enregistrerDocument`) : création d’une référence de brouillon réelle,
+  rattachement, contrôle du propriétaire et du dossier. La Direction peut
+  désigner l’entité juridique réelle ; l’émission officielle et la signature
+  restent soumises au Document OS. Une référence ne vaut pas fichier PDF,
+  original reçu, émission ou preuve de remise. Les documents externes à
+  vérifier ne sont pas transmis au client en l’absence de rattachement
+  légitime ; les pièces internes restent privées, même dans le registre général.
+- Le portail de dépôt rapide (manuel ou assisté) réutilise le Vehicle Engine
+  et les formulaires existants. L’IA reste facultative ; aucune analyse IA
+  ni publication ni source fournisseur ne doit être simulée.
 - L'automatisation des actions en aval d'une décision (facture, PV, mission
   transporteur générés automatiquement) — la décision est posée ici, mais le
   déclenchement réel de chaque document reste un câblage ultérieur, explicite
   et validé, jamais un automatisme caché.
-- Le portail client/employé (UI) — ce moteur n'est que le backend ; aucune
-  page n'a encore été construite.
+- Les portails client et employé existent dans
+  `client/src/pages/vehicule-sur-commande` : catalogue, dossier, attribution,
+  décisions, documents et suivi. Le client de l’application installée peut
+  maintenant déposer une recherche sans annonce, même sans fournisseur
+  disponible ; elle ouvre un dossier support existant (SUP-id), distinct
+  de la commande, sans stock, prix garanti, réservation, publication,
+  paiement ou contact fournisseur. Elle est suivie dans Mes commandes puis
+  sur le dossier support privé. Aucun fournisseur n’est activé par ce parcours.
 
 ## Sécurité (règle absolue du plan)
 
@@ -100,7 +110,9 @@ stocké : `docDocumentId` référence toujours une ligne Document OS existante.
 ```
 meta / healthStatus / controlCenterFeed                        (public)
 dashboard                                                        (admin)
-creerCommande / attribuerEmploye / avancerStatut / poserDecision (admin)
+creerCommande                                                (client — offre publiée, devise source, une commande active)
+demanderRechercheVehicule / mesRecherchesVehicule              (client — recherche sans engagement)
+attribuerEmploye / avancerStatut / poserDecision               (admin)
 enregistrerDocument                                              (admin)
 mesVehiculesAttribues / detailCommandeEmploye / journalAudit      (admin — vue employé)
 mesCommandes / detailCommandeClient                               (client — jamais les étapes internes)
@@ -129,8 +141,11 @@ MOS (health/feed/dashboard) et branchement réel dans l'`appRouter`.
 - **Sprint 1** ✅ (ce lot) — cycle de vie interne/client, attribution
   employé, décision finale, documents de commande, event bus, tests réels,
   `npm run typecheck` et `check:*` vérifiés verts.
-- **Sprint 2** — branchement réel de la génération de documents
-  (Document OS/`DocumentPDF.tsx`), automatisation explicite des actions en
-  aval d'une décision (facture/PV/mission transporteur), portail client et
-  portail employé (UI), intégration du dépôt rapide avec le Vehicle AI
-  Engine existant (§14).
+- **Sprint 2** — portails et branchement Document OS, dépôt rapide et paiement
+  Checkout avec confirmation du webhook Stripe signé et rapprochement exact.
+  Le registre technique ne déclare pas les paiements ou documents historiques
+  comme prouvés. Le contrôleur d’activation ne validera qu’un même dossier
+  réellement vendu, avec reçu(s) Stripe live, décision et historique cohérents,
+  contrat/PV signés et factures/justificatifs officiels rattachés au propriétaire.
+  Toujours aucune activation automatique, aucun fournisseur connecté sans
+  accord et aucune activation métier affirmée sur la seule foi d’un test.

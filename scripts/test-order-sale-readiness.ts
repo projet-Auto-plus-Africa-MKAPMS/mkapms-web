@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import {validOrderPaymentTerms, orderSaleReadiness,matchesOrderPayment} from "../shared/order-sale-readiness.js";
+import {validOrderPaymentTerms, orderSaleReadiness,matchesOrderPayment,orderCheckoutCurrencySupported} from "../shared/order-sale-readiness.js";
 const terms={totalAmount:"16000",depositAmount:"3000",balanceAmount:"13000"};
 assert(validOrderPaymentTerms(terms));
 assert(!validOrderPaymentTerms({...terms,balanceAmount:"12999"}));
@@ -16,3 +16,7 @@ assert(!matchesOrderPayment("13000","EUR",12999,"eur"));
 assert(!matchesOrderPayment("13000","EUR",13000,"usd"));
 assert(!matchesOrderPayment(null,"EUR",0,"eur"));
 console.log("PASS coherent terms, all required confirmations, full single installment, no partial/mismatched settlement.");
+
+for(const c of ["EUR","USD","GBP","CHF","CAD"])assert(orderCheckoutCurrencySupported(c));
+for(const c of ["GNF","XOF","XAF","JPY","KRW","KWD","BHD","UNKNOWN",null])assert(!orderCheckoutCurrencySupported(c));
+console.log("PASS hosted order currency guard: unsupported units never converted or charged.");

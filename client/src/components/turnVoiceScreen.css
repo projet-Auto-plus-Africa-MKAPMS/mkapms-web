@@ -46,6 +46,9 @@
 .alhud-turn-settings .alhud-turn-search,.alhud-turn-settings .alhud-turn-auto{grid-column:1/-1}
 .alhud-turn-settings input[type=search]{width:100%;min-height:42px;border:1px solid #bcd6e8;border-radius:8px;padding:8px;background:#fff}
 .alhud-turn-settings .alhud-turn-auto{display:flex;align-items:flex-start;gap:8px}
+.alhud-turn-voice-preview{grid-column:1/-1;min-width:0;display:grid;gap:6px;padding:8px;border:1px solid #d5e0eb;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.alhud-turn-settings .alhud-turn-voice-preview button{border:1px solid #bcd6e8;border-radius:9px;color:#163d61;font-weight:650;text-decoration:none;min-height:44px}
+.alhud-turn-settings .alhud-turn-voice-preview button:focus-visible{outline:2px solid #1877b7;outline-offset:2px}
 .alhud-turn-controls .alhud-turn-primary{background:#565ee1}
 @media(max-height:500px){.alhud-turn-orb{width:110px}.alhud-turn-settings{max-height:42dvh}}
 @media(prefers-reduced-motion:reduce){.alhud-turn-orb,.alhud-turn-orb span{animation:none!important}}

@@ -38,7 +38,10 @@ export function commandActiveDestination(pathname:string,hash:string):CommandDes
  * prefix for public vehicle ordering or direction login. */
 export function isCommandInternalContinuation(pathname:string):boolean {
   const path=pathname.replace(/\/+$/,"")||"/";
-  return path==="/mk-global-engine"||path==="/vehicule-sur-commande/depot"||
+  // Exact routes already linked in the Admin dashboard: direction delivery
+  // and deliberate public previews. No permission is inferred from this UI.
+  return ["/livraison","/demande-publicite","/intelligences"].includes(path)||
+    path==="/mk-global-engine"||path==="/vehicule-sur-commande/depot"||
     path==="/vehicule-sur-commande/mes-vehicules"||
     /^\/vehicule-sur-commande\/mes-vehicules\/[1-9][0-9]*$/.test(path)||
     /^\/aide\/dossier\/[A-Za-z0-9_-]+$/.test(path);

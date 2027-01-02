@@ -40,7 +40,7 @@ export interface AnomalieCliquable {
   readonly motif: MotifAnomalie;
 }
 
-export const CLIQUABLES_TOTAL = 3744;
+export const CLIQUABLES_TOTAL = 3750;
 
 export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/AccessDenied.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
@@ -127,7 +127,7 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/components/StandaloneReplyActions.tsx", total: 10, moteur: 0, liens: 0, boutonsLocaux: 10, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/StandaloneSuggestion.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/SupportWidget.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
-  { fichier: "client/src/components/TurnVoiceScreen.tsx", total: 10, moteur: 0, liens: 0, boutonsLocaux: 10, sansAction: 0, zones: 0 },
+  { fichier: "client/src/components/TurnVoiceScreen.tsx", total: 11, moteur: 0, liens: 0, boutonsLocaux: 11, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/UniversBoundary.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/VehicleIdentification.tsx", total: 5, moteur: 0, liens: 0, boutonsLocaux: 5, sansAction: 0, zones: 0 },
   { fichier: "client/src/components/VehiclePreparationChecklist.tsx", total: 5, moteur: 0, liens: 3, boutonsLocaux: 2, sansAction: 0, zones: 0 },
@@ -754,13 +754,14 @@ export const CLIQUABLES_PAR_ECRAN: readonly EcranCliquables[] = [
   { fichier: "client/src/pages/utilisateurs/SecuriteUtilisateur.tsx", total: 13, moteur: 0, liens: 3, boutonsLocaux: 10, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/utilisateurs/TableauBordPerso.tsx", total: 1, moteur: 0, liens: 1, boutonsLocaux: 0, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Validation.tsx", total: 4, moteur: 0, liens: 2, boutonsLocaux: 2, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailClient.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx", total: 8, moteur: 0, liens: 3, boutonsLocaux: 5, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailClient.tsx", total: 3, moteur: 0, liens: 2, boutonsLocaux: 1, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/vehicule-sur-commande/CommandeDetailEmploye.tsx", total: 9, moteur: 0, liens: 3, boutonsLocaux: 6, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/DepotRapide.tsx", total: 4, moteur: 0, liens: 1, boutonsLocaux: 3, sansAction: 0, zones: 0 },
-  { fichier: "client/src/pages/vehicule-sur-commande/MesCommandes.tsx", total: 1, moteur: 0, liens: 0, boutonsLocaux: 1, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/vehicule-sur-commande/MesCommandes.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/MesVehiculesEmploye.tsx", total: 7, moteur: 0, liens: 0, boutonsLocaux: 7, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/OrderTransportViews.tsx", total: 7, moteur: 0, liens: 0, boutonsLocaux: 7, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/vehicule-sur-commande/Portail.tsx", total: 17, moteur: 0, liens: 11, boutonsLocaux: 6, sansAction: 0, zones: 0 },
+  { fichier: "client/src/pages/vehicule-sur-commande/RecherchePersonnalisee.tsx", total: 2, moteur: 0, liens: 0, boutonsLocaux: 2, sansAction: 0, zones: 0 },
   { fichier: "client/src/pages/Vehicule.tsx", total: 148, moteur: 1, liens: 9, boutonsLocaux: 108, sansAction: 0, zones: 30 },
   { fichier: "client/src/pages/Vendre.tsx", total: 47, moteur: 0, liens: 3, boutonsLocaux: 41, sansAction: 0, zones: 3 },
   { fichier: "client/src/pages/vente/AchatExpress.tsx", total: 2, moteur: 0, liens: 1, boutonsLocaux: 1, sansAction: 0, zones: 0 },

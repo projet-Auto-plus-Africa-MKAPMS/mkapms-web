@@ -17,7 +17,7 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
     localStorage.setItem("mkapms_install_dismissed",String(Date.now()));sessionStorage.setItem("mkapms_public_welcome_seen_session_v2","1");
     if(mode.startsWith("pwa-"))Object.defineProperty(navigator,"standalone",{value:true,configurable:true});
     if(mode.endsWith("account"))localStorage.setItem("mkapms_token","fixture-credential");
-    const state=window.__voice={reco:[],utterances:[],warmups:[],aborted:0,cancelled:0,active:0,denied:false,noStart:false,nativeCalls:[],nativeFinish:null,ttsCalls:[],ttsEvent:null,ttsEnd:null,copies:[],shares:[]};
+    const state=window.__voice={reco:[],utterances:[],warmups:[],aborted:0,cancelled:0,active:0,denied:false,noStart:false,deferFinalEnd:false,finalTimers:[],nativeCalls:[],nativeFinish:null,ttsCalls:[],ttsEvent:null,ttsEnd:null,copies:[],shares:[]};
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async text=>{state.copies.push(text);}},configurable:true});
     Object.defineProperty(navigator,"share",{value:async data=>{state.shares.push(data);},configurable:true});
     if(mode.startsWith("native-")){
@@ -36,19 +36,20 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
       }};
     }
     const originalTimeout=window.setTimeout.bind(window);
-    window.setTimeout=(fn,ms,...args)=>originalTimeout(fn,state.noStart&&ms===45000?50:ms,...args);
+    window.setTimeout=(fn,ms,...args)=>{if(ms===900||ms===2000)state.finalTimers.push(ms);return originalTimeout(fn,state.noStart&&ms===45000?50:ms,...args);};
     class Reco {
       start(){state.reco.push(this);if(state.denied){this.onerror?.({error:"not-allowed"});return;}state.active++;this.live=true;if(!state.noStart)this.onstart?.();}
-      stop(){if(this.live){state.active--;this.live=false;}this.onend?.();}
+      stop(){if(this.live){state.active--;this.live=false;}if(!state.deferFinalEnd)this.onend?.();}
       abort(){state.aborted++;this.stop();}
       emit(text,final){this.onresult?.({resultIndex:0,results:[{0:{transcript:text,confidence:1},length:1,isFinal:final}]});}
     }
     class Utterance {constructor(text){this.text=text;}}
     const voice={name:"Voix locale fixture",lang:"fr-FR",localService:true,default:true,voiceURI:"fixture"};
+    const enhanced={...voice,name:"Voix locale fixture (Enhanced)",default:false,voiceURI:"fixture-enhanced"};const remote={...voice,name:"Cloud Natural fixture",localService:false,voiceURI:"fixture-remote"};
     Object.defineProperty(window,"SpeechRecognition",{value:mode.startsWith("pwa-")?undefined:Reco,configurable:true});
     if(mode.startsWith("pwa-"))Object.defineProperty(window,"webkitSpeechRecognition",{value:Reco,configurable:true});
     Object.defineProperty(window,"SpeechSynthesisUtterance",{value:Utterance,configurable:true});
-    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>["native-tts","native-no-voice"].includes(mode)?[]:[voice],addEventListener(){},removeEventListener(){},speak(u){if(u.volume===0&&u.text==="."){state.warmups.push(u);u.onend?.();return;}state.utterances.push(u);},resume(){},cancel(){state.cancelled++;}},configurable:true});
+    Object.defineProperty(window,"speechSynthesis",{value:{getVoices:()=>["native-tts","native-no-voice"].includes(mode)?[]:[voice,enhanced,remote],addEventListener(){},removeEventListener(){},speak(u){if(u.volume===0&&u.text==="."){state.warmups.push(u);u.onend?.();return;}state.utterances.push(u);},resume(){},cancel(){state.cancelled++;}},configurable:true});
   },mode);
   await page.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
   let held=null;
@@ -173,7 +174,23 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   }
   await reader.selectOption("auto");
   await voice.getByLabel("Apparence",{exact:true}).selectOption("neige");assert.equal(await voice.getAttribute("data-theme"),"neige");
-  await voice.getByLabel("Voix locale",{exact:true}).selectOption(mode==="native-tts"?"Android FR fixture":"Voix locale fixture");
+  // Automatic voice prioritises an explicit quality label from the device.
+  // Local preview makes no assistant request and does not activate the microphone.
+  const voiceList=voice.getByLabel("Voix locale",{exact:true});
+  if(mode!=="native-tts"){
+    assert.equal(await voiceList.locator('option[value="Voix locale fixture (Enhanced)"]').count(),1);
+    assert.equal(await voiceList.locator('option[value="Cloud Natural fixture"]').count(),0);
+  }
+  await voice.getByRole("button",{name:"Écouter cette voix"}).click();
+  await page.waitForFunction(()=>window.__voice.utterances.length===1);
+  assert.equal(requests.length,0);assert.equal(await page.evaluate(()=>window.__voice.active),0);
+  if(mode!=="native-tts")assert.equal(await page.evaluate(()=>window.__voice.utterances[0].voice?.name),"Voix locale fixture (Enhanced)");
+  else assert(await page.evaluate(()=>window.__voice.ttsCalls.some(c=>c.method==="speak"&&c.options.name==="Android FR fixture")));
+  await page.evaluate(()=>{const u=window.__voice.utterances[0];u.onstart?.();u.onend?.();});
+  await page.waitForFunction(()=>document.querySelector(".alhud-turn-voice").dataset.phase==="ready");
+  assert.equal(requests.length,0);assert.equal(await page.evaluate(()=>window.__voice.active),0);
+  await page.evaluate(()=>window.__voice.utterances.length=0);
+  await voiceList.selectOption(mode==="native-tts"?"Android FR fixture":"Voix locale fixture");
   await voice.getByRole("button",{name:"Réglages de conversation vocale"}).click();
   if(process.env.QA_CAPTURE_DIR&&isGuest)await page.screenshot({path:process.env.QA_CAPTURE_DIR+"/"+name+"-"+mode+"-voice-snow.png"});
   const say=voice.getByRole("button",{name:"Activer la conversation vocale",exact:true});
@@ -191,8 +208,9 @@ for(const [name,engine,viewport] of [["chromium-320",chromium,{width:320,height:
   if(!isNative||mode==="native-events")await voice.getByText(installed?"Je vous écoute…":"En ligne",{exact:true}).waitFor();
   assert.equal(await voice.locator(".alhud-turn-consent,.alhud-turn-explainer").count(),0);
   if(!isNative){await page.evaluate(()=>window.__voice.reco.at(-1).emit("Partiel non final",false));assert.equal(requests.length,0);assert.equal(await voice.getByRole("textbox").count(),0);}
-  await page.evaluate(()=>{const v=window.__voice;if(v.nativeFinish)v.nativeFinish("Message vocal final");else{const r=v.reco.at(-1);r.emit("Message vocal final",true);}});
-  await page.waitForFunction(()=>window.__voice.utterances.length===1);assert.equal(requests.length,1);assert.equal(requests[0].question,"Message vocal final");
+  await page.evaluate(isPwa=>{const v=window.__voice;v.deferFinalEnd=isPwa;if(v.nativeFinish)v.nativeFinish("Message vocal final");else{const r=v.reco.at(-1);r.emit("Message vocal final",true);}},isPwa);
+  await page.waitForFunction(()=>window.__voice.utterances.length===1);
+  if(isPwa){assert(await page.evaluate(()=>window.__voice.finalTimers.includes(900)));await page.evaluate(()=>window.__voice.deferFinalEnd=false);}assert.equal(requests.length,1);assert.equal(requests[0].question,"Message vocal final");
   assert.equal(await voice.getByRole("textbox").count(),0);assert.equal(await voice.getByRole("button",{name:/^Terminer$|^Envoyer$/}).count(),0);
   assert.equal(await voice.getAttribute("data-phase"),"starting");if(isPwa){assert(await page.evaluate(()=>window.__voice.warmups.length)>0);assert.equal(await voice.getByText("Préparation de la voix…",{exact:true}).count(),0);
     // Reproduce iOS explicit voice failing, then default locale failing,

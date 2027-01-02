@@ -5,7 +5,8 @@
  * and link the references to the SAME actual business workflow. It must not
  * read unrestricted user-supplied activation_test_evidence as an authority.
  *
- * No source-specific verifier is registered until it can verify these facts.
+ * Only the order verifier can currently link live signed receipts, a completed
+ * decision/history and Document OS official serials to the same sale.
  * Existing generic health probes, successful CI, manually configured carrier
  * methods, incomplete supplier contract refs and local ledger entries cannot
  * establish them. This is intentionally fail-closed, not a feature flag or
@@ -20,11 +21,13 @@ import {
 
 type ReadOnlyRegistryDb = Pick<typeof db, "select">;
 type DomainVerifier = (read: ReadOnlyRegistryDb) => Promise<VerifiedProductionEvidence | null>;
-const productionVerifiers: Readonly<Record<string, DomainVerifier>> = Object.freeze({});
+const productionVerifiers: Readonly<Record<string, DomainVerifier>> = Object.freeze({
+  order_engine:async read=>(await import("../order-engine/activation-proof.js")).readVerifiedOrderActivation(read),
+});
 
 export async function readBusinessActivationProof(name: string, read: ReadOnlyRegistryDb): Promise<VerifiedProductionEvidence | null> {
   const verifier = productionVerifiers[name];
-  if (!verifier) return null;
+  if (!verifier || process.env.NODE_ENV!=="production") return null;
   // A failed/unavailable read must never become permission to activate.
   try {
     const evidence = await verifier(read);

@@ -646,6 +646,8 @@ body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
 /* Installed IA only: one safe-area owner, no stale bottom reserve and no
    scrollable outer page when iOS pans the keyboard's visual viewport. */
 [data-alhud-installed=true]{
+ --alhud-device-safe-top:env(safe-area-inset-top,0px);
+ --alhud-device-safe-bottom:env(safe-area-inset-bottom,0px);
  position:fixed;inset:auto;top:var(--alhud-visible-top,0px);left:var(--alhud-visible-left,0px);
  width:var(--alhud-visible-width,100%);height:var(--alhud-visible-height,100dvh);
  min-height:0;max-height:var(--alhud-visible-height,100dvh);overflow:hidden;
@@ -693,7 +695,7 @@ body:has([data-alhud-installed=true]){position:fixed;inset:0;width:100%;}
 .alhud-stack-toggle-accessible:focus-visible{width:auto;height:auto;min-height:44px;padding:8px 12px;top:0;transform:none;z-index:5;font-size:12px;border-radius:12px;}
 /* Keep all navigation within the verified visual rectangle and avoid
    reserving an inset already outside that rectangle. */
-[data-alhud-installed=true]>.alhud-mobile-tabs{padding-bottom:max(3px,calc(env(safe-area-inset-bottom) - var(--alhud-safe-bottom-offset,0px)))!important;}
+[data-alhud-installed=true]>.alhud-mobile-tabs{padding-bottom:max(5px,calc(var(--alhud-device-safe-bottom,0px) - var(--alhud-safe-bottom-offset,0px)))!important;}
 [data-alhud-gesture-surface]{touch-action:pan-y pinch-zoom;overflow-anchor:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;}
 [data-alhud-gesture-surface] .alhud-stack-front{touch-action:pan-y pinch-zoom!important;}
 /* The accessible disclosure is keyboard-only; even its visible focus label

@@ -8,6 +8,11 @@
  * automatiquement. Le client ne peut que consulter ses propres commandes.
  */
 import { z } from "zod";
+import { isDirection } from "../../shared/roles.js";
+import {orderPortalCapabilities} from "../../shared/order-portal-access.js";
+import {orderCheckoutCurrencySupported} from "../../shared/order-sale-readiness.js";
+import { vehicleOrderSearchSchema } from "../../shared/vehicle-order-search.js";
+import { submitVehicleSearch, listVehicleSearches } from "./vehicle-search.js";
 import {customerOrderTimeline} from "./customer-timeline.js";
 import { adminProcedure, protectedProcedure, publicProcedure, router } from "../trpc.js";
 import { lancerAssistantDepot, preparerPublicationAssistee, publierEtLierVehiculeSurCommande } from "./vehicule-sur-commande-ia.js";
@@ -34,6 +39,7 @@ import {
   listerCommandesClient,
   listerCommandesEmploye,
   listerDocuments,
+  listerDocumentsClient,
   obtenirCommandeDetail,
   obtenirLabelPublicParAnnonce,
   obtenirListingParAnnonce,
@@ -121,13 +127,19 @@ export const orderEngineRouter = router({
   // jamais en lisant `order_items` directement depuis un autre moteur.
   labelPublic: publicProcedure.input(z.object({ annonceId: z.number().int().positive() })).query(({ input }) => obtenirLabelPublicParAnnonce(input.annonceId)),
 
+  // Aucune annonce sélectionnée : dossier de recherche sans engagement.
+  demanderRechercheVehicule: protectedProcedure.input(vehicleOrderSearchSchema).mutation(({input,ctx})=>submitVehicleSearch(input,ctx.user,ctx.req.cookies?.mkapms_lang)),
+  mesRecherchesVehicule: protectedProcedure.query(({ctx})=>listVehicleSearches(ctx.user.uid)),
+
   // Le client ne connaît et ne transmet jamais vehicleItemId/supplierProfileId
   // (confidentiels, section 6) : l'engine les relit depuis l'annonce liée.
   creerCommande: protectedProcedure
     .input(z.object({ annonceId: z.number().int().positive(), currency: z.string().length(3).optional() }))
     .mutation(async ({ input, ctx }) => {
       try {
-        return await creerCommande({ annonceId: input.annonceId, customerId: ctx.user.uid, currency: input.currency });
+        if(!orderPortalCapabilities(ctx.user.role).customer)throw new OrderEngineError("Cette démarche est réservée aux comptes clients.");
+        const {id,reference}=await creerCommande({ annonceId: input.annonceId, customerId: ctx.user.uid, currency: input.currency });
+        return {id,reference};
       } catch (e) {
         toTrpcError(e);
       }
@@ -157,6 +169,7 @@ export const orderEngineRouter = router({
       try {
         await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
         if (["decision_finale","vendue","retour_en_cours","remise_en_stock"].includes(input.to)) throw new OrderEngineError("Utilisez la décision finale prévue pour cette commande.");
+        if (["prix_marge_valides","remboursee"].includes(input.to)) throw new OrderEngineError("Utilisez l’action dédiée et les vérifications prévues pour cette étape.");
         return await avancerStatut({ orderItemId: input.orderItemId, to: input.to, actorType: "employe", actorId: ctx.user.uid, note: input.note });
       } catch (e) {
         toTrpcError(e);
@@ -228,11 +241,12 @@ export const orderEngineRouter = router({
 
   // Section 11 — génère réellement un document via le Document OS existant.
   genererDocument: adminProcedure
-    .input(z.object({ orderItemId: z.number().int().positive(), documentType: z.enum(ORDER_DOCUMENT_TYPES) }))
+    .input(z.object({ orderItemId: z.number().int().positive(), documentType: z.enum(ORDER_DOCUMENT_TYPES), legalEntityCode:z.string().min(1).max(32).optional() }))
     .mutation(async ({ input, ctx }) => {
       try {
         await assertAssignedOrderAccess(input.orderItemId,ctx.user.uid,ctx.user.role);
-        return await genererDocumentCommande({ orderItemId: input.orderItemId, documentType: input.documentType, actorId: ctx.user.uid });
+        if(input.legalEntityCode&&!isDirection(ctx.user.role))throw new OrderEngineError("Seule la Direction désigne l’entité juridique du document.");
+        return await genererDocumentCommande({ orderItemId: input.orderItemId, documentType: input.documentType, actorId: ctx.user.uid, legalEntityCode:input.legalEntityCode });
       } catch (e) {
         toTrpcError(e);
       }
@@ -307,12 +321,13 @@ export const orderEngineRouter = router({
       try {
         const { commande, historique, decision } = await obtenirCommandeDetail(input.orderItemId);
         if (commande.customerId !== ctx.user.uid) throw new Error("Accès refusé.");
-        const documents = await listerDocuments(input.orderItemId, { employeeView: false });
+        const documents = await listerDocumentsClient(commande);
         // Adresse exacte de remise (demande PDG) : jamais sur la fiche produit
         // publique (annonces.get) — communiquée au client uniquement une fois
         // sa propre commande sortie de « véhicule sélectionné » (disponibilité
         // confirmée ou au-delà), jamais avant.
-        const listing = commande.status !== "vehicule_selectionne" ? await obtenirListingParAnnonce(commande.annonceId) : null;
+        const confirmedAddress = historique.some(step=>step.status==="disponibilite_confirmee") && !["annulee","litige","retour_en_cours","retournee","remise_en_stock","remboursee"].includes(commande.status);
+        const listing = confirmedAddress ? await obtenirListingParAnnonce(commande.annonceId) : null;
         return {
           orderItemId: commande.id,
           annonceId: commande.annonceId,
@@ -326,7 +341,7 @@ export const orderEngineRouter = router({
           // Jamais l'id de paiement interne — seulement « payé ou non ».
           depositPaid: commande.depositPaymentRef !== null,
           balancePaid: commande.balancePaymentRef !== null,
-          paiementPossible: !TERMINAL_INTERNAL_STATUSES.includes(commande.status as never),
+          paiementPossible: !TERMINAL_INTERNAL_STATUSES.includes(commande.status as never)&&orderCheckoutCurrencySupported(commande.currency),
           currency: commande.currency,
           documents,
           etapes: historique.length,

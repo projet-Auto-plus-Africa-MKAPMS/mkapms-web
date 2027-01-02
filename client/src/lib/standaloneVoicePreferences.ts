@@ -53,11 +53,28 @@ export function searchableLocaleChoices(voices:SpeechSynthesisVoice[],chosen:str
  }
  return choices.filter(v=>v.id===chosen||matchesVoiceSearch(v.label,query)||matchesVoiceSearch(v.nativeLabel,query)||matchesVoiceSearch(v.id,query));
 }
+/** The browser exposes installed voice names, not an acoustic quality score.
+ * Only an explicit quality designation in a device-reported name is ranked.
+ * No cloud voice or fictitious named voice is added. */
+export function hasLocalVoiceQualityLabel(voice:SpeechSynthesisVoice) {
+ return /(?:^|[^\p{L}\p{N}])(?:premium|enhanced|natural|neural|amelioree?|optimisee?)(?=$|[^\p{L}\p{N}])/u.test(normalizedVoiceSearch(voice.name));
+}
 export function compatibleLocalVoices(voices:SpeechSynthesisVoice[],locale:string) {
  const base=locale.split("-")[0].toLowerCase();
- return localVoiceOptions(voices).filter(v=>v.lang.split("-")[0].toLowerCase()===base);
+ const exact=locale.toLowerCase();
+ const rank=(v:SpeechSynthesisVoice)=>Number(v.lang.toLowerCase()===exact)*4+Number(hasLocalVoiceQualityLabel(v))*2+Number(v.default);
+ return localVoiceOptions(voices).filter(v=>v.lang.split("-")[0].toLowerCase()===base)
+  .sort((a,b)=>rank(b)-rank(a));
 }
 export function chooseLocalVoice(voices:SpeechSynthesisVoice[],locale:string,name:string) {
  const compatible=compatibleLocalVoices(voices,locale);
- return compatible.find(v=>v.name===name)??compatible.find(v=>v.lang.toLowerCase()===locale.toLowerCase())??compatible.find(v=>v.default)??compatible[0];
+ // Respect explicit preferences, even when the owner prefers the standard voice.
+ return compatible.find(v=>v.name===name)??compatible[0];
+}
+/** Local preview only, in the chosen reading language when known. */
+export function localVoicePreview(locale:string) {
+ const phrases:Record<string,string>={fr:"Bonjour. Voici un aperçu de ma voix. Comment puis-je vous aider ?",en:"Hello. This is a sample of my voice. How can I help you?",ar:"مرحباً. هذا نموذج لصوتي. كيف يمكنني مساعدتك؟",es:"Hola. Esta es una muestra de mi voz. ¿En qué puedo ayudarte?",pt:"Olá. Esta é uma amostra da minha voz. Como posso ajudar?",de:"Hallo. Das ist eine Hörprobe meiner Stimme. Wie kann ich Ihnen helfen?",it:"Ciao. Questo è un esempio della mia voce. Come posso aiutarti?",nl:"Hallo. Dit is een voorbeeld van mijn stem. Hoe kan ik u helpen?",zh:"您好，这是我的声音示例。有什么可以帮助您的？"};
+ const base=locale.split("-")[0].toLowerCase();
+ if(phrases[base])return phrases[base];
+ try{return new Intl.DisplayNames([locale],{type:"language"}).of(locale)??locale;}catch{return locale;}
 }
