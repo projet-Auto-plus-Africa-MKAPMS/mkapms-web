@@ -218,10 +218,24 @@ async function main() {
   const webhookEtranger = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload: etranger, signatureHeader: createHash("sha256").update(process.env[TEST_SECRET_ENV]! + JSON.stringify(etranger)).digest("hex") });
   const [journalEtranger] = await db.select().from(logisticsWebhookLog).where(eq(logisticsWebhookLog.id, webhookEtranger.logId));
   verif("8. signature DPD ne modifie pas un leg étranger et journalise erreur", !webhookEtranger.ok && journalEtranger.status === "erreur");
+  verif("8. signature invalide ou leg étranger n'a pas d'événement associé", journalEtranger.trackingEventId === null && journalEtranger.legConnectionBound === null);
+  const [journalInvalide] = await db.select().from(logisticsWebhookLog).where(eq(logisticsWebhookLog.id, webhookInvalide.logId));
+  verif("8. signature invalide sans provenance de connexion", journalInvalide.carrierConnectionId === null && journalInvalide.connectionEnvironment === null && journalInvalide.trackingEventId === null);
   const webhookValide = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload, signatureHeader: signatureCorrecte });
   verif("8. signature réelle acceptée et statut appliqué", webhookValide.ok === true);
   const legApresWebhook = await logistics.obtenirSuiviExpedition(shipment.id);
   verif("8. le leg concerné reflète bien le statut reçu par webhook", legApresWebhook.legs.find((l) => l.id === legs[0].id)?.status === "DELIVERED");
+  const [journalValide] = await db.select().from(logisticsWebhookLog).where(eq(logisticsWebhookLog.id, webhookValide.logId));
+  const linkedEvent = legApresWebhook.evenements.find(event => event.id === journalValide.trackingEventId);
+  verif("8. provenance exacte du webhook : connexion, environnement, leg et événement lié", journalValide.carrierConnectionId === connexionWebhook.id && journalValide.connectionEnvironment === "sandbox" && linkedEvent?.legId === legs[0].id && linkedEvent?.shipmentId === shipment.id && linkedEvent?.source === "carrier_webhook" && linkedEvent?.status === "DELIVERED");
+  verif("8. leg historique sans lien explicite ne prouve pas une connexion", journalValide.legConnectionBound === false);
+  const boundFixture = await logistics.creerExpedition({ categorie: "colis", originePays: "FR", destinationPays: "DE", legs: [{ carrierCode: "dpd", mode: "route" }], actorId: ACTOR_ID });
+  idsExpeditionsTest.push(boundFixture.shipment.id);
+  await db.update(logisticsLegs).set({ carrierConnectionId: connexionWebhook.id }).where(eq(logisticsLegs.id, boundFixture.legs[0].id));
+  const boundPayload = { legId: boundFixture.legs[0].id, status: "IN_TRANSIT" };
+  const boundWebhook = await logistics.traiterWebhookTransporteur({ carrierCode: "dpd", payload: boundPayload, signatureHeader: createHash("sha256").update(process.env[TEST_SECRET_ENV]! + JSON.stringify(boundPayload)).digest("hex") });
+  const [journalBound] = await db.select().from(logisticsWebhookLog).where(eq(logisticsWebhookLog.id, boundWebhook.logId));
+  verif("8. leg explicitement lié : nouvel événement unique, provenance sandbox conservée", boundWebhook.ok && journalBound.legConnectionBound === true && journalBound.connectionEnvironment === "sandbox" && journalBound.trackingEventId !== null && journalBound.trackingEventId !== journalValide.trackingEventId);
 
   const webhookStatutInconnu = await logistics.traiterWebhookTransporteur({
     carrierCode: "dpd",

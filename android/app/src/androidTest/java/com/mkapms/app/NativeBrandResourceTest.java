@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.view.Gravity;
 import android.os.Build;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -57,6 +59,12 @@ public class NativeBrandResourceTest {
         bitmap.recycle();
         assertTrue(file.length() > 0);
     }
+    private static Bitmap draw(Drawable d, int w, int h) {
+        Bitmap bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, w, h);
+        d.draw(new Canvas(bitmap));
+        return bitmap;
+    }
     @Test public void actualInstalledLauncherAndSplashResources() throws Exception {
         Context context = app();
         String pkg = InstrumentationRegistry.getArguments().getString("expectedPackage");
@@ -91,15 +99,33 @@ public class NativeBrandResourceTest {
                 config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | night;
                 Context oriented = context.createConfigurationContext(config);
                 Drawable image = drawable(oriented, "splash", "drawable");
-                int w = image.getIntrinsicWidth(), h = image.getIntrinsicHeight();
-                assertTrue(w > 0 && h > 0);
-                assertTrue("Wrong splash aspect", orientation == Configuration.ORIENTATION_PORTRAIT ? h > w : w > h);
+                assertTrue("Expected scalable layer-list, not a phone bitmap", image instanceof LayerDrawable);
+                LayerDrawable layers = (LayerDrawable) image;
+                assertEquals("Background and centered high-resolution mark", 2, layers.getNumberOfLayers());
+                int densityDp = Math.round(192 * oriented.getResources().getDisplayMetrics().density);
+                assertEquals(densityDp, layers.getLayerWidth(1));
+                assertEquals(densityDp, layers.getLayerHeight(1));
+                assertEquals(Gravity.CENTER, layers.getLayerGravity(1));
+                Drawable mark = drawable(oriented, "mka_native_legacy_mark", "drawable");
+                assertEquals(960, mark.getIntrinsicWidth());
+                assertEquals(960, mark.getIntrinsicHeight());
+                int w = densityDp * (orientation == Configuration.ORIENTATION_PORTRAIT ? 2 : 3);
+                int h = densityDp * (orientation == Configuration.ORIENTATION_PORTRAIT ? 3 : 2);
                 String suffix = (orientation == Configuration.ORIENTATION_PORTRAIT ? "portrait" : "landscape") + (night == Configuration.UI_MODE_NIGHT_YES ? "-night" : "-day");
-                // Render with intrinsic aspect; never stretch the logo.
+                // Render the actual scalable drawable in a rectangular window, never stretch the square mark.
                 String capture = "native-brand-splash-" + suffix + ".png";
                 render(context, image, w, h, capture);
                 Bitmap rendered = BitmapFactory.decodeFile(new File(context.getFilesDir(), capture).getAbsolutePath());
                 assertNotNull("Unable to decode installed splash", rendered);
+                assertEquals(w, rendered.getWidth());
+                assertEquals(h, rendered.getHeight());
+                for (int x : new int[]{0,w-1}) for (int y : new int[]{0,h-1})
+                    assertEquals("Background fills the window", expectedBackground(pkg), rendered.getPixel(x,y));
+                Bitmap expectedMark = draw(mark, densityDp, densityDp);
+                Bitmap center = Bitmap.createBitmap(rendered, (w-densityDp)/2, (h-densityDp)/2, densityDp, densityDp);
+                assertTrue("Centered square logo must match installed high-resolution mark", expectedMark.sameAs(center));
+                expectedMark.recycle();
+                center.recycle();
                 if (renderedDay == null) {
                     renderedDay = rendered;
                 } else {

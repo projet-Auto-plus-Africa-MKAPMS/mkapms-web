@@ -439,17 +439,23 @@ export interface MettreAJourStatutLegInput {
 
 /** Écrit l'événement, avance le leg, recalcule le statut agrégé de l'expédition — jamais un statut deviné. */
 export async function mettreAJourStatutLeg(input: MettreAJourStatutLegInput) {
+  const { leg, statutAgrege } = await mettreAJourStatutLegAvecTrace(input);
+  return { leg, statutAgrege };
+}
+
+// The exact new record ID is kept inside the server webhook path.
+async function mettreAJourStatutLegAvecTrace(input: MettreAJourStatutLegInput) {
   if (!TRACKING_STATUSES.includes(input.status)) throw new Error(`Statut de suivi inconnu : "${input.status}".`);
   const leg = await obtenirLeg(input.legId);
 
-  await db.insert(logisticsTrackingEvents).values({
+  const [trackingEvent] = await db.insert(logisticsTrackingEvents).values({
     shipmentId: leg.shipmentId,
     legId: leg.id,
     status: input.status,
     rawCarrierStatus: input.rawCarrierStatus ?? null,
     source: input.source,
     detail: input.detail ?? {},
-  });
+  }).returning({ id: logisticsTrackingEvents.id });
   await db.update(logisticsLegs).set({ status: input.status, updatedAt: new Date() }).where(eq(logisticsLegs.id, leg.id));
 
   const tousLesLegs = await db.select().from(logisticsLegs).where(eq(logisticsLegs.shipmentId, leg.shipmentId));
@@ -471,7 +477,7 @@ export async function mettreAJourStatutLeg(input: MettreAJourStatutLegInput) {
     await emitSafe({ source: "logistics_engine", type: "delivery.disputed", payload: { shipmentId: leg.shipmentId, legId: leg.id, reason: input.rawCarrierStatus ?? "non précisée" } });
   }
 
-  return { leg: await obtenirLeg(leg.id), statutAgrege };
+  return { leg: await obtenirLeg(leg.id), statutAgrege, trackingEventId: trackingEvent.id };
 }
 
 export async function obtenirSuiviExpedition(shipmentId: number) {
@@ -531,7 +537,10 @@ export async function traiterWebhookTransporteur(input: { carrierCode: string; p
   const statut = signatureValid ? "recu" : "signature_invalide";
   const [log] = await db
     .insert(logisticsWebhookLog)
-    .values({ carrierCode: input.carrierCode, payload: input.payload, signatureValid, status: statut, error })
+    .values({ carrierCode: input.carrierCode, payload: input.payload, signatureValid, status: statut, error,
+      carrierConnectionId: signatureValid ? connexion?.id ?? null : null,
+      connectionEnvironment: signatureValid ? connexion?.environment ?? null : null,
+    })
     .returning();
 
   if (!signatureValid) return { ok: false, motif: error ?? "Signature invalide.", logId: log.id };
@@ -548,8 +557,13 @@ export async function traiterWebhookTransporteur(input: { carrierCode: string; p
     if (!connexion || !webhookLegBelongsToCarrier(leg, connexion)) {
       throw new Error("Leg non rattaché à cette connexion transporteur.");
     }
-    await mettreAJourStatutLeg({ legId, status: statutBrut as TrackingStatus, source: "carrier_webhook", rawCarrierStatus: statutBrut });
-    await db.update(logisticsWebhookLog).set({ status: "traite" }).where(eq(logisticsWebhookLog.id, log.id));
+    const tracking = await mettreAJourStatutLegAvecTrace({ legId, status: statutBrut as TrackingStatus, source: "carrier_webhook", rawCarrierStatus: statutBrut });
+    // A legacy leg may be accepted by carrier code, but only an exact
+    // connection binding can later contribute to activation evidence.
+    // This captures provenance, not validation of a real carrier account.
+    await db.update(logisticsWebhookLog).set({ status: "traite", trackingEventId: tracking.trackingEventId,
+      legConnectionBound: leg.carrierConnectionId === connexion.id && tracking.leg.carrierConnectionId === connexion.id,
+    }).where(eq(logisticsWebhookLog.id, log.id));
     return { ok: true, motif: "Webhook traité et statut appliqué.", logId: log.id };
   } catch {
     const motif = "Webhook non confirmé : leg hors périmètre ou erreur de traitement.";

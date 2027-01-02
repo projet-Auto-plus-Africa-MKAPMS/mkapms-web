@@ -14,7 +14,7 @@ import { isAdmin, isDirection } from "../../shared/roles.js";
 import { mayReadAssignedOrder, mayAssignOrder } from "../../shared/order-portal-access.js";
 import { validOrderPaymentTerms, orderSaleReadiness, matchesOrderPayment } from "../../shared/order-sale-readiness.js";
 import { emitSafe } from "../event-bus/service.js";
-import { createDocument } from "../document-os/index.js";
+import { createDocument, docDocuments } from "../document-os/index.js";
 import { createPaymentCheckout } from "../payment-engine/checkout.js";
 import { openPayoutSchedule } from "../payout-engine/service.js";
 import { libererReservation, marquerVendu, reserverVehicule } from "../vehicle-engine/service.js";
@@ -594,12 +594,22 @@ export async function rembourserCommande(input: { orderItemId: number; amount: n
 
 /** Enregistre qu'un document a été généré pour cette commande (section 11). Aucun stockage de fichier ici — voir `orderDocuments` (schema.ts). */
 export async function enregistrerDocument(input: { orderItemId: number; documentType: OrderDocumentType; docDocumentId: number; generatedBy?: number }) {
-  await obtenirCommande(input.orderItemId);
+  const commande = await obtenirCommande(input.orderItemId);
+  const [doc] = await db.select({ id: docDocuments.id, owner: docDocuments.ownerUserId, typeCode: docDocuments.typeCode, entityType: docDocuments.linkedEntityType, entityId: docDocuments.linkedEntityId, cancelledAt: docDocuments.cancelledAt }).from(docDocuments).where(eq(docDocuments.id, input.docDocumentId)).limit(1);
+  if (!doc || doc.cancelledAt) throw new OrderEngineError("Document de référence inconnu ou annulé.");
+  const expectedType = DOCUMENT_TYPE_CODES[input.documentType];
+  // Documents produits par cette commande : l'identité, le type et le client
+  // doivent correspondre. Les pièces émises par des moteurs externes restent
+  // des références documentaires, jamais une preuve d'activation à elles seules.
+  if (expectedType && (doc.typeCode !== expectedType || doc.entityType !== "order_item" || doc.entityId !== commande.id || doc.owner !== commande.customerId)) {
+    throw new OrderEngineError("Document de référence hors du dossier de commande ou du client.");
+  }
+  if (doc.entityType === "order_item" && (doc.entityId !== commande.id || doc.owner !== commande.customerId)) throw new OrderEngineError("Document de référence hors du dossier de commande ou du client.");
   const [row] = await db
     .insert(orderDocuments)
     .values({ orderItemId: input.orderItemId, documentType: input.documentType, docDocumentId: input.docDocumentId, generatedBy: input.generatedBy })
     .returning();
-  await journaliser({ orderItemId: input.orderItemId, action: "commande.document_genere", actorId: input.generatedBy, detail: { documentType: input.documentType } });
+  await journaliser({ orderItemId: input.orderItemId, action: "commande.document_genere", actorId: input.generatedBy, detail: { documentType: input.documentType, docDocumentId: input.docDocumentId, sourceBinding: expectedType ? "order_scope_matched" : "external_reference_unverified" } });
   await emitSafe({
     source: ORDER_ENGINE_META.name,
     type: "commande.document_genere",

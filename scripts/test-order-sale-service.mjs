@@ -15,7 +15,7 @@ const fixture={name:"order-service-fixture",setup(b){
   if(a.path.endsWith("order-checkout-reminders.js"))return{contents:'export const notifyOrderPaymentPending=async()=>{throw Error("no reminder fixture")}'};
   if(a.path.endsWith("vehicule-sur-commande-ia.js"))return{contents:'export const lancerAssistantDepot=async()=>{},preparerPublicationAssistee=async()=>{},publierEtLierVehiculeSurCommande=async()=>{throw Error("no publishing fixture")};'};
   if(a.path.endsWith("event-bus/service.js"))return{contents:'export const emitSafe=async()=>{};'};
-  if(a.path.endsWith("document-os/index.js"))return{contents:'export const createDocument=async()=>{throw Error("no document fixture")};'};
+  if(a.path.endsWith("document-os/index.js"))return{contents:'export const createDocument=async()=>{throw Error("no document fixture")}; export const docDocuments=new Proxy({table:"docDocuments"},{get:(target,key)=>target[key]??key});'};
   if(a.path.endsWith("payment-engine/checkout.js"))return{contents:'export const createPaymentCheckout=async()=>{throw Error("NO PAYMENT IN FIXTURE")};'};
   if(a.path.endsWith("payout-engine/service.js"))return{contents:'export const openPayoutSchedule=async()=>{throw Error("NO PAYOUT IN FIXTURE")};'};
   if(a.path.endsWith("vehicle-engine/service.js"))return{contents:'export const libererReservation=async()=>{}, marquerVendu=async()=>{globalThis.saleVehicleCalls=(globalThis.saleVehicleCalls||0)+1},reserverVehicule=async()=>{};'};
@@ -30,7 +30,7 @@ const fixture={name:"order-service-fixture",setup(b){
  const rows=globalThis.orderRows={
  orderItems:[make(1,10,20,"documents_controles"),make(2,11,21,"vehicule_selectionne"),make(3,null,20,"vehicule_selectionne"),make(4,null,20,"annulee"),{...make(5,10,20,"vehicule_selectionne"),depositPaymentRef:123},{...make(6,10,20,"pret_visite_livraison"),vehicleItemId:55}],
  users:[{id:10,role:"employee",status:"active"},{id:11,role:"employee",status:"active"},{id:20,role:"user",status:"active"},{id:12,role:"employee",status:"suspended"}],
- orderDecisions:[],orderDocuments:[],orderEngineAuditLog:[],orderListings:[],orderStatusHistory:[]
+ orderDecisions:[],orderDocuments:[],orderEngineAuditLog:[],orderListings:[],orderStatusHistory:[],docDocuments:[]
  };
  globalThis.orderWrites=[];
  globalThis.saleVehicleCalls=0;

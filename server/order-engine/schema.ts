@@ -27,9 +27,12 @@
  * seules des références entières libres (`vehicleItemId`, `supplierProfileId`)
  * sont stockées, comme partout ailleurs dans le MOS (règle du contrat public).
  */
+import { sql } from "drizzle-orm";
 import {
+  bigint,
   bigserial,
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -38,6 +41,7 @@ import {
   serial,
   text,
   timestamp,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/pg-core";
 
@@ -301,3 +305,22 @@ export const orderEngineAuditLog = pgTable(
     orderIdx: index("order_engine_audit_log_order_idx").on(t.orderItemId, t.createdAt),
   }),
 );
+
+/** Durable source evidence from a signature-verified, reconciled Stripe
+ * Checkout event only. Existing orders receive no invented historical row. */
+export const orderStripePaymentReceipts = pgTable("order_stripe_payment_receipts", {
+  id: bigserial("id", { mode: "number" }).primaryKey(),
+  kind: varchar("kind", { length: 48 }).notNull(),
+  orderItemId: integer("order_item_id").notNull(),
+  paymentId: bigint("payment_id", {mode:"number"}).notNull(),
+  userId: integer("user_id").notNull(),
+  stripeSessionId: varchar("stripe_session_id",{length:256}).notNull(),
+  stripeIntentId: varchar("stripe_intent_id",{length:256}).notNull(),
+  stripeEventId: varchar("stripe_event_id",{length:256}).notNull(),
+  eventCreated: bigint("event_created",{mode:"number"}).notNull(),
+  amountMinor: bigint("amount_minor",{mode:"number"}).notNull(),
+  currency: varchar("currency",{length:3}).notNull(),
+  liveMode: boolean("live_mode").notNull(),
+  isReviewAccount: boolean("is_review_account").notNull(),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+},t=>({event:uniqueIndex("order_stripe_payment_event_unique").on(t.stripeEventId),payment:uniqueIndex("order_stripe_payment_local_unique").on(t.paymentId),session:uniqueIndex("order_stripe_payment_session_unique").on(t.stripeSessionId),intent:uniqueIndex("order_stripe_payment_intent_unique").on(t.stripeIntentId),orderKind:uniqueIndex("order_stripe_payment_order_kind_unique").on(t.orderItemId,t.kind),kindCheck:check("order_stripe_payment_kind_check",sql`${t.kind} IN ('vehicule_sur_commande_acompte','vehicule_sur_commande_solde')`),positiveCheck:check("order_stripe_payment_positive_check",sql`${t.orderItemId}>0 AND ${t.paymentId}>0 AND ${t.userId}>0 AND ${t.eventCreated}>0 AND ${t.amountMinor}>0`)}));

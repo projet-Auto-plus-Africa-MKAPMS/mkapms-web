@@ -25,7 +25,7 @@ import { awardPoints } from "./routers/operations.js";
 import { logActivity } from "./smart-engine/services/activity-log.js";
 import { env } from "./env.js";
 import { emitSafe } from "./event-bus/service.js";
-import { confirmerAcompteRecu, confirmerSoldeRecu } from "./order-engine/service.js";
+import { isVehicleOrderPayment, isLocalVehicleOrderPaymentId, settleSignedVehicleOrderPayment, publishVehicleOrderPaymentEvent } from "./order-engine/stripe-settlement.js";
 import { resolveProduct } from "./payment-engine/products.js";
 import { creditWallet } from "./ia-commerce/service.js";
 import { derivePaidSubscriptionState, invoiceSubscriptionId, stripeObjectId } from "./lib/stripe-subscription-period.js";
@@ -220,6 +220,26 @@ async function synchronizeRecurringSubscription(stripe:Stripe,subId:string,delet
   });
 }
 
+/** Vehicle-on-order events must be matched to the local payment and order
+ * before any paid flag or customer notification. Signed unpaid or inconsistent
+ * checkout events never fall through to the generic payment branches. */
+async function settleVehicleOrderWebhook(event:Stripe.Event,session:Stripe.Checkout.Session):Promise<boolean>{
+  const result=await settleSignedVehicleOrderPayment(event,session);
+  if(result.state==="invalid")return false;
+  if(result.state!=="settled")return true;
+  const {receipt:r}=result,deposit=r.kind==="vehicule_sur_commande_acompte",amount=r.amountMinor/100;
+  // Financial rows and receipt have already committed atomically. Preserve
+  // prior side effects without replaying them for an already settled event.
+  try {if(Math.round(amount)>0)await awardPoints(r.userId,Math.round(amount),"paiement","payment",r.paymentId);}catch(err){console.error("[order payment] points:",(err as Error).message);}
+  await superviserPaiement({userId:r.userId,title:"Paiement confirmé",body:`Votre paiement de ${amount.toLocaleString("fr-FR")} ${r.currency} a bien été reçu. Merci.`,url:"/compte",action:"payment_succeeded",targetId:r.paymentId,data:{kind:r.kind,amount:Math.round(amount),currency:r.currency}});
+  await emitSafe({source:"payment",type:"paiement.reussi",payload:{reference:String(r.paymentId),montant:Math.round(amount),devise:r.currency.toLowerCase()}});
+  await publishVehicleOrderPaymentEvent(r);
+  // Existing customer-to-provider association only on exact paid events.
+  if(session.customer){const customer=stripeObjectId(session.customer);if(customer)await db.update(users).set({stripeCustomerId:customer}).where(eq(users.id,r.userId));}
+  await superviserPaiement({userId:r.userId,title:deposit?"Acompte reçu":"Solde reçu",body:deposit?"Votre acompte a été reçu : votre commande est en cours de traitement.":"Votre solde a été reçu : votre véhicule est prêt pour la suite.",url:"/compte/commandes",action:deposit?"vehicule_sur_commande_acompte_paid":"vehicule_sur_commande_solde_paid",targetType:"order_item",targetId:r.orderItemId});
+  return true;
+}
+
 // Webhook Stripe — monté AVANT express.json() avec express.raw().
 export async function handleStripeWebhook(req: Request, res: Response) {
   const stripe = getStripe();
@@ -243,6 +263,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
     switch (event.type) {
       case "checkout.session.async_payment_succeeded": {
         const session=event.data.object as Stripe.Checkout.Session;
+        if(isVehicleOrderPayment(session.metadata?.payment_kind)){if(!await settleVehicleOrderWebhook(event,session))return res.status(400).send("Commande véhicule : paiement non rattaché ou non confirmé.");break;}
+        if(await isLocalVehicleOrderPaymentId(session.metadata?.payment_id))return res.status(400).send("Commande véhicule : finalité du paiement manquante ou incohérente.");
         if(session.metadata?.guest_parts==="1"){
           if(!await settleGuestSession(session,"paid"))return res.status(400).send("Commande invitée : confirmation à rapprocher.");
           break;
@@ -258,6 +280,8 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         const paymentId = m.payment_id ? Number(m.payment_id) : null;
         const userId = m.user_id ? Number(m.user_id) : null;
         const planCode = m.plan_code;
+        if(isVehicleOrderPayment(m.payment_kind)){if(!await settleVehicleOrderWebhook(event,session))return res.status(400).send("Commande véhicule : paiement non rattaché ou non confirmé.");break;}
+        if(await isLocalVehicleOrderPaymentId(m.payment_id))return res.status(400).send("Commande véhicule : finalité du paiement manquante ou incohérente.");
         if(m.guest_parts==="1"){
           if(session.payment_status!=="paid")break;
           if(!await settleGuestSession(session,"paid"))return res.status(400).send("Commande invitée : confirmation à rapprocher.");
@@ -441,30 +465,6 @@ export async function handleStripeWebhook(req: Request, res: Response) {
         // jamais une simple redirection sans effet en base.
         if (m.payment_kind === "rental_deposit" && m.applicationId) {
           await confirmerCautionLocation(Number(m.applicationId), userId);
-        }
-        // Order Engine — acompte/solde d'une commande « véhicule sur
-        // commande » (demande PDG). N'avance jamais le statut interne elle-
-        // même : rend seulement le paiement visible, l'employé reste seul
-        // décisionnaire de la suite (règle PDG : aucune action automatique).
-        if ((m.payment_kind === "vehicule_sur_commande_acompte" || m.payment_kind === "vehicule_sur_commande_solde") && m.orderItemId && paymentId) {
-          const montantPaye = session.amount_total ? session.amount_total / 100 : 0;
-          const devisePayee = session.currency ?? "eur";
-          const traite =
-            m.payment_kind === "vehicule_sur_commande_acompte"
-              ? await confirmerAcompteRecu({ orderItemId: Number(m.orderItemId), amount: montantPaye, currency: devisePayee, paymentId })
-              : await confirmerSoldeRecu({ orderItemId: Number(m.orderItemId), amount: montantPaye, currency: devisePayee, paymentId });
-          if (traite) {
-            const estAcompte = m.payment_kind === "vehicule_sur_commande_acompte";
-            await superviserPaiement({
-              userId,
-              title: estAcompte ? "Acompte reçu" : "Solde reçu",
-              body: estAcompte ? "Votre acompte a été reçu : votre commande est en cours de traitement." : "Votre solde a été reçu : votre véhicule est prêt pour la suite.",
-              url: "/compte/commandes",
-              action: estAcompte ? "vehicule_sur_commande_acompte_paid" : "vehicule_sur_commande_solde_paid",
-              targetType: "order_item",
-              targetId: Number(m.orderItemId),
-            });
-          }
         }
         break;
       }

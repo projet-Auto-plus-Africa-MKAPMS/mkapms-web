@@ -106,6 +106,7 @@ const PRECISIONS: Record<string, Record<string, unknown>> = {
   // Contrats terminés : en cours, ils empêcheraient la suppression (voir EN_COURS).
   payouts: { status: "paye" },
   order_items: { status: "vendue" },
+  order_stripe_payment_receipts: { kind: "vehicule_sur_commande_acompte", currency: "EUR", live_mode: true, is_review_account: false },
   location_contrats: { status: "termine" },
   rental_contracts: { status: "termine" },
   disputes: { status: "clos" },

@@ -15683,7 +15683,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routeurs": [
       "orderEngine"
     ],
-    "fichiersServeur": 7,
+    "fichiersServeur": 8,
     "dependancesDeclarees": [
       "core",
       "document_engine",
@@ -15742,7 +15742,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "event_bus": [
         "order-engine/service.ts importe event-bus/service.ts",
-        "order-engine/service.ts publie des événements"
+        "order-engine/service.ts publie des événements",
+        "order-engine/stripe-settlement.ts importe event-bus/service.ts"
       ],
       "identity": [
         "order-engine/service.ts importe identity-os/contract.ts"
@@ -15930,7 +15931,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "order_engine_audit_log",
       "order_items",
       "order_listings",
-      "order_status_history"
+      "order_status_history",
+      "order_stripe_payment_receipts"
     ],
     "acces": [
       "admin",
@@ -16810,7 +16812,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       ],
       "order_engine": [
         "modules/payment-review-context.ts importe order-engine/schema.ts",
-        "stripeWebhook.ts importe order-engine/service.ts"
+        "stripeWebhook.ts importe order-engine/stripe-settlement.ts"
       ],
       "parts_engine": [
         "stripeWebhook.ts importe parts-engine/guest-checkout.ts"
