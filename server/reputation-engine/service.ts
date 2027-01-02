@@ -1,3 +1,4 @@
+import {partsSupplierShopLinks} from "../parts-engine/schema.js";
 /**
  * MKA.P-MS Reviews & Reputation Engine (points 46-48) — service.
  *
@@ -316,7 +317,7 @@ export async function reputationOf(input: {
 
 /** Demandes d'avis encore ouvertes pour un compte. */
 export async function pendingReviewRequests(userId: number, limit = 20) {
-  return db
+  const rows=await db
     .select()
     .from(reviewRequests)
     .where(
@@ -327,6 +328,9 @@ export async function pendingReviewRequests(userId: number, limit = 20) {
     )
     .orderBy(desc(reviewRequests.createdAt))
     .limit(limit);
+  const technical=await db.select({shopId:partsSupplierShopLinks.shopId}).from(partsSupplierShopLinks).where(eq(partsSupplierShopLinks.technique,true));
+  const ids=new Set(technical.map(r=>r.shopId));
+  return rows.map(r=>r.targetType==="boutique_pieces"&&ids.has(r.targetId)?{...r,libelle:"Votre commande de pièces MKA.P-MS est livrée."}:r);
 }
 
 export interface ReputationHealth {

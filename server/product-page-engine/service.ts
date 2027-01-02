@@ -1,3 +1,4 @@
+import {vehiclePublicSupplierMasks,redactSupplierText} from "../modules/supplier-public-boundary.js";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../db.js";
 import { annonces } from "../schema.js";
@@ -42,10 +43,13 @@ export async function obtenirConfigurationPageProduit(annonceId: number): Promis
   const venteOuLocation = annonce.type === "location" ? "location" : "vente";
 
   if (type === "sur_commande") {
-    const [label, details] = await Promise.all([
+    const [label, details, masks] = await Promise.all([
       obtenirLabelPublicParAnnonce(annonceId),
       obtenirDetailsPublicSurCommande(annonceId),
+      vehiclePublicSupplierMasks([annonceId]),
     ]);
+    const mask=masks.get(annonceId)??[];
+    const publicText=(v:string|null|undefined)=>mask.length?redactSupplierText(v,mask)??null:null;
     const fraisSurDevis = !details || (details.prepFee == null && details.deliveryFee == null && details.pickupFee == null);
     return {
       annonceId,
@@ -57,8 +61,8 @@ export async function obtenirConfigurationPageProduit(annonceId: number): Promis
       afficherInformationsFournisseur: true,
       surCommande: {
         label,
-        localisation: details?.vehicleLocation ?? null,
-        preparationDetails: details?.deliveryPrepDetails ?? null,
+        localisation: publicText(details?.vehicleLocation),
+        preparationDetails: publicText(details?.deliveryPrepDetails),
         delaiPreparationJours: details?.prepDelayDays ?? null,
         delaiLivraisonJours: details?.deliveryDelayDays ?? null,
         delaiRetraitJours: details?.pickupDelayDays ?? null,
@@ -66,12 +70,12 @@ export async function obtenirConfigurationPageProduit(annonceId: number): Promis
         fraisLivraison: details?.deliveryFee != null ? String(details.deliveryFee) : null,
         fraisRetrait: details?.pickupFee != null ? String(details.pickupFee) : null,
         fraisSurDevis,
-        zonesLivraison: details?.deliveryZones ?? null,
-        conditionsRemise: details?.handoverConditions ?? null,
-        documentsRequis: details?.requiredDocuments ?? null,
+        zonesLivraison: publicText(details?.deliveryZones),
+        conditionsRemise: publicText(details?.handoverConditions),
+        documentsRequis: publicText(details?.requiredDocuments),
         acompte: details?.depositAmount != null ? String(details.depositAmount) : null,
-        conditionsRemboursement: details?.refundConditions ?? null,
-        conditionsAnnulation: details?.cancellationConditions ?? null,
+        conditionsRemboursement: publicText(details?.refundConditions),
+        conditionsAnnulation: publicText(details?.cancellationConditions),
       },
       constructeur: null,
     };

@@ -1,3 +1,5 @@
+import {vehiclePublicSupplierMasks,neutralSourcedMedia,partPublicSupplierMasks,publicSourcedPart} from "./modules/supplier-public-boundary.js";
+import {pourLePublic} from "./modules/annonce-publique.js";
 import { publicGarageVisibleSql } from "./public-garage-visibility.js";
 import { publicGarageText, declaredGarageServices } from "../shared/garage-public-profile.js";
 /**
@@ -246,8 +248,10 @@ async function annonceSeoHead(
   baseUrl: string,
   domainKey: DomainKey,
 ): Promise<string | null> {
-  const [a] = await db.select().from(annonces).where(eq(annonces.id, id)).limit(1);
-  if (!a || a.status !== "publiee" || !isPublicListingReference(a.reference)) return null;
+  const [raw] = await db.select().from(annonces).where(eq(annonces.id, id)).limit(1);
+  if (!raw || raw.status !== "publiee" || !isPublicListingReference(raw.reference)) return null;
+  const mask=raw.ownership==="partenaire"?(await vehiclePublicSupplierMasks([id])).get(id):undefined;
+  const a=pourLePublic(raw,mask);
 
   const photos = await db
     .select()
@@ -274,7 +278,7 @@ async function annonceSeoHead(
   // Une photo stockée en data: URI (base64, faute de stockage objet pour cette annonce) n'est pas une
   // image au sens de Google (ni og:image, ni schema.org/image) : elle ne gonfle la page que pour rien,
   // et peut faire rejeter la validation des données structurées. On l'écarte, jamais on ne l'expose.
-  const photosUrlReelles = photos.filter((p) => /^https?:\/\//i.test(p.url));
+  const photosUrlReelles = photos.filter((p) => /^https?:\/\//i.test(p.url)&&(a.ownership!=="partenaire"||neutralSourcedMedia(p.url,mask??[])!==null));
   // Repli vers un fichier qui existe réellement (l'ancien /favicon.svg n'existe pas — bug connu, corrigé ici).
   const image = photosUrlReelles[0]?.url || `${baseUrl}/logo-open.png`;
 
@@ -789,9 +793,10 @@ export async function injectAnnonceSeo(req: Request, html: string): Promise<stri
     if (kind === "collection") pageHead = await collectionSeoHead(path, baseUrl, domainKey);
     if (kind === "programmatic") pageHead = await seoPageHead(path, baseUrl, domainKey);
     if (kind === "part") {
-      const [part] = await db.select({ nom: partsCatalog.nom, description: partsCatalog.description })
+      const [raw] = await db.select({ id:partsCatalog.id,shopId:partsCatalog.shopId,fournisseurId:partsCatalog.fournisseurId,nom: partsCatalog.nom, description: partsCatalog.description })
         .from(partsCatalog).innerJoin(partsShops, eq(partsCatalog.shopId, partsShops.id))
         .where(and(eq(partsCatalog.id, Number(path.split("/").pop())), eq(partsCatalog.active, true), eq(partsShops.active, true))).limit(1);
+      const part=raw?publicSourcedPart(raw,(await partPublicSupplierMasks([raw])).get(raw.id)):null;
       if (part) pageHead = buildHead({ title: `${part.nom} | ${meta.siteName}`, description: part.description?.slice(0, 300) || part.nom, canonical: baseUrl + path, lang: meta.lang });
     }
     if (kind === "static") pageHead = staticSeoHead(path, baseUrl, domainKey, req.originalUrl.split("?")[1] || "");

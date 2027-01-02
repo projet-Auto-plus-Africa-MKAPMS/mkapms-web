@@ -101,6 +101,13 @@ for(const [name,engine,width,account,installed] of variants){
    await p.getByTestId('native-auth-brand-intelligence').waitFor();
    assert.equal(new URL(p.url()).pathname,'/intelligence/app/intelligence/connexion');
    assert.equal(await p.locator('.mka-shared-layout').count(),0);
+   // Installed IA actual login route: the tap target sits below the device
+   // safe area and remains 44px tall, not underneath the status bar.
+   for(const inset of [0,24,47,59]){
+    const rect=await p.locator('.mka-auth-page[data-native-auth="intelligence"]').evaluate((el,n)=>{el.style.setProperty('--mka-auth-safe-top',n+'px');const r=el.querySelector('.mka-dedicated-auth-back').getBoundingClientRect(),box=el.getBoundingClientRect();return {top:r.top-box.top,absoluteTop:r.top,bottom:r.bottom,h:r.height,vh:innerHeight};},inset);
+    assert(Math.abs(rect.top-Math.max(22,inset+8))<=2&&rect.absoluteTop>=0&&rect.bottom<=rect.vh+1&&rect.h>=44,JSON.stringify({inset,rect}));
+   }
+   await p.locator('.mka-auth-page[data-native-auth="intelligence"]').evaluate(el=>el.style.removeProperty('--mka-auth-safe-top'));
    await p.getByLabel('Adresse email').fill('fixture@example.invalid');
    await p.getByLabel('Mot de passe',{exact:true}).fill('fixture-password');
    await p.getByRole('button',{name:'Se connecter',exact:true}).click();

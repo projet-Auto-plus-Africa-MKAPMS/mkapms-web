@@ -1,3 +1,4 @@
+import {partPublicSupplierMasks,publicSourcedPart} from "../modules/supplier-public-boundary.js";
 import { publicGarageVisibleSql } from "../public-garage-visibility.js";
 import { WORLD_COUNTRIES } from "@shared/countries.js";
 import { z } from "zod";
@@ -329,7 +330,7 @@ export async function ajouterPieceDevis(uid:number,input:{devisId:number;catalog
     const [country]=await tx.select().from(countryCountries).where(eq(countryCountries.code,d.pays??""));
     const [row]=await tx.select({part:partsCatalog,shop:partsShops}).from(partsCatalog).innerJoin(partsShops,eq(partsCatalog.shopId,partsShops.id)).where(and(eq(partsCatalog.id,input.catalogId),eq(partsCatalog.active,true),eq(partsShops.active,true))).limit(1);
     if(!country?.active||!row||row.shop.countryCode!==d.pays||row.part.currency!==country.defaultCurrency||Number(row.part.prixHt)<=0)throw err("BAD_REQUEST","Pièce catalogue ou tarif non compatible avec le pays/devise du devis.");
-    const [item]=await tx.insert(devisItems).values({devisId:d.id,designation:row.part.nom,quantite:decimalDeux(input.quantite),prixUnitaireHt:row.part.prixHt,ordre:input.ordre,type:"piece",catalogId:row.part.id}).returning();return item;
+    const [item]=await tx.insert(devisItems).values({devisId:d.id,designation:publicSourcedPart(row.part,(await partPublicSupplierMasks([row.part])).get(row.part.id)).nom,quantite:decimalDeux(input.quantite),prixUnitaireHt:row.part.prixHt,ordre:input.ordre,type:"piece",catalogId:row.part.id}).returning();return item;
   });
 }
 /** Prépare uniquement un paiement d'une offre véritablement émise puis consentie, jamais d'un historique non attesté. */

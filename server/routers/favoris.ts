@@ -1,3 +1,4 @@
+import {partPublicSupplierMasks,publicSourcedPart,vehiclePublicSupplierMasks,neutralSourcedMedia} from "../modules/supplier-public-boundary.js";
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -66,6 +67,8 @@ export const favorisRouter = router({
       catalogId: partsFavorites.catalogId,
       active: partsCatalog.active,
       shopActive: partsShops.active,
+      shopId:partsCatalog.shopId,
+      fournisseurId:partsCatalog.fournisseurId,
       nom: partsCatalog.nom,
       reference: partsCatalog.referenceInterne,
       photoUrl: partsCatalog.photoUrl,
@@ -76,9 +79,11 @@ export const favorisRouter = router({
       .orderBy(desc(partsFavorites.createdAt),desc(partsFavorites.id));
     // Keep unavailable references removable, but never project private/deactivated
     // names, images or seller details. An account bookmark grants no extra access.
-    return rows.map(({catalogId,active,shopActive,nom,reference,photoUrl}) =>
-      active && shopActive ? {catalogId,available:true as const,nom,reference,photoUrl} :
-        {catalogId,available:false as const});
+    const masks=await partPublicSupplierMasks(rows.map(r=>({...r,id:r.catalogId})));
+    return rows.map(({catalogId,active,shopActive,nom,reference,photoUrl,fournisseurId}) => {
+      const p=publicSourcedPart({id:catalogId,nom,referenceInterne:reference,photoUrl,fournisseurId},masks.get(catalogId));
+      return active && shopActive ? {catalogId,available:true as const,nom:p.nom,reference:p.referenceInterne,photoUrl:p.photoUrl} : {catalogId,available:false as const};
+    });
   }),
   toggle: protectedProcedure
     .input(z.object({ annonceId: z.number() }))
@@ -108,8 +113,9 @@ export const favorisRouter = router({
     for (const p of photos) {
       if (p.annonceId != null && !photoMap.has(p.annonceId)) photoMap.set(p.annonceId, p.url);
     }
+    const masks=await vehiclePublicSupplierMasks(rows.filter(r=>r.annonce.ownership==="partenaire").map(r=>r.annonce.id));
     return rows.map((r) => ({
-      annonce: projectFavoriteAnnonce(r.annonce, a => ({ ...pourLePublic(a), photoPrincipale: photoMap.get(a.id) ?? null })),
+      annonce: projectFavoriteAnnonce(r.annonce, a => ({ ...pourLePublic(a,masks.get(a.id)), photoPrincipale:a.ownership==="partenaire"?neutralSourcedMedia(photoMap.get(a.id),masks.get(a.id)??[]):photoMap.get(a.id)??null })),
     }));
   }),
 });

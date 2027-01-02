@@ -8,6 +8,7 @@
  * automatiquement. Le client ne peut que consulter ses propres commandes.
  */
 import { z } from "zod";
+import {supplierMasks,redactSupplierText} from "../modules/supplier-public-boundary.js";
 import { isDirection } from "../../shared/roles.js";
 import {orderPortalCapabilities} from "../../shared/order-portal-access.js";
 import {orderCheckoutCurrencySupported} from "../../shared/order-sale-readiness.js";
@@ -328,6 +329,7 @@ export const orderEngineRouter = router({
         // confirmée ou au-delà), jamais avant.
         const confirmedAddress = historique.some(step=>step.status==="disponibilite_confirmee") && !["annulee","litige","retour_en_cours","retournee","remise_en_stock","remboursee"].includes(commande.status);
         const listing = confirmedAddress ? await obtenirListingParAnnonce(commande.annonceId) : null;
+        const addressMask=listing?.exactPickupAddress?(await supplierMasks([commande.supplierProfileId])).get(commande.supplierProfileId)??[]:[];
         return {
           orderItemId: commande.id,
           annonceId: commande.annonceId,
@@ -346,7 +348,7 @@ export const orderEngineRouter = router({
           documents,
           etapes: historique.length,
           timeline: customerOrderTimeline(historique),
-          exactPickupAddress: listing?.exactPickupAddress ?? null,
+          exactPickupAddress: redactSupplierText(listing?.exactPickupAddress,addressMask) ?? null,
         };
       } catch (e) {
         toTrpcError(e);

@@ -1,0 +1,50 @@
+/** Real migrated disposable PostgreSQL; no provider/configuration or customer data. */
+import assert from "node:assert/strict";
+import test from "node:test";
+const target=new URL(process.env.DATABASE_URL??"postgresql://invalid/none");
+assert.ok(["localhost","127.0.0.1"].includes(target.hostname)&&target.pathname==="/test_supplier_privacy","Requires disposable loopback database");
+const {db,pool}=await import("../../db.js");
+const {users,partsCatalog,partsShops,partsStock,annonces,annoncePhotos,partsOrders,partsOrderItems}=await import("../../schema.js");
+const {partners}=await import("../../modules/operations.js");
+const {supplierProfiles}=await import("../../supplier-engine/schema.js");
+const {partsSupplierShopLinks}=await import("../../parts-engine/schema.js");
+const {orderListings,orderItems,orderStatusHistory}=await import("../../order-engine/schema.js");
+const {orderEngineRouter}=await import("../../order-engine/index.js");
+const {piecesRouter}=await import("../pieces.js");
+const {annoncesRouter}=await import("../annonces.js");
+const {favorisRouter}=await import("../favoris.js");
+const {productPageEngineRouter}=await import("../../product-page-engine/index.js");
+const {supplierMask,redactSupplierText,neutralSourcedMedia}=await import("../../modules/supplier-public-boundary.js");
+const ctx=(id:number|null,role="user")=>({req:{headers:{},cookies:{},ip:"127.0.0.1"},res:{},user:id?{uid:id,role,email:"fixture@example.invalid"}:null}) as never;
+const absent=(v:unknown)=>assert.doesNotMatch(JSON.stringify(v),/PrivateVendor|privatevendor|INTERNAL-FIXTURE|fournisseurId/);
+test("Supplier identity withheld on public and buyer routes; independent seller unchanged",async()=>{
+ try{
+  const [actor,buyer]=await db.insert(users).values([{email:"supplier-staff-fixture@example.invalid",name:"Fixture staff",role:"employee"},{email:"supplier-buyer-fixture@example.invalid",name:"Fixture buyer"}]).returning();
+  const [partner]=await db.insert(partners).values({name:"PrivateVendor GmbH"}).returning();
+  const [supplier]=await db.insert(supplierProfiles).values({partnerId:partner.id,reference:"INTERNAL-FIXTURE",supplierType:"multi",companyLegalName:"PrivateVendor GmbH",countryCode:"FR"}).returning();
+  const [tech,independent]=await db.insert(partsShops).values([{ownerId:actor.id,nom:"PrivateVendor GmbH"},{ownerId:actor.id,nom:"Independent Motor Store"}]).returning();
+  await db.insert(partsSupplierShopLinks).values({supplierProfileId:supplier.id,shopId:tech.id,technique:true});
+  const [part,normal]=await db.insert(partsCatalog).values([{shopId:tech.id,nom:"PrivateVendor GmbH - Bosch filter",referenceInterne:"INTERNAL-FIXTURE",description:"PrivateVendor",marquePiece:"Bosch",photoUrl:"https://privatevendor.invalid/product.jpg",fournisseurId:supplier.id,prixHt:"10"},{shopId:independent.id,nom:"Independent store Bosch filter",referenceInterne:"PUBLIC-001",prixHt:"8"}]).returning();
+  await db.insert(partsStock).values({catalogId:part.id,quantite:5,entrepot:"PrivateVendor warehouse"});
+  const pub=piecesRouter.createCaller(ctx(null)),client=piecesRouter.createCaller(ctx(buyer.id));
+  const detail=await pub.part({id:part.id});assert.ok(detail);absent(detail);assert.equal(detail.marquePiece,"Bosch");assert.equal(detail.stockDisponible,5);assert.equal(detail.photoUrl,null);
+  absent(await pub.catalog({}));assert.equal((await pub.part({id:normal.id}))?.nom,normal.nom);assert.equal(await pub.shop({id:tech.id}),null);assert.equal((await pub.shop({id:independent.id}))?.nom,independent.nom);
+  absent(await pub.verifierPanier({catalogIds:[part.id]}));
+  const [order]=await db.insert(partsOrders).values({shopId:tech.id,buyerId:buyer.id,totalHt:"10",totalTtc:"12"}).returning();
+  await db.insert(partsOrderItems).values({orderId:order.id,catalogId:part.id,quantite:1,prixUnitaireHt:"10",totalHt:"10"});
+  absent(await client.order({orderId:order.id}));
+  const favorites=favorisRouter.createCaller(ctx(buyer.id));await favorites.setPiece({catalogId:part.id,favori:true});absent(await favorites.minePieces());
+  const [vehicle]=await db.insert(annonces).values({ownerId:actor.id,titre:"Toyota PrivateVendor GmbH",description:"PrivateVendor GmbH",marque:"Toyota",modele:"RAV4",ownership:"partenaire",contactNom:"PrivateVendor",contactTelephone:"1234567",status:"publiee"}).returning();
+  await db.insert(orderListings).values({annonceId:vehicle.id,supplierProfileId:supplier.id,creationMode:"manuelle",createdByEmployeeId:actor.id,vehicleLocation:"PrivateVendor GmbH, Paris",exactPickupAddress:"PrivateVendor GmbH, 10 rue du Test, Paris"});
+  await db.insert(annoncePhotos).values({annonceId:vehicle.id,url:"https://privatevendor.invalid/car.jpg"});
+  const guest=annoncesRouter.createCaller(ctx(null));
+  const vd=await guest.get({id:vehicle.id});absent(vd);assert.equal(vd.marque,"Toyota");assert.equal(vd.contactTelephone,null);assert.equal(vd.photos.length,0);
+  const configuration=await productPageEngineRouter.createCaller(ctx(null)).config({annonceId:vehicle.id});absent(configuration);assert.match(configuration.surCommande?.localisation??"",/Paris/);
+  await favorites.set({annonceId:vehicle.id,favori:true});absent(await favorites.mine());
+  const [commande]=await db.insert(orderItems).values({reference:"FIX-PRIVACY",annonceId:vehicle.id,supplierProfileId:supplier.id,customerId:buyer.id,status:"disponibilite_confirmee"}).returning();
+  await db.insert(orderStatusHistory).values({orderItemId:commande.id,status:"disponibilite_confirmee",actorType:"employe",actorId:actor.id});
+  const cm=await orderEngineRouter.createCaller(ctx(buyer.id)).detailCommandeClient({orderItemId:commande.id});absent(cm);assert.match(cm.exactPickupAddress??"",/10 rue du Test, Paris/);
+  const own=await annoncesRouter.createCaller(ctx(actor.id,"employee")).get({id:vehicle.id});assert.match(own.titre,/PrivateVendor/);
+  const mask=supplierMask("PrivateVendor GmbH");assert.equal(redactSupplierText("privatevendor + Bosch",mask),"MKA.P-MS + Bosch");assert.equal(neutralSourcedMedia("/uploads/photo.jpg",mask),"/uploads/photo.jpg");
+ }finally{await pool.end();}
+});
