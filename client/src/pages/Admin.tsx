@@ -7,7 +7,7 @@ import AdminKpiRegister from "../components/admin/AdminKpiRegister";
 import { getAnnonceUrl } from "../lib/annonceUrl";
 import { trpc } from "../lib/trpc";
 import { getToken, useAuth } from "../lib/auth";
-import { isDedicatedVariant } from "../lib/appVariant";
+import { isCommandPresentation, commandAuthLink } from "../lib/appVariant";
 import { useScopedRead } from "../lib/useScopedRead";
 import { isAdmin, isDirection, isPositionExterne, POSITIONS_ATTRIBUABLES, STAFF_LABELS, ROLE_LABELS, type PositionAttribuable, type StaffPosition } from "@shared/roles";
 import { Eye, Pencil, Trash2, Pause, Play, ChevronDown, ChevronUp, X, Facebook, Instagram, Youtube, Linkedin, Users, Car, Wrench, FileText, Wallet, CreditCard, CalendarDays, BadgeCheck, Shield, CircleAlert } from "lucide-react";
@@ -177,10 +177,10 @@ function BackofficeDisclosure({id,title,description,read,count,unit,warning=fals
 export default function Admin() {
   const { user, token, isSessionLoading, logout } = useAuth();
   const navigate = useNavigate();
-  if (isDedicatedVariant("command")) {
+  if (isCommandPresentation()) {
     if (isSessionLoading || token !== getToken() || (token && !user)) return <NativeSessionStatus loading={isSessionLoading || token !== getToken()} />;
     if (!token || !user || (!isAdmin(user.role) && !user.isReviewDemoAccount)) {
-      return <main className="grid min-h-dvh place-items-center bg-[#102334] p-4 text-white"><section className="w-full max-w-sm rounded-3xl border border-white/20 bg-white/10 p-6 text-center"><Shield size={44} className="mx-auto text-[#ecca76]"/><h1 className="mt-4 text-2xl font-black">MKA.P-MS COMMAND</h1><p className="mt-3 text-sm leading-relaxed text-slate-200">{user ? "Ce compte ne dispose pas de l’accès autorisé à cet espace." : "Espace sécurisé réservé aux comptes autorisés."}</p>{user ? <button type="button" onClick={()=>{logout();navigate("/connexion",{replace:true});}} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#ecca76] px-5 font-bold text-[#102334]">Changer de compte</button> : <Link to="/connexion" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#ecca76] px-5 font-bold text-[#102334]">Connexion</Link>}</section></main>;
+      return <main className="grid min-h-dvh place-items-center bg-[#102334] p-4 text-white"><section className="w-full max-w-sm rounded-3xl border border-white/20 bg-white/10 p-6 text-center"><Shield size={44} className="mx-auto text-[#ecca76]"/><h1 className="mt-4 text-2xl font-black">MKA.P-MS COMMAND</h1><p className="mt-3 text-sm leading-relaxed text-slate-200">{user ? "Ce compte ne dispose pas de l’accès autorisé à cet espace." : "Espace sécurisé réservé aux comptes autorisés."}</p>{user ? <button type="button" onClick={()=>{logout();navigate(commandAuthLink(),{replace:true});}} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#ecca76] px-5 font-bold text-[#102334]">Changer de compte</button> : <Link to={commandAuthLink()} className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-[#ecca76] px-5 font-bold text-[#102334]">Connexion</Link>}</section></main>;
     }
   }
   return <AdminSession />;

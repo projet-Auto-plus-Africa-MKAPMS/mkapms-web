@@ -6739,6 +6739,7 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
     "routes": [
       "/",
       "/admin",
+      "/admin/connexion",
       "/admin/intelligences/direction",
       "/admin/moteurs",
       "/mk-global-engine",
@@ -6757,6 +6758,17 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
         "sansAction": 0,
         "textes": 216,
         "mots": 1541
+      },
+      {
+        "fichier": "client/src/pages/Connexion.tsx",
+        "routes": [
+          "/admin/connexion"
+        ],
+        "cliquables": 8,
+        "parMoteur": 0,
+        "sansAction": 0,
+        "textes": 27,
+        "mots": 181
       },
       {
         "fichier": "client/src/pages/EngineRegistry/ControlCenter.tsx",
@@ -7240,8 +7252,8 @@ export const MOTEURS: readonly PerimetreMoteur[] = [
       "pdg",
       "public"
     ],
-    "textes": 629,
-    "mots": 3241,
+    "textes": 656,
+    "mots": 3422,
     "battement": "contrat",
     "manques": [
       {

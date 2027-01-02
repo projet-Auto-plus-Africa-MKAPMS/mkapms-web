@@ -23,6 +23,17 @@ export function intelligenceInstallHtml(html:string):string {
   return entry.includes("<!--SEO-->") ? entry.replace("<!--SEO-->",noindex) : entry.replace(/<\/head>/i,noindex+"</head>");
 }
 
+/** COMMAND private PWA: public shell metadata only. No account data or role. */
+export function commandInstallHtml(html:string):string {
+  const entry=intelligenceInstallHtml(html)
+    .replaceAll("/manifest-intelligence.webmanifest","/manifest-command.webmanifest")
+    .replaceAll("/icon-intelligence-vitrine-v2-180.png","/icon-command-private-180.png")
+    .replaceAll("/icon-intelligence-vitrine-v2-192.png","/icon-command-private-192.png")
+    .replaceAll("AL-HUDHUD·M","MKA.P-MS COMMAND")
+    .replace('name="apple-mobile-web-app-status-bar-style" content="black-translucent"','name="apple-mobile-web-app-status-bar-style" content="default"');
+  return entry;
+}
+
 /** Only fingerprinted Vite build resources may use immutable caching. */
 export function frontendCacheControl(filename:string,clientDir:string): string|undefined {
   if(path.extname(filename).toLowerCase()===".html")return "no-cache, must-revalidate";
@@ -43,6 +54,15 @@ export function installFrontendStatic(app:Express,clientDir:string,rootPublicDir
     } catch {
       res.set({"Cache-Control":"no-store","X-Robots-Tag":"noindex"}).status(503).type("text/plain").send("AL-HUDHUD·M : application temporairement indisponible");
     }
+  });
+  // No change to ordinary /admin or MAIN. The installation URL deliberately
+  // carries the app selector. Scoped login has no public signup.
+  app.get(/^\/admin(?:\/connexion)?\/?$/i,async(req,res,next)=>{
+    if(!/^\/admin\/connexion\/?$/i.test(req.path)&&req.query.app!=="command")return next();
+    try {
+      const html=commandInstallHtml(await readFile(path.join(clientDir,"index.html"),"utf8"));
+      res.set({"Cache-Control":"no-cache, must-revalidate","X-Robots-Tag":"noindex"}).type("html").send(html);
+    } catch {res.set({"Cache-Control":"no-store","X-Robots-Tag":"noindex"}).status(503).type("text/plain").send("COMMAND : application temporairement indisponible");}
   });
   app.use(express.static(clientDir,{index:false,setHeaders(res,filename){const value=frontendCacheControl(filename,clientDir);if(value)res.setHeader("Cache-Control",value);}}));
   app.use(express.static(rootPublicDir,{index:false}));

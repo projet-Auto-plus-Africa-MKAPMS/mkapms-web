@@ -20,6 +20,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "../lib/auth";
+import { isCommandPwaPresentation } from "../lib/appVariant";
 
 function setIconHref(rel: string, href: string, sizes?: string) {
   // Récupère ou crée la balise <link rel="..." sizes="...">
@@ -47,6 +48,7 @@ export function DynamicPWAIcon() {
   const membre = !!user && !!token && !isSessionLoading;
   const { pathname } = useLocation();
   const standaloneIA = /^\/intelligence(?:\/connexion)?\/?$/i.test(pathname);
+  const commandPwa=isCommandPwaPresentation();
   const espaceIA = standaloneIA || pathname.startsWith("/intelligence") || pathname.startsWith("/admin/intelligences");
 
   useEffect(() => {
@@ -54,15 +56,15 @@ export function DynamicPWAIcon() {
     // Éliminer l'ancienne préférence 32px fermée qui primait parfois sur
     // le favicon 192px ouvert. Le navigateur réduit l'asset officiel 192px.
     document.head.querySelectorAll("link[rel='icon'][sizes='32x32']").forEach(el=>el.remove());
-    setIconHref("icon", standaloneIA ? "/icon-intelligence-vitrine-v2-192.png" : `/icon-192-${suffix}.png`, "192x192");
-    setIconHref("apple-touch-icon", espaceIA ? ICONE_APPLE_INTELLIGENCE : ICONE_APPLE_DEFAUT);
+    setIconHref("icon", commandPwa ? "/icon-command-private-192.png" : standaloneIA ? "/icon-intelligence-vitrine-v2-192.png" : `/icon-192-${suffix}.png`, "192x192");
+    setIconHref("apple-touch-icon", commandPwa ? "/icon-command-private-180.png" : espaceIA ? ICONE_APPLE_INTELLIGENCE : ICONE_APPLE_DEFAUT);
 
     const manifestEl = document.head.querySelector<HTMLLinkElement>("link[rel='manifest']");
-    if (manifestEl) manifestEl.href = espaceIA ? MANIFEST_INTELLIGENCE : MANIFEST_DEFAUT;
+    if (manifestEl) manifestEl.href = commandPwa ? "/manifest-command.webmanifest" : espaceIA ? MANIFEST_INTELLIGENCE : MANIFEST_DEFAUT;
 
     const titreAppleEl = document.head.querySelector<HTMLMetaElement>("meta[name='apple-mobile-web-app-title']");
-    if (titreAppleEl) titreAppleEl.content = espaceIA ? TITRE_APPLE_INTELLIGENCE : TITRE_APPLE_DEFAUT;
-  }, [membre, espaceIA, standaloneIA]);
+    if (titreAppleEl) titreAppleEl.content = commandPwa ? "MKA.P-MS COMMAND" : espaceIA ? TITRE_APPLE_INTELLIGENCE : TITRE_APPLE_DEFAUT;
+  }, [membre, espaceIA, standaloneIA, commandPwa]);
   return null;
 }
 
