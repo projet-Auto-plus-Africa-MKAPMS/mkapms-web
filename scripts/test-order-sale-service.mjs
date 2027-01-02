@@ -7,9 +7,10 @@ import { resolve } from "node:path";
 const require=createRequire(import.meta.url);
 const fixture={name:"order-service-fixture",setup(b){
  b.onResolve({filter:/^@shared\//},a=>({path:resolve(process.cwd(),"shared",a.path.slice(8).replace(/\.js$/,".ts"))}));
- b.onResolve({filter:/^(\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\/vehicle-search\.js|\.\/customer-transport\.js|\.\.\/payment-engine\/order-checkout-reminders\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
+ b.onResolve({filter:/^(\.\.\/modules\/supplier-public-boundary\.js|\.\.\/db\.js|\.\.\/schema\.js|\.\/schema\.js|\.\/auth\.js|\.\/vehicule-sur-commande-ia\.js|\.\/vehicle-search\.js|\.\/customer-transport\.js|\.\.\/payment-engine\/order-checkout-reminders\.js|\.\.\/event-bus\/service\.js|\.\.\/document-os\/index\.js|\.\.\/payment-engine\/checkout\.js|\.\.\/payout-engine\/service\.js|\.\.\/vehicle-engine\/service\.js|drizzle-orm)$/},a=>({path:a.path,namespace:"fixture"}));
  b.onLoad({filter:/.*/,namespace:"fixture"},a=>{
   if(a.path==="drizzle-orm")return{contents:'export const eq=(col,val)=>row=>row[col]===val,and=(...fn)=>row=>fn.filter(Boolean).every(f=>f(row)),desc=()=>null,isNull=col=>row=>row[col]===null,notInArray=(col,val)=>row=>!val.includes(row[col]),sql=()=>()=>true;'};
+  if(a.path.endsWith("supplier-public-boundary.js"))return{contents:'export const supplierMasks=async()=>{throw Error("unexpected supplier lookup in isolated sale fixture")},redactSupplierText=value=>{if(value!=null)throw Error("unexpected address in isolated sale fixture");return value;};'};
   if(a.path.endsWith("auth.js"))return{contents:'export const sessionActive=async()=>null; export const inspectSession=async()=>({user:null,reviewBlocked:false});'};
   if(a.path.endsWith("customer-transport.js"))return{contents:'export const orderCarriers=[],orderTransportView=async()=>[],recordOrderTransport=async()=>{throw Error("no transport fixture")}'};
   if(a.path.endsWith("order-checkout-reminders.js"))return{contents:'export const notifyOrderPaymentPending=async()=>{throw Error("no reminder fixture")}'};
@@ -76,6 +77,8 @@ assert.equal((await employee.poserDecision({orderItemId:6,decision:"accepte"})).
 assert.equal(order.status,"vendue");
 assert.equal(globalThis.orderRows.orderDecisions[0].decision,"accepte");
 assert.equal(globalThis.saleVehicleCalls,1);
-assert.equal((await customer.detailCommandeClient({orderItemId:6})).paiementPossible,false);
+const detail=await customer.detailCommandeClient({orderItemId:6});
+assert.equal(detail.paiementPossible,false);
+assert.equal(detail.exactPickupAddress,null);
 await assert.rejects(()=>customer.creerCheckoutSolde({orderItemId:6,successPath:"/x",cancelPath:"/x"}),/ne permet plus/);
 console.log("PASS actual service/router: unpaid sale leaves initial status and decision unchanged, mismatch does not confirm, required tranches confirm idempotently, no bypass, paid acceptance succeeds and terminal checkout blocked; fixture only.");
